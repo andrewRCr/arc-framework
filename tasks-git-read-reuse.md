@@ -17,13 +17,13 @@ reconciles and for publication's reconcile each start no more Git processes at t
 existing single-read and slug-lookup suites pass through the batched reads; and § 5.5's fixture is counted at 20 and
 200 work units beside its counts at the base.
 
-_Design decisions:_ Until Task 2.5 has counted, new tests go in files other than `markdown-fix.test.ts`, so its count
+_Design decisions:_ Until Task 2.4 has counted, new tests go in files other than `markdown-fix.test.ts`, so its count
 compares the same tests on both revisions.
 
 ### `[ ]` **1.1 The baselines at the work branch's base — § 5.4, § 5.5**
 
-- _Goal:_ Every target and every measurement with no pass mark compares against a count taken with § 5's counter at the
-  work branch's base, before any change, and recorded with that head.
+- _Goal:_ Every target, and § 5.5's session-start measurement, compares against a count taken with § 5's counter at
+  the work branch's base, before any change, and recorded with that head.
 
 - _Note:_ The counter is `count-v7.mjs`, with its spawn hook and its Vitest configuration rendered for the measured
   checkout, kept with this unit's run evidence. It is measurement tooling and is never committed. A run that reports
@@ -125,8 +125,10 @@ compares the same tests on both revisions.
 
     - `[ ]` **1.3.b The views that leave them out**
         - `storeAtVersion`, `createProjectionPreparationView`, the rename plan view in `rename-admission.ts`,
-          `retryEndedItemHistory` and the in-repository backend (`lib/store/in-repo/`) offer neither, and each other
-          wrapper offers them only where it passes reads through unchanged.
+          `retryEndedItemHistory`, `decomposeReadCache` and the in-repository backend (`lib/store/in-repo/`) offer
+          neither, and each other wrapper offers them only where it passes reads through unchanged.
+        - `decomposeReadCache` is a proxy that forwards every member it does not override, so it leaves `readMany` and
+          `lookupSlugs` out explicitly. A test over a batch-capable store shows neither is reachable through it.
         - A view built by spreading a store inherits the batched members unless it removes them. The admission
           planner's checked view (`lib/store/projection/admission-planner.ts`) spreads the store and checks `read`,
           `list` and `lookup`, so it leaves both batched members out; `createPersonalCommandStore` spreads only the
@@ -189,44 +191,20 @@ compares the same tests on both revisions.
 
 ## **Phase 2:** Repository constants and the push URL
 
-_Purpose:_ Share one common-state publisher across a local review command, resolve the Markdown fix's Git directories
-once per run, derive both push-URL readers from one remembered read, and record the reuse rule as an ADR.
+_Purpose:_ Resolve the Markdown fix's Git directories once per run, derive both push-URL readers from one remembered
+read, and record the reuse rule as an ADR.
 
 _Mode:_ `replication` — closes on every reader § 3.1 and § 3.2 name reading its repository constant or remembered value
-once per command or operation scope, each keeping its own refusals.
+once per fix run or operation scope, each keeping its own refusals.
 
-_Exit criterion:_ At the phase's head, the local review commands' counting test passes, and with
-`markdown-fix.test.ts`'s tests unchanged since Task 1.1.a, § 5's counter records its five large-corpus cases against
-their baseline.
+_Exit criterion:_ At the phase's head, with `markdown-fix.test.ts`'s tests unchanged since Task 1.1.a, § 5's counter
+records its five large-corpus cases against their baseline.
 
-_Design decisions:_ Each answer this phase reuses lives in the reader's own call (the Markdown fix's directories), the
-store operation scope (the push URL), or the publisher a local review command creates where it starts and passes down
-explicitly. None lives in module state, is keyed by an executor, or is reached through an ambient context (§ 1).
+_Design decisions:_ Each answer this phase reuses lives in the reader's own call (the Markdown fix's directories) or
+the store operation scope (the push URL). None lives in module state, is keyed by an executor, or is reached through an
+ambient context (§ 1).
 
-### `[ ]` **2.1 One common-state publisher per local review — § 3.1 (1)**
-
-- _Goal:_ In a local review of a work unit or Errand, `arc review local prepare` and `arc review local attest` each run
-  `rev-parse --git-common-dir` once per checkout, while each composition binds its review family ports to its own work
-  item as today.
-
-    - `[ ]` **2.1.a The counting test**
-        - Write it first: a work unit's `arc review local prepare` and `arc review local attest`, each counted as its
-          own command run, start one common-directory resolution per checkout. It fails at the base.
-
-    - `[ ]` **2.1.b The review-lock primitives read the common directory from a publisher**
-        - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` take an optional publisher from their
-          caller and read the common directory from it, a failed resolution not kept. A caller that passes none, such
-          as the hosted review and publication paths, resolves it as today.
-
-    - `[ ]` **2.1.c The command's publisher reaches every composition**
-        - Each command creates one `RepositoryGitCommonStatePublisher` per checkout where it starts and passes it down.
-          Every publisher its compositions build for that checkout, and every common-directory resolution they make,
-          takes it instead, until Task 2.1.a's test passes. Each composition binds its review family ports
-          (`bindReviewFamilyPorts`) to its own invocation's work item as today.
-        - A delivery member's review keeps its member lookup's own publisher (`RepositoryDeliveryMemberLookup`).
-          Pre-publication's and delivery's compositions, and their direct resolutions, stay as they are.
-
-### `[ ]` **2.2 The Markdown fix's Git directories resolved once per run — § 3.1 (2)**
+### `[ ]` **2.1 The Markdown fix's Git directories resolved once per run — § 3.1**
 
 - _Goal:_ `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every candidate
   against them, each path keeping its own containment check (`assertOutsideGitDirectories`) and its own refusal.
@@ -239,18 +217,22 @@ explicitly. None lives in module state, is keyed by an executor, or is reached t
           fixed.
         - A resolution that keeps failing skips each candidate with today's reason.
 
-### `[ ]` **2.3 The push URL from one remembered read per operation scope — § 3.2**
+### `[ ]` **2.2 The push URL from one remembered read per operation scope — § 3.2**
 
 - _Goal:_ Within one store operation scope, `readRemoteTransports` and `readNamedTransport` derive their URLs from one
-  remembered `remote get-url` read for each remote and form, each keeping its own `validateNamedTransport` call.
+  remembered `remote get-url` read for each remote and form, each keeping its own `validateNamedTransport` call. The
+  remembered read follows `RefOperationScope.remember`'s lock rule: under a newer held lock it is read again.
 
     - Build `test-first` (one behavior at a time):
-        - Within one operation scope, both readers' URLs come from one read of each form.
+        - Within one operation scope, with no lock taken between them, both readers' URLs come from one read of each
+          form.
+        - A URL changed from one valid value to another as the comparison lock is taken (`withComparisonWitness`) is
+          the one both readers see under the lock.
         - A URL the operation's own configuration write changes is read fresh after the write.
         - A URL another process changes between two store calls is read fresh by the later call.
         - A read that fails is read again.
 
-### `[ ]` **2.4 The reuse rule recorded as an ADR — § 7**
+### `[ ]` **2.3 The reuse rule recorded as an ADR — § 7**
 
 - _Goal:_ An accepted ADR states that ARC reuses a Git answer within one command and never across commands. It records
   § 1's rule and the store's optional batched point reads from one tip listing, with the spec's declines as its
@@ -261,11 +243,11 @@ explicitly. None lives in module state, is keyed by an executor, or is reached t
     - Write the ADR in `.arc/reference/adr/` at the next free number and add its index entry. Its body stands without
       planning references, which stay in its Status section.
 
-### `[ ]` **2.5 The Markdown fix's count** — validate exit criterion at segment scope
+### `[ ]` **2.4 The Markdown fix's count** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 2's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
-    - Request `arc check segment`, and run the local review commands' counting test.
+    - Request `arc check segment`.
     - Count `markdown-fix.test.ts`'s five large-corpus cases with § 5's counter, their tests unchanged since Task
       1.1.a.
 
@@ -293,6 +275,9 @@ its baseline.
       not name the root, and a `multi-clone` copy's non-object files that `prepareRepositoryTemplate`'s scan found
       naming it; that scan refuses a template whose reachable Git objects name the root.
     - A test restores the template and shows the copy resolving its own remotes and store state, not the template's.
+      The push operand the suites intercept (`args.includes(h.destinationDirectory)`) matches the one the restored
+      pointer produces, with Windows path spelling included, and one unlanded fault branch runs on the restored
+      fixture.
     - If the fixture has to stay per case, stop for the Owner: the follow and copy targets assume it is built once.
 
 ### `[ ]` **3.2 The follow suite's late-follow fixture built once — § 4**
@@ -323,8 +308,9 @@ its baseline.
 - _Goal:_ The cross-call configuration repeats of `store-ref-withdraw-entry-inverse.test.ts` are counted at the
   phase's head with each public store call's and each lock's boundaries, as a measurement with no pass mark.
 
-    - Extend the counter to mark public store call boundaries and lock holds, count the file, and record the repeats
-      that cross a call boundary, separating those that cross a lock.
+    - Extend the counter to mark public store call boundaries and lock holds, and count the file's cross-call repeats
+      as § 5.2 defines them, split by whether a lock was taken between, apart from its per-invocation repeats.
+    - Pin the count first with one pair of known calls that make a known repeat.
 
 ### `[ ]` **3.5 The per-case counts** — validate exit criterion at segment scope
 
@@ -358,9 +344,6 @@ its baseline.
 
 - `[ ]` Every freshness-bearing read stays fresh: revalidation reads after preparation, and no movement check or read
   under a review lock is served from an earlier answer.
-
-- `[ ]` In a local review of a work unit or Errand, `arc review local prepare` and `arc review local attest` each
-  resolve the Git common directory once per checkout, each composition binding its review ports to its own work item.
 
 - `[ ]` The Markdown fix keeps its containment refusals with the Git directories resolved once and a failed resolution
   retried, and the push-URL value-change tests pass.
