@@ -198,15 +198,4 @@ review: "anything that is implementation detail that doesn't actually impact any
 minor local correction - isn't worth spending time on. anything that changes the kind of work (or correctness of it, or
 prevents it from missing things it would otherwise in impl itself), etc, is". Pass 3 then closed in about an hour.)
 
-**When `arc review frontline resolve -` returns `offered / bind-source` because no frontline source is configured, skip
-frontline without asking:**
-_Remove when: the capture "Skip an unbound frontline lane without an Owner stop" (`01b6caaa`) lands, or the Owner
-withdraws it._
-_Id:_ `21844e75`
-
-Re-invoke the same request with `invocation: { "mode": "skip" }`. This holds only while `review.frontline_sources` is
-empty and no `arc.frontlineSources` override names a source; an `obtain-authorization` offer for a bound source still
-goes to the Owner. (Owner, 2026-12-03, 7:32 pm CT, at `candidate-advance-review`'s frontline offer; extended to every
-session at 7:35 pm.)
-
 ---
