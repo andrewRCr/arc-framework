@@ -23,22 +23,12 @@ planning basis and § References outside the import graph.
   build, or each difference is recorded, and any failed or changed prerequisite, any change in what the deletion rule
   keeps or removes, and any change in the release condition has gone to the Owner before code changes.
 
-    - Record the build head in `notes-cutover-decompose-removal.md` and confirm the tracked-state removal has landed
-      on it.
-    - Before any code change, ask the Owner to confirm the product-renaming sweep has not started implementation,
-      showing `arc status naming-conventions --fetch` and any pull warning as supporting evidence. If it has started,
-      this change waits until after the sweep's deadline, and that sweep's dependency on it is removed at the Owner's
-      call.
-    - Repeat the import search from `src/cli.ts` and the script entry points, with the string-reference search, and
-      compare the result with that file's § Inventory at the planning basis. Re-derive the batches by § Deleted modules'
-      ordering rule and each test's step by § Tests' assignment rule, reading each test file or case listed for deletion
-      for an assertion of surviving behavior, and update the sections in place.
-    - Re-check the prerequisite contract at the head: `createStore` composes the ref backend unless the in-repo override
-      is set, surviving test callers use the ref backend or name an old-substrate subject, `arc decompose --help`
-      describes the store's modes, and the flip's records hold the representative cut (Task 6.4.e -
-      `tasks-cutover-flip.md`).
-    - Stop for the Owner on a prerequisite that fails or has changed, a new live caller of an old-machine module, or a
-      module or export the rule now keeps or deletes differently.
+- _Outcome:_ Build head `0d27cf9018`, merging `main` at `3803f2b580` with the tracked-state removal (#1461). The import
+  graph, string search and test read there match the recorded deletion set, batches, survivor exports and test steps.
+  What the tracked-state removal changed leaves the rule's result unchanged and is recorded in place in
+  `notes-cutover-decompose-removal.md` § Inventory at the planning basis: `readAdvanceBaseMap` and the exposed options
+  already gone, five more modules already unreachable, and `decompose-candidate.ts` going whole. All four prerequisites
+  hold (§ Prerequisite evidence pointers).
 
 ### `[ ]` **1.2 Route every `arc decompose` invocation to the store implementation**
 
