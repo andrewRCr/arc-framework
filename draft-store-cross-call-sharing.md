@@ -115,12 +115,12 @@ By the probe at the root of each start's stack:
 
 Git's trace of one settled run each in this unit's checkout at `a6cb1bece0`, grouped by what each start is:
 
-| Command                | Starts | Tip listings | Batch readers | `arc.identity` | Tracked-state checks | Other            |
-| ---------------------- | -----: | -----------: | ------------: | -------------: | -------------------: | ---------------- |
-| `arc inbox personal`   |     19 |            3 |             3 |              4 |                    6 | 3                |
+| Command                | Starts | Tip listings | Batch readers | `arc.identity` | Tracked-state checks | Other               |
+| ---------------------- | -----: | -----------: | ------------: | -------------: | -------------------: | ------------------- |
+| `arc inbox personal`   |     19 |            3 |             3 |              4 |                    6 | 3                   |
 | `arc status --json`    |     44 |            6 |            12 |              2 |                    8 | 16, 7 of them notes |
-| `arc status --project` |     86 |           65 |             5 |              1 |                    6 | 9                |
-| `arc locus`            |    112 |           26 |            55 |             19 |                    6 | 6                |
+| `arc status --project` |     86 |           65 |             5 |              1 |                    6 | 9                   |
+| `arc locus`            |    112 |           26 |            55 |             19 |                    6 | 6                   |
 
 - **`arc status --project`:** 60 of its tip listings sit under `StoreDependencyResolver.resolveName`, one lookup
   for each dependency name.
@@ -898,14 +898,14 @@ estimate from one traced run. The prototypes confirm the mechanisms on fixtures;
 estimates until the check's fixture can measure them. The table is `arc status --session-init`:
 `arc agenda session-init` adds the freshness note's change window (§ The change window), which no row counts.
 
-| Step                                                                        | Starts left | Time      |
-| --------------------------------------------------------------------------- | ----------: | --------- |
-| Today, at `a6cb1bece0`                                                      |       1,995 | 22.5 s    |
-| After `git-read-reuse`'s phase 1                                            |        ~820 | 10–12 s   |
-| One tip capture and one reader for the other store operations (A)           |        ~370 |           |
-| History walks read as one batch (D)                                         |        ~275 |           |
-| The pull skips refs whose tips match                                        |         ~75 |           |
-| One `git worktree list` a command                                           |         ~53 |           |
+| Step                                                                         | Starts left | Time      |
+| ---------------------------------------------------------------------------- | ----------: | --------- |
+| Today, at `a6cb1bece0`                                                       |       1,995 | 22.5 s    |
+| After `git-read-reuse`'s phase 1                                             |        ~820 | 10–12 s   |
+| One tip capture and one reader for the other store operations (A)            |        ~370 |           |
+| History walks read as one batch (D)                                          |        ~275 |           |
+| The pull skips refs whose tips match                                         |         ~75 |           |
+| One `git worktree list` a command                                            |         ~53 |           |
 | Errand `66d98e09`, outside this unit: no check on a sibling's unmoved `HEAD` |         ~30 | 0.8–1.0 s |
 
 - The last row's time is the 0.2 s floor, about 30 starts, one decode of about 200 units, and the probes' own work.
@@ -1106,21 +1106,21 @@ For the spec's grounding:
 
 ### Inbound dispositions (decision 19)
 
-| Entry      | Outcome | Fold location, or reason                                                                    |
-| ---------- | ------- | ------------------------------------------------------------------------------------------- |
-| `6721746c` | fold    | Purpose, § The bar and where commands stand, decisions 1 and 2: this draft's charter.       |
-| `6f21615c` | fold    | Decision 3 and § The conditional tail: when the build goes ahead.                           |
-| `915f593c` | fold    | § Command start and fan-out: view selection captures once.                                  |
-| `ebece4b5` | fold    | § Reads within one command, A: the replace-ref and review-lock constraints; no Git memo.    |
-| `6fc9f9d9` | fold    | § The pull at session start (its per-ref captures) and § The conditional tail (the rest).   |
-| `83957ea2` | fold    | § The read session (identity by composition) and § The conditional tail.                    |
-| `7086b310` | fold    | § The conditional tail's rule and § Unmeasured: a Windows figure beside each Linux saving.  |
-| `56c3c8fa` | fold    | § The conditional tail: the session, its six conditions, the unresolved behaviors, probes.  |
+| Entry      | Outcome | Fold location, or reason                                                                     |
+| ---------- | ------- | -------------------------------------------------------------------------------------------- |
+| `6721746c` | fold    | Purpose, § The bar and where commands stand, decisions 1 and 2: this draft's charter.        |
+| `6f21615c` | fold    | Decision 3 and § The conditional tail: when the build goes ahead.                            |
+| `915f593c` | fold    | § Command start and fan-out: view selection captures once.                                   |
+| `ebece4b5` | fold    | § Reads within one command, A: the replace-ref and review-lock constraints; no Git memo.     |
+| `6fc9f9d9` | fold    | § The pull at session start (its per-ref captures) and § The conditional tail (the rest).    |
+| `83957ea2` | fold    | § The read session (identity by composition) and § The conditional tail.                     |
+| `7086b310` | fold    | § The conditional tail's rule and § Unmeasured: a Windows figure beside each Linux saving.   |
+| `56c3c8fa` | fold    | § The conditional tail: the session, its six conditions, the unresolved behaviors, probes.   |
 | `65f7ae1d` | reject  | The epoch outlives a command (§ The conditional tail). Its residual is held, below.          |
 | `fcd78bcf` | dismiss | `spec-git-read-reuse.md` § 3.2 commits that unit, now building, to this fix; not yet landed. |
-| `83ab318b` | fold    | § Scope boundary: the compaction seed is emitted from session start's own result.           |
+| `83ab318b` | fold    | § Scope boundary: the compaction seed is emitted from session start's own result.            |
 | `48147bdd` | dismiss | The stub's pointer to this fold, moved here so the stub could retire; the fold resolves it.  |
-| `66d98e09` | errand  | Stays a personal Errand capture (§ Command start and fan-out).                              |
+| `66d98e09` | errand  | Stays a personal Errand capture (§ Command start and fan-out).                               |
 
 - **`65f7ae1d`'s residual.** The review response port's repeated listings (5.6% of
   `review-status-base-movement`'s starts) are a review-path repeat. No review listing is this unit's: whichever
