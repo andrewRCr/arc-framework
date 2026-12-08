@@ -1,8 +1,18 @@
 # Notes: git-read-reuse
 
-Planning review history for this work unit's draft, kept for continuity across sessions and loops.
+The planning and review history of this work unit, from the draft's review loops through task generation, and the
+decisions made during execution.
 
-## Draft review — loop 1
+## Contents
+
+- **Planning:** [Draft review, loop 1](#draft-review-loop-1) · [Draft review, loop 2](#draft-review-loop-2) ·
+  [Spec and counter](#spec-and-counter) · [Spec review](#spec-review) ·
+  [Context carried from the draft](#context-carried-from-the-draft)
+- **Task generation:** [Task generation](#task-generation) ·
+  [Task-list review and scope cut](#task-list-review-and-scope-cut)
+- **Execution:** [Execution decisions](#execution-decisions)
+
+## Draft review, loop 1
 
 - **Pass 1 of 2** (2026-12-07; `Class` `Heavy`): independent, headless Codex through the host's review route on a
   disposable clone at `main` `00c64171`, with the draft and its untracked upstream records copied in. Rubric:
@@ -27,7 +37,13 @@ Planning review history for this work unit's draft, kept for continuity across s
     - `project-manager.ARC` proposed the ref-update session (phase 4) and added its two conditions.
     - Owner decisions at 11:46 am CT: phase 4, the re-proposed targets, and where leftover store-suite timeouts go.
 
-## Draft review — loop 2
+## Draft review, loop 2
+
+2026-12-07. Two passes and their fix checks over the reshaped draft. Two causes drew findings in look after look:
+repairs naming shipped paths without behavior-grade grounding, and proxy figures used as decision basis. The cut-backs
+made the batched reads a contract on each item's single-call result, moved the ref-update session to
+`store-cross-call-sharing`, and fixed the counter's counting rules; the loop ended in an Owner-accepted stop with both
+causes carried to create-spec as residual risk.
 
 - **Pass 1 of 2** (2026-12-07): independent, headless Codex as in loop 1, with loop 1's finding titles as context
   only. The reviewed versions are kept as `81e9d2ce….md` (draft) and `ca1b67bd….md` (notes).
@@ -111,7 +127,9 @@ Planning review history for this work unit's draft, kept for continuity across s
 - **Interlock (2026-12-07):** approved (Owner, about 2:22 pm CT). The post-settle reread found one wording fix in "Who
   pays". `Class` `Heavy` persisted, Design pointed at the draft, and the unit advanced to create-spec.
 
-## Create-spec (2026-12-07)
+## Spec and counter
+
+2026-12-07, at create-spec.
 
 - **Counter.** Built as the draft required, before the task list. A spawn hook records each Node process's Git
   starts with their stack, and a transform of the test modules opens one invocation scope at each call from test code
@@ -150,7 +168,13 @@ Planning review history for this work unit's draft, kept for continuity across s
   `rev-parse --verify` of a full ID was probed on SHA-1 and SHA-256 repositories: Git checks form and format, not
   existence.
 
-## Spec review — loop 1 (2026-12-07)
+## Spec review
+
+2026-12-07. Two passes and five fix checks over the spec. What lasted: the batched reads are optional members with a
+per-item fallback; an object read made while a review lock is held and every movement check read fresh; the counter
+counts from Git's trace and fails closed (`count-v7.mjs`); § 3.1's merge-tree, subject-sharing and movement-check items
+were cut and declined under Alternatives. The loop stopped at its cap, Owner-accepted, with the counter's definitions
+carried as residual risk.
 
 - **Pass 1 of 2:** independent, headless Codex on `review`'s route, on a disposable clone at `00c64171` with the spec
   and draft copied in. The reviewed versions are kept as `e5452cf0….md` (spec), `044bd8bb….md` (draft) and
@@ -283,7 +307,6 @@ Planning review history for this work unit's draft, kept for continuity across s
             - Targets restated: `review-status-base-movement` per command 25% → 20%, `pre-publication-correction-proof`
               per command 20% → 15%. Prompted by the cut: without item 4, § 3.1's readers reach about 29.9% and 24.1%
               of those files' starts (21.5% in `pre-publication-delta`, against its 15%).
-        - Next: pass 2, the last the cap allows (approved).
 - **Pass 2 of 2 (limit reached):** independent, headless Codex on `review`'s route, on a disposable clone at
   `00c64171` with the spec, draft and cited records; the notes were left out and the loop's 41 earlier findings and
   their changes given as context. Reviewed versions `633dbfbe….md` (spec), `044bd8bb….md` (draft) and `d3825e71….md`
@@ -345,10 +368,10 @@ Planning review history for this work unit's draft, kept for continuity across s
   a run meeting one reports itself incomplete), and this round's folds, which no review has read; the post-settle
   reread covers them.
 
-## Carried from the draft (2026-12-07)
+## Context carried from the draft
 
-Supplemental context from `draft-git-read-reuse.md`, kept for task generation and the landing re-measure when the
-draft retired. The spec carries every binding decision.
+Supplemental context from `draft-git-read-reuse.md` (2026-12-07), kept for task generation and the landing re-measure
+when the draft retired. The spec carries every binding decision.
 
 - **Inbound folded into the design:** `190c857a` (post-cutover profile) and `49384a59`'s Git rereads into the
   evidence and phases 1–2; `7e639611` (session-start growth) into phase 1 and § 5.5; `3bf958d7` (fixtures) into
@@ -371,7 +394,10 @@ draft retired. The spec carries every binding decision.
   captures are 25% of starts, configuration reads about 10%, ref transactions 9%, `syncRefIsAncestor` checks 4% and
   `arc.identity` reads 3.5%. Push-URL reads are 1.0–2.5% of the three store suites' starts.
 
-## Task generation (2026-12-08)
+## Task generation
+
+2026-12-08. The grounding audits folded Phase 1's store-view rule and Phase 3's copy-step findings into the tasks.
+Phase 2's review-lock design, approved here, left the unit at the scope cut recorded under the task-list review.
 
 - **Inbound entry check:** clear, with no personal capture and no pending inbound entry.
 - **§ 6's dependencies** at `origin/main` `3803f2b5`, 150 commits past `00c64171`:
@@ -441,12 +467,13 @@ draft retired. The spec carries every binding decision.
 - **Cohort record:** § 2.1's entry in `cohort-state-storage.md` § Shared contracts is written at this stage's save, as
   planning work rather than a task.
 
-## Task-list review (2026-12-08)
+## Task-list review and scope cut
 
-Independent review at the task-generation gate, recommended at `Heavy` and approved by the Owner (7:54 am CT), cap 2.
-Rubric: task-audit at full depth with its source-grounding floor at artifact scope. Prompts and reports are kept in
-`.arc/user/andrew/scratch/work-unit/git-read-reuse/adversarial-review/` by content hash, with run copies in
-`~/dev/agents/arc-framework/runs/git-read-reuse/task-list-review/`.
+2026-12-08. Independent review at the task-generation gate, recommended at `Heavy` and approved by the Owner (7:54 am
+CT), cap 2. Rubric: task-audit at full depth with its source-grounding floor at artifact scope. Prompts and reports are
+kept under the work unit's scratch `adversarial-review/` by content hash, with run copies kept with the run evidence.
+What lasted: the scope cut took the Candidate-bound readers and their targets out of the unit, § 3.1 item 1 was
+dropped, and the loop stopped at its cap.
 
 - **Pass 1 of 2.** Headless Codex `gpt-6.2-astra`, xhigh, on a disposable clone of `main` `bab79775`, given the spec,
   the task list and these notes. Prompt `bc84736c`, report `1e1b0c4c`. Reviewed versions: spec `43cbaa48`, tasks
@@ -530,7 +557,7 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
           counting test omits the Errand path (`readReviewCheckoutErrandSelection`); P2-F8 the withdraw measure's
           comparison window is unsettled; P2-F9 nothing checks the cohort's Shared contracts entry; P2-F10 Task 1.1's
           Goal promises a withdraw baseline; P2-F11 the Windows `node_modules` explanation predates `cc402711a8`
-          (on `main`, not yet in this checkout).
+          (then on `main` but not in the reviewed checkout).
         - Fourth consecutive look on § 3.1 item 1's publisher (P2-F1, P2-F6, P2-F7) after round 2's cut-back. Its
           measured repeats sat in the review and Candidate suites that left the unit, and no target rests on it.
         - Approved 10:35 am CT, with `project-manager.ARC`'s view, every finding `fix`: § 3.1 item 1 dropped (P2-F1,
@@ -553,7 +580,9 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
           (`decomposeSurvivingStore` passes `read` and `lookup` through; `withFanOut` and `invalidateRemovalHistory`
           list members explicitly). Unattacked residual: these four repairs, covered by the post-settle reread.
 
-## Execution (2026-12-08)
+## Execution decisions
+
+2026-12-08.
 
 - **Decision record's scope** (Owner, 12:16 pm CT, "yes, agreed", on `store-cross-call-sharing`'s draft proposal,
   relayed by `project-manager.ARC`): the ADR scopes "never across commands" to answers a command holds in memory, so a
