@@ -223,7 +223,7 @@ ambient context (§ 1).
   exceptions stated, the wrapper rule narrowed to point reads and slug lookups, and the gain limited to the two loops.
   Its finding that every read under a review lock should read fresh, wider than § 1's object-read rule, awaits review.
 
-### `[ ]` **2.4 The Markdown fix's count** — validate exit criterion at segment scope
+### `[x]` **2.4 The Markdown fix's count** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 2's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
