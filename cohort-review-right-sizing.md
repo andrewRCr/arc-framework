@@ -33,17 +33,17 @@ Errand.
   (`review.standard_sources: []`) turns code review off for the project: no review is owed, and `arc review local
   prepare` refuses there with a remedy that names the setting (the Owner, 2026-12-08, 1:43 pm CT, in
   `local-review-default`'s design review). The Owner-accepted stop covers a review that has a completed pass. An
-  Errand's first pass that cannot run has no stop today, and the zero-pass stop `review-orchestration-right-sizing`
-  plans (`bda801cf`) covers only a `recommended` obligation; that unit holds the gap with its accepted-stop design.
-  `arc init` states the posture and how to turn it down, as information. The reason: "a reviewer is never the author"
-  is in what must hold, and with empty defaults a new install has no non-author review until someone configures one.
-  Owners: `local-review-default` for code review's default; `review-activity-contracts` for the two audit settings. Not
-  measured: what the posture costs a typical project in tokens. Its reach today is narrower than "on by default" reads:
-  under the shipped `branch.protection: partial` an Errand commits directly to base with no review step (`run-errand` §
-  Ship — partial protection) and has no stored record for a review to bind to, so the default reaches work units and
-  full-protection Errands only. That is not intended (the Owner, 2026-12-08, 12:37 pm CT, in `local-review-default`'s
-  planning). `local-review-default` states the limit in its draft and in `arc init`'s text;
-  `review-orchestration-right-sizing` holds the inbound entry (`c968060e`) for the partial Errand's review.
+  Errand's first pass that cannot run has no stop today. `review-orchestration-right-sizing` gives that case an
+  accepted stop at zero passes, at any obligation level and always by the Owner's explicit word at that head (the
+  Owner, 2:29 pm CT). `arc init` states the posture and how to turn it down, as information. The reason: "a reviewer is
+  never the author" is in what must hold, and with empty defaults a new install has no non-author review until someone
+  configures one. Owners: `local-review-default` for code review's default; `review-activity-contracts` for the two
+  audit settings. Not measured: what the posture costs a typical project in tokens. Its reach today is narrower than
+  "on by default" reads: under the shipped `branch.protection: partial` an Errand commits directly to base with no
+  review step (`run-errand` § Ship — partial protection) and has no stored record for a review to bind to, so the
+  default reaches work units and full-protection Errands only. That is not intended (the Owner, 2026-12-08, 12:37 pm
+  CT, in `local-review-default`'s planning). `local-review-default` states the limit in its draft and in `arc init`'s
+  text; `review-orchestration-right-sizing` holds the inbound entry (`c968060e`) for the partial Errand's review.
 
 ### Soft coordination
 
@@ -106,10 +106,11 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
   `local-review-default`'s change of the shipped default, or lands with it. That order binds the shipped default only,
   not the lane's removal or this repository's setting, and `local-review-default` does not absorb it (the Owner, 12:00
   pm CT).
-- `review-operation-state-isolation` shrinks under `review-orchestration-right-sizing`. Review records leaving at
-  teardown removes landed units' residue (`0151bc32`, `914da12d`), and `03aa4c68` goes with the Candidate for the
-  Errand and the singleton. What remains is skew among live units' records and a stack member's status, which stays
-  until `delivery-rebuild-continuity` moves the stack. Its blocker is live today, so it does not wait for that build.
+- `review-operation-state-isolation` shrinks under `review-orchestration-right-sizing`. In-flight review state in the
+  Git common directory leaving at teardown removes landed units' residue (`0151bc32`, `914da12d`), while stored review
+  records archive as today (the Owner, 2:34 pm CT), and `03aa4c68` goes with the Candidate for the Errand and the
+  singleton. What remains is skew among live units' records and a stack member's status, which stays until
+  `delivery-rebuild-continuity` moves the stack. Its blocker is live today, so it does not wait for that build.
 - `delivery-rebuild-continuity` moves the stack onto the head-bound model.
 - `autonomy-levels` decides which of the remaining stops a level releases.
 
