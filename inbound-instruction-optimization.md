@@ -126,3 +126,22 @@
 
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
 
+### `[ ]` **A rule states when it applies and what fails without it (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `27677640`
+
+- _Observation:_ To judge which rules could be cut, the guidance audit had to rebuild each rule's purpose from Git
+  history. For 8 of the 38 judgment rules in `DEV-RULES.ARC` and `DEV-RULES.PROJECT`, the commit that introduced
+  the rule records no reason either. The audit did not count how many rules state a reason in their own text.
+  Anthropic's audit guide for instruction files (shipped with its 2026-12-08 post "Unhobbling agent harnesses")
+  treats the reason as the part to keep: "for the rules you keep, say when they apply and why", a rule nobody can
+  justify is suspect, bullet lists separate rules from their reasons, and an incident number or a history note is
+  not a reason. It also warns that a pass which shortens by size removes the most valuable words first.
+  This pulls against the size work: a reason costs bytes in files that load at every start and compaction, and the
+  read-budget check (commit `978eb9c0cc`) now limits them.
+- _Approach:_ not a sweep. When a rule is edited, or reviewed as a cut candidate, it gains one clause saying when
+  it applies and what goes wrong without it, written as the present concern and not as history. A rule for which no
+  one can supply that clause goes to the Owner as a keep or cut decision. Pay for the added bytes from procedure
+  and duplicates, which the audit found to be the larger share, and not by trimming reasons.
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction.
+
