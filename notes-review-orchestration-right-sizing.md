@@ -135,4 +135,11 @@ Local corrections applied to the draft on 2026-12-08:
 - **F22:** the site list is cut; the objective and its counting test stay.
 - **F23:** the reuse refusal is credited to the convergence attestation only.
 
-Shaping after the re-entry is recorded in the draft, by subject, as each reopened item settles.
+### Shaping after the re-entry
+
+The draft holds each decision, by subject. Settled so far:
+
+- **F1, F2, F14** (the Owner, 2026-12-08, 1:45 pm CT, "yes, agreed"): the rule for a moved head is restated under After
+  the head moves. It is measured from the last read's recorded base and head, one comparison gives the difference a
+  read takes, a loss through base is read and owes no new look, and a proof that could not run is a retry. The cohort
+  record's Coordination paragraph says so, and the shipped `comparisonBase` defect is captured as a deferred Errand.
