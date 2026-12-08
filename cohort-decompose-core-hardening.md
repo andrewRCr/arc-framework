@@ -57,8 +57,9 @@ first actual cuts. Rehearsals may operate on copies when a destructive transitio
   real domain instance; these members supply decomposition's field evidence.
 - `roadmap-tooling` owns branch-carried projection and render-stamp architecture. Finalization diagnostics should
   consume its decisions rather than creating a decomposition-only projection rule.
-- `storage-cutover` owns representative rehearsal evidence and closeout against the unchanged criteria below.
-  Retiring the cost member does not close this subcohort or its parent.
+- `cutover-flip` supplied the representative rehearsal evidence, Stage 2's cut on run 14's copy, and
+  `cutover-decompose-removal` owns the closeout against the unchanged criteria below. Retiring the cost member does not
+  close this subcohort or its parent.
 
 ### Closeout criteria
 
@@ -104,5 +105,27 @@ concurrency, and hydration costs belong to machinery deleted at the storage cuto
 is out of scope under this retirement. Store record-read performance belongs to `seam-decomposition`, whose contract
 requires flat cost. Per-lookup locator parsing/canonicalization and per-boundary prefix re-encoding costs remain
 unobserved at current scale; this retirement neither optimizes them nor claims they are bounded.
+
+## Closeout
+
+- **Closed:** 2026-12-08
+- **Final member:** `decompose-conservation-coverage`
+- **Member archives:** `66_decompose-conservation-coverage`; the absorbed, merged and retired members have none, their
+  dispositions recorded in § Retired and merged members
+- **Outcome:** Every member shipped or was retired against a recorded disposition: `decompose-conservation-coverage`
+  shipped (#712), the diagnostics and authoring members were absorbed into it and the two scaling stubs merged into
+  `decompose-scaling` (2026-08-11), and `decompose-scaling` was abandoned before starting (2026-10-16). The
+  representative real cut ran on the flipped repository copy in the cutover's second rehearsal stage, replayed on run
+  14's copy: it retired `operational-state-docs` into three members of a new cohort, and its terminal batch applied
+  after the distribution's approval with no repair. On the store implementation each property shows as follows.
+  Preserved content: the finish resolves every allocated unit's destination locator over the stored records before it
+  writes and refuses otherwise, and the cut's finish applied. Actionable refusals: the first preflight refused
+  `inbound-held`, naming the stub's 14 inbound entries and directing that they be folded into the draft or routed; once
+  they were folded in, the preflight passed. Expressive cut map: the authored map allocated the origin's 23 source units
+  across three new members, each member's draft then pruned to its own units, and distributed the origin's two
+  dependencies as mapped. Bounded preflight and execute cost is out of scope with `decompose-scaling`'s retirement; for
+  the record, the execute half took 8.4 s on run 11's copy.
+- **Follow-up:** F16, F17 and F23 from the cutover's formal review, routed to capture `384df645`, which the 2026-12-02
+  inbox drain made the provisional work unit `decompose-reporting`; its draft carries all three.
 
 ---
