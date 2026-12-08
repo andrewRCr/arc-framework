@@ -184,3 +184,26 @@
 
 - _Captured during:_ `planning-grooming-review-exemption` Errand routing follow-up, 2026-09-07.
 
+### `[ ]` **Admit review fixes that correctly land outside a finding's cited file**
+- _Shapes:_ `Scope boundary: review-fix authorization at the authoring rebind, which the re-scope must admit`
+- _Created:_ `2026-12-08`
+- _Id:_ `fc876e9d`
+- _Routed from:_ 92fd41c5-b9d9-48ae-95d1-395b6aeb93e2 § Inbound
+
+- _Observation:_ A PR #609 finding cited `.github/workflows/ci.yml:345`, but its approved correction belonged
+  in the shared CI budget reporter and its unit test. The stacked-delivery authoring rebind refused
+  `authoring-rebind-finding-path-missing` because no changed path equaled the cited workflow file. A truthful
+  workflow comment about the new warning was added to satisfy that file-presence check; the actual behavioral
+  fix and tests were already committed. The current check proves path overlap, not correction relevance.
+
+- _Approach:_ preserve the exact approved finding, authoring locus, and changed-head checks while allowing a
+  source-verified cross-file fix. Assess whether the normal path can establish a bounded relationship from
+  changed files and approved disposition evidence, or whether an explicit Owner/operator override should
+  authorize the nonlocal correction. Any override should name the exact finding, changed paths, and head
+  rather than silently disabling the guard.
+
+- _Boundary:_ delivery review-fix admission only; do not relax review finding provenance, disposition approval,
+  or general delivery-member authoring scope.
+
+- _Captured during:_ `test-suite-right-sizing` member 5 correction, PR #609, 2026-09-12.
+
