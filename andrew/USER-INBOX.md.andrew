@@ -4581,6 +4581,23 @@
 
 - _Captured during:_ Errand `archive-generation-operands`.
 
+### `[ ]` **Make `arc route` write inbound entries that pass the project's Markdown lint**
+- _Created:_ `2026-12-08`
+- _Id:_ `54f025e4`
+
+- _Observation:_ an entry `arc route` adds to an inbound list has no blank line between its heading and the stamped
+  field list, and leaves doubled blank lines inside the entry. `lint:md:selection` then fails on the list's file
+  (MD022, MD032, MD012) in every checkout that projects it, including checkouts of other work units, whose sessions
+  cannot edit the file. Seen on 2026-12-08: `arc check increment` in `local-review-default`'s checkout failed on
+  `review-orchestration-right-sizing`'s inbound list (entry `ec5588f8`); `local-review-default`'s own inbound entry
+  `2b684c4c` had the same shape.
+
+- _Approach:_ have the verb render a blank line after the heading and collapse doubled blank lines when it stamps
+  its fields; or leave inbound lists out of the Markdown selection, if they are meant as
+  machine-shaped records.
+
+- _Captured during:_ `local-review-default` draft-design, 2026-12-08.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
