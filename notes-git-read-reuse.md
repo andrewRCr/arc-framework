@@ -559,6 +559,7 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
   relayed by `project-manager.ARC`): the ADR scopes "never across commands" to answers a command holds in memory, so a
   later persisted, tip-validated local index (`query-cache`) does not reverse it. It changes the record's wording
   only; nothing built changes, and every read under a review lock and every movement check still reads fresh. Task
-  2.3's Goal states the unscoped form, so the change goes through the amend-design entry gate at Task 2.3.
+  2.3's Goal states the unscoped form; at Task 2.3 the amend-design entry gate's step 1 held (the ADR still records
+  reuse within one command and never across commands), and ADR-043's Decision carries the scope.
 
 ---
