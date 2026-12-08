@@ -423,6 +423,8 @@ draft retired. The spec carries every binding decision.
       is one per command rather than per checkout, so a lock suspends every reader in the command; holds nest; and a
       read in flight when a hold begins is not shared.
     - Phase 2 rewritten: the context leads as Task 2.1, and items 1–3 read through it.
+    - Superseded by the scope cut (Owner, 9:03 am CT; § Task-list review): items 1–3, the holder and its lock
+      suspension left this unit.
 - **Phase 3 grounding audit:** two findings that change which fixture variants are built once, confirmed by the Owner
   (7:54 am CT) and folded into Tasks 3.1.c and 3.4.a:
     - `copyPreparedRepository` rewrites a copied template's files that name its root (a `remote-bearing` template's
@@ -474,6 +476,28 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
       `readGitBlobEntries`' pathspec batches, the two direct readers, no replace-ref or shallow-moving write in `src`,
       both merge-base readers asking head then base, and `contributionReadFailure` classifying by error type.
     - Fix check round 1: headless Codex `gpt-6.2-sol`, xhigh, without the notes, over spec `43cbaa48` → `6f712c40`
-      and tasks `5839e9dc` → `c08e4a54`. Prompt `98a1bfd9`.
+      and tasks `5839e9dc` → `c08e4a54`. Prompt `98a1bfd9`, report `f31d5ff7`.
+        - Runner `separation-failure`: the account told the reviewer F1–F6 shared one cause, author rationale the
+          account should omit. The Owner accepted it as counting with that note (9:03 am CT).
+        - 6 findings (5 major, 1 minor), all verified at source; R1-F1 reproduced by probe (a configured refspec
+          mapping the fetched base into `refs/replace/` changed the same commit ID's `^{tree}` after the command's own
+          fetch). Approved 9:03 am CT: R1-F3 fix (local attest's own publisher), R1-F4 fix (the loops' before-counts
+          move to Task 1.1.c), R1-F5 fix (count only the loop's own call). R1-F1, R1-F2 and R1-F6 deferred: their
+          readers left the unit, and R1-F1 travels with the seam-memo question to `store-cross-call-sharing`.
+        - Correction made while carrying them out: the review-lock primitives take an optional publisher, so callers
+          on the hosted and publication paths keep today's resolution.
+- **Scope cut (Owner, 9:03 am CT, with `project-manager.ARC`'s view).** At 8:57 am CT the Owner decided in
+  `review-orchestration-right-sizing`'s draft that the Candidate record is deleted for every vehicle; that session
+  confirmed `privateCandidateGitProof` and `refreshCandidateAuthorization` sit on the deleted code. Taken out of this
+  unit so nothing rests on that code: § 3.1 items 1–3 (contribution coordinates, the Candidate subject, merge bases),
+  the command holder and its lock suspension (option A), § 3.3's trigger, the `prepareMovedCandidate` fixture
+  variants, and four targets (`pre-publication-delta` per command and per case, `review-status-base-movement`,
+  `pre-publication-correction-proof`). Item 4 narrowed to the local review commands. Phase 3 no longer waits on
+  `cutover-notes-removal`, whose edits touch only the session-init end-to-end suite and its fixtures. The review
+  paths' measured repeats go to `review-orchestration-right-sizing` as a design input, and the seam-memo question to
+  `store-cross-call-sharing`. The cut continues this review loop rather than restarting it (pass 2 of 2 follows).
+    - Spec review over the cut (author): coherent, with every changed claim grounded at source.
+    - Fix check round 2: headless Codex `gpt-6.2-sol`, xhigh, without the notes, over spec `6f712c40` → `4ead6b06`
+      and tasks `c08e4a54` → `ebf854e7`. Prompt `d8aa8ffd`.
 
 ---
