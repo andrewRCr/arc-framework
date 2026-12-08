@@ -1730,6 +1730,7 @@ recoverCmd
   .description("Audit the latest compaction seed against fresh recovery state")
   .option("--seed-path <path>", "Use an exact adapter-supplied compaction seed path")
   .option("--json", "Emit the typed result as JSON")
+  .option("--roster", "Include every registered checkout's row")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
     async (context, opts: RecoverAuditOptions) => {
