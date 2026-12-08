@@ -42,18 +42,15 @@ that head. The baselines the success criteria compare against are retaken at the
 - **Review and candidate commands.** Under § 5's definition, a start that repeats an identical successful read made
   earlier in the same invocation is 44.6% of `pre-publication-delta`'s starts and 55.0% of
   `review-status-base-movement`'s.
-    - Reads a command-scoped memo could serve (§ 5.3) are 26.9% and 34.5%.
+    - Reads a command-scoped memo could serve (§ 5.3) are 24.8% and 26.7%.
     - The rest are reads the design keeps fresh or does not change, such as `HEAD` and base movement checks, store
       listings and `arc.identity`.
 - **Hot readers.** Two files carry the trigger's measure. In each, the readers that make the servable repeats
   concentrate:
-    - In `pre-publication-delta`, 19 readers make them, among them `projectGitCandidateEffectiveTarget`'s
-      `readCommit` of a target by full ID, which stays fresh.
-    - In `review-status-base-movement`, 21 readers make them.
     - The contribution coordinate reads lead in both: `verifyCoordinate` and `readContributionCoordinate`, which run
-      the same `rev-parse --verify <oid>^{commit}` and `rev-parse <oid>^{tree}` pair. They make 44% and 68% of the
+      the same `rev-parse --verify <oid>^{commit}` and `rev-parse <oid>^{tree}` pair. They make 48% and 76% of the
       servable repeats.
-    - In `pre-publication-correction-proof`, servable repeats are 39.1% of starts.
+    - In `pre-publication-correction-proof`, servable repeats are 25.9% of starts.
 - **Markdown fix.** 1,124 of the large-corpus cases' 1,183 starts resolve the checkout's two Git directories
   (`--absolute-git-dir`, `--git-common-dir`) again for each candidate path. `prepareMarkdownFix` validates each
   candidate through its own `validateExplicitMarkdownPaths` call, which runs `resolveMarkdownGitDirectories`
@@ -134,18 +131,17 @@ Every part of this design applies one rule.
   command. No reader in this design reuses a configuration answer beyond one store call.
 - **Always fresh.** A read whose purpose is to detect movement is never served from an earlier answer. That covers:
     - revalidation of acquired records (§ 2.2);
-    - every read in an endpoint observation that resolves a ref, `HEAD`, the index or the worktree, such as the
-      `HEAD` and base reads of `projectGitCandidateEffectiveTarget`'s `observeEndpoints`;
+    - every read in a movement check, an endpoint observation (`observeEndpoints`), full-ID reads included, such as
+      the merge-base and `readCommit` reads in the hosted applicability context's and
+      `projectGitCandidateEffectiveTarget`'s observations;
     - re-reads under a held lock or after the command's own write, such as push admission's re-read of designation
       and transport under the comparison lock;
     - the ref captures that store decisions act on.
 
-  The unit test "checks endpoint movement before the subject-equality fast path" shows one endpoint observation. A
-  read keyed only by full object IDs answers the same whatever moves, so it may be shared even when an observer
-  makes it, until the command takes a review lock.
-- **Review locks.** An object answer read before a review lock (`withRepositoryReviewOperationLock`,
-  `withRepositoryLocalReviewLock`) is taken never serves a read made while that lock is held. A read under the lock may
-  share answers read under the same hold.
+  The unit test "checks endpoint movement before the subject-equality fast path" shows one endpoint observation.
+- **Review locks.** An object read made while a review lock (`withRepositoryReviewOperationLock`,
+  `withRepositoryLocalReviewLock`) is held is never served from an earlier answer, whether that answer was read before
+  the lock was taken or under it.
 - **Exact forms.** An immutable answer is keyed by repository, every argument (global options included) and every
   execution option that changes it. A diff never qualifies: its rename detection and path quoting follow later
   options and configuration.
@@ -180,8 +176,9 @@ exactly as today.
     - It takes one tip listing per attempt, listed again within the attempt only when a listing is torn, as
       `retryTornRefListing` retries it today. A work-item or cohort UID read whose live UID ref resolves to a commit
       takes no listing (`readUidRefRecord`). Every other item, an archive fallback among them, shares that one
-      listing. An item refused because its conflict evidence is missing names its history refs from the attempt's
-      listing when one was taken, and otherwise lists the tips as today (`missingHistoryRefs`).
+      listing. An item refused because its conflict evidence is missing is refused exactly as its single read refuses
+      it, including the listing that read takes to name history refs (`missingHistoryRefs`); that listing is outside
+      the bound.
     - It reads objects through that operation's batch reader (`GitBatchReadScope`), and resolves identity once
       (`withOperationIdentity`).
     - `lookupSlugs` takes one lookup capture (`readLookupTrees`) and matches every slug against it through
@@ -206,7 +203,8 @@ exactly as today.
     - `withFanOut`, which `createStore` puts around every operational store, forwards both when its inner store
       offers them.
     - `RefOperationScope.wrapStore` runs both through `nested`, as it runs `read` and `lookup`: the outer batch reader
-      is reset before the call and the configuration refreshed after it, on refusal or throw too.
+      is reset before the call and the configuration refreshed after it, on refusal or throw too. An empty batch
+      returns no results without entering `nested`.
     - A wrapper or view that changes, pins, observes or retries a read does not offer them, so its callers read item
       by item through its own `read` and `lookup`, as today. That includes `storeAtVersion`, the projection
       preparation view (`createProjectionPreparationView`), the rename plan view in `rename-admission.ts`, and
@@ -247,8 +245,8 @@ exactly as today.
 
 Each reader below stops repeating its own servable reads, and readers that repeat each other's reads share one answer.
 The list takes the readers that make the most servable repeats (§ 5.3) in either trigger file, ranked by the counter at
-`00c64171`. Two of those readers are left as they are: `projectGitCandidateEffectiveTarget`'s `readCommit`, which stays
-fresh (item 3), and the local review target's `readGit`, whose sharing is declined (§ Alternatives & Rationale).
+`00c64171`. The local review target's `readGit` and the Candidate target base's merge-base are left as they are
+(§ Alternatives & Rationale), and reads in movement checks or under a review lock stay fresh (§ 1).
 
 1. **Contribution coordinates.**
     - `readContributionCoordinate` reads a commit and its tree in one Git process instead of two, refusing as today a
@@ -262,19 +260,14 @@ fresh (item 3), and the local review target's `readGit`, whose sharing is declin
    staged subject's index reads (`ls-files --stage`, `diff --cached`) keep their forms and are read as today. When
    publication refreshes the Candidate authorization under the review operation lock
    (`refreshCandidateAuthorization`), the subject is read again (§ 1, review locks).
-3. **The Candidate target base.** `readGitCandidateTargetBase`'s merge-base read (`resolveSoleMergeBase` of two full
-   IDs) stops repeating for the same pair, whichever caller asks. In the trigger files the callers are the hosted
-   applicability context's endpoint observation (`observeEndpoints` in `hosted-applicability-context.ts`) and the
-   review status composition (`readRoutedObligation`). Its base-ref resolution (`resolveGitCandidateBaseRevision`)
-   stays fresh (§ 1), as does every `readCommit` in `projectGitCandidateEffectiveTarget`'s endpoint observation.
-4. **Merge bases.** `readMergeBases` answers each revision pair once per caller.
-5. **Common directory.**
+3. **Merge bases.** `readMergeBases` answers each revision pair once per caller.
+4. **Common directory.**
     - The review and delivery compositions share one `RepositoryGitCommonStatePublisher` per command and checkout,
       created where the command starts and passed down, instead of building one per call. Where a publisher comes
       from `createReviewCompositionContext`, the context is what is passed, so its binding is shared too.
     - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` take the common directory from the
       publisher instead of resolving it on every call.
-6. **Markdown fix.** `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every
+5. **Markdown fix.** `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every
    candidate against them. Each path keeps its own containment check (`assertOutsideGitDirectories`) and its own
    refusal.
 
@@ -301,10 +294,9 @@ After the reader fixes, § 5's counter measures servable repeats (§ 5.3) in `pr
 - **10% or below in both:** none is designed.
 - **Reported beside it:**
     - the most-repeated reads with their readers, so a memo is not designed to cover repeats an unfinished reader fix
-      should remove; servable reads the design keeps fresh or leaves unshared, such as
-      `projectGitCandidateEffectiveTarget`'s `readCommit` of a target by full ID and the local review target's
-      `readGit`, count toward the trigger and are named there;
-    - the repeats that are not servable, as their own figure (17.7% and 20.5% at `00c64171`), which no memo could
+      should remove; servable reads the design leaves unshared, such as the local review target's `readGit`, count
+      toward the trigger and are named there;
+    - the repeats that are not servable, as their own figure (19.7% and 28.4% at `00c64171`), which no memo could
       serve;
     - the concurrent duplicates (§ 5.2), as their own figure (1.1% and 0.2% at `00c64171`), which only a holder that
       shares a pending read serves.
@@ -411,6 +403,7 @@ invalidation. This is a closed list:
   identical calls, such as `--verify`, `cat-file -t`, `ls-tree --full-tree` and `merge-base --all`. A `log` or `show`
   format may use only placeholders the mailmap cannot change (`%H`, `%P`, `%T`, `%B` and the like). A full-ID read with
   any other option is not servable, and the counter reports how many such reads each run had (none at `00c64171`).
+  An object read made while a review lock is held, or in a movement check, stays fresh (§ 1) and is not servable.
   `diff` and `merge-tree` are not on the list: a diff's output follows later options and configuration, and `merge-tree`
   writes objects.
 - **Repository constants.** `rev-parse --git-common-dir`, `--absolute-git-dir` or `--git-dir`, and `--show-toplevel`,
@@ -514,6 +507,9 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
       the process, `makeGitExec` for a test case, the store's ports for their store), so the scope would be accidental
       rather than one command.
     - _Callers marking reads as immutable:_ explicit, but every reader must opt in.
+- **Sharing the Candidate target base's merge-base.** Declined. `readGitCandidateTargetBase`'s merge-base repeats (916
+  in `review-status-base-movement`) are nearly all (906) made in the hosted applicability context's movement checks
+  (`observeEndpoints` in `hosted-applicability-context.ts`), which § 1 keeps fresh.
 - **Sharing the local review target's object reads.** Declined. `readGit` in `repository-target.ts` repeats its
   full-ID reads (`rev-parse --verify <oid>`, `cat-file -t <oid>`, `rev-parse <oid>^{tree}`) across the target
   derivations of one command: in local preparation and attestation (`prepareLocalReview`,
@@ -531,7 +527,7 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   trigger files' starts, and the repository's object format, which the check would need, costs one read per
   invocation.
 - **The trigger's numerator.** Servable repeats only, chosen. Repeats the design keeps fresh or does not change are
-  17.7% and 20.5% at `00c64171`. Counted, they would fire the trigger whatever the reader fixes did, and a memo could
+  19.7% and 28.4% at `00c64171`. Counted, they would fire the trigger whatever the reader fixes did, and a memo could
   serve none of them.
 - **The store suites' remaining cost.** Each slow fixture built once per file, chosen: it removes the per-case
   rebuild, 18–35% of the follow and copy suites' starts. The rejected or deferred alternatives:
@@ -632,8 +628,8 @@ for scale.
 | § 2.2's two loops, at two item counts                    | taken before § 2 | starts do not grow with the item count   |
 | `pre-publication-delta.test.ts`, per command             | 12,164 starts    | at least 15% fewer after phases 1 and 2  |
 | `pre-publication-delta.test.ts`, per case                | 507 starts       | at least 35% fewer after phases 1–3      |
-| `review-status-base-movement.test.ts`, per command       | 30,189 starts    | at least 20% fewer after phases 1 and 2  |
-| `pre-publication-correction-proof.test.ts`, per command  | 12,622 starts    | at least 15% fewer after phases 1 and 2  |
+| `review-status-base-movement.test.ts`, per command       | 30,189 starts    | at least 16% fewer after phases 1 and 2  |
+| `pre-publication-correction-proof.test.ts`, per command  | 12,622 starts    | at least 12% fewer after phases 1 and 2  |
 | `markdown-fix.test.ts`, its five large-corpus cases      | 1,183 starts     | at least 80% fewer                       |
 | `store-ref-follow-copy-handoff.test.ts`, per case        | 730 starts       | at least 15% fewer after phase 3         |
 | `store-ref-copy-journal-exits.test.ts`, per case         | 611 starts       | at least 12% fewer after phase 3         |
@@ -642,9 +638,9 @@ for scale.
 - **Per case:** a file's total starts, setup and hooks included, divided by the cases the test runner reports it ran,
   counted the same way on both revisions.
 - **Bases.** Each target sits under its basis at `00c64171`:
-    - `pre-publication-delta` per command: servable repeats are 26.9% of starts.
-    - `review-status-base-movement` per command: servable repeats are 34.5%.
-    - `pre-publication-correction-proof` per command: servable repeats are 39.1%.
+    - `pre-publication-delta` per command: servable repeats are 24.8% of starts.
+    - `review-status-base-movement` per command: servable repeats are 26.7%.
+    - `pre-publication-correction-proof` per command: servable repeats are 25.9%.
     - `markdown-fix`: per-path directory resolution is 1,124 of 1,183 starts.
     - Follow and copy suites: the fixture makes 34.8% and 18.4%. Built once in each file, it saves about 31% and
       15.5%: the build each file keeps costs 375 starts, since it also builds `preparedRefSync`'s template.
