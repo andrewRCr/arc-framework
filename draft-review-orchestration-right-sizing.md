@@ -5,8 +5,8 @@
 - **Purpose:** Make the path from verification to merge lighter for the person and the agent while keeping a specific,
   repeatable structure: state the few approvals and checks that must hold and the decisions only the agent can make,
   move everything else into the CLI or into detail that arrives when it is needed, and cut what is left.
-- **State:** Draft — maturing (2026-12-08). The throughline, the inbound sort and the boundary are agreed; the cut
-  and the open items remain.
+- **State:** Draft — maturing (2026-12-08). The throughline, the inbound sort and the boundary are agreed and the cut
+  has landed; the open items remain.
 - **Created:** 2026-07-27
 
 ---
@@ -33,7 +33,8 @@
     - Findings and review terms take the shape recorded under Direction So Far, agreed so far and open to revision as
       the throughline is written. The replay's single large landing is not taken as typical.
     - Local review by default, hosted review as an opt-in and the frontline lane's removal are decided in
-      `local-review-default`.
+      `local-review-default`. This unit lands after it and after `applicability-by-head-movement` (the Owner,
+      2026-12-08), since its model assumes one lane and the restored applicability rule.
     - The step test for the agent: a step stays with the agent only when the agent adds a judgment, authored text, or
       the Owner's answer. Passing a result back unchanged, re-supplying state the CLI holds, and reads the next command
       could make itself move into the CLI. The records stay; the carrying does not.
@@ -118,8 +119,8 @@
     - Three counters for one lane: complete passes, fix-check rounds, and the logical pass number.
     - Phase 2's alignment checks and the always-present completion notes: who reads them.
     - The author check's findings taking a full approval round.
-- **Next:** run the cut (names agreed by the Owner, 2026-12-08: cohort `review-right-sizing`; members
-  `review-guidance-cut`, `applicability-by-head-movement`, `local-review-default`); then the open items.
+- **Next:** the open items under Throughline: Open Items and Open above, then a second boundary read: what stays
+  here is still large (the Candidate record alone is about 5,600 lines referenced from 110 files).
 
 ---
 
