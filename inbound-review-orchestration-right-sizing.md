@@ -283,16 +283,6 @@
   discharge, re-encode Candidate subject identity proportionately, and state one bounded-wait policy. Consume
   `host-policy-evidence`'s truthful host-read shape rather than pruning correctness work into this WU.
 
-### `[ ]` **Rename the review-gate module for the architecture that remains**
-- _Created:_ `2026-08-10`
-- _Id:_ `e7486ae8`
-
-- _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: TBD`), housekeep drain (2026-08-10).
-- _Concern:_ `src/scripts/review-gate/` now contains review architecture after the required-status gate was retired;
-  its name collides with ARC's technical use of “gate” and deepens with every new module.
-- _Approach:_ settle directory-only versus vocabulary-wide rename scope, then sequence the mechanical move after
-  `review-protocol-alignment` so in-flight branches do not all conflict on imports and paths.
-
 ### `[ ]` **Make the review-exempt route reachable from caller-held facts**
 - _Created:_ `2026-09-07`
 - _Id:_ `5d1d57d6`
