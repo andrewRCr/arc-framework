@@ -122,24 +122,17 @@ compares the same tests on both revisions.
   unchanged.
 
     - `[ ]` **1.4.a The batched path, and today's loop after a throw**
-        - Its parameter takes `read` and the optional `readMany`, so every current argument, the rename plan view
-          among them, still fits.
-        - Build `test-first` (one behavior at a time):
-            - With `readMany`, versions are compared in item order, and the first refusal or `version-conflict` is
-              returned.
-            - Without `readMany`, or after it throws, today's loop runs and its result is returned, stopping at its
-              first refusal or conflict.
-            - In the additive decompose path, a batch that throws after an earlier item's refusal still yields
-              `recheckDecomposeAdditiveRefusal`'s recovery for that refusal, and one that throws while today's loop
-              then completes returns that loop's result.
+        - `revalidateLifecycleRecords` takes `read` and the optional `readMany`, reads every acquired record in one
+          `readMany` when offered, and compares the results in item order through the same loop as the single reads;
+          without it, or after it throws, it reads one record at a time and stops at the first refusal or conflict.
+        - Tests: `revalidate-lifecycle-records.test.ts` (order, both failure orders, the fallbacks) and
+          `additive-revalidation.test.ts` (a refusal before the thrown batch keeps its retry command; a thrown batch
+          then a clean loop reaches the write).
 
     - `[ ]` **1.4.b The counting tests on the two paths that revalidate**
-        - Each test uses Task 1.1.c's workload and counts only the starts inside `revalidateLifecycleRecords`.
-        - Through the store `arc status --session-init` composes, `createStoreUserReferencePrepareContext`'s
-          revalidation starts no more Git processes at the larger of two acquired-record counts.
-        - Publication's reconcile applies through `applyStoreCurrentWuReconcile`, which revalidates its prepared
-          records directly or through `applyPreparedLifecycleWrite`; through the store publication composes, that
-          revalidation starts no more Git processes at the larger of two record counts.
+        - `reconcile-revalidation-git-starts.test.ts`, through the command store at the workload's two sizes:
+          session start's user-reference revalidation starts 3 Git processes for 5 and for 11 records (9 and 15 at the
+          base); publication's reconcile apply 1 for 3 and for 6 records (3 and 6).
 
 ### `[ ]` **1.5 Alias candidates resolved from one lookup capture — § 2.2**
 
