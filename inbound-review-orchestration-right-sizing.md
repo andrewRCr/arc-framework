@@ -1746,3 +1746,74 @@
 
 - _Captured during:_ `adopter-install-authority` integration, 2026-12-07 (Owner-requested routing, placed by the PM).
 
+### `[ ]` **Move review procedure from prose into command results and checks (guidance audit, review slice)**
+- _Created:_ `2026-12-08`
+- _Id:_ `d5bc5ad7`
+
+- _Observation:_ The guidance audit classed every line of the review methods and the verification-to-integration
+  workflows: 16 files and the review block of `AGENTS.md`, 257,686 bytes at `3803f2b580`. By class: 28% is procedure a
+  session carries out by hand that a command could perform or print (71.0 KB); 19% restates what a command already
+  prints, performs or refuses (50.0 KB); 6% repeats a rule another passage states (15.4 KB); 4% a check or typed refusal
+  could own (11.1 KB); 30% is judgment that needs a model's reading (77.7 KB); the rest is structure and approval
+  callouts. `integrate-work-unit` is 85% the first two classes.
+
+  Two facts from 56 session transcripts (10-20 to 12-08) shape the list:
+  - 98% of 5,450 runs of the review, integration, Candidate and delivery commands were piped through a filter or
+    redirected to a file, including all 406 runs of `arc review status`. Sessions write a script to pull out the state,
+    the action name and the payload, then another to feed the payload to the next command.
+  - In every result a session read whole, `nextAction` was a bare name. `arc review status` returns
+    `review-hosted-request` and a payload; only the workflow says which command takes it. The checkpoint's and the
+    merge's remedies, `arc delivery entry inspect`, `arc attest`, `arc publish` and refusals do name a runnable
+    continuation.
+
+- _Approach:_ sort the design's text moves into three groups.
+
+  **Cut once the design says so; the command already carries it (65 KB):**
+  - `integrate-work-unit` § 10's checkpoint, merge and retry arms (10.0 KB): each result carries `remedy.text` and
+    `remedy.argv`, or `attestArgv`. Parsed checkpoint results showed six of the 33 state and action pairs § 10 names.
+  - The release-notes format rules, which the readiness facts already refuse as `malformed-release-notes`; § 11's
+    account of what `arc teardown` does; § 3's settled-review check. `review-settled` is in the workflow three times
+    and in no source file.
+  - `review-triage`'s account of what `arc review respond` copies, renders and binds (5.2 KB), and `review-response`'s
+    planner states (4.7 KB).
+  - `code-review-standard` and `code-review-frontline`, whose defaults the typed `standard-review/v1` contract renders.
+  - Duplicates: convergence and "a complete pass never replaces a fix check" in five places (home `review-model`
+    § Convergence and permission); severity and gating in three (home `review-triage` § 2); chunked carrier mode in
+    three; the pass caps in four, and in no source constant. `review-model` § Review family is a 4.9 KB table of links
+    that every review method loads.
+
+  **Needs CLI work first (82 KB):**
+  - Every review result names its continuation as a command line with its input, as the checkpoint's remedies do, or
+    one driver walks the chain (`b4c2a732`). This carries 22.3 KB: `integrate-work-unit` § 2, `prepare-work-unit`'s
+    state list, `code-review`'s local, hosted-await and settlement sections, `review-response`'s leaves.
+  - One verb opens the singleton change request: exact-head validation, the lock, creation, the host template and the
+    pinned design link (8.9 KB of `integrate-work-unit` § 1, plus 1.9 KB of `pull-request-format`).
+  - One verb owns the review copy's export, commit and removal, now hand steps in four files (`cb1a25b2`, `995cf79a`).
+  - The checkpoint runs the reconcile and shows the host's review in its ready evidence (`3338762c`); the merge calls
+    closeout and the configured archive (`b838cc68`).
+  - `arc review pre-publication` keeps its own continuation and sizes its own target; each carrier measures its own
+    target instead of a separate chunk gate (`a06df87c`, `cac81d52`).
+  - The findings round becomes one resumable action (`6b83a3b1`); `respond` prints the fix commit message and returns
+    the lane's earlier rejections; an offer carries the lane's counts and the looks it admits (`0c9a1d94`).
+  - `arc review hosted await` returns the check state with its pending result, replacing a fixed diagnostic call.
+  - Adversarial review has one command, `record`. Its prompt, report schema, fix-check prompt, kept reviewed versions,
+    kept prompts and report layout are 12.0 KB carried by hand (`438f2bfe`, `bdcccc8f`, `11aa9224`).
+  - Checks and refusals: the verified-fix replay refuses without gate evidence at the approved scope (the mapping is
+    written four times); `arc attest` refuses on a pending capture, missing member-close evidence, no merge gate at the
+    head, an unmet criterion or changed criterion text; a durable Owner-accepted terminus for an exact Errand target
+    replaces a conversational one (`df71b130`); the record verb refuses a pass whose named approval is missing or spent;
+    a title check under `merge.strategy: squash`.
+
+  **Stays as prose (78 KB):** shared causes, successor passes, the re-inspection test and the trend readings
+  (`review-model`); the adversarial identity contract, exit-gate judgment, fold grounding and context provisioning;
+  the rubrics (`spec-review`, `code-review-author`); verifying a finding against source and grading it; the risk call;
+  what a pull request says; the criteria walk and its marking; alignment and completion notes. The successor-pass
+  judgment is written in three files and one home would serve.
+
+  For the output itself: print a short reading first (the state, what to do next, the exact command, any approval
+  text) and keep the JSON behind a flag.
+
+- _Captured during:_ the guidance audit's review slice (`audit.ARC`, 2026-12-08), an investigation that changes no file.
+  The method text was present in every session that ran these commands, so the transcripts do not show whether a
+  session manages without it; the audit's pilot tests that.
+
