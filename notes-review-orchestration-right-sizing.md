@@ -249,7 +249,7 @@ The draft holds each decision, by subject. Settled so far:
   from the reviewed draft and given the script. Held until the fix check has attacked the rule: the cohort record's
   line that names the 1:45 pm restatement as binding, and the notice to the project manager for the rebuild. Entry
   `5d49a058` arrived at 4:13 pm CT from the same unit and waits for the Owner's fold.
-- Author grounding of the folds (4:20 to 4:40 pm CT), after the compaction's recovery. Checked at source:
+- Author grounding of the folds (4:17 to 4:22 pm CT), after the compaction's recovery. Checked at source:
   `analyzeBaseOverlap` and `comparisonBase` as the four lookups reported them; the folded entry's trace
   (`readRoutedObligation` awaits `composeNativePublishedStatusGrants`, discards the result and returns
   `readUnreservedObligation`, which reads two loci as settled). Corrections that carry out the 4:14 pm decision as
