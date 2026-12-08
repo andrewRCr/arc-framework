@@ -59,12 +59,12 @@ The direction is the Owner's (2026-12-08, 3:06 and 3:13 pm CT). Everything below
 
 A bounded read by this session with two partial source inventories. Treat it as leads; the design re-reads each.
 
-| Place                  | What is there                                        | Where a boundary applies              |
-| ---------------------- | ---------------------------------------------------- | ------------------------------------- |
-| Each unit's ref        | Eight `review/` kinds, the Candidate among them      | `decodeRecord`; the registry's format |
-| Git's common directory | Six `review-gate` namespaces, two more directories   | `namespaceRoot`; two direct sites     |
-| Review pin refs        | `refs/arc/review/local/`, `local-scope/`; not synced | the two files that build them         |
-| Outside the store      | Hosted comments; the meta's Candidate id             | cannot be reset                       |
+| Place                  | What is there                                        | Where a boundary applies            |
+| ---------------------- | ---------------------------------------------------- | ----------------------------------- |
+| Each unit's ref        | Eight `review/` kinds, the Candidate among them      | `decodeRecord`; the registry format |
+| Git's common directory | Six `review-gate` namespaces, two more directories   | `namespaceRoot`; two direct sites   |
+| Review pin refs        | `refs/arc/review/local/`, `local-scope/`; not synced | the two files that build them       |
+| Outside the store      | Hosted comments; the meta's Candidate id             | cannot be reset                     |
 
 - Every stored record carries a format number in its ref's metadata; writes take it from the registry, where
   `formatVersion: 1` is set for every kind in one line.
