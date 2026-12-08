@@ -146,3 +146,31 @@
 
 - _Captured during:_ `concurrent-integration-characterization` Task 7.3, 2026-09-15.
 
+### `[ ]` **Let an explicit Owner merge authorization bind a later head the tooling proves carries no unseen change**
+- _Shapes:_ `Throughline, Open: a merge approval carried to a later head the tooling proves unchanged`
+- _Created:_ `2026-12-08`
+- _Id:_ `230c2f0b`
+- _Routed from:_ c1df4ad2-ea45-4e8d-9852-2546ab41f01b § Inbound
+
+- _Observation:_ `DEV-RULES.ARC` § Review-Increment Invariant says a pre-composition direction "never" grants
+  "prospective merge authority over a head that does not yet exist", `run-errand`'s integration interlock binds
+  approval to one exact request, and `arc errand merge` binds `approvedTarget.headSha` exactly. So an Owner who
+  explicitly approves a merge ahead of time is re-asked whenever the head moves at all — even by a conflict-free
+  base merge that cannot carry agent-authored content. That overrides the holder's own decision rather than guarding
+  it: the invariant exists to stop the agent inferring or manufacturing merge authority, not to stop the Owner
+  granting it conditionally. The re-ask also trains reflexive approval, which weakens the gate it protects. Same
+  shape as `WORKING-MEMORY`'s standing rule for review acceptance — ARC may report that the subject moved, not
+  revoke or re-ask on the strength of that movement alone.
+
+- _Approach:_ let an explicit prior authorization cover a later head within a mechanically witnessed envelope,
+  never an agent judgment of "no semantic change" (that is self-attestation). A candidate envelope: the only
+  movement is a conflict-free base merge; the change's own diff against the new base equals the approved diff
+  (`base drift`'s overlap read already proves the disjoint case); review re-resolves clean or exempt with no new
+  finding; required checks green. Any agent-authored delta, conflict, new finding, or substantive overlap falls
+  back to an ordinary stop, and the applied carry-forward is disclosed where the Owner reads. Needs a typed
+  authorization scope on the merge verbs, not only a prose change — and it is a fourth instance for the buffer
+  item "Reconcile the three Owner-acceptance instances behind one primitive, or record why not".
+
+- _Captured during:_ housekeep drain session, integrating the `planning-path-subcohort-depth` Errand ahead of the
+  paused housekeep PR, 2026-09-30.
+
