@@ -208,7 +208,7 @@ per-branch; a ref store collapses that into a listing.
 
 ### 4.1 What stays settled
 
-From [storage evolution][storage-evolution] and the arc-backend and local-mode drafts. Settled here means carried
+From storage evolution and the arc-backend and local-mode drafts. Settled here means carried
 forward, not fixed: the strategy is long-standing and malleable, and research or the spikes (§ 11) may revise any of
 it.
 
@@ -290,10 +290,9 @@ notes (`draft-arc-backend.md`, lines 422–424). What was missing was separating
 - **Open-source ecosystems** keep dedicated RFC repositories reviewed by pull request (Rust RFCs, Kubernetes KEPs,
   Python PEPs, React and Ember RFCs).
 - **In-code-repository PR review** of design documents is common mainly for ADRs, not full specs.
-- ARC already treats most planning edits as needing no human review: the auto-merge lane
-  ([work organization][work-org] § Auto-Merge Lane) merges `draft-*`, `tasks-*`, `meta-*`, `notes-*`, and `cohort-*`
-  grooming; only `spec-*`, `prd-*`, and constitutional surfaces are reviewed-lane, and a work unit's spec is approved
-  in session at Gate 1.
+- ARC already treats most planning edits as needing no human review: the auto-merge lane (work organization § Auto-Merge
+  Lane, at `ccd29b4488`) merges `draft-*`, `tasks-*`, `meta-*`, `notes-*`, and `cohort-*` grooming; only `spec-*`,
+  `prd-*`, and constitutional surfaces are reviewed-lane, and a work unit's spec is approved in session at Gate 1.
 
 ---
 
@@ -983,8 +982,8 @@ commits.
 `spec-delivery-rebuild-continuity.md`, `report-coupling-blast-radius-audit.md`.
 
 **Stable internal documents:** [ADR-012][adr-012], [ADR-022][adr-022], [ADR-027][adr-027], [ADR-033][adr-033],
-[ADR-035][adr-035], [DEV-RULES.ARC][dev-rules-arc], [DEV-RULES.PROJECT][dev-rules-project],
-[Storage evolution][storage-evolution], [Concurrent work][concurrent-work], [Work organization][work-org],
+[ADR-035][adr-035], [DEV-RULES.ARC][dev-rules-arc], [DEV-RULES.PROJECT][dev-rules-project], Storage evolution
+(`strategy-storage-evolution.md` at `3e405898ff`), [Concurrent work][concurrent-work], [Work organization][work-org],
 [Stacked delivery build versus compose][delivery-analysis], [Storage landscape research, 2026-07][storage-landscape].
 
 **Code:** `packages/arc-framework/src/lib/user-sync/`, `src/lib/git/ref-tree.ts`, `src/lib/errand/`,
@@ -1021,7 +1020,6 @@ commits.
 [adr-035]: ../../adr/adr-035-keep-operational-state-in-repository-refs.md
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
 [dev-rules-project]: ../../../system/rules/DEV-RULES.PROJECT.md
-[storage-evolution]: ../../strategies/project/strategy-storage-evolution.md
 [concurrent-work]: ../../strategies/arc/strategy-concurrent-work.md
 [work-org]: ../../strategies/arc/strategy-work-organization.md
 [delivery-analysis]: analysis-stacked-delivery-build-vs-compose.md

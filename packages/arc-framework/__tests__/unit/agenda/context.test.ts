@@ -253,6 +253,20 @@ describe("agenda handoff fields off the branch", () => {
     ]);
   });
 
+  it("leaves another identity's records in the clone out of a same-owner resume", async () => {
+    const { f, input } = await storeFixture();
+    f.identity("bob");
+    await seed(f, recordReferences["personal/document"](OwnerIdentitySchema.parse({ type: "person", name: "bob" }), "scratch/bob-only.md"),
+      "Bob's notes.");
+    f.identity("andrew");
+    expect(freshnessGaps((await compileResumeContext(input)).steps)).toEqual([]);
+
+    await seed(f, cohortRecord, "# Cohort: `group`\n\n**Parent:** [none]\n\n**Purpose:** Group work.\n");
+    const gaps = freshnessGaps((await compileResumeContext(input)).steps);
+    expect(gaps).toEqual([expect.objectContaining({ text: expect.stringContaining("cohort/document group") })]);
+    expect(gaps[0]).not.toMatchObject({ text: expect.stringContaining("bob-only.md") });
+  });
+
   it("lists an archived generation's edit without marking the entering generation's meta as changed", async () => {
     const f = handoffStore();
     const archived = await seed(f, workUnit, makeMetaFixture("work", { state: "Shipped" }),

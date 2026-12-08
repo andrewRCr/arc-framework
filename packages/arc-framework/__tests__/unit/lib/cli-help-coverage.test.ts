@@ -15,12 +15,11 @@ const namespaces: Readonly<Record<string, readonly (readonly [string, readonly s
     ["Choose review work:", ["pre-publication", "resolve", "changeset", "lane", "adversarial"]],
     ["Run and respond:", ["frontline", "hosted", "local", "respond", "reduce", "terminus"]],
     ["Check readiness:", ["status", "readiness", "checks", "change-request", "merge-method"]],
-    ["Clear planning changes:", ["planning-lane", "planning-grooming"]],
   ],
   user: [
     ["Inspect and synchronize:", ["status", "sync", "save", "load", "push", "fetch", "pull"]],
-    ["Manage workspaces:", ["add", "open", "close"]],
-    ["Maintain notes and inbox:", ["compact", "reconcile-references", "inbox-list", "inbox-mark-execute-bound", "inbox-remove"]],
+    ["Prepare an identity:", ["add"]],
+    ["Maintain notes and inbox:", ["compact", "reconcile-references", "inbox-list", "inbox-remove"]],
   ],
   errand: [
     ["Find and open work:", ["queue", "next", "check", "open", "link", "materialize"]],
@@ -83,6 +82,12 @@ describe("help inventory", () => {
     const help = tree(scan).get("")?.helpInformation() ?? "";
     const section = help.split("Set up and maintain ARC:\n")[1]?.split(/\n\S/u)[0] ?? "";
     expect(section).toMatch(/^ {2}store\s+Manage ARC state stored in Git refs/mu);
+  });
+
+  it.each(["user inbox-remove", "errand open", "errand link"])("omits title-file options from %s", (path) => {
+    const command = scan.commands.find((entry) => entry.path === path);
+    expect(command).toBeDefined();
+    expect(command?.options.filter((option) => /--inbox-(title|entry)-file/u.test(option.flags))).toEqual([]);
   });
 
   it("explains file/stdin and JSON output on registered request pages without copying schemas", () => {

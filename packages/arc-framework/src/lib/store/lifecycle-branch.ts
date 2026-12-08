@@ -1,4 +1,6 @@
 /** Current work-branch selection over explicit repository-qualified lifecycle links. */
+import { ParsedMetaRecordSchema } from "../active/meta-schema.js";
+import { writeMetaBranch } from "./kinds/meta/writers.js";
 import type { BranchLink } from "./links.js";
 import type { StoreRecord } from "./read.js";
 /** Link selection preserves ambiguity rather than crossing repository authority. */
@@ -30,3 +32,16 @@ export function selectWorkBranchLink(record: Pick<StoreRecord, "links">,
  * @returns Local branch name.
  */
 export function workBranchName(ref: string): string { return ref.replace(/^refs\/heads\//u, ""); }
+
+/** Move the meta's Branch cell with a renamed link only when the cell named that link's branch, so renaming a
+ * retained link leaves the work branch in place.
+ * @param record - The meta whose parsed Branch cell is compared.
+ * @param content - The meta content the cell is written into.
+ * @param rename - The branch link before and after the rename.
+ * @returns The content, its cell on the renamed branch when it named the prior one.
+ */
+export function followRenamedBranch(record: Pick<StoreRecord, "fields">, content: string,
+  rename: { readonly prior: BranchLink; readonly next: BranchLink }): string {
+  return ParsedMetaRecordSchema.parse(record.fields).branch === workBranchName(rename.prior.ref)
+    ? writeMetaBranch(content, workBranchName(rename.next.ref)) : content;
+}

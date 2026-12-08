@@ -190,6 +190,26 @@ describe("existing delivery plan resolution", () => {
     })).resolves.toEqual({ status: "indeterminate", reason: "substrate-unreachable" });
   });
 
+  it("carries the rename source's condition and remedy into an indeterminate resolution", async () => {
+    const remedy = { text: "Pull state, then retry." };
+    const source: DeliveryRenameTransitionSource = {
+      enumerate: async () => ({
+        status: "refused", reason: "substrate-unreachable", condition: "The store's lineage could not be read.", remedy,
+      }),
+    };
+
+    await expect(resolve({ plans: [plan("unreachable", "old-unit")], source })).resolves.toEqual({
+      status: "indeterminate", reason: "substrate-unreachable", condition: "The store's lineage could not be read.", remedy,
+    });
+    await expect(resolveForwardDeliverySubject({
+      records: [plan("unreachable", "old-unit")],
+      currentWorkUnitId: "current-unit",
+      recordWorkUnitId: (value) => value.workUnitId,
+      authority: { status: "established", ref: "refs/heads/main" },
+      transitionSource: source,
+    })).resolves.toMatchObject({ status: "indeterminate", condition: "The store's lineage could not be read.", remedy });
+  });
+
   it("treats a cycle that never reaches the current unit as no match", async () => {
     await expect(resolve({
       plans: [plan("cycle", "unit-a")],

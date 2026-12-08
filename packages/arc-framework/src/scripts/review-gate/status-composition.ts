@@ -4,6 +4,7 @@ import { rethrowNativeRefusal } from "../../lib/store/native-refusal.js";
 
 
 import type { ReviewStatusRoute } from "./status-route.js";
+import { projectReviewStatusPublicationRefusal, readReviewStatusCandidateRefusal } from "./status-candidate-refusal.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { workUnitPathTreatmentContext } from "../../lib/base-drift/current-adapters.js";
 import type { DeliveryHostPort } from "../../lib/delivery/host.js";
@@ -56,7 +57,7 @@ import { optionalReviewStatusJudgment, type ReviewStatusPolicyJudgment } from ".
 import { deliveryHeadRef, selectDeliveryReviewStatusTarget } from "./status-delivery-target.js";
 import { composeNativeDeliveryStatusGrants } from "./runtime/native-delivery-status-grants.js";
 import { composeNativePublishedStatusGrants } from "./runtime/native-published-status-grants.js";
-import { resolveDeliveryStatusAdmission } from "./status-delivery-admission.js";
+import { readDeliveryStatusPassFailure, resolveDeliveryStatusAdmission } from "./status-delivery-admission.js";
 import {
   createHostedReservationDischargeReader,
   resolveHostedReservationTargets,
@@ -84,6 +85,7 @@ import {
 } from "./policy/hosted-reservation-admission.js";
 import { selectReviewCoverageChoice } from "./policy/review-coverage-selection.js";
 import { composePublishedSingletonReview } from "./status-singleton.js";
+import { readSingletonStatusPassFailure } from "./status-pass-failure.js";
 import { readUnreservedObligation } from "./status-unreserved-obligation.js";
 import {
   bindDeliveryReviewTerminusOffer,
@@ -360,8 +362,9 @@ export async function readRoutedObligation(
     return { state: "blocked", detail: "The target branch does not identify a work unit." };
   }
   const workUnit = subject.workUnitId;
-  invocation = await resolveNamedReviewWorkUnitInvocation({ ...invocation, cwd, exec,
+  const selected = await resolveNamedReviewWorkUnitInvocation({ ...invocation, cwd, exec,
     workItem: invocation.workItem ?? subject.workItem }, workUnit);
+  invocation = selected;
   const reviewRecordStore = invocation.store;
   try {
     const boundary = (await readSubmissionBoundaryVersioned(cwd, workUnit, { store: reviewRecordStore, owner: invocation.workItem })).boundary;
@@ -375,6 +378,8 @@ export async function readRoutedObligation(
     const record = versionedRecord.record;
     const settings = (await readConfigSettings(cwd)).settings;
     const baseBranch = settings["branch.base"];
+    const candidateRefusalInput = { ...invocation, cwd, name: workUnit, baseBranch, exec, rawExec,
+      record, recordVersion: versionedRecord.version };
     const candidateHead = subject.member?.candidateHead ?? target.headSha;
     const correctiveContinuation = "deliveryContinuation" in boundary
       ? boundary.deliveryContinuation
@@ -447,7 +452,7 @@ export async function readRoutedObligation(
       if (!projectedHistorical.ok) return { state: "blocked", detail: projectedHistorical.detail };
       effective = projectedHistorical.effective;
       if (effective.state !== "current") {
-        return { state: "blocked", detail: "The owning work-unit Candidate is not current." };
+        return await readReviewStatusCandidateRefusal(candidateRefusalInput, effective, target.headSha);
       }
       const terminalCoordinates = continuationState.members.at(-1)?.coordinates ?? undefined;
       const terminalCoordinateAdvance = await projectGitDeliveryTerminalCoordinateAdvance({
@@ -507,15 +512,13 @@ export async function readRoutedObligation(
       if (!projectedCurrent.ok) return { state: "blocked", detail: projectedCurrent.detail };
       effective = projectedCurrent.effective;
     }
-    if (effective.state !== "current"
-      || (correctiveContinuation === undefined && effective.recognizedTarget.revision !== candidateHead)) {
-      return { state: "blocked", detail: "The owning work-unit Candidate is not current." };
+    if (effective.state !== "current") return await readReviewStatusCandidateRefusal(candidateRefusalInput, effective, target.headSha);
+    if (correctiveContinuation === undefined && effective.recognizedTarget.revision !== candidateHead) {
+      return { state: "blocked", detail: "The owning work-unit Candidate recognized a different review head." };
     }
     const candidateSubjectDigest = effective.recognizedTarget.subject.subjectDigest;
-    if (boundary.candidateId !== record.attestation.candidateId
-      || boundary.candidateSubjectDigest !== candidateSubjectDigest) {
-      return { state: "blocked", detail: "The publication boundary belongs to a different Candidate subject." };
-    }
+    const publicationRefusal = projectReviewStatusPublicationRefusal(boundary, effective, invocation);
+    if (publicationRefusal !== null) return publicationRefusal;
     // A carried reservation is not itself an unsettled obligation — nothing clears it, so reading it
     // that way reports every hosted-first work unit as forever mid-review. What settles it is the
     // reserved source's own verdict on the lane.
@@ -668,6 +671,9 @@ export async function readRoutedObligation(
       judgment = nativeGrants.judgment;
       composedDischarges = nativeGrants.composedDischarges;
       const firstOutstandingIndex = findOutstandingIndex();
+      const firstTarget = deliveryTargets[firstOutstandingIndex];
+      const statusRoute = options.statusRoute ?? { kind: "target", target } as const;
+      const passFailure = await readDeliveryStatusPassFailure({ cwd, exec, store, repositoryId, route: statusRoute, target: firstTarget });
       const rawFirstOutstanding = discharges[firstOutstandingIndex];
       let firstOutstanding: Parameters<typeof composeDeliveryReviewObligation>[0]["discharges"][number] | undefined =
         composedDischarges[firstOutstandingIndex];
@@ -690,10 +696,9 @@ export async function readRoutedObligation(
           index === firstOutstandingIndex ? selectedDischarge : discharge
         ));
       }
-      const firstTarget = deliveryTargets[firstOutstandingIndex];
       const forcedSourceWithOffer = judgment?.sourceId !== undefined && judgment.sourceId !== "delegated-agent"
         && firstOutstanding?.coverageSelectionAction !== undefined;
-      if (firstOutstanding !== undefined && firstTarget !== undefined && coverageSelection?.state !== "refused"
+      if (passFailure === null && firstOutstanding !== undefined && firstTarget !== undefined && coverageSelection?.state !== "refused"
         && (firstOutstanding.coverageSelectionAction === undefined || forcedSourceWithOffer)
         && (firstOutstanding.nextSource !== null || forcedSourceWithOffer)) {
         const admission = await resolveDeliveryStatusAdmission({ ...invocation, cwd, exec, rawExec, settings,
@@ -704,7 +709,7 @@ export async function readRoutedObligation(
           index === firstOutstandingIndex ? admission.discharge : discharge);
       }
       return composeDeliveryReviewObligation({
-        statusRoute: options.statusRoute ?? { kind: "target", target },
+        statusRoute, passFailure,
         targets: deliveryTargets,
         discharges: composedDischarges,
         ...(judgment?.coverage === undefined ? {} : { requestCoverage: judgment.coverage }),
@@ -723,16 +728,17 @@ export async function readRoutedObligation(
     if (singletonDiffBase === undefined) {
       return { state: "blocked", detail: "The singleton Candidate diff base is unavailable." };
     }
-    return await composePublishedSingletonReview({
+    const singleton = {
       ...invocation,
-      statusRoute: options.statusRoute ?? { kind: "target", target },
+      statusRoute: options.statusRoute ?? { kind: "target" as const, target },
       cwd, exec, settings, reservation, record, workUnit, candidateSubjectDigest,
       recordVersion: RecordVersionSchema.parse(versionedRecord.version),
       baseRevision: singletonDiffBase,
       target: { repository: target.repository, pullRequest, headSha: target.headSha },
       ...(judgment === undefined ? {} : { judgment }),
       readDischarge,
-    });
+    };
+    return await readSingletonStatusPassFailure(singleton) ?? await composePublishedSingletonReview(singleton);
   } catch (error) {
     rethrowNativeRefusal(error);
     return {

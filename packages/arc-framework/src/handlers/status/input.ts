@@ -15,10 +15,6 @@ export interface StatusCliOptions {
   conflicts?: boolean | string;
   /** `--local`: render explicit user/project views from local refs without a network read. */
   local?: boolean;
-  /** `--staged`: render the `--project` view's tree inputs from the git index (the pre-commit regen source). */
-  staged?: boolean;
-  /** `--write`: with `--project --staged`, write the rendered view to the tracked ROADMAP atomically. */
-  write?: boolean;
   /** `true` opts a slug query into live membership; `false` skips network reads for live-default views. */
   fetch?: boolean;
   json?: boolean;
@@ -36,8 +32,6 @@ export const StatusCommandInputSchema = z.object({
   project: z.boolean().optional(),
   conflicts: z.union([z.boolean(), z.string().min(1)]).optional(),
   local: z.boolean().optional(),
-  staged: z.boolean().optional(),
-  write: z.boolean().optional(),
   fetch: z.boolean().optional(),
   json: z.boolean().optional(),
   writeCompactionSeed: z.boolean().optional(),
@@ -52,12 +46,6 @@ export const StatusCommandInputSchema = z.object({
   }
   if (value.writeCompactionSeed === true && value.sessionInit !== true) {
     refinement.addIssue({ code: "custom", path: ["writeCompactionSeed"], message: "Requires --session-init." });
-  }
-  if (value.staged === true && value.project !== true) {
-    refinement.addIssue({ code: "custom", path: ["staged"], message: "Requires --project." });
-  }
-  if (value.write === true && (value.staged !== true || value.json === true)) {
-    refinement.addIssue({ code: "custom", path: ["write"], message: "Requires --project --staged without --json." });
   }
 });
 
@@ -75,8 +63,6 @@ export const statusCommandInputRegistration = {
     "option.conflicts": "conflicts",
     "option.local": "local",
     "option.no-fetch": "fetch",
-    "option.staged": "staged",
-    "option.write": "write",
     "option.fetch": "fetch",
     "option.json": "json",
     "option.write-compaction-seed": "writeCompactionSeed",

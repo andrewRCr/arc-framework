@@ -26,16 +26,16 @@ it.each([
   { options: { revise: "cut.json", apply: authority }, reason: "unsupported", remedy: decomposeRevisionStep("origin") },
   { options: { discard: true as const }, reason: "unsupported", remedy: decomposeDiscardStep() },
   { options: { discard: true as const, apply: authority }, reason: "unsupported", remedy: decomposeDiscardStep() },
-  { options: { finish: true as const }, reason: "finish-map-operand", remedy: "arc decompose origin --finish <cut-map>" },
-  { options: { finish: true as const, apply: authority }, reason: "finish-map-operand", remedy: "arc decompose origin --finish <cut-map>" },
-])("emits one canonical refusal for $options", async ({ options, reason, remedy }) => {
+  { options: { finish: true as const }, reason: "unsupported", terminal: true, remedy: "Finishing a decomposition is unsupported on the in-repo storage backend." },
+  { options: { finish: true as const, apply: authority }, reason: "unsupported", terminal: true, remedy: "Finishing a decomposition is unsupported on the in-repo storage backend." },
+])("emits one canonical refusal for $options", async ({ options, reason, remedy, terminal }) => {
   const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
   const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
   await handleDecompose("origin", options, undefined, { store: inRepoStore(createDefaultStorePorts({ checkoutRoot: "/repo" })) });
   const output = stdout.mock.calls.map(call => String(call[0])).join("");
   expect(output.length).toBeGreaterThan(0);
   const result = JSON.parse(output);
-  expect(result).toMatchObject({ status: "refused", reason, class: "recoverable", remedy: { text: expect.stringContaining(remedy) } });
+  expect(result).toMatchObject({ status: "refused", reason, class: terminal ? "terminal" : "recoverable", remedy: { text: terminal ? remedy : expect.stringContaining(remedy) } });
   expect(output).toBe(`${canonicalize(result)}\n`);
   expect(stderr.mock.calls.map(call => String(call[0])).join("")).toBe(`${reason}\n${result.remedy.text}\n`);
   expect(process.exitCode).toBe(1);

@@ -12,10 +12,9 @@ import { runStoreUserReferenceReconcileCommand } from "./user-reference-store.js
 import type { StoreRefusal } from "../lib/store/refusal.js";
 
 
-import { createStore, createDefaultStorePorts } from "../lib/store/index.js";
 import { refuseWriteIfStoreImported } from "../lib/store/store-imported.js";
-import { inboxOutput, type InboxHandlerPorts } from "./inbox-runtime.js";
-import { access, readFile } from "node:fs/promises";
+import type { InboxHandlerPorts } from "./inbox-runtime.js";
+import { access } from "node:fs/promises";
 
 import * as p from "../lib/terminal.js";
 import { z } from "zod";
@@ -24,11 +23,7 @@ import { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-
 export { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-inbox-remove-input.js";
 
 import {
-  findStaleUserWuSubdirs, listUserWuSubdirContents, removeStaleUserWuSubdir,
-  reconcileRetiredSubdirsStandalone,
   runUserCompact,
-  markCurrentInboxEntriesExecuteBound,
-  runUserClose, runUserInboxRemove, runUserOpen,
   runUserSave, runUserLoad, runUserAdd, runUserPush, runUserFetch, runUserPull,
   runUserSessionInitStatus, runUserStatus,
   buildSaveSummary, buildLoadSummary, buildUserCompactSummary,
@@ -37,21 +32,17 @@ import {
   hasSaveWarnings,
   UserPushBlockedError,
   type UserCompactResult,
-  type UserIOContext,
 } from "../commands/user.js";
 import { isRefusalCondition } from "../lib/git/index.js";
 import { normalizeCommandIdentity } from "../lib/command-input/identity.js";
-import { assertNever, CanonicalDigestSchema, SlugSchema } from "../lib/kernel/index.js";
+import { assertNever, SlugSchema } from "../lib/kernel/index.js";
 import {
-  declareCliOperandSite,
   declareCliOptionSite,
-  declareInteractionSite,
   declarePromptSite,
   type CommandInputDeclaration,
 } from "../lib/command-input/declaration.js";
 import { prompt } from "../lib/command-input/prompter.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
-import { resolveInboxEntryOperand } from "../lib/inbox-entry-operand.js";
 import { resolveReconcileCurrentWorkUnit } from "./user-reference-current-work-unit.js";
 import type { Store } from "../lib/store/contract.js";
 import { resolveCurrentWuName } from "../lib/user-sync/index.js";
@@ -222,388 +213,15 @@ export async function handleUserAdd(
   p.outro("Done.");
 }
 
-// --- Open ---
-
-/**
- * Open a per-WU user workspace subdir at `user/{identity}/{wuName}/`.
- *
- * Shipped, drift-free retired subdirs are reconciled away up front (reversibly,
- * via {@link reconcileRetiredSubdirsStandalone}) with no prompt — their shipped
- * status is proof, not a decision. Any residual unresolvable subdir (not shipped,
- * or carrying local drift) is surfaced for a keep/remove choice that defaults to
- * the non-destructive keep and never aborts the open: under a non-interactive
- * environment it auto-skips to keep rather than hanging on a cancellable prompt.
- */
-export async function handleUserOpen(
-  wuName: string,
-  context: InteractionContext,
-  selectedStore?: Store,
-): Promise<void> {
-  p.intro("arc user open");
-  const output = createSyncOutput(false);
-  const target = SlugSchema.safeParse(wuName);
-  if (!target.success) {
-    p.log.error("Invalid work-unit name.");
-    process.exitCode = 1;
-    return;
-  }
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  const io = createUserIOContext(context.subprocess);
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-
-  const store = selectedStore ?? openDefaultStore(cwd, io.exec);
-  if (store.capabilities.stateOffBranch) {
-    p.log.error("unsupported: use the work unit's meta session context, which arc handoff write writes.");
-    process.exitCode = 1;
-    return;
-  }
-
-  const reconciled = await reconcileRetiredSubdirsStandalone({ cwd, io, identity });
-  for (const subdir of reconciled) {
-    p.log.info(`Reconciled retired subdir user/${identity}/${subdir}/ (shipped; backed up).`);
-  }
-
-  const staleSubdirs = await findStaleUserWuSubdirs({ cwd, io, identity, wuName: target.data });
-  for (const stale of staleSubdirs) {
-    await resolveResidualStaleSubdir({ cwd, io, identity, stale, context });
-  }
-
-  try {
-    await runWithSpinner(
-      output,
-      `Opening user workspace for ${target.data}...`,
-      () => runUserOpen({
-        cwd, io, identity, wuName: target.data, internalTemplateDir: getInternalTemplatePath(),
-      }),
-      `User workspace opened at user/${identity}/${target.data}/.`,
-    );
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  p.outro("Done.");
-}
-
-/**
- * Decide what to do with a residual stale subdir the reconcile couldn't clear
- * (not shipped, or carrying local drift). Never aborts the open and never
- * default-deletes: the default is the non-destructive keep, removal is explicit,
- * and a non-interactive environment auto-skips to keep rather than hanging on a
- * cancellable prompt. `inspect` lists contents and re-prompts.
- */
-async function resolveResidualStaleSubdir(options: {
-  cwd: string;
-  io: UserIOContext;
-  identity: string;
-  stale: string;
-  context: InteractionContext;
-}): Promise<void> {
-  const { cwd, io, identity, stale, context } = options;
-
-  if (context.interaction === "forbidden") {
-    p.log.info(`Keeping stale subdir user/${identity}/${stale}/ (non-interactive).`);
-  }
-
-  for (;;) {
-    const answer = await prompt(staleSubdirPromptSite, context, {
-      message: `Stale subdir user/${identity}/${stale}/ from prior WU.`,
-      initialValue: "keep",
-      runtimeDefault: "keep",
-      options: [
-        { value: "keep", label: "keep — leave it in place" },
-        { value: "remove", label: "remove — delete the subdir" },
-        { value: "inspect", label: "inspect — list subdir contents" },
-      ],
-    });
-    if (answer.kind !== "answered" || answer.value === "keep") return;
-    const choice = answer.value;
-    if (choice === "remove") {
-      await removeStaleUserWuSubdir({ cwd, identity, subdir: stale });
-      return;
-    }
-    const entries = await listUserWuSubdirContents({ cwd, io, identity, subdir: stale });
-    if (entries.length === 0) {
-      p.log.info(`(user/${identity}/${stale}/ is empty)`);
-    } else {
-      p.note(
-        entries.map((e) => `  ${e.name} (${e.size} bytes)`).join("\n"),
-        `Contents of user/${identity}/${stale}/`,
-      );
-    }
-  }
-}
-
-// --- Close ---
-
-/**
- * Close a per-WU user workspace subdir at `user/{identity}/{wuName}/`.
- * Recursive remove; idempotent on absent subdir.
- */
-export async function handleUserClose(wuName: string): Promise<void> {
-  p.intro("arc user close");
-  const output = createSyncOutput(false);
-  const target = SlugSchema.safeParse(wuName);
-  if (!target.success) {
-    p.log.error("Invalid work-unit name.");
-    process.exitCode = 1;
-    return;
-  }
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-
-  try {
-    await runWithSpinner(
-      output,
-      `Closing user workspace for ${target.data}...`,
-      () => runUserClose({ cwd, identity, wuName: target.data }),
-      `User workspace closed (user/${identity}/${target.data}/).`,
-    );
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  p.outro("Done.");
-}
-
 export { handleUserInboxList, type UserInboxListCommandOptions } from "./user-inbox-list.js";
 
-/**
- * Drop the slug-matched entry from the developer's `USER-INBOX`. Idempotent —
- * an absent entry or a missing inbox reports a clean no-op rather than failing,
- * so the errand-completion / drain / finalize call sites can replay it freely.
- */
+/** Remove a personal inbox entry by ID and version on the ref store. */
 export async function handleUserInboxRemove(
-  literal: string | undefined,
   opts: UserInboxRemoveOptions,
   context?: InteractionContext,
   ports: InboxHandlerPorts = {},
 ): Promise<void> {
-  if (await handleStoreInboxRemove(literal, opts, context, ports)) return;
-  p.intro("arc user inbox-remove");
-
-  const parsed = UserInboxRemoveInputSchema.safeParse({ literal, ...opts });
-  if (!parsed.success) {
-    p.log.error(z.prettifyError(parsed.error));
-    process.exitCode = 1;
-    return;
-  }
-
-  let slug: string;
-  try {
-    slug = await resolveInboxEntryOperand({
-      literal: parsed.data.literal,
-      file: parsed.data.inboxTitleFile ?? parsed.data.inboxEntryFile,
-    });
-  } catch (err) {
-    p.log.error(`Could not resolve the inbox entry title: ${err instanceof Error ? err.message : String(err)}`);
-    process.exitCode = 1;
-    return;
-  }
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec(context?.subprocess));
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-
-  try {
-    const io = createUserIOContext(context?.subprocess);
-    const result = await runUserInboxRemove({ cwd, io, identity, slug });
-    if (result.removed) p.log.success(`Removed USER-INBOX entry: ${slug}`);
-    else if (result.inboxMissing) p.log.info(`No USER-INBOX for ${identity}; nothing to remove.`);
-    else p.log.info(`No matching USER-INBOX entry (already absent): ${slug}`);
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  p.outro("Done.");
-}
-
-const UserInboxMarkExecuteBoundCommandInputSchema = z.strictObject({
-  input: z.string().min(1),
-});
-
-export const UserInboxMarkExecuteBoundRequestSchema = z.strictObject({
-  schemaVersion: z.literal(1),
-  orderedTitles: z.array(z.string().trim().min(1)).min(1).max(500),
-}).superRefine((value, refinement) => {
-  if (new Set(value.orderedTitles).size !== value.orderedTitles.length) {
-    refinement.addIssue({ code: "custom", path: ["orderedTitles"], message: "Titles must be unique." });
-  }
-});
-
-const InboxMutationOutcomeSchema = z.strictObject({
-  title: z.string().min(1),
-  state: z.enum(["applied", "already-applied"]),
-});
-
-export const UserInboxMarkExecuteBoundResultSchema = z.discriminatedUnion("state", [
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    mode: z.literal("user-inbox-mark-execute-bound"),
-    state: z.enum(["applied", "unchanged"]),
-    nextAction: z.literal("none"),
-    diagnostics: z.array(z.string()).length(0),
-    payload: z.strictObject({
-      changed: z.boolean(),
-      orderedTitles: z.array(z.string().min(1)).min(1),
-      outcomes: z.array(InboxMutationOutcomeSchema).min(1),
-      postImageDigest: CanonicalDigestSchema,
-    }),
-  }),
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    mode: z.literal("user-inbox-mark-execute-bound"),
-    state: z.literal("invalid-input"),
-    nextAction: z.literal("correct-input"),
-    diagnostics: z.array(z.string()).min(1),
-    payload: z.null(),
-  }),
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    mode: z.literal("user-inbox-mark-execute-bound"),
-    state: z.literal("refused"),
-    code: z.literal("unsupported").optional(),
-    nextAction: z.literal("stop"),
-    diagnostics: z.array(z.string()).min(1),
-    payload: z.null(),
-  }),
-]);
-
-type UserInboxMarkExecuteBoundResult = z.infer<typeof UserInboxMarkExecuteBoundResultSchema>;
-
-/** Mark and physically order one exact execute-bound queue through the user-notes lock. */
-export async function handleUserInboxMarkExecuteBound(
-  input: string,
-  context?: InteractionContext,
-  ports: InboxHandlerPorts = {},
-): Promise<void> {
-  const store = ports.store ?? createStore(createDefaultStorePorts({ checkoutRoot: ports.cwd ?? process.cwd(), exec: createGitExec(context?.subprocess) }));
-  if (store.capabilities.stateOffBranch) {
-    const result = { schemaVersion: 1, mode: "user-inbox-mark-execute-bound", state: "refused", nextAction: "stop", code: "unsupported", diagnostics: ["This title-keyed queue write is unsupported; use arc errand queue set."], payload: null };
-    const output = inboxOutput(ports);
-    output.exit(1); output.stdout(`${JSON.stringify(UserInboxMarkExecuteBoundResultSchema.parse(result))}\n`);
-    return;
-  }
-  const operand = UserInboxMarkExecuteBoundCommandInputSchema.safeParse({ input });
-  if (!operand.success) {
-    emitUserInboxMarkExecuteBound({
-      schemaVersion: 1,
-      mode: "user-inbox-mark-execute-bound",
-      state: "invalid-input",
-      nextAction: "correct-input",
-      diagnostics: [z.prettifyError(operand.error)],
-      payload: null,
-    });
-    return;
-  }
-
-  let request: z.infer<typeof UserInboxMarkExecuteBoundRequestSchema>;
-  try {
-    const content = operand.data.input === "-"
-      ? await readUserInboxMarkExecuteBoundStdin()
-      : await readFile(operand.data.input, "utf8");
-    request = UserInboxMarkExecuteBoundRequestSchema.parse(JSON.parse(content));
-  } catch (error) {
-    emitUserInboxMarkExecuteBound({
-      schemaVersion: 1,
-      mode: "user-inbox-mark-execute-bound",
-      state: "invalid-input",
-      nextAction: "correct-input",
-      diagnostics: [error instanceof Error ? error.message : String(error)],
-      payload: null,
-    });
-    return;
-  }
-
-  const cwd = resolveArcRoot(process.cwd());
-  if (!cwd) {
-    emitUserInboxMarkExecuteBound({
-      schemaVersion: 1,
-      mode: "user-inbox-mark-execute-bound",
-      state: "refused",
-      nextAction: "stop",
-      diagnostics: ["ARC project root is unavailable."],
-      payload: null,
-    });
-    return;
-  }
-
-  try {
-    const identity = await resolveUserIdentity(createGitExec(context?.subprocess));
-    const result = await markCurrentInboxEntriesExecuteBound({
-      cwd,
-      io: createUserIOContext(context?.subprocess),
-      identity,
-      titles: request.orderedTitles,
-    });
-    if (result.postImage.state !== "present") throw new Error("USER-INBOX is missing.");
-    emitUserInboxMarkExecuteBound({
-      schemaVersion: 1,
-      mode: "user-inbox-mark-execute-bound",
-      state: result.changed ? "applied" : "unchanged",
-      nextAction: "none",
-      diagnostics: [],
-      payload: {
-        changed: result.changed,
-        orderedTitles: request.orderedTitles,
-        outcomes: result.outcomes,
-        postImageDigest: result.postImage.digest,
-      },
-    });
-  } catch (error) {
-    emitUserInboxMarkExecuteBound({
-      schemaVersion: 1,
-      mode: "user-inbox-mark-execute-bound",
-      state: "refused",
-      nextAction: "stop",
-      diagnostics: [error instanceof UserFacingError
-        ? formatError(error)
-        : error instanceof Error ? error.message : String(error)],
-      payload: null,
-    });
-  }
-}
-
-function emitUserInboxMarkExecuteBound(result: UserInboxMarkExecuteBoundResult): void {
-  const parsed = UserInboxMarkExecuteBoundResultSchema.parse(result);
-  process.stdout.write(`${JSON.stringify(parsed)}\n`);
-  if (parsed.state === "invalid-input") process.exitCode = 64;
-  if (parsed.state === "refused") process.exitCode = 1;
-}
-
-async function readUserInboxMarkExecuteBoundStdin(): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin as AsyncIterable<Buffer | string>) {
-    chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
-  }
-  return Buffer.concat(chunks).toString("utf8");
+  await handleStoreInboxRemove(opts, context, ports);
 }
 
 // --- Save ---
@@ -894,29 +512,11 @@ export const UserPullInputSchema = z.object({ identity: SlugSchema.optional() })
 export const userCommandInputRegistrations = [
   { commandPath: "user add", schema: UserAddInputSchema, schemaFields: { "operand.identity": "identity" } },
   {
-    commandPath: "user open",
-    schema: z.object({ wuName: SlugSchema }).strict(),
-    schemaFields: { "operand.wu-name": "wuName" },
-  },
-  {
-    commandPath: "user close",
-    schema: z.object({ wuName: SlugSchema }).strict(),
-    schemaFields: { "operand.wu-name": "wuName" },
-  },
-  {
-    commandPath: "user inbox-mark-execute-bound",
-    schema: UserInboxMarkExecuteBoundCommandInputSchema,
-    schemaFields: { "operand.input": "input" },
-  },
-  {
     commandPath: "user inbox-remove",
     schema: UserInboxRemoveInputSchema,
     schemaFields: {
-      "operand.title": "literal",
       "option.id": "id",
       "option.expected-version": "expectedVersion",
-      "option.inbox-title-file": "inboxTitleFile",
-      "option.inbox-entry-file": "inboxEntryFile",
     },
   },
   { commandPath: "user fetch", schema: UserFetchInputSchema, schemaFields: { "option.identity": "identity" } },
@@ -931,50 +531,9 @@ export const userPullOverwritePromptSite = declarePromptSite("prompt.user-pull.o
     mutationBoundary: "local notes overwrite", subprocess: "none",
   });
 
-/** Non-destructive disposition of a residual stale user workspace. */
-export const staleSubdirPromptSite = declarePromptSite("prompt.stale-subdir", "select",
-  { file: "handlers/user.ts", symbol: "staleSubdirPromptSite" }, {
-    acquisition: "safe-default",
-    schemaOwnership: "none",
-    defaultSource: "keep",
-    cancellation: "safe-default",
-    automation: { noInput: "use-default", flags: [], acceptedSyntax: [] },
-    mutationBoundary: "stale user subdirectory removal",
-    subprocess: "none",
-  });
-
 /** Command-owned policy that syntax cannot express for user-state acquisition. */
 export const userCommandInputPolicyDeclarations = [{
   commandPath: "user add", aliases: [], sites: [userAddIdentityInUsePromptSite],
-}, {
-  commandPath: "user open",
-  aliases: [],
-  sites: [staleSubdirPromptSite],
-}, {
-  commandPath: "user inbox-mark-execute-bound",
-  aliases: [],
-  sites: [
-    declareCliOperandSite("input", {
-      acquisition: "handler-required",
-      schemaOwnership: "owned",
-      schemaField: "input",
-      cancellation: "not-applicable",
-      automation: { noInput: "read-explicit-stdin", flags: [], acceptedSyntax: ["<json-path>", "-"] },
-      mutationBoundary: "execute-bound queue request validation",
-      subprocess: "explicit-stdin",
-    }),
-    declareInteractionSite(
-      { file: "handlers/user.ts", kind: "explicit-stdin", callee: "process.stdin", occurrence: 1 },
-      {
-        acquisition: "explicit-stdin",
-        schemaOwnership: "none",
-        cancellation: "not-applicable",
-        automation: { noInput: "read-explicit-stdin", flags: [], acceptedSyntax: ["-"] },
-        mutationBoundary: "execute-bound queue request read",
-        subprocess: "explicit-stdin",
-      },
-    ),
-  ],
 }, {
   commandPath: "user pull",
   aliases: [],

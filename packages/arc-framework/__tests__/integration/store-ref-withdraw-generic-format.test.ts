@@ -245,7 +245,7 @@ describe.each(["default", "separate"] as const)("structural withdrawal metadata 
     const commonMetadata = (await h.a.git(["rev-parse", `${home.ref}:${home.metadataPath}`])).stdout.trim();
     const planning = makeMetaFixture(reference.owner.name, { state: "Planning" });
     success(await a.write({ action: "put", reference, expected: common.version, content: planning,
-      placement: { kind: "backlog", commitment: "planned" }, provenance: { verb: "park", lifecycleAction: "park" } }));
+      placement: { kind: "backlog", commitment: "planned" }, provenance: { verb: "promote", lifecycleAction: "promote" } }));
     const before = success(await a.read({ reference }));
     const beforeBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
     const beforeMetadata = (await h.a.git(["rev-parse", `${home.ref}:${home.metadataPath}`])).stdout.trim();

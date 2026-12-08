@@ -263,10 +263,10 @@ function buildSpies(opts: SpyOptions = {}): Spies {
   return { ctx, calls, softWrites, branchWrites, currentWorkflowWrites };
 }
 
-// A standard active-WU teardown target (park@Active, abandon@Active, archive).
+// A standard Active work unit.
 const ACTIVE_META: MetaSpec = { slug: "demo", tier: "active", state: "Active" };
 const INTEGRATING_META: MetaSpec = { slug: "demo", tier: "active", state: "Integrating" };
-// A `State: Planning` WU live in `active/` — the `(Planning, active)` position `park@Planning` moves from.
+// A Planning work unit with artifacts in the active tier.
 const PLANNING_ACTIVE_META: MetaSpec = { slug: "demo", tier: "active", state: "Planning" };
 const PLANNED_META: MetaSpec = { slug: "demo", tier: "backlog/planned", state: "Planning", subdir: "demo" };
 const PROVISIONAL_META: MetaSpec = {
@@ -338,7 +338,7 @@ describe("executeTransition — illegal / unknown rejection", () => {
   it("rejects a non-creation verb against a nonexistent slug", async () => {
     const { ctx, calls } = buildSpies({ metas: [] });
 
-    const outcome = await executeTransition(ctx, { verb: "park", slug: "ghost", inputs: {} });
+    const outcome = await executeTransition(ctx, { verb: "deactivate", slug: "ghost", inputs: {} });
 
     expect(outcome.status).toBe("rejected");
     if (outcome.status !== "rejected") return;
@@ -543,12 +543,12 @@ describe("executeTransition — encoding leg ordering & recovery", () => {
 
   it("rejects before any mutation when a required leg operand is missing", async () => {
     const { ctx, calls } = buildSpies({
-      metas: [PLANNING_ACTIVE_META],
+      metas: [PLANNED_META],
       guardValidators: {},
     });
 
-    // park@Planning declares an `artifacts: relocate` leg (needs a `toDir`) but supplies none.
-    const outcome = await executeTransition(ctx, { verb: "park", slug: "demo", inputs: {} });
+    // Demote requires a destination for its artifact relocation.
+    const outcome = await executeTransition(ctx, { verb: "demote", slug: "demo", inputs: {} });
 
     expect(outcome.status).toBe("rejected");
     if (outcome.status !== "rejected") return;
@@ -1028,28 +1028,6 @@ describe("executeTransition — Branch-field encoding projection", () => {
     // `resume` verb then removes. The projected value is the preserved branch.
     expect(outcome.branchFieldWritten).toBe("feat/demo");
     expect(branchWrites).toEqual([{ path: ".arc/backlog/planned/demo/meta-demo.md", branch: "feat/demo" }]);
-  });
-
-  it("park@Active does NOT write the field — the pointer-record owns its Branch (preserve, no branchOp)", async () => {
-    const { ctx, branchWrites, calls } = buildSpies({
-      metas: [ACTIVE_META],
-      guardValidators: {},
-    });
-
-    const outcome = await executeTransition(ctx, {
-      verb: "park",
-      slug: "demo",
-      inputs: {
-        toDir: ".arc/backlog/planned/demo",
-        worktreeOp: { mutation: "teardown", worktreePath: "/wt", currentLocus: "/repo" },
-      },
-    });
-
-    expect(outcome.status).toBe("ok");
-    if (outcome.status !== "ok") return;
-    expect(outcome.branchFieldWritten).toBeNull();
-    expect(branchWrites).toEqual([]);
-    expect(calls).not.toContain("branch-field:");
   });
 });
 

@@ -44,6 +44,8 @@ export interface ProjectionCommandBinding {
   readonly store: Store;
   readonly checkout: string;
   readonly mint?: ProjectionStubMintPort;
+  /** Whether the command is `arc save`, which clears accepted changed marks itself. */
+  readonly mode?: "save" | "write-back";
 }
 
 /** Per-worktree bindings and copy bookkeeping owned by this command. */
@@ -64,7 +66,8 @@ export interface ProjectionRootState {
   claimKind?: "work-unit" | "errand" | "partial-errand";
   layoutActive: "nested" | "flat";
   checkpoint: (() => Promise<void>) | null;
-  readonly copies: { path: string; copy: string }[];
+  /** Copies awaiting their final check, with the creating operation's take-in policy where it was narrower. */
+  readonly copies: { path: string; copy: string; takeIn?: TakeInPort }[];
   readonly removals: string[];
   readonly unsent: Set<string>;
   readonly discovered: string[];
@@ -112,6 +115,7 @@ export interface ProjectionProcessState {
   readonly notices: string[];
   readonly diagnostics: WriteBackDiagnostic[];
   readonly resolutions: WriteBackResolution[];
+  readonly relocked: { path: string; remedy: import("../refusal.js").Remedy }[];
 }
 
 function freshState(composedCapabilities = new Map<string, boolean>()): ProjectionProcessState {
@@ -120,7 +124,7 @@ function freshState(composedCapabilities = new Map<string, boolean>()): Projecti
     history: null, materializeSpawn: null, roots: new Map(), retiring: new Set(), faulted: new Set(), actors: new Map(),
     capabilities: new Map(composedCapabilities), composedCapabilities,
     engineCapabilityRoots: new Set(), layoutContexts: new Map(), configurations: new Map(), fanOutRounds: new Set(),
-    notices: [], diagnostics: [], resolutions: [] };
+    notices: [], diagnostics: [], resolutions: [], relocked: [] };
 }
 const key = Symbol.for("arc.projection.command-state");
 const processState = globalThis as typeof globalThis & { [key]?: ProjectionProcessState };

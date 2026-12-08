@@ -9,7 +9,7 @@ import { RemedySchema } from "../refusal.js";
 import { isProjectionIndexGroup, projectionIndexGroup } from "./index-memory.js";
 
 /** The index format this build reads and writes. */
-export const PROJECTION_INDEX_FORMAT = 2;
+export const PROJECTION_INDEX_FORMAT = 3;
 
 /** A Git blob id in the repository's object format, SHA-1 or SHA-256. */
 export const BlobIdSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
@@ -31,8 +31,10 @@ const FileStatSchema = z.strictObject({
 /** A stored version: its content's blob id and its record version, the compare-and-swap basis. */
 const StoredVersionSchema = z.strictObject({ blob: BlobIdSchema, version: RecordVersionSchema });
 
-/** A refusal the last write-back or adoption met: its reason and the remedy it names. */
-const RefusedMarkSchema = z.strictObject({ reason: z.string().min(1), remedy: RemedySchema });
+/** A refusal's reason, remedy, and optional evidence that a refresh read produced it. */
+const RefusedMarkSchema = z.strictObject({
+  reason: z.string().min(1), remedy: RemedySchema, origin: z.literal("refresh-read").optional(),
+});
 
 /** The conflict markers a file holds: one length for the file, and what each marker set shows. */
 const MarkersSchema = z.strictObject({
@@ -81,6 +83,7 @@ const RecordBasisSchema = z.strictObject({
   unshown: z.array(RecordReferenceSchema),
   protected: z.boolean(),
   changed: z.boolean(),
+  opened: z.literal(true).optional(),
   pending: z.boolean(),
   withheld: z.boolean(),
   refused: RefusedMarkSchema.nullable(),
@@ -96,11 +99,11 @@ const RecordBasisSchema = z.strictObject({
 
 /**
  * A path retains its leaving basis and, during exclusive installation, one complete arriving basis. A record a refresh
- * moves here with its changed mark, before its arrival can be journaled, is named in `arrivingChanged` until the
- * installation carries the mark onto that arrival.
+ * moves here with changed or opened state, before its arrival can be journaled, is named in `arrivingChanged` or
+ * `arrivingOpened` until installation carries that state onto the arrival.
  */
 export const RecordEntrySchema = RecordBasisSchema.extend({ handoff: RecordBasisSchema.optional(),
-  arrivingChanged: RecordReferenceSchema.optional() });
+  arrivingChanged: RecordReferenceSchema.optional(), arrivingOpened: RecordReferenceSchema.optional() });
 
 /** The exact accepted creation retained until its metadata basis can be read. */
 const MintedStubReceiptSchema = z.strictObject({ reference: RecordReferenceSchema.refine(reference =>
@@ -110,16 +113,21 @@ const MintedStubReceiptSchema = z.strictObject({ reference: RecordReferenceSchem
 export type MintedStubReceipt = z.infer<typeof MintedStubReceiptSchema>;
 
 /** A file not yet bound to a usable record basis, optionally retaining an accepted stub receipt. */
-const OwnerlessEntrySchema = z.strictObject({
+const OwnerlessBasisSchema = z.strictObject({
   kind: z.literal("ownerless"),
   withheld: z.literal(true).optional(),
   minted: MintedStubReceiptSchema.optional(),
   stat: FileStatSchema.nullable(),
-  refused: RefusedMarkSchema,
+  refused: RefusedMarkSchema.optional(),
+  opened: z.literal(true).optional(),
 });
+const OwnerlessEntrySchema = z.union([
+  OwnerlessBasisSchema.extend({ refused: RefusedMarkSchema }),
+  OwnerlessBasisSchema.extend({ opened: z.literal(true) }),
+]);
 
 /** One index entry, keyed by its repository-relative path. */
-const IndexEntrySchema = z.discriminatedUnion("kind", [RecordEntrySchema, OwnerlessEntrySchema]);
+const IndexEntrySchema = z.union([RecordEntrySchema, OwnerlessEntrySchema]);
 
 /** An ignore file the guard's last pass rested on, with its stat and blob id, or both null where it was absent. */
 const IgnoreFileRecordSchema = z.union([

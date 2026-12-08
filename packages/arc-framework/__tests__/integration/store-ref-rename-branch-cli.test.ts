@@ -13,7 +13,9 @@ import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import { StoreRefusalSchema, RemedySchema } from "../../src/lib/store/refusal.js";
 import { resolveStoreBranch } from "../../src/lib/session-init/store-branch-classification.js";
-import { writeMetaNextAction } from "../../src/lib/store/kinds/meta/writers.js";
+import { writeMetaBranch, writeMetaNextAction } from "../../src/lib/store/kinds/meta/writers.js";
+import { workBranchName } from "../../src/lib/store/lifecycle-branch.js";
+import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, readWorktreeMarker, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 
 async function fixture(clash = true, linkedAs: "created" | "adopted" = "created") {
@@ -75,7 +77,8 @@ it("distinguishes a retained promotion link from the selected work branch and ca
   await f.marker(f.cli.cwd, f.uid);
   for (const reference of [f.source, f.other]) {
     const record = success(await f.store.read({ reference }));
-    success(await f.store.write({ ...recordPut(record, { links: { branches: reference === f.source ? [retained, f.link] : [retained] } }),
+    success(await f.store.write({ ...recordPut(record, { links: { branches: reference === f.source ? [retained, f.link] : [retained] },
+      ...(reference === f.source ? { content: writeMetaBranch(record.content, workBranchName(f.link.ref)) } : {}) }),
       provenance: { verb: "fixture", lifecycleAction: "link" } }));
   }
   const other = success(await f.store.read({ reference: f.other }));
@@ -88,6 +91,7 @@ it("distinguishes a retained promotion link from the selected work branch and ca
   expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);
   const work = { ...f.link, ref: "feat/renamed" };
   expect(success(await f.store.read({ reference: f.source })).links?.branches).toEqual([retained, work]);
+  expect(parseMetaRecord(success(await f.store.read({ reference: f.source })).content).branch).toBe("feat/renamed");
   const after = await resolveStoreBranch(f.store, retained.ref, async () => f.repository);
   expect(after).toMatchObject({ status: "unavailable", reason: expect.stringContaining(`arc rename ${f.uid} renamed`) });
   if (after.status !== "unavailable") throw new Error("Expected retained branch-link tie");
@@ -97,6 +101,7 @@ it("distinguishes a retained promotion link from the selected work branch and ca
   const caughtUp = await f.invoke([...repair.split(" "), "--json"]);
   expect(caughtUp.exitCode ?? 0, caughtUp.stdout + caughtUp.stderr).toBe(0);
   expect(success(await f.store.read({ reference: f.source })).links?.branches).toEqual([work, { ...retained, ref: "chore/renamed" }]);
+  expect(parseMetaRecord(success(await f.store.read({ reference: f.source })).content).branch).toBe("feat/renamed");
   expect(success(await f.store.read({ reference: f.other }))).toEqual(other);
   expect(await resolveStoreBranch(f.store, retained.ref, async () => f.repository)).toMatchObject({ status: "ready", record: { reference: other.reference } });
 }, 60_000);
@@ -117,12 +122,16 @@ it.each(["detached", "unrelated"] as const)("does not authorize catch-up from a 
   expect((await f.cli.exec("git", ["ls-remote", "origin", "refs/heads/feat/renamed"])).stdout).toBe("");
 }, 60_000);
 
-it("keeps an unpublished branch unpublished while catching up its local name and link", async () => {
+it("keeps an unpublished branch unpublished while catching up its local name, link and Branch cell", async () => {
   const f = await remoteHolderFixture(false), marker = await readWorktreeMarker(f.peer);
+  const seeded = success(await f.store.read({ reference: f.source }));
+  success(await f.store.write({ ...recordPut(seeded, { content: writeMetaBranch(seeded.content, workBranchName(f.link.ref)) }),
+    provenance: { verb: "fixture", lifecycleAction: "edit" } }));
   const result = await f.invoke(["rename", f.uid, "renamed", "--json"], undefined, f.peer);
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(result.result).toMatchObject({ status: "renamed", recordBatch: "applied", remote: { status: "unpublished" } });
   expect(success(await f.store.read({ reference: f.source })).links?.branches).toEqual([{ ...f.link, ref: "feat/renamed" }]);
+  expect(parseMetaRecord(success(await f.store.read({ reference: f.source })).content).branch).toBe("feat/renamed");
   expect((await f.cli.exec("git", ["branch", "--show-current"], { cwd: f.peer })).stdout.trim()).toBe("feat/renamed");
   for (const name of ["shared", "renamed"]) expect((await f.cli.exec("git", ["ls-remote", "origin", `refs/heads/feat/${name}`])).stdout).toBe("");
   expect(await readWorktreeMarker(f.peer)).toEqual(marker);

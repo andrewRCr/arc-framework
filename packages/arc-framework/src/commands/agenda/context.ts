@@ -60,9 +60,35 @@ export async function compileResumeContext(input: AgendaCompileInput): Promise<A
     steps.splice(meta < 0 ? steps.length : meta + 1, 0, await renderCheckoutHistory(input, "The work unit's meta records no session context."));
   }
   if (override.warning !== null) steps.push(override.warning);
+  const lagging = laggingProjectedHandoff(metaContent, projectedMetaContent ?? await readProjectedForComparison(input, context.metaPath),
+    context.metaPath);
+  if (lagging !== null) steps.push(lagging);
   const freshness = await fields.freshness();
   if (freshness !== null) steps.push(freshness);
   return { steps, metaContent, projectedMetaContent };
+}
+
+/**
+ * Name a projected meta whose handoff fields are not the saved handoff's: the agent reads the projected file, so it
+ * would take an earlier handoff, and any blocker only the saved one records, as current. The note withholds proceed.
+ */
+function laggingProjectedHandoff(saved: string | null, projected: string | null, metaPath: string): Note | null {
+  if (saved === null || projected === null || saved === projected) return null;
+  if (handoffFieldsOf(saved) === handoffFieldsOf(projected)) return null;
+  return { type: "note", surface: "mismatch", text: `The projected ${metaPath} does not hold the saved handoff's Session Context `
+    + "and Next Action, so reading it would miss the current handoff. Run `arc status` to see why the projection lags, "
+    + "bring it current, then run session init again." };
+}
+
+function handoffFieldsOf(content: string): string | null {
+  const parsed = parseLifecycleMetaContent(content);
+  return parsed.success ? JSON.stringify([(parsed.data.sessionContext ?? "").trim(), (parsed.data.nextAction ?? "").trim()]) : null;
+}
+
+/** A resume without `--next` reads no projected meta for its context, yet the agent still reads the file it compares. */
+async function readProjectedForComparison(input: AgendaCompileInput, path: string): Promise<string | null> {
+  if (input.entry.store?.capabilities.stateOffBranch !== true || !await input.read.exists(path)) return null;
+  return input.read.read(path).catch(() => null);
 }
 
 async function readProjectedMeta(input: AgendaCompileInput, path: string): Promise<string | null> {
@@ -154,7 +180,7 @@ export async function compileStateFreshness(store: FreshnessStore, baseline: Sta
   const handoffOwner = handoff?.owner ?? null;
   const entries = changes.result.filter(entry => entry !== handoff?.entry);
   const since = handoffOwner !== null && identity !== null && handoffOwner !== identity
-    ? await boundedHandoverChanges(store, baseline, identity, entries) : entries;
+    ? await boundedHandoverChanges(store, baseline, identity, entries) : entries.filter(entry => visibleTo(entry, identity));
   if (!Array.isArray(since)) return since;
   if (since.length === 0) return null;
   const metaChanged = since.some(entry => isEnteringMeta(entry, metaReference));
@@ -177,6 +203,12 @@ async function boundedHandoverChanges(store: FreshnessStore, baseline: StateVers
     const family = familyOf(entry.reference.kind);
     return FAMILY_REGISTRY[family].scope === "project" || (bounded.has(family) && personal.has(entry));
   });
+}
+
+/** Keep project changes and the resuming identity's own; another identity's records in the clone are not this session's. */
+function visibleTo(entry: HistoryEntry, identity: string | null): boolean {
+  if (FAMILY_REGISTRY[familyOf(entry.reference.kind)].scope === "project") return true;
+  return identity !== null && entry.reference.owner.type === "person" && entry.reference.owner.name === identity;
 }
 
 function findBaselineWrite(entries: HistoryEntry[], baseline: StateVersion, metaReference: RecordReference): { entry: HistoryEntry; owner: string | null } | null {

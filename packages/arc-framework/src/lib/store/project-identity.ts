@@ -48,7 +48,8 @@ async function readProjectIdentity(store: Pick<Store, "list">): Promise<string> 
 /** Read the unique selected project's owner and stable ID from one complete identity observation. */
 export async function readProjectIdentityBinding(store: Pick<Store, "list">): Promise<{ id: string; owner: OwnerIdentity }> {
   const binding = identityBinding(await store.list({ family: "project-registry", kind: "project-registry/identity" }));
-  if (binding === null) throw new ProjectIdentityError(unavailable("Project identity record is missing."));
+  if (binding === null) throw new ProjectIdentityError(unavailable("Project identity record is missing.",
+    "If this clone has not joined the project, run arc join to fetch its published state, then retry. Already joined? " + RESTORE_PROJECT_IDENTITY));
   return binding;
 }
 
@@ -97,6 +98,8 @@ export async function mintProjectIdentity(store: Store, randomId: () => string =
   return { status: "minted", id };
 }
 
-function unavailable(reason: string): ProjectIdentityUnavailable {
-  return { status: "unavailable", reason, remedy: { text: "Restore the project's unique, valid identity record from its authoritative state source, then retry." } };
+const RESTORE_PROJECT_IDENTITY = "Restore the project's unique, valid identity record from its authoritative state source, then retry.";
+
+function unavailable(reason: string, text = RESTORE_PROJECT_IDENTITY): ProjectIdentityUnavailable {
+  return { status: "unavailable", reason, remedy: { text } };
 }

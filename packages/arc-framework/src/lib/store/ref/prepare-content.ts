@@ -1,4 +1,4 @@
-/** Pure parser admission and content preparation shared by local writes and import. */
+/** Validate incoming ref store content and stamp entry IDs before a write. */
 import { checkProjectIdentity } from "./project-identity.js";
 import type { RecordReference, RecordVersion } from "../identity.js";
 import type { KindDefinition, EntryConfig } from "../registry.js";
@@ -30,7 +30,7 @@ export function prepareRefPut(reference: RecordReference, expected: RecordVersio
 }
 
 /** Identify a duplicate entry ID or content on which stamping cannot place an ID. */
-export function checkRefEntryProblem(reference: RecordReference, content: string, config: EntryConfig): StoreRefusal | undefined {
+function checkRefEntryProblem(reference: RecordReference, content: string, config: EntryConfig): StoreRefusal | undefined {
   const seen = new Set<string>();
   for (const entry of splitEntryList(content, config).parts.filter((part) => part.kind === "entry")) {
     if (entry.id && seen.has(entry.id)) return { code: "record-malformed", class: "recoverable", reference, rule: `Entry ID ${entry.id} occurs more than once.`,

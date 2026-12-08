@@ -1,6 +1,6 @@
 /**
  * The work-unit lifecycle verb handlers — the top-level CLI commands (`stub` /
- * `promote` / `demote` / `park` / `resume` / `activate` / `deactivate` /
+ * `promote` / `demote` / `resume` / `activate` / `deactivate` /
  * `publish` / `reopen` / `abandon`).
  *
  * Each handler is a thin, consistent binding: resolve the ambient context
@@ -9,7 +9,7 @@
  * current-WU default, or the non-interactive candidate list), build the production
  * executor context, dispatch the verb's `run*` transition with its required
  * `inputs` supplied, and report the outcome. No verb fabricates a judgment value:
- * a missing required `input` (`stub`'s commitment / priority, `park`'s reason,
+ * a missing required `input` (`stub`'s commitment / priority,
  * `activate`'s branch type / orientation) is a refusal, surfaced uniformly.
  *
  * The decision logic the dispatch shape rests on is the pure {@link selectVerbTarget}
@@ -34,7 +34,7 @@ import { linkedWorkBranch } from "../lib/work-unit/linked-work-branch.js";
 import { ProjectIdentityError } from "../lib/store/project-identity.js";
 import { taskCommandInputRegistrations } from "./task.js";
 import { basename, join, posix, win32 } from "node:path";
-import { lstat, mkdir, readFile, readdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { readFile, readdir, rm, rmdir } from "node:fs/promises";
 import * as p from "../lib/terminal.js";
 import { z } from "zod";
 import {
@@ -44,19 +44,13 @@ import {
 } from "../lib/command-input/declaration.js";
 import { prompt } from "../lib/command-input/prompter.js";
 import { parseMetaRecord } from "../lib/active/meta-reader.js";
-import { type ParsedMetaRecord } from "../lib/active/meta-schema.js";
 import { expandActiveInFlight, runActiveInFlightExpansion } from "../commands/active.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import { boundedFetch, getCurrentBranch, type GitExec } from "../lib/git/exec.js";
-import { createRawGitExec, prepareGitRefVerification, readGitBlobBytes } from "../lib/io-context.js";
-import {
-  resolvePrimaryWorktreePath,
-  resolveWorktreePathsByBranch,
-  runWorktreeRoster,
-} from "../lib/git/worktree-roster.js";
+import { createRawGitExec, readGitBlobBytes } from "../lib/io-context.js";
+import { resolvePrimaryWorktreePath } from "../lib/git/worktree-roster.js";
 import { renderInFlightWarning } from "../lib/git/in-flight-derivation.js";
 import { DEFAULT_NETWORK_TIMEOUT_MS } from "../lib/git/remote-ref-reader.js";
-import { resolveWriteContext, type WriteContext } from "../lib/git/write-context.js";
 import { buildLifecycleIndex } from "../lib/work-unit/lifecycle-index.js";
 import {
   resolveComposedLifecycleIndex,
@@ -79,7 +73,7 @@ import {
   type BacklogMoveContext,
   type BacklogMoveResult,
 } from "../lib/work-unit/verbs/promote-demote.js";
-import { runPark, runResume, type ParkResumeFs } from "../lib/work-unit/verbs/park-resume.js";
+import { runResume, type ParkResumeFs } from "../lib/work-unit/verbs/park-resume.js";
 import { runMaterialize } from "../lib/work-unit/verbs/materialize.js";
 import { runStub } from "../lib/work-unit/verbs/stub.js";
 import { StubCommandInputSchema } from "../lib/work-unit/verbs/stub-parameters.js";
@@ -87,17 +81,12 @@ export { StubCommandInputSchema } from "../lib/work-unit/verbs/stub-parameters.j
 import { planAbandon, runAbandon } from "../lib/work-unit/verbs/abandon.js";
 import {
   createInRepoAbandonRetirementContext,
-  createInRepoParkPlanningRetirementContext,
   createInRepoRenameRetirementContext,
   type InRepoDirectRetirementDeps,
 } from "../lib/work-unit/direct-retirement-driver.js";
 import { runRenameCommand } from "../commands/rename.js";
 import { reportRenameResult } from "./lifecycle-rename-report.js";
 import { runUserClose } from "../commands/user/close.js";
-import {
-  createInRepoParkPlanningLandingContext,
-  landParkPlanningTransition,
-} from "../lib/work-unit/park-planning-landing.js";
 import { createInRepoTerminalTransitionRecordWriter } from "../lib/work-unit/terminal-transition-record-writer.js";
 import { isGitTransitionOriginOccupied } from "../lib/work-unit/git-transition-record-enumeration.js";
 import {
@@ -331,28 +320,17 @@ export const DemoteCommandInputSchema = z.object({ slug: SlugSchema.optional() }
 
 const OptionalLifecycleTargetSchema = z.object({ slug: SlugSchema.optional() }).strict();
 
-export const ParkCommandInputSchema = z.object({
-  slug: SlugSchema.optional(),
-  reason: z.string().trim().min(1).optional(),
-  land: z.string().min(1).optional(),
-}).strict().superRefine((value, refinement) => {
-  if (value.land === undefined && value.reason === undefined) {
-    refinement.addIssue({ code: "custom", path: ["reason"], message: "--reason is required unless --land is used." });
-  }
-});
-export const ResumeCommandInputSchema = OptionalLifecycleTargetSchema.extend({ here: z.boolean().optional() });
+export const ResumeCommandInputSchema = OptionalLifecycleTargetSchema;
 export const MaterializeCommandInputSchema = OptionalLifecycleTargetSchema.extend({ here: z.boolean().optional() });
 export const DeactivateCommandInputSchema = OptionalLifecycleTargetSchema.extend({});
 export const AbandonCommandInputSchema = OptionalLifecycleTargetSchema.extend({});
 export const ActivateCommandInputSchema = z.object({
   slug: SlugSchema.optional(),
   type: z.string().regex(/^[a-z][a-z0-9-]*$/u),
-  task: z.string().trim().min(1).optional(),
   action: z.string().trim().min(1),
 }).strict();
 export const PublishCommandInputSchema = z.object({
   slug: SlugSchema.optional(),
-  lastCompleted: z.string().trim().min(1).optional(),
   action: z.string().trim().min(1).optional(),
   allowAdvisories: z.boolean().optional(),
   json: z.boolean().optional(),
@@ -376,17 +354,16 @@ export const TeardownCommandInputSchema = z.object({
     (value) => posix.isAbsolute(value) || win32.isAbsolute(value),
     "Husk path must be absolute.",
   ).optional(),
-  force: z.boolean().optional(),
   yes: z.boolean().optional(),
 }).strict().superRefine((value, refinement) => {
-  if (value.branch !== undefined && (value.name !== undefined || value.husk !== undefined || value.force === true)) {
-    refinement.addIssue({ code: "custom", path: ["branch"], message: "--branch cannot be combined with name, --husk, or --force." });
+  if (value.branch !== undefined && (value.name !== undefined || value.husk !== undefined)) {
+    refinement.addIssue({ code: "custom", path: ["branch"], message: "--branch cannot be combined with a work-unit name or --husk." });
   }
-  if (value.branch === undefined && value.name === undefined && (value.husk !== undefined || value.force === true)) {
+  if (value.branch === undefined && value.name === undefined && value.husk !== undefined) {
     refinement.addIssue({
       code: "custom",
       path: ["name"],
-      message: "`arc teardown` requires a work-unit name when --husk or --force is supplied.",
+      message: "`arc teardown` requires a work-unit name when --husk is supplied.",
     });
   }
 });
@@ -444,14 +421,9 @@ export const lifecycleCommandInputRegistrations = [
   },
   { commandPath: "demote", schema: DemoteCommandInputSchema, schemaFields: { "operand.slug": "slug" } },
   {
-    commandPath: "park",
-    schema: ParkCommandInputSchema,
-    schemaFields: { "operand.slug": "slug", "option.reason": "reason", "option.land": "land" },
-  },
-  {
     commandPath: "resume",
     schema: ResumeCommandInputSchema,
-    schemaFields: { "operand.slug": "slug", "option.here": "here" },
+    schemaFields: { "operand.slug": "slug" },
   },
   {
     commandPath: "materialize",
@@ -464,7 +436,6 @@ export const lifecycleCommandInputRegistrations = [
     schemaFields: {
       "operand.slug": "slug",
       "option.type": "type",
-      "option.task": "task",
       "option.action": "action",
     },
   },
@@ -474,7 +445,6 @@ export const lifecycleCommandInputRegistrations = [
     schema: PublishCommandInputSchema,
     schemaFields: {
       "operand.slug": "slug",
-      "option.last-completed": "lastCompleted",
       "option.action": "action",
       "option.allow-advisories": "allowAdvisories",
       "option.json": "json",
@@ -498,7 +468,6 @@ export const lifecycleCommandInputRegistrations = [
       "operand.name": "name",
       "option.branch": "branch",
       "option.husk": "husk",
-      "option.force": "force",
       "option.yes": "yes",
     },
   },
@@ -822,13 +791,12 @@ export function handleDemote(slug: string | undefined, context?: InteractionCont
 /** Options for `arc activate`. */
 export interface ActivateOptions {
   type?: string;
-  task?: string;
   action?: string;
 }
 
 /**
  * `arc activate [slug]` — raise a planning WU to Active. Refuses without the branch
- * type and orientation inputs (`--type` / `--task` / `--action`); the working branch
+ * type and action inputs (`--type` and `--action`); the working branch
  * is composed `<type>/<slug>`. Discharges satisfied `Depends On` edges via the table.
  */
 export async function handleActivate(
@@ -849,14 +817,13 @@ export async function handleActivate(
   const target = await resolveVerbTargetOrReport("activate", input.slug, base.cwd, false, base.store);
   if (target === null) return;
 
-  const { type, task, action } = input;
+  const { type, action } = input;
 
   const { executor, settings } = await buildExecutor(base);
   const result = await runActivate(executor, {
     name: target,
     toBranch: `${type}/${target}`,
     baseBranch: settings["branch.base"],
-    nextTask: task,
     nextAction: action,
   });
   if (result.status === "rejected") {
@@ -901,214 +868,16 @@ export async function handleDeactivate(slug: string | undefined, context?: Inter
 }
 
 // ---------------------------------------------------------------------------
-// Location moves — `park` / `resume`
+// Location moves — `resume` / `materialize`
 // ---------------------------------------------------------------------------
 
-/** Options for `arc park`. */
-export interface ParkOptions {
-  reason?: string;
-  /** Exact planning transition to materialize on a partial-protection base. */
-  land?: string;
-}
-
-/**
- * Resolve the target WU's worktree to tear down — looked up by its meta `Branch`
- * from the worktree list, falling back to the current worktree (the common
- * park-the-current-WU case).
- */
-async function resolveWuWorktreePath(base: VerbBase, slug: string): Promise<string> {
-  try {
-    const record = parseMetaRecord(await base.io.readFile(materializeActiveMetaPath(base.cwd, slug)));
-    const branch = record.branch;
-    if (branch !== null) {
-      const byBranch = await resolveWorktreePathsByBranch(base.io.exec);
-      const path = byBranch.get(branch);
-      if (path !== undefined) return path;
-    }
-  } catch {
-    // Fall through — the target meta may not be in active/ (the verb refuses below).
-  }
-  return base.cwd;
-}
-
-/** The pointer-record fs seam — `node:fs/promises` ops over `UserIOContext`'s write/mkdir. */
-function parkResumeFsSeam(base: VerbBase): ParkResumeFs {
+/** Filesystem operations for removing the tracked-branch pointer record. */
+function parkResumeFsSeam(): ParkResumeFs {
   return {
-    writeFile: base.io.writeFile,
-    mkdir: base.io.mkdir,
     rm: (path) => rm(path),
     readdir: (path) => readdir(path),
     rmdir: (path) => rmdir(path),
   };
-}
-
-/**
- * Resolve the park source — the WU's meta plus the worktree to tear down.
- *
- * Two arms: the meta in the *current* checkout (park@Planning from its worktree,
- * or a park@Active mistakenly run from its own worktree — the run-context guard
- * catches that); else a cross-worktree scan for the worktree holding it (the
- * park@Active run-from-base case, where the WU's `active/` lives on the preserved
- * branch, not the base tree the pointer lands in).
- */
-async function resolveParkSource(
-  base: VerbBase,
-  slug: string,
-): Promise<{ worktreePath: string; record: ParsedMetaRecord } | null> {
-  try {
-    const record = parseMetaRecord(await base.io.readFile(materializeActiveMetaPath(base.cwd, slug)));
-    return { worktreePath: await resolveWuWorktreePath(base, slug), record };
-  } catch {
-    // Not in the current checkout — scan worktrees for the one holding it.
-  }
-  const roster = await runWorktreeRoster({
-    exec: base.io.exec,
-    fs: { readdir: (path) => readdir(path), readFile: base.io.readFile },
-  });
-  const entry = roster.entries.find(
-    (e) => e.metaFilePath !== undefined && basename(e.metaFilePath) === `meta-${slug}.md`,
-  );
-  if (entry?.metaFilePath === undefined) return null;
-  return { worktreePath: entry.worktreePath, record: parseMetaRecord(await base.io.readFile(entry.metaFilePath)) };
-}
-
-/**
- * Word the park@Active run-context refusal: park@Active renders the pointer-record
- * on the tracked branch, so it must run from a base-branch checkout — never a WU
- * branch (where the pointer would land on the wrong branch and tangle its PR).
- */
-function parkRunContextRefusal(wc: WriteContext): string {
-  if (wc.verdict === "refuse") {
-    return wc.reason === "detached-head"
-      ? "park@Active needs a base-branch checkout, but HEAD is detached — check out the base branch and retry."
-      : "park@Active needs `branch.base` configured to resolve the tracked branch.";
-  }
-  const hop = wc.primaryWorktreePath !== null ? ` (e.g. \`cd ${wc.primaryWorktreePath}\`)` : "";
-  return (
-    `park@Active must run from the base branch (\`${wc.baseBranch}\`), not the WU branch ` +
-    `\`${wc.currentBranch}\` — the pointer-record lands on the tracked branch while the preserved branch ` +
-    `keeps its \`active/\`. Switch to a base checkout${hop} and retry.`
-  );
-}
-
-/** `arc park [slug]` — shelve a started WU off the active set. Refuses without `--reason`. */
-export async function handlePark(
-  slug: string | undefined,
-  opts: ParkOptions,
-  context?: InteractionContext,
-): Promise<void> {
-  p.intro("arc park");
-  const base = await resolveVerbBase(context);
-  if (base === null) return;
-  if (usesOffBranchState(base.store)) {
-    refuse("arc park is unsupported with store-backed state; use arc pause <slug> --reason <text>, or release its checkout through locus.");
-    return;
-  }
-  const input = parseLifecycleCommand(ParkCommandInputSchema, { slug: slug?.trim() || undefined, ...opts }, ["park"]);
-  if (input === null) return;
-
-  const target = await resolveVerbTargetOrReport("park", input.slug, base.cwd, false, base.store);
-  if (target === null) return;
-
-  if (input.land !== undefined) {
-    const { settings } = await buildExecutor(base);
-    if (settings["branch.protection"] !== "partial") {
-      refuse("`park --land` is available only when `branch.protection` is `partial`.");
-      return;
-    }
-    const wc = await resolveWriteContext({ exec: base.io.exec, baseBranch: settings["branch.base"] });
-    if (wc.verdict !== "proceed") {
-      refuse("`park --land` must run from the configured base-branch checkout.");
-      return;
-    }
-    const result = await landParkPlanningTransition(
-      createInRepoParkPlanningLandingContext({
-        cwd: base.cwd,
-        exec: base.io.exec,
-        readBlob: (ref, path) => readGitBlobBytes(base.cwd, ref, path),
-        prepareRefVerification: (ref, expectedOid) => prepareGitRefVerification(base.cwd, ref, expectedOid),
-        fs: {
-          lstat,
-          mkdir: (path) => mkdir(path),
-          readFile: (path) => readFile(path),
-          writeFile: (path, content, options) => writeFile(path, content, options),
-          rename,
-          rm: (path, options) => rm(path, options),
-        },
-      }),
-      { name: target, commit: input.land },
-    );
-    if (result.status === "rejected") {
-      refuse(result.reason);
-      return;
-    }
-    p.note(
-      [
-        `Work unit: ${target}`,
-        `Commit:    ${result.commit}`,
-        `Artifacts: ${result.plannedPaths.length} staged`,
-      ].join("\n"),
-      "Park result landed",
-    );
-    p.outro("Done.");
-    return;
-  }
-
-  const source = await resolveParkSource(base, target);
-  if (source === null) {
-    refuse(`\`${target}\` is not a started WU — nothing to park.`);
-    return;
-  }
-
-  const { executor, settings } = await buildExecutor(base);
-
-  // park@Active is cross-branch: the pointer-record must land on the tracked
-  // branch while the preserved branch keeps its authoritative `active/`. Enforce a
-  // base-branch run-context so the verb never renders the pointer on a WU branch.
-  if (source.record.state === "Active") {
-    const wc = await resolveWriteContext({ exec: base.io.exec, baseBranch: settings["branch.base"] });
-    if (wc.verdict !== "proceed") {
-      refuse(parkRunContextRefusal(wc));
-      return;
-    }
-  }
-
-  const result = await runPark(
-    {
-      executor,
-      fs: parkResumeFsSeam(base),
-      planningRetirement: createInRepoParkPlanningRetirementContext(directRetirementDeps(base)),
-      removal: { exec: base.io.exec, check: createProjectionRemovalSlots({
-        store: executor.store ?? openDefaultStore(base.cwd, base.io.exec), identity: base.identity,
-      }).check },
-    },
-    {
-      name: target,
-      reason: input.reason,
-      sourceRecord: source.record,
-      worktreePath: source.worktreePath,
-      currentLocus: base.cwd,
-    },
-  );
-  if (result.status === "rejected") {
-    refuse(result.reason);
-    return;
-  }
-  const parkedLines = [`Work unit: ${target}`, `Meta:      ${result.metaPath}`];
-  // park@Planning relocates the artifacts but leaves the `plan/<name>` branch +
-  // worktree for an out-of-band reap (firing it in-verb would trip on the staged
-  // tree / target the primary). park@Active preserves the branch and tore the
-  // worktree down in-verb, so it owes no teardown.
-  if (result.outcome.status === "ok" && result.outcome.from?.phase === "Planning") {
-    parkedLines.push(`Teardown:  after landing — \`arc teardown ${target}\``);
-  }
-  reportOutcome("Parked", parkedLines, result.outcome);
-}
-
-/** Options for `arc resume`. */
-export interface ResumeOptions {
-  /** Re-attach in the current worktree instead of spawning a new one. */
-  here?: boolean;
 }
 
 /** Options for `arc materialize`. */
@@ -1118,18 +887,17 @@ export interface MaterializeOptions {
 }
 
 /**
- * `arc resume <slug>` — re-attach a parked WU's preserved branch. Spawns a fresh
- * worktree by default; `--here` re-attaches in the current checkout (no spawn).
+ * Clear a work unit's pause in the ref store, or re-attach a parked branch in a
+ * fresh worktree for the in-repo store.
  */
 export async function handleResume(
   slug: string | undefined,
-  opts: ResumeOptions = {},
   context?: InteractionContext,
 ): Promise<void> {
   p.intro("arc resume");
   const input = parseLifecycleCommand(
     ResumeCommandInputSchema,
-    { slug: slug?.trim() || undefined, ...opts },
+    { slug: slug?.trim() || undefined },
     ["resume"],
   );
   if (input === null) return;
@@ -1137,40 +905,16 @@ export async function handleResume(
   if (base === null) return;
   const bound = await buildExecutor(base);
   if (usesOffBranchState(bound.executor.store)) {
-    await handleStoreResume(base, bound.executor, bound.settings["branch.base"], input.slug, { here: input.here });
+    await handleStoreResume(base, bound.executor, bound.settings["branch.base"], input.slug);
     return;
   }
-
 
   const target = await resolveVerbTargetOrReport("resume", input.slug, base.cwd, false, base.store);
   if (target === null) return;
 
   const { executor, settings } = await buildExecutor(base);
   const composed = await resolveTransformComposition(base, settings);
-  const ctx = { executor, fs: parkResumeFsSeam(base), composed };
-
-  // In place (`--here`): no fresh worktree, so the spawn config (location
-  // template / repo) isn't needed — the preserved branch is checked out here.
-  if (input.here) {
-    const result = await runResume(ctx, { name: target, inPlace: true });
-    if (result.status === "rejected") {
-      refuse(result.reason);
-      return;
-    }
-    reportOutcome(
-      "Resumed (in place)",
-      [
-        `Work unit: ${target}`,
-        `Meta:      ${result.metaPath}`,
-        ``,
-        `Pointer-record removed (staged, not committed). Commit it on the tracked branch,`,
-        `then continue in this checkout:  git checkout ${result.branch} && `
-          + `arc wu reconcile ${target} --apply --json`,
-      ],
-      result.outcome,
-    );
-    return;
-  }
+  const ctx = { executor, fs: parkResumeFsSeam(), composed };
 
   const primaryWorktreePath = await resolvePrimaryWorktreePath(base.io.exec);
   if (primaryWorktreePath === null) {
@@ -1386,7 +1130,6 @@ export async function handleMaterialize(
 
 /** Options for `arc publish`. */
 export interface PublishOptions {
-  lastCompleted?: string;
   action?: string;
   allowAdvisories?: boolean;
   json?: boolean;
@@ -1395,10 +1138,9 @@ export interface PublishOptions {
 /**
  * `arc publish [slug]` — schedule publication for an `Active` WU (Active → Integrating),
  * defaulting to the current WU. Marks publication entry, not the merge — the
- * integration-interlock owns merge approval. The orientation inputs default to what the
- * repository already states: `--action` to the publication boundary's own pointer and
- * `--last-completed` to the task list's terminal completed task. Both flags override;
- * an underivable `Last Completed` refuses rather than submitting under an invented one.
+ * integration-interlock owns merge approval. `--action` overrides the publication
+ * boundary's pointer.
+ * The in-repo arm requires a readable last completed task from the task list.
  * A non-`Active` source falls to the table's illegal-edge rejection.
  */
 export async function handlePublish(
@@ -1724,8 +1466,6 @@ export interface TeardownOptions {
   yes?: boolean;
   /** Reap a recordless cheap branch by exact name. */
   branch?: string;
-  /** Force the un-shipped / `abandoned` mode: cleanup of a retired / parked origin (unmerged branch). */
-  force?: boolean;
   /** Exact absolute detached-husk path to replay. */
   husk?: string;
 }
@@ -1790,12 +1530,11 @@ function reportTeardownResult(
  *   arc-state + the merged-safe push-state durability check.
  * - unshipped — cleanup of a retired / parked origin whose branch is unmerged;
  *   transition-specific receipt evidence authorizes each destructive operation.
- *   `--force` is accepted as a compatibility spelling and grants no authority.
  *
  * `arc teardown --branch chore/<slug>` is the recordless cheap-branch sibling:
  * it skips the WU arc-state gate but keeps the merged-safe containment check,
  * worktree hop, and prune mechanics. It is mutually exclusive with `<name>` and
- * `--force`.
+ * `--husk`.
  *
  * Without an operand, preview or confirm an outside sweep of stamped husks.
  */
@@ -1821,10 +1560,6 @@ export async function handleTeardown(
   if (branchArg !== undefined && branchArg !== "") {
     if (wuName) {
       refuse("`arc teardown --branch <branch>` cannot also take a work-unit name.");
-      return;
-    }
-    if (input.force === true) {
-      refuse("`arc teardown --branch <branch>` is always merged-safe; `--force` is only for work-unit teardown.");
       return;
     }
     if (input.husk !== undefined) {
@@ -1904,7 +1639,6 @@ export async function handleTeardown(
     {
       name: wuName ?? "",
       base: baseBranch,
-      mode: input.force ? "abandoned" : undefined,
       protection: settings["branch.protection"] === "full" ? "full" : "partial",
       huskPath: input.husk,
     },

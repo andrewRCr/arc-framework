@@ -13,7 +13,7 @@ export async function observeMaterialization(input: ProjectionMaterializationInp
     checkpoint: root.context.checkpoint, blockedByLink: root.blockedByLink, ignoreRules: input.configuration.ignoreRules,
     readIgnoreRules: async () => (await readProjectionConfiguration(root.ports.exec, root.checkout)).ignoreRules,
     guard: { root: root.checkout, identity: root.identity, exec: root.ports.execInput, fs: root.ports.fs } };
-  if (!input.onlyDeleted) return sweepAsideFolder(sweep);
+  if (!input.onlyDeleted) return sweepAsideFolder({ ...sweep, commandCopies: new Set(root.copies.map(copy => copy.copy)) });
   const ignores = await checkIgnores({ guard: sweep.guard, records: input.index.ignoreFiles,
     recordedGuard: input.index.ignoreGuard, reference: await readReference(root.checkout), format: sweep.format,
     ignoreRules: sweep.ignoreRules, readIgnoreRules: sweep.readIgnoreRules });

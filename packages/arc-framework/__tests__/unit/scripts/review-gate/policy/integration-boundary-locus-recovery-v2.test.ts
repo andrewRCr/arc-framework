@@ -75,6 +75,6 @@ it("rebinds a native singleton terminus to its verified response and replays it"
 });
 
 it("keeps native singleton publication and readiness after recognized attestation", () => {
-  expect(recoverAttestedSingletonPublicationBoundary({ ...coordinates, stored, integrating: true, repairCurrent: true,
+  expect(recoverAttestedSingletonPublicationBoundary({ ...coordinates, stored, publicLifecycle: true, repairCurrent: true,
     candidateSubjectDigest: subjectDigest })).toEqual({ ...stored, candidateSubjectDigest: subjectDigest });
 });

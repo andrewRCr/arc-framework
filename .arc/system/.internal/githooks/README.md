@@ -73,7 +73,6 @@ delegation intentionally.
 - Task list file not found in active directories
 - Context footer issues when `commit.context_footer: recommended`
 - Contributor using non-`contribution` context footer pattern
-- Meta file not advanced when committing a completed parent task (derived from the staged task list's directory)
 
 ### pre-commit — File Safety and Declared Checks
 
@@ -83,13 +82,8 @@ delegation intentionally.
 - An unresolved CLI when `.arc/system/arc-checks.yml` is present; install `@arc-framework/cli` locally or globally
   and retry the commit
 - Base branch commit protection in `full` mode (all changes require branches and PR review)
-- Merge conflict markers in staged files (exception: under `pm.mode: arc-in-git`, ROADMAP uses a scoped merge
-  driver that preserves normal text merging and surfaces the regenerate-and-stage remedy as soon as a conflict
-  occurs; when `.arc/backlog/ROADMAP.md` is the **only** conflicted or marker-bearing path, the pre-commit fallback
-  also auto-regenerates and restages it from the staged-index projection before this check runs)
+- Merge conflict markers in staged files
 - Sensitive files (`.env`, `credentials.json`, etc.)
-- Invalid task numbering format in task lists (third level must use letters: 1.1.a not 1.1.1) —
-  configurable via `hooks.task_numbering` (`error` | `warning` | `off`)
 - Meta-project references (task IDs, phase numbers) in added lines of production code
 
 **Warnings (allows commit):**
@@ -98,8 +92,6 @@ delegation intentionally.
 - Base branch commit protection in `partial` mode (planned work should use branches)
 - Large files (> 1MB, measured from staged content)
 - Debug statements (`console.log`, `debugger`, `pdb`, `breakpoint()`) in added lines
-- Modified task lists not staged (maintainer only)
-- Task list staged with completions but sibling meta file not co-staged (maintainer only)
 
 ### pre-push — Push Gate and Force-Push Advisory
 
@@ -119,38 +111,32 @@ Declared check failures block the push; state refs and deletions are skipped.
 
 ## Role-Aware Behavior
 
-Hooks read `arc.role` from git config (set during `arc init` or `arc join`).
-
-**Maintainer** (default): All checks run. Task list staging, task numbering, and meta-file
-co-staging checks are active.
-
-**Contributor**: Maintainer-only checks are skipped with a notice. A soft warning fires if the
-contributor uses a non-`contribution` context footer pattern. Protected path warnings fire when
-staging files in `.arc/active/` or `.arc/backlog/`.
+The `commit-msg` validator reads `arc.role` from Git config and defaults to `maintainer`. When
+`commit.context_footer` is `required` or `recommended`, it warns contributors whose valid
+`Context:` footer uses a pattern other than `contribution`. The warning suggests
+`Context: contribution (description)`.
 
 ## Configuration (`arc-config.yml`)
 
 Hook behavior is controlled by settings in `.arc/system/arc-config.yml`. Key settings:
 
-| Setting                             | Default             | Effect                                                                 |
-| ----------------------------------- | ------------------- | ---------------------------------------------------------------------- |
-| `hooks.pre_commit`                  | `enabled`           | Disabled: no structural checks or commit gate dispatch                 |
-| `hooks.commit_msg`                  | `enabled`           | Enable/disable commit-msg hook                                         |
-| `hooks.pre_push`                    | `enabled`           | Disabled: no force-push advisory or push gate dispatch                 |
-| `commit.format`                     | `conventional`      | Format validation (`conventional` / `custom` / `any`)                  |
-| `commit.custom_pattern`             | empty               | ECMAScript pattern source used by `commit.format: custom`              |
-| `commit.context_footer`             | `required`          | Footer validation (`required` / `recommended` / `custom` / `disabled`) |
-| `commit.context_pattern`            | empty               | ECMAScript pattern source used by `commit.context_footer: custom`      |
-| `hooks.subject_max_length`          | `72`                | Hard limit for subject line length                                     |
-| `hooks.body_max_lines`              | `100`               | Hard limit for commit body line count (runaway backstop)               |
-| `hooks.body_max_line_length`        | `100`               | Hard limit for body per-line length (runaway backstop)                 |
-| `hooks.task_numbering`              | `error`             | Task numbering format (`error` / `warning` / `off`)                    |
-| `hooks.meta_ref_patterns`           | `[Tt]ask...`        | Meta-project reference patterns                                        |
-| `hooks.skip_extensions`             | `md\|yml...`        | Extensions skipped in meta-reference check                             |
-| `hooks.test_patterns`               | `__tests__/...`     | Test file patterns (skipped in debug + meta checks)                    |
-| `hooks.contributor_protected_paths` | `active/\|backlog/` | Contributor staging warnings                                           |
-| `branch.protection`                 | `partial`           | Branch protection (`partial` / `full`)                                 |
-| `team.mode`                         | `false`             | Team mode (`true` / `false`)                                           |
+| Setting                      | Default         | Effect                                                                 |
+| ---------------------------- | --------------- | ---------------------------------------------------------------------- |
+| `hooks.pre_commit`           | `enabled`       | Disabled: no structural checks or commit gate dispatch                 |
+| `hooks.commit_msg`           | `enabled`       | Enable/disable commit-msg hook                                         |
+| `hooks.pre_push`             | `enabled`       | Disabled: no force-push advisory or push gate dispatch                 |
+| `commit.format`              | `conventional`  | Format validation (`conventional` / `custom` / `any`)                  |
+| `commit.custom_pattern`      | empty           | ECMAScript pattern source used by `commit.format: custom`              |
+| `commit.context_footer`      | `required`      | Footer validation (`required` / `recommended` / `custom` / `disabled`) |
+| `commit.context_pattern`     | empty           | ECMAScript pattern source used by `commit.context_footer: custom`      |
+| `hooks.subject_max_length`   | `72`            | Hard limit for subject line length                                     |
+| `hooks.body_max_lines`       | `100`           | Hard limit for commit body line count (runaway backstop)               |
+| `hooks.body_max_line_length` | `100`           | Hard limit for body per-line length (runaway backstop)                 |
+| `hooks.meta_ref_patterns`    | `[Tt]ask...`    | Meta-project reference patterns                                        |
+| `hooks.skip_extensions`      | `md\|yml...`    | Extensions skipped in meta-reference check                             |
+| `hooks.test_patterns`        | `__tests__/...` | Test file patterns (skipped in debug + meta checks)                    |
+| `branch.protection`          | `partial`       | Branch protection (`partial` / `full`)                                 |
+| `team.mode`                  | `false`         | Team mode (`true` / `false`)                                           |
 
 ## Environment
 

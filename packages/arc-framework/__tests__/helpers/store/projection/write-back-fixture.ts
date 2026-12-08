@@ -1,4 +1,6 @@
 /** A file-backed projection over the memory store, without a Git process. */
+import { projectionLayMode } from "../../../../src/lib/store/projection/lay-mode.js";
+import { PROJECTION_INDEX_FORMAT } from "../../../../src/lib/store/projection/index-schema.js";
 import { createRecordRenderer } from "../../../../src/lib/store/projection/record-render.js";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -122,7 +124,7 @@ export async function projectRecordForWriteBack(input: { store: Store; record: S
     base: { blob, version: read.result.version }, markers: null, notices: [], unshown: [], protected: false,
     changed: false, pending: false, withheld: false, refused: null, persisted: null, inProgress: null, copies: [] };
   const index: ProjectionIndex = await commitProjectionIndex({ location, checkout, index: {
-    format: 2, state: null, projectedUnder: { view: { mode: "mine", pins: [] }, identity, claim, layoutActive: "nested" },
+    format: PROJECTION_INDEX_FORMAT, state: null, projectedUnder: { view: { mode: "mine", pins: [] }, identity, claim, layoutActive: "nested" },
     withheldCopies: [], tripwires: {}, ignoreFiles: null, ignoreGuard: null, entries: { [path]: entry },
   } });
   const reports: WriteBackDiagnostic[] = [];
@@ -168,7 +170,7 @@ export async function refreshWriteBackFixture(
   if (entry?.kind !== "record") throw new Error("refresh entry unavailable");
   const read = await context.store.read({ reference: entry.reference });
   if (read.status !== "ok") throw new Error("refresh read refused");
-  const staged = await stageRecordFile({ ...context, checkout, path, record: read.result, replacing: entry.base.blob });
+  const staged = await stageRecordFile({ layMode: projectionLayMode(path, entry), ...context, checkout, path, record: read.result, replacing: entry.base.blob });
   if (staged.status !== "ok") throw new Error("refresh rendering refused");
   const takeIn = createWriteBackPort(context);
   const guarded = await guardReplacement({ ...context, checkout, path, entry, staged: staged.result,

@@ -1,32 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
 import { UserInboxRemoveInputSchema } from "../../src/handlers/user-inbox-remove-input.js";
+import { assertSchemaAccepts, assertSchemaRefuses } from "../helpers/schema-assertion.js";
 
-const title = "Capture with `code` and \"quotes\"";
+const id = "12345678";
+const expectedVersion = "v1:1234567890abcdef";
 
-describe("inbox-remove title-source diagnostics", () => {
-  it.each([
-    [{ literal: title, inboxTitleFile: "-" }, [
-      `positional title ${JSON.stringify(title)}`, '--inbox-title-file "-"',
-    ]],
-    [{ literal: title, inboxEntryFile: "entry.txt" }, [
-      `positional title ${JSON.stringify(title)}`, '--inbox-entry-file "entry.txt"',
-    ]],
-    [{ inboxTitleFile: "title.txt", inboxEntryFile: "entry.txt" }, [
-      '--inbox-title-file "title.txt"', '--inbox-entry-file "entry.txt"',
-    ]],
-    [{ literal: title, inboxTitleFile: "title.txt", inboxEntryFile: "entry.txt" }, [
-      `positional title ${JSON.stringify(title)}`, '--inbox-title-file "title.txt"', '--inbox-entry-file "entry.txt"',
-    ]],
-    [{}, ["none"]],
-  ])("names the supplied sources and valid retry forms for %j", (input, sources) => {
-    const result = UserInboxRemoveInputSchema.safeParse(input);
-    expect(result.success).toBe(false);
-    if (result.success) throw new Error("Expected a source-selection refusal");
-    const message = result.error.issues.map((issue) => issue.message).join("\n");
-    for (const source of sources) expect(message).toContain(source);
-    expect(message).toContain("arc user inbox-remove <title>");
-    expect(message).toContain("arc user inbox-remove --inbox-title-file <path>");
-    expect(message).toContain("arc user inbox-remove --inbox-entry-file <path>");
-  });
+it.each([
+  [{}, ["id", "expectedVersion"]],
+  [{ expectedVersion }, ["id"]],
+  [{ id }, ["expectedVersion"]],
+] as const)("requires both an ID and an exact version for %j", (input, missing) => {
+  for (const field of missing) assertSchemaRefuses(UserInboxRemoveInputSchema, input, [field]);
+});
+
+it("accepts an ID with its exact version", () => {
+  const input = { id, expectedVersion };
+  expect(assertSchemaAccepts(UserInboxRemoveInputSchema, input)).toEqual(input);
 });

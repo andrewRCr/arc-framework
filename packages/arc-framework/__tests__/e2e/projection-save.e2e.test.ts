@@ -38,7 +38,7 @@ it("continues through the in-repo save remedy when planning workflows confirm a 
     condition: expect.stringContaining("storage backend"), remedy: { text: expect.stringContaining("git commit") } } });
 
   const workflows = [
-    { file: "create-spec.md", confirmations: 2 },
+    { file: "create-spec.md", confirmations: 3 },
     { file: "generate-tasks.md", confirmations: 1 },
     { file: "work-unit-lifecycle/activate-work-unit.md", confirmations: 1 },
   ];

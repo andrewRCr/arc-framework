@@ -25,11 +25,13 @@ task. Candidate attestation hands off to [prepare-work-unit][prepare-work-unit] 
 ## Step 1 — Clean, Self-Review, and Run the Merge Quality Gate
 
 Run `arc inbox personal --target {name} --json` for every capture that still names this work unit, including held
-captures, and `arc inbox {name} --json` for its inbound list. A successful personal listing must report `clear`. A
-successful inbound listing must report `listed` and `pending.count` is zero. On a failed or refused listing, surface the
-diagnostic and apply its reported remedy. If the remedy completes the listing, use its result to establish whether
-entries remain. Otherwise rerun the listing after repair. Require both checks to confirm no entries remain before
-cleanup. Route named captures and pending inbound entries through the Owner's pass below, then recheck both lists.
+captures, and `arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the work unit's UID when
+`{name}` is `personal` or `project`; `--target` always takes `{name}`. A successful personal listing must report
+`clear`. A successful inbound listing must report `listed` and `pending.count` is zero. On a failed or refused listing,
+surface the diagnostic and apply its reported remedy. If the remedy completes the listing, use its result to establish
+whether entries remain. Otherwise rerun the listing after repair. Require both checks to confirm no entries remain
+before cleanup. Route named captures and pending inbound entries through the Owner's pass below, then recheck both
+lists.
 
 **Method fire-point** · [`route-discovered-work`][route-discovered-work]:
 
@@ -42,9 +44,14 @@ route-discovered-work:
 
 On confirmation, carry out each outcome; no outcome holds the capture in this work unit. A `fold` enters
 [`amend-design`][amend-design] over the capture, and any work it adds returns to the task loop before verification
-resumes. Remove each routed capture with `arc user inbox-remove --id <id> --expected-version <version>`, taking both
-from its listed row, or rewrite it in place when its outcome is itself a capture. Record each rejection or dismissal,
-with its reason, in the verification record's `_Captures:_` category. Then recheck both lists as above.
+resumes. Before removing anything, record each rejection or dismissal, with its reason, in the verification record's
+`_Captures:_` category, save it with `arc save`, and confirm the edit is stored with the `arc status --json` check Step
+3 describes. Then remove each routed personal capture with
+`arc user inbox-remove --id <id> --expected-version <version>`, taking both from its listed row, or rewrite it in place
+at its listed version when its outcome is itself a capture, refreshing the listing and settling the current entry if
+that version changed. For an inbound entry the pass settled in place, whether folded, rejected, or dismissed, verify
+that its listed ID and version still match, delete that row from the inbound list, and save with `arc save`; a moved
+entry has already left the list. Then recheck both lists as above.
 
 Before the Candidate exists, clean the WU content:
 
@@ -151,16 +158,20 @@ Before closing the criteria pass, verify delivery integrity:
 
 ## Step 3 — Attest the Candidate
 
-Complete the verification task's success-criteria marks and its verification record, run `arc check increment`, and
-save them with `arc save`.
+Complete the verification task's success-criteria marks and its verification record, run `arc check increment`, and save
+them with `arc save`. A successful save can still leave a file's edit unstored, so inspect `arc status --json` after it.
+Require a ready projection with no `files` or `copies` entries for the task list, and no unresolved ARC conflict blocks
+in it. Report outstanding conditions and apply any reported remedies, then repeat the save and the status check; the
+record counts as saved only when the task list's edit is stored.
 
 > [!IMPORTANT]
 > `task-interlock`: Stop after saving the checked verification record. Present the verification report and use
 > the [task loop's structured completion prompt][process-task-loop] with `to prepare-work-unit` as the target.
 > Await Owner approval before closing the task.
 
-After approval, run `arc task close <id>` when verification left no tracked change. When verification changed
-tracked files, follow the task loop's configured closing-commit route (`arc release commit --close`, `taskCommit`).
+After approval, run `arc task close <id> --state-only` when verification left no tracked change. When verification
+changed tracked files, follow the task loop's configured closing-commit route (`arc release commit --close`,
+`taskCommit`).
 
 After task closure succeeds, run `arc attest {name} --json`. It attests the staged subject as a Candidate, leaves
 lifecycle `State` unchanged, and returns the typed pre-publication locus. It requires the canonical task list to

@@ -1,4 +1,5 @@
 /** Install a write-back's read-back through the guarded swap owned by the file walk. */
+import { projectionLayMode, isOwnSaveLanding } from "./lay-mode.js";
 import { withProjectionEntry } from "./index-memory.js";
 import type { AsideWriterInput } from "./aside.js";
 import type { ProjectionIndex } from "./index-schema.js";
@@ -25,7 +26,7 @@ export interface ReadBackContext extends WriteBackContext {
 
 /** Take in one file and install its landed record, leaving index publication to the guarded batch. */
 export async function writeBackFile(context: ReadBackContext, index: ProjectionIndex, request: TakeInRequest): Promise<{
-  result: TakeInResult; index: ProjectionIndex;
+  result: TakeInResult; index: ProjectionIndex; rebuilt?: boolean;
 }> {
   const sent = await sendWriteBack(context, request);
   const updated = withProjectionEntry(index, request.path, sent.result.entry);
@@ -36,10 +37,11 @@ export async function writeBackFile(context: ReadBackContext, index: ProjectionI
 
 /** Install an accepted write, including a newly adopted record, through the ordinary guarded replacement. */
 export async function installWriteBack(context: ReadBackContext, index: ProjectionIndex, request: TakeInRequest,
-  sent: Extract<WriteBackSend, { kind: "landed" }>): Promise<{ result: TakeInResult; index: ProjectionIndex }> {
+  sent: Extract<WriteBackSend, { kind: "landed" }>): Promise<{ result: TakeInResult; index: ProjectionIndex; rebuilt?: boolean }> {
   let updated = index;
   const renderer = createRecordRenderer(context);
   const staged = await stageRecordFile({ checkout: request.checkout, path: request.path, record: sent.record,
+    layMode: projectionLayMode(request.path, sent.result.entry, isOwnSaveLanding(context.verb, request.checkout)),
     replacing: sent.result.entry.base.blob, writer: context.writer, format: context.format, checkpoint: context.checkpoint, readOnly: sent.result.entry.protected, renderer });
   if (staged.status === "refused") {
     const entry = { ...sent.result.entry, pending: true, unshown: unshownConflicts(sent.result.entry, sent.record.conflicts) };
@@ -49,15 +51,17 @@ export async function installWriteBack(context: ReadBackContext, index: Projecti
   }
   const takeIn = context.takeIn ?? createWriteBackPort(context);
   const guarded = await guardReplacement({ checkout: request.checkout, path: request.path, entry: sent.result.entry,
-    staged: staged.result, renderer, baseline: sent.result.read, reference: await readReference(request.checkout), format: context.format,
+    staged: staged.result, renderer, saveLanding: isOwnSaveLanding(context.verb, request.checkout),
+    baseline: sent.result.read, reference: await readReference(request.checkout), format: context.format,
     store: context.store, writer: context.writer, checkpoint: context.checkpoint, takeIn });
   if (guarded.kind === "unreplaced") {
     return { result: holdReadBack(context, request, sent.result, guarded), index: withProjectionEntry(updated, request.path, guarded.entry) };
   }
+  await context.hooks?.afterSaveGuard?.(request.path);
   const swapped = await swapBatch({ location: context.location, checkout: request.checkout, index: updated,
     files: [{ path: request.path, replace: guarded }], readBack: true, writer: context.writer,
     format: context.format, takeIn, hooks: context.hooks, checkpoint: context.checkpoint });
   context.recordBatch?.(swapped);
   updated = swapped.index;
-  return { result: readBackSwapResult(context, request, sent.result, swapped), index: updated };
+  return { ...readBackSwapResult(context, request, sent.result, swapped), index: updated };
 }

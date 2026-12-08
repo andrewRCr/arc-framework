@@ -6,15 +6,12 @@
  */
 
 export { runUserAdd } from "./user/add.js";
-export { runUserClose } from "./user/close.js";
 export {
   runUserInboxList,
   type UserInboxListOptions,
   type UserInboxListResult,
 } from "./user/inbox-list.js";
-export { runUserInboxRemove } from "./user/inbox-remove.js";
 export {
-  markCurrentInboxEntriesExecuteBound,
   removeCurrentInboxEntry,
   unmarkCurrentInboxEntry,
   runUserInboxMutation,
@@ -24,16 +21,9 @@ export {
   type UserInboxMutationDependencies,
 } from "./user/inbox-mutation.js";
 export {
-  findStaleUserWuSubdirs,
-  listUserWuSubdirContents,
-  removeStaleUserWuSubdir,
-  runUserOpen,
-} from "./user/open.js";
-export {
   findNearestUserNote,
   hashSyncManifest,
   listBackupFiles,
-  reconcileRetiredSubdirsStandalone,
   runUserLoad,
   runUserRenameWorkspace,
   runUserSave,

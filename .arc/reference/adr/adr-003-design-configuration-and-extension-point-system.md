@@ -389,6 +389,16 @@ extension points that would allow circumventing them.
   which an ARC update could reverse. The configuration system doesn't address strategy-level opt-out.
   This is a file classification and update mechanism concern, deferred to WU2.
 
+**Amendment (2026-12-01):** The `partial` and `full` protection settings in Part 1 govern code changes. Full protection
+routes changes through branches and pull-request review. Partial protection permits Errand changes on the base branch,
+as `openOrdinaryErrand` in `lib/errand/open.ts` reflects. `placementOperation` in `lib/work-unit/verbs/materialize-store.ts`
+starts a new planning checkout detached at the configured base. `arc activate` creates and links the work branch
+through `runStoreActivate` in `lib/work-unit/verbs/activate-deactivate-store.ts`.
+
+Operational state writes go directly to the store in both modes, outside branch and pull-request review. `arc stub`
+creates the backlog meta through `runStoreStub` in `lib/work-unit/verbs/stub.ts`. `arc route` writes captures through
+`routeEntry` in `lib/inbox/route.ts`.
+
 ---
 
 Context: tasks-philosophy-configurability.md (Task 4.1)

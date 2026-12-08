@@ -1,24 +1,31 @@
 /** Duration-balanced jobs share one handed input and restrict persisted results to writer runs. */
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execa } from "execa";
 import { load } from "js-yaml";
 import { expect, it } from "vitest";
 import { z } from "zod";
 
-const step = z.object({ id: z.string().optional(), name: z.string().optional(), if: z.string().optional(),
+const step = z.object({ id: z.string().optional(), name: z.string().optional(), if: z.string().optional(), shell: z.string().optional(),
   uses: z.string().optional(), run: z.string().optional(), env: z.record(z.string(), z.string()).optional(),
   with: z.record(z.string(), z.unknown()).optional() });
 const job = z.object({ name: z.string().optional(), if: z.string().optional(), needs: z.union([z.string(), z.array(z.string())]).optional(),
-  strategy: z.object({ matrix: z.record(z.string(), z.unknown()) }).optional(), steps: z.array(step) });
-async function workflow() {
-  return z.object({ on: z.object({ workflow_dispatch: z.object({ inputs: z.record(z.string(), z.unknown()) }) }),
-    jobs: z.record(z.string(), job) }).parse(load(await readFile(
-    new URL("../../../../.github/workflows/ci.yml", import.meta.url), "utf8")));
-}
+  "timeout-minutes": z.number().optional(),
+  strategy: z.object({ matrix: z.record(z.string(), z.unknown()), "fail-fast": z.boolean().optional() }).optional(),
+  steps: z.array(step) });
+const workflowJobs = z.object({ jobs: z.record(z.string(), job) });
+const ciWorkflow = workflowJobs.extend({ on: z.object({ workflow_dispatch: z.object({ inputs: z.record(z.string(), z.unknown()) }) }) });
+const readWorkflow = async (name: string): Promise<unknown> => load(await readFile(
+  new URL(`../../../../.github/workflows/${name}`, import.meta.url), "utf8"));
+const workflow = async () => ciWorkflow.parse(await readWorkflow("ci.yml"));
 
 it("uses only the adopted literal matrices and admits scheduled writer runs", async () => {
   const value = await workflow();
   expect(Object.keys(value.on.workflow_dispatch.inputs))
-    .toEqual(["run_portability_pair", "portability_store_full", "portability_timing_only", "portability_files", "store_per_change", "run_git_floor"]);
+    .toEqual(["run_portability_pair", "run_full_portability_pair", "portability_store_full", "portability_timing_only",
+      "portability_files", "store_per_change", "run_git_floor"]);
+  expect(value.on.workflow_dispatch.inputs.run_full_portability_pair).toMatchObject({ type: "boolean", default: false });
   for (const [tier, indices] of [["unit", [1,2]], ["integration", [1,2,3,4]], ["store", [1,2,3,4,5,6]],
     ["e2e", [1,2,3,4]]] as const) {
     const adopted = value.jobs[tier];
@@ -179,4 +186,134 @@ it("saves each platform's durations once all its shards report from a run that t
   expect(merge?.run).toContain(`portability-results ${input}/\${{ matrix.os }}`);
   expect(save?.uses).toMatch(/^actions\/cache\/save@/u);
   expect(save?.with).toEqual({ path: `${input}/\${{ matrix.os }}`, key: "arc-test-durations-${{ matrix.os }}-${{ github.run_id }}" });
+});
+
+it("runs full shards with shared durations and uploads each shard's JSON even after failure", async () => {
+  const full = workflowJobs.parse(await readWorkflow("full-portability.yml"));
+  const { inputs, runs } = z.object({
+    inputs: z.record(z.string(), z.object({ required: z.boolean().optional() })),
+    runs: z.object({ using: z.literal("composite"), steps: z.array(step) }),
+  }).parse(load(
+    await readFile(new URL("../../../../.github/actions/full-portability-shard/action.yml", import.meta.url), "utf8")));
+  const shard = full.jobs["full-portability"];
+  expect(shard?.strategy?.matrix).toEqual({
+    os: ["windows-latest", "macos-latest"],
+    shard: Array.from({ length: 14 }, (_, index) => index + 1),
+    include: [{ os: "windows-latest", total: 14 }, { os: "macos-latest", total: 9 }],
+    exclude: [10, 11, 12, 13, 14].map((index) => ({ os: "macos-latest", shard: index })),
+  });
+  expect(shard?.needs).toBe("duration-input");
+  const ci = await workflow();
+  const measure = ci.jobs["measure-full-portability"];
+  expect(shard?.strategy?.["fail-fast"]).toBe(false);
+  expect(measure?.strategy).toEqual(shard?.strategy);
+  for (const bounded of [shard, measure, full.jobs["full-portability-timing"], ci.jobs["portability-timing"]]) {
+    expect(bounded?.["timeout-minutes"], bounded?.name).toBe(150);
+  }
+  for (const [job, artifact] of [[shard, "full-portability-duration-input"], [measure, "test-duration-input"]] as const) {
+    const passed = job?.steps.find((entry) => entry.uses === "./.github/actions/full-portability-shard")?.with ?? {};
+    expect(Object.keys(passed).sort(), job?.name).toEqual(Object.keys(inputs).sort());
+    for (const [key, input] of Object.entries(inputs)) {
+      if (input.required) expect(passed[key], `${job?.name}: ${key}`).toEqual(expect.any(String));
+    }
+    expect(passed).toEqual({
+      shard: "${{ matrix.shard }}", total: "${{ matrix.total }}", "duration-artifact": artifact,
+    });
+  }
+  const targetedInput = ci.jobs.setup?.steps ?? [];
+  const fullInput = full.jobs["duration-input"]?.steps ?? [];
+  expect(fullInput.filter((entry) => entry.name?.startsWith("Restore")).map((entry) => entry.name))
+    .toEqual(["Restore Linux duration cache"]);
+  expect(fullInput.find((entry) => entry.name === "Restore Linux duration cache")?.with)
+    .toEqual(targetedInput.find((entry) => entry.name === "Restore duration cache")?.with);
+  expect(runs.steps.find((entry) => entry.name === "Run full test shard")).toMatchObject({
+    run: "npm run test:full -- --shard=${{ inputs.shard }}/${{ inputs.total }} " +
+      "--exclude=__tests__/integration/store-ref-timing.test.ts " +
+      "--exclude=__tests__/integration/store-ref-projection-timing.test.ts " +
+      "--reporter=default --reporter=json --outputFile=full-portability-report.json",
+    env: { ARC_STORE_BURSTS: "1", ARC_STORE_CHECK: "full",
+      ARC_TEST_DURATION_FILE: "${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/whole-suite.json" },
+  });
+  expect(runs.steps.find((entry) => entry.name === "Upload full portability test report")).toMatchObject({
+    if: "${{ always() }}",
+    with: {
+      name: "full-portability-report-${{ runner.os }}-${{ inputs.shard }}-${{ github.run_attempt }}",
+      path: "packages/arc-framework/full-portability-report.json",
+      "retention-days": 90,
+    },
+  });
+});
+
+it.each([
+  ["full-portability.yml", "full-portability-timing"],
+  ["ci.yml", "portability-timing"],
+])("uploads the per-case timing report even after failure in %s", async (file, jobId) => {
+  const timing = workflowJobs.parse(await readWorkflow(file)).jobs[jobId];
+  expect(timing?.steps.find((entry) => entry.id === "measure")).toMatchObject({
+    run: expect.stringContaining(
+      "--reporter=default --reporter=github-actions --reporter=json --outputFile=full-portability-timing-report.json"),
+  });
+  expect(timing?.steps.find((entry) => entry.name === "Upload full portability timing report")).toMatchObject({
+    uses: expect.stringMatching(/^actions\/upload-artifact@/u),
+    if: "${{ always() }}",
+    with: {
+      name: "full-portability-report-${{ runner.os }}-timing-${{ github.run_attempt }}",
+      path: "packages/arc-framework/full-portability-timing-report.json",
+      "if-no-files-found": "error",
+      "retention-days": 90,
+    },
+  });
+});
+
+it("runs the named files in one direct runner call and refuses a list past the Windows process limit", async () => {
+  const steps = (await workflow()).jobs["portability-cross-platform"]?.steps;
+  const named = steps?.find((entry) => entry.name === "Run named files only");
+  expect(named).toMatchObject({
+    if: "${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}",
+    shell: "bash",
+    env: { PORTABILITY_FILES: "${{ inputs.portability_files }}" },
+  });
+  if (named?.run === undefined) throw new Error("Missing named-file script");
+
+  // A Windows npm script stops at 8,191 characters; 330 paths of 69 characters run as one call.
+  const files = Array.from({ length: 330 }, (_, index) => `packages/${String(index).padStart(3, "0")}/${"x".repeat(48)}.test.ts`);
+  const stub = 'node() { [ "$1 $2 $3" = "--import tsx packages/arc-framework/src/scripts/run-focused-tests.ts" ] || return 2; ' +
+    'shift 3; printf "%s\\n" "$*"; [ "$FAIL" -eq 0 ]; }';
+  const run = (list: readonly string[], failure: number) => execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c",
+    `${stub}\n${named.run}`], { env: { PORTABILITY_FILES: list.join(" "), FAIL: String(failure) }, reject: false });
+  for (const failure of [0, 1]) {
+    const result = await run(files, failure);
+    expect(result.exitCode, result.stderr).toBe(failure);
+    expect(result.stdout.split(/\r?\n/u)).toEqual([files.join(" ")]);
+  }
+  const long = Array.from({ length: 500 }, (_, index) => files[index % files.length] ?? "");
+  const refused = await run(long, 0);
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stdout).toBe("::error::The portability file list exceeds 32,000 characters; dispatch fewer files");
+});
+
+it("balances whole-suite shards on Linux's recorded durations for every tier", async () => {
+  const { runs } = z.object({ runs: z.object({ steps: z.array(step) }) }).parse(load(
+    await readFile(new URL("../../../../.github/actions/full-portability-shard/action.yml", import.meta.url), "utf8")));
+  const combine = runs.steps.find((entry) => entry.name === "Combine Linux duration input");
+  if (combine?.run === undefined) throw new Error("Missing duration combination step");
+  const directory = await mkdtemp(join(tmpdir(), "whole-suite-durations-"));
+  try {
+    const record = (key: string, duration: number) => [key, { duration, failed: false }];
+    await writeFile(join(directory, "unit.json"), JSON.stringify({ version: "4", results: [record("unit:a.test.ts", 5)] }));
+    await writeFile(join(directory, "e2e.json"), "");
+    await writeFile(join(directory, "integration.json"),
+      JSON.stringify({ results: [record("integration:b.test.ts", 9), record("integration:c.test.ts", 2)] }));
+    const run = () => execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", combine.run ?? ""],
+      { env: { DURATION_DIRECTORY: directory } });
+    expect((await run()).stdout).toBe("Whole-suite duration input: 3 recorded files");
+    expect(JSON.parse(await readFile(join(directory, "whole-suite.json"), "utf8"))).toEqual({
+      results: [record("unit:a.test.ts", 5), record("integration:b.test.ts", 9), record("integration:c.test.ts", 2)],
+    });
+    for (const tier of ["unit", "integration"]) await writeFile(join(directory, `${tier}.json`), "");
+    await run();
+    expect(await readFile(join(directory, "whole-suite.json"), "utf8")).toBe("");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

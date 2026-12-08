@@ -12,7 +12,7 @@ import type { StoreRefusal } from "./refusal.js";
 export const IN_REPO_STORE_OVERRIDE = "ARC_IN_REPO_STORE";
 
 /** The roots under which a tracked file means the branch still carries state the ref store keeps. */
-export const TRACKED_STATE_ROOTS: readonly string[] = [...PROJECTED_LIFECYCLE_PATTERNS,
+const TRACKED_STATE_ROOTS: readonly string[] = [...PROJECTED_LIFECYCLE_PATTERNS,
   ".arc/system/.internal/candidates/", ".arc/system/.internal/transitions/"];
 
 /** The refusal a ref store composed over a tree that tracks ARC state returns from every operation. */
@@ -74,33 +74,18 @@ async function isUnbornHead(exec: GitExec): Promise<boolean> {
   }
 }
 
-/** Build the tracked-state refusal, its remedy chosen by whether this repository holds an imported store locally.
- * @param exec - Git executor run in the checkout; it reads no remote.
- * @param roots - The tracked state roots found.
- */
-export async function trackedStateRefusal(exec: GitExec, roots: readonly string[]): Promise<TrackedStateRefusal> {
-  const { storeImportedHere } = await import("./store-imported.js");
-  const paths = TRACKED_STATE_ROOTS.join(" ");
-  const fromTop = "Run the Git commands below from the repository's top level (`git rev-parse --show-toplevel`). "
-    + "Before listing or removing state, clear `GIT_ICASE_PATHSPECS` if set (`unset GIT_ICASE_PATHSPECS` in a POSIX shell).\n";
-  const steps = "On `main`, merge the updated base (`git merge origin/main`), rebuild ARC, and run the command again.\n"
-    + "On any other live branch, use the cutover window's `compare --branch` step to compare the local and host tips against "
-    + "the cutover record and record any moved ranges. Merge any host-only commits into the local branch first. "
-    + `Then remove tracked state from disk and the index (\`git rm -r --ignore-unmatch -- ${paths}\`). `
-    + "Check for copies of the removed files left on disk. Save any wanted edits elsewhere and remove those copies before committing. "
-    + "Commit the deletion, merge the updated base (`git merge origin/main`), rebuild ARC, and push the branch. "
-    + "Follow the cutover window's checkout steps for personal digest comparison, materialization, handling withheld "
-    + "personal files, and binding the pre-flip marker before reapplying the recorded state changes through the store, "
-    + "then confirm each replayed range at its exact tip and run the command again.";
-  const text = await storeImportedHere(exec)
-    ? `This repository's store has been imported.\n${fromTop}`
-      + `Run \`git fetch origin\` before continuing with the updated base.\n${steps}`
-    : "No imported store is present here, which may only mean it has not been fetched.\n" + fromTop
-      + "Run `git fetch origin` and check "
-      + "whether its base branch still tracks ARC state (for example "
-      + `\`git ls-tree -r --full-tree --name-only origin/main -- ${paths}\`). `
-      + "If the listing still shows state, import it with the build of ARC that wrote it (`arc store migrate --import`), "
-      + `then run the command again. If the listing succeeds and is empty, follow these steps.\n${steps}`;
+/** Build the refusal from the state roots tracked by the checkout. */
+function trackedStateRefusal(roots: readonly string[]): TrackedStateRefusal {
+  const stateRoots = TRACKED_STATE_ROOTS.map((root) => `\`${root}\``).join(", ");
+  const text = `Where the base branch still tracks files under any of ARC's state roots (${stateRoots}; list its tree under them to check), `
+    + "migrate it by hand on a checkout of the base: save `.arc/` outside the repository and remove every file Git does "
+    + "not track under it, personal files under `.arc/user/` included; move `.arc/` to `.arc-legacy/` and commit the move; "
+    + "install ARC with `arc init` and commit the install, checking that the project's ignore rules left none of the "
+    + "installed files out of that commit; carry the state the project still needs from `.arc-legacy/` and the saved "
+    + "copy into the store; then publish the base with `git push` and the store with `arc sync`.\n\n"
+    + "Any other branch must hold the migrated base and track nothing under those roots, with any state it still "
+    + "needs carried into the store.\n\n"
+    + "Then run the command again.";
   return { code: "tracked-state", class: "recoverable", roots: [...roots],
     condition: `This checkout's HEAD tracks ARC state under ${roots.join(", ")}, which this build of ARC keeps in its `
       + "store rather than on the branch.", remedy: { text } };
@@ -109,7 +94,7 @@ export async function trackedStateRefusal(exec: GitExec, roots: readonly string[
 /** The tracked-state refusal for a checkout whose `HEAD` tracks ARC state, or null where it tracks none. */
 export async function findTrackedStateRefusal(exec: GitExec): Promise<TrackedStateRefusal | null> {
   const roots = await findTrackedStateRoots(exec);
-  return roots.length === 0 ? null : trackedStateRefusal(exec, roots);
+  return roots.length === 0 ? null : trackedStateRefusal(roots);
 }
 
 /** A ref-capable store that returns one refusal from every operation, writing nothing. */

@@ -21,8 +21,7 @@ and their supplied order are preserved.
 or at the end when no rule exists. It reuses an exact block without edits and refuses conflicting same-origin markers
 as `conflicting-provenance`.
 
-`cohortMemberSectionSlugs` returns the slug of each member heading under Members, in document order, and
-`reportOrphanCohortMemberSections` those absent from the supplied membership. The report itself never refuses a write.
+`cohortMemberSectionSlugs` returns the slug of each member heading under Members, in document order.
 
 `member-section-rule.ts` refuses a hand edit whose resulting record keeps a member heading that names no current
 member: a work unit, live or completed, whose Cohort field's last segment names the cohort by its current or a former

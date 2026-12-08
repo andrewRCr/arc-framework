@@ -26,7 +26,7 @@ import { onTestFinished } from "vitest";
 import type { IOContext } from "../../src/commands/init.js";
 import type { GitExec } from "../../src/lib/git/index.js";
 import type { GitExecInput } from "../../src/lib/errand/index.js";
-import type { Manifest, FileEntry, Classification, Layer } from "../../src/lib/types.js";
+import type { Manifest, FileEntry, Classification } from "../../src/lib/types.js";
 import type { InitPromptResult } from "../../src/prompts/init-prompts.js";
 import { MANIFEST_SCHEMA_VERSION } from "../../src/lib/constants.js";
 import {
@@ -37,6 +37,7 @@ import {
 import { createTempRepoCore, removeGitBackedDir } from "./temp-repo.js";
 import { createExecaGitExec, createExecaGitExecInput } from "../../src/lib/git/process-executor.js";
 import { createUserIOContext } from "../../src/lib/io-context.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 
 export { commitAll } from "./temp-repo.js";
 
@@ -212,7 +213,8 @@ export async function listFiles(
     }
     for (const entry of entries) {
       const fullPath = join(current, entry);
-      const relPath = relative(dir, fullPath);
+      // Listed with forward slashes on every platform, as the manifest keys them.
+      const relPath = toForwardSlash(relative(dir, fullPath));
       // Skip generated bookkeeping artifacts (not part of the recipe-driven
       // file inventory). Recipe-installed machinery under system/.internal/
       // (githooks, scripts, skills) is real inventory and is still listed.
@@ -282,7 +284,6 @@ export async function fileExists(path: string): Promise<boolean> {
 export interface FileSpec {
   content: string;
   classification: Classification;
-  layer?: Layer;
 }
 
 /**
@@ -300,7 +301,7 @@ export async function setupInitialState(
   const manifestFiles: Record<string, FileEntry> = {};
   const pristineStore: Record<string, string> = {};
 
-  for (const [path, { content, classification, layer }] of Object.entries(files)) {
+  for (const [path, { content, classification }] of Object.entries(files)) {
     await ensureDir(dirname(join(arcDir, path)));
     await writeFile(join(arcDir, path), content, "utf-8");
 
@@ -310,7 +311,6 @@ export async function setupInitialState(
 
     manifestFiles[path] = {
       classification,
-      layer: layer ?? "core",
       pristine_hash: sha256(content),
     };
   }

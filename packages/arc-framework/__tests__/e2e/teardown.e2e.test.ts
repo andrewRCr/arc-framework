@@ -45,6 +45,11 @@ async function gitFailureEnvironment(dir: string,
   return { PATH: `${dir}${delimiter}${process.env.PATH ?? ""}` };
 }
 
+/** Restore a word boundary where the note wrapped prose across matching box borders. */
+function unwrapBoxedProse(output: string): string {
+  return output.replace(/[ \t]*([│|])\r?\n\1[ \t]*/gu, " ");
+}
+
 /** Verify the printed husk operand and read the primary checkout and UID for replay. */
 function printedHuskContinuation(output: string, worktree: string): { from: string; uid: string; husk: string } {
   const match = /From the primary checkout (.+?), run: arc teardown (\S+) --husk ([^\r\n]+)/u
@@ -95,6 +100,8 @@ it.each((["│", "|"] as const).flatMap(border => ["\n", "\r\n"].map(newline => 
   "joins $border presentation continuations with newline $newline and preserves literal bars", ({ border, newline }) => {
   const wrapped = `${border} /tmp/literal|│/   ${border}${newline}${border} name.md ${border}`;
   expect(unwrapPresentationOutput(wrapped)).toBe(`${border} /tmp/literal|│/name.md ${border}`);
+  const prose = `${border} physical removal   ${border}${newline}${border} deferred ${border}`;
+  expect(unwrapBoxedProse(prose)).toBe(`${border} physical removal deferred ${border}`);
 });
 
 it("keeps literal presentation bars inside an unwrapped value", () => {
@@ -333,7 +340,7 @@ describe("arc teardown (CLI surface)", () => {
     const result = await runArc(["teardown", "--branch", "chore/missing"], tmpDir);
 
     expect(result.exitCode).toBe(0);
-    expect(result.stdout + result.stderr).toMatch(/already reaped/i);
+    expect(unwrapBoxedProse(result.stdout + result.stderr)).toMatch(/already reaped/i);
   });
 
   it("removes one missing shipped checkout registration while preserving other stale registrations", async () => {
@@ -380,7 +387,7 @@ describe("arc teardown (CLI surface)", () => {
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
 
     const result = await runArc(["teardown", "demo"], worktree);
-    const output = result.stdout + result.stderr;
+    const output = unwrapBoxedProse(result.stdout + result.stderr);
 
     expect(result.exitCode).toBe(0);
     expect(output).toMatch(/Worktree husked/iu);
@@ -468,7 +475,7 @@ describe("arc teardown (CLI surface)", () => {
 
     expect(replay.exitCode).toBe(0);
     expect(unwrappedOutput).toContain(normalize(worktree));
-    expect(output).not.toMatch(/physical removal deferred|stale-worktree sweep|Worktree husked/iu);
+    expect(unwrapBoxedProse(output)).not.toMatch(/physical removal deferred|stale-worktree sweep|Worktree husked/iu);
     expect(await git(tmpDir, ["worktree", "list"])).not.toContain(worktree);
   });
 

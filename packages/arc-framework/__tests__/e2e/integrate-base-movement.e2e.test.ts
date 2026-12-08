@@ -7,7 +7,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
@@ -42,6 +42,16 @@ const PREDECESSOR_REF = "delivery/member-1";
 
 const cleanups: string[] = [];
 
+/** A file both sides change, on lines far enough apart that Git merges the two changes without a conflict. */
+const SHARED_SURFACE = "src/shared-surface.ts";
+
+function sharedSurface(edits: { readonly first?: string; readonly last?: string }): string {
+  const lines = Array.from({ length: 12 }, (_, index) => `export const line${String(index + 1)} = "base";`);
+  if (edits.first !== undefined) lines[0] = `export const line1 = "${edits.first}";`;
+  if (edits.last !== undefined) lines[11] = `export const line12 = "${edits.last}";`;
+  return `${lines.join("\n")}\n`;
+}
+
 afterEach(async () => {
   while (cleanups.length > 0) {
     const path = cleanups.pop();
@@ -54,7 +64,7 @@ const META = `${makeMetaFixture(WORK_UNIT, {
   taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
   nextAction: "verification complete",
 })}\n## Completion Notes\n\nAdded one surface and its verification.\n`;
-const TASKS = "# Task List: Example\n\n- [x] Verification complete\n";
+const TASKS = "# Task List: Example\n\n### `[x]` **1.1 Verification**\n";
 
 /** Whether the running case is on the store, which holds the work unit's records off the branch, rather than on the
  * in-repo store, which keeps them as tracked files a case commits. */
@@ -171,7 +181,12 @@ interface LandingFixture {
  * branch to have touched a path can have that arranged without disturbing the Candidate afterwards.
  */
 async function publishedAtLanding(
-  options: { readonly branchPaths?: readonly string[]; readonly predecessor?: boolean } = {},
+  options: {
+    readonly branchPaths?: readonly string[];
+    readonly predecessor?: boolean;
+    readonly archiveCadence?: "manual" | "with-integration";
+    readonly sharedSurface?: boolean;
+  } = {},
 ): Promise<LandingFixture> {
   const repository = await createTempRepo("arc-integrate-movement-");
   cleanups.push(repository);
@@ -180,10 +195,14 @@ async function publishedAtLanding(
   // the archive runs, never how the base is read, and the base gate is evaluated ahead of it either way.
   await writeFile(
     join(repository, ".arc", "system", "arc-config.yml"),
-    "branch.base: main\narchive.cadence: manual\n",
+    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\n`,
   );
   await writeFile(join(repository, ".gitignore"), ".arc/user/\n");
   await writeFile(join(repository, "README.md"), "# Fixture\n");
+  if (options.sharedSurface === true) {
+    await mkdir(join(repository, "src"), { recursive: true });
+    await writeFile(join(repository, SHARED_SURFACE), sharedSurface({}));
+  }
   await git(repository, ["add", "-A"]);
   await git(repository, ["commit", "-m", "base"]);
 
@@ -231,6 +250,9 @@ async function publishedAtLanding(
   }
   await mkdir(join(repository, "src"), { recursive: true });
   await writeFile(join(repository, "src", "example.ts"), "export const example = true;\n");
+  if (options.sharedSurface === true) {
+    await writeFile(join(repository, SHARED_SURFACE), sharedSurface({ first: "branch" }));
+  }
   await git(repository, ["add", "-A"]);
   await git(repository, ["commit", "-m", "implementation"]);
   const implementationHead = await git(repository, ["rev-parse", "HEAD"]);
@@ -266,7 +288,7 @@ async function publishedAtLanding(
   );
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
   const published = await runArc(
-    ["publish", WORK_UNIT, "--last-completed", "verification", "--action", "open the PR", "--json"],
+    ["publish", WORK_UNIT, "--action", "open the PR", "--json"],
     repository,
     { env },
   );
@@ -566,7 +588,6 @@ describe("regenerable base movement over the in-repo store", () => {
     const fixture = await publishedAtLanding({ branchPaths: paths.branch });
     await advanceFor(fixture, "overlapping-regenerable-only");
     await writeFile(join(fixture.repository, ".arc-fixture", "mergeable"), "false");
-    const oldHead = await git(fixture.repository, ["rev-parse", "HEAD"]);
 
     const result = await runCheckpoint(fixture);
 
@@ -581,23 +602,6 @@ describe("regenerable base movement over the in-repo store", () => {
         },
       },
     });
-    const coordinates = result["coordinates"] as { observedBaseOid: string };
-    expect(await takeContinuation(fixture, result)).toMatchObject({ state: "merged", nextAction: "run-quality-gates" });
-    const repairedHead = await git(fixture.repository, ["rev-parse", "HEAD"]);
-    expect(await git(fixture.repository, ["rev-list", "--parents", "-n", "1", "HEAD"]))
-      .toBe(`${repairedHead} ${oldHead} ${coordinates.observedBaseOid}`);
-    expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
-    expect(await git(fixture.repository, ["ls-files", "--unmerged"])).toBe("");
-    expect(await readFile(join(fixture.repository, ".arc", "backlog", "ROADMAP.md"), "utf8"))
-      .not.toContain("<<<<<<<");
-    await git(fixture.repository, ["push", "origin", HEAD_REF]);
-    await writeFile(join(fixture.repository, ".arc-fixture", "head-sha"), repairedHead);
-    const stillRefused = await runCheckpoint(fixture);
-    expect(stillRefused).toMatchObject({ state: "blocked", reason: "host-refused" });
-    expect(stillRefused["payload"]).not.toHaveProperty("checkpointHandle");
-    await writeFile(join(fixture.repository, ".arc-fixture", "mergeable"), "true");
-    const refreshed = await runCheckpoint(fixture);
-    expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ state: "ready", nextAction: "request-approval" });
   });
 
   it("offers a reconcile for an advance over the regenerable projection alone under a bound delivery plan", async () => {
@@ -621,4 +625,99 @@ describe("regenerable base movement over the in-repo store", () => {
       },
     });
   });
+});
+
+/**
+ * An archived single-request work unit whose base then moved over a path its branch also changed.
+ *
+ * The typed base merge combines the two cleanly, so the Candidate still accounts for the merged subject, but the
+ * publication its archive carried binds the subject from before the merge.
+ */
+async function shippedAfterOverlappingMerge(): Promise<{ fixture: LandingFixture; stale: Record<string, unknown> }> {
+  const fixture = await publishedAtLanding({ archiveCadence: "with-integration", sharedSurface: true });
+  const { repository, env } = fixture;
+  const arc = async (args: readonly string[]): Promise<void> => {
+    const run = await runArc([...args], repository, { env });
+    expect(run.exitCode, run.stdout + run.stderr).toBe(0);
+  };
+  await arc(["store", "remote", "origin", "off"]);
+  await arc(["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`]);
+  await advanceBase({
+    cwd: repository, paths: [SHARED_SURFACE], landing: "merge",
+    contents: { [SHARED_SURFACE]: sharedSurface({ last: "moved" }) },
+  });
+  const reconcile = await runCheckpoint(fixture);
+  expect(reconcile, JSON.stringify(reconcile)).toMatchObject({ state: "reconcile", nextAction: "reconcile-base" });
+  expect(await takeContinuation(fixture, reconcile)).toMatchObject({ state: "merged" });
+  await pushHead(fixture);
+  const stale = await runCheckpoint(fixture);
+  expect(stale, JSON.stringify(stale)).toMatchObject({
+    state: "candidate-publication-required",
+    nextAction: "resume-pre-publication",
+    reason: "candidate-publication-stale",
+    payload: { attestArgv: ["arc", "attest", WORK_UNIT, "--json"] },
+  });
+  return { fixture, stale };
+}
+
+async function pushHead(fixture: LandingFixture): Promise<void> {
+  await writeFile(join(fixture.repository, ".arc-fixture", "head-sha"), await git(fixture.repository, ["rev-parse", "HEAD"]));
+  await git(fixture.repository, ["push", "origin", HEAD_REF]);
+}
+
+async function runJson(fixture: LandingFixture, args: readonly string[]): Promise<Record<string, unknown>> {
+  const run = await runArc([...args], fixture.repository, { env: fixture.env });
+  expect(run.stdout, run.stderr).not.toBe("");
+  return JSON.parse(run.stdout) as Record<string, unknown>;
+}
+
+function attestArgvOf(result: Record<string, unknown>): readonly string[] {
+  const argv = (result["payload"] as { attestArgv?: readonly string[] } | undefined)?.attestArgv;
+  expect(argv, JSON.stringify(result)).toBeDefined();
+  return (argv ?? []).slice(1);
+}
+
+describe("a shipped singleton whose publication an overlapping base merge left stale", () => {
+  it("keeps publication through attesting the same Candidate, then merges", async () => {
+    const { fixture, stale } = await shippedAfterOverlappingMerge();
+
+    const refreshed = await runJson(fixture, attestArgvOf(stale));
+
+    expect(refreshed, JSON.stringify(refreshed)).toMatchObject({
+      status: "unchanged", locus: { locus: "publication-pending" },
+    });
+    expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
+    expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
+  });
+
+  it("keeps the Candidate over unrelated staged work, then resumes publication from readiness after a deliberate re-root",
+    async () => {
+      const { fixture, stale } = await shippedAfterOverlappingMerge();
+      await writeFile(join(fixture.repository, "src", "unrelated.ts"), "export const unrelated = true;\n");
+      await git(fixture.repository, ["add", "src/unrelated.ts"]);
+
+      const blocked = await runJson(fixture, attestArgvOf(stale));
+
+      expect(blocked, JSON.stringify(blocked)).toMatchObject({ status: "blocked", nextAction: "establish-new-root" });
+      const reRoot = (blocked["continuation"] as { argv: readonly string[] }).argv;
+      expect(reRoot).toEqual(expect.arrayContaining(["--new-root", "--expected-candidate", blocked["candidateId"]]));
+      // The guarded re-root succeeds only against the Candidate it names, so it also shows the refresh replaced nothing.
+      const reRooted = await runJson(fixture, reRoot.slice(1));
+      expect(reRooted, JSON.stringify(reRooted)).toMatchObject({
+        status: "attested", operation: "re-root", locus: { locus: "candidate-review-pending" },
+      });
+      await git(fixture.repository, ["commit", "-m", "unrelated surface"]);
+      await pushHead(fixture);
+      const reviewed = await runArc(
+        ["review", "pre-publication", WORK_UNIT, "--self-review", "settled"], fixture.repository, { env: fixture.env },
+      );
+      expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
+
+      const published = await runJson(fixture, ["publish", WORK_UNIT, "--json"]);
+
+      expect(published, JSON.stringify(published)).toMatchObject({
+        status: "unchanged", boundary: { locus: "publication-pending" },
+      });
+      expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
+    });
 });

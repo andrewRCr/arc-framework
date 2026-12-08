@@ -7,7 +7,7 @@ import { WorkClassSchema } from "../kernel/index.js";
 import { readLifecycleView } from "../store/lifecycle-view.js";
 import { requireCompleteInventory } from "../store/lifecycle-storage.js";
 import { readWorkUnit, recordPut, batchLifecycleWrites } from "../store/lifecycle-write.js";
-import { writeMetaState, writeMetaClass, writeMetaCurrentWorkflow, writeMetaNextAction } from "../store/kinds/meta/writers.js";
+import { writeMetaState, writeMetaClass, writeMetaCurrentWorkflow, writeMetaNextAction, writeMetaBranch } from "../store/kinds/meta/writers.js";
 import type { LifecycleEntry } from "../store/lifecycle-index.js";
 import type { LifecycleIndex } from "./lifecycle-index.js";
 import type { LifecyclePosition } from "./lifecycle-state.js";
@@ -63,7 +63,8 @@ export async function executeStoreTransition(
   const { advisories, fired, continuation } = await fireStoreSideEffects(effects);
 
   return { status: "ok", storeBatch: sequence.batch, verb, from: edge.from, to: edge.to, legsFired: [], sideEffectsFired: fired,
-    advisories, softFieldsWritten: [], branchFieldWritten: null, suggestion: inputs.suggestion ?? null,
+    advisories, softFieldsWritten: [], branchFieldWritten: edge.fromFlip.artifacts === "remove" ? null : storeBranchField(edge, inputs),
+    suggestion: inputs.suggestion ?? null,
     ...((sequence.continuation ?? continuation) === undefined ? {} : { continuation: sequence.continuation ?? continuation }) };
 }
 
@@ -139,7 +140,15 @@ function transitionContent(content: string, edge: TransitionRecord, inputs: Tran
   else if (form.currentWorkflow !== undefined) result = writeMetaCurrentWorkflow(result, form.currentWorkflow);
   if (form.nextAction === "input") result = writeMetaNextAction(result, inputs.softFields?.nextAction ?? null);
   else if (typeof form.nextAction === "object") result = writeMetaNextAction(result, form.nextAction.reset);
+  const branch = storeBranchField(edge, inputs);
+  if (branch !== null) result = writeMetaBranch(result, branch === "[none]" ? null : branch);
   return result;
+}
+
+/** The Branch cell an edge writes: cleared where the edge declares it, else the work branch the transition establishes. */
+function storeBranchField(edge: TransitionRecord, inputs: TransitionInputs): string | null {
+  if (edge.encodingUpdates.clearBranchField === true) return "[none]";
+  return inputs.storeTransition?.branch ?? null;
 }
 
 function placementFor(edge: TransitionRecord, record: StoreRecord | undefined): WritePlacement | undefined {

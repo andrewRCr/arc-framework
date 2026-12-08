@@ -24,9 +24,12 @@ function entry(member: Member, title: string): string {
   return `### **${title}**\n- _Created:_ \`2026-01-01\`\n- _Id:_ \`${member.id}\`\n\nField notes for ${title}.\n`;
 }
 
-async function setQueue(root: string, members: Member[], exitCode = 0) {
+/** Set the queue from a fresh listing unless the caller supplies the version it read. */
+async function setQueue(root: string, members: Member[], exitCode = 0, expectedVersion?: string | null) {
+  const listed = expectedVersion === undefined ? await listQueue(root) : null;
+  if (listed?.state === "refused") throw new Error(listed.reason);
   const result = await invoke(root, ["errand", "queue", "set", "-"], exitCode,
-    { stdin: JSON.stringify({ schemaVersion: 1, members }) });
+    { stdin: JSON.stringify({ schemaVersion: 1, members, expectedVersion: listed === null ? expectedVersion : listed.version }) });
   return ErrandQueueResultSchema.parse(JSON.parse(result.stdout));
 }
 
@@ -148,12 +151,13 @@ it("refuses a malformed stored rank and accepts replacement ranks without losing
   const saved = await readStoreRecord(root, identity, errandQueue);
   expect(saved.content).toBe(malformed);
   const before = await refSnapshot(root);
-  expect(await listQueue(root, 1)).toMatchObject({ state: "refused", code: "record-malformed",
-    remedy: { text: expect.stringContaining("arc errand queue set") } });
+  const refused = await listQueue(root, 1);
+  expect(refused).toMatchObject({ state: "refused", code: "record-malformed",
+    remedy: { text: expect.stringContaining("arc errand queue set") }, foundVersion: saved.version });
   expect(await readStoreRecord(root, identity, errandQueue)).toEqual(saved);
   expect(await refSnapshot(root)).toEqual(before);
 
-  expect(await setQueue(root, [chosen])).toMatchObject({ state: "set", members: [chosen] });
+  expect(await setQueue(root, [chosen], 0, refused.state === "refused" ? refused.foundVersion : undefined)).toMatchObject({ state: "set", members: [chosen] });
   expect(await listQueue(root)).toMatchObject({ state: "listed", members: [chosen] });
   const repaired = await readStoreRecord(root, identity, errandQueue);
   expect(repaired.content).toContain(note);

@@ -234,6 +234,34 @@ describe("delivery records from an artifact-free linked worktree", () => {
     })).resolves.toEqual({ status: "indeterminate", reason: "reachability-unestablished" });
   });
 
+  it("reads rename history from one commit when main untracks it during the read", async () => {
+    const stored = plan(FIRST_PLAN_ID, "old-unit");
+    await publishPlan(stored);
+    await publishTransitions([renameTransition("old-unit", "current-unit")], "record rename");
+    await execFileAsync("git", ["rm", "--cached", "-r", "--", TRANSITION_RECORD_NAMESPACE], { cwd: primary });
+
+    const exec = createRawGitExec(member);
+    let advanced = false;
+    const transitionSource = new GitDeliveryRenameTransitionSource(async (args, options) => {
+      const result = await exec(args, options);
+      if (!advanced) {
+        await makeCommit(primary, "untrack transitions");
+        advanced = true;
+      }
+      return result;
+    }, { stateOffBranch: true });
+
+    const resolution = await resolveExistingDeliveryPlan({
+      planStore: planStore(member),
+      currentWorkUnitId: "current-unit",
+      planWorkUnitId: (value) => value.workUnitId,
+      authority: { status: "established", ref: "refs/heads/main" },
+      transitionSource,
+    });
+    expect(advanced).toBe(true);
+    expect(resolution).toEqual({ status: "match", plan: stored });
+  });
+
   it("distinguishes cyclic rename history from an ambiguous subject", async () => {
     await publishPlan(plan(FIRST_PLAN_ID, "unit-a"));
     await publishTransitions([

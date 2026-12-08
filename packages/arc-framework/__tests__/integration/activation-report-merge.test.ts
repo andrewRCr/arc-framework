@@ -76,7 +76,7 @@ describe("activation report merge", () => {
     expect(push).toBeGreaterThan(-1);
     expect(pushStep.slice(0, push)).toMatch(/\b(?:complete|run)\b[^.]*\bmerge\b/iu);
     expect(pushStep.slice(push)).toMatch(/\b(?:after|once)\b[^.]*\bpush\b[^.]*\bsucceeds\b[^.]*\bdeletion\b/iu);
-    expect(pushStep).toMatch(/stale[\s\S]*git fetch[\s\S]*git merge[\s\S]*routed push[\s\S]*retry the deletion[^.]*lease/iu);
+    expect(pushStep).toMatch(/stale[\s\S]*git fetch[\s\S]*git (?:--no-replace-objects )?merge[\s\S]*routed push[\s\S]*retry the deletion[^.]*lease/iu);
   });
 
   it("brings in the reported remote-only commit with merge.ff=only after its ref is gone", async () => {

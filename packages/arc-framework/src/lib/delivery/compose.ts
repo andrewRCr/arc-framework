@@ -34,7 +34,9 @@ import {
   validateDeliveryPlanRecord,
   type DeliveryPlanIssue,
 } from "./plan.js";
+import type { Remedy } from "../store/refusal.js";
 import {
+  deliveryRenameRefusalDetail,
   resolveExistingDeliveryPlan,
   type DeliveryRenameEvidenceAuthority,
   type DeliveryRenameTransitionSource,
@@ -284,6 +286,8 @@ export type DeliveryPlanComposeResult =
     readonly issues?: readonly DeliveryPlanIssue[] | readonly DeliveryTaskCoverageIssue[];
     readonly stepId?: string;
     readonly chunkKey?: string;
+    readonly condition?: string;
+    readonly remedy?: Remedy;
   }
   | {
     readonly status: "replacement-required";
@@ -326,7 +330,7 @@ export class DeliveryPlanComposer {
       transitionSource: this.dependencies.transitionSource,
     });
     if (uniqueness.status === "indeterminate") {
-      return { status: "refused", reason: uniqueness.reason };
+      return { status: "refused", reason: uniqueness.reason, ...deliveryRenameRefusalDetail(uniqueness) };
     }
     if (uniqueness.status === "match"
       && uniqueness.plan.planId !== input.record.snapshot.planId) {
@@ -498,7 +502,7 @@ export class DeliveryPlanComposer {
       transitionSource: this.dependencies.transitionSource,
     });
     if (uniqueness.status === "indeterminate") {
-      return { status: "refused", reason: uniqueness.reason };
+      return { status: "refused", reason: uniqueness.reason, ...deliveryRenameRefusalDetail(uniqueness) };
     }
     if (uniqueness.status === "match"
       && uniqueness.plan.planId !== input.record.snapshot.planId) {

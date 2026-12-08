@@ -44,7 +44,7 @@ export async function classifyUnboundMarker(input: UnboundMarkerInput): Promise<
     const exits = exitActions(input, slug, selected.exit);
     const described = holders.map(reference => describeHolder(reference, inventory.records));
     const reason = `Checkout ${input.cwd} has an unbound work-unit marker naming '${slug}'. ${described.length === 0
-      ? "No current name holder was found." : `Holders: ${described.join("; ")}.`} ${selected.detail ?? ""} ${exits.map(action => action.text).join("; ")}. Run these exits from ${input.cwd}.`;
+      ? "No current name holder was found." : `Holders: ${described.join("; ")}.`} ${selected.detail ?? ""} ${exitGuidance(exits, input.cwd)}`;
     return { kind: "unbound", slug, holders, exit: selected.exit, exits, reason };
   } catch (error) {
     return { kind: "unreadable", reason: `Cannot classify the unbound marker at ${input.cwd}: ${error instanceof Error ? error.message : String(error)}. Repair the named evidence, then retry.` };
@@ -94,6 +94,14 @@ function exitActions(input: UnboundMarkerInput, slug: string, exit: UnboundMarke
   actions.push({ text: "arc locus release", argv: ["arc", "locus", "release"], checkout: input.cwd });
   return actions.map(action => SessionActionSchema.parse(action));
 }
+/** Exits are alternatives; releasing gives up the checkout, and removes it when ARC created it. */
+function exitGuidance(exits: readonly SessionAction[], cwd: string): string {
+  const release = exits.some(action => action.argv?.[1] === "locus" && action.argv[2] === "release")
+    ? " `arc locus release` gives up the checkout and removes one ARC created." : "";
+  return exits.length === 1 ? `Run this exit from ${cwd}: ${exits[0]?.text ?? ""}.${release}`
+    : `Run one of these exits from ${cwd}: ${exits.map(action => action.text).join(", or ")}.${release}`;
+}
+
 function describeHolder(reference: RecordReference, records: readonly StoreRecord[]): string {
   const record = records.find(record => sameReference(record.reference, reference));
   const type = reference.kind === "work-item/meta" ? "work unit" : reference.kind === "work-item/record" ? "Errand"

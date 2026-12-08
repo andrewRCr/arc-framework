@@ -68,8 +68,7 @@ const SURFACE_RULES: readonly SurfaceRule[] = [
     kind: "config",
     matches: (path) =>
       PACKAGE_ROOT_CONFIG.has(path) ||
-      path.startsWith("packages/arc-framework/changelog/") ||
-      path === "packages/arc-framework/arc/reference/templates/arc/merge-gate/CODEOWNERS",
+      path.startsWith("packages/arc-framework/changelog/"),
   },
   {
     id: "executable-code",
@@ -80,6 +79,7 @@ const SURFACE_RULES: readonly SurfaceRule[] = [
         path.startsWith("packages/arc-framework/bin/") ||
         path.startsWith("packages/arc-framework/examples/") ||
         path.startsWith("packages/arc-framework/eslint/") ||
+        path.startsWith("packages/arc-framework/scripts/") ||
         path.startsWith("packages/arc-framework/arc/system/.internal/githooks/") ||
         path.startsWith("packages/arc-framework/arc/system/.internal/harness-hooks/") ||
         path.startsWith("packages/arc-framework/arc/system/.internal/scripts/") ||

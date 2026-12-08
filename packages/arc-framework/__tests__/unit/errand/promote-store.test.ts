@@ -118,7 +118,7 @@ it("puts the Planning meta on the same UID, retains aliases/history/description,
   const meta = lifecycleSuccess(await f.store.read({ reference: f.primary.reference }));
   if (f.primary.reference.owner.type === "person") throw new Error("Expected work item");
   expect(meta.reference).toMatchObject({ kind: "work-item/meta", owner: { name: "example", uid: f.primary.reference.owner.uid } });
-  expect(meta.fields).toMatchObject({ state: "Planning", currentWorkflow: "draft-design", branch: null, lastCompleted: null });
+  expect(meta.fields).toMatchObject({ state: "Planning", currentWorkflow: "draft-design", branch: "feat/example", lastCompleted: null });
   expect(meta.placement).toEqual(f.primary.placement);
   expect(meta.links?.branches).toEqual([...f.primary.links!.branches!, { repository: "repo", ref: "feat/example", linkedAs: "created", excluded: [] }]);
   expect(lifecycleSuccess(await f.store.read({ reference: f.description.reference })).content).toBe(f.description.content);

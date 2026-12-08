@@ -41,6 +41,11 @@ export function isSafeUnavailable(outcome: ReviewAttempt["outcome"]): boolean {
   return outcome === "rate-limited" || outcome === "transient-unavailable";
 }
 
+/** Whether a concluded outcome blocks the source sequence when there are no chunks to continue. */
+export function isBlockingReviewOutcome(outcome: ReviewAttempt["outcome"]): boolean {
+  return !isSafeUnavailable(outcome) && outcome !== "clean" && outcome !== "findings";
+}
+
 /**
  * Project one persisted lane attempt into the policy command's evidence vocabulary.
  *

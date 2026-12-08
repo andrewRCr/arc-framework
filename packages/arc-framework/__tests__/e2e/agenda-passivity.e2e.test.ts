@@ -155,11 +155,7 @@ it("creates and deletes both temporary-ref families while preserving inspected s
   await git(repository, ["update-ref", notesRef, local.tip]);
   await git(repository, ["push", "origin", `${remote.tip}:${notesRef}`]);
   await writeFile(join(repository, ".arc/user/test-user/USER-INBOX.md"),
-    "# User Inbox\n\n## Errand\n\n### `[ ]` **Queued passive concern**\n\n- Inspect a sample.\n\n---\n");
-  const queueInput = join(traceDirectory, "queue.json");
-  await writeFile(queueInput, JSON.stringify({ schemaVersion: 1, orderedTitles: ["Queued passive concern"] }));
-  const queued = await runArcNoTty(["user", "inbox-mark-execute-bound", queueInput], repository);
-  expect(queued.exitCode, queued.stdout + queued.stderr).toBe(0);
+    "# User Inbox\n\n## Errand\n\n### `[ ]` **Queued passive concern**\n\n- _Disposition:_ `execute-bound`\n\n- Inspect a sample.\n\n---\n");
   const before = await snapshot(repository);
   const tracePath = join(traceDirectory, "git.jsonl");
   await writeFile(tracePath, "");

@@ -35,24 +35,26 @@ observed condition, follow any reported remedy, and rerun `arc status {name} --j
 
 For recovery, run `arc archive {name}` to settle the persisted archive and recover its cohort report.
 
-For an initial archive, use the command below. It computes the dated, numbered archive placement,
-moves the WU's records there, flips `**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets
-the orientation soft fields, writes the `**PR URL:**` / `**Completed:**` finalize facts as managed fields, and — when
-this WU is its cohort's final member — closes the cohort, moving its document to a `{NN}a_cohort-<leaf>` closeout
-placement.
+For an initial archive, use the command below. It computes the dated, numbered archive placement, moves the WU's records
+there, flips `**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets the orientation soft
+fields, writes the `**PR URL:**` / `**Completed:**` finalize facts as managed fields, and — when this WU is its cohort's
+final member — closes the cohort, moving its document to a `{NN}a_cohort-<leaf>` closeout placement. Before running it,
+set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is this work unit,
+wherever the command runs. When no row holds the unit or its branch is null, do not guess one: pass the integration PR's
+URL to `--pr-url` directly, or omit it as described below.
 
 ```bash
-arc archive {name} --pr-url "$(gh pr view {type}/{name} --json url --jq .url)"
+arc archive {name} --pr-url "$(gh pr view {branch} --json url --jq .url)"
 # Bare `arc archive` context-defaults to the current worktree's WU.
 ```
 
 Source `--pr-url` from the integration PR (opened earlier this ceremony). Omit it when no PR exists yet (offline /
 pre-PR / standalone). The command writes a `[none]` placeholder and warns. Once the PR exists, have the Owner
-set `PR URL` in the archived meta, using `arc view meta --for {name} --path` to locate it. Run `arc save`. If it refuses,
-surface the condition and apply the reported remedy. If the remedy saves the edit, continue to verification. Otherwise,
-retry the save after repair. Verify the saved value with `arc view meta --for {name}` and report if the URL is still
-missing. `--completed` defaults to today (the ship day). Pass it only on the initial archive when recording a past
-ship date.
+locate the archived meta with `arc view meta --for {name} --path`, open it with `arc edit <path>`, and set its `PR URL`.
+Run `arc save`. If it refuses, surface the condition and apply the reported remedy. If the remedy saves the edit,
+continue to verification. Otherwise, retry the save after repair. Verify the saved value with
+`arc view meta --for {name}` and report if the URL is still missing. `--completed` defaults to today (the ship day).
+Pass it only on the initial archive when recording a past ship date.
 
 `{dated}` follows `YYYY-q*` (e.g., `2026-q2`); `{NN}` is the next completion-order index in that quarter,
 reset per quarter — both computed by the command. The write is published by the command itself, with nothing to commit
@@ -95,10 +97,10 @@ It preserves completion-order browsing while the cohort doc's `Parent` field rec
 
 ## Post-`Shipped` errata convention
 
-Release Notes Entry edits after `**State:** Shipped` are errata only, matching keep-a-changelog norms: edit the
-archived meta's Release Notes Entry in place, then save it with `arc save`; the store's history of the archived meta
-records each correction. A substantial change is a new, origin-linked work unit, since no verb reopens archived work.
-No mechanical enforcement; convention only.
+Release Notes Entry edits after `**State:** Shipped` are errata only, matching keep-a-changelog norms: open the
+archived meta with `arc edit <path>`, edit its Release Notes Entry, then save it with `arc save`, which lays the file
+read-only again; the store's history of the archived meta records each correction. A substantial change is a new,
+origin-linked work unit, since no verb reopens archived work. No mechanical enforcement; convention only.
 
 ---
 
@@ -107,7 +109,7 @@ No mechanical enforcement; convention only.
 - **Initial pre-merge archive under `with-integration`:** Return to [`integrate-work-unit.md`][integrate-work-unit]
   Step 9 — the final integration push covers the candidate tail.
 - **Integration recovery:** Return to the integration resume point that invoked archival.
-- **Post-merge archive under `manual`:** Resume integration Step 11 at teardown when invoked from integration.
+- **Post-merge archive under `manual`:** Resume integration Step 11 at teardown.
 
 ## Related workflows
 

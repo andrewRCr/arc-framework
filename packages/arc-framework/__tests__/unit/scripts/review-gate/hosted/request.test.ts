@@ -1,6 +1,7 @@
 import { withReviewNextPassContext } from "../../../../fixtures/review-next-pass.js";
 import { describe, expect, it } from "vitest";
 import { CanonicalDigestSchema } from "../../../../../src/lib/kernel/index.js";
+import { handleReviewHostedRequest } from "../../../../../src/handlers/review.js";
 
 import {
   createHostedAdmission,
@@ -530,11 +531,28 @@ describe("hosted review request", () => {
           admitted = true;
           throw new Error("admission should not run");
         },
-      })).rejects.toThrow(/requires one exact delivery-member vehicle/u);
+      })).rejects.toThrow(/requires one exact delivery-member vehicle.*Drop `invocation` and submit the action otherwise unchanged to `arc review hosted request -`/u);
       expect(admitted).toBe(false);
       expect(dispatched).toBe(false);
     },
   );
+
+  it("names where to obtain a missing Errand hosted action for either pass", async () => {
+    const output: string[] = [];
+    const exitCodes: number[] = [];
+    await handleReviewHostedRequest("-", {
+      readText: async () => JSON.stringify({ schemaVersion: 1,
+        target: { repository: "owner/repo", pullRequest: 42, headSha: HEAD }, provider: "codex-pr",
+        coverage: "complete", vehicle: { kind: "errand", standardReview: STANDARD_REVIEW },
+        invocation: { mode: "force", sourceId: "codex-pr" } }),
+      request: async () => { throw new Error("an invalid request must never execute"); },
+      write: text => output.push(text), setExitCode: code => exitCodes.push(code),
+    });
+    expect(exitCodes).toEqual([1]);
+    expect(JSON.parse(output.join(""))).toMatchObject({ error: { code: "invalid-input" },
+      remedy: { argv: ["arc", "review", "hosted", "request", "-"],
+        text: expect.stringMatching(/If you need to obtain an action,.*first.*arc review resolve -.*ready \/ hosted-request.*later.*arc review change-request resolve.*arc review status --target <targetRef>.*review-hosted-request/u) } });
+  });
 
   it("rechecks delivery-member admission before invoking the hosted adapter", async () => {
     let providerCalled = false;

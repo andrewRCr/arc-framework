@@ -1,10 +1,14 @@
 /** Setup preserves a selected person's records and stops before writes on a declined identity. */
+import { createTestPackage, literalClaims } from "../helpers/claims-table.js";
 import { expect, it } from "vitest";
 import { runPostInitSetup } from "../../src/lib/setup.js";
 import { runUserAdd } from "../../src/commands/user/add.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import type { UserIOContext } from "../../src/commands/user/types.js";
+import { join } from "node:path";
+/** A host-qualified checkout root: on Windows the layout accepts only a drive-qualified root. */
+const root = process.platform === "win32" ? "C:\\repo" : "/repo";
 const owner = OwnerIdentitySchema.parse({ type: "person", name: "other-person" });
 const inbox = recordReferences["personal/inbox"](owner), memory = recordReferences["personal/working-memory"](owner);
 function fixture() {
@@ -15,7 +19,7 @@ function fixture() {
     exec: async (_cmd, args) => { if (args[0] === "config" && args[1] === "--local") config.set(args[2]!, args[3]!); return { stdout: "" }; },
     readDir: async () => [], writeNote: async () => {}, readNote: async () => null,
   };
-  const options = { cwd: "/repo", arcDir: "/repo/.arc", io, internalTemplateDir: "/templates", identity: "other-person", identityResult: "other-person", store: h.store };
+  const options = { cwd: root, arcDir: join(root, ".arc"), io, internalTemplateDir: "/templates", identity: "other-person", identityResult: "other-person", store: h.store };
   return { ...h, files, config, options };
 }
 it.each(["add", "post-init"])("%s creates both selected identity records without workspace files", async verb => {
@@ -57,8 +61,8 @@ it.each(["init", "join"] as const)("%s declines an occupied identity before chan
     chmod: async () => {}, exclusiveCreate: async () => {}, removeFile: async () => {} },
     confirmIdentityInUse: confirmPersonalIdentity(command === "init" ? initIdentityInUsePromptSite : joinIdentityInUsePromptSite, context,
       { ...CLACK_PROMPT_RENDERER, confirm: async () => ({ kind: "answered", value: false }) }) };
-  const operation = command === "join" ? runJoin({ ...options, prompts: { role: "maintainer", tools: [] } })
-    : runInit({ ...options, prompts: DEFAULT_PROMPTS, recipe: { prompts: [], conditions: {} },
+  const operation = command === "join" ? runJoin({ ...options, skillNames: [], prompts: { role: "maintainer", tools: [] } })
+    : runInit({ ...options, templateDir: await createTestPackage(), prompts: DEFAULT_PROMPTS, recipe: literalClaims([]),
       designateStateRemote: async () => ({ status: "ok", result: { state: "local" } }) });
   await expect(operation).rejects.toMatchObject({ code: "identity.in-use", whatToDo: expect.stringContaining("--identity <name>") });
   expect(h.config.size).toBe(0);

@@ -370,8 +370,8 @@ function onStore(): boolean {
 }
 
 /**
- * Keep the in-repo store for a case whose verbs inspect the delivery entry, which resolves the stored plan through its
- * rename records; only the in-repo store supports that while delivery is paused.
+ * Keep the in-repo store for a case that commits its work unit's meta and Candidate records to the branch, which the
+ * store refuses as tracked state.
  */
 function useInRepoDeliveryEntry(): void {
   useInRepoStore();
@@ -2834,12 +2834,12 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       state: "candidate-publication-required",
       nextAction: "refresh-shipped-delivery",
       payload: {
-        attestArgv: ["arc", "attest", fixture.plan.workUnitId, "--new-root", "--json"],
+        attestArgv: ["arc", "attest", fixture.plan.workUnitId, "--json"],
       },
     });
 
     const refreshed = await runBuiltArc(
-      ["attest", fixture.plan.workUnitId, "--new-root", "--json"],
+      ["attest", fixture.plan.workUnitId, "--json"],
       archivedCheckout,
       { env: fixture.env },
     );
@@ -2883,7 +2883,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       currentBase,
     )).resolves.toEqual({ status: "refresh-required" });
     const refreshedAfterRebind = await runBuiltArc(
-      ["attest", fixture.plan.workUnitId, "--new-root", "--json"],
+      ["attest", fixture.plan.workUnitId, "--json"],
       archivedCheckout,
       { env: fixture.env },
     );

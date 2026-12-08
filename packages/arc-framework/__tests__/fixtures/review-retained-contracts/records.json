@@ -66,6 +66,30 @@
     "policyVersion": "sha256:29b569284cae0e2994196e727389f001a3a094c985ac974112c6be8f1cf22083",
     "requirementId": "sha256:11b5d288dba8b817b2bf4357bf5cfe3c2e3c4b49d0f44404f8ea1c037dfaea7d"
   },
+  "legacy-requirement": {
+    "schemaVersion": 2,
+    "semanticsVersion": "review-gate/v2",
+    "targetId": "sha256:943a9bcb6db301bbd4b709fddcb55db6aadaf535f286d0dc085e5311e1e35926",
+    "kind": "standard-review",
+    "obligation": "recommended",
+    "reasons": [
+      "auto-eligible-planning",
+      "self-owned-artifact"
+    ],
+    "rubricVersion": "standard-review/v1",
+    "rubricDigest": "sha256:cea850203b3e821cc9f81563b30d01c91a2cc85832fd2edff8b4a1da7dae6295",
+    "retrigger": "incremental",
+    "count": 1,
+    "acceptableSources": [
+      {
+        "sourceKind": "agent",
+        "qualifier": "standard-review/v1"
+      }
+    ],
+    "initialAdmission": "checkpoint",
+    "policyVersion": "sha256:e026c640b59086b8fe67b5f020aee4ece3e880ec95977bcf94431aff2c51eb23",
+    "requirementId": "sha256:af4907f969edb5372fa2ce9c20cbbc48018cf79ef0f90779bd91cbf2eb9cfa0b"
+  },
   "frontline-outcome": {
     "schemaVersion": 1,
     "semanticsVersion": "frontline-review/v1",

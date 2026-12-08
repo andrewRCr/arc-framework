@@ -89,7 +89,6 @@ vi.mock("../../../src/lib/io-context.js", () => ({
       mkdir: vi.fn(),
     };
   },
-  prepareGitRefVerification: vi.fn(),
   readGitBlobBytes: vi.fn(),
   readGitObjectBytes: vi.fn(),
 }));
@@ -131,17 +130,6 @@ vi.mock("../../../src/lib/paths.js", () => ({
 vi.mock("../../../src/lib/git/worktree-roster.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../../src/lib/git/worktree-roster.js")>(),
   resolvePrimaryWorktreePath: async () => "/repos/myrepo",
-  resolveWorktreePathsByBranch: async () => new Map<string, string>(),
-  runWorktreeRoster: async () => ({ entries: [], warnings: [] }),
-}));
-
-vi.mock("../../../src/lib/git/write-context.js", () => ({
-  resolveWriteContext: async () => ({
-    verdict: "proceed",
-    currentBranch: "main",
-    baseBranch: "main",
-    primaryWorktreePath: "/repo",
-  }),
 }));
 
 const mockParseMetaRecord = vi.fn((): {
@@ -252,23 +240,6 @@ vi.mock("../../../src/lib/work-unit/git-decompose-v3-operation.js", async (impor
   executeGitV3ExtractionCommand: (...args: unknown[]) =>
     mockExecuteGitV3ExtractionCommand(...args),
 }));
-const mockFinishGitV3Extraction = vi.fn();
-vi.mock("../../../src/lib/work-unit/git-decompose-v3-finish.js", () => ({
-  finishGitV3Extraction: (...args: unknown[]) => mockFinishGitV3Extraction(...args),
-}));
-const mockAdvanceGitDecomposeTransitionBase = vi.fn();
-vi.mock("../../../src/lib/work-unit/git-decompose-transition-base-advancement.js", () => ({
-  advanceGitDecomposeTransitionBase: (...args: unknown[]) =>
-    mockAdvanceGitDecomposeTransitionBase(...args),
-}));
-vi.mock("../../../src/lib/work-unit/decompose-v3-schema.js", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../../../src/lib/work-unit/decompose-v3-schema.js")>(),
-  decodeV3DecomposeCutMap: () => ({
-    status: "accepted",
-    value: { machine: { source: { origin: "mono" } } },
-  }),
-}));
-
 const mockRunPromote = vi.fn();
 const mockRunDemote = vi.fn();
 vi.mock("../../../src/lib/work-unit/verbs/promote-demote.js", () => ({
@@ -276,17 +247,9 @@ vi.mock("../../../src/lib/work-unit/verbs/promote-demote.js", () => ({
   runDemote: (...a: unknown[]) => mockRunDemote(...a),
 }));
 
-const mockRunPark = vi.fn();
 const mockRunResume = vi.fn();
 vi.mock("../../../src/lib/work-unit/verbs/park-resume.js", () => ({
-  runPark: (...a: unknown[]) => mockRunPark(...a),
   runResume: (...a: unknown[]) => mockRunResume(...a),
-}));
-
-const mockLandParkPlanningTransition = vi.fn();
-vi.mock("../../../src/lib/work-unit/park-planning-landing.js", () => ({
-  createInRepoParkPlanningLandingContext: () => ({ kind: "landing-context" }),
-  landParkPlanningTransition: (...a: unknown[]) => mockLandParkPlanningTransition(...a),
 }));
 
 const mockRunMaterialize = vi.fn();
@@ -414,7 +377,6 @@ const {
   handleStub,
   handlePromote,
   handleDemote,
-  handlePark,
   handleResume,
   handleMaterialize,
   handleActivate,
@@ -563,16 +525,6 @@ beforeEach(async () => {
   ]));
   mockRunPromote.mockResolvedValue({ status: "moved", outcome: okOutcome, metaPath: ".arc/backlog/planned/foo/meta-foo.md" });
   mockRunDemote.mockResolvedValue({ status: "moved", outcome: okOutcome, metaPath: ".arc/backlog/provisional/foo/meta-foo.md" });
-  mockRunPark.mockResolvedValue({
-    status: "parked",
-    outcome: { ...okOutcome, from: { phase: "Active", location: "active" } },
-    metaPath: ".arc/backlog/planned/foo/meta-foo.md",
-  });
-  mockLandParkPlanningTransition.mockResolvedValue({
-    status: "landed",
-    commit: "abc123",
-    plannedPaths: [".arc/backlog/planned/foo/meta-foo.md"],
-  });
   mockRunResume.mockResolvedValue({ status: "resumed", outcome: okOutcome, metaPath: ".arc/active/meta-foo.md" });
   mockRunMaterialize.mockResolvedValue({
     status: "materialized",
@@ -669,14 +621,6 @@ beforeEach(async () => {
   mockExecuteGitV3ExtractionCommand.mockResolvedValue({
     status: "staged",
     operation: { report: { extraction: { anchor: { origin: "mono" } } } },
-  });
-  mockFinishGitV3Extraction.mockResolvedValue({ status: "previewed" });
-  mockAdvanceGitDecomposeTransitionBase.mockResolvedValue({
-    status: "advanced",
-    candidateBranch: "chore/decompose-mono",
-    previousBaseHead: "b".repeat(40),
-    currentBaseHead: "c".repeat(40),
-    candidateHead: "d".repeat(40),
   });
   mockIoExec.mockResolvedValue({ stdout: "", stderr: "" });
   mockIoWriteFile.mockResolvedValue(undefined);
@@ -840,116 +784,6 @@ describe("handleDecompose", () => {
   });
 
   it.each([
-    ["finished", true],
-    ["already-finished", true],
-  ] as const)("routes finish and emits the typed %s outcome", async (status, apply) => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    mockFinishGitV3Extraction.mockResolvedValue({ status });
-
-    const authority = `sha256:${"a".repeat(64)}`;
-    await handleDecompose("mono", { finish: "cut-map.json", ...(apply ? { apply: authority } : {}) });
-
-    expect(mockFinishGitV3Extraction).toHaveBeenCalledWith(
-      expect.objectContaining({ cwd: "/repo" }),
-      {
-        cwd: "/repo",
-        baseBranch: "main",
-        origin: "mono",
-        cutMapPath: "cut-map.json",
-        applyAuthority: apply ? authority : null,
-      },
-    );
-    expect(stdoutWrite).toHaveBeenCalledWith(`{"status":"${status}"}\n`);
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it("emits the exact typed finish preview", async () => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    const preview = {
-      applyAuthority: `sha256:${"c".repeat(64)}`,
-      liveBase: {
-        ref: "refs/heads/main",
-        head: "a".repeat(40),
-        destinations: [{
-          path: ".arc/backlog/planned/member/meta-member.md",
-          mode: "100644" as const,
-          contentDigest: `sha256:${"b".repeat(64)}`,
-        }],
-      },
-      sources: [{
-        path: ".arc/active/spec-mono.md",
-        before: {
-          mode: "100644" as const,
-          contentDigest: `sha256:${"d".repeat(64)}`,
-          byteLength: 128,
-        },
-        after: {
-          kind: "file" as const,
-          mode: "100644" as const,
-          contentBase64: Buffer.from("retained\n", "utf8").toString("base64"),
-        },
-        removedLocators: [{ artifact: "spec-mono.md", kind: "preamble" as const }],
-      }],
-    };
-    mockFinishGitV3Extraction.mockResolvedValue({ status: "previewed", preview });
-
-    await handleDecompose("mono", { finish: "cut-map.json" });
-
-    expect(mockFinishGitV3Extraction).toHaveBeenCalledWith(
-      expect.objectContaining({ cwd: "/repo" }),
-      {
-        cwd: "/repo",
-        baseBranch: "main",
-        origin: "mono",
-        cutMapPath: "cut-map.json",
-        applyAuthority: null,
-      },
-    );
-    expect(JSON.parse(String(stdoutWrite.mock.calls[0]?.[0]))).toEqual({
-      preview,
-      status: "previewed",
-    });
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it.each([
-    ["preview", null],
-    ["apply", `sha256:${"a".repeat(64)}`],
-  ] as const)("emits the same typed finish refusal for %s", async (_mode, authority) => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    const remedy = spineRemedy(
-      "Every extraction destination must be present on the live base.",
-      "Land the reported destination, then retry finish",
-      [
-        "arc",
-        "decompose",
-        "mono",
-        "--finish",
-        "cut-map.json",
-        ...(authority === null ? [] : ["--apply", authority]),
-      ],
-    );
-    const refusal = {
-      status: "refused",
-      reason: "destination-missing",
-      locus: "member",
-      evidence: { expected: "planned", actual: { kind: "absent" } },
-      remedy,
-    };
-    mockFinishGitV3Extraction.mockResolvedValue(refusal);
-
-    await handleDecompose("mono", {
-      finish: "cut-map.json",
-      ...(authority === null ? {} : { apply: authority }),
-    });
-
-    expect(stdoutWrite).toHaveBeenCalledWith(`${canonicalize(refusal)}\n`);
-    expect(stderrWrite).toHaveBeenCalledWith(`destination-missing\n${remedy.text}\n`);
-    expect(process.exitCode).toBe(1);
-  });
-
-  it.each([
     [
       "preflight",
       { preflight: true as const },
@@ -967,24 +801,6 @@ describe("handleDecompose", () => {
       { extract: "cut-map.json" },
       mockExecuteGitV3ExtractionCommand,
       ["arc", "decompose", "mono", "--extract", "cut-map.json"],
-    ],
-    [
-      "finish preview",
-      { finish: "cut-map.json" },
-      mockFinishGitV3Extraction,
-      ["arc", "decompose", "mono", "--finish", "cut-map.json"],
-    ],
-    [
-      "finish apply",
-      { finish: "cut-map.json", apply: `sha256:${"a".repeat(64)}` },
-      mockFinishGitV3Extraction,
-      ["arc", "decompose", "mono", "--finish", "cut-map.json", "--apply", `sha256:${"a".repeat(64)}`],
-    ],
-    [
-      "advance base",
-      { advanceBase: "cut-map.json" },
-      mockAdvanceGitDecomposeTransitionBase,
-      ["arc", "decompose", "mono", "--advance-base", "cut-map.json"],
     ],
   ] as const)("converts a thrown %s failure to the core refusal", async (mode, options, adapter, argv) => {
     const forbidden = async (): Promise<never> => { throw new Error("Tracked-state dispatch must not call the store."); };
@@ -1081,106 +897,8 @@ describe("handleDecompose", () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it("routes advance-base through the full-protection repository driver", async () => {
-    mockReadConfigSettings.mockResolvedValue(configResult("full"));
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-
-    await handleDecompose("mono", { advanceBase: "cut-map.json" });
-
-    expect(stdoutWrite).toHaveBeenCalledWith(
-      `{"candidateBranch":"chore/decompose-mono","candidateHead":"${"d".repeat(40)}",`
-      + `"currentBaseHead":"${"c".repeat(40)}","previousBaseHead":"${"b".repeat(40)}",`
-      + `"status":"advanced"}\n`,
-    );
-  });
-
-  it("keeps unchanged advance-base output free of refusal fields", async () => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    const unchanged = {
-      status: "unchanged",
-      candidateBranch: "chore/decompose-mono",
-      candidateHead: "d".repeat(40),
-      currentBaseHead: "c".repeat(40),
-    } as const;
-    mockAdvanceGitDecomposeTransitionBase.mockResolvedValue(unchanged);
-
-    await handleDecompose("mono", { advanceBase: "cut-map.json" });
-
-    expect(stdoutWrite).toHaveBeenCalledWith(`${canonicalize(unchanged)}\n`);
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it("emits an actionable advance-base comparison refusal", async () => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    const refusal = {
-      status: "refused",
-      reason: "base-not-descendant",
-      locus: "main",
-      evidence: { expected: "base-before", actual: "base-now" },
-    } as const;
-    const remedy = spineRemedy(
-      "The live result base must descend from the decomposition plan's authenticated base.",
-      "Land or select a descendant base, then retry base advancement",
-      ["arc", "decompose", "mono", "--advance-base", "cut-map.json"],
-    );
-    mockAdvanceGitDecomposeTransitionBase.mockResolvedValue(refusal);
-
-    await handleDecompose("mono", { advanceBase: "cut-map.json" });
-
-    expect(stdoutWrite).toHaveBeenCalledWith(`${canonicalize({ ...refusal, remedy })}\n`);
-    expect(stderrWrite).toHaveBeenCalledWith(`${refusal.reason}\n${remedy.text}\n`);
-    expect(process.exitCode).toBe(1);
-  });
-
-  it("emits an actionable nested advancement-plan refusal", async () => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    const refusal = {
-      status: "refused",
-      reason: "advancement-plan-refused:conservation:uncovered-retirement-content",
-      locus: ".arc/active/notes-mono.md",
-      evidence: { expected: "covered", actual: "uncovered" },
-    } as const;
-    const remedy = spineRemedy(
-      "Retirement cannot delete nonempty companion content outside the conservation proof.",
-      "Move the content at .arc/active/notes-mono.md into a scanned artifact or delete the file, then re-run preflight",
-      ["arc", "decompose", "mono", "--preflight"],
-    );
-    mockAdvanceGitDecomposeTransitionBase.mockResolvedValue(refusal);
-
-    await handleDecompose("mono", { advanceBase: "cut-map.json" });
-
-    expect(stdoutWrite).toHaveBeenCalledWith(`${canonicalize({ ...refusal, remedy })}\n`);
-    expect(stderrWrite).toHaveBeenCalledWith(`${refusal.reason}\n${remedy.text}\n`);
-    expect(process.exitCode).toBe(1);
-  });
-
-  it("emits candidate cleanup for a stranded base-advancement result", async () => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    const refusal = {
-      status: "refused",
-      reason: "candidate-restore-failed",
-      locus: "/repo/decompose-mono",
-    } as const;
-    const remedy = spineRemedy(
-      "A refused base advancement must restore its candidate to the authenticated head.",
-      "Clean the stranded candidate at /repo/decompose-mono, then retry with arc decompose mono --advance-base cut-map.json",
-      ["arc", "teardown", "--branch", "chore/decompose-mono"],
-    );
-    mockAdvanceGitDecomposeTransitionBase.mockResolvedValue(refusal);
-
-    await handleDecompose("mono", { advanceBase: "cut-map.json" });
-
-    expect(stdoutWrite).toHaveBeenCalledWith(`${canonicalize({ ...refusal, remedy })}\n`);
-    expect(stderrWrite).toHaveBeenCalledWith(`${refusal.reason}\n${remedy.text}\n`);
-    expect(process.exitCode).toBe(1);
-  });
-
   it.each([
     ["conflicting modes", { preflight: true, execute: "cut-map.json" }],
-    ["advance-base with another mode", { preflight: true, advanceBase: "cut-map.json" }],
     ["apply without finish", { apply: `sha256:${"a".repeat(64)}` }],
   ])("refuses %s before any production adapter", async (_case, options) => {
     const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
@@ -1196,20 +914,17 @@ describe("handleDecompose", () => {
     expect(mockCreateGitV3DecomposePreflight).not.toHaveBeenCalled();
     expect(mockExecuteGitV3DecomposeCommand).not.toHaveBeenCalled();
     expect(mockExecuteGitV3ExtractionCommand).not.toHaveBeenCalled();
-    expect(mockFinishGitV3Extraction).not.toHaveBeenCalled();
-    expect(mockAdvanceGitDecomposeTransitionBase).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
   });
 
   it("refuses a malformed apply digest with the kernel schema message", async () => {
     const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
 
-    await handleDecompose("mono", { finish: "cut-map.json", apply: "sha256:BAD" });
+    await handleDecompose("mono", { finish: true, apply: "sha256:BAD" });
 
     expect(stderrWrite.mock.calls.flat().join("")).toContain(
       "Expected sha256: followed by 64 lowercase hex characters",
     );
-    expect(mockFinishGitV3Extraction).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
   });
 
@@ -1218,13 +933,12 @@ describe("handleDecompose", () => {
     const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     mockResolveArcRoot.mockReturnValueOnce(null);
 
-    await handleDecompose("mono", { finish: "cut-map.json" });
+    await handleDecompose("mono", { finish: true });
 
     expect(stdoutWrite).not.toHaveBeenCalled();
     expect(stderrWrite).toHaveBeenCalledWith(
       "Not inside an ARC project (no .arc/ directory found walking up from cwd).\n",
     );
-    expect(mockFinishGitV3Extraction).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
   });
 
@@ -1267,30 +981,6 @@ describe("handlePromote / handleDemote", () => {
   });
 });
 
-describe("handlePark", () => {
-  // Park and its `--land` arm run only on the pre-flip build; over the store `arc park` refuses for `arc pause`.
-  selectInRepoArmForEach();
-
-  it("dispatches runPark with the reason, resolved worktree path, and current locus", async () => {
-    await handlePark("foo", { reason: "shelving for a higher-priority pivot" });
-    expect(mockRunPark).toHaveBeenCalledTimes(1);
-    expect(mockRunPark.mock.calls[0]?.[1]).toMatchObject({
-      name: "foo",
-      reason: "shelving for a higher-priority pivot",
-      worktreePath: "/repo",
-      currentLocus: "/repo",
-    });
-  });
-
-  it("routes --land through the partial-protection landing arm without re-running park", async () => {
-    await handlePark("foo", { land: "abc123" });
-
-    expect(mockLandParkPlanningTransition).toHaveBeenCalledTimes(1);
-    expect(mockRunPark).not.toHaveBeenCalled();
-    expect(mockNote).toHaveBeenCalledWith(expect.stringContaining("abc123"), "Park result landed");
-  });
-});
-
 describe("handleResume", () => {
   // Over the store, resumption is the store handler's (`lifecycle-collaboration`, `pause-handover`); these cases
   // dispatch the in-repo verb.
@@ -1318,12 +1008,6 @@ describe("handleResume", () => {
       repo: "myrepo",
       spawningIdentity: "andrew",
     });
-  });
-
-  it("dispatches an in-place runResume under `--here` (no spawn config)", async () => {
-    await handleResume("foo", { here: true });
-    expect(mockRunResume).toHaveBeenCalledTimes(1);
-    expect(mockRunResume.mock.calls[0]?.[1]).toEqual({ name: "foo", inPlace: true });
   });
 });
 
@@ -1442,13 +1126,12 @@ describe("handleMaterialize", () => {
 
 describe("handleActivate", () => {
   it("dispatches runActivate, composing the working branch from --type and the slug", async () => {
-    await handleActivate("foo", { type: "feat", task: "Task 1.1 — start", action: "Begin the loop" });
+    await handleActivate("foo", { type: "feat", action: "Begin the loop" });
     expect(mockRunActivate).toHaveBeenCalledTimes(1);
     expect(mockRunActivate.mock.calls[0]?.[1]).toEqual({
       name: "foo",
       toBranch: "feat/foo",
       baseBranch: "main",
-      nextTask: "Task 1.1 — start",
       nextAction: "Begin the loop",
     });
   });
@@ -1519,12 +1202,11 @@ describe("handleAbandon", () => {
 });
 
 describe("handlePublish", () => {
-  it("dispatches runPublish, forwarding the orientation inputs", async () => {
-    await handlePublish("foo", { lastCompleted: "Phase 7 — verification", action: "open the PR" });
+  it("binds publication to the current Candidate version and refreshes it on request", async () => {
+    await handlePublish("foo", { action: "open the PR" });
     expect(mockRunPublish).toHaveBeenCalledTimes(1);
     expect(mockRunPublish.mock.calls[0]?.[1]).toMatchObject({
       name: "foo",
-      lastCompleted: "Phase 7 — verification",
       nextAction: "open the PR",
       candidateVersion: "candidate-v1",
     });
@@ -1555,7 +1237,6 @@ describe("handlePublish", () => {
     });
 
     await handlePublish("foo", {
-      lastCompleted: "Phase 7 — verification",
       action: "open the PR",
       json: true,
     });
@@ -1585,7 +1266,7 @@ describe("handlePublish", () => {
     mockRunPublish.mockResolvedValueOnce({ status: "unchanged", boundary: moved });
     const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
 
-    await handlePublish("foo", { lastCompleted: "Phase 7 — verification", action: "open the PR", json: true });
+    await handlePublish("foo", { action: "open the PR", json: true });
 
     expect(stdoutWrite).toHaveBeenCalledWith(`${JSON.stringify({ status: "unchanged", boundary: moved })}\n`);
     expect(await held.readBoundary()).toEqual(moved);
@@ -1602,19 +1283,17 @@ describe("handlePublish", () => {
 
   it("forwards explicit advisory-retention authority", async () => {
     await handlePublish("foo", {
-      lastCompleted: "Phase 7 — verification",
       action: "open the PR",
       allowAdvisories: true,
     });
     expect(mockRunPublish.mock.calls[0]?.[1]).toMatchObject({
       name: "foo",
-      lastCompleted: "Phase 7 — verification",
       nextAction: "open the PR",
       allowAdvisories: true,
     });
   });
 
-  it("leaves both orientation inputs to the verb when neither flag is given", async () => {
+  it("leaves the next action to the verb when no override is given", async () => {
     await handlePublish("foo", {});
     expect(mockRunPublish).toHaveBeenCalledTimes(1);
     const params = mockRunPublish.mock.calls[0]?.[1] as Record<string, unknown>;
@@ -1623,7 +1302,7 @@ describe("handlePublish", () => {
     expect(params).not.toHaveProperty("nextAction");
   });
 
-  it("forwards one orientation override without inventing the other", async () => {
+  it("forwards an explicit next action", async () => {
     await handlePublish("foo", { action: "open the PR" });
     const params = mockRunPublish.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(params).toMatchObject({ nextAction: "open the PR" });
@@ -1674,7 +1353,7 @@ describe("handlePublish", () => {
   });
 
   it("defaults a bare invocation to the current worktree's WU", async () => {
-    await handlePublish(undefined, { lastCompleted: "Phase 7 — verification", action: "open the PR" });
+    await handlePublish(undefined, { action: "open the PR" });
     expect(mockRunPublish).toHaveBeenCalledTimes(1);
     expect(mockRunPublish.mock.calls[0]?.[1]).toMatchObject({ name: "foo" });
   });
@@ -1730,7 +1409,7 @@ describe("handlePublish", () => {
       },
     });
 
-    await handlePublish("foo", { lastCompleted: "Phase 7 — verification", action: "open the PR" });
+    await handlePublish("foo", { action: "open the PR" });
 
     expect(mockLogInfo.mock.calls.map(([message]) => message)).toEqual([
       "Reconcile advisory: .arc/active/spec-foo.md:12 — narrative reference to `retired-alpha`; "
@@ -1783,7 +1462,7 @@ describe("handlePublish", () => {
     };
     mockRunPublish.mockResolvedValueOnce(pending);
 
-    await handlePublish("foo", { lastCompleted: "verification", action: "open the PR", json: true });
+    await handlePublish("foo", { action: "open the PR", json: true });
 
     expect(stdoutWrite).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(stdoutWrite.mock.calls[0]?.[0]))).toEqual(pending);

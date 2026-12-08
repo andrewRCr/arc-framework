@@ -10,7 +10,7 @@ import { bindSpawnMaterialization, materializeSpawnedProjection } from "../../..
 import { ProjectionPartitionMismatch } from "../../../../src/lib/store/projection/index-memory.js";
 import { acquireAdvisoryLock, releaseAdvisoryLockConfirmed, type AdvisoryLockHandle } from "../../../../src/lib/advisory-lock.js";
 import { ADVISORY_LEASE_DURATION_MS } from "../../../../src/lib/renewable-lease.js";
-import { access, chmod, constants, mkdtemp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { access, chmod, constants, mkdtemp, mkdir, readdir, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -109,8 +109,11 @@ it("keeps an incomplete rebuild retryable while installing unrelated records", a
 it("materializes a fresh linked worktree's stamped own files and scratch folder without changed marks", async () => {
   const target = await fixture();
   const version = success(await target.h.store.version());
+  const reported = projectionProcessState().diagnostics.length;
   const result = await materialize(target);
   expect(projectionProcessState().roots.get(target.checkout)?.ready).toBe(true);
+  expect(projectionProcessState().diagnostics.slice(reported).map(each => each.mark.reason))
+    .not.toContainEqual(expect.stringContaining("rebuilt with none usable"));
   expect(result).toMatchObject({ status: "done", value: { kind: "materialized", index: {
     state: version, projectedUnder: { identity: "andrew", claim: "work-item-one", layoutActive: "nested" },
     ignoreGuard: expect.any(Object), ignoreFiles: expect.any(Array),
@@ -356,15 +359,18 @@ it("holds files a no-index rebuild cannot place and settles them after a read-on
   expect(published.every(state => state === null)).toBe(true);
   expect(index.state).toBeNull();
   for (const path of [HELD.notes, HELD.meta, HELD.unknown]) {
-    expect(index.entries[path]).toMatchObject({ kind: "ownerless", withheld: true, refused: evidenceHeldProjectionMark() });
+    expect(index.entries[path]).toMatchObject({ kind: "ownerless", withheld: true, refused: evidenceHeldProjectionMark(path) });
   }
   expect(parseStampedFile(await readFile(join(target.checkout, HELD.arriving), "utf8")).content).toBe(personal.content);
   expect(await startProjection({ checkout: target.checkout, store: target.h.store })).toMatchObject({ kind: "ready" });
+  // The settled files take the rebuild's changed mark at this start, so this start reports them.
+  expect(projectionProcessState().diagnostics.map(each => each.mark.reason)).toContainEqual(
+    expect.stringMatching(/^The projection index was rebuilt with none usable, so 2 Markdown files are marked changed/u));
   const settled = await settledIndex(target);
   expect(settled.state).toBe(version);
   expect(settled.entries[HELD.notes]).toMatchObject({ kind: "record", withheld: false });
   expect(settled.entries[HELD.meta]).toMatchObject({ kind: "record", withheld: false });
-  expect(settled.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark() });
+  expect(settled.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark(HELD.unknown) });
   expect(parseStampedFile(await readFile(join(target.checkout, HELD.notes), "utf8")).content).toBe(target.h.record.content);
   expect(success(await target.h.store.version())).toBe(version);
 }, 60_000);
@@ -375,7 +381,7 @@ it("keeps the held mark through a sync restoration over the held index and settl
   expect(await startProjection({ checkout: target.checkout, store: source })).toMatchObject({ kind: "ready" });
   await restoreSyncProjection(target.h.store, target.checkout, {});
   const restored = await settledIndex(target);
-  expect(restored.entries[HELD.notes]).toMatchObject({ kind: "ownerless", withheld: true, refused: evidenceHeldProjectionMark() });
+  expect(restored.entries[HELD.notes]).toMatchObject({ kind: "ownerless", withheld: true, refused: evidenceHeldProjectionMark(HELD.notes) });
   expect(restored.state).toBeNull();
   await endProjection({ checkout: target.checkout, store: source });
   expect(await startProjection({ checkout: target.checkout, store: target.h.store })).toMatchObject({ kind: "ready" });
@@ -416,7 +422,7 @@ it("gives held files at unplaced paths the ordinary mark once evidence is whole,
   expect(await startProjection({ checkout: target.checkout, store: target.h.store })).toMatchObject({ kind: "ready" });
   const settled = await settledIndex(target);
   expect(settled.entries[HELD.notes]).toMatchObject({ kind: "record", withheld: false });
-  expect(settled.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark() });
+  expect(settled.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark(HELD.unknown) });
   expect(settled.state).toBeNull();
   expect(await readdir(outside)).toEqual([]);
 }, 60_000);
@@ -424,12 +430,12 @@ it("gives held files at unplaced paths the ordinary mark once evidence is whole,
 it("gives a held file the ordinary mark when the next start's rebuild finds evidence whole", async () => {
   const target = await fixture();
   const { index, personal } = await heldRebuild(target, { family: "personal" });
-  expect(index.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: evidenceHeldProjectionMark() });
+  expect(index.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: evidenceHeldProjectionMark(HELD.unknown) });
   const command = { checkout: target.checkout, store: target.h.store };
   expect(await startProjection(command)).toMatchObject({ kind: "ready" });
   await endProjection(command);
   const settled = await settledIndex(target);
-  expect(settled.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark() });
+  expect(settled.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark(HELD.unknown) });
   expect(settled.state).toBe(success(await target.h.store.version()));
   expect(parseStampedFile(await readFile(join(target.checkout, HELD.arriving), "utf8")).content).toBe(personal.content);
 }, 60_000);
@@ -440,7 +446,7 @@ it("leaves an ordinarily withheld file untouched when a later rebuild lays a rec
   await writeFile(join(target.checkout, HELD.arriving), "Arriving personal note.\n");
   const first = await materialize(target);
   if (first.status !== "done") throw new Error("Materialization did not run");
-  expect(first.value.index.entries[HELD.arriving]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark() });
+  expect(first.value.index.entries[HELD.arriving]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark(HELD.arriving) });
   await seed(target.h, RecordReferenceSchema.parse({ kind: "personal/document",
     owner: { type: "person", name: "andrew" }, key: "scratch/arriving.md" }), "Arriving personal note.\n");
   await withProjectionLock(target.location, async session => {
@@ -450,7 +456,7 @@ it("leaves an ordinarily withheld file untouched when a later rebuild lays a rec
   expect(await startProjection({ checkout: target.checkout, store: target.h.store })).toMatchObject({ kind: "ready" });
   expect(await readFile(join(target.checkout, HELD.arriving), "utf8")).toBe("Arriving personal note.\n");
   expect((await settledIndex(target)).entries[HELD.arriving]).toMatchObject({ kind: "ownerless", withheld: true,
-    refused: withheldProjectionMark() });
+    refused: withheldProjectionMark(HELD.arriving) });
 }, 60_000);
 
 it("keeps an ownerless withheld file unsent at subsequent command starts and releases it after deletion", async () => {
@@ -478,7 +484,7 @@ it("lays a record arriving at an ordinarily withheld file's path once that file 
   await writeFile(join(target.checkout, path), "Hand-written scratch note.\n");
   const first = await materialize(target);
   if (first.status !== "done") throw new Error("Materialization did not run");
-  expect(first.value.index.entries[path]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark() });
+  expect(first.value.index.entries[path]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark(path) });
   const personal = await seed(target.h, RecordReferenceSchema.parse({ kind: "personal/document",
     owner: { type: "person", name: "andrew" }, key: "scratch/arriving.md" }), "Arriving personal note.\n");
   const version = success(await target.h.store.version());
@@ -765,7 +771,7 @@ it("shares one holder roster while rendering several work units entirely from it
 });
 
 
-it.each(["scratch/.internal/machine.md", "scratch/.DS_Store"])("leaves excluded stored and local bytes alone at %s", async key => {
+it.each([".internal/machine.md", "scratch/.DS_Store"])("leaves excluded stored and local bytes alone at %s", async key => {
   const target = await fixture();
   const record = key.includes(".internal") ? null : await seed(target.h, RecordReferenceSchema.parse({ ...target.h.reference("personal/document"), key }));
   const path = `.arc/user/andrew/${key}`;
@@ -778,11 +784,38 @@ it.each(["scratch/.internal/machine.md", "scratch/.DS_Store"])("leaves excluded 
   expect(result.value.index.entries[path]).toBeUndefined();
 });
 
+it("refuses a scratch file below .internal during write-back and takes in the corrected path", async () => {
+  const target = await fixture();
+  expect(await materialize(target)).toMatchObject({ status: "done", value: { kind: "materialized" } });
+  const path = ".arc/user/andrew/scratch/.internal/machine.md", file = join(target.checkout, path);
+  const content = "Local content.\n", before = success(await target.h.store.version());
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, content);
+  const command = { checkout: target.checkout, store: target.h.store };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  expect((await settledIndex(target)).entries[path]).toMatchObject({ kind: "ownerless", refused: {
+    remedy: { text: "Keep private files outside the repository. The identity root's .internal/ is reserved for ARC." } } });
+  expect(await readFile(file, "utf8")).toBe(content);
+  expect(success(await target.h.store.version())).toBe(before);
+  await endProjection(command);
+
+  const key = "scratch/machine.md";
+  await rename(file, join(target.checkout, ".arc/user/andrew", key));
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  const reference = RecordReferenceSchema.parse({ ...target.h.reference("personal/document"), key });
+  expect(success(await target.h.store.read({ reference })).content).toBe(content);
+  expect((await settledIndex(target)).entries[path]).toBeUndefined();
+  await endProjection(command);
+});
+
 it("selects every editable rebuilt Markdown file as changed until save accepts its anchor", async () => {
   const target = await fixture();
   await materialize(target);
   await rm(join(target.location.stateDir, "index"));
   await startProjection({ checkout: target.checkout, store: target.h.store });
+  expect(projectionProcessState().diagnostics).toContainEqual({ path: target.checkout, copy: null, mark: {
+    reason: expect.stringMatching(/^The projection index was rebuilt with none usable, so 2 Markdown files are marked changed until the next arc save:/u),
+    remedy: { text: expect.stringContaining("Run arc save before the next increment check") } } });
   const selected = await projectionSelectionResult(target.h.store, target.checkout, { changed: true });
   expect(selected).toEqual({ status: "ok", result: { paths: [".arc/active/current/meta-work-item-one.md", ".arc/active/current/notes-work-item-one.md"] } });
   await endProjection({ checkout: target.checkout, store: target.h.store });

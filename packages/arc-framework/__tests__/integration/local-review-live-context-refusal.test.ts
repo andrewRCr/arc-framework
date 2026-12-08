@@ -30,8 +30,10 @@ async function fixture(): Promise<{ root: string; head: string }> {
   roots.push(root);
   await mkdir(join(root, ".arc", "system"), { recursive: true });
   await mkdir(join(root, ".arc", "active"), { recursive: true });
-  await writeFile(join(root, ".arc", "system", "arc-config.yml"),
-    await readFile(join(projectRoot, ".arc", "system", "arc-config.yml"), "utf8"));
+  // The policy calls below exercise the frontline lane, which this repository's own config may leave unbound.
+  const config = (await readFile(join(projectRoot, ".arc", "system", "arc-config.yml"), "utf8"))
+    .replace(/^review\.frontline_sources: .*$/mu, "review.frontline_sources: [coderabbit-cli]");
+  await writeFile(join(root, ".arc", "system", "arc-config.yml"), config);
   await git(root, ["add", "."]);
   await git(root, ["commit", "-qm", "fixture base"]);
   const head = await git(root, ["rev-parse", "HEAD"]);

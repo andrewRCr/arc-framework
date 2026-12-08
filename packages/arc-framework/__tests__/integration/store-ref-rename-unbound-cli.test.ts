@@ -1,4 +1,5 @@
 /** UID-selected rename preserves unbound checkout recovery beneath a current-name clash. */
+import { jsonText } from "../helpers/json-text.js";
 import { expect, it } from "vitest";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -46,7 +47,7 @@ it.each([false, true])("reports checkout-scoped exits before mutation and rebind
   expect(refused.exitCode).toBe(1);
   if (json) expect(refused.result).toMatchObject({ status: "rejected", reason: expect.stringContaining("unbound work-unit marker"),
     remedy: [{ text: "arc locus release", argv: ["arc", "locus", "release"], checkout: path }] });
-  for (const text of [f.firstUid, f.secondUid, "arc locus release", path]) expect(refused.stdout + refused.stderr).toContain(text);
+  for (const text of [f.firstUid, f.secondUid, "arc locus release", json ? jsonText(path) : path]) expect(refused.stdout + refused.stderr).toContain(text);
   expect(success(await f.store.version())).toBe(before);
   expect(success(await f.store.read({ reference: f.first }))).toEqual(first);
   expect(success(await f.store.read({ reference: f.second }))).toEqual(second);
@@ -75,7 +76,7 @@ it.each([false, true])("retains the shared multiple-marker refusal and retries a
   const refused = await f.invoke(["rename", f.firstUid, "renamed", ...(json ? ["--json"] : [])]);
   expect(refused.exitCode).toBe(1);
   const text = refused.stdout + refused.stderr;
-  for (const value of ["multiple marker holders", ...paths, f.firstUid, f.secondUid, "arc locus release"]) expect(text).toContain(value);
+  for (const value of ["multiple marker holders", ...paths.map(path => json ? jsonText(path) : path), f.firstUid, f.secondUid, "arc locus release"]) expect(text).toContain(value);
   expect(success(await f.store.version())).toBe(before);
   expect(await Promise.all(paths.map(readWorktreeMarker))).toEqual(markers);
   for (const path of paths) {

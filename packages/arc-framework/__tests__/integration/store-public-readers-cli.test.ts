@@ -1,4 +1,5 @@
 /** Registered public readers combine Store lifecycle truth with actual local checkout evidence. */
+import { jsonText } from "../helpers/json-text.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -123,7 +124,7 @@ it("errand check preserves duplicate-holder uncertainty and matches code after t
   expect(uncertain.skipped ?? []).toContainEqual(expect.objectContaining({ workItem: "planning-unit",
     reason: "entry-location-ambiguous", marks: expect.arrayContaining(["degraded", "location-ambiguous"]) }));
   const warnings = JSON.stringify(uncertain.warnings);
-  expect(warnings).toContain(empty); expect(warnings).toContain(changed);
+  expect(warnings).toContain(jsonText(empty)); expect(warnings).toContain(jsonText(changed));
   expect(warnings).toMatch(/release.*stray|stray.*claim/iu);
   const marker = await readWorktreeMarkerGeneration(empty);
   if (marker.kind !== "present") throw new Error("Missing stray marker");
@@ -199,7 +200,7 @@ it.each(["registered", "reversed-roster"] as const)("withholds a transient locat
   expect(item).not.toHaveProperty("worktreePath");
   expect(uncertain.snapshot.worktrees).not.toHaveProperty(branch);
   const warning = JSON.stringify(uncertain.warnings);
-  expect(warning.replaceAll(holder, "<holder>")).toContain(h.cwd); expect(warning).toContain(holder);
+  expect(warning.replaceAll(jsonText(holder), "<holder>")).toContain(jsonText(h.cwd)); expect(warning).toContain(jsonText(holder));
   expect(warning).toMatch(/topology-mismatch|branch/iu);
   expect(warning).toContain("arc locus --json");
   expect(warning).toMatch(/stray.*retry/iu);

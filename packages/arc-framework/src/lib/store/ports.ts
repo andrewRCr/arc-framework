@@ -5,26 +5,6 @@ import type { GitDirectories } from "../git/directories.js";
 import type { Slug } from "../kernel/schema/slug.js";
 import type { KindId } from "./catalog.js";
 import type { KindDefinition } from "./registry.js";
-import type { ReadOnlyStore } from "./contract.js";
-import type { RecordReference } from "./identity.js";
-import type { MigrateReport } from "./commands.js";
-
-/** Review sources retain byte identity, code-history coordinates, and freshly minted store identities. */
-export interface ReviewMappingInput {
-  projectId: string;
-  gate: { path: string; bytes: Uint8Array }[];
-  candidates: { workItem: string; versions: { commit: string; content: string }[]; current: string | null; boundary: string | null }[];
-  workItems: (
-    | { slug: string; kind: "work-unit"; uid: string; live: boolean }
-    | { slug: string; kind: "errand"; uid: string; live: boolean; claimId: string }
-  )[];
-}
-/** Each review mapping lists every input source and returns only the records it intends to retain. */
-export interface ReviewMappingResult {
-  records: { reference: RecordReference; contents: string[] }[];
-  listing: MigrateReport["reviewMapping"];
-}
-
 /** File types used by the lifecycle walk; symbolic links are never regular records. */
 export interface StoreDirectoryEntry {
   name: string;
@@ -73,7 +53,7 @@ export interface RefStorePorts {
   exec: GitExec;
   execInput: GitExecInput;
   rawExec: RawGitExec;
-  fs: StoreFileAccess & RefRepositoryFileAccess & { readBytes(path: string): Promise<Uint8Array>; writeBytes(path: string, content: Uint8Array): Promise<void> };
+  fs: StoreFileAccess & RefRepositoryFileAccess & { writeBytes(path: string, content: Uint8Array): Promise<void> };
   clock: () => Date;
   sleep: RefStoreSleep;
   random: () => number;
@@ -88,13 +68,8 @@ export interface RefStorePorts {
   /** Explicit remote migrations require a command-owned writer for the tracked pointer. */
   writeBackingRepository?: (value: string | null) => Promise<void>;
   registry?: Readonly<Record<KindId, KindDefinition>>;
-  /** One-time import source, bound by the backend composition point only when requested. */
-  importSource?: { store: ReadOnlyStore; ports: StorePorts & { rawExec: RawGitExec;
-    fs: StoreFileAccess & Pick<RefRepositoryFileAccess, "realpath"> }; baseBranch: string };
   /** Observe an explicit move step before it runs; fault tests may interrupt the operation here. */
   migrateStep?: (step: string) => Promise<void>;
-  /** Pure conversion of legacy review sources, supplied only once their mapping is available. */
-  reviewMapping?: (input: ReviewMappingInput) => ReviewMappingResult;
   /** Acquire a state ref lock or the "layout" lock in the code repository's common Git directory. */
   lock: (ref: string, waitMs?: number) => Promise<() => Promise<void>>;
 }

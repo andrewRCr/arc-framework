@@ -30,11 +30,18 @@ it.each(["note.md", ".note.md.swp", "note.md~", IDENTITY_STATUS_FILENAME])("prot
 it.each(["missing", "empty", "machine-local", "direct-user-file"])("allows %s personal roots", async shape => {
   const h = await fixture();
   if (shape === "empty") await mkdir(join(h.root, ".arc/user/anyone/scratch"), { recursive: true });
-  if (shape === "machine-local") {
-    await h.put(".arc/user/anyone/.internal/session.md");
-    await h.put(".arc/user/anyone/work/.internal/state.md");
-  }
+  if (shape === "machine-local") await h.put(".arc/user/anyone/.internal/session.md");
   if (shape === "direct-user-file") await h.put(".arc/user/.npmignore");
+  expect(await observeUnprojectedPersonalFiles(h.root)).toEqual({ kind: "passes" });
+});
+
+it("counts a nested .internal file as unindexed when an owned checkout retires", async () => {
+  const h = await fixture(), path = ".arc/user/anyone/work/.internal/state.md";
+  const file = await h.put(path);
+  expect(await observeUnprojectedPersonalFiles(h.root)).toMatchObject({ kind: "would-refuse",
+    remedy: { text: expect.stringContaining(`Unindexed personal file ${path} remains`) } });
+  expect(await readFile(file, "utf8")).toBe("Personal bytes.\n");
+  await rm(file);
   expect(await observeUnprojectedPersonalFiles(h.root)).toEqual({ kind: "passes" });
 });
 

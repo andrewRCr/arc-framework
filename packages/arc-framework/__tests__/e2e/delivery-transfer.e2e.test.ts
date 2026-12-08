@@ -10,13 +10,15 @@ import { deliveryPlanFixture } from "../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { lifecycleRepository, LIFECYCLE_IDENTITY, LIFECYCLE_TIMEOUT_MS } from "../helpers/store-lifecycle-fixture.js";
+import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { deriveDeliveryPlanDigest } from "../../src/lib/delivery/plan.js";
 import type { DeliveryPlanV1 } from "../../src/lib/delivery/schema.js";
 import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
 
 describe("arc delivery transfer", () => {
-  // Transfer resolves the active work unit's plan through its rename records, which only the in-repo store supports:
-  // with state off the branch, plan resolution refuses a base that holds no transition records.
+  // These cases commit the work unit's meta and rename record to the branch and clone it, which only the in-repo
+  // store reads; a clone carries no store state. The off-the-branch cases below seed the store instead.
   useInRepoStoreForEach();
 
   let source: string;
@@ -166,6 +168,34 @@ describe("arc delivery transfer", () => {
       "utf8",
     )).rejects.toMatchObject({ code: "ENOENT" });
   });
+});
+
+describe("arc delivery transfer off the branch", () => {
+  it("exports the active unit's plan with rename history read from the store", async () => {
+    const { repo, run } = await lifecycleRepository();
+    const plan = deliveryPlanFixture();
+    await seedWorkUnit(repo, plan.workUnitId, { identity: LIFECYCLE_IDENTITY, bind: repo });
+    await installDeliveryRecords(repo, plan, deliveryStateFixture(plan), 1);
+    const folder = ".arc/system/.internal/transitions";
+    expect(await git(repo, ["ls-tree", "refs/heads/main", "--", folder])).toBe("");
+
+    const exported = await run(["delivery", "transfer", "export", "--output", join(repo, ".git", "delivery-transfer.json"), "--json"]);
+    expect(exported.exitCode, exported.output).toBe(0);
+    expect(JSON.parse(exported.stdout)).toMatchObject({ status: "ok", value: { planId: plan.planId, stateRevision: 1 } });
+  }, LIFECYCLE_TIMEOUT_MS);
+
+  it("exports a plan authored before the active unit was renamed", async () => {
+    const { repo, run } = await lifecycleRepository();
+    const plan = deliveryPlanFixture();
+    await seedWorkUnit(repo, plan.workUnitId, { identity: LIFECYCLE_IDENTITY, bind: repo });
+    await installDeliveryRecords(repo, plan, deliveryStateFixture(plan), 1);
+    const renamed = await run(["rename", plan.workUnitId, "renamed-delivery-plan-record"]);
+    expect(renamed.exitCode, renamed.output).toBe(0);
+
+    const exported = await run(["delivery", "transfer", "export", "--output", join(repo, ".git", "delivery-transfer.json"), "--json"]);
+    expect(exported.exitCode, exported.output).toBe(0);
+    expect(JSON.parse(exported.stdout)).toMatchObject({ status: "ok", value: { planId: plan.planId, stateRevision: 1 } });
+  }, LIFECYCLE_TIMEOUT_MS);
 });
 
 function laterRevisionPlan(): DeliveryPlanV1 {

@@ -60,7 +60,7 @@ const META_FIELDS = {
   taskList: "tasks-example.md", lastCompleted: "verification", nextAction: "verification complete",
 } as const;
 const META = makeMetaFixture("example", META_FIELDS);
-const TASKS = "# Task List: Example\n\n- [x] Verification complete\n";
+const TASKS = "# Task List: Example\n\n### `[x]` **1.1 Verification**\n";
 
 /** The store a case runs on: the in-repo store keeps work-unit state as tracked files a case commits, the store as
  * records its verbs write with no commit to make. */
@@ -534,7 +534,7 @@ async function settleForPublication(repository: string): Promise<string> {
 
 function submit(repository: string) {
   return runArc(
-    ["publish", "example", "--last-completed", "verification", "--action", "push and open the PR", "--json"],
+    ["publish", "example", "--action", "push and open the PR", "--json"],
     repository,
     { env: OFFLINE_ENV },
   );
@@ -917,7 +917,6 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     const submitted = await runArc(
       [
         "publish", "example",
-        "--last-completed", "verification",
         "--action", "push and open the PR",
         "--json",
       ],
@@ -939,7 +938,6 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     const repeated = await runArc(
       [
         "publish", "example",
-        "--last-completed", "verification",
         "--action", "push and open the PR",
         "--json",
       ],
@@ -1014,10 +1012,14 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       { env: OFFLINE_ENV },
     );
     expect(staleReplay.exitCode).toBe(1);
-    expect(JSON.parse(staleReplay.stdout)).toMatchObject({
+    const refusal = JSON.parse(staleReplay.stdout) as { remedy: { argv: string[] } };
+    expect(refusal).toMatchObject({
       error: { code: "invalid-input" },
       remedy: { argv: ["arc", "review", "pre-publication", "example"] },
     });
+    const resumed = await runReturnedCommand(repository, refusal.remedy.argv.join(" "));
+    expect(resumed.exitCode, resumed.stdout).toBe(0);
+    expect(JSON.parse(resumed.stdout)).toMatchObject({ locus: "candidate-publish-ready", candidateId: pending.candidateId });
     const readyBoundary = await readBoundary(repository, store);
     expect(readyBoundary).toMatchObject({ locus: "candidate-publish-ready", candidateId: pending.candidateId });
     expect(readyBoundary).not.toHaveProperty("postAttestContinuation");
@@ -1025,7 +1027,6 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     const beforeProjectionCommit = await git(repository, ["rev-parse", "HEAD"]);
     const published = await runArc([
       "publish", "example",
-      "--last-completed", "verification",
       "--action", "push and open the PR",
       "--json",
     ], repository, { env: OFFLINE_ENV });
@@ -1137,7 +1138,6 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     const submitted = await runArc(
       [
         "publish", "example",
-        "--last-completed", "verification",
         "--action", "push and open the PR",
         "--json",
       ],
@@ -1229,7 +1229,6 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     const submitted = await runArc(
       [
         "publish", "example",
-        "--last-completed", "verification",
         "--action", "push and open the PR",
       ],
       repository,
@@ -1358,7 +1357,6 @@ describe("attest → pre-publication → publish over committed state", () => {
     const submitted = await runArc(
       [
         "publish", "example",
-        "--last-completed", "verification",
         "--action", "push and open the PR",
         "--json",
       ],
@@ -1580,14 +1578,12 @@ describe("attest → pre-publication → publish over committed state", () => {
       repository,
       { env: OFFLINE_ENV },
     )).exitCode).toBe(0);
-    expect((await runArc(
-      ["publish", "example", "--last-completed", "verification", "--json"],
-      repository,
-      { env: OFFLINE_ENV },
-    )).exitCode).toBe(0);
+    const published = await runArc(["publish", "example", "--json"], repository, { env: OFFLINE_ENV });
+    expect(published.exitCode, published.stdout + published.stderr).toBe(0);
 
     const metaPath = join(repository, ".arc", "active", "meta-example.md");
     const publishedMeta = await readFile(metaPath, "utf8");
+    expect(parseMetaRecord(publishedMeta).lastCompleted).toBe("Task 1.1 — Verification");
     await writeFile(metaPath, publishedMeta.replace(
       "- **Current Workflow:** `integrate-work-unit`",
       "- **Current Workflow:** `prepare-work-unit`",

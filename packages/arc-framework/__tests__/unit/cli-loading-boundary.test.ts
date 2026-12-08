@@ -19,9 +19,7 @@ const expectedImplementationModules = [
   "./handlers/start.js",
   "./handlers/errand.js",
   "./handlers/errand-merge.js",
-  "./handlers/housekeep.js",
   "./handlers/base.js",
-  "./handlers/plan.js",
   "./handlers/projection-stub.js",
   "./handlers/delivery.js",
   "./handlers/delivery-execution.js",
@@ -40,6 +38,7 @@ const expectedImplementationModules = [
   "./handlers/status.js",
   "./handlers/save.js",
   "./handlers/selection.js",
+  "./handlers/edit.js",
   "./handlers/editor.js",
   "./handlers/locus.js",
   "./handlers/locus-release.js",
@@ -63,7 +62,6 @@ const expectedImplementationModules = [
   "./commands/store-migrate.js",
   "./commands/store-remote.js",
   "./commands/store-review-root-repair.js",
-  "./scripts/remedy-roadmap-conflict.js",
   "./scripts/validate-frontmatter.js",
 ] as const;
 const deferredActiveProjectionModules = [

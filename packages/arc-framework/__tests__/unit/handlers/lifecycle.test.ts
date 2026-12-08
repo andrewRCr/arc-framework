@@ -58,7 +58,7 @@ async function checkoutClaim(subject?: ReturnType<typeof boundWorkUnitSubject>):
 
 describe("resolveVerbTargetOrReport — explicit slug", () => {
   it("resolves directly without reading the current WU or the index", async () => {
-    const slug = await resolveVerbTargetOrReport("park", "widget", "/repo");
+    const slug = await resolveVerbTargetOrReport("deactivate", "widget", "/repo");
     expect(slug).toBe("widget");
     expect(mockBuildLifecycleIndex).not.toHaveBeenCalled();
     expect(mockLogError).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ describe("resolveVerbTargetOrReport — explicit slug", () => {
 describe("resolveVerbTargetOrReport — context-defaulting, no slug", () => {
   it("falls back to the single current worktree's WU", async () => {
     const h = createLifecycleHarness(); const record = await h.seedMeta("current-wu");
-    const slug = await resolveVerbTargetOrReport("park", undefined, await checkoutClaim(boundWorkUnitSubject(record)), false, h.store);
+    const slug = await resolveVerbTargetOrReport("deactivate", undefined, await checkoutClaim(boundWorkUnitSubject(record)), false, h.store);
     expect(slug).toBe("current-wu");
     expect(mockBuildLifecycleIndex).not.toHaveBeenCalled();
     expect(process.exitCode).toBeUndefined();
@@ -78,10 +78,10 @@ describe("resolveVerbTargetOrReport — context-defaulting, no slug", () => {
   it("surfaces the candidate list and exits when no unambiguous current WU resolves", async () => {
     const h = createLifecycleHarness(); await h.seedMeta("live");
     await h.seedMeta("shelved", { state: "Planning", currentWorkflow: "draft-design" }, { kind: "backlog", commitment: "planned" });
-    const slug = await resolveVerbTargetOrReport("park", undefined, await checkoutClaim(), false, h.store);
+    const slug = await resolveVerbTargetOrReport("deactivate", undefined, await checkoutClaim(), false, h.store);
     expect(slug).toBeNull();
     expect(process.exitCode).toBe(1);
-    expect(mockLogError).toHaveBeenCalledWith("Active: `live` · usage `arc park <slug>`");
+    expect(mockLogError).toHaveBeenCalledWith("Active: `live` · usage `arc deactivate <slug>`");
   });
 });
 

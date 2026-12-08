@@ -25,6 +25,5 @@ it.each(subjects)("keeps the full $kind subject in report text", subject => {
   expect(converted.condition).toContain(JSON.stringify(subject));
   expect(converted.condition).toContain(notice.condition);
   expect(converted.remedy).toEqual(notice.remedy);
-  expect(MigrateReportSchema.parse({ move: "remote", refs: [], refused: [], brokenChains: [], reviewMapping: [],
-    differingNotes: [], notices: [converted] }).notices).toEqual([converted]);
+  expect(MigrateReportSchema.parse({ move: "remote", refs: [], notices: [converted] }).notices).toEqual([converted]);
 });

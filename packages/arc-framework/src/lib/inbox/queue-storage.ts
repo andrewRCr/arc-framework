@@ -28,18 +28,21 @@ export async function readQueueState(context: InboxContext, mode: "list" | "repl
   const read = await context.store.read({ reference });
   if (read.status === "refused") return read.refusal.code === "not-found" ? { status: "ok", result: { reference, saved: null, members: [] } } : { status: "refused", refusal: withProvenance(read.refusal) };
   const members = parseQueueMembers(read.result.content);
-  if (members.status === "refused" && mode === "list") return members;
+  // A malformed queue reports the version it was read at, so a repair can replace exactly what was read.
+  if (members.status === "refused" && mode === "list") return { status: "refused", refusal: { ...members.refusal, foundVersion: read.result.version } };
   return { status: "ok", result: { reference: read.result.reference, saved: read.result, members: members.status === "ok" ? members.result : [] } };
 }
 
+const REPAIR = "Read the queue with `arc errand queue --json`, then replace it with `arc errand queue set`, passing that refusal's `foundVersion` as `expectedVersion`.";
+
 function parseQueueMembers(content: string): InboxOutcome<StoredQueueMember[]> {
   const parsed = parseEntryList(content, "personal/errand-queue");
-  if (!parsed.success) return failure("record-malformed", parsed.error, "Repair the queue through arc errand queue set.");
+  if (!parsed.success) return failure("record-malformed", parsed.error, REPAIR);
   const members: StoredQueueMember[] = [];
   for (const entry of parsed.data.entries) {
     const { Inbox: inbox, Rank: rank } = entry.fields;
     if (entry.id === undefined || (inbox !== "personal" && inbox !== "project") || rank === undefined || !validRank(rank) || members.some((member) => member.id === entry.id)) {
-      return failure("record-malformed", `Malformed or duplicate queue reference ${entry.title}.`, "Use arc errand queue set with unique IDs, each qualified by personal or project.");
+      return failure("record-malformed", `Malformed or duplicate queue reference ${entry.title}.`, `${REPAIR} Give each member a unique ID qualified by personal or project.`);
     }
     members.push({ id: entry.id, inbox, title: entry.title, rank, raw: entry.bytes });
   }

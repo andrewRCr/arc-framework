@@ -846,7 +846,7 @@ async function resume(wuName: string, opts: StartOptions, ctx: ArmContext): Prom
             baseBranch: settings["branch.base"],
             internalTemplateDir: getInternalTemplatePath(),
           }),
-          fs: resumeFs(ctx),
+          fs: resumeFs(),
         },
         { name: wuName, inPlace: true },
       ),
@@ -892,7 +892,7 @@ async function resume(wuName: string, opts: StartOptions, ctx: ArmContext): Prom
           baseBranch: config.baseBranch,
           internalTemplateDir: getInternalTemplatePath(),
         }),
-        fs: resumeFs(ctx),
+        fs: resumeFs(),
       },
       {
         name: wuName,
@@ -920,10 +920,8 @@ async function resume(wuName: string, opts: StartOptions, ctx: ArmContext): Prom
 }
 
 /** The pointer-record file boundary a resume writes through. */
-function resumeFs(ctx: ArmContext): ParkResumeFs {
+function resumeFs(): ParkResumeFs {
   return {
-    writeFile: (path, content) => ctx.io.writeFile(path, content),
-    mkdir: (path, opts) => ctx.io.mkdir(path, opts),
     rm: (path) => rm(path),
     readdir: (path) => readdir(path),
     rmdir: (path) => rmdir(path),

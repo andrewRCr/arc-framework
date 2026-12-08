@@ -50,7 +50,6 @@ describe("validateManifest", () => {
     const manifest = validManifest();
     manifest.files["some/file.md"] = {
       classification: "Invalid" as "Framework",
-      layer: "core",
       pristine_hash: "abc",
     };
     const result = validateManifest(manifest);
@@ -58,16 +57,13 @@ describe("validateManifest", () => {
     expect(result.errors.some((e) => e.includes("classification"))).toBe(true);
   });
 
-  it("rejects invalid layer value", () => {
-    const manifest = validManifest();
-    manifest.files["some/file.md"] = {
-      classification: "Framework",
-      layer: "invalid" as "core",
-      pristine_hash: "abc",
-    };
-    const result = validateManifest(manifest);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("layer"))).toBe(true);
+  it.each([
+    ["without a layer", { classification: "Framework", pristine_hash: "abc" }],
+    ["with an extra layer", { classification: "Framework", pristine_hash: "abc", layer: "arbitrary" }],
+  ])("accepts a file entry %s", (_scenario, entry) => {
+    const result = validateManifest({ ...validManifest(), files: { "some/file.md": entry } });
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
   });
 
   it("rejects install_config with non-string project_name", () => {
@@ -139,6 +135,22 @@ describe("readManifest", () => {
     await writeManifestHelper(filePath, manifest);
     const loaded = await readManifest(filePath, readFileFn);
     expect(loaded).toEqual(manifest);
+  });
+
+  it("reads only declared file entry fields", async () => {
+    const legacy = {
+      ...validManifest(),
+      files: {
+        "README.md": { classification: "Framework", pristine_hash: "abc", layer: "core", extra: true },
+        "reference/PROJECT-PRD.md": { classification: "Scaffolded", layer: "arc-in-git" },
+      },
+    };
+    const loaded = await readManifest("manifest.json", async () => JSON.stringify(legacy));
+
+    expect(loaded?.files).toStrictEqual({
+      "README.md": { classification: "Framework", pristine_hash: "abc" },
+      "reference/PROJECT-PRD.md": { classification: "Scaffolded" },
+    });
   });
 
   it("returns null for non-existent file", async () => {

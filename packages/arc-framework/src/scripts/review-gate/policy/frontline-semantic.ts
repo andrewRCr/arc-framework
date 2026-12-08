@@ -27,7 +27,7 @@ import {
 export const FRONTLINE_REVIEW_PROMPT =
   "Review the aggregate candidate change set from a context distinct from the author.";
 export const FRONTLINE_BINDING_REMEDY =
-  "Bind a frontline review source with arc.frontlineSources, review.frontline_sources, or an invocation sourceId.";
+  "Bind a frontline review source with review.frontline_sources or git config --add arc.frontlineSources <source-id>.";
 
 const FrontlineSemanticRecordSchemaBase = z.strictObject({
   schemaVersion: z.literal(1),
@@ -70,8 +70,16 @@ function sourceReason(tier: FrontlineSourceTier): CoreRoutingReason {
   return CoreRoutingReasonSchema.parse(`source-${tier}`);
 }
 
-function promptFor(action: Exclude<FrontlineAction, "skip">, sourceBound: boolean): string {
-  return action === "offer" && !sourceBound ? FRONTLINE_BINDING_REMEDY : FRONTLINE_REVIEW_PROMPT;
+function skipRecord(reasons: ReviewRoutingReason[]): FrontlineSemanticRecord {
+  return FrontlineSemanticRecordSchema.parse({
+    schemaVersion: 1,
+    semanticsVersion: "frontline-review/v1",
+    action: "skip",
+    reasons,
+    source: null,
+    maxPasses: 0,
+    promptText: null,
+  });
 }
 
 function stableReasons(
@@ -106,15 +114,7 @@ export async function resolveFrontlineReview(input: {
 
   if (invocation.action === "skip") {
     return {
-      frontlineReview: FrontlineSemanticRecordSchema.parse({
-        schemaVersion: 1,
-        semanticsVersion: "frontline-review/v1",
-        action: "skip",
-        reasons: invocationReasons,
-        source: null,
-        maxPasses: 0,
-        promptText: null,
-      }),
+      frontlineReview: skipRecord(invocationReasons),
       diagnostics: [],
     };
   }
@@ -124,20 +124,20 @@ export async function resolveFrontlineReview(input: {
     preferences: input.preferences,
     registry: input.registry,
   });
-  const action = invocation.action === "attempt" && source.source === null
-    ? "offer"
-    : invocation.action;
   const reasons = stableReasons(invocationReasons, [sourceReason(source.sourceTier)]);
+  if (source.source === null) {
+    return { frontlineReview: skipRecord(reasons), diagnostics: source.diagnostics };
+  }
 
   return {
     frontlineReview: FrontlineSemanticRecordSchema.parse({
       schemaVersion: 1,
       semanticsVersion: "frontline-review/v1",
-      action,
+      action: invocation.action,
       reasons,
       source: source.source,
       maxPasses: passAllowance,
-      promptText: promptFor(action, source.source !== null),
+      promptText: FRONTLINE_REVIEW_PROMPT,
     }),
     diagnostics: source.diagnostics,
   };

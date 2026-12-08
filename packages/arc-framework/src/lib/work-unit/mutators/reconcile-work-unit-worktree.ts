@@ -25,8 +25,7 @@
  *   rollback-only path), gated on a clean worktree (`isWorktreeClean`). When the
  *   transition is tearing down the very worktree it executes from
  *   (self-teardown), the agent's process locus is hopped to the primary
- *   checkout *first* — otherwise `park@Active` / `abandon` of the current WU
- *   would saw off the branch it stands on.
+ *   checkout before removing the worktree, so the process retains a valid cwd.
  * - `move` — relocate a registered linked worktree with `git worktree move`,
  *   hopping the process locus after a successful self-move and returning an
  *   actionable follow-up when an occupied-directory platform refusal occurs.
@@ -356,6 +355,8 @@ export interface ProvisionSpawnedWorktreeOp {
   now?: number;
   /** A store-backed spawn's claim, established before setup and retained unchanged. */
   markerGeneration?: Buffer;
+  /** Leave the projection to the caller, which lays it once the marker carries the owner's UID. */
+  deferMaterialization?: boolean;
 }
 
 /**
@@ -384,7 +385,7 @@ export async function provisionSpawnedWorktree(
     spawningIdentity: op.spawningIdentity,
     now: op.now,
   });
-  await materializeSpawnedProjection(op.worktreePath);
+  if (op.deferMaterialization !== true) await materializeSpawnedProjection(op.worktreePath);
   return setup.postCreateNotice ?? null;
 }
 
@@ -513,7 +514,10 @@ async function reconcileWorkUnitWorktreeUnlocked(
     try {
       if (offBranch) markerGeneration = await claimSpawnedWorktree(worktreePath, op);
       if (spawnCoordinate !== undefined) await requireSpawnedCheckoutCoordinate(ctx.exec, worktreePath, spawnCoordinate);
-      const postCreateNotice = await provisionSpawnedWorktree(ctx, { ...op, worktreePath, markerGeneration });
+      // A creation claim has no owner UID until creation stamps one, so its command lays the projection after that;
+      // laid here, it would be laid again in full under the stamped claim.
+      const postCreateNotice = await provisionSpawnedWorktree(ctx, { ...op, worktreePath, markerGeneration,
+        deferMaterialization: op.holder?.kind === "creation" });
       return {
         mutation: "spawn",
         worktreePath,

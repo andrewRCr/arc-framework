@@ -11,6 +11,7 @@ import { createHostedAdmission, hostedAdmissionMatchesRequest, hostedAwaitAction
 import { hostedAwaitLaneOutcome, laneProgressOperationId, recordLaneAttempt } from "./lane-progress.js";
 import { bindConditionalPendingAdmission } from "./lane-progress-conditional.js";
 import {
+  coverageBindingAttempts,
   localAttemptCoverageAdmission,
   sharedLogicalPassCoverageMatches,
 } from "./policy/local-review-coverage-selection.js";
@@ -155,10 +156,6 @@ function admittedHostedReplay(
 }
 
 /** A terminal failure at another head produced nothing a request at this head could carry. */
-function failedAtAnotherHead(attempt: LaneAttempt, headSha: string): boolean {
-  return attempt.outcome === "terminal-failure" && attempt.headSha !== headSha;
-}
-
 function assertHostedPassCoverage(
   existing: LaneProgressState | null,
   request: HostedRequestEnvelope,
@@ -168,15 +165,21 @@ function assertHostedPassCoverage(
     requestedCoverage: request.coverage,
     correctionScope: request.correctionScope,
   });
-  const passAttempts = (existing?.attempts ?? []).filter((attempt) => (
-    !failedAtAnotherHead(attempt, request.target.headSha)
-  ));
+  const passAttempts = coverageBindingAttempts(existing?.attempts ?? [], request.target.headSha);
   if (!sharedLogicalPassCoverageMatches(passAttempts, logicalPass, coverageAdmission)) {
     throw new Error(
       "hosted admission requested coverage or correction scope does not match its logical pass; "
       + "reuse the exact coverage admission from the retained attempt",
     );
   }
+}
+
+/** Find a hosted failure in the current logical pass at the exact head, regardless of source. */
+export function findHostedPassFailure(
+  attempts: readonly LaneAttempt[], logicalPass: number, headSha: string,
+): LaneAttempt | undefined {
+  return attempts.find(attempt => attempt.logicalPass === logicalPass && attempt.headSha === headSha
+    && attempt.hosted !== undefined && attempt.outcome === "terminal-failure");
 }
 
 /**
@@ -196,9 +199,7 @@ function hostedPassHold(
   if (passAttempts.some(({ outcome }) => outcome === "pending" || outcome === "ambiguous-delivery")) {
     return { state: "ambiguous-delivery" };
   }
-  const failed = passAttempts.find((attempt) => (
-    attempt.outcome === "terminal-failure" && attempt.headSha === request.target.headSha
-  ));
+  const failed = findHostedPassFailure(passAttempts, logicalPass, request.target.headSha);
   if (failed === undefined) return null;
   const failureReason = failed.hosted?.requestFailureReason;
   if (failureReason === undefined || failureReason === null) return { state: "ambiguous-delivery" };

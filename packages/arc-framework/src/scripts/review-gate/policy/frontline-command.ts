@@ -37,6 +37,7 @@ export {
   type FrontlineResolveRequest,
 } from "./frontline-command-schema.js";
 import {
+  FRONTLINE_BINDING_REMEDY,
   FrontlineSemanticRecordSchema,
   resolveFrontlineReview,
   type FrontlineSemanticRecord,
@@ -416,9 +417,15 @@ async function resolveFrontlineCommandWithinLock(
     });
   }
   if (semantic.frontlineReview.action === "skip") {
-    await recordExplicitFrontlineSkip(parsed, lineage, dependencies);
+    const sourceUnbound = semantic.frontlineReview.reasons.includes("source-unbound");
+    if (parsed.invocation.mode === "skip" || sourceUnbound) {
+      await recordFrontlineSkip(parsed.target, lineage, dependencies);
+    }
     return FrontlineCommandResultEnvelopeSchema.parse({
       ...base,
+      diagnostics: sourceUnbound
+        ? [...diagnostics, { code: "source-unbound", message: FRONTLINE_BINDING_REMEDY }]
+        : diagnostics,
       state: "skipped",
       nextAction: "none",
       payload,
@@ -428,7 +435,7 @@ async function resolveFrontlineCommandWithinLock(
     return FrontlineCommandResultEnvelopeSchema.parse({
       ...base,
       state: "offered",
-      nextAction: semantic.frontlineReview.source === null ? "bind-source" : "obtain-authorization",
+      nextAction: "obtain-authorization",
       payload,
     });
   }
@@ -437,11 +444,10 @@ async function resolveFrontlineCommandWithinLock(
   );
 }
 
-async function recordExplicitFrontlineSkip(parsed: FrontlineCommandRequest, lineage: LaneSubjectLineage,
+async function recordFrontlineSkip(target: ReviewTarget, lineage: LaneSubjectLineage,
   dependencies: FrontlineCommandDependencies): Promise<void> {
-  if (parsed.invocation.mode !== "skip") return;
-  if (dependencies.recordInitialSkip !== undefined) return dependencies.recordInitialSkip(lineage, parsed.target);
+  if (dependencies.recordInitialSkip !== undefined) return dependencies.recordInitialSkip(lineage, target);
   if (lineage.kind === "candidate") await recordSingletonFrontlineInitialSkip(dependencies.operationStore, {
-    repositoryId: parsed.target.repositoryId, candidateId: lineage.candidateId, now: dependencies.now(),
+    repositoryId: target.repositoryId, candidateId: lineage.candidateId, now: dependencies.now(),
   });
 }

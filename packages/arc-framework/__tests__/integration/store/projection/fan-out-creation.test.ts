@@ -3,10 +3,17 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Store } from "../../../../src/lib/store/contract.js";
-const binding = vi.hoisted(() => ({ store: null as Store | null }));
+const binding = vi.hoisted(() => ({ store: null as Store | null, reprojected: [] as string[] }));
 vi.mock("../../../../src/lib/store/create.js", async original => {
   const actual = await original<typeof import("../../../../src/lib/store/create.js")>();
   return { ...actual, createStore: (...args: Parameters<typeof actual.createStore>) => binding.store ?? actual.createStore(...args) };
+});
+vi.mock("../../../../src/lib/store/projection/reprojection.js", async original => {
+  const actual = await original<typeof import("../../../../src/lib/store/projection/reprojection.js")>();
+  return { ...actual, reprojectProjectionRoot: (request: Parameters<typeof actual.reprojectProjectionRoot>[0]) => {
+    binding.reprojected.push(request.root.checkout);
+    return actual.reprojectProjectionRoot(request);
+  } };
 });
 import { createTempRepoCore, removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
@@ -20,7 +27,9 @@ import { readProjectionIndex } from "../../../../src/lib/store/projection/index-
 import { readWorktreeMarkerGeneration, replaceWorktreeMarkerGeneration, readWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
 
 const directories: string[] = [];
-afterEach(async () => { binding.store = null; beginProjectionCommand(); await removeGitBackedDirs(directories.splice(0)); });
+afterEach(async () => {
+  binding.store = null; binding.reprojected.length = 0; beginProjectionCommand(); await removeGitBackedDirs(directories.splice(0));
+});
 
 async function fixture() {
   const checkout = await createTempRepoCore({ prefix: "arc-fan-out-creation-" }); directories.push(checkout);
@@ -72,6 +81,19 @@ it.each([false, true])("creates editable metadata without an unbound-marker noti
   }
 }, 30_000);
 
+
+it("lays a new checkout once, under the owner UID its marker is stamped with", async () => {
+  const h = await fixture();
+  expect(await invoke(h, ["start", "fresh", "--new", "--yes"])).toBeUndefined();
+  const marker = await readWorktreeMarker(h.spawned);
+  const subject = marker.kind === "present" ? marker.marker.createdFor : undefined;
+  if (subject?.kind !== "work-unit" || subject.uid === undefined) throw new Error("Expected a stamped work-unit marker");
+  const disk = await readProjectionIndex(await locateProjection(h.spawned, createProjectionEnginePorts(h.spawned)), true, { groups: "all" });
+  if (disk.kind !== "index") throw new Error("Expected the spawned checkout's projection index");
+  expect(disk.index.projectedUnder).toMatchObject({ claimUid: subject.uid });
+  expect(disk.index.tripwires.materialization).toHaveLength(1);
+  expect(binding.reprojected).toEqual([]);
+}, 30_000);
 
 it.each([false, true])("fans out a refused stamp's protected meta and reprojects after marker repair, here=%s", async here => {
   const h = await fixture(), checkout = here ? h.checkout : h.spawned;

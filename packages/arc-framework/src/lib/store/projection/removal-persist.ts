@@ -24,7 +24,8 @@ import { recordProjectionIgnoreCheck } from "./ignore-record.js";
 import { checkChange, readReference } from "./change-detection.js";
 import { writableUnder } from "./sweep.js";
 import { reconcileProjectionHandoffs } from "./ownership-handoff.js";
-import { writeBackProjectionFiles, type ProjectionFileWriteObservation } from "./engine-files.js";
+import { writeBackProjectionFiles } from "./engine-files.js";
+import type { ProjectionFileWriteObservation } from "./file-write-observation.js";
 import { checkProjectionRemoval, unusableProjectionIndexDetail } from "./removal-check.js";
 import { ignoreRefusalMark, retirementName, retirementRefusal, type ProjectionRetirement } from "./removal-verdict.js";
 import type { ProjectionIndex, RefusedMark } from "./index-schema.js";
@@ -37,9 +38,12 @@ import { readUnchangedProjectionFile } from "./unchanged-file.js";
 import { persistProjectionAsides, changedProjectionAsides } from "./removal-persist-asides.js";
 import { observeUnprojectedPersonalFiles } from "./removal-residual.js";
 import { gateRead } from "./read-gate.js";
+import { inspectArchivedProjectionFile, unopenedArchiveEditMark } from "./archive-inspection.js";
+import { isArchivedPath } from "./paths.js";
 
 /** Scheduling seams for a save concurrent with the retirement operation. */
 export interface ProjectionPersistHooks {
+  readonly afterFileSelection?: () => Promise<void>;
   readonly beforeAsideCopy?: (checkout: string, path: string, copy: string) => Promise<void>;
   readonly beforeLastCheck?: (checkout: string, pass: number) => Promise<void>;
 }
@@ -80,7 +84,7 @@ export async function withPersistedProjection(checkout: string, context: Project
     const location = await locateProjection(checkout, ports);
     const disk = await readProjectionIndex(location, await checkoutHoldsProjection(checkout, location), { groups: "all", retry: true });
     if (disk.kind === "no-projection") return await persistUnprojected(checkout, context, disposition);
-    if (disk.kind === "unusable") return refuse(unusableProjectionIndexDetail(checkout, disk.cause));
+    if (disk.kind === "unusable") return refuse(unusableProjectionIndexDetail(checkout, disk.cause, disk.header));
     const configuration = await readProjectionConfiguration(ports.exec, checkout);
     if (configuration.identity.status === "no-identity") return { kind: "refused", remedy: configuration.identity.remedy };
     const targetIdentity = configuration.identity.identity;
@@ -111,13 +115,19 @@ async function persistUnderLease(input: ProjectionRootBindingInput, context: Pro
   complete: ProjectionPersistCompletion): Promise<ProjectionPersistResult> {
   await input.session.step();
   const disk = await readProjectionIndex(input.location, true, { groups: "all" });
-  if (disk.kind !== "index") return refuse(unusableProjectionIndexDetail(input.checkout, disk.cause));
-  const root = await bindProjectionRoot(input);
+  if (disk.kind !== "index") return refuse(unusableProjectionIndexDetail(input.checkout, disk.cause, disk.header));
+  let captureBasis = disk.index;
+  const root = await bindProjectionRoot({ ...input, refuseCapturedEdit: (request, read) => {
+    if (!isArchivedPath(request.path)) return null;
+    if (request.copy === null && !request.observedEdit && read.blob === request.entry.written) return null;
+    return unopenedArchiveEditMark(input.checkout, request.path, captureBasis.entries[request.path]);
+  } });
   try {
     let index = disk.index;
     for (let pass = 1; pass <= 3; pass += 1) {
+      captureBasis = index;
       const observedFrom = projectionProcessState().diagnostics.length;
-      const written = await persistFiles(input, root, index, disposition);
+      const written = await persistFiles(input, root, index, disposition, context.hooks);
       index = written.index;
       if (written.refusal !== undefined) return { kind: "refused", remedy: written.refusal };
       const unsent = unsentRefusal(root, observedFrom, disposition, written.ignoreMark);
@@ -131,6 +141,7 @@ async function persistUnderLease(input: ProjectionRootBindingInput, context: Pro
       if (checked.kind === "unobservable") return refuse(checked.detail);
       if (await changedProjectionFiles(root, index) || await changedProjectionAsides(root, index)) continue;
       await input.session.step();
+      captureBasis = index;
       return await complete(root, index, written.ignoreMark);
     }
     return refuse(`Files kept changing at ${root.checkout}. Let the saves finish, then retry ${retirementName(disposition)}.`);
@@ -138,10 +149,10 @@ async function persistUnderLease(input: ProjectionRootBindingInput, context: Pro
 }
 
 async function persistFiles(input: ProjectionRootBindingInput, root: ProjectionRootState, initial: ProjectionIndex,
-  disposition: ProjectionRetirement): Promise<{ index: ProjectionIndex; refusal?: Remedy; ignoreMark?: RefusedMark }> {
-  const walked = await walkPersistedRoots(root);
+  disposition: ProjectionRetirement, hooks?: ProjectionPersistHooks): Promise<{ index: ProjectionIndex; refusal?: Remedy; ignoreMark?: RefusedMark }> {
+  const walked = await walkPersistedRoots(root), reference = await readReference(root.checkout);
   const ignores = await checkIgnores({ guard: { root: root.checkout, identity: root.identity, exec: root.ports.execInput, fs: root.ports.fs },
-    records: initial.ignoreFiles, recordedGuard: initial.ignoreGuard, reference: await readReference(root.checkout),
+    records: initial.ignoreFiles, recordedGuard: initial.ignoreGuard, reference,
     format: root.context.format, ignoreRules: input.configuration.ignoreRules,
     readIgnoreRules: async () => (await readProjectionConfiguration(root.ports.exec, root.checkout)).ignoreRules });
   root.writable = writableUnder(ignores, guardedProjectionRoots(root.identity).map(root => root.path));
@@ -149,8 +160,11 @@ async function persistFiles(input: ProjectionRootBindingInput, root: ProjectionR
   index = await reconcileProjectionHandoffs(root, index, Object.keys(index.entries));
   const diagnosticFrom = projectionProcessState().diagnostics.length;
   const observed: ProjectionFileWriteObservation[] = [];
-  index = await writeBackProjectionFiles(root, index, walked.files, undefined, outcome => { observed.push(outcome); });
+  const selected = await selectPersistedFiles(root, index, walked.files, reference, disposition);
+  await hooks?.afterFileSelection?.();
+  index = await writeBackProjectionFiles(root, index, selected.files, undefined, outcome => { observed.push(outcome); });
   index = await commitProjectionIndex({ checkout: root.checkout, location: root.location, index, checkpoint: root.context.checkpoint });
+  if (selected.refusal !== undefined) return { index, refusal: selected.refusal };
   const ignoreMark = ignores.kind === "refused" ? ignoreRefusalMark(ignores.reason, ignores.remedy) : undefined;
   for (const { path, result, installation } of observed) {
     if (result.answer === "no-edit" || result.answer === "taken-in" && installation === "attempted") continue;
@@ -162,6 +176,18 @@ async function persistFiles(input: ProjectionRootBindingInput, root: ProjectionR
     return { index, refusal };
   }
   return { index, ...(ignoreMark === undefined ? {} : { ignoreMark }) };
+}
+
+async function selectPersistedFiles(root: ProjectionRootState, index: ProjectionIndex, paths: readonly string[],
+  reference: bigint | null, disposition: ProjectionRetirement): Promise<{ files: string[]; refusal?: Remedy }> {
+  const files: string[] = [];
+  let refusal: Remedy | undefined;
+  for (const path of paths) {
+    const archive = await inspectArchivedProjectionFile(root, index, path, { reference });
+    if (archive !== null) refusal ??= retirementRefusal(root.checkout, path, archive.mark, disposition);
+    else if (!isArchivedPath(path) || index.entries[path] !== undefined) files.push(path);
+  }
+  return { files, ...(refusal === undefined ? {} : { refusal }) };
 }
 
 async function walkPersistedRoots(root: ProjectionRootState): ReturnType<typeof walkProjectionRoots> {

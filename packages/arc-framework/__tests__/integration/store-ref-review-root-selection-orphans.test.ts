@@ -6,11 +6,12 @@ import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { runReviewRootRepair } from "../../src/lib/store/review-root-repair.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
-import { recordReferences } from "../../src/lib/store/identity.js";
-import { canonicalDigest } from "../../src/lib/kernel/index.js";
+import { recordReferences, type RecordReference } from "../../src/lib/store/identity.js";
+import { KIND_REGISTRY } from "../../src/lib/store/registry.js";
+import { canonicalDigest, canonicalize } from "../../src/lib/kernel/index.js";
 
 const cases = (["default", "separate"] as const).flatMap(layout =>
-  (["outcome", "selected-root", "all-evidence", "malformed-selector", "wrong-evidence-key", "wrong-outcome-key"] as const)
+  (["outcome", "selected-root", "all-evidence", "malformed-selector", "newer-selector-format", "wrong-evidence-key", "wrong-outcome-key"] as const)
     .map(fault => ({ layout, fault })));
 
 it.each(cases)("refuses $fault and resumes after exact forward restoration ($layout)", async ({ layout, fault }) => {
@@ -25,25 +26,39 @@ it.each(cases)("refuses $fault and resumes after exact forward restoration ($lay
   const fixPath = expandStoredPath(f.fix.reference).path, deferPath = expandStoredPath(f.defer.reference).path;
   const saved = await capturedEntries(f.b, home.ref), parent = (await f.b.git(["rev-parse", home.ref])).stdout.trim();
   const removed = fault === "outcome" ? [outcomePath] : fault === "selected-root" ? [fixPath] : [fixPath, deferPath];
-  const damaged = fault === "malformed-selector" ? saved.map(entry => entry.path === home.path
+  const newerFormat = fault === "newer-selector-format" ? await newerSelectorFormat(f.b.git, home.ref, home.metadataPath, selector) : null;
+  const damaged = newerFormat !== null ? saved.map(entry => entry.path === home.metadataPath ? { path: entry.path, content: newerFormat } : entry)
+    : fault === "malformed-selector" ? saved.map(entry => entry.path === home.path
     ? { path: entry.path, content: "unparseable selector JSON" } : entry)
     : fault === "wrong-evidence-key" || fault === "wrong-outcome-key" ? saved.map(entry => {
       const reference = fault === "wrong-evidence-key" ? f.fix.reference : preview.basis.outcome.reference;
       return entry.path === expandStoredPath(reference).path
         ? { ...entry, path: expandStoredPath({ ...reference, key: canonicalDigest({ wrong: fault }) }).path } : entry;
     }) : saved.filter(entry => !removed.includes(entry.path));
+  // Malformed selector content is the selector's to restore; a newer stored format keeps its own remedy.
+  const selectorRemedy = fault === "malformed-selector" ? { remedy: { text: expect.stringContaining("Restore the exact selector content") } }
+    : fault === "newer-selector-format" ? { remedy: { text: expect.stringMatching(/merge base|rebuild/u) } } : {};
   const corrupt = await plantRef(f.b.root, home.ref, damaged, { parents: [parent], gitDir: f.b.gitDir });
   for (const read of [() => f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId),
     () => f.nativeB.evidence.listDispositionRecords(), () => f.nativeB.responses.read(f.outcome.attemptId, "authority"),
     () => f.nativeB.responses.list()]) {
-    await expect(read()).rejects.toMatchObject({ refusal: { code: "record-malformed", class: "recoverable" } });
+    await expect(read()).rejects.toMatchObject({ refusal: { code: "record-malformed", class: "recoverable", ...selectorRemedy } });
   }
   const refused = await runReviewRootRepair({ store: f.b.store, now, request });
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "record-malformed", class: "recoverable" } });
-  if (fault === "malformed-selector") expect(refused).toMatchObject({ refusal: {
-    reference: selector, remedy: { text: expect.stringContaining("Restore the exact selector content") } } });
+  if (fault === "malformed-selector") expect(refused).toMatchObject({ refusal: { reference: selector, ...selectorRemedy } });
+  if (fault === "newer-selector-format") expect(refused).toMatchObject({ refusal: selectorRemedy });
   await plantRef(f.b.root, home.ref, saved, { parents: [corrupt.tip], gitDir: f.b.gitDir });
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId))
     .toMatchObject({ currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId });
   expect((await f.nativeB.responses.list()).evidence.map(record => record.value)).toEqual([f.fix.value]);
 }, 120_000);
+
+/** The owner metadata with the selector's stored format one past this build's, its bytes left valid. */
+async function newerSelectorFormat(git: (args: string[]) => Promise<{ stdout: string }>, ref: string, metadataPath: string,
+  selector: RecordReference): Promise<string> {
+  const metadata = JSON.parse((await git(["show", `${ref}:${metadataPath}`])).stdout) as { formats: Record<string, number> };
+  // Owner metadata keys a record's format by its kind and key, as the store writes it.
+  metadata.formats[JSON.stringify({ key: selector.key, kind: selector.kind })] = KIND_REGISTRY[selector.kind].formatVersion + 1;
+  return canonicalize(metadata);
+}

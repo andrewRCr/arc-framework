@@ -62,12 +62,10 @@ describe("runHealth", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
         "system/rules/DEV-RULES.ARC.md": {
           classification: "Framework",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -99,7 +97,6 @@ describe("runHealth", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -125,7 +122,6 @@ describe("runHealth", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -158,7 +154,6 @@ describe("runHealth", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -185,12 +180,10 @@ describe("runHealth", () => {
       files: {
         "reference/PROJECT-PRD.md": {
           classification: "Scaffolded",
-          layer: "core",
           // No pristine_hash — Scaffolded files are adopter-owned
         },
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -261,7 +254,6 @@ describe("runHealth", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },

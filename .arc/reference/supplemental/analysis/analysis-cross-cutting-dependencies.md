@@ -101,94 +101,97 @@ the override path.
 
 ### 4. Session State Model
 
-**Authority:** `arc-methods.md` § session-state (contract), `session-init.md` / `session-handoff.md`
-(implementation)\
-**Blast Radius:** Medium
+**Authority.** The ref store owns work-unit and identity-scoped state. `strategy-state-storage.md` defines the
+storage and projection contract. `session-init.md` and `session-handoff.md` define how sessions use it.
 
-Two files with different update triggers:
+**Blast Radius:** High
 
-- **WORK-STATUS.md** (tracked) — updated at commit time and session handoff
-- **SESSION-NOTES.md** (gitignored) — written only at session handoff
+| Consumer                         | Store interaction                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `session-init.md`                | Loads the work-unit meta and task cursor with the current identity's working memory and inbox. |
+| `session-handoff.md`             | Writes Session Context and Next Action to the stored meta with `arc handoff write`.            |
+| `activate-work-unit.md`          | Records the Planning → Active transition and links the work branch through `arc activate`.     |
+| `archive-work-unit.md`           | Records Shipped and completed placement and clears handoff fields through `arc archive`.       |
+| `process-task-loop.md`           | Closes tasks in the store through `arc task close`, capturing code commits where applicable.   |
+| `prepare-commits.md`             | Saves pending meta and task-list edits with `arc save` and stages the tracked increment.       |
+| `DEV-RULES.ARC.md`               | Defines the task-closure and handoff disciplines for stored state.                             |
+| `strategy-state-storage.md`      | Defines record authority, projection, and state remote roles.                                  |
+| `strategy-session-operations.md` | Maps the meta handoff and identity records to session entry and handoff.                       |
 
-| File                            | Interaction            | What It Does                                            |
-| ------------------------------- | ---------------------- | ------------------------------------------------------- |
-| `session-init.md`               | Reads both             | Loads project state + personal context at session start |
-| `session-handoff.md`            | Writes both            | Captures state at session end                           |
-| `activate-work-unit.md`         | Writes WORK-STATUS     | Transitions to active work unit                         |
-| `archive-work-unit.md`          | Writes WORK-STATUS     | Resets to "no active work" defaults                     |
-| `3_process-task-loop.md`        | References WORK-STATUS | Commit-time update rule (stage with task commits)       |
-| `prepare-commits.md`            | Reads SESSION-NOTES    | Uses for uncommitted work context                       |
-| DEV-RULES.ARC                   | Defines rule           | § Work status accuracy — must update at commit time     |
-| ADR-007                         | Defines architecture   | Two-file split, git notes portability, team mode        |
-| `strategy-team-coordination.md` | Documents adaptation   | Team paths: `team/{name}/SESSION-NOTES.md`              |
-
-**Lifecycle flow:** init reads → task loop references → handoff writes. WORK-STATUS is the
-primary state mechanism; SESSION-NOTES is supplemental context that may not exist.
+**Lifecycle flow.** Session entry reads the work-item record and the current identity's personal records. The task
+loop's task-close verb checks the checkout's linked work branch, including for `--state-only`, and records progress
+in the store. Handoff writes the work unit's meta. `arc status --project` renders status from stored work, and
+`arc sync` exchanges saved project and current-identity records before its independent branch leg.
 
 ---
 
 ### 5. PM Mode Conditionals (`pm.mode`)
 
-**Authority:** `arc-config.yml` → `pm.mode`\
+**Authority.** `arc-config.yml` selects the PM mode. The store owns work-item placement and project status in each mode.
+
 **Blast Radius:** High
 
-The most complex cross-cutting concept. Three values (`none`, `arc-in-git`, `external`) that
-change artifact locations, workflow steps, and which files are installed.
+`none`, `arc-in-git`, and `external` select planning guidance and rendered workflow content. A record's stored
+placement determines where its files project.
 
 #### Workflows with conditional logic
 
-| Workflow                                       | What Changes by Mode                                                              |
-| ---------------------------------------------- | --------------------------------------------------------------------------------- |
-| `session-init.md` § Step 5                     | Discovery path: ROADMAP + backlog (arc-in-git) vs `active/` check (none/external) |
-| `1_create-prd.md` § Steps 1, 4                 | Plan lookup and PRD save location                                                 |
-| `2_generate-tasks.md` § Finalize the task list | Task list save location                                                           |
-| `activate-work-unit.md` § Steps 1, 3, 7        | File move from backlog (arc-in-git) vs skip (none/external)                       |
-| `02_define-project.md` § Steps 4-5             | ROADMAP and PROJECT-STATUS creation (arc-in-git only)                             |
-| `archive-work-unit.md` § Step 5                | Next Action guidance text                                                         |
+| Workflow                | Store authority and workflow behavior                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `session-init.md`       | Loads the session agenda from stored work and identity records. Discovery uses the configured PM mode. |
+| `create-spec.md`        | Locates the selected meta with `arc view --path` and saves the spec beside it.                         |
+| `generate-tasks.md`     | Saves the task list beside the selected meta in that work unit's projection.                           |
+| `init-work-unit.md`     | `arc start` changes a backlog stub's stored placement and claims the work unit for a checkout.         |
+| `promote-work-unit.md`  | The in-git workflow calls `arc promote` to raise a stored provisional stub to planned.                 |
+| `activate-work-unit.md` | `arc activate` records Active state and associates the work branch with the stored work unit.          |
+| `02_define-project.md`  | In-git discovery uses the live `arc status --project` view and projected backlog records.              |
+| `archive-work-unit.md`  | `arc archive` sets completed placement. The cadence determines when the workflow calls it.             |
 
 #### Strategies with mode-specific content
 
-| Strategy                           | Mode Dependency                                       |
-| ---------------------------------- | ----------------------------------------------------- |
-| `strategy-backlog-organization.md` | Entire strategy is arc-in-git only                    |
-| `strategy-work-planning.md`        | Core concepts + arc-in-git extensions (split content) |
-| `strategy-file-classification.md`  | Layer column marks files as Core or arc-in-git        |
-| `strategy-team-coordination.md`    | ATOMIC-TASKS.md file requires arc-in-git              |
-| `STRATEGY-INDEX.md`                | Marks strategies with **(arc-in-git)** tag            |
+| Strategy                          | Mode dependency                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| `strategy-planning-module.md`     | Supplies in-git planning and triage guidance for backlog placement and the project inbox. |
+| `strategy-work-planning.md`       | Covers the stored planning records used in all modes and the in-git planning pipeline.    |
+| `strategy-file-classification.md` | Distinguishes framework and project files and describes the projected work directories.   |
+| `strategy-team-coordination.md`   | Covers team coordination and working with external trackers through work-item `Origin`.   |
+| `STRATEGY-INDEX.md`               | Identifies planning-module guidance with the **(arc-in-git)** tag.                        |
 
 #### arc-in-git exclusive artifacts
 
-ROADMAP.md, PROJECT-STATUS.md, ATOMIC-TASKS.md (standalone file), BACKLOG-FEATURE.md,
-BACKLOG-TECHNICAL.md, `strategy-backlog-organization.md`, backlog directory structure.
+The installation recipe includes `strategy-planning-module.md` for `pm.mode: arc-in-git`. Backlog stubs, live
+cohorts, and the project inbox are store records. Project status and readiness render through `arc status --project`.
 
-**none vs external:** Identical artifact paths. `external` differs only in extension-point
-behavior — `post-task-completion`, `post-work-unit-activate`, and `post-work-unit-archive`
-extensions can sync with external trackers.
+**none vs external.** Both use the same store and placement rules. External mode supplies tracker setup guidance
+and uses the work item's `Origin` to link to its tracker.
 
 ---
 
 ### 6. Branch Protection Mode (`branch.protection`)
 
-**Authority:** `arc-config.yml` → `branch.protection`\
+**Authority.** `arc-config.yml` selects the branch policy for tracked changes. The store owns planning, handoff,
+backlog capture, task closure, and archival in both modes.
+
 **Blast Radius:** High
 
-Two values (`partial`, `full`) that determine what work requires branches and PRs.
+`partial` uses work branches for work-unit code and permits direct base commits for Errands. `full` routes tracked
+changes through branches and PR review.
 
-| File                            | What Changes by Mode                                              |
-| ------------------------------- | ----------------------------------------------------------------- |
-| `pre-commit` githook (both)     | `partial` warns, `full` blocks direct base branch commits         |
-| `strategy-work-organization.md` | Mode definitions, comparison table, choosing guidance             |
-| `activate-planning-branch.md`   | Planning branch mandatory (full) vs optional (partial solo)       |
-| `1_create-prd.md`               | Branch context note — planning branch required (full) vs optional |
-| `2_generate-tasks.md`           | Branch context note — same pattern as create-prd                  |
-| `activate-work-unit.md`         | Prerequisites — how artifacts arrived on base branch              |
-| `archive-work-unit.md`          | Step 0 branch requirement (full) vs direct commit (partial)       |
-| `integrate-work-unit.md`        | Archival routing in Next Step                                     |
-| `manage-incidental-work.md`     | Branch requirement for all changes under full protection          |
+| Consumer                        | Protection or store behavior                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `pre-commit` githook            | Warns on base commits in partial mode and blocks them in full mode.                                          |
+| `strategy-work-organization.md` | Defines code delivery routes and the branch-independent planning and lifecycle records.                      |
+| `init-work-unit.md`             | Full mode defaults to a spawned checkout detached at base. Partial mode uses the base checkout.              |
+| `create-spec.md`                | Saves the canonical spec in the store in either mode.                                                        |
+| `generate-tasks.md`             | Saves the canonical task list in the store in either mode.                                                   |
+| `activate-work-unit.md`         | Establishes the work branch for code delivery and writes the lifecycle transition to the store.              |
+| `archive-work-unit.md`          | Writes the dated completed placement and any cohort closeout to the store.                                   |
+| `integrate-work-unit.md`        | Calls archive before merging under the default `with-integration` cadence. `manual` archives after landing.  |
+| `run-errand.md`                 | Partial mode ships Errand code directly from base. Full mode uses a short-lived branch and a PR for changes. |
 
-**Key behavioral difference:** Under full protection, lifecycle transitions (archival, planning,
-activation) all need branches. The natural pattern is batch branches that combine archival
-with planning for the next work unit, merged via a single PR.
+A full-protection Errand with an unchanged branch can close when the clean checkout, branch, and local and remote base
+satisfy the unchanged-base check. ARC writes state, including archive settlement, directly to the store without a
+separate branch or PR review.
 
 ---
 

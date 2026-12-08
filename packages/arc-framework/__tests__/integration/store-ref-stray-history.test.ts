@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createRefStore, RecordReferenceSchema, runStoreRemote } from "../../src/lib/store/index.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
-import { importFixture } from "../helpers/store/import-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
 
 const inbox = RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "andrew" } });
@@ -55,13 +54,5 @@ describe.each(["refs/arc/history/archive/2026-q3", "refs/arc/history/project/reg
     const store = [`--git-dir=${join(h.a.root, ".git", "arc", "store")}`, "for-each-ref", "--format=%(refname)"];
     expect((await h.a.exec("git", [...store, "refs/arc/user/"])).stdout).toContain("refs/arc/user/andrew/");
     expect((await h.a.exec("git", [...store, stray])).stdout).toBe("");
-  });
-
-  it("leaves an import destination unoccupied", async () => {
-    const h = await importFixture();
-    const head = (await h.git("git", ["rev-parse", "HEAD"])).stdout.trim();
-    await h.git("git", ["update-ref", stray, head]);
-    const trial = await h.migrate(true);
-    expect(trial.status, JSON.stringify(trial)).toBe("ok");
   });
 });

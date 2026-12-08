@@ -1,7 +1,7 @@
 /** Checkout state renders use probe facts and the path's unsynced decisions. */
 import { describe, expect, it } from "vitest";
 import { createAgendaFixtureInput, forRow, workUnitRow } from "../../helpers/agenda-fixtures.js";
-import { baseBranchSync, baseDistance, configSessionInit, dirtyState, passiveWorktreeSync, sessionInitFixture, worktreeSync, type SessionInitProbeOverrides } from "../../helpers/session-init-fixtures.js";
+import { activeSessionInit, baseBranchSync, baseDistance, configSessionInit, derivedFrameFromActive, dirtyState, passiveWorktreeSync, sessionInitFixture, worktreeSync, type SessionInitProbeOverrides } from "../../helpers/session-init-fixtures.js";
 import { compileCheckoutOrientation } from "../../../src/commands/agenda/checkout.js";
 import { orderOrientationSurfaces } from "../../../src/commands/agenda/orientation.js";
 import { compileSyncState } from "../../../src/commands/agenda/sync-state.js";
@@ -37,6 +37,18 @@ describe("agenda checkout orientation", () => {
     const value = await input({ worktree: async () => passiveWorktreeSync({ state: "remote-unavailable", ...(evidence === "unreachable" ? { failureReason: "network" } : {}) }) });
     expect(render(value)).toEqual([{ type: "render", surface: "worktree-remote-unavailable",
       text: expect.stringContaining(evidence === "unreachable" ? "network" : "origin advanced to a commit not yet present locally") }]);
+  });
+
+  it("suppresses detached-head for a work unit in planning", async () => {
+    const active = activeSessionInit({ resolution: "single", path: ".arc/active/meta-work.md", sessionType: "planning" });
+    const frame = derivedFrameFromActive(active, "andrew", null, null);
+    if (frame.entering.kind !== "selected") throw new Error("Expected a selected planning checkout");
+    const row = frame.entering.row;
+    const value = createAgendaFixtureInput(await forRow({
+      ...row,
+      checkout: { ...row.checkout, branch: null, detached: true },
+    }));
+    expect(render(value)).toEqual([]);
   });
 
   it("suppresses detached-head while a current husk is available to render", async () => {

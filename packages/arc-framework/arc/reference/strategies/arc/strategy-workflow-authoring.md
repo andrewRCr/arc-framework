@@ -177,11 +177,15 @@ section covers author-side declaration shape.
 
 - `taskCommit` — per-task commits inside the task execution loop, and review-fix commits a complete-set
   disposition approval releases
-- `workflowCommit` — ceremony commits (activate / integrate / handoff / archive)
-- `workflowPush` — ceremony pushes (handoff / activation / integration) and review-fix pushes
+- `workflowCommit` — ceremony commits that change the branch tree, such as recording approved planning
+  artifacts at activation or removing a spec review copy during integration
+- `workflowPush` — explicit ceremony pushes of the work branch and review-fix pushes
 
 Ad-hoc commits, recovery operations, and push paths that should always run raw remain
 unannotated; they route as `raw` regardless of opt-in state.
+
+Call state verbs at their workflow fire sites. `arc handoff write` records handoff context in the work unit's meta
+and `arc archive` writes the completed placement. Commit and push routing tags apply to Git operations.
 
 **Admonition pattern.** Class-tagged fire sites use a `[!CAUTION]` admonition mirroring the
 interlock-marker shape (gate/fire structural symmetry: both backtick-wrap the interlock name in
@@ -199,9 +203,9 @@ redirection mechanics.
     > `commit-interlock` release — commit as `workflowCommit`:
 
     ```text
-    chore(arc): handoff
+    chore(arc): remove the review copy of spec-{name}
 
-    Context: meta-name.md (handoff)
+    Context: meta-{name}.md (integration)
     ```
     ````
 

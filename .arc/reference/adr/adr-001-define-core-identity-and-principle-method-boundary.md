@@ -414,6 +414,15 @@ lost.
   rests on values rather than measurement. It will resonate with some adopters and not others. The ADR should present it
   as a values-based position, not a factual claim.
 
+**Amendment (2026-12-01):** P6's traceability principle applies to both code history and the operational records in
+the Git-ref store defined by [ADR-035][adr-035]. Code history records the changes, and the stored work-unit meta and
+its companion records carry the intent and planning history. When `arc start` graduates a backlog stub, `graduate`
+in `commands/start-store.ts` reads the work unit by its stored identity and updates that meta for planning.
+`KIND_MECHANISMS` in `lib/store/registry.ts` assigns store paths to the meta, task list, design records, and other
+companions.
+
 ---
 
 Context: tasks-philosophy-configurability.md (Task 2.2.d)
+
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md

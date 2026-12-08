@@ -13,7 +13,7 @@ import { HostedSettleResultSchema } from "../hosted/settle.js";
 import { HostedDismissResultSchema } from "../hosted/dismiss.js";
 import {
   FrontlineResolveEnvelopeSchema, ReviewChunkingResolveEnvelopeSchema,
-  PlanningGroomingReviewEnvelopeSchema, FrontlineRunEnvelopeSchema,
+  FrontlineRunEnvelopeSchema,
   LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema, RespondEnvelopeSchema,
   ReduceEnvelopeSchema, LocalResumeEnvelopeSchema, ReviewCommandErrorEnvelopeSchema,
 } from "./review-command-envelope.js";
@@ -27,7 +27,6 @@ export function registerReviewCommandEnvelopeSchemas(registry: KernelRegistry): 
     ["review-resolve-envelope", ReviewResolveEnvelopeSchema],
     ["review-frontline-resolve-envelope", FrontlineResolveEnvelopeSchema],
     ["review-chunking-resolve-envelope", ReviewChunkingResolveEnvelopeSchema],
-    ["review-planning-grooming-resolve-envelope", PlanningGroomingReviewEnvelopeSchema],
     ["review-frontline-run-envelope", FrontlineRunEnvelopeSchema],
     ["review-local-prepare-envelope", LocalPrepareEnvelopeSchema],
     ["review-local-attest-envelope", LocalAttestEnvelopeSchema],

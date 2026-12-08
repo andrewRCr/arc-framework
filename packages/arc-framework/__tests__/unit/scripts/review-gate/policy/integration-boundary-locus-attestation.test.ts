@@ -45,7 +45,7 @@ function recover(stored: IntegrationBoundaryLocus | null, overrides: Partial<
   Parameters<typeof recoverAttestedSingletonPublicationBoundary>[0]
 > = {}) {
   return recoverAttestedSingletonPublicationBoundary({
-    stored, workUnit, candidateId, candidateSubjectDigest, integrating: true, repairCurrent: false, ...overrides,
+    stored, workUnit, candidateId, candidateSubjectDigest, publicLifecycle: true, repairCurrent: false, ...overrides,
   });
 }
 
@@ -71,7 +71,7 @@ describe("attested singleton publication conservation", () => {
   });
 
   it.each([
-    ["private or withdrawn lifecycle", { integrating: false }],
+    ["private or withdrawn lifecycle", { publicLifecycle: false }],
     ["different work unit", { workUnit: "other" }],
     ["different Candidate", { candidateId: `sha256:${"c".repeat(64)}` }],
     ["different subject", { candidateSubjectDigest: `sha256:${"d".repeat(64)}` }],
@@ -90,7 +90,7 @@ describe("attested singleton publication conservation", () => {
   });
 
   it.each([
-    ["private or withdrawn lifecycle", { integrating: false }],
+    ["private or withdrawn lifecycle", { publicLifecycle: false }],
     ["different Candidate", { candidateId: `sha256:${"c".repeat(64)}` }],
   ] as const)("does not rebind a current Candidate's authority for a %s", (_label, overrides) => {
     expect(recover(publication(), {

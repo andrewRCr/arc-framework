@@ -14,7 +14,7 @@ import { reapZeroDeltaBranch } from "../../errand/abandon-runtime.js";
 import { selectWorkBranchLink, workBranchName } from "../../store/lifecycle-branch.js";
 import { readStoreRetirementEvidence, resolveTeardownSubject, teardownSubjectOperand, type StoreRetirementEvidence } from "../store-retirement-evidence.js";
 import { StoreRefusalError, type Remedy } from "../../store/refusal.js";
-import { selectStoreRetirementHusk, type SelectedStoreRetirementHusk } from "../store-retirement-husk.js";
+import { nativeHuskOwnerMatches, selectStoreRetirementHusk, type SelectedStoreRetirementHusk } from "../store-retirement-husk.js";
 import { returnRetiringCheckout } from "../return-retiring-checkout.js";
 import { missingRegistrationActions } from "../../session-init/missing-worktree-folders.js";
 import { withWorktreeOperationLock } from "../worktree-operation-lock.js";
@@ -22,6 +22,7 @@ import { nodeReconcileWorkUnitWorktreeFs, isSelfTeardown } from "../mutators/rec
 import type { TeardownContext, TeardownParams, TeardownResult } from "./teardown.js";
 import { createStoreSelfTeardownHusk, releaseStoreTerminalHusk } from "../store-self-teardown-husk.js";
 import { unlockTerminalHusk } from "../terminal-husk-unlock.js";
+import { quoteShellArgument } from "../../release/commit-message-retry.js";
 
 type RetirementLink = StoreRetirementEvidence["branches"][number];
 type RetiringGeneration = { localHead: string | null; trackingHead: string | null; container: { ref: string; oid: string } | null };
@@ -55,8 +56,9 @@ export async function runStoreTeardown(ctx: TeardownContext, params: TeardownPar
     let worktreeRemoved = selected === undefined ? await retireHolder(bound, ctx.cwd) : null;
     const { branchDeleted, remoteBranchDeleted } = await reapRetirementLinks(bound, links, retiring, generation);
     if (selected !== undefined) worktreeRemoved = await retireHolder(bound, ctx.cwd, selected);
-    return { status: "torn-down", mode: evidence.rule === "discard" ? "abandoned" : "shipped", branch: retiring,
-      branchDeleted, remoteBranchDeleted, worktreeRemoved, husk: bound.husk ?? null, pruned: true, notices: bound.notices, suggestion: params.suggestion ?? null };
+    const branch = await reportRetirementReplay(bound, generation);
+    return { status: "torn-down", mode: evidence.rule === "discard" ? "abandoned" : "shipped", branch,
+      branchDeleted, remoteBranchDeleted, worktreeRemoved, husk: bound.husk ?? null, pruned: true, notices, suggestion: params.suggestion ?? null };
   } catch (error) { return teardownRejection(error, cleanupStarted,
     bound?.husk === undefined ? params : { ...params, huskPath: bound.husk.worktreePath }); }
 }
@@ -64,6 +66,23 @@ function teardownRejection(error: unknown, cleanupStarted: boolean, params: Tear
   return { status: "rejected", reason: error instanceof Error ? error.message : String(error),
     ...(error instanceof StoreRefusalError ? { refusal: error.refusal } : {}),
     ...(cleanupStarted ? { remedy: teardownRetryRemedy(params) } : {}) };
+}
+/** Describe what was already absent or remains after cleanup without selecting additional worktrees. */
+async function reportRetirementReplay(ctx: Bound, generation: RetiringGeneration): Promise<string | null> {
+  const branch = generation.localHead === null ? null : ctx.retiringBranch;
+  if (branch === null && ctx.retiringBranch !== null) ctx.notices.push(`Local branch ${ctx.retiringBranch} was already absent.`);
+  if (ctx.selectedHusk !== undefined) return branch;
+
+  const readMarker = ctx.readMarker ?? readWorktreeMarker;
+  for (const { path, primary, detached, folderPresent } of ctx.worktrees) {
+    if (primary || !detached || !folderPresent) continue;
+    // An unreadable marker cannot establish a notice or change the result of completed cleanup.
+    const marker = await readMarker(path).catch(() => null);
+    if (marker?.kind !== "present" || !nativeHuskOwnerMatches(marker.marker, ctx.evidence)) continue;
+    const uid = teardownSubjectOperand({ kind: "owner", owner: ctx.evidence.record.reference.owner });
+    ctx.notices.push(`Stamped husk remains at ${path}. From the primary checkout, run: arc teardown ${uid} --husk ${quoteShellArgument(path)}`);
+  }
+  return branch;
 }
 async function locked<T>(ctx: Bound, operation: () => Promise<T>): Promise<T> {
   const action = async () => { await ctx.evidence.revalidate(); return operation(); };

@@ -49,7 +49,7 @@ async function publish(location: ProjectionLocation, index: ProjectionIndex, ref
     const written = smudgeRacyEntries({ ...index, entries }, reference).entries;
     const bytes = stringifyProjectionJson(written), name = `index-${gitBlobId(bytes, "sha1")}`;
     await writePartition(location, name, bytes, checkpoint);
-    groups[group] = { name, unsettled: Object.values(written).some(unsettled) };
+    groups[group] = { name, unsettled: Object.values(written).some(isProjectionEntryUnsettled) };
     loaded.set(group, written); sources.set(group, { entries: written });
   }
   const header: ProjectionIndexHeader = { format: index.format, state: index.state, projectedUnder: index.projectedUnder,
@@ -73,8 +73,9 @@ async function writePartition(location: ProjectionLocation, name: string, bytes:
   await atomicWriteFile(join(location.stateDir, name), bytes, { createParents: false, checkpoint });
 }
 
-function unsettled(entry: ProjectionEntries[string]): boolean {
-  return entry.kind === "ownerless" || entry.copies.length > 0 || entry.persisted?.takenIn.kind === "copy"
+/** Whether an entry keeps its partition on ordinary command-start reads. */
+export function isProjectionEntryUnsettled(entry: ProjectionEntries[string]): boolean {
+  return entry.kind === "ownerless" || entry.opened === true || entry.copies.length > 0 || entry.persisted?.takenIn.kind === "copy"
     || entry.adoption !== undefined || entry.pending || entry.withheld || entry.refused !== null || entry.unshown.length > 0;
 }
 
@@ -95,6 +96,11 @@ export type ProjectionIndexRead =
   | { readonly kind: "index"; readonly index: ProjectionIndex }
   | { readonly kind: "no-projection" }
   | { readonly kind: "unusable"; readonly cause: UnusableIndexCause; readonly header?: ProjectionIndexHeader };
+/** A retained header identifies partition damage, repaired by a full sync rather than a save's narrow read. */
+export function projectionIndexRecoveryCommand(header: ProjectionIndexHeader | undefined): "arc save" | "arc sync" {
+  return header === undefined ? "arc save" : "arc sync";
+}
+
 /** Explicit initial groups, with one whole-read retry for readers that hold no lease. */
 export interface ProjectionIndexReadOptions {
   readonly groups?: Parameters<typeof loadProjectionGroups>[1];

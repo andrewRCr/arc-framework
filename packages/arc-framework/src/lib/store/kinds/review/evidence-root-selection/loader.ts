@@ -1,6 +1,7 @@
 /** Snapshot-preserving fact access and one shared producer-selection boundary. */
 import type { Store } from "../../../contract.js";
-import { recordReferences, type OwnerIdentity, type StateVersion } from "../../../identity.js";
+import { recordReferences, type OwnerIdentity, type RecordReference, type StateVersion } from "../../../identity.js";
+import { expandStoredPath } from "../../../stored-path.js";
 import { StoreRefusalError } from "../../../refusal-error.js";
 import type { StoredReviewFact, ReviewFactListing } from "../../../../../scripts/review-gate/core/ports.js";
 import { createReviewFactAccess, decodeReviewFactListing, reviewFactListingError } from "../fact-access.js";
@@ -35,8 +36,8 @@ export function createReviewSelectionLoader(store: Store, owner: OwnerIdentity) 
     async selector(producerId: string, asOf: StateVersion) {
       try { return await selectors.read(reviewEvidenceRootSelectionKey(owner, producerId), asOf); }
       catch (error) {
-        if (!(error instanceof StoreRefusalError) || error.refusal.code !== "record-malformed"
-          || !["review.record-conflict", "review.record-schema"].includes(error.refusal.rule)) throw error;
+        if (!(error instanceof StoreRefusalError) || error.refusal.code !== "record-malformed") throw error;
+        if (!["review.record-conflict", "review.record-schema"].includes(error.refusal.rule)) throw await selectorReadRefusal(store, owner, asOf, error);
         const conflict = error.refusal.rule === "review.record-conflict";
         throw new StoreRefusalError({ ...error.refusal, remedy: { text: conflict
           ? reviewRootSelectionPreviewRemedy(owner, producerId)
@@ -48,6 +49,26 @@ export function createReviewSelectionLoader(store: Store, owner: OwnerIdentity) 
       return selectedProducer(owner, producerId, records, selector, outcome);
     },
   };
+}
+
+/** An archive listing names an entry as `<archive ref>:<owner folder>/<stored path>`; a Git ref cannot contain `:`. */
+const ARCHIVED_KEY = /^refs\/arc\/archive\/[^/:]+:[^/]+\/(.+)$/u;
+
+/**
+ * A point read cannot tell a selector's malformed content from a newer stored format. Classify the refused read by the
+ * requested selector's own listing diagnostic, in a live or archived owner tree: malformed content takes the selector's
+ * restore remedy, and anything else keeps the read's own.
+ */
+export async function selectorReadRefusal(store: Store, owner: OwnerIdentity, asOf: StateVersion,
+  refused: StoreRefusalError): Promise<StoreRefusalError> {
+  const reference: RecordReference | undefined = "reference" in refused.refusal ? refused.refusal.reference : undefined;
+  if (reference === undefined) return refused;
+  const path = expandStoredPath(reference).path;
+  const listed = await store.list({ family: "review", kind: "review/evidence-root-selection", owner, asOf });
+  const own = listed.status === "ok" && listed.result.status === "complete"
+    ? listed.result.diagnostics.find(entry => entry.key === path || ARCHIVED_KEY.exec(entry.key)?.[1] === path) : undefined;
+  return own?.kind === "malformed" ? new StoreRefusalError({ ...refused.refusal, remedy: { text:
+    `Restore the exact selector content at ${JSON.stringify(reference)} before previewing root selection.` } }, true) : refused;
 }
 
 async function readSelectorSnapshot(store: Store, owner: OwnerIdentity, asOf: StateVersion): Promise<ReviewFactSnapshot<ReviewEvidenceRootSelection>> {

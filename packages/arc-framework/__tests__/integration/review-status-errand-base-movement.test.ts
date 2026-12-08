@@ -9,8 +9,8 @@ import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-stat
 import { createReviewRequirement, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { resolveRepositoryIdentity } from "../../src/scripts/review-gate/hosts/local/git-common-state.js";
-import { recordHostedRequestAdmission, acknowledgeHostedRequest, recordHostedAwaitAttempt, readLaneProgress } from
-  "../../src/scripts/review-gate/lane-progress.js";
+import { recordHostedRequestAdmission, recordHostedRequestConclusion, acknowledgeHostedRequest,
+  recordHostedAwaitAttempt, readLaneProgress } from "../../src/scripts/review-gate/lane-progress.js";
 import { createRawGitExec } from "../../src/lib/io-context.js";
 import type { HostedRequestHandle } from "../../src/scripts/review-gate/hosted/request.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
@@ -43,6 +43,7 @@ const pullRequest = 42;
 const slug = "review-currency";
 const importedBranch = `chore/${slug}`;
 const claimId = "0123456789abcdef0123456789abcdef";
+const hostedFailureReason = "provider-supplemental-marker-unattributed";
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => removeGitBackedDir(root)));
@@ -149,6 +150,13 @@ async function recordHostedReview(root: string, base: string, head: string, outc
     authorizeCapacity: async () => undefined, now: "2026-10-01T00:00:00Z",
   });
   if (admitted.state !== "admitted") throw new Error("review admission missing");
+  if (outcome === "terminal-failure") {
+    await recordHostedRequestConclusion(store, { admission: admitted.admission, now: "2026-10-01T00:00:01Z",
+      result: { schemaVersion: 1, mode: "review-hosted-request", provider: "codex-pr",
+        attemptedProviders: ["codex-pr"], requestedCoverage: "complete", state: "terminal-failure",
+        nextAction: "stop", reason: hostedFailureReason } });
+    return;
+  }
   const handle: HostedRequestHandle = {
     schemaVersion: 1, provider: "codex-pr", requestedCoverage: "complete", effectiveCoverage: "complete",
     target, vehicle, admission: admitted.admission,
@@ -171,7 +179,7 @@ async function recordHostedReview(root: string, base: string, head: string, outc
   });
 }
 
-async function recordLocalReview(root: string) {
+async function recordLocalReview(root: string, status: "complete" | "failed" = "complete") {
   const output: string[] = [];
   const exits: number[] = [];
   const workItem = await errandWorkItem(root);
@@ -198,15 +206,17 @@ async function recordLocalReview(root: string) {
     attest: (input) => attestLocalReviewCommand(input, createLocalAttestDependencies(invocation)),
     readText: async () => JSON.stringify({
       schemaVersion: 1, operationId: prepared.payload.operationId,
-      result: { status: "complete", result: "clean", evaluatorIdentity: "fresh-subagent/independent-reviewer",
+      result: { status, result: status === "complete" ? "clean" : null, evaluatorIdentity: "fresh-subagent/independent-reviewer",
         reviewRunId: "integration-run", applicabilityId: null, findings: [] },
     }),
   });
   expect(exits, output.join("")).toEqual([]);
-  expect(LocalAttestEnvelopeSchema.parse(JSON.parse(output.join("")))).toMatchObject({ state: "attested-current" });
+  expect(LocalAttestEnvelopeSchema.parse(JSON.parse(output.join("")))).toMatchObject({
+    state: status === "complete" ? "attested-current" : "not-attestable",
+  });
 }
 
-type ReviewOutcome = "clean" | "findings";
+type ReviewOutcome = "clean" | "findings" | "terminal-failure";
 
 interface ReviewedErrandOptions {
   readonly importedClaim?: boolean;
@@ -215,6 +225,7 @@ interface ReviewedErrandOptions {
   /** Files the base carries before the branch forks, keyed by repository path. */
   readonly seed?: Readonly<Record<string, string>>;
   readonly outcome?: ReviewOutcome;
+  readonly localStatus?: "complete" | "failed";
   /** Configuration lines appended after the base branch setting. */
   readonly config?: string;
 }
@@ -278,13 +289,13 @@ async function reviewedErrand(
   const bin = await installHost(root, headSha, remote, branch);
   await withHost(bin, async () => {
     if (carrier === "hosted") await recordHostedReview(root, base, headSha, options.outcome ?? "clean", branch);
-    else await recordLocalReview(root);
+    else await recordLocalReview(root, options.localStatus);
   });
   const target = { repository, headRef: branch, headSha };
   const status = async (
     wrap: (exec: GitExecLike) => GitExecLike = (exec) => exec,
     current: typeof target = target,
-    options: { additionalPass?: string } = {},
+    options: { additionalPass?: string; source?: string } = {},
   ) => withHost(bin, async () => {
     const output: string[] = [];
     const exits: number[] = [];
@@ -361,6 +372,34 @@ async function keepsReviewSettled(carrier: "hosted" | "local", kind: BaseMovemen
 }
 
 describe("Errand review currency across base movement", () => {
+  it("holds a terminal hosted failure at the exact Errand head until a new head is pushed", async () => {
+    const fixture = await reviewedErrand("hosted", "disjoint", { outcome: "terminal-failure" });
+    for (const source of [undefined, "codex-pr"]) {
+      expect(await fixture.status(undefined, undefined, { source })).toMatchObject({
+        state: "blocked", nextAction: "stop", reason: "source-attempt-terminal",
+        detail: expect.stringContaining(hostedFailureReason),
+        remedy: { argv: ["arc", "review", "status", "--target", JSON.stringify(fixture.target)] },
+      });
+    }
+
+    await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
+    const pushed = await fixture.reconcile();
+    expect(pushed.headSha).not.toBe(fixture.target.headSha);
+    for (const source of [undefined, "codex-pr"]) {
+      expect(await fixture.status(undefined, pushed, { source })).toMatchObject({
+        target: pushed, state: "review-required", routedObligation: { state: "review-required" },
+      });
+    }
+  });
+
+  it("keeps an Errand with a failed local review on the review path at the same head", async () => {
+    const fixture = await reviewedErrand("local", "disjoint", { localStatus: "failed" });
+    expect(await fixture.status()).toMatchObject({
+      target: fixture.target, state: "review-required",
+      routedObligation: { state: "review-required", detail: "The exact Errand standard-review lane is not settled." },
+    });
+  });
+
   it("exercises the branch spelling of a freshly opened stored Errand", async () => {
     const fixture = await reviewedErrand("hosted", "disjoint");
     const checkedOut = await git(fixture.root, ["branch", "--show-current"]);

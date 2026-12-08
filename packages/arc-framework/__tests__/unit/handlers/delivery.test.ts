@@ -9,6 +9,7 @@ import type {
 const mocks = vi.hoisted(() => ({
   readConfigSettings: vi.fn(),
   resolveActiveWu: vi.fn(),
+  abandon: vi.fn(),
 }));
 
 vi.mock("../../../src/lib/config/status-reader.js", () => ({
@@ -16,6 +17,14 @@ vi.mock("../../../src/lib/config/status-reader.js", () => ({
 }));
 vi.mock("../../../src/lib/release/wu-resolution.js", () => ({
   resolveActiveWu: (...args: unknown[]) => mocks.resolveActiveWu(...args),
+}));
+vi.mock("../../../src/lib/delivery/authoring-resolution.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../../src/lib/delivery/authoring-resolution.js")>(),
+  DeliveryAuthoringManager: class {
+    abandon(...args: unknown[]): unknown {
+      return mocks.abandon(...args);
+    }
+  },
 }));
 vi.mock("../../../src/handlers/shared.js", () => ({
   requireArcProjectRoot: () => "/repo",
@@ -101,5 +110,34 @@ describe("delivery handler JSON boundaries", () => {
     });
     expect(mocks.resolveActiveWu).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
+  });
+});
+
+describe("delivery handler refusal detail", () => {
+  it("reports a refusal's condition and remedy in text and JSON output", async () => {
+    const remedy = { text: "Pull state, then retry." };
+    mocks.readConfigSettings.mockResolvedValue({ settings: { "branch.base": "main" }, warnings: [] });
+    mocks.abandon.mockResolvedValue({
+      status: "refused", reason: "substrate-unreachable", condition: "The store's lineage could not be read.", remedy,
+    });
+
+    await handleDeliveryPlanAbandon({});
+    expect(stderr).toBe([
+      "delivery plan abandon refused: substrate-unreachable",
+      "The store's lineage could not be read.",
+      "Remedy: Pull state, then retry.",
+      "",
+    ].join("\n"));
+    expect(process.exitCode).toBe(1);
+
+    await handleDeliveryPlanAbandon({ json: true });
+    expect(JSON.parse(stdout)).toEqual({
+      schemaVersion: 1,
+      command: "delivery plan abandon",
+      status: "refused",
+      reason: "substrate-unreachable",
+      condition: "The store's lineage could not be read.",
+      remedy,
+    });
   });
 });

@@ -1,14 +1,28 @@
 /** Sync restores deleted projected files before its existing network orchestration. */
-import { access, lstat, mkdir, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readFile, realpath, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ProjectionEnginePorts } from "../../../../src/lib/store/projection/engine-ports.js";
-import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../../../src/lib/kernel/index.js";
 import { AuditEntrySchema } from "../../../../src/lib/release/schema.js";
+import { checkProjectionRemoval } from "../../../../src/lib/store/projection/removal-check.js";
+import { persistProjectionRemoval } from "../../../../src/lib/store/projection/removal-persist.js";
+import { releaseProjectionRemoval } from "../../../../src/lib/store/projection/removal-release.js";
 import { NATIVE_LEASE_PROCESS } from "../../../../src/lib/lease-process.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
 
-const binding = vi.hoisted(() => ({ store: null as Store | null, ports: null as ((ports: ProjectionEnginePorts) => ProjectionEnginePorts) | null }));
+const binding = vi.hoisted(() => ({ store: null as Store | null,
+  ports: null as ((ports: ProjectionEnginePorts) => ProjectionEnginePorts) | null,
+  afterStage: null as ((path: string) => Promise<void>) | null,
+  afterLink: null as ((destination: string) => Promise<void>) | null }));
+vi.mock("node:fs/promises", async importOriginal => {
+  const original = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...original, link: async (...args: Parameters<typeof original.link>) => {
+    await original.link(...args);
+    const [, destination] = args;
+    if (typeof destination === "string") await binding.afterLink?.(destination);
+  } };
+});
 vi.mock("../../../../src/lib/store/create.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../../../src/lib/store/create.js")>();
   return { ...original, createStore: (...args: Parameters<typeof original.createStore>) => binding.store ?? original.createStore(...args) };
@@ -19,6 +33,15 @@ vi.mock("../../../../src/lib/store/projection/engine-ports.js", async importOrig
   return { ...original, createProjectionEnginePorts: (...args: Parameters<typeof original.createProjectionEnginePorts>) => {
     const ports = original.createProjectionEnginePorts(...args);
     return binding.ports?.(ports) ?? ports;
+  } };
+});
+
+vi.mock("../../../../src/lib/store/projection/staging.js", async importOriginal => {
+  const original = await importOriginal<typeof import("../../../../src/lib/store/projection/staging.js")>();
+  return { ...original, stageRenderedRecordFile: async (input: Parameters<typeof original.stageRenderedRecordFile>[0]) => {
+    const staged = await original.stageRenderedRecordFile(input);
+    await binding.afterStage?.(input.path);
+    return staged;
   } };
 });
 
@@ -33,9 +56,14 @@ import { createProjectionFanOutDependencies } from "../../../../src/lib/store/pr
 import { withProjectionLock } from "../../../../src/lib/store/projection/lock.js";
 import { beginProjectionCommand, projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import { renderStampedFile } from "../../../../src/lib/store/projection/stamp.js";
+import { gitBlobId } from "../../../../src/lib/store/projection/blob-id.js";
+import { projectionCommand } from "../../../helpers/store/projection/command.js";
 
 const directories: string[] = [];
-afterEach(async () => { binding.store = null; binding.ports = null; beginProjectionCommand(); await removeGitBackedDirs(directories.splice(0)); });
+afterEach(async () => {
+  binding.store = null; binding.ports = null; binding.afterStage = null; binding.afterLink = null;
+  beginProjectionCommand(); await removeGitBackedDirs(directories.splice(0));
+});
 
 async function sync(h: { store: Store; checkout: string }, args: readonly string[] = []) {
   const cwd = process.cwd(), previousExit = process.exitCode;
@@ -199,7 +227,7 @@ it("retains the old refresh anchor when newer source restores a different delete
   expect(await h.file()).toContain("A newer source after command start.");
 });
 
-it.each([false, true])("keeps an untouched archive partition cold and invalidates a selected one: deleted=%s", async deleted => {
+it.each([false, true])("rebuilds a damaged cold archive partition during the same sync: deleted=%s", async deleted => {
   const quarter = ".arc/completed/2026-q4";
   const h = await createEngineFixture(directories, { kind: "work-item/notes",
     path: `${quarter}/01_work-item-one/notes-work-item-one.md`, placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } });
@@ -213,16 +241,11 @@ it.each([false, true])("keeps an untouched archive partition cold and invalidate
   if (deleted) await rm(join(h.checkout, h.path));
   await writeFile(join(h.location.stateDir, partition.name), "Damaged cold partition bytes");
   const result = await sync(h);
-  if (!deleted) {
-    expect(await readFile(join(h.location.stateDir, partition.name), "utf8")).toBe("Damaged cold partition bytes");
-    expect(await h.file()).toContain(h.record.content);
-    return;
-  }
-  expect(result.errors).toContain(partition.name);
-  await expect(access(join(h.location.stateDir, partition.name))).rejects.toMatchObject({ code: "ENOENT" });
-  await expect(h.file()).rejects.toMatchObject({ code: "ENOENT" });
-  expect(await startProjection(command)).toMatchObject({ kind: "ready" }); await endProjection(command);
+  expect(result.errors).not.toContain("mismatched index partition");
   expect(await h.file()).toContain(h.record.content);
+  expect((await h.disk()).entries[h.path]).toMatchObject({ kind: "record", withheld: false });
+  expect((await lstat(join(h.checkout, h.path))).mode & 0o200).toBe(0);
+
 });
 
 it("fans out a materialization take-in once after releasing its native lease", async () => {
@@ -314,4 +337,151 @@ it("leaves a projected sibling untouched until its tracked-state deletion is com
   success(await remote.write(update(writer, await writer.stored(), afterDeletion)));
   await sync(command);
   expect(await siblingFile()).toContain(afterDeletion);
+});
+
+it.each([
+  { existence: "absent", timing: "before the guard" },
+  { existence: "absent", timing: "during the swap" },
+  { existence: "empty", timing: "during the swap" },
+  { existence: "empty", timing: "after the first copy check" },
+])("keeps a late archive correction out of sync restoration of a $existence file $timing", async ({ existence, timing }) => {
+  const h = await createEngineFixture(directories, { kind: "work-item/notes",
+    path: ".arc/completed/2026-q4/01_work-item-one/notes-work-item-one.md",
+    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } });
+  await h.exec("git", ["commit", "--allow-empty", "-m", "Seed code"], { cwd: h.checkout });
+  expect(await startProjection(h)).toMatchObject({ kind: "ready" });
+  await endProjection(h);
+  const entry = (await h.disk()).entries[h.path];
+  if (entry?.kind !== "record") throw new Error("Missing archive entry");
+  const file = join(h.checkout, h.path);
+  await chmod(file, 0o644);
+  if (existence === "absent") await rm(file);
+  else {
+    await writeFile(file, "");
+    await utimes(file, new Date(0), new Date(0));
+  }
+  let edited = false;
+  const bytes = renderStampedFile({ content: "# Notes\n\nA late correction.\n", stamp: entry.base.blob });
+  const edit = async (path: string, target = file) => {
+    if (edited || path !== h.path) return;
+    edited = true;
+    await writeFile(target, bytes);
+  };
+  if (timing === "before the guard") binding.afterStage = edit;
+  else binding.ports = ports => ({ ...ports, hooks: timing === "during the swap" ? { afterRecheck: edit } : {
+    afterFirstCheck: async path => {
+      const indexed = (await h.disk()).entries[path];
+      const copy = indexed?.kind === "record" ? indexed.copies.at(-1) : undefined;
+      if (copy === undefined) throw new Error("Missing aside copy");
+      await edit(path, join(h.checkout, copy.name));
+    },
+  } });
+  await sync(h);
+  expect(edited).toBe(true);
+  expect(success(await h.store.read({ reference: h.record.reference }))).toMatchObject({
+    version: h.record.version, content: h.record.content,
+  });
+  expect(await readFile(file, "utf8")).toBe(bytes);
+});
+
+it.each([
+  { source: "another record's rendering", replaced: false },
+  { source: "its own stored rendering", replaced: true },
+])("treats $source written during sync restoration as an edit only when it is not this record's version", async ({ replaced }) => {
+  const h = await createEngineFixture(directories, { kind: "work-item/notes",
+    path: ".arc/completed/2026-q4/01_work-item-one/notes-work-item-one.md",
+    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } });
+  await h.exec("git", ["commit", "--allow-empty", "-m", "Seed code"], { cwd: h.checkout });
+  expect(await startProjection(h)).toMatchObject({ kind: "ready" });
+  await endProjection(h);
+  const file = join(h.checkout, h.path), laid = await readFile(file, "utf8");
+  const other = "# Notes of another work item\n\nIts own stored text.\n";
+  const bytes = replaced ? laid : renderStampedFile({ content: other, stamp: gitBlobId(other, "sha1") });
+  await chmod(file, 0o644);
+  await writeFile(file, "");
+  await utimes(file, new Date(0), new Date(0));
+  let written = false;
+  binding.ports = ports => ({ ...ports, hooks: { afterRecheck: async path => {
+    if (written || path !== h.path) return;
+    written = true;
+    await writeFile(file, bytes);
+  } } });
+  const result = await sync(h);
+  expect(written).toBe(true);
+  expect(success(await h.store.read({ reference: h.record.reference }))).toMatchObject({ version: h.record.version });
+  const restored = await readFile(file, "utf8");
+  if (replaced) {
+    expect(restored).toContain("arc-notice");
+    expect(result.errors).not.toContain("changed during sync restoration");
+  } else {
+    expect(restored).toBe(bytes);
+    expect(result.errors).toContain("An archived file changed during sync restoration");
+    expect(result.errors).toContain("arc edit");
+  }
+});
+
+it.each(["persist", "release"] as const)("leaves a correction sync's restoration refused unsettled, so the removal check passes and %s lands it", async slot => {
+  const h = await createEngineFixture(directories, { kind: "work-item/notes",
+    path: ".arc/completed/2026-q4/01_work-item-one/notes-work-item-one.md",
+    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } });
+  await h.exec("git", ["commit", "--allow-empty", "-m", "Seed code"], { cwd: h.checkout });
+  expect(await startProjection(h)).toMatchObject({ kind: "ready" });
+  await endProjection(h);
+  const file = join(h.checkout, h.path), entry = (await h.disk()).entries[h.path];
+  if (entry?.kind !== "record") throw new Error("Missing archive entry");
+  const bytes = renderStampedFile({ content: "# Notes\n\nA late correction nobody opened.\n", stamp: entry.base.blob });
+  await chmod(file, 0o644);
+  await writeFile(file, "");
+  await utimes(file, new Date(0), new Date(0));
+  let written = false;
+  binding.ports = ports => ({ ...ports, hooks: { afterRecheck: async path => {
+    if (written || path !== h.path) return;
+    written = true;
+    await writeFile(file, bytes);
+  } } });
+  const result = await sync(h);
+  binding.ports = null;
+  expect(result.errors).toContain("An archived file changed during sync restoration");
+  expect(success(await h.store.read({ reference: h.record.reference }))).toMatchObject({ version: h.record.version });
+  const refused = (await h.disk()).entries[h.path];
+  expect(refused).toMatchObject({ pending: true });
+  expect(refused).not.toHaveProperty("opened");
+  // A refused take-in leaves the entry unsettled, which the steps that finish unsettled entries land under the rights check.
+  const context = { store: h.store, identity: SlugSchema.parse("andrew") };
+  expect(await checkProjectionRemoval(h.checkout, context, slot === "release" ? "release" : "remove")).toMatchObject({ kind: "passes" });
+  expect(slot === "release" ? await releaseProjectionRemoval(h.checkout, true, context) : await persistProjectionRemoval(h.checkout, context))
+    .toMatchObject({ kind: slot === "release" ? "released" : "persisted" });
+  expect(success(await h.store.read({ reference: h.record.reference })).content).toContain("A late correction nobody opened.");
+});
+
+it("finds an in-place correction made after the restoration link and lands it after explicit opening", async () => {
+  const h = await createEngineFixture(directories, { kind: "work-item/notes",
+    path: ".arc/completed/2026-q4/01_work-item-one/notes-work-item-one.md",
+    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } });
+  await h.exec("git", ["commit", "--allow-empty", "-m", "Seed code"], { cwd: h.checkout });
+  expect(await startProjection(h)).toMatchObject({ kind: "ready" });
+  await endProjection(h);
+  const entry = (await h.disk()).entries[h.path];
+  if (entry?.kind !== "record") throw new Error("Missing archive entry");
+  const file = join(await realpath(h.checkout), h.path);
+  const content = "# Notes\n\nA correction written over the restored file.\n";
+  const bytes = renderStampedFile({ content, stamp: entry.base.blob });
+  await chmod(file, 0o644);
+  await rm(file);
+  let edited = false;
+  binding.afterLink = async destination => {
+    if (destination !== file) return;
+    binding.afterLink = null;
+    edited = true;
+    await chmod(file, 0o644);
+    await writeFile(file, bytes);
+  };
+  await sync(h);
+  expect(edited).toBe(true);
+  expect(await readFile(file, "utf8")).toBe(bytes);
+  expect(await h.stored()).toMatchObject({ version: h.record.version, content: h.record.content });
+  expect((await sync(h)).errors).toContain(`arc edit ${h.path}`);
+  expect((await projectionCommand(h, ["edit", file])).result).toMatchObject({ status: "ok" });
+  expect((await projectionCommand(h, ["save"])).result).toMatchObject({ status: "ok" });
+  expect((await h.stored()).content).toBe(content);
 });

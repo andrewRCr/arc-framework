@@ -53,8 +53,10 @@ function isCodexHarness() {
   return !process.env.CLAUDE_PROJECT_DIR?.trim();
 }
 
+// Skip projection: compaction must never take an agent's in-progress record edits into the store. They stay pending,
+// and the seed records them as dirty for recovery to compare.
 function runSeedCommand() {
-  return spawnSync(`${arcCommand} status --session-init --write-compaction-seed --json`, {
+  return spawnSync(`${arcCommand} status --session-init --write-compaction-seed --json --skip-projection`, {
     cwd,
     env,
     encoding: "utf8",

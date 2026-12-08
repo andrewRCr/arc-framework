@@ -11,10 +11,9 @@ import { requireCompleteInventory } from "../../store/lifecycle-storage.js";
 import type { StoreRefusal } from "../../store/refusal.js";
 import { GitProcessError } from "../../git/process-error.js";
 import type { StoreRecord } from "../../store/read.js";
-import { recordReferences } from "../../store/identity.js";
 import { CommitShaSchema, type BranchLink } from "../../store/links.js";
 import { workBranchName } from "../../store/lifecycle-branch.js";
-import { usesOffBranchState, readWorkUnit, recordPut, batchLifecycleWrites, mergeLifecycleLinks } from "../../store/lifecycle-write.js";
+import { readWorkUnitTaskList, usesOffBranchState, readWorkUnit, recordPut, batchLifecycleWrites, mergeLifecycleLinks } from "../../store/lifecycle-write.js";
 import { prepareTaskTargets, refuseTask, type PreparedTaskTargets, type TaskRefusal } from "../task-targets.js";
 import { planTaskCaptures, type TaskAttribution } from "../task-attribution.js";
 import { taskMarkStep } from "../../store/pre-flip-steps.js";
@@ -50,8 +49,13 @@ export async function prepareTaskClose(ctx: TaskVerbContext, params: TaskClosePa
     refresh: params.refreshed === undefined });
   if (snapshot.status === "refused") return refuseTask(snapshot.reason, snapshot.remedy, "base-unavailable");
   if (options.precommit !== true && params.refreshed === undefined && snapshot.baseRefreshed === true && snapshot.beforeRefresh.length > 0 && snapshot.commits.length === 0) {
-    return refuseTask(`Base refresh found these commits already on base: ${snapshot.beforeRefresh.map((commit) => commit.sha).join(", ")}.`,
-      `If the task produced no commit, rerun arc task close ${basis.targets.ids.join(" ")} --state-only.`, "base-emptied-set");
+    const close = `arc task close ${basis.targets.ids.join(" ")}`;
+    const landed = snapshot.beforeRefresh.map((commit) => commit.sha);
+    const capture = landed.map((sha) => `--commit ${sha}`).join(" ");
+    return refuseTask(`Base refresh found these commits already on base: ${landed.join(", ")}.`,
+      `If the task produced the listed commits, rerun ${close} ${capture}. `
+      + `Include only the --commit options for commits the task produced. `
+      + `If the task produced no commit, rerun ${close} --state-only.`, "base-emptied-set");
   }
   return { ...basis, branch: relation.link, repository, snapshot: params.refreshed === undefined ? snapshot
     : { ...snapshot, baseRefreshed: params.refreshed.baseRefreshed, warnings: params.refreshed.warnings } };
@@ -115,7 +119,7 @@ async function readTaskBasis(ctx: TaskVerbContext, ids: readonly string[], opera
     : taskStoreRefusal(pause.refusal);
   const inventory = await readTaskInventory(ctx.cwd, store);
   if (inventory !== undefined) return inventory;
-  const tasks = await store.read({ reference: recordReferences["work-item/task-list"](meta.result.reference.owner) });
+  const tasks = await readWorkUnitTaskList(store, meta.result.reference.owner);
   if (tasks.status === "refused") return taskStoreRefusal(tasks.refusal);
   const targets = prepareTaskTargets(tasks.result.content, ids, operation);
   return targets.status === "refused" ? targets : { status: "prepared", store, meta: meta.result, tasks: tasks.result, targets };

@@ -7,7 +7,9 @@ import { ordinaryErrandTransform } from "../../../src/lib/errand/identity-transi
 import { createMemoryRemote } from "../../helpers/store/sync.js";
 import { ReferenceBackend } from "../../helpers/store/reference-backend.js";
 import { TransientIdentityRecordV3Schema } from "../../../src/lib/errand/identity-record.js";
-import { OwnerIdentitySchema, recordReferences } from "../../../src/lib/store/identity.js";
+import { OwnerIdentitySchema, recordReferences, sameReference } from "../../../src/lib/store/identity.js";
+import type { Store } from "../../../src/lib/store/contract.js";
+import type { StoreRecord } from "../../../src/lib/store/read.js";
 import { createStoreSyncPort } from "../../../src/lib/store/operational-sync.js";
 import { PullResultSchema } from "../../../src/lib/store/sync.js";
 import { authorizeOrdinaryErrandResume } from "../../../src/lib/errand/open-runtime.js";
@@ -249,4 +251,86 @@ it.each([false, true])("shows the designation question once while retaining the 
     .toEqual({ kind: "ready", record: null });
   expect(written).toEqual([...readFailure ? ["Read source upstream was not pulled: Upstream is offline. Reconnect the read source."] : [],
     "Remote backup needs a store designation. Choose the backup role. arc store remote backup push"]);
+});
+it("opens a new Errand over completed generations, reads a live one beside them, and keeps a live work unit's slug", async () => {
+  const h = createLifecycleHarness(), options = { store: h.store, identity: "alice" }, opening = { ...options, opening: true };
+  const quarter = ArchiveQuarterSchema.parse("2026-q4"), owner = OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" });
+  const ended = [];
+  for (const claimId of ["b".repeat(32), "c".repeat(32)]) ended.push(await h.seed(recordReferences["work-item/record"](owner),
+    JSON.stringify({ ...record(), claimId, owner: "alice" }), { kind: "completed", quarter }));
+  expect(await readStoreErrand(opening, "fix-it")).toEqual({ kind: "ready", record: null });
+  // Close, abandon, leave and link read without opening, so the completed tie stays their refusal.
+  expect(await readStoreErrand(options, "fix-it")).toMatchObject({ kind: "refused", reason: expect.stringContaining("ambiguous-match") });
+  expect(await transitionStoreErrand({ ...options, projectId: async () => "repo" }, { kind: "create", record: record() }))
+    .toMatchObject({ kind: "applied", value: { claimId: "a".repeat(32), owner: "alice" } });
+  const live = lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("fix-it") })).reference;
+  for (const generation of ended) expect(live.owner).not.toEqual(generation.reference.owner);
+  expect(await readStoreErrand(options, "fix-it")).toMatchObject({ kind: "ready", record: { claimId: "a".repeat(32) } });
+  await h.seedMeta("shipped", { state: "Shipped" }, { kind: "completed", quarter });
+  expect(await readStoreErrand(opening, "shipped")).toEqual({ kind: "ready", record: null });
+  expect(await readStoreErrand(options, "shipped")).toMatchObject({ kind: "refused", reason: expect.stringContaining("belongs to a work unit") });
+  await h.seedMeta("held");
+  expect(await readStoreErrand(options, "held")).toMatchObject({ kind: "refused", reason: expect.stringContaining("belongs to a work unit") });
+});
+it("keeps a conflicted generation's refusal, and a cohort's, when opening over a completed tie", async () => {
+  const h = createLifecycleHarness(), opening = { store: h.store, identity: "alice", opening: true };
+  const quarter = ArchiveQuarterSchema.parse("2026-q4"), owner = OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" });
+  const ended = [];
+  for (const claimId of ["b".repeat(32), "c".repeat(32)]) ended.push(await h.seed(recordReferences["work-item/record"](owner),
+    JSON.stringify({ ...record(), claimId, owner: "alice" }), { kind: "completed", quarter }));
+  const [first, second] = ended;
+  if (first === undefined || second === undefined) throw new Error("Expected two completed generations");
+  const read = h.store.read.bind(h.store);
+  const conflicted = vi.spyOn(h.store, "read").mockImplementation(async input => {
+    const result = await read(input);
+    return result.status === "ok" && sameReference(result.result.reference, first.reference)
+      ? { ...result, result: { ...result.result, conflicts: [second.reference] } } : result;
+  });
+  expect(await readStoreErrand(opening, "fix-it")).toMatchObject({ kind: "refused", reason: expect.stringContaining("unresolved conflicts") });
+  conflicted.mockRestore();
+  const cohort = recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "fix-it" }));
+  vi.spyOn(h.store, "lookup").mockResolvedValue({ status: "refused", refusal: { code: "ambiguous-match", class: "recoverable",
+    candidates: [first.reference, cohort], tie: { liveness: "completed", name: "current" },
+    condition: "The lookup matches more than one record generation.", remedy: { text: "Name the intended owner by UID, then repeat the lookup." } } });
+  expect(await readStoreErrand(opening, "fix-it")).toMatchObject({ kind: "refused", reason: expect.stringContaining("ambiguous-match") });
+});
+/** Record an open conflict on a generation, as a merge does. */
+async function captureConflict(store: Store, saved: StoreRecord): Promise<void> {
+  const { reference, content, version, formatVersion, placement, links } = saved;
+  const body = { record: reference, location: { kind: "record" }, base: null,
+    current: { value: { reference, content, version, formatVersion, placement, links }, label: { actor: "alice", time: timestamp } },
+    incoming: { value: null, label: { actor: "bob", time: timestamp } } };
+  lifecycleSuccess(await store.write({ action: "put", reference: recordReferences["work-item/conflict-record"](reference.owner, "review-conflict"),
+    expected: null, content: JSON.stringify(body), provenance: { verb: "merge", lifecycleAction: "capture" } }));
+}
+it("keeps a conflicted Errand's refusal behind the shipped work unit a lookup selects, and a lone completed cohort's slug", async () => {
+  const h = createLifecycleHarness(), options = { store: h.store, identity: "alice", projectId: async () => "repo" };
+  const quarter = ArchiveQuarterSchema.parse("2026-q4"), owner = OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" });
+  const ended = await h.seed(recordReferences["work-item/record"](owner), JSON.stringify({ ...record(), claimId: "b".repeat(32), owner: "alice" }),
+    { kind: "completed", quarter });
+  await h.seedMeta("fix-it", { state: "Shipped" }, { kind: "completed", quarter });
+  expect(lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("fix-it") })).reference.kind).toBe("work-item/meta");
+  await captureConflict(h.store, ended);
+  expect(await readStoreErrand({ ...options, opening: true }, "fix-it")).toMatchObject({ kind: "refused", reason: expect.stringContaining("unresolved conflicts") });
+  expect(await transitionStoreErrand(options, { kind: "create", record: record() })).toMatchObject({ kind: "refused", reason: expect.stringContaining("unresolved conflicts") });
+  const grouped = createLifecycleHarness();
+  await grouped.seed(recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "fix-it" })),
+    "# Cohort: fix-it\n\n**Purpose:** Coordinate work.\n", { kind: "completed", quarter });
+  expect(await readStoreErrand({ ...options, store: grouped.store, opening: true }, "fix-it")).toMatchObject({ kind: "refused", reason: expect.stringContaining("belongs to a cohort") });
+  expect(await transitionStoreErrand({ ...options, store: grouped.store }, { kind: "create", record: record() })).toMatchObject({ kind: "refused" });
+});
+it("observes every completed generation under the slug in the create batch, so a conflict after the read refuses it", async () => {
+  const h = createLifecycleHarness(), quarter = ArchiveQuarterSchema.parse("2026-q4");
+  const ended = await h.seed(recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" })),
+    JSON.stringify({ ...record(), claimId: "b".repeat(32), owner: "alice" }), { kind: "completed", quarter });
+  const shipped = await h.seedMeta("fix-it", { state: "Shipped" }, { kind: "completed", quarter });
+  const batch = vi.spyOn(h.store, "batch");
+  // The create reads the project identity after its basis read, so the conflict lands between the read and the batch.
+  const transition = await transitionStoreErrand({ store: h.store, identity: "alice", projectId: async () => {
+    await captureConflict(h.store, ended);
+    return "repo";
+  } }, { kind: "create", record: record() });
+  expect(batch.mock.calls[0]?.[0].observations?.map(({ reference }) => reference)).toEqual(expect.arrayContaining([ended.reference, shipped.reference]));
+  expect(transition).toMatchObject({ kind: "refused" });
+  expect(lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("fix-it") })).reference.kind).toBe("work-item/meta");
 });

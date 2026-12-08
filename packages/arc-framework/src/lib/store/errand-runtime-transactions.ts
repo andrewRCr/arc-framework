@@ -21,6 +21,8 @@ export interface ErrandRuntimeStorageOptions {
   readonly provenanceVerb?: string;
   readonly companionWrites?: readonly Mutation[];
   readonly rollbackCompanionWrites?: () => Promise<readonly Mutation[]>;
+  /** Whether the read serves `arc errand open`, which may take a slug that only completed work items hold. */
+  readonly opening?: boolean;
 }
 /** Select the record reader without changing the transaction result consumed by runtime cores. */
 export async function readRuntimeErrand(options: ErrandRuntimeStorageOptions, io: ErrandRecordIO,

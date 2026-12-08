@@ -81,7 +81,7 @@ export async function arrangeCandidateChain(prefix: string): Promise<CandidateCh
   const exec = makeGitExec(repository);
 
   await mkdir(join(repository, ".arc", "backlog"), { recursive: true });
-  await writeFile(join(repository, ".gitattributes"), `${LIFECYCLE_PATH} merge=arc-roadmap\n`, "utf8");
+  await writeFile(join(repository, ".gitattributes"), `${LIFECYCLE_PATH} merge=fixture-merge\n`, "utf8");
   await writeFile(join(repository, LIFECYCLE_PATH), "base readiness\n", "utf8");
   await writeFile(join(repository, SHARED_PATH), "shared at the chain base\n", "utf8");
   await git(["add", ".gitattributes", LIFECYCLE_PATH, SHARED_PATH]);
@@ -101,7 +101,7 @@ export async function arrangeCandidateChain(prefix: string): Promise<CandidateCh
   await writeFile(join(repository, LIFECYCLE_PATH), "advanced readiness\n", "utf8");
   await git(["add", LIFECYCLE_PATH]);
   await git(["commit", "-m", "regenerate readiness"]);
-  await git(["config", "merge.arc-roadmap.driver", "false"]);
+  await git(["config", "merge.fixture-merge.driver", "false"]);
 
   const plan = deliveryStackPlanFixture();
   const candidates = ["candidate/first", "candidate/top"].map((ref, index) => ({

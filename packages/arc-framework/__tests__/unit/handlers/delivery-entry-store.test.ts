@@ -47,7 +47,14 @@ it("refuses a missing stored task list and reads it after restoration", async ()
   const version = lifecycleSuccess(await h.store.version());
   const missing = await h.store.read({ reference: recordReferences["work-item/task-list"](h.primary.reference.owner) });
   if (missing.status !== "refused") throw new Error("Expected the missing task list to refuse.");
-  await expect(h.inspect()).rejects.toMatchObject({ offBranch: true, refusal: missing.refusal });
+  await expect(h.inspect()).rejects.toMatchObject({
+    offBranch: true,
+    refusal: {
+      ...missing.refusal,
+      condition: "The task-list record for work unit `example` is missing.",
+      remedy: { text: "Restore or recreate the task list for `example`, then retry." },
+    },
+  });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
   await h.seedTasks();
   expect(await h.inspect()).toMatchObject({ status: "not-applicable" });

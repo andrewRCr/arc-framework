@@ -6,10 +6,10 @@ disable-model-invocation: false
 
 # ARC Amend Design
 
-Ad-hoc door to [`amend-design`][amend-design] — the responsive procedure that decides what an implementation-time
-finding changes in the design record and its derivation, records the change, places the corrective work, and closes
-on the check that opened it. Entry presupposes a finding and commits to nothing: the first answer the gate returns
-is usually that the design holds and only its derivation was incomplete.
+Ad-hoc door to `.arc/system/workflows/arc/supplemental/amend-design.md` — the responsive procedure that decides what
+an implementation-time finding changes in the design record and its derivation, records the change, places the
+corrective work, and closes on the check that opened it. Entry presupposes a finding and commits to nothing: the first
+answer the gate returns is usually that the design holds and only its derivation was incomplete.
 
 The procedure's detection sites — the task loop's stops, terminal verification, a review finding — carry their own
 directive lines into it from the stop already in hand. This door covers what none of them observes: a developer
@@ -37,9 +37,6 @@ the door. A verified finding from either audit enters here like any other eviden
   already known in-session.
 
 **Dispatch.** Run `.arc/system/workflows/arc/supplemental/amend-design.md` over the finding and that record, at the
-stop you are already at. [`amend-design` § Entry gate][amend-design-gate] decides what kind of change the finding
+stop you are already at. Its Entry gate section decides what kind of change the finding
 is, or that it is none; where the answer changes a settled statement, the procedure's own stop carries the read to
 the user before anything is written.
-
-[amend-design]: ../../../workflows/arc/supplemental/amend-design.md
-[amend-design-gate]: ../../../workflows/arc/supplemental/amend-design.md#entry-gate

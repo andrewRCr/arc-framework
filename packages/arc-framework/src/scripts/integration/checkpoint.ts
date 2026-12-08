@@ -423,6 +423,9 @@ const CandidateApplicabilityCheckpointResultSchema = z.strictObject({
   }
 });
 
+/** The attestation a publication refresh names: it keeps the recognized Candidate or refuses without re-rooting. */
+const RefreshAttestArgvSchema = z.tuple([z.literal("arc"), z.literal("attest"), SlugSchema, z.literal("--json")]);
+
 const CandidatePublicationCheckpointResultSchema = z.union([
   z.strictObject({
     ...ResultBaseShape,
@@ -431,21 +434,7 @@ const CandidatePublicationCheckpointResultSchema = z.union([
     nextAction: z.literal("resume-pre-publication"),
     reason: z.literal("candidate-publication-stale"),
     payload: z.strictObject({
-      attestArgv: z.union([
-        z.tuple([
-          z.literal("arc"),
-          z.literal("attest"),
-          SlugSchema,
-          z.literal("--json"),
-        ]),
-        z.tuple([
-          z.literal("arc"),
-          z.literal("attest"),
-          SlugSchema,
-          z.literal("--new-root"),
-          z.literal("--json"),
-        ]),
-      ]),
+      attestArgv: RefreshAttestArgvSchema,
       recommendedActionText: z.string().min(1),
     }),
   }),
@@ -456,13 +445,7 @@ const CandidatePublicationCheckpointResultSchema = z.union([
     nextAction: z.literal("refresh-shipped-delivery"),
     reason: z.literal("candidate-publication-stale"),
     payload: z.strictObject({
-      attestArgv: z.tuple([
-        z.literal("arc"),
-        z.literal("attest"),
-        SlugSchema,
-        z.literal("--new-root"),
-        z.literal("--json"),
-      ]),
+      attestArgv: RefreshAttestArgvSchema,
       recommendedActionText: z.string().min(1),
     }),
   }),
@@ -1482,12 +1465,7 @@ export async function checkpointIntegration(
         detail: "The recognized Candidate boundary must be refreshed before checkpoint composition.",
         coordinates,
         payload: {
-          attestArgv: [
-            ...(shipped
-              ? attestNewRootArgv(request.workUnit)
-              : attestArgv(request.workUnit)),
-            "--json",
-          ],
+          attestArgv: [...attestArgv(request.workUnit), "--json"],
           recommendedActionText: shippedDelivery
             ? "Refresh the recognized shipped delivery boundary, then rerun checkpoint."
             : "Refresh the recognized Candidate boundary, then commit a publication it keeps or settle ordinary "
@@ -1545,7 +1523,7 @@ export async function checkpointIntegration(
           detail: "The shipped delivery publication boundary must be refreshed before checkpoint composition.",
           coordinates,
           payload: {
-            attestArgv: [...attestNewRootArgv(request.workUnit), "--json"],
+            attestArgv: [...attestArgv(request.workUnit), "--json"],
             recommendedActionText:
               "Refresh the recognized shipped delivery boundary after delivery-state movement, then rerun checkpoint.",
           },

@@ -22,7 +22,7 @@ function makeManifest(files: Record<string, FileEntry>): Manifest {
 }
 
 function installed(content: string): Manifest {
-  return makeManifest({ [PATH]: { classification: "Configurable", layer: "core", pristine_hash: hashContent(content) } });
+  return makeManifest({ [PATH]: { classification: "Configurable", pristine_hash: hashContent(content) } });
 }
 
 /** Read from a fixed file map, throwing ENOENT for anything else. */
@@ -46,14 +46,13 @@ function merge(outputPath: string, overrides: Partial<PlannedMerge> = {}): Plann
     outputPath,
     templateFile: outputPath,
     classification: "Configurable",
-    layer: "core",
     pristineContent: undefined,
     ...overrides,
   };
 }
 
 function planWith(merges: PlannedMerge[]): FileChangePlan {
-  return { additions: [], removals: [], merges, skipped: [], reclassified: [], outputToTemplate: {} };
+  return { additions: [], removals: [], merges, skipped: [], reclassified: [], held: [], outputToTemplate: {} };
 }
 
 const renderCtx: RenderContext = { templateDir: "/templates", tokens: {}, config: {}, configKeyOverrides: {} };

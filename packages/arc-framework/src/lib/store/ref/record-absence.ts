@@ -21,7 +21,7 @@ export async function refRecordAbsence(context: RefBackendContext, reference: Re
 }
 
 /** Report established path absence without suggesting restoration of an object that never occupied the tree. */
-export function absentRefRecord(reference: RecordReference, condition = "The record is not present in local state",
+export function absentRefRecord(reference: RecordReference, condition = `The record \`${reference.kind}\` for ${reference.owner.type} \`${reference.owner.name}\` is not present in local state.`,
   remedy = "Pull state or create the record, then retry."): StoreResult<never> {
   return { status: "refused", refusal: { code: "not-found", class: "recoverable", reference,
     condition, remedy: { text: remedy } } };

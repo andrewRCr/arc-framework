@@ -30,24 +30,17 @@ start.
 
 ---
 
-## Planning-entry gate
+## Planning entry
 
 **Session-init grooming resume:** `subjectKind: "groom"`, `subjectKey`, and `generation` identify the selected
-existing grooming set. Continue in its current checkout at **Resolve depth & Class**, without running this fresh-entry
-gate or treating the set key as a backlog stub.
+existing grooming set. Continue in its current checkout at **Resolve depth & Class**, without treating the set key
+as a backlog stub.
 
 **Session-init planning entry:** `stub` identifies the selected backlog stub.
 
-Before drafting, run the mechanical preflight:
-
-```bash
-arc plan check --name <slug> --json
-```
-
-Include `--name` when the design has a working slug; omit it for an unnamed idea. On its `proceed` route, continue to
-**Resolve depth & Class** below once the idea has a work unit: a draft is its work unit's record, and a draft written
-for none is not adopted when saved. For an idea with no work unit yet (`arc status <slug>` finds none), route it by
-WU-worthiness and **confirm with the developer** before acting:
+A draft belongs to a work unit and can only be saved as part of that unit's records. For a named idea, use
+`arc status <slug>` to check whether the work unit exists. If it does, continue to **Resolve depth & Class**.
+For an idea with no work unit yet, choose a route by WU-worthiness and **confirm with the developer** before acting:
 
 - **start now** — WU-worthy → `arc start <name> --new`, then draft in its checkout.
 - **stub** — defer → `arc stub <name>` with `--commitment provisional|planned` and `--priority`. For a planned
@@ -162,8 +155,9 @@ formalization-ready gate:
 
 At loop-exit, assess the draft's formalization-readiness with the [assess-draft-readiness][assess-draft-readiness]
 method. On **ready**, the draft crosses into create-spec; on **not-ready**, re-synthesize against the returned gaps and
-keep iterating. For a gap of entries in the work unit's inbound list (a nonzero pending count from `arc inbox <slug>`),
-run [route-discovered-work][route-discovered-work] at this owner's-pass fire-point:
+keep iterating. For a gap of entries in the work unit's inbound list (a nonzero pending count from `arc inbox <slug>`,
+with the work unit's UID in place of the slug when it is `personal` or `project`), run
+[route-discovered-work][route-discovered-work] at this owner's-pass fire-point:
 
 ```yaml
 route-discovered-work:
@@ -229,6 +223,13 @@ or this reread, then save:
 ```bash
 arc save
 ```
+
+If `arc save` refuses, apply its reported remedy and continue once the edits are saved. After a successful save, inspect
+`arc status --json`. Before the `Class` write, require a ready projection with no `files` or `copies` entries for the
+draft or any other record edited here and no unresolved ARC conflict blocks in those files. Report outstanding
+conditions, finish pending edits, and apply any reported remedies. Recover the intended edits from each aside copy
+before removing it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand line. Then repeat
+the check, save, and status check.
 
 Persist the resolved `Class` with `arc set-class <Class> <slug>`. The `Class` decision is live from the entry read —
 it drove this stage's depth immediately — but its write lands here, at the capture.

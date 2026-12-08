@@ -106,7 +106,7 @@ export type DecodedWorktreeHuskStamp =
     };
 
 /** Trust classification for a structurally valid ownership marker. */
-export type DecodedWorktreeMarkerOwnership =
+type DecodedWorktreeMarkerOwnership =
   | {
       kind: "current";
       subject: WorktreeMarkerSubject;

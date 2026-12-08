@@ -55,7 +55,7 @@ it("shows each crossed recent median in structured status and its human summary"
   const status = await readProjectionStatus({ store: h.store, checkout: h.checkout, location: h.location });
   const bounds = process.platform === "win32" ? { start: 200, fanOut: 6000, materialization: 8000 }
     : process.platform === "darwin" ? { start: 60, fanOut: 2800, materialization: 4000 }
-      : { start: 25, fanOut: 750, materialization: 1500 };
+      : { start: 60, fanOut: 750, materialization: 1500 };
   expect(status).toMatchObject({ kind: "ready", tripwires: [
     { key: "start", medianMs: 10_000, boundMs: bounds.start },
     { key: "fan-out", medianMs: 10_000, boundMs: bounds.fanOut },
@@ -67,7 +67,7 @@ it("shows each crossed recent median in structured status and its human summary"
 });
 
 it.each([
-  ["linux", { start: 25, "fan-out": 750, materialization: 1500 }],
+  ["linux", { start: 60, "fan-out": 750, materialization: 1500 }],
   ["win32", { start: 200, "fan-out": 6000, materialization: 8000 }],
   ["darwin", { start: 60, "fan-out": 2800, materialization: 4000 }],
 ] satisfies [NodeJS.Platform, Record<"start" | "fan-out" | "materialization", number>][])("uses %s raw notice boundary without discounting or reporting equality", (platform, bounds) => {

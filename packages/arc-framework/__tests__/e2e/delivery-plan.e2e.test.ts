@@ -248,10 +248,9 @@ describe("arc delivery", () => {
 });
 
 describe("arc delivery over the in-repo store", () => {
-  // Authoring reads the meta and task list by path and resolves an existing plan through its rename records; entry
-  // inspection, closeout, and native landing readiness resolve the plan through those records too; and the
-  // lifecycle-path case commits the work unit's records to the branch. Only the in-repo store supports these while
-  // delivery is paused.
+  // These cases commit the work unit's meta, task list or rename record to the branch, which authoring, entry
+  // inspection, closeout and native landing readiness then read; the lifecycle-path case commits the unit's other
+  // records too. The store refuses that branch as tracked state.
   useInRepoStoreForEach();
 
   let repository: string;
@@ -1093,6 +1092,13 @@ describe("arc delivery over the in-repo store", () => {
     await installTaskFixture(repository);
     const missing = await runArc(["delivery", "plan", "from-tasks", "--json"], repository);
     expect(missing.exitCode).toBe(1);
+    expect(JSON.parse(missing.stdout)).toMatchObject({
+      command: "delivery plan from-tasks",
+      status: "refused",
+      reason: "invalid-command-input",
+      condition: expect.stringContaining("--design-inventory"),
+      remedy: { text: expect.stringContaining("arc delivery plan inventory schema --json") },
+    });
 
     await writeFile(join(repository, "design-inventory.json"), "{ invalid json\n");
     const invalid = await runArc([
@@ -1109,6 +1115,13 @@ describe("arc delivery over the in-repo store", () => {
     const common = await gitCommonDir(repository);
     await expect(readdir(join(common, "arc", "delivery", "authoring")))
       .rejects.toMatchObject({ code: "ENOENT" });
+
+    await writeDesignInventory(repository);
+    const repaired = await runArc([
+      "delivery", "plan", "from-tasks", "--design-inventory", "design-inventory.json", "--json",
+    ], repository);
+    expect(repaired.exitCode, repaired.stderr + repaired.stdout).toBe(0);
+    expect(JSON.parse(repaired.stdout)).toMatchObject({ command: "delivery plan from-tasks", status: "ok" });
   });
 
   it("inspects reviewed provisional entry without creating delivery records", async () => {

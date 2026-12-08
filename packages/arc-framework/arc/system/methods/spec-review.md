@@ -103,10 +103,13 @@ decision at the caller's existing stop rather than adding a gate. A finding that
 an unsettled fundamental — is a derivation signal: route it back to the design (draft / spec), never paper over it
 in the spec.
 
+**ADR dispositions** (advisory at every Class and review depth). For each decision the spec or amendment settles
+beyond the draft, check whether it carries an ADR disposition. Use [assess-draft-readiness][assess-draft-readiness]
+for the disposition choices and the recording rules for each form. Surface gaps at the caller's existing review stop.
+
 **Novel overlay** (`Class == Novel`, `detailed` only, advisory). Novel work warrants extra coherence and grounding
-care — an invented model has no established pattern to lean on. Add an advisory nudge: was the invented model's
-rationale captured, and was an **ADR-companion** considered (per create-spec's Novel overlay)? A recommendation at
-the finalization stop, never a gate.
+care because an invented model has no established pattern to lean on. Check whether the spec captures the model's
+rationale and surface any gap at the finalization stop.
 
 ---
 
@@ -115,3 +118,4 @@ the finalization stop, never a gate.
 [decompose-work-unit]: ../workflows/arc/work-unit-lifecycle/decompose-work-unit.md
 [amend-design]: ../workflows/arc/supplemental/amend-design.md
 [source-grounding]: source-grounding.md
+[assess-draft-readiness]: assess-draft-readiness.md

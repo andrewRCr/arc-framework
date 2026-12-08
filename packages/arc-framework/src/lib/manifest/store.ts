@@ -2,10 +2,10 @@
  * Manifest I/O — schema validation, reading, and writing manifest.json.
  *
  * The manifest tracks the installed framework version, adopter's init
- * configuration, and per-file metadata (classification, layer, pristine hash).
+ * configuration, and per-file metadata (classification and pristine hash).
  */
 
-import type { Classification, Layer, Manifest } from "../types.js";
+import type { Classification, Manifest } from "../types.js";
 import { MANIFEST_SCHEMA_VERSION } from "../constants.js";
 import { UserFacingError } from "../errors.js";
 import { atomicWriteJson } from "../fs.js";
@@ -18,7 +18,6 @@ const VALID_CLASSIFICATIONS: readonly Classification[] = [
   "Configurable",
   "Scaffolded",
 ];
-const VALID_LAYERS: readonly Layer[] = ["core", "arc-in-git"];
 
 /** Result of manifest validation. */
 export interface ValidationResult {
@@ -91,14 +90,6 @@ export function validateManifest(data: unknown): ValidationResult {
           `File '${path}': invalid classification '${String(fe.classification)}' (expected ${VALID_CLASSIFICATIONS.join(", ")})`,
         );
       }
-      if (
-        typeof fe.layer !== "string" ||
-        !VALID_LAYERS.includes(fe.layer as Layer)
-      ) {
-        errors.push(
-          `File '${path}': invalid layer '${String(fe.layer)}' (expected ${VALID_LAYERS.join(", ")})`,
-        );
-      }
       if (fe.pristine_hash !== undefined && typeof fe.pristine_hash !== "string") {
         errors.push(`File '${path}': invalid 'pristine_hash' (expected string or omitted)`);
       }
@@ -109,7 +100,7 @@ export function validateManifest(data: unknown): ValidationResult {
 }
 
 /**
- * Read and parse a manifest from disk.
+ * Read and parse a manifest from disk, keeping only declared fields in each file entry.
  *
  * @param path - Path to the manifest JSON file
  * @param readFile - Injectable read function for testability
@@ -164,7 +155,14 @@ export async function readManifest(
     );
   }
 
-  return obj as unknown as Manifest;
+  const manifest = obj as unknown as Manifest;
+  const files = Object.fromEntries(
+    Object.entries(manifest.files).map(([path, { classification, pristine_hash }]) => [
+      path,
+      pristine_hash === undefined ? { classification } : { classification, pristine_hash },
+    ]),
+  );
+  return { ...manifest, files };
 }
 
 /**

@@ -6,6 +6,10 @@ import { plantRef } from "../helpers/store/ref-plant.js";
 import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { readStoreConflicts } from "../../src/lib/status/store-conflicts.js";
+import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
+import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
+import { success } from "../helpers/store/suite-tools.js";
 
 const uid = "12345678-1234-4234-8234-123456789abc";
 const otherUid = "abcdef12-1234-4234-8234-123456789abc";
@@ -94,6 +98,34 @@ describe.each(["files", "reftable"] as const)("ref namespace diagnostics (%s)", 
     const first = await f.store.read({ reference });
     expect(first).toMatchObject({ status: "ok", result: { content: "kept" } });
     expect(await f.store.read({ reference })).toEqual(first);
+  });
+  it("reports a malformed record to a listing of its own kind, not to one of another kind", async () => {
+    const f = await createRefReadFixture(format), key = `review/candidate-${uid}.json`;
+    await plantRef(f.root, ref, [{ path: `metadata-${uid}.json`, content: canonicalize(metadata) }, { path: key, content: "{}\n" }]);
+    expect(await f.store.list({ family: "review", kind: "review/candidate" })).toMatchObject({ status: "ok", result: { status: "complete",
+      diagnostics: [expect.objectContaining({ kind: "malformed", key })] } });
+    expect(await f.store.list({ family: "review", kind: "review/conflict-record" })).toMatchObject({ status: "ok", result: { status: "absent" } });
+    expect(await readStoreConflicts({ store: f.store, identity: "test-user" })).toMatchObject({ status: "ok",
+      result: { conflicts: [], warnings: [], incomplete: false } });
+  });
+  it("reports a malformed record in a completed owner's archive to its own kind's listing, not to the conflicts inventory", async () => {
+    const f = await createRefReadFixture(format), quarter = ArchiveQuarterSchema.parse("2026-q4"), archive = `refs/arc/archive/${quarter}`;
+    const made = success(await f.store.write({ action: "put", expected: null, content: makeMetaFixture("alpha"), placement: { kind: "active" },
+      reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "alpha" } }),
+      provenance: { verb: "start", lifecycleAction: "activate" } }));
+    const active = success(await f.store.read({ reference: made.reference }));
+    success(await f.store.write({ action: "put", reference: active.reference, expected: active.version, content: active.content,
+      placement: { kind: "completed", quarter }, provenance: { verb: "archive", lifecycleAction: "archive" } }));
+    if (made.reference.owner.type !== "work-item" || made.reference.owner.uid === undefined) throw new Error("The unit needs a UID");
+    const owner = made.reference.owner.uid, entries = await capturedEntries(f, archive);
+    const folder = entries.find(entry => entry.path.endsWith(`metadata-${owner}.json`))?.path.replace(/metadata-[^/]*$/u, "");
+    if (folder === undefined) throw new Error("The archive holds no folder for the completed unit");
+    const raw = createExecaRawGitExec(f.root), tip = new TextDecoder().decode((await raw(["rev-parse", archive])).stdout).trim();
+    await plantRef(f.root, archive, [...entries, { path: `${folder}review/candidate-${owner}.json`, content: "{}\n" }], { parents: [tip] });
+    expect(await f.store.list({ family: "review", kind: "review/candidate" })).toMatchObject({ status: "ok", result: { status: "complete",
+      diagnostics: [expect.objectContaining({ kind: "malformed", key: expect.stringContaining(`${archive}:${folder}review/candidate-`) })] } });
+    expect(await readStoreConflicts({ store: f.store, identity: "test-user" })).toMatchObject({ status: "ok",
+      result: { conflicts: [], warnings: [], incomplete: false } });
   });
   it("lists an entry whose name is not UTF-8 as one malformed diagnostic and refuses to rewrite its tree", async () => {
     const f = await createRefReadFixture(format);

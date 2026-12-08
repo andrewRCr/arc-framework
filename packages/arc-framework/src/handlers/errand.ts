@@ -57,7 +57,6 @@ import {
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import {
   declareCliOptionSite,
-  declareInteractionSite,
   type CommandInputDeclaration,
 } from "../lib/command-input/declaration.js";
 import { resolvePrimaryWorktreePath } from "../lib/git/worktree-roster.js";
@@ -313,17 +312,11 @@ export interface ErrandCheckOptions {
   target?: string[];
   /** Emit the overlap facts as JSON (for skill consumption). */
   json?: boolean;
-  /** `--local`: skip the oracle's network read; derive from local refs. */
-  local?: boolean;
-  /** `--no-fetch`: Commander sets `fetch === false` — same effect as `--local`. */
-  fetch?: boolean;
 }
 
 /** Validated input for the errand overlap inspection. */
 export const ErrandCheckInputSchema = z.object({
   target: z.array(z.string().trim().min(1)).min(1),
-  local: z.boolean().optional(),
-  fetch: z.boolean().optional(),
   json: z.boolean().optional(),
 }).strict();
 
@@ -371,15 +364,14 @@ export async function handleErrandCheck(
   const identity = await resolveIdentity({ exec });
   const { settings } = await readConfigSettings(cwd);
   const baseBranch = settings["branch.base"];
-  const localOnly = Boolean(opts.local) || opts.fetch === false;
   const store = openDefaultStore(cwd, exec);
   if (store.capabilities.stateOffBranch) {
     if (identity === null) {
-      emitErrandCheckResult({ overlaps: [], notes: ["No identity resolved; configure arc.identity, then rerun the overlap check."] }, [], true, localOnly, opts.json === true);
+      emitErrandCheckResult({ overlaps: [], notes: ["No identity resolved; configure arc.identity, then rerun the overlap check."] }, [], true, opts.json === true);
       return;
     }
     const checked = await runStoreErrandOverlap({ store, cwd, exec, identity, teamMode: settings["team.mode"] === "true", baseBranch, targetPaths });
-    emitErrandCheckResult(checked.result, checked.warnings, checked.reachable, localOnly, opts.json === true);
+    emitErrandCheckResult(checked.result, checked.warnings, checked.reachable, opts.json === true);
     return;
   }
   const parkedSlugs = listParkedSlugs(
@@ -397,7 +389,7 @@ export async function handleErrandCheck(
     cwd,
     identity,
     teamMode: settings["team.mode"] === "true",
-    localOnly,
+    localOnly: false,
     expandLiveOnly: true,
     baseBranch,
     parkedSlugs,
@@ -414,11 +406,10 @@ export async function handleErrandCheck(
     snapshot,
   });
 
-  emitErrandCheckResult(result, warnings, reachable, localOnly, opts.json === true);
+  emitErrandCheckResult(result, warnings, reachable, opts.json === true);
 }
 
-function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings: readonly InFlightWarning[], reachable: boolean,
-  localOnly: boolean, json: boolean): void {
+function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings: readonly InFlightWarning[], reachable: boolean, json: boolean): void {
   if (json) {
     process.stdout.write(`${JSON.stringify(buildErrandCheckJsonEnvelope(result, warnings, reachable))}\n`);
     return;
@@ -439,7 +430,7 @@ function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings:
         : "Advisory caveat — review before proceeding",
     );
   }
-  if (!reachable && !localOnly) {
+  if (!reachable) {
     p.log.warn("Remote unreachable — checked local refs only; work in flight on another machine may be missed.");
   }
   for (const warning of warnings) {
@@ -461,18 +452,11 @@ export interface ErrandOpenOptions {
   /** Emit the producer-validated mutation result without human decoration. */
   json?: boolean;
   /**
-   * Originating `USER-INBOX` capture this errand adopts (its bold title). Marks
-   * the record `inbox`-origin so `arc errand close` drops the capture; omitted
-   * for a free-description launch.
+   * Qualified ID of the inbox capture to adopt. With full protection, opening moves it into the Errand's
+   * description. With partial protection, opening records its origin for a version- or digest-bound removal
+   * attempt at close. Omit for a free-description launch.
    */
   fromInbox?: string;
-  /**
-   * UTF-8 file containing the originating capture's **inner bold title** (one
-   * line), or `-` for stdin. Preferred name; see also `inboxEntryFile`.
-   */
-  inboxTitleFile?: string;
-  /** Compatibility alias of `inboxTitleFile`. */
-  inboxEntryFile?: string;
   /**
    * Always provision a transient worktree rather than occupying a free primary,
    * so the primary stays free for another session. Requires full protection.
@@ -480,29 +464,15 @@ export interface ErrandOpenOptions {
   isolate?: boolean;
 }
 
-const InboxTitleSourcesSchema = z.object({
-  fromInbox: z.string().min(1).optional(),
-  inboxTitleFile: z.string().min(1).optional(),
-  inboxEntryFile: z.string().min(1).optional(),
-});
-
-function titleSourceCount(value: z.infer<typeof InboxTitleSourcesSchema>): number {
-  return [value.fromInbox, value.inboxTitleFile, value.inboxEntryFile]
-    .filter((candidate) => candidate !== undefined).length;
-}
-
 /** Validated input for opening an errand. */
-export const ErrandOpenInputSchema = InboxTitleSourcesSchema.extend({
+export const ErrandOpenInputSchema = z.object({
   slug: SlugSchema,
+  fromInbox: z.string().min(1).optional(),
   type: z.enum(ERRAND_BRANCH_TYPES).optional(),
   intent: z.string().min(1).optional(),
   json: z.boolean().optional(),
   isolate: z.boolean().optional(),
-}).strict().superRefine((value, ctx) => {
-  if (titleSourceCount(value) > 1) {
-    ctx.addIssue({ code: "custom", message: "Provide at most one inbox title source." });
-  }
-});
+}).strict();
 
 /**
  * Open an Errand through the shared identity, allocation, role, and lease
@@ -510,9 +480,8 @@ export const ErrandOpenInputSchema = InboxTitleSourcesSchema.extend({
  * a free primary or spawned checkout; partial protection remains branch- and
  * identity-free in the free primary.
  *
- * `--from-inbox <entry-title>` adopts a `USER-INBOX` capture: the entry is
- * revalidated under the identity notes lock and its title is carried into the
- * identity or partial role.
+ * `--from-inbox <list:id>` adopts an inbox capture by its qualified ID and
+ * records that origin on the Errand identity or partial role.
  */
 export async function handleErrandOpen(
   slug: string,
@@ -614,8 +583,8 @@ async function runErrandOpenHandler(
   const inboxContext = { store, identity, now: () => new Date() };
   let adoption: import("./errand-entry-storage.js").HandlerErrandAdoption;
   try {
-    adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, file: input.inboxTitleFile ?? input.inboxEntryFile, intent: opts.intent, partial: protection === "partial" }, inboxContext,
-      () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox, file: input.inboxTitleFile ?? input.inboxEntryFile }));
+    adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, intent: opts.intent, partial: protection === "partial" }, inboxContext,
+      () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
   } catch (error) { emitErrandOpenFailure("locus.errand-open.inbox", error instanceof Error ? error.message : String(error), opts.json === true); return; }
   const { origin: inbox, writes: entryWrites } = adoption;
 
@@ -727,35 +696,22 @@ function emitErrandOpenFailure(
 
 /** Options for the `arc errand link` subcommand. */
 export interface ErrandLinkOptions {
-  /** USER-INBOX capture title to associate with this errand. */
+  /** Qualified ID of the inbox entry to associate with this errand. */
   fromInbox?: string;
   /** Emit the producer-validated mutation result without human decoration. */
   json?: boolean;
-  /**
-   * UTF-8 file containing the capture's **inner bold title** (one line), or `-`
-   * for stdin. Preferred name; see also `inboxEntryFile`.
-   */
-  inboxTitleFile?: string;
-  /** Compatibility alias of `inboxTitleFile`. */
-  inboxEntryFile?: string;
 }
 
-/** Validated input for linking an errand to exactly one inbox title source. */
-export const ErrandLinkInputSchema = InboxTitleSourcesSchema
-  .extend({ slug: SlugSchema, json: z.boolean().optional() })
-  .strict()
-  .superRefine((value, ctx) => {
-    if (titleSourceCount(value) !== 1) {
-      ctx.addIssue({ code: "custom", message: "Provide exactly one inbox title source." });
-    }
-  });
+/** Validated input for linking an errand to an inbox entry. */
+export const ErrandLinkInputSchema = z.object({
+  slug: SlugSchema,
+  fromInbox: z.string({ error: "Provide --from-inbox <entry>." }).min(1),
+  json: z.boolean().optional(),
+}).strict();
 
 /**
- * Link an already-open errand to a USER-INBOX capture.
- *
- * This is the late-adoption counterpart to `open --from-inbox`: it updates the
- * existing errand record to carry the inbox back-pointer, so the normal close or
- * promote path can drop the capture after the record is removed.
+ * Adopt an inbox capture for an already-open Errand with full protection. Linking moves the capture into the
+ * Errand's description and records its origin.
  */
 export async function handleErrandLink(
   slug: string,
@@ -815,8 +771,8 @@ export async function handleErrandLink(
   let inbox: ErrandInboxOrigin;
   let closedHome: string | undefined;
   try {
-    const adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, file: input.inboxTitleFile ?? input.inboxEntryFile }, inboxContext,
-      () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox, file: input.inboxTitleFile ?? input.inboxEntryFile }));
+    const adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox }, inboxContext,
+      () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
     if (adoption.origin === null) throw new Error("An inbox origin is required.");
     inbox = adoption.origin;
     entryWrites = adoption.writes;
@@ -1240,12 +1196,10 @@ export const ErrandCloseInputSchema = z
   .strict();
 
 /**
- * Complete an Errand after its exact full-mode merge or partial direct-base
- * result is proven, then retire its durable state and originating capture.
- *
- * Full protection finalizes the exact merged identity tail and refs. Partial
- * protection proves the direct-base push and pops its identity-free primary
- * role. Both modes remove only the recorded originating inbox capture.
+ * Complete an Errand and retire its durable state once its delivery is proven. Full protection finalizes
+ * the exact merged identity tail and refs. Partial protection proves the direct-base push, pops its
+ * identity-free primary role, and attempts to remove the originating inbox capture only if its recorded
+ * version or content digest still matches.
  */
 export async function handleErrandClose(
   slug: string,
@@ -1748,8 +1702,6 @@ export const errandCommandInputRegistrations = [
     schema: ErrandCheckInputSchema,
     schemaFields: {
       "option.target": "target",
-      "option.local": "local",
-      "option.no-fetch": "fetch",
       "option.json": "json",
     },
   },
@@ -1761,8 +1713,6 @@ export const errandCommandInputRegistrations = [
       "option.type": "type",
       "option.intent": "intent",
       "option.from-inbox": "fromInbox",
-      "option.inbox-title-file": "inboxTitleFile",
-      "option.inbox-entry-file": "inboxEntryFile",
       "option.isolate": "isolate",
       "option.json": "json",
     },
@@ -1773,8 +1723,6 @@ export const errandCommandInputRegistrations = [
     schemaFields: {
       "operand.slug": "slug",
       "option.from-inbox": "fromInbox",
-      "option.inbox-title-file": "inboxTitleFile",
-      "option.inbox-entry-file": "inboxEntryFile",
       "option.json": "json",
     },
   },
@@ -1984,16 +1932,6 @@ export const errandCommandInputPolicyDeclarations = [
       mutationBoundary: "errand promote subject-generation authority",
       subprocess: "none",
     })],
-  },
-  {
-    commandPath: "errand open", aliases: [], sites: [1, 2].map((occurrence) => declareInteractionSite(
-      { file: "lib/inbox-entry-operand.ts", kind: "explicit-stdin", callee: "process.stdin", occurrence },
-      {
-        acquisition: "explicit-stdin", schemaOwnership: "none", cancellation: "not-applicable",
-        automation: { noInput: "read-explicit-stdin", flags: [], acceptedSyntax: ["-"] },
-        mutationBoundary: "errand open input preflight", subprocess: "explicit-stdin",
-      },
-    )),
   },
 ] satisfies readonly CommandInputDeclaration[];
 
@@ -2211,9 +2149,8 @@ async function resolveLiveInboxAdoption(options: {
   io: ReturnType<typeof createUserIOContext>;
   identity: string;
   literal?: string;
-  file?: string;
 }): Promise<ReturnType<typeof inspectInboxEntry>> {
-  const title = await resolveInboxEntryOperand({ literal: options.literal, file: options.file });
+  const title = resolveInboxEntryOperand({ literal: options.literal });
   const transaction = await withLockedUserInbox(options, ({ content }) => {
     if (content === null) {
       throw new Error(

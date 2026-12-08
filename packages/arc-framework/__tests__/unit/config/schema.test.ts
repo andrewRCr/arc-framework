@@ -67,7 +67,6 @@ describe("ARC config field catalog", () => {
       "hooks.pre_commit": ["enabled", "disabled"],
       "hooks.commit_msg": ["enabled", "disabled"],
       "hooks.pre_push": ["enabled", "disabled"],
-      "hooks.task_numbering": ["error", "warning", "off"],
       "platform.type": ["github", "gitlab", "bitbucket", "azure-devops"],
       "pm.mode": ["none", "arc-in-git", "external"],
       "team.mode": ["false", "true"],
@@ -165,7 +164,6 @@ describe("ARC config field catalog", () => {
       "hooks.test_patterns": ["", "[", "__tests__/"],
       "hooks.strict_meta_ref_patterns": ["", "[", "PRD R[0-9]+"],
       "hooks.meta_ref_patterns": ["", "[", "[Tt]ask"],
-      "hooks.contributor_protected_paths": ["", "[", "active/|backlog/"],
     };
 
     for (const [key, values] of Object.entries(openValues)) {
@@ -233,7 +231,6 @@ describe("ARC config field catalog", () => {
       "hooks.test_patterns",
       "hooks.strict_meta_ref_patterns",
       "hooks.meta_ref_patterns",
-      "hooks.contributor_protected_paths",
     ]);
     const invalid = new Set([
       "worktree.location_template",
@@ -285,7 +282,6 @@ describe("ARC config field catalog", () => {
       ["hooks.pre_commit", "enabled"],
       ["hooks.commit_msg", "enabled"],
       ["hooks.pre_push", "enabled"],
-      ["hooks.task_numbering", "error"],
       ["hooks.skip_extensions", "md|yml|yaml|json|toml|txt|csv|lock|conf|cfg|ini|env|license|makefile"],
       ["hooks.test_patterns", "__tests__/|\\.test\\.|\\.spec\\.|/test/|/tests/"],
       [
@@ -300,7 +296,6 @@ describe("ARC config field catalog", () => {
       ["hooks.subject_max_length", "72"],
       ["hooks.body_max_lines", "100"],
       ["hooks.body_max_line_length", "100"],
-      ["hooks.contributor_protected_paths", "active/|backlog/"],
       ["platform.type", "github"],
       ["review.frontline_sources", "[]"],
       ["review.standard_sources", "[]"],

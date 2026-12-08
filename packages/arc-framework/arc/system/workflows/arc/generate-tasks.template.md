@@ -14,6 +14,7 @@ arc:
     - planning-review
     - source-grounding
     - verification-review
+    - route-discovered-work
 ---
 
 # Workflow: Generate Task List
@@ -34,18 +35,44 @@ is built and reviewed against. Run it once the spec has been created and reviewe
 This stage reads the **scale** axis: the implementation surface and the codebase-grounding breadth a correct
 task plan needs.
 
-Before starting, read the spec thoroughly. If the spec has pre-activation metadata (`**State:**` and/or
-`**Related Work:**` fields), check whether dependencies are resolved. Those fields record state at authoring
-time, so resolve each named blocker against live work-unit state (`arc status <slug>`) rather than reading the
-recorded value — a shipped dependency still listed as blocking is the common case. Stop and confirm with the
-user only on a blocker that is genuinely still open — generating tasks against unresolved dependencies produces
-a plan that can't execute. Pre-activation metadata is removed at activation (see `activate-work-unit.md`
-Step 4), not here — leave the fields in place during task generation.
+Before starting, read the spec thoroughly, and settle its inbound entries through [§ Inbound entry
+check](#inbound-entry-check) first, since a `fold` there can amend it. Then, if the spec has pre-activation metadata
+(`**State:**` and/or `**Related Work:**` fields), check whether dependencies are resolved. Those fields record state at
+authoring time, so resolve each named blocker against live work-unit state (`arc status <slug>`) rather than reading the
+recorded value — a shipped dependency still listed as blocking is the common case. Stop and confirm with the user only
+on a blocker that is genuinely still open — generating tasks against unresolved dependencies produces a plan that can't
+execute. Pre-activation metadata is removed at activation (see `activate-work-unit.md` Step 4), not here — leave the
+fields in place during task generation.
 
 **Stage pointer** — no entry write: reaching generate-tasks always passes through `create-spec`, whose finalization
 already advanced `Current Workflow` here.
 
 ---
+
+## Inbound entry check
+
+Run this first, before the dependency check above and the depth read, so an entry routed into the work unit after spec
+work began is settled before the plan builds on the spec; one routed in later waits for activation's pass, or for
+verification's when the work unit is already `Active`. List the captures that still name this work unit with
+`arc inbox personal --target {name} --json`, held or not, and its inbound list with `arc inbox <list> --json`, where
+`<list>` is `{name}`, or the work unit's UID when `{name}` is `personal` or `project`; `--target` always takes `{name}`.
+A `refused` listing stops here until its remedy is applied. If the inbound list's pending count is nonzero or the
+personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass entry-check
+fire-point:
+
+```yaml
+route-discovered-work:
+  entry: each inbound entry, and each listed capture
+  door: owner's planning pass
+  host: this work unit
+```
+
+Show the outcomes at the Owner's pass and, on confirmation, carry them out, save their edits, and settle each source by
+the steps of [create-spec's inbound entry check][create-spec-inbound]. Its dispositions table retired with the draft, so
+record each rejection or dismissal, with its reason, in the `notes-{name}.md` companion, creating it on first need. A
+`fold` amends the spec under the specification-write reviews above and carries what it changes into the task list and
+its success criteria. No entry stays held at this pass; continue only once the personal listing reports `clear` and the
+inbound list's pending count is zero.
 
 ## Resolve depth & Class
 
@@ -577,11 +604,11 @@ arc save
 ```
 
 If `arc save` refuses, apply its reported remedy and continue once the edits are saved. After a successful save, inspect
-`arc status --json`. Require a ready projection with no `files` or `copies` entries for the task list or any companion
-notes edited here and no unresolved ARC conflict blocks in those files. Report outstanding conditions, finish pending
-edits, and apply any reported remedies. Recover the intended edits from each aside copy before removing it. Resolve
-conflict blocks in place and remove their markers and any resolve-by-hand line. Then repeat `arc check increment`, the
-save, and the status check.
+`arc status --json`. Require a ready projection with no `files` or `copies` entries for the task list, the spec when a
+finding was propagated to it, or any companion notes edited here and no unresolved ARC conflict blocks in those files.
+Report outstanding conditions, finish pending edits, and apply any reported remedies. Recover the intended edits from
+each aside copy before removing it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand
+line. Then repeat `arc check increment`, the save, and the status check.
 
 **Update the meta.** For a pre-start stub, persist the resolved Class with `arc set-class <Class> {name}` and stop.
 For a started work unit in `Planning`, verify that `arc locus` shows this checkout holds `{name}`. Then run
@@ -627,6 +654,8 @@ Activation can be deferred if planning ahead. Activate when implementation is ab
 [activate-work-unit]: work-unit-lifecycle/activate-work-unit.md
 [source-grounding]: ../../methods/source-grounding.md
 [verification-review]: ../../methods/verification-review.md#author-criteria-walk
+[route-discovered-work]: ../../methods/route-discovered-work.md
+[create-spec-inbound]: create-spec.md#inbound-entry-check
 
 [planning-author-checks]: ../../methods/planning-review.md#author-checks
 [planning-offer]: ../../methods/planning-review.md#independent-offer

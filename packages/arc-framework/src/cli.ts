@@ -42,13 +42,11 @@ import type {
   ErrandPromoteOptions,
 } from "./handlers/errand.js";
 import type { ErrandMergeOptions } from "./handlers/errand-merge.js";
-import type { HousekeepCheckOptions } from "./handlers/housekeep.js";
 import type {
   BaseDriftOptions,
   BaseMergeOptions,
   BaseSyncOptions,
 } from "./handlers/base.js";
-import type { PlanCheckOptions } from "./handlers/plan.js";
 import type {
   DeliveryComposeOptions,
   DeliveryPlanAbandonOptions,
@@ -65,8 +63,6 @@ import type {
 import type {
   PromoteOptions,
   StubOptions,
-  ParkOptions,
-  ResumeOptions,
   MaterializeOptions,
   ActivateOptions,
   PublishOptions,
@@ -109,7 +105,6 @@ import type {
 } from "./handlers/integration.js";
 import type {
   ReviewPrePublicationOptions,
-  ReviewPlanningLaneOptions,
   ReviewChangeRequestResolveOptions,
   ReviewMergeMethodResolveOptions,
   ReviewChecksAwaitOptions,
@@ -262,12 +257,6 @@ checkCmd
     },
   ));
 
-program
-  .command("hook-remedy-roadmap-conflict", { hidden: true })
-  .action(async () => {
-    await (await import("./scripts/remedy-roadmap-conflict.js")).runRoadmapConflictAutoRemedyCommand();
-  });
-
 const storeCmd = program.command("store").description("Manage ARC state stored in Git refs");
 storeCmd.command("repair-review-roots")
   .description("Preview competing approvals and explicitly select one eligible branch while retaining every approved response.")
@@ -290,7 +279,6 @@ storeCmd.command("migrate").description("Move stored state or finish a recorded 
   .option("--to <remote-or-url>", "Move state to a remote or backing URL")
   .option("--trial", "Build and report the move without landing it")
   .option("--leave-source", "Finish leaving the recorded source")
-  .addOption(new Option("--import", "Import the current operational state").hideHelp())
   .option("--json", "Emit the move report or refusal as JSON")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true },
     async (context, options: import("./commands/store-migrate.js").StoreMigrateOptions) => {
@@ -458,12 +446,10 @@ program
   .option("--preflight", "Emit a canonical read-only starter map for the storage backend")
   .option("--execute <cut-map>", "Create members and store a cut for retirement with --finish")
   .option("--extract <cut-map>", "Create members and store an extraction that keeps the origin work unit")
-  .option("--finish [cut-map]", "Preview finishing a stored cut with --finish. Apply it with --finish --apply <authority>. "
-    + "The cut-map operand is for the in-repo backend only")
+  .option("--finish", "Preview finishing a stored cut with --finish. Apply it with --finish --apply <authority>.")
   .option("--revise [cut-map]", "Emit a fresh map without an operand, or preview a revision from the supplied map")
   .option("--discard", "Preview discarding a stored cut. Use --apply to land the preview")
   .option("--apply <authority>", "Apply an approved finish, revision, or discard preview authority")
-  .option("--advance-base <cut-map>", "Unsupported for stored cuts. Use --finish to preview the stored cut")
   .action(withInteractionContext(
     {
       machineReadable: isDecomposeMachineReadableInvocation,
@@ -531,25 +517,12 @@ program
   ));
 
 program
-  .command("park [slug]")
-  .description("Shelve a started work unit off the active set (defaults to the current WU)")
-  .option("--reason <text>", "Why the work unit is being parked (required)")
-  .option("--land <commit>", "Stage an exact planning transition on a partial-protection base")
-  .action(withInteractionContext(
-    {},
-    async (context, slug: string | undefined, opts: ParkOptions) => {
-      await (await import("./handlers/lifecycle.js")).handlePark(slug, opts, context);
-    },
-  ));
-
-program
   .command("resume [slug]")
   .description("Clear a work unit's pause in the ref store")
-  .option("--here", "Unsupported by the ref store. Use arc materialize <slug> --here to bind this checkout")
   .action(withInteractionContext(
     {},
-    async (context, slug: string | undefined, opts: ResumeOptions) => {
-      await (await import("./handlers/lifecycle.js")).handleResume(slug, opts, context);
+    async (context, slug: string | undefined) => {
+      await (await import("./handlers/lifecycle.js")).handleResume(slug, context);
     },
   ));
 
@@ -571,7 +544,6 @@ program
   .command("activate [slug]")
   .description("Raise a planning work unit to Active (defaults to the current WU)")
   .option("--type <type>", "Working-branch type, e.g. `feat` — composes `<type>/<slug>` (required)")
-  .option("--task <task>", "First task to orient on → meta `Next Task` (required)")
   .option("--action <action>", "Next action pointer → meta `Next Action` (required)")
   .action(withInteractionContext(
     {},
@@ -593,7 +565,6 @@ program
 program
   .command("publish [slug]")
   .description("Schedule publication for an Active work unit: Active → Integrating (defaults to the current WU)")
-  .option("--last-completed <work>", "Override meta `Last Completed` (default: the task list's last completed task)")
   .option("--action <action>", "Override meta `Next Action` (default: the publication boundary's own pointer)")
   .option("--allow-advisories", "Retain every surfaced advisory-only reconcile finding and enter review")
   .option("--json", "Emit the typed publication-resume boundary as JSON")
@@ -681,10 +652,6 @@ program
   .option("--branch <branch>", "Reap a merged recordless chore/<slug> branch by exact name")
   .option("--husk <absolute-path>", "Replay cleanup for one exact registered detached husk")
   .option("-y, --yes", "Confirm removal of eligible stamped husks when no name or branch is supplied")
-  .option(
-    "--force",
-    "Compatibility spelling for evidence-backed cleanup; grants no additional authority",
-  )
   .action(withInteractionContext(
     { yes: "authority" },
     async (context, name: string | undefined, opts: TeardownOptions) => {
@@ -865,8 +832,6 @@ errand
   .command("check")
   .description("Report which in-flight work units and Errands touch the target path(s) — advisory, never blocks")
   .option("--target <paths...>", "Target path(s) the errand will edit (prefix-matched)")
-  .option("--local", "Skip the oracle's network read; check local refs only (alias: --no-fetch)")
-  .option("--no-fetch", "Skip the oracle's network read; check local refs only")
   .option("--json", "Emit overlap facts as JSON (for skill consumption)")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
@@ -881,8 +846,6 @@ errand
   .option("--type <type>", "Errand branch nature-type: fix, chore, refactor, or hotfix (default: chore; full protection only)")
   .option("--intent <text>", "Free-text statement of the errand's concern (default: the slug)")
   .option("--from-inbox <list:id>", "Adopt an inbox entry by personal:<id> or project:<id> from arc inbox")
-  .option("--inbox-title-file <path>", "Unsupported by the ref store. Use --from-inbox with a qualified entry ID")
-  .option("--inbox-entry-file <path>", "Unsupported by the ref store. Use --from-inbox with a qualified entry ID")
   .option("--isolate", "Always provision a transient worktree, leaving the primary free (full protection only)")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(
@@ -896,8 +859,6 @@ errand
   .command("link <slug>")
   .description("Move an inbox entry into an in-flight Errand's description")
   .option("--from-inbox <list:id>", "Select the entry by personal:<id> or project:<id> from arc inbox")
-  .option("--inbox-title-file <path>", "Unsupported by the ref store. Use --from-inbox with a qualified entry ID")
-  .option("--inbox-entry-file <path>", "Unsupported by the ref store. Use --from-inbox with a qualified entry ID")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
@@ -949,8 +910,7 @@ errand
   .command("close <slug>")
   .description("Complete an Errand by slug or UID and release its checkout occupancy. With the ref store and partial "
     + "protection (the default), close removes the originating inbox entry only if it matches the recorded version or content digest. "
-    + "Full protection moves the entry into the Errand description when opened by ID. With branch-backed state, "
-    + "close removes entries opened by title from the inbox. Import moves a unique title match from the inbox into the Errand description.")
+    + "Full protection moves the entry into the Errand description when opened by ID.")
   .option("--confirm-foreign-generation <generation>", "Confirm the exact foreign Errand generation")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(
@@ -989,24 +949,6 @@ errand
     },
   ));
 
-const housekeep = program
-  .command("housekeep")
-  .description(
-    "Between-WU drain operations. `check` classifies the write context (base-branch vs. "
-    + "work-unit branch) so the drain's base-branch-write precondition is enforced mechanically.",
-  );
-
-housekeep
-  .command("check")
-  .description("Classify the write context — base-branch (proceed), WU branch (relocate), or degenerate (refuse)")
-  .option("--json", "Emit the write-context classification as JSON (for skill consumption)")
-  .action(withInteractionContext(
-    { machineReadable: (opts) => opts.json === true },
-    async (context, opts: HousekeepCheckOptions) => {
-      await (await import("./handlers/housekeep.js")).handleHousekeepCheck(opts, context);
-    },
-  ));
-
 const baseCmd = program
   .command("base")
   .description("Local integration-base operations");
@@ -1027,7 +969,6 @@ baseCmd
   .description("Merge one checkpointed base revision append-only")
   .requiredOption("--expected-base <oid>", "Exact base revision approved by the checkpoint")
   .requiredOption("--expected-head <oid>", "Exact Candidate head approved by the checkpoint")
-  .option("--regenerate-roadmap", "Apply the checkpoint-authorized ROADMAP-only conflict remedy")
   .action(withInteractionContext(
     { machineReadable: () => true },
     async (context, opts: BaseMergeOptions) => {
@@ -1043,25 +984,6 @@ baseCmd
     { machineReadable: (opts) => opts.json === true },
     async (context, opts: BaseSyncOptions) => {
       await (await import("./handlers/base.js")).handleBaseSync(opts, context);
-    },
-  ));
-
-const plan = program
-  .command("plan")
-  .description(
-    "Planning-entry operations. `check` classifies the write context before drafting (committable "
-    + "→ proceed, else redirect to start / stub / errand) so a draft never lands where it can't commit.",
-  );
-
-plan
-  .command("check")
-  .description("Classify the planning-entry route — committable (proceed) or not (redirect to start / stub / errand)")
-  .option("--name <slug>", "The design's WU-name slug — gates the draft-presence check")
-  .option("--json", "Emit the planning-entry route as JSON (for skill consumption)")
-  .action(withInteractionContext(
-    { machineReadable: (opts) => opts.json === true },
-    async (context, opts: PlanCheckOptions) => {
-      await (await import("./handlers/plan.js")).handlePlanCheck(opts, context);
     },
   ));
 
@@ -1386,47 +1308,16 @@ program
 const userCmd = program
   .command("user")
   .description(
-    "Manage ARC user directory and portability — see also `arc sync` for the cross-concern orchestrator",
+    "Manage personal ARC records and synchronize user notes",
   );
 
 userCmd
   .command("add <identity>")
-  .description("Create a user directory for a team member")
+  .description("Prepare the identity's inbox and working memory")
   .action(withInteractionContext(
     {},
     async (context, identity: string) => {
       await (await import("./handlers/user.js")).handleUserAdd(identity, context);
-    },
-  ));
-
-userCmd
-  .command("open <wu-name>")
-  .description("Unsupported by the ref store. Use arc handoff write to save session context in the work unit's meta")
-  .action(withInteractionContext(
-    {},
-    async (context, wuName: string) => {
-      await (await import("./handlers/user.js")).handleUserOpen(wuName, context);
-    },
-  ));
-
-userCmd
-  .command("close <wu-name>")
-  .description("Close per-WU user workspace subdir (removes user/{identity}/<wu-name>/ recursively)")
-  .action(withInteractionContext({}, async (context, wuName: string) => {
-    void context;
-    await (await import("./handlers/user.js")).handleUserClose(wuName);
-  }));
-
-userCmd
-  .command("inbox-mark-execute-bound")
-  .description("Atomically mark and order the complete execute-bound USER-INBOX queue as JSON")
-  .usage("<file | ->")
-  .argument("<input>", "Versioned JSON request file, or - for stdin")
-  .addHelpText("after", '\nRequest JSON:\n  {"schemaVersion":1,"orderedTitles":["First","Second"]}\n')
-  .action(withInteractionContext(
-    { machineReadable: () => true },
-    async (context, input: string) => {
-      await (await import("./handlers/user.js")).handleUserInboxMarkExecuteBound(input, context);
     },
   ));
 
@@ -1444,16 +1335,13 @@ userCmd
 
 userCmd
   .command("inbox-remove")
-  .argument("[title]", "Inbox entry title (in-repo backend only)")
   .option("--id <id>", "Entry ID from arc inbox personal")
   .option("--expected-version <version>", "Exact entry version observed when listing")
   .description("Remove a personal inbox entry by ID and exact version from arc inbox personal")
-  .option("--inbox-title-file <path>", "Unsupported by the ref store. Use --id and --expected-version")
-  .option("--inbox-entry-file <path>", "Unsupported by the ref store. Use --id and --expected-version")
   .action(withInteractionContext(
     {},
-    async (context, slug: string | undefined, opts: UserInboxRemoveOptions) => {
-      await (await import("./handlers/user.js")).handleUserInboxRemove(slug, opts, context);
+    async (context, opts: UserInboxRemoveOptions) => {
+      await (await import("./handlers/user.js")).handleUserInboxRemove(opts, context);
     },
   ));
 
@@ -1650,8 +1538,6 @@ activeCmd
 activeCmd
   .command("in-flight")
   .description("Emit the oracle-backed in-flight set — your work units and errands across worktrees and machines")
-  .option("--local", "Skip the network read; derive from local refs (alias: --no-fetch)")
-  .option("--no-fetch", "Skip the network read; derive from local refs")
   .option("--json", "Emit the typed result as JSON")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
@@ -1768,8 +1654,6 @@ program
   .option("--fetch", "Pull remote store state before rendering bare status, a slug, --user, --project, or --conflicts")
   .option("--local", "Skip the store pull requested by --fetch, regardless of flag order")
   .option("--no-fetch", "Cancel an earlier --fetch store pull")
-  .option("--staged", "Unsupported by the ref store. Use --project to render the store view")
-  .option("--write", "Unsupported by the ref store. Use --project to render the store view")
   .addOption(
     new Option(
       "--write-compaction-seed",
@@ -1877,6 +1761,21 @@ program
     async (_context, opts: { changed?: boolean; json?: boolean }) => {
       const binding = projectionCommandBinding();
       await (await import("./handlers/selection.js")).handleSelection(opts, binding.store, binding.checkout);
+    },
+  ));
+
+// --- Edit ---
+
+program
+  .command("edit")
+  .description("Open one archived file for editing until arc save")
+  .argument("<path>", "Archived file to open for editing")
+  .option("--json", "Emit the complete edit result as JSON")
+  .action(withInteractionContext(
+    { machineReadable: opts => opts.json === true },
+    async (_context, path: string, opts: { json?: boolean }) => {
+      const binding = projectionCommandBinding();
+      await (await import("./handlers/edit.js")).handleEdit({ path, ...opts }, binding.store, binding.checkout);
     },
   ));
 
@@ -2246,57 +2145,6 @@ reviewCmd
   .hook("preAction", rejectUnsupportedReviewJson)
   .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-readiness-request",
     async (input, context) => (await import("./handlers/review.js")).handleReviewReadiness(input, {}, context))));
-
-reviewCmd
-  .command("planning-lane")
-  .description("Classify an exact Git change for planning clearance")
-  .argument("<base>", "Full base commit SHA, 40 or 64 hex characters")
-  .argument("<head>", "Full head commit SHA, the same width as base")
-  .option("--repository <path>", "Repository containing both exact commits")
-  .action(async (base: string, head: string, opts: ReviewPlanningLaneOptions) => {
-    await (await import("./handlers/review.js")).handleReviewPlanningLane(base, head, opts);
-  });
-
-const planningGroomingResolveHelp = JSON.stringify({
-  schemaVersion: 1,
-  target: {
-    baseRef: "main",
-    diffBaseSha: "0".repeat(40),
-    headSha: "1".repeat(40),
-  },
-  routingFacts: {
-    contentKind: "documentation",
-    reviewRisk: "routine",
-    changeDeterminacy: "atomic",
-    ownership: "self",
-    surfaceAuthority: "planning-grooming",
-  },
-});
-
-reviewCmd
-  .command("planning-grooming")
-  .description("Transient planning-grooming review applicability")
-  .command("resolve")
-  .description("Resolve exact planning-grooming review exemption as JSON")
-  .usage("[file | -] [--schema]")
-  .argument("[input]", "Versioned JSON request file, or - for stdin")
-  .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .addHelpText("after", `\nRequest JSON:\n  ${planningGroomingResolveHelp}\n`)
-  .action(withInteractionContext(
-    { machineReadable: true },
-    async (context, input: string | undefined, opts: { schema?: boolean }) => {
-      if (opts.schema === true) {
-        (await import("./handlers/review.js")).handleReviewRequestSchema(
-          "review-planning-grooming-resolve-request",
-          input,
-        );
-        return;
-      }
-      await (await import("./handlers/review.js")).handleReviewPlanningGroomingResolve(input ?? "", {}, context);
-    },
-  ));
 
 reviewCmd
   .command("resolve")

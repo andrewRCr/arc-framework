@@ -1,3 +1,5 @@
+import { toForwardSlash } from "../../src/lib/fs.js";
+import { jsonText } from "../helpers/json-text.js";
 import { makeHuskStamp } from "../helpers/worktree-husk-fixture.js";
 import { SessionInitProbeResultSchema } from "../../src/commands/status/schema.js";
 import { teardownOperand } from "../../src/lib/work-unit/store-retirement-evidence.js";
@@ -144,8 +146,8 @@ it("named release refuses two unbound matches and releases the remaining one aft
   const before = lifecycleSuccess(await h.store.version()), firstMarker = await readWorktreeMarker(first), secondMarker = await readWorktreeMarker(second);
   const refused = await repairCli(h, ["locus", "release", "example", "--json"], { store: h.store });
   expect(refused.exitCode).toBe(1);
-  expect(refused.stdout).toContain(first);
-  expect(refused.stdout).toContain(second);
+  expect(refused.stdout).toContain(jsonText(first));
+  expect(refused.stdout).toContain(jsonText(second));
   expect(refused.stdout).toContain("arc locus release");
   expect(await readWorktreeMarker(first)).toEqual(firstMarker);
   expect(await readWorktreeMarker(second)).toEqual(secondMarker);
@@ -435,7 +437,7 @@ it("executes session init's archived UID offer while preserving the live holder'
   const result = await repairCli(h, report.teardown.argv.slice(1), { store: h.store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   await expect(stat(h.archivedPath)).rejects.toMatchObject({ code: "ENOENT" });
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(h.archivedPath);
+  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(toForwardSlash(h.archivedPath));
   expect((await h.exec("git", ["symbolic-ref", "--short", "HEAD"], { cwd: livePath })).stdout).toBe(branch);
   expect((await h.exec("git", ["rev-parse", `refs/heads/${branch}`])).stdout).toBe(head);
   expect((await h.exec("git", ["ls-remote", "--heads", "origin", `refs/heads/${branch}`])).stdout).toContain(head);

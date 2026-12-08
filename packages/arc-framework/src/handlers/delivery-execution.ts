@@ -57,7 +57,7 @@ import {
   rewriteDeliveryMemberRef,
 } from "../lib/delivery/git-materialization.js";
 import { closeoutCompletedDelivery } from "../lib/delivery/closeout.js";
-import { GitDeliveryRenameTransitionSource } from "../lib/delivery/plan-resolution.js";
+import { createDeliveryRenameTransitionSource } from "../lib/delivery/plan-resolution.js";
 import {
   bindInitialDeliveryRef,
   bindInitialDeliveryRequest,
@@ -4119,7 +4119,7 @@ async function executeDeliveryCommand(
       renameAuthority: baseBranch === ""
         ? { status: "unestablished" }
         : { status: "established", ref: `refs/heads/${baseBranch}` },
-      renameTransitionSource: new GitDeliveryRenameTransitionSource(createRawGitExec(cwd), reviewRecordStore.capabilities),
+      renameTransitionSource: createDeliveryRenameTransitionSource(createRawGitExec(cwd), reviewRecordStore),
       residue: {
         observeRefreshCandidates: (planId) => observeDeliveryRefreshCandidateRefs(exec, planId),
         observeCandidate: (ref) => observeDeliveryLocalRef(exec, ref),

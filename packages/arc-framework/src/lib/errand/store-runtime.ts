@@ -1,10 +1,11 @@
 /** Expected-version ordinary Errand operations over the selected operational store. */
 import { SlugSchema, ArchiveQuarterSchema } from "../kernel/index.js";
 import type { Store } from "../store/contract.js";
-import { OwnerIdentitySchema, recordReferences, sameReference } from "../store/identity.js";
+import { OwnerIdentitySchema, recordReferences, sameReference, type RecordReference } from "../store/identity.js";
 import type { StoreRecord } from "../store/read.js";
+import { isCompletedWorkItemTie, observeGeneration, readSlugHistory } from "../store/slug-history.js";
 import type { Links } from "../store/links.js";
-import type { Mutation } from "../store/write.js";
+import type { Mutation, RecordObservation } from "../store/write.js";
 import { createProjectIdentityReader, resolveProjectIdentity } from "../store/project-identity.js";
 import { bindStoreSyncPort, type StoreSyncPort } from "../store/operational-sync.js";
 import { consumePull, writePullNotices } from "../store/pull-consumption.js";
@@ -25,11 +26,14 @@ export interface ErrandStoreOptions {
   provenanceVerb?: string;
   companionWrites?: readonly Mutation[];
   landingCommit?: NonNullable<Links["landingCommit"]>;
+  /** Whether the read serves `arc errand open`, which may take a slug that only completed work items hold. */
+  opening?: boolean;
 }
 /** Exact readable active record, or an actionable expected failure. */
 export type StoreErrandRead = { kind: "ready"; record: TransientIdentityRecord | null }
   | { kind: "refused"; reason: string } | { kind: "error"; message: string };
-type Basis = { kind: "ready"; saved: StoreRecord | null; record: OrdinaryErrandRecord | null }
+/** `history` fences the completed generations a new Errand reuses the slug of, so a change after the read refuses it. */
+type Basis = { kind: "ready"; saved: StoreRecord | null; record: OrdinaryErrandRecord | null; history?: readonly RecordObservation[] }
   | Extract<StoreErrandRead, { kind: "refused" | "error" }>;
 
 /** Read only active ordinary Errands, pulling through the invocation's sync port first.
@@ -39,7 +43,7 @@ type Basis = { kind: "ready"; saved: StoreRecord | null; record: OrdinaryErrandR
  * @returns Valid owned Errand, absence, or refusal.
  */
 export async function readStoreErrand(options: ErrandStoreOptions, slug: string, claimId?: string): Promise<StoreErrandRead> {
-  const basis = await readBasis(options, slug, claimId);
+  const basis = await readBasis(options, slug, claimId, false, options.opening === true);
   return basis.kind === "ready" ? { kind: "ready", record: basis.record } : basis;
 }
 /** Apply today's pure ordinary transition once against the version observed through the store.
@@ -50,7 +54,7 @@ export async function readStoreErrand(options: ErrandStoreOptions, slug: string,
 export async function transitionStoreErrand(options: ErrandStoreOptions, request: OrdinaryErrandTransition): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>> {
   const slug = request.kind === "create" ? request.record.slug : request.previous.slug;
   const claimId = request.kind === "create" ? undefined : request.previous.claimId;
-  const basis = await readBasis(options, slug, claimId, request.kind === "retire");
+  const basis = await readBasis(options, slug, claimId, request.kind === "retire", request.kind === "create");
   if (basis.kind !== "ready") return transactionFailure(basis);
   if (request.kind === "retire" && basis.saved?.placement?.kind === "completed") return { kind: "idempotent", value: null, tip: null };
   const owned = request.kind === "create" ? { ...request, record: { ...request.record, owner: SlugSchema.parse(options.identity) } } : request;
@@ -71,7 +75,7 @@ export async function transformStoreErrand(options: ErrandStoreOptions, previous
   if (retire && basis.kind === "ready" && basis.saved?.placement?.kind === "completed") return { kind: "idempotent", value: null, tip: null };
   return basis.kind === "ready" ? applyTransform(options, previous.slug, basis, transform, retire ? previous : undefined) : transactionFailure(basis);
 }
-async function readBasis(options: ErrandStoreOptions, slug: string, claimId?: string, completed = false): Promise<Basis> {
+async function readBasis(options: ErrandStoreOptions, slug: string, claimId?: string, completed = false, opening = false): Promise<Basis> {
   const pulled = consumePull(await (options.sync ?? bindStoreSyncPort(options.store)).pull());
   writePullNotices(pulled.notices, options.writeNotice);
   if (pulled.kind === "stop") return { kind: "refused", reason: pulled.reason };
@@ -79,17 +83,34 @@ async function readBasis(options: ErrandStoreOptions, slug: string, claimId?: st
     ? await options.store.lookup(claimId === undefined ? { kind: "slug", slug: SlugSchema.parse(slug) }
       : { kind: "claim", claim: { kind: "errand", slug: SlugSchema.parse(slug), claimId } })
     : { status: "ok" as const, result: { reference: options.selectedRecord.reference } };
-  if (found.status === "refused") return found.refusal.code === "not-found" ? { kind: "ready", saved: null, record: null }
-    : { kind: "refused", reason: formatRefusal(found.refusal) };
+  if (found.status === "refused") {
+    if (found.refusal.code === "not-found") return { kind: "ready", saved: null, record: null };
+    return opening && claimId === undefined && isCompletedWorkItemTie(found.refusal) ? openOverHistory(options, slug, found.refusal.candidates)
+      : { kind: "refused", reason: formatRefusal(found.refusal) };
+  }
   const read = await options.store.read({ reference: found.result.reference });
   if (read.status === "refused" && read.refusal.code === "not-found" && options.selectedRecord !== undefined) return { kind: "ready", saved: null, record: null };
   if (read.status === "refused") return { kind: "refused", reason: formatRefusal(read.refusal) };
+  const { reference, placement } = read.result;
+  if (opening && claimId === undefined && placement?.kind === "completed"
+    && (reference.kind === "work-item/meta" || reference.kind === "work-item/record")) return openOverHistory(options, slug, [reference]);
   return decodeBasis(read.result, slug, options.identity, completed);
+}
+/** Completed work items under the slug are history an opening Errand may take, unless one still has conflicts. */
+async function openOverHistory(options: ErrandStoreOptions, slug: string, named: readonly RecordReference[]): Promise<Basis> {
+  const history = await readSlugHistory(options.store, slug, named);
+  if (history.status === "refused") return { kind: "refused", reason: formatRefusal(history.refusal) };
+  for (const record of history.result) {
+    const conflict = errandConflict(record);
+    if (conflict !== null) return conflict;
+  }
+  return { kind: "ready", saved: null, record: null, history: history.result.map(observeGeneration) };
 }
 function decodeBasis(saved: StoreRecord, slug: string, identity: string, completed: boolean): Basis {
   const conflict = errandConflict(saved);
   if (conflict !== null) return conflict;
-  if (saved.reference.kind !== "work-item/record") return { kind: "refused", reason: `The slug ${slug} belongs to a work unit; choose another Errand slug.` };
+  if (saved.reference.kind !== "work-item/record") return { kind: "refused",
+    reason: `The slug ${slug} belongs to ${saved.reference.kind === "cohort/document" ? "a cohort" : "a work unit"}; choose another Errand slug.` };
   if (saved.placement?.kind !== "active" && !(completed && saved.placement?.kind === "completed")) return { kind: "ready", saved: null, record: null };
   const decoded = deserializeTransientIdentityRecord(saved.content, saved.reference.owner.name);
   if (decoded.kind !== "valid" || decoded.record.kind !== "errand" || decoded.record.purpose !== "errand") {
@@ -114,7 +135,8 @@ async function applyTransform(options: ErrandStoreOptions, slug: string, basis: 
   const primaryGuard = companions.find(write => sameReference(write.reference, reference));
   if (primaryGuard !== undefined && primaryGuard.expected !== mutation.expected) return { kind: "refused", reason: "The Errand primary changed after entry preparation. Read its entries again, then retry; no writes were applied." };
   const written = await options.store.batch({ writes: [mutation, ...companions.filter(write => !sameReference(write.reference, reference))],
-    provenance: { verb: options.provenanceVerb ?? "errand", lifecycleAction: retirement === undefined ? "update" : "retire" } });
+    provenance: { verb: options.provenanceVerb ?? "errand", lifecycleAction: retirement === undefined ? "update" : "retire" },
+    ...basis.history === undefined || basis.history.length === 0 ? {} : { observations: [...basis.history] } });
   if (written.status === "ok") return { kind: "applied", value: decision.value, tip: "store" };
   if (written.refusal.code === "version-conflict") return rereadExpectedMutation(options.store, slug,
     { reference, content, placement: placement.kind, links }, decision.value);

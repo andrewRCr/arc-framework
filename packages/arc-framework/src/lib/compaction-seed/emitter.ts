@@ -198,7 +198,7 @@ export async function emitCompactionSeed(
     && options.envelope.derivedLocusState.value.entering.kind === "selected") {
     const entering = options.envelope.derivedLocusState.value.entering;
     const workingMemoryPath = loadSet.entries.find((entry) =>
-      entry.path.endsWith("/WORKING-MEMORY.md"))?.path ?? null;
+      /[\\/]WORKING-MEMORY\.md$/u.test(entry.path))?.path ?? null;
     try {
       if (entering.row.kind === "unresolved-checkout") {
         metaPath = null;

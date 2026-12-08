@@ -72,8 +72,10 @@ that workflow owns publication, state binding, member pull requests, and the lan
 rendering `recommendedActionText`; any other route also stops as an integration-entry contract violation. Do not perform
 this entry dispatch on the `shipped` tail, which has already crossed initial publication.
 
-Resolve the branch head, then invoke `arc review change-request resolve --head-ref {type}/{name} --head-sha {head-sha}`.
-Follow its typed state:
+Set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is this work unit;
+activation can keep a linked branch whose name is not `{type}/{name}`. When no row holds the unit or its branch is null,
+stop and report that the unit's branch link is missing, and never construct the name. Resolve the branch head, then
+invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. Follow its typed state:
 
 | Resolver and change-request state              | Demonstrably already ran     | Resume at                                                      |
 | ---------------------------------------------- | ---------------------------- | -------------------------------------------------------------- |
@@ -87,34 +89,45 @@ Follow its typed state:
 For a `shipped` resume whose resolver returns `ambiguous` with `headAhead: true`, use Step 10's exact PR-head
 lookup, then dispatch on the resolved state above.
 
-Resolve worktree/branch presence with `git worktree list` and `git branch --list {type}/{name}`. Within the
+Resolve worktree/branch presence with `git worktree list` and `git branch --list {branch}`. Within the
 suspendable review cycle, resume the first incomplete candidate-tail step. Preserve composition already written
 into the meta's archive-phase sections. For a persisted archive, use the recovery route in Step 8 to finish
 publication and any outstanding cohort Closeout. Steps 10–11 are individually re-runnable.
 
-Before selecting the merged-PR tail, verify the meta contains Completion Notes and any applicable Release Notes.
-Under `with-integration`, the resolver reports `shipped` in `completed`. A merged PR proves only that the merge ran,
-not that composition or archival ran. If a required product is absent, preserve the branch and worktree and do not
-invoke `arc teardown`. Write the missing composition into the meta and save it with `arc save`, running
-`arc check increment` first while the meta is not yet archived, and run [`archive-work-unit.md`][archive-work-unit]
-under `with-integration` when the archive has not run. Under `manual`, finish archival in Step 11. Before a
-merged `with-integration` resume enters the Step 10 tail, use Step 8's archive recovery route if completion of
-archive publication or cohort Closeout is unconfirmed.
+Before selecting the merged-PR tail, verify the meta contains Completion Notes and any applicable Release Notes. Under
+`with-integration`, the resolver reports `shipped` in `completed`. A merged PR proves only that the merge ran, not that
+composition or archival ran. If a required product is absent, preserve the branch and worktree and do not invoke
+`arc teardown`. Write the missing composition into the meta and save it with `arc save`, running `arc check increment`
+first while the meta is not yet archived, and run [`archive-work-unit.md`][archive-work-unit] under `with-integration`
+when the archive has not run. Under `manual`, the archive awaits its own invocation, as Step 11 describes. Before a
+merged `with-integration` resume enters the Step 10 tail, use Step 8's archive recovery route if completion of archive
+publication or cohort Closeout is unconfirmed.
+
+The push action starts with the review copy. In the checkout that has `{branch}` checked out, check for a staged
+modification of the review copy that local HEAD already tracks:
+
+```bash
+git diff --cached --name-only --diff-filter=M HEAD -- .arc/specs/{name}/spec-{name}.md
+```
+
+When it lists the copy, commit only that path as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when no
+attestation reported `designExport`, and take `{head-sha}` from the resulting branch head.
 
 > [!CAUTION]
-> `push-interlock` release — `workflowPush`: `-u origin {type}/{name}`.
+> `push-interlock` release — `workflowPush`: `-u origin {branch}`.
 
-**Push the WU branch upstream.** Re-entry from the no-PR resume row starts here; pushing an unchanged branch is
-idempotent, so both transitioned-but-unpushed and pushed-but-uncreated interruptions use this same resume action.
+**Push the WU branch upstream.** Re-entry from the no-PR resume row starts at the review-copy check above; pushing an
+unchanged branch is idempotent, so both transitioned-but-unpushed and pushed-but-uncreated interruptions use this same
+resume action.
 
-Invoke `arc review change-request resolve --head-ref {type}/{name} --head-sha {head-sha}`. `none /
+Invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. `none /
 create-change-request` continues below; `open / reuse-change-request` proceeds to Step 2; `closed-unmerged /
 reopen-change-request` reopens before Step 2; `merged-at-head / complete` enters the merged tail. Every other typed
 action stops. This resolver call is the pre-create exact-head validation.
 
 Immediately before creation, re-resolve the current head with:
 
-`arc review change-request resolve --head-ref {type}/{name} --head-sha {head-sha} --require-remote`. Continue only from
+`arc review change-request resolve --head-ref {branch} --head-sha {head-sha} --require-remote`. Continue only from
 `none / create-change-request`; every other typed action dispatches as above. This exact replay requires the remote
 branch itself to carry the creation head.
 
@@ -125,8 +138,8 @@ Before creation, load [pull-request-format][pull-request-format] and follow its 
 from the diff, design, and verification, not release notes. Open the single PR on the resolved action:
 
 ```bash
-gh pr create --base {base-branch} --head {type}/{name}            # open-plain
-gh pr create --base {base-branch} --head {type}/{name} --draft    # open-locked
+gh pr create --base {base-branch} --head {branch}            # open-plain
+gh pr create --base {base-branch} --head {branch} --draft    # open-locked
 ```
 
 ### 2) Review iteration
@@ -401,11 +414,11 @@ unlike Step 5's Release Notes. Step 7 saves it.
 
 Request `arc check increment` and stop on failure, then save the composition with `arc save`.
 
-When the branch tracks the spec's review copy under `.arc/specs/{name}/`, remove it under the provisional-candidate
-exception; this commit does not make the branch merge-ready:
+When the branch tracks the spec's review copy `.arc/specs/{name}/spec-{name}.md`, remove that file under the
+provisional-candidate exception; this commit does not make the branch merge-ready:
 
 ```bash
-git rm -r .arc/specs/{name}/
+git rm .arc/specs/{name}/spec-{name}.md
 ```
 
 > [!CAUTION]
@@ -428,7 +441,8 @@ Read `archive.cadence` from [`arc-config.yml`][arc-config]:
   logical `Branch → [none]` and the `PR URL` / `Completed` finalize facts (sourcing the PR URL from this ceremony's
   open PR), and closes any cohort this work unit completes. Physical branch/worktree teardown is **not** archive's:
   it is Step 11's post-merge cleanup below. Returns; resume at Step 9.
-- **`manual`**: Skip inline invocation and proceed to Step 9. Step 11 runs standalone archival after landing.
+- **`manual`**: Skip inline invocation and proceed to Step 9. The archive then awaits its own invocation after landing;
+  Step 11 does not run it.
 
 **Persisted archive recovery:** When the same work unit is already Shipped in completed placement, enter the
 recovery route in [`archive-work-unit.md`][archive-work-unit]. Require a successful archive report and save any
@@ -440,7 +454,7 @@ returns to the merged-at-head tail below.
 Push the candidate tail: Step 7's review-copy removal, under either cadence.
 
 > [!CAUTION]
-> `push-interlock` release — `workflowPush`: `origin {type}/{name}`.
+> `push-interlock` release — `workflowPush`: `origin {branch}`.
 
 After push, this is a provisional integration candidate, never merge readiness. Recompose its exact target, invoke
 `arc review changeset resolve -` with `{ kind, baseRef, diffBaseSha, headSha }`, apply
@@ -525,22 +539,30 @@ attestation commit and push contracts before a checkpoint rerun. Every stale, co
 resolution follows its typed next action without substituting a selection in prose.
 
 `candidate-publication-required / resume-pre-publication` renders its supplied reason, detail, coordinates, and
-`payload.recommendedActionText` verbatim and invokes `payload.attestArgv` unchanged. A returned
-`publication-pending` or `hosted-review-pending` locus keeps publication. For any other locus, invoke the returned
-`locus.nextAction.command` and follow that ordinary pre-publication procedure. At `candidate-publish-ready`, invoke
-`arc publish {name} --json`; require its idempotent Integrating result, then complete the already-open Step 2 review
-for any carried reservation. When an attestation on this route names a `designExport`, commit the review copy as
-[`verify-work-unit.md`](verify-work-unit.md) Step 3 does and push it:
+`payload.recommendedActionText` verbatim and invokes `payload.attestArgv` unchanged. A returned `publication-pending` or
+`hosted-review-pending` locus keeps publication. A `blocked / establish-new-root` result has no locus: the staged
+subject is not the recognized Candidate. Render its `recommendedActionText` and `delta`, then stop. When the change is
+not intended, set it aside from both the index and the working tree, for example with `git stash`, then restart this
+step; for an intended change, follow ordinary scope selection, completed verification, the returned `continuation.argv`,
+and the ordinary attestation commit and push contracts, then continue with the locus it returns. For any other locus,
+invoke the returned `locus.nextAction.command` and follow that ordinary pre-publication procedure. At
+`candidate-publish-ready`, invoke `arc publish {name} --json`; require its idempotent `unchanged` result, then complete
+the already-open Step 2 review for any carried reservation. After an attestation on this route, check for a staged
+change to the review copy as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when `designExport` is
+absent, and commit and push it when one is staged:
 
 > [!CAUTION]
-> `push-interlock` release — `workflowPush`: `origin {type}/{name}`.
+> `push-interlock` release — `workflowPush`: `origin {branch}`.
 
 After the carried review finishes, restart this step at the review-copy check. Ordinary review and publication
 settlement remain authoritative; Candidate applicability supplies neither verdict.
 
-`candidate-publication-required / refresh-shipped-delivery` renders `payload.recommendedActionText` verbatim and
-invokes `payload.attestArgv` unchanged. Require its unchanged `delivery-status-required` locus, then restart this
-step at the review-copy check. This shipped continuation does not enter private pre-publication review or invoke `arc publish`.
+`candidate-publication-required / refresh-shipped-delivery` renders `payload.recommendedActionText` verbatim and invokes
+`payload.attestArgv` unchanged. Require its unchanged `delivery-status-required` locus, then restart this step at the
+review-copy check. A `blocked / establish-new-root` result has no locus: render its `recommendedActionText` and `delta`,
+then stop. When the change is not intended, set it aside from both the index and the working tree, for example with
+`git stash`, then restart this step; an intended change is not a refresh and stops for direction. This shipped
+continuation does not enter private pre-publication review or invoke `arc publish`.
 
 `terminal-rebind-required / reconcile-delivery-state` invokes its supplied `remedy.argv` with `remedy.stdin`
 unchanged. `rebound / rerun-checkpoint` restarts this step; every other typed result stops.
@@ -568,18 +590,17 @@ stops.
 `reconcile / reconcile-base` and `reconcile / reconcile-regenerable` enter the base-merge arm by invoking the
 checkpoint's supplied `remedy.argv` unchanged. The remedy binds the checkpoint's exact movement observation and
 Candidate head. `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and
-`head-contained-by-base / rerun-checkpoint` restart this step. `blocked / stop`, `conflict / stop`, and
-`regenerable-refused / stop` stop before every later fire point. Before stopping, render the supplied semantic
-reason, detail, decisive coordinates, and `continuation` remedy or terminal explanation.
-`skipped-clean / continue-reconcile` restarts this step without a push. On `merged / run-quality-gates`, request
-`arc check new-head --from <pre-merge head>`, using the returned `expectedHead`; when the result's `dependencyChange` is
-not null, reinstall the project's dependencies first. Make no applicability or review judgment before the checkpoint
-classifies the exact target.
+`head-contained-by-base / rerun-checkpoint` restart this step. `blocked / stop` and `conflict / stop` stop before every
+later fire point. Before stopping, render the supplied semantic reason, detail, decisive coordinates, and `continuation`
+remedy or terminal explanation. `skipped-clean / continue-reconcile` restarts this step without a push. On
+`merged / run-quality-gates`, request `arc check new-head --from <pre-merge head>`, using the returned `expectedHead`;
+when the result's `dependencyChange` is not null, reinstall the project's dependencies first. Make no applicability or
+review judgment before the checkpoint classifies the exact target.
 
 For `merged / run-quality-gates` only, push the reconciled head.
 
 > [!CAUTION]
-> `push-interlock` release — `workflowPush`: `origin {type}/{name}`.
+> `push-interlock` release — `workflowPush`: `origin {branch}`.
 
 Restart this step. The checkpoint now owns Candidate applicability, ordinary publication settlement, delivery
 rebind, review status, and final readiness over the pushed exact head. No checkpoint approval carries across the
@@ -670,9 +691,10 @@ non-delivery work unit.
 
 ### 11) Post-merge worktree cleanup
 
-After delivery closeout, under `manual` invoke [`archive-work-unit.md`][archive-work-unit] for this work unit.
-Keep the checkout until the standalone archive and any reported cohort Closeout are complete. On a retry, use the
-same workflow's persisted archive route. Under `with-integration`, archival completes before merge.
+Under `manual`, the archive awaits its own invocation: stop after delivery closeout, keeping the checkout, and report
+that [`archive-work-unit.md`][archive-work-unit] runs when it is invoked for this work unit; that workflow resumes here
+at teardown once the archive and any reported cohort Closeout are complete. Under `with-integration`, archival completes
+before merge.
 
 After archival and delivery closeout succeed, run `arc teardown <wu-name>` under the pre-merge
 `integration-interlock` approval. This is the **physical** branch/worktree teardown the archive (Step 8) leaves: it
@@ -703,14 +725,13 @@ Interpret a self-teardown result explicitly:
 - **Cannot husk:** Dirty tree, unproven preservation, and blocked user-surface reconciliation are atomic refusals —
   the worktree remains branched and unchanged. Resolve a dirty tree or user-surface block and re-run. If preservation
   cannot be proven in place, inspect and dispose from outside the worktree. Stop at this step until the refusal is
-  resolved; there is no `--force` escape.
+  resolved.
 
 An outside re-run may physically remove only a clean stamped husk whose live `HEAD` still equals its stamp. A dirty
 or moved-`HEAD` husk is refused. The no-argument sweep refuses to run from inside a husk.
 
-Then run the [same-session finalize pass][session-handoff-finalize] as an opportunistic early catch — a no-op
-unless this session opened another PR that has merged outside an attended ceremony (a concurrent WU, or this one
-on the auto-merge lane).
+Then run the [same-session finalize pass][session-handoff-finalize] to catch any other PR this session opened that
+merged outside an attended ceremony. The pass is a no-op when there are no candidates.
 
 ---
 

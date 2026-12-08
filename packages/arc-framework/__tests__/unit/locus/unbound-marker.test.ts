@@ -23,8 +23,10 @@ it.each([false, true])("offers binding beside both generations for an owned unbo
     if (record.reference.owner.type === "person" || record.reference.owner.uid === undefined) throw new Error("Expected holder UUID");
     expect(result.reason).toContain(record.reference.owner.uid);
   }
-  expect(result.reason).toContain("arc materialize example --here");
-  expect(result.reason).toContain("arc locus release");
+  expect(result.reason).toContain("Run one of these exits from /checkout: ");
+  expect(result.reason).toMatch(/arc materialize example --here, or arc locus release\./u);
+  expect(result.reason).toContain("`arc locus release` gives up the checkout and removes one ARC created.");
+  expect(result.reason).not.toContain("Run these exits");
   expect(SessionActionsSchema.safeParse(result.exits).success).toBe(true);
 });
 it("names the live holder's owner when classification has no identity", async () => {

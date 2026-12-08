@@ -1,3 +1,4 @@
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { ownerHolderRequest } from "../../src/lib/work-unit/locus-ports.js";
 import { createLocusPorts } from "../../src/lib/locus/lifecycle-ports.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
@@ -90,7 +91,7 @@ it("rename finds the detached anchored holder and changes its marker while prese
   expect(await readWorktreeMarker(h.holder)).toMatchObject({ kind: "present", marker: { spawnedByArc: false, createdFor: { kind: "work-unit", name: "renamed-unit" } } });
   expect(await stat(h.holder)).toBeTruthy();
   expect((await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.holder })).stdout).toBe(h.head);
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(h.holder);
+  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(toForwardSlash(h.holder));
 }, 30000);
 it("teardown finds a completed work unit's anchored holder and releases only its marker", async () => {
   const h = await fixture(true);

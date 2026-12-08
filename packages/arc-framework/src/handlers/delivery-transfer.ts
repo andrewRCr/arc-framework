@@ -16,6 +16,7 @@ import {
 import { DeliveryPlanV1Codec } from "../lib/delivery/plan.js";
 import {
   createCheckoutDeliveryRenameTransitionSource,
+  deliveryRenameRefusalDetail,
   resolveExistingDeliveryPlan,
   resolveForwardDeliverySubject,
 } from "../lib/delivery/plan-resolution.js";
@@ -28,6 +29,7 @@ import {
 import { RepositoryGitCommonStatePublisher } from "../lib/git-common-state.js";
 import { createGitExec } from "../lib/io-context.js";
 import { resolveActiveWu } from "../lib/release/wu-resolution.js";
+import type { Remedy } from "../lib/store/refusal.js";
 import { requireArcProjectRoot } from "./shared.js";
 
 const DeliveryTransferExportInputSchema = z.strictObject({
@@ -71,7 +73,7 @@ export const deliveryTransferCommandInputPolicyDeclarations = [
 
 type DeliveryTransferCommandResult =
   | { readonly status: "ok"; readonly value: unknown }
-  | { readonly status: "refused"; readonly reason: string };
+  | { readonly status: "refused"; readonly reason: string; readonly condition?: string; readonly remedy?: Remedy };
 
 /** Export the active work unit's exact delivery plan/state pair. */
 export async function handleDeliveryTransferExport(
@@ -102,6 +104,7 @@ export async function handleDeliveryTransferExport(
     emit("delivery transfer export", parsed.data.json === true, {
       status: "refused",
       reason: current.status === "no-match" ? "canonical-plan-missing" : current.reason,
+      ...(current.status === "indeterminate" ? deliveryRenameRefusalDetail(current) : {}),
     });
     return;
   }
@@ -194,6 +197,7 @@ export async function handleDeliveryTransferImport(
     emit("delivery transfer import", parsed.data.json === true, {
       status: "refused",
       reason: bundleSubject.reason,
+      ...deliveryRenameRefusalDetail(bundleSubject),
     });
     return;
   }
@@ -208,6 +212,7 @@ export async function handleDeliveryTransferImport(
     emit("delivery transfer import", parsed.data.json === true, {
       status: "refused",
       reason: currentSubjectPlan.reason,
+      ...deliveryRenameRefusalDetail(currentSubjectPlan),
     });
     return;
   }
@@ -334,6 +339,8 @@ function emit(command: string, json: boolean, result: DeliveryTransferCommandRes
     process.stdout.write(`${command}: ok\n`);
   } else {
     process.stderr.write(`${command} refused: ${result.reason}\n`);
+    if (result.condition !== undefined) process.stderr.write(`${result.condition}\n`);
+    if (result.remedy !== undefined) process.stderr.write(`Remedy: ${result.remedy.text}\n`);
   }
   if (result.status !== "ok") process.exitCode = 1;
 }

@@ -11,8 +11,6 @@ import { readSyncRefs } from "./sync-graph.js";
 import type { RefChange } from "../../git/ref-transaction.js";
 import { updateStoreRefTransaction } from "./ref-transaction.js";
 import { MOVE_REF, type LayoutMoveRecord } from "./migrate-record.js";
-import { IMPORT_KEPT_PREFIX } from "./import/transient-cleanup.js";
-import { IMPORT_PUBLICATION_REF } from "./import/transient-publication.js";
 import { MigrationRefusal } from "./migrate-refusal.js";
 
 /** One isolated plan and its source/destination bases, all protected by the held layout lock. */
@@ -82,7 +80,7 @@ export async function requireLayoutTransaction(context: RefBackendContext, chang
 /** Layout gathering excludes durable copy accounts and reports still awaiting their continuation's owner. */
 export async function clearLayoutGathering(context: RefBackendContext, layoutOnly = false): Promise<void> {
   const held = await readSyncRefs(context, layoutOnly ? "refs/arc/tmp/migrate/layout/" : "refs/arc/tmp/migrate/");
-  await requireLayoutTransaction(context, [...held].filter(([ref]) => ref !== MOVE_REF && ref !== IMPORT_PUBLICATION_REF && !ref.startsWith(IMPORT_KEPT_PREFIX)
+  await requireLayoutTransaction(context, [...held].filter(([ref]) => ref !== MOVE_REF
     && ref !== "refs/arc/tmp/migrate/copied/report" && !ref.startsWith("refs/arc/tmp/migrate/accounted-copy/") && !ref.startsWith("refs/arc/tmp/migrate/pending-copy/"))
     .map(([ref, expected]) => ({ ref, delete: true, expected })));
 }

@@ -50,5 +50,5 @@ function withFinishedMove(result: StoreRemoteResult, finished: MigrateReport | u
   const carried = (report: MigrateReport | undefined) => report ? combineMigrateReports(finished, report) : finished;
   if (result.status === "ok") return { ...result, result: { ...result.result, report: carried(result.result.report) } };
   if (result.status === "confirmation-needed") return { ...result, report: carried(result.report) };
-  return result.refusal.code === "import-refused" ? result : { ...result, refusal: { ...result.refusal, report: carried(result.refusal.report) } };
+  return { ...result, refusal: { ...result.refusal, report: carried(result.refusal.report) } };
 }

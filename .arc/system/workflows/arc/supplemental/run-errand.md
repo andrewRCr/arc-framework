@@ -228,6 +228,12 @@ remote base all name the same exact head. Any tracked change continues through t
 
    Findings rounds use `arc check increment` for this Errand and `standalone (code review)` as their commit context.
 
+   **Author check.** The composed facts make the author self-review required for an `unknown`, `sensitive`, or
+   `code-bearing` change set. Then, before resolving either lane, apply [code-review's author check][code-author-check]
+   over the aggregate diff against the base branch with this Errand's verification and `standalone (code review)`
+   context, and push its approved fixes. After any fix, compose the facts again over the pushed head, so both lanes
+   resolve on the final change set.
+
    Resolve frontline, then the pre-PR standard lane. Follow only the driver's typed `state` / `nextAction`:
 
    - `skipped | no-op | pass-complete / none` — complete the lane at this boundary.
@@ -514,7 +520,7 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
      contract and returns through Step 4 before fresh approval. When that result's `dependencyChange` is not null,
      reinstall the project's dependencies before requesting the checks. `skipped-clean / continue-reconcile`,
      `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and `head-contained-by-base / rerun-checkpoint`
-     return through Step 4 without gates or push. `conflict / stop`, `regenerable-refused / stop`, and `blocked / stop`
+     return through Step 4 without gates or push. `conflict / stop` and `blocked / stop`
      render the supplied explanation and stop; any other result is a contract violation. When the reconcile result
      carries `applicability`, review does not carry across the base movement it absorbs: surface its `verdict` and
      `reason`, and its `residual` when present, with the remedy. The new head's review status settles it through Step 4;
@@ -612,6 +618,7 @@ idempotent and may return the queue's next offer.
 [classify-work-unit]: ../../../methods/classify-work-unit.md
 [pull-request-format]: ../../../methods/pull-request-format.md
 
+[code-author-check]: ../../../methods/code-review.md#author-check
 [code-convergence]: ../../../methods/code-review.md#convergence
 [code-successor-decision]: ../../../methods/code-review.md#successor-decision
 [code-coverage-selection]: ../../../methods/code-review.md#coverage-selection

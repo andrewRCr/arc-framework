@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { renderTokens, renderConditionals } from "../../../src/lib/template/index.js";
+import { buildConfigMap } from "../../../src/lib/config/index.js";
+import { renderTokens, renderConditionals, renderConfigOverrides } from "../../../src/lib/template/index.js";
 
 describe("renderTokens", () => {
   it("replaces a single token", () => {
@@ -48,6 +50,20 @@ describe("renderTokens", () => {
 });
 
 describe("renderConditionals", () => {
+  it.each(["none", "arc-in-git", "external"])(
+    "renders the project definition template with pm.mode=%s",
+    async (mode) => {
+      const template = readFileSync(
+        new URL("../../../arc/system/workflows/arc/initial-setup/02_define-project.template.md", import.meta.url),
+        "utf8",
+      );
+      const config = buildConfigMap({ pm_mode: mode, tools: [] });
+
+      await expect(renderConditionals(template, config))
+        .toMatchFileSnapshot(`./__snapshots__/project-definition.${mode}.txt`);
+    },
+  );
+
   it("rejects an unclosed conditional with source context", () => {
     const input = [
       "before",
@@ -291,5 +307,16 @@ describe("renderConditionals", () => {
     expect(
       renderConditionals(input, { "pm.mode": "none" }),
     ).toBe("start\nmiddle\nend");
+  });
+});
+
+describe("renderConfigOverrides", () => {
+  it.each(["\n", "\r\n"])("overrides keys in a template with %j line endings", (eol) => {
+    const template = ["# Settings", "pm.mode: arc-in-git", "team.mode: false", "commit.custom_pattern: ", "user.name:", ""]
+      .join(eol);
+    expect(renderConfigOverrides(template, { "pm.mode": "none", "team.mode": "true", "commit.custom_pattern": "x",
+      "user.name": "andrew" }))
+      .toBe(["# Settings", "pm.mode: none", "team.mode: true", "commit.custom_pattern: x", "user.name: andrew", ""]
+        .join(eol));
   });
 });

@@ -5,7 +5,6 @@ import { handleInbox } from "../../../src/handlers/inbox.js";
 import { handleRoute } from "../../../src/handlers/route.js";
 import { handleErrandQueue, handleErrandQueueSet } from "../../../src/handlers/errand-queue.js";
 import { handleUserInboxList } from "../../../src/handlers/user-inbox-list.js";
-import { handleUserInboxMarkExecuteBound } from "../../../src/handlers/user.js";
 import type { InboxHandlerPorts } from "../../../src/handlers/inbox-runtime.js";
 import type { Store } from "../../../src/lib/store/contract.js";
 import { InboxResultSchema } from "../../../src/lib/inbox/types.js";
@@ -53,7 +52,7 @@ it.each([
   { name: "route", mode: "route", state: "routed", run: (ports: InboxHandlerPorts) => handleRoute(undefined, { to: "personal", section: "Errand" }, undefined, ports) },
   { name: "queue listing", mode: "errand-queue", state: "listed", run: (ports: InboxHandlerPorts) => handleErrandQueue({ json: true }, undefined, ports) },
   { name: "queue replacement", mode: "errand-queue", state: "set", run: (ports: InboxHandlerPorts) => handleErrandQueueSet("-", undefined,
-    { ...ports, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [] }) }) },
+    { ...ports, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [], expectedVersion: null }) }) },
 ])("preserves executable Store remedies in $name and continues after repair", async ({ mode, state, run }) => {
   const h = createInboxHarness(), out = sink(), read = h.context.store.read.bind(h.context.store);
   const remedy = { text: "Inspect and repair personal state, then retry.", argv: ["arc", "store", "fetch"] };
@@ -96,34 +95,30 @@ describe("store entry command adapters", () => {
     const routed = JSON.parse(out.value().stdout) as { entryId: string };
     const listed = sink(); await handleInbox("personal", { json: true }, undefined, { ...ports, output: listed.output });
     expect(JSON.parse(listed.value().stdout)).toMatchObject({ state: "listed", entries: [{ id: routed.entryId, version: expect.stringMatching(/^v1:/u) }] });
-    const queue = sink(); await handleErrandQueueSet("-", undefined, { ...ports, output: queue.output, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [{ inbox: "personal", id: routed.entryId }] }) });
+    const queue = sink(); await handleErrandQueueSet("-", undefined, { ...ports, output: queue.output, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [{ inbox: "personal", id: routed.entryId }], expectedVersion: null }) });
     expect(JSON.parse(queue.value().stdout)).toMatchObject({ state: "set", members: [{ id: routed.entryId }] });
     const show = sink(); await handleErrandQueue({ json: true }, undefined, { ...ports, output: show.output });
     expect(JSON.parse(show.value().stdout)).toMatchObject({ state: "listed", members: [{ id: routed.entryId, inbox: "personal" }] });
   });
-  it("retires the title-keyed listing and mark writer before reading their inputs", async () => {
-    const h = createInboxHarness(); const listing = sink(), marking = sink();
-    const ports: InboxHandlerPorts = { store: h.context.store, identity: "test-user", cwd: "/repo", readStdin: async () => { throw new Error("Retired commands consume no request"); } };
+  it("refuses the title-keyed listing on the store and names its replacement", async () => {
+    const h = createInboxHarness(); const listing = sink();
+    const ports: InboxHandlerPorts = { store: h.context.store, identity: "test-user", cwd: "/repo" };
     await handleUserInboxList({ target: "example", json: true }, undefined, { ...ports, output: listing.output });
     expect(JSON.parse(listing.value().stdout)).toMatchObject({ state: "refused", code: "unsupported", remedy: expect.stringContaining("arc inbox personal --target") });
-    await handleUserInboxMarkExecuteBound("-", undefined, { ...ports, output: marking.output });
-    expect(JSON.parse(marking.value().stdout)).toMatchObject({ state: "refused", code: "unsupported", diagnostics: [expect.stringContaining("arc errand queue set")] });
   });
 });
-it("removes a listed entry by ID/version and refuses title-file removal before reading it",async()=>{
- const h=createInboxHarness();await h.inbox("personal");const listed=sink();const ports:InboxHandlerPorts={store:h.context.store,identity:"test-user",cwd:"/repo",output:listed.output,readFile:async()=>{throw new Error("No title file read");}};
+it("removes a listed entry by ID and exact version",async()=>{
+ const h=createInboxHarness();await h.inbox("personal");const listed=sink();const ports:InboxHandlerPorts={store:h.context.store,identity:"test-user",cwd:"/repo",output:listed.output};
  await handleInbox("personal",{json:true},undefined,ports);const result=JSON.parse(listed.value().stdout) as {entries:{id:string;version:string}[]};const entry=result.entries[0];if(!entry)throw new Error("No row");
  const {handleUserInboxRemove}=await import("../../../src/handlers/user.js");const removed=sink();
- await handleUserInboxRemove(undefined,{id:entry.id,expectedVersion:entry.version},undefined,{...ports,output:removed.output});
+ await handleUserInboxRemove({id:entry.id,expectedVersion:entry.version},undefined,{...ports,output:removed.output});
  expect(JSON.parse(removed.value().stdout)).toMatchObject({status:"ok",result:{disposition:"removed"}});
- const refused=sink();await handleUserInboxRemove(undefined,{inboxTitleFile:"title.md"},undefined,{...ports,output:refused.output});
- expect(refused.value()).toMatchObject({exit:1,stderr:expect.stringContaining("--id <id> --expected-version <version>")});
 });
 
 it("refuses ID removal before the flip, naming the title removal command", async () => {
   const out = sink(), store: Store = Object.create(createInboxHarness().context.store) as Store;
   Object.defineProperty(store, "capabilities", { value: { stateOffBranch: false } });
-  expect(await handleStoreInboxRemove(undefined, { id: "12345678", expectedVersion: "v1:1234567890abcdef" }, undefined,
+  expect(await handleStoreInboxRemove({ id: "12345678", expectedVersion: "v1:1234567890abcdef" }, undefined,
     { store, cwd: "/repo", output: out.output })).toBe(true);
   expect(out.value()).toMatchObject({ stderr: `ID removal requires stateOffBranch. ${inboxRemoveByIdStep()}\n`, exit: 1 });
 });

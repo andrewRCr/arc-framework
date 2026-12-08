@@ -106,7 +106,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
         exec: options.exec,
       }),
       readIdentity: async () => {
-        const read = await readRuntimeErrand(options, options, options.slug);
+        const read = await readRuntimeErrand({ ...options, opening: true }, options, options.slug);
         if (read.kind === "applied" || read.kind === "idempotent") {
           if (options.expectedResumeGeneration !== undefined
             && !matchesExpectedResumeGeneration(read.value, options.expectedResumeGeneration)) {

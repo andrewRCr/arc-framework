@@ -5,6 +5,8 @@ import { createKindRegistry, createRefStore, RecordReferenceSchema, type WriteCh
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
 import { switchFixture, personal, provenance, capturePeerState, landPreparedOldPush } from "../helpers/store/remote-move.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
+import { invokeStoreRemote } from "../helpers/store/remote-command.js";
+import { runStoreCreationDesignation } from "../../src/lib/store/create.js";
 import { success } from "../helpers/store/suite-tools.js";
 
 it("discloses a prepared push landing after the final listing in both trial and completed reports", async () => {
@@ -59,3 +61,87 @@ it("retains a landed merge's advisory condition and remedy when resuming its swi
   expect(success(await h.store.read({ reference: destination })).content).toBe("Destination merge data.\n");
   expect(success(await h.store.read({ reference: source })).content).toBe("Source merge data.\n");
 }, 60_000);
+
+const reportRef = "refs/arc/tmp/migrate/copied/report";
+
+it("refuses an earlier copy journal on restart and preserves every journal ref", async () => {
+  const h = await switchFixture();
+  const { root, git } = h.a;
+  const pending = "refs/arc/tmp/migrate/pending-copy/", journalRef = `${pending}record`;
+  await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, exec: async (command, args, options) => {
+    const result = await h.ports.exec(command, args, options);
+    if (args.includes("push") && args.includes("--atomic") && args.includes(h.destinationDirectory)) {
+      throw new Error("Paused after the destination push");
+    }
+    return result;
+  } })).rejects.toThrow("Paused after the destination push");
+
+  const tip = (await git(["rev-parse", journalRef])).stdout.trim();
+  const journal = JSON.parse((await git(["cat-file", "blob", tip])).stdout) as {
+    settled: Record<string, unknown>; attempt: { report: Record<string, unknown> };
+  };
+  const earlierFields = { refused: [], brokenChains: [], reviewMapping: [], differingNotes: [] };
+  const earlier = { ...journal, settled: { ...journal.settled, ...earlierFields },
+    attempt: { ...journal.attempt, report: { ...journal.attempt.report, ...earlierFields } } };
+  const oldTip = (await h.ports.execInput(["hash-object", "-w", "--stdin"], JSON.stringify(earlier), { cwd: root })).trim();
+  await git(["update-ref", journalRef, oldTip, tip]);
+  const journalRefs = ["for-each-ref", "--format=%(refname) %(objectname)", pending];
+  const before = (await git(journalRefs)).stdout;
+  expect(before).toContain(`${journalRef} ${oldTip}`);
+  expect(before).toContain(`${pending}tips/`);
+
+  await expect(invokeStoreMigrate([], h.ports)).resolves.toMatchObject({ status: "refused", refusal: {
+    code: "move-report-malformed", class: "recoverable", condition: expect.stringContaining(journalRef),
+    remedy: { text: "Finish the move with the build that wrote the record." },
+  } });
+  expect((await git(journalRefs)).stdout).toBe(before);
+
+  await git(["update-ref", journalRef, tip, oldTip]);
+  expect(await invokeStoreMigrate([], h.ports)).toMatchObject({ status: "ok", result: { move: "remote" } });
+  expect((await git(journalRefs)).stdout).toBe("");
+}, 60_000);
+
+it.each(["no-target migration", "targeted migration", "remote setting", "creation designation", "recorded remote move"] as const)(
+  "refuses an unreadable retained copy report during %s and keeps its landed account once readable", async entry => {
+    const h = await switchFixture();
+    const { root, git } = h.a;
+    if (entry === "recorded remote move") {
+      await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
+        if (step === "remote.forwarded") throw new Error("Paused after forwarding");
+      } })).rejects.toThrow("Paused after forwarding");
+    }
+    if (entry === "creation designation") await git(["config", "--unset", "remote.origin.arc-state"]);
+
+    const olderReport = {
+      move: "remote", refs: [{ ref: "refs/arc/project/registry", scope: "project", action: "copy" }],
+      refused: [], brokenChains: [], reviewMapping: [], differingNotes: [], notices: [],
+    };
+    const oldTip = (await h.ports.execInput(["hash-object", "-w", "--stdin"], JSON.stringify(olderReport), { cwd: root })).trim();
+    await git(["update-ref", reportRef, oldTip]);
+    const run = async () => {
+      if (entry === "remote setting") return (await invokeStoreRemote(["origin", "push", "--json"], { cwd: root, ports: h.ports })).result;
+      if (entry === "creation designation") return runStoreCreationDesignation(h.ports);
+      return invokeStoreMigrate(entry === "targeted migration" ? ["--to", h.to] : [], h.ports);
+    };
+    const refused = await run();
+    expect(refused).toMatchObject({ status: "refused", refusal: {
+      code: "move-report-malformed", class: "recoverable", condition: expect.stringContaining(reportRef),
+      remedy: { text: "Finish the move with the build that wrote the report." },
+    } });
+    expect((await git(["rev-parse", reportRef])).stdout.trim()).toBe(oldTip);
+
+    const notice = { condition: "A landed copy needs inspection." };
+    const readable = { move: "remote", refs: olderReport.refs, notices: [notice] };
+    const readableTip = (await h.ports.execInput(["hash-object", "-w", "--stdin"], JSON.stringify(readable), { cwd: root })).trim();
+    await git(["update-ref", reportRef, readableTip, oldTip]);
+    const resumed = await run();
+    expect(resumed.status, JSON.stringify(resumed)).toBe("ok");
+    const landed = { refs: expect.arrayContaining([expect.objectContaining(olderReport.refs[0])]), notices: expect.arrayContaining([notice]) };
+    if (entry === "remote setting") expect(resumed).toMatchObject({ result: { report: landed } });
+    else if (entry === "creation designation") expect(resumed).toMatchObject({ result: { state: "set" } });
+    else expect(resumed).toMatchObject({ result: landed });
+    if (entry === "targeted migration" || entry === "recorded remote move") {
+      expect(resumed).toMatchObject({ result: { move: "remote" } });
+      expect((await git(["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
+    }
+  }, 60_000);

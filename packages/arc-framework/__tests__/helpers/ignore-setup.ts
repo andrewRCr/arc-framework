@@ -8,7 +8,7 @@ export function virtualIgnoreSetup(files: Map<string, string>): Required<IgnoreS
     mkdir: async () => undefined,
     lstat: async (path) => {
       const file = files.has(path);
-      const directory = [...files.keys()].some((name) => name.startsWith(`${path}${sep}`));
+      const directory = [...files.keys()].some((name) => name.startsWith(`${path}${sep}`) || name.startsWith(`${path}/`));
       if (!file && !directory) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
       if (!identities.has(path)) identities.set(path, identities.size + 1);
       return { isFile: () => file, isSymbolicLink: () => false, nlink: 1, dev: 1, ino: identities.get(path)! };

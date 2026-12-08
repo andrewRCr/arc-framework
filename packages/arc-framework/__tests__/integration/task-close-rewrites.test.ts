@@ -55,7 +55,7 @@ it("default close after an explicit earlier close captures only the rest", async
 it("keeps a split's first commit available across another task's state-only close", async () => {
   const workflow = await readFile(new URL("../../arc/system/workflows/arc/process-task-loop.template.md", import.meta.url), "utf8");
   const afterApproval = workflow.slice(workflow.indexOf("**MANDATORY STOP**"));
-  const command = /no tracked file changes[^`.]*`(arc task close\b[^`]*)`/iu.exec(afterApproval)?.[1];
+  const command = /no tracked (?:file|change)[^`.]*`(arc task close\b[^`]*)`/iu.exec(afterApproval)?.[1];
   if (command === undefined) throw new Error("Missing close command for a state-only increment");
   const args = command.replace(/<ids?>/u, "1.1.b").split(/\s+/u).slice(3);
   const params = { ids: args.filter(arg => !arg.startsWith("--")), stateOnly: args.includes("--state-only") };
@@ -234,11 +234,22 @@ it("a base refresh that shrinks a stale set captures only remaining task work", 
   expect(await runTaskClose(ctx, { ids: ["1.1.a"] })).toMatchObject({ status: "closed", captured: [own], warnings: [] });
   expect((await links()).taskCaptures?.["1.1.a"]?.map((item) => item.sha)).toEqual([own]);
 });
-it("a base refresh that empties a stale set records nothing until its explicit rerun", async () => {
-  const landed = await commit("landed\n"); await configureAdvancedOrigin(landed); const before = await links();
-  expect(await runTaskClose(ctx)).toMatchObject({ status: "refused", code: "base-emptied-set", reason: expect.stringContaining(landed) });
+it("a base refresh that empties a stale set offers a retry that preserves task commits", async () => {
+  const first = await commit("first landed\n");
+  const second = await commit("second landed\n");
+  await configureAdvancedOrigin(second);
+  const before = await links();
+  const refusal = await runTaskClose(ctx);
+  const retry = `arc task close 1.1.a --commit ${second} --commit ${first}`;
+  expect(refusal).toMatchObject({
+    status: "refused", code: "base-emptied-set",
+    reason: expect.stringContaining(first),
+    remedy: { text: expect.stringContaining(retry) },
+  });
   expect(await links()).toEqual(before);
-  expect(await runTaskClose(ctx)).toMatchObject({ status: "closed", captured: [] });
+  expect(await runTaskClose(ctx, { ids: ["1.1.a"], commits: [second, first] }))
+    .toMatchObject({ status: "closed", captured: [second, first] });
+  expect((await links()).taskCaptures?.["1.1.a"]?.map((item) => item.sha)).toEqual(expect.arrayContaining([first, second]));
 });
 it("a behind checkout and its pull-rebase capture only their own new commits", async () => {
   const earlier = await commit("earlier\n"); await runTaskClose(ctx, { ids: ["1.1.a"] });

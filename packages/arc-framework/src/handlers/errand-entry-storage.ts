@@ -23,13 +23,13 @@ export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; write
  * @param legacy - Existing lock-based title reader.
  * @returns Origin and companions.
  */
-export async function prepareHandlerErrandAdoption(input: { slug: string; literal?: string; file?: string; intent?: string; partial?: boolean }, context: InboxContext, legacy: () => Promise<ErrandInboxOrigin>): Promise<HandlerErrandAdoption> {
-  const selected = input.literal !== undefined || input.file !== undefined;
+export async function prepareHandlerErrandAdoption(input: { slug: string; literal?: string; intent?: string; partial?: boolean }, context: InboxContext, legacy: () => Promise<ErrandInboxOrigin>): Promise<HandlerErrandAdoption> {
+  const selected = input.literal !== undefined;
   if (!context.store.capabilities.stateOffBranch) return { origin: selected ? await legacy() : null, writes: [] };
   const pulled = consumePull(await (context.sync ?? bindStoreSyncPort(context.store)).pull());
   writePullNotices(pulled.notices, context.writeNotice);
   if (pulled.kind === "stop") throw new Error(pulled.reason);
-  const from = selected ? await resolveInboxEntryOperand({ literal: input.literal, file: input.file, stateOffBranch: true }) : undefined;
+  const from = selected ? resolveInboxEntryOperand({ literal: input.literal, stateOffBranch: true }) : undefined;
   const adoption = await prepareErrandAdoption({ slug: input.slug, from, intent: input.intent, partial: input.partial }, context);
   if (adoption.status === "refused") throw new Error(`${adoption.refusal.condition} ${adoption.refusal.remedy.text}`);
   return adoption.result;

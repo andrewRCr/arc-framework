@@ -725,6 +725,7 @@ function composeSingletonRequest(
  */
 export function composeDeliveryReviewObligation(input: {
   readonly statusRoute?: ReviewStatusRoute;
+  readonly passFailure?: z.infer<typeof ReviewDriverRefusalSchema> | null;
   targets: readonly {
     repository: string;
     pullRequest: number;
@@ -823,6 +824,8 @@ export function composeDeliveryReviewObligation(input: {
   }
   const target = input.targets[firstOutstandingIndex];
   let discharge = effectiveDischarges[firstOutstandingIndex];
+  if (input.passFailure != null) return RoutedReviewObligationSchema.parse({ ...input.passFailure,
+    conjunction: { kind: "delivery", status: "outstanding", members } });
   const coverageSelection = discharge?.coverageSelectionAction === undefined
     ? null
     : selectReviewCoverageChoice(discharge.coverageSelectionAction, {
@@ -1200,6 +1203,7 @@ const ReviewStatusCoverageRequiredSchema = z.strictObject({
 const ReviewStatusDriverRefusalSchema = z.strictObject({
   ...ReviewStatusBaseShape, state: z.literal("blocked"), nextAction: z.literal("stop"),
   reason: ReviewDriverRefusalReasonSchema, detail: z.string().min(1), remedy: SpineRemedySchema,
+  applicability: ReviewDriverRefusalSchema.shape.applicability,
   terminusAction: DeliveryReviewTerminusAcceptanceActionSchema.optional(),
 });
 export type ReviewStatusResult =
@@ -1540,10 +1544,11 @@ export async function resolveReviewStatus(
     });
   }
   if (base.routedObligation.state === "blocked" && "remedy" in base.routedObligation) {
-    return { ...base, state: "blocked", nextAction: "stop", reason: base.routedObligation.reason,
+    const { reason, detail, remedy, applicability } = base.routedObligation;
+    return { ...base, state: "blocked", nextAction: "stop", reason, detail, remedy,
       ...(currentMember === null || conjunction === undefined ? {}
         : { deliveryCursor: projectDeliveryReviewCursor(conjunction, currentMember) }),
-      detail: base.routedObligation.detail, remedy: base.routedObligation.remedy };
+      ...(applicability === undefined ? {} : { applicability }) };
   }
   if (base.routedObligation.state === "blocked") {
     if ("reason" in base.routedObligation && currentMember !== null && conjunction !== undefined) {

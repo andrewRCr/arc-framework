@@ -17,7 +17,7 @@ const META_FIELDS = {
   owner: "test-user", branch: "feat/example", workClass: "Light", priority: "P2",
   taskList: "tasks-example.md", lastCompleted: "verification", nextAction: "verification complete",
 } as const;
-const TASKS = "# Task List: Example\n\n- [x] Verification complete\n";
+const TASKS = "# Task List: Example\n\n### `[x]` **1.1 Verification**\n";
 
 interface Envelope {
   state: string;
@@ -168,7 +168,7 @@ function prePublication(root: string, env: Record<string, string>) {
 
 function publish(root: string, env: Record<string, string>) {
   return runArc([
-    "publish", "example", "--last-completed", "verification",
+    "publish", "example",
     "--action", "push and open the PR", "--json",
   ], root, { env });
 }

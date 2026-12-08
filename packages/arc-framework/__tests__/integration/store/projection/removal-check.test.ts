@@ -1,5 +1,7 @@
 /** Retirement feasibility reads the target checkout without granting mutation authority. */
-import { access, link, mkdir, mkdtemp, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { projectionLayMode } from "../../../../src/lib/store/projection/lay-mode.js";
+
+import { chmod, access, link, mkdir, mkdtemp, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { readdirSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +13,7 @@ import { releaseProjectionRemoval } from "../../../../src/lib/store/projection/r
 import { PROJECTION_INDEX_FILE, readProjectionIndex, writeProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { beginProjectionCommand, projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import { PROJECTION_LOCK_FILE, withProjectionLock } from "../../../../src/lib/store/projection/lock.js";
+import { restoreSyncProjection } from "../../../../src/lib/store/projection/sync-materialization.js";
 import { startProjection, endProjection } from "../../../../src/lib/store/projection/engine.js";
 import { resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
 import { boundWorkUnitSubject } from "../../../helpers/store/bound-checkout.js";
@@ -137,7 +140,7 @@ async function interruptedReplacement(target: Awaited<ReturnType<typeof targetCh
   const renderer = createRecordRenderer({ store: target.h.store });
   const writer = { pid: process.pid, processInstance: "interrupted-swap", processScope: "removal-copy-tests" };
   const takeIn = async (request: import("../../../../src/lib/store/projection/take-in-port.js").TakeInRequest) => ({ answer: "deferred" as const, entry: request.entry });
-  const staged = success(await stageRecordFile({ checkout: target.checkout, path: target.h.path, record,
+  const staged = success(await stageRecordFile({ layMode: projectionLayMode(target.h.path, entry), checkout: target.checkout, path: target.h.path, record,
     replacing: entry.base.blob, writer, format: "sha1", renderer }));
   const replace = await guardReplacement({ checkout: target.checkout, path: target.h.path, entry, staged,
     reference: await readReference(target.checkout), format: "sha1", store: target.h.store, writer, renderer, takeIn });
@@ -376,7 +379,7 @@ it("holds a file withheld by a real index rebuild until its bytes are copied out
   expect(await readProjectionIndex(target.location, true, { groups: "all" })).toMatchObject({ kind: "index", index: {
     entries: { [target.h.path]: { withheld: true } },
   } });
-  const withheld = withheldProjectionMark();
+  const withheld = withheldProjectionMark(target.h.path);
   expect(await checkProjectionRemoval(target.checkout, target.context)).toEqual({ kind: "would-refuse", remedy: {
     text: `${target.h.path} in ${target.checkout} blocks removal: ${withheld.reason} ${withheld.remedy.text} Then retry removal.` } });
   await rm(join(target.checkout, target.h.path));
@@ -394,7 +397,7 @@ it("holds a file a no-index rebuild could not place under its held remedy and pa
   await endProjection(held);
   expect(await readProjectionIndex(target.location, true, { groups: "all" })).toMatchObject({ kind: "index", index: {
     state: null, entries: { [target.h.path]: { kind: "ownerless", withheld: true } } } });
-  const mark = evidenceHeldProjectionMark();
+  const mark = evidenceHeldProjectionMark(target.h.path);
   expect(mark.remedy.text).toContain("run any arc command from the checkout holding this file");
   const remedy = { text: `${target.h.path} in ${target.checkout} blocks removal: ${mark.reason} ${mark.remedy.text} Then retry removal.` };
   expect(await checkProjectionRemoval(target.checkout, target.context)).toEqual({ kind: "would-refuse", remedy });
@@ -776,9 +779,14 @@ it.each([true, false])("reads every cold completed partition and repairs its cor
   await rm(join(target.checkout, path));
   await writeFile(join(target.location.stateDir, partition.name), "Altered cold partition bytes\n");
   expect(await checkProjectionRemoval(target.checkout, target.context)).toMatchObject({ kind: "unobservable",
-    detail: expect.stringContaining("arc save") });
-  const command = { checkout: target.checkout, store: target.h.store, ports: target.h.ports, mode: "save" as const };
+    detail: expect.stringContaining("arc sync") });
+  for (const result of [await persistProjectionRemoval(target.checkout, target.context),
+    await releaseProjectionRemoval(target.checkout, false, target.context)]) {
+    expect(result).toMatchObject({ kind: "refused", remedy: { text: expect.stringContaining("arc sync") } });
+  }
+  const command = { checkout: target.checkout, store: target.h.store, ports: target.h.ports };
   expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await restoreSyncProjection(target.h.store, target.checkout, {});
   await endProjection(command);
   if (!claimed) {
     expect(await checkProjectionRemoval(target.checkout, target.context)).toMatchObject({ kind: "would-refuse",
@@ -790,6 +798,8 @@ it.each([true, false])("reads every cold completed partition and repairs its cor
     }
   }
   expect(await checkProjectionRemoval(target.checkout, target.context)).toEqual({ kind: "passes" });
+  expect(await persistProjectionRemoval(target.checkout, target.context)).toEqual({ kind: "persisted" });
+  expect(await releaseProjectionRemoval(target.checkout, false, target.context)).toEqual({ kind: "released" });
 });
 
 it("holds a projected conflict drawing and passes its resolved edit without resolving the stored conflict", async () => {
@@ -843,7 +853,7 @@ it.each(["markers", "metadata"] as const)("holds an aside copy's %s refusal and 
   onTestFinished(h.dispose);
   await initializeEngineCheckout(h.checkout);
   const takeIn = async (request: import("../../../../src/lib/store/projection/take-in-port.js").TakeInRequest) => ({ answer: "deferred" as const, entry: request.entry });
-  const staged = success(await stageRecordFile({ ...h.context, checkout: h.checkout, path: h.path,
+  const staged = success(await stageRecordFile({ layMode: projectionLayMode(h.path, h.entry), ...h.context, checkout: h.checkout, path: h.path,
     record: success(await h.store.read({ reference: h.entry.reference })), replacing: h.entry.base.blob }));
   const replace = await guardReplacement({ ...h.context, checkout: h.checkout, path: h.path, entry: h.entry,
     staged, reference: await readReference(h.checkout), takeIn });
@@ -898,7 +908,7 @@ it("holds a copy once its current file would send first, even if that file match
   const current = success(await target.h.store.read({ reference: entry.reference }));
   const writer = { pid: process.pid, processInstance: "later-refresh", processScope: "removal-order-tests" };
   const renderer = createRecordRenderer({ store: target.h.store });
-  const next = success(await stageRecordFile({ checkout: target.checkout, path: target.h.path, record: current,
+  const next = success(await stageRecordFile({ layMode: projectionLayMode(target.h.path, entry), checkout: target.checkout, path: target.h.path, record: current,
     replacing: entry.base.blob, format: "sha1", writer, renderer }));
   const takeIn = async (request: import("../../../../src/lib/store/projection/take-in-port.js").TakeInRequest) => ({ answer: "deferred" as const, entry: request.entry });
   const replace = await guardReplacement({ checkout: target.checkout, path: target.h.path, entry, staged: next,
@@ -930,6 +940,7 @@ it("holds a new edit to another person's archived record and passes once it is r
   const entry = projected.index.entries[path];
   if (entry?.kind !== "record") throw new Error("No archived note entry");
   const original = await readFile(join(target.checkout, path));
+  await chmod(join(target.checkout, path), 0o644);
   await writeFile(join(target.checkout, path), renderStampedFile({ content: "A hand correction since the last command.\n", stamp: entry.base.blob }));
   expect(await checkProjectionRemoval(target.checkout, target.context)).toMatchObject({ kind: "would-refuse",
     remedy: { text: expect.stringContaining("blair") } });
