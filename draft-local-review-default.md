@@ -11,10 +11,10 @@
 
 ## Grooming Status
 
-- **Readiness:** maturing. Four decisions were reshaped after design review pass 1 and its fix check (Design); one
-  inbound concern waits on its new home (Inbound dispositions).
+- **Readiness:** maturing. Four decisions were reshaped after design review pass 1 and its fix check (Design); readiness
+  is assessed again before a fresh review.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers at this unit's entry read (2026-12-08). A design is
-  owed before work can start (the switch, stored records, the withdrawal, the posture's skip), and the lane's surface
+  owed before work can start (the switch, the cutover, the off value, the posture's skip), and the lane's surface
   needs a substantial map (Size). It composes and cuts existing pieces, so not `Novel`.
 - **Boundary fit:** `stays one WU`, decided by the Owner above the project's size marks (2026-12-08). The files deleted
   whole pass the 10,000-line mark on their own; the reason one review can hold the change is that much of it is
@@ -22,8 +22,8 @@
   default does not need the removal, since with no frontline source `resolveReviewPolicy` returns `skipped` for the
   lane. The cost accepted: the default, a small change, lands with the removal and not ahead of it.
 - **Resolved (2026-12-08):** every item under Design, each decided by the Owner in this unit's pass.
-- **Open:** where the cancel rule (`2b684c4c`) goes, asked of the project manager.
-- **Next:** that answer, then readiness and a fresh review loop.
+- **Open:** none.
+- **Next:** readiness, then a fresh review loop, then capture.
 
 ## Problem
 
@@ -140,9 +140,9 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   before its next review command, by merging base or by starting its branch from it. The check at landing is a parse of
   every live review record with the new schemas, and an empty pin list. ADR: none; temporary, a one-time cutover.
 - **What the cutover costs, and what it accepts.** The project manager holds reviews around the landing: on 2026-12-08
-  that is 14 live units in 19 checkouts, 3 of them active. A unit that reviews on the old CLI after landing, or still
-  holds old records when it must merge, has no recovery of its own, since its records cannot be removed and hand edits
-  are barred; it goes to the Owner. That dead end is accepted for a one-time event among this repository's own units.
+  that is 3 active units among 19 checkouts. A unit that reviews on the old CLI after landing, or still holds old
+  records when it must merge, has no recovery of its own, since its records cannot be removed and hand edits are barred;
+  it goes to the Owner. That dead end is accepted for a one-time event among this repository's own units.
 - **Other projects.** One installed CLI serves every unit there, so the upgrade is taken while no review is in progress,
   and review-gate state written before it is cleared at that moment: on the repository arm
   `LocalReviewOperationStateStore.readOperationSnapshot` reads one shared operations directory, where an ended frontline
@@ -158,8 +158,7 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
 - **Frontline defects that go with the lane.** `executeFrontlineRun` refuses replay (`uncertain-provider-execution`) and
   `assertFreshRetryAdmission` leaves no reachable retry (`70ed5312`); stale private frontline dispositions were selected
   as pending corrections (`review-fix-response-invalid`, `review-fix-response-ambiguous`; `0811a49e`). Both are folded
-  in `review-orchestration-right-sizing`'s draft on the lane's removal, and the landing rule above answers what happens
-  to a review's stored responses.
+  in `review-orchestration-right-sizing`'s draft on the lane's removal, and the cutover above answers what happens to a review's stored responses.
 
 ### Planning boundaries
 
@@ -170,15 +169,16 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   (Traced, A changed source list). The rule that would fix it has three readers and belongs with the source-order design
   in `review-source-authority`, which holds it as an inbound entry (Coordination); until it lands, this repository's
   switch is timed by hand (The default). Building the rule here for the work-unit path alone was the alternative; a
-  design review showed it incomplete. ADR: none; a planning boundary.
+  design review showed it incomplete. ADR: none; a planning boundary meets none of the five criteria.
 - **The cancel rule is not this unit's.** A cancelled local review that never ran blocks another source and an
   Owner-accepted stop at its head (`2b684c4c`). The fix needs a mark the record does not have, since an attested
   `failed` result and a cancel write the same record (Traced, A cancelled review); it must reach an Errand's
   hand-composed `arc review resolve` request, which carries no stored mark; and it rests on the accepted stop's basis
   and the fate of a consumed conditional approval, which `review-orchestration-right-sizing` designs (`bda801cf`,
-  `982cfcf5`). Local review ships as the default with that trap known: a prepared review is run and attested, or
-  cancelled only to be run again, or left behind by a new head. Building the mark here was the alternative; two review
-  looks showed it incomplete on the Errand path. ADR: none; a planning boundary.
+  `982cfcf5`). That unit holds the entry (Coordination). Local review ships as the default with the trap known: a
+  prepared review is run and attested, or cancelled only to be run again, or left behind by a new head. Building the
+  mark here was the alternative; two review looks showed it incomplete on the Errand path. ADR: none; a planning
+  boundary meets none of the five criteria.
 
 ## Size
 
@@ -349,9 +349,9 @@ Three things the Errand half showed:
 
 ## Inbound dispositions
 
-| Entry      | Outcome        | Location                                   | Reason                                         |
-| ---------- | -------------- | ------------------------------------------ | ---------------------------------------------- |
-| `2b684c4c` | hold elsewhere | asked of the project manager, 2026-12-08   | Design, The cancel rule is not this unit's.    |
+| Entry      | Outcome | Location                                    | Reason                                      |
+| ---------- | ------- | ------------------------------------------- | ------------------------------------------- |
+| `2b684c4c` | hold    | `review-orchestration-right-sizing` inbound | Design, The cancel rule is not this unit's. |
 
 ## Scope
 
@@ -395,8 +395,9 @@ Three things the Errand half showed:
   the lane, and it holds the changed-source-list rule as its inbound entry `a5a53f8e`, routed from this unit's design
   review on 2026-12-08.
 - The rule files' owner changes `AGENT-BRIEF.ARC`'s review-authority paragraph, which names `code-review-frontline`.
-- `review-orchestration-right-sizing` holds review for an Errand under partial protection as its inbound entry
-  `c968060e`, routed from this unit's walk on 2026-12-08. It also owns the zero-pass accepted stop (`bda801cf`) and the
-  fate of a consumed conditional approval (`982cfcf5`).
+- `review-orchestration-right-sizing` holds two concerns routed from this unit on 2026-12-08: review for an Errand under
+  partial protection (`c968060e`, from the walk) and the cancel rule (`2b684c4c`, moved by the Owner after the design
+  review; the project manager confirmed the home). It also owns the zero-pass accepted stop (`bda801cf`) and the fate of
+  a consumed conditional approval (`982cfcf5`).
 
 ---
