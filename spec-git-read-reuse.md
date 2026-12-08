@@ -81,8 +81,8 @@ that head. The baselines the success criteria compare against are retaken at the
 
 1. A batched store read of N items takes one tip listing per attempt, and the reconcile loops that read item by item
    use it.
-2. A local review command resolves the Git common directory once per checkout, and the Markdown fix resolves the
-   checkout's Git directories once per run.
+2. A local review of a work unit or Errand resolves the Git common directory once per checkout, and the Markdown fix
+   resolves the checkout's Git directories once per run.
 3. The slow fixtures named in § 4 are built once per file rather than once per case.
 4. One recorded rule says when an answer may be reused within a command, so later readers follow it.
 5. The success criteria's start counts hold when measured by § 5's counter.
@@ -107,8 +107,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   `review-fan-out-lifecycle.test.ts` or `session-init.e2e.test.ts` (§ 4).
 - No change to the readers on the Candidate's paths: the contribution coordinates (`readContributionCoordinate`,
   `verifyCoordinate`), the Candidate subject (`collectGitCandidateSubject`), their merge bases (`readMergeBases`),
-  and pre-publication's and delivery's compositions. No answer is shared across readers in a command, and no
-  seam-memo trigger is measured. Amended 2026-12-08 — taken out of this unit with the four targets that rested on
+  and pre-publication's and delivery's compositions. No answer is shared among those readers, and no seam-memo
+  trigger is measured. Amended 2026-12-08 — taken out of this unit with the four targets that rested on
   them (§ Success Criteria) — the Owner decided that `review-orchestration-right-sizing` deletes the Candidate record
   for every vehicle. Those paths' measured repeats went to that unit as a design input, and the seam-memo question to
   `store-cross-call-sharing`.
@@ -154,9 +154,10 @@ Every part of this design applies one rule.
   execution option that changes it. A diff never qualifies: its rename detection and path quoting follow later
   options and configuration.
 - **Where an answer lives.** An answer this design reuses is held by an object whose lifetime is one command or less.
-  Its holder is either the reader's own call, as the Markdown fix's is, or an object the command creates where it
-  starts and passes down explicitly, as § 3.1's shared publisher is. No such answer is held in module state, keyed by
-  an executor instance, or reached through an ambient context. The shipped holders stay as they are: the
+  Its holder is one of three: the reader's own call, as the Markdown fix's is; the store operation scope
+  (`withRefOperation`'s `RefOperationScope`), as § 3.2's push URL is; or an object the command creates where it starts
+  and passes down explicitly, as § 3.1's shared publisher is. No such answer is held in module state, keyed by an
+  executor instance, or reached through an ambient context. The shipped holders stay as they are: the
   process-level lookup cache in `readCapturedLookupTrees` and the per-executor capability answer (`capabilityByExec`).
 
 ### 2. Phase 1 — store reads at one capture
@@ -251,18 +252,15 @@ exactly as today.
 
 #### 3.1 Repository constants read once
 
-1. **Common directory.** A local review command (`arc review local prepare`, `arc review local attest`) creates one
-   `RepositoryGitCommonStatePublisher` per checkout where it starts and passes it down, instead of building one per
-   call.
-    - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` read the common directory from the
-      publisher their caller passes instead of resolving it on every call. A local review command passes its own; a
-      caller that passes none resolves it as today.
-    - The local review's source descriptor (`createLocalReviewSourceDescriptor`) and its release
-      (`releaseWithinLock`) read it from the same publisher.
-    - A composition that builds its own publisher, directly (`createLocalAttestDependencies`) or through
-      `createReviewCompositionContext`, takes the command's instead, and binds its review family ports
-      (`bindReviewFamilyPorts`) to its own invocation's work item as today.
-    - Pre-publication's and delivery's compositions, and their direct resolutions, stay as they are (§ Non-Goals).
+1. **Common directory.** In a local review of a work unit or Errand (`arc review local prepare`,
+   `arc review local attest`), every `RepositoryGitCommonStatePublisher` the command's compositions build for its
+   checkout, and every common-directory resolution they make, comes from one publisher the command creates where it
+   starts and passes down. A counting test over both commands is the check.
+    - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` take an optional publisher and read the
+      common directory from it. A caller that passes none resolves it as today.
+    - Each composition still binds its review family ports (`bindReviewFamilyPorts`) to its own invocation's work item.
+    - A delivery member's local review keeps the publisher its member lookup (`RepositoryDeliveryMemberLookup`) builds.
+      Pre-publication's and delivery's compositions, and their direct resolutions, stay as they are (§ Non-Goals).
 2. **Markdown fix.** `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every
    candidate against them. Each path keeps its own containment check (`assertOutsideGitDirectories`) and its own
    refusal. A failed resolution is not kept: the next candidate resolves again.
@@ -405,7 +403,7 @@ This is a measurement with no pass mark. It records how session start grows with
 - Phase 3 waits for no other unit: `cutover-notes-removal` edits `e2e/session-init.e2e.test.ts` and
   `helpers/session-init-fixtures.ts`, not the follow and copy suites or their helpers.
 - `review-orchestration-right-sizing` deletes the Candidate record; the readers on its paths are not this unit's
-  (§ Non-Goals). Phase 2's local review commands and review-lock primitives sit on code that unit keeps.
+  (§ Non-Goals).
 - Measurement order: § 5.4's baselines and § 5.5's first counts before phase 1, the Markdown count after phase 2, and
   the per-case counts after phase 3.
 - After landing, the hosted suite is re-measured. On its numbers `store-cross-call-sharing` decides the ref-update
@@ -539,8 +537,9 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
     - A batched read that throws after an earlier item's refusal still yields today's refusal from
       `recheckDecomposeAdditiveRefusal`; one that throws while today's loop then completes returns that loop's
       result.
-    - § 3.1's shared publisher: `arc review local prepare` and `arc review local attest` each resolve the common
-      directory once per checkout, and each composition binds its review ports to its own work item.
+    - § 3.1's shared publisher: in a work unit's local review, `arc review local prepare` and
+      `arc review local attest` each resolve the common directory once per checkout, and each composition binds its
+      review ports to its own work item.
     - § 3.1's markdown fix keeps its containment refusals with the directories resolved once, and a failed resolution is
       not kept: the next candidate resolves again.
     - § 3.2 has its value-change tests.
@@ -562,6 +561,9 @@ for scale.
 | `store-ref-follow-copy-handoff.test.ts`, per case        | 730 starts       | at least 15% fewer after phase 3         |
 | `store-ref-copy-journal-exits.test.ts`, per case         | 611 starts       | at least 12% fewer after phase 3         |
 
+- **Loops:** each loop's own starts (inside `revalidateLifecycleRecords` or `artifactAliasTransitions`), on the store
+  the command composes, at two item counts. At the base the count grows with the item count; a workload whose count
+  does not grow is corrected before § 2 is built.
 - **Markdown fix:** the five cases' total starts before and after phase 2, with their tests unchanged.
 - **Per case:** a file's total starts, setup and hooks included, divided by the cases the test runner reports it ran,
   counted the same way on both revisions.
