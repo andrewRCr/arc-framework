@@ -5,15 +5,17 @@
 - **Purpose:** Make the path from verification to merge lighter for the person and the agent while keeping a specific,
   repeatable structure: state the few approvals and checks that must hold and the decisions only the agent can make,
   move everything else into the CLI or into detail that arrives when it is needed, and cut what is left.
-- **State:** Draft — maturing (2026-12-08). The throughline, the inbound sort and the boundary are agreed, the cut has
-  landed and the throughline's open items are decided. What is open is under Grooming Status.
+- **State:** Draft — formalization-ready, pending the stage's review (2026-12-08). The throughline, the inbound sort
+  and the boundary are agreed, and every decision is under Design.
 - **Created:** 2026-07-27
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing; consolidated on 2026-12-08.
+- **Readiness:** formalization-ready, pending the stage's independent review (2026-12-08). All four criteria clear: no
+  open design decision, the success signal under Measures and the throughline's decisions table, an empty inbound list,
+  and an ADR disposition for each decision.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
 - **Boundary fit:** `cut-map`, an extraction, decided by the Owner on 2026-12-08: three decided, independently
@@ -21,16 +23,14 @@
   read of what remained: stays one work unit, by the Owner's decision (12:27 pm CT), with its reason under Boundary.
 - **Resolved:** every decision is under Design, by subject.
 - **Open:**
-    - Two throughline lines are with the Owner for rewording, now that the rule under After the head moves is decided:
-      who judges an overlap with base movement, and when a hand-resolved base conflict stops.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: whether `logicalPass` can leave the records.
     - For the spec: whether the first chunk can build alongside `local-review-default` (Coordination).
     - Who owns the stage verbs that `review-evaluator-isolation`'s `84e06486` and this unit's dispatch both describe
       (Coordination).
-- **Next:** the two throughline lines, then the stage's review offer. The size forecast grew with the covering test and
-  the stops' removal; the boundary returns to the Owner at the spec, as agreed.
+- **Next:** the independent review pass, its dispositions, then `create-spec`. The boundary returns to the Owner at the
+  spec, as agreed.
 
 ---
 
@@ -77,9 +77,10 @@ The July capture's seam still holds and is kept as the test for what must surviv
 ## Throughline
 
 One page, stated without mechanism, so it reads the same whichever records carry it. Agreed as written by the Owner on
-2026-12-08; the open items it left were settled the same day and are under Design. Two of its lines are with the Owner
-for rewording (Grooming Status, Open): the rule for a moved head and the test for a hand-resolved merge, both under
-After the head moves, were decided after the page was agreed.
+2026-12-08; the open items it left were settled the same day and are under Design. Three lines were reworded that day
+(the Owner, 1:01 pm CT), after the rule for a moved head and the test for a hand-resolved merge were decided (After the
+head moves): the CLI's and the agent's rows under Who decides, and the list of stops, which no longer names a base
+conflict resolved by hand because a design question covers it.
 
 **What must hold**
 
@@ -104,16 +105,17 @@ After the head moves, were decided after the page was agreed.
 
 | Decided by | What                                                                                               |
 | ---------- | -------------------------------------------------------------------------------------------------- |
-| The CLI    | Which look comes next; what a recorded approval already covers; whether base movement is disjoint; |
-|            | the next command and the state it needs. It carries results between steps.                         |
-| The agent  | Verifying findings and proposing dispositions; authored text; a bounded overlap with base          |
-|            | movement, disclosed at the merge ask.                                                              |
+| The CLI    | Which look comes next; what a recorded approval already covers; whether a review carries to a      |
+|            | moved head, and the range to read when it does not; the next command and the state it needs.       |
+|            | It carries results between steps.                                                                  |
+| The agent  | Verifying findings and proposing dispositions; authored text; resolving a base conflict that is    |
+|            | not a design question, disclosed at the merge ask.                                                 |
 | The Owner  | The review terms, once; each look's dispositions; leaving the terms by another pass or an          |
 |            | accepted stop; publication; merge.                                                                 |
 
 Stops that occur whenever their condition does, at any level of autonomy: an unmet criterion, a design question, a
-red gate with no in-scope fix, a base conflict resolved by hand, a fix that grows past what was approved, and one
-cause drawing findings in three consecutive looks.
+red gate with no in-scope fix, a fix that grows past what was approved, and one cause drawing findings in three
+consecutive looks.
 
 **The Owner's decisions on a singleton landing**
 
@@ -352,6 +354,10 @@ What this unit decides on that basis:
   with approval"; minor-only fixes end fix checking), `review-triage` separates successor authorization from
   disposition approval, and `incrementalBasis` in `review-next-pass.ts` returns null under `full-final` for a
   converged, nonbehavioral fix. All three change with this decision. Planning review's rounds are not changed here.
+- A divergence made only of paths that are never reviewed carries (the Owner, 1:01 pm CT; `ec5588f8`). The filter's
+  source is `classifyPathTreatment`, which reads the path alone and survives the Candidate; a conflict's paths are
+  never filtered. Before building, the spec checks whether a residual of only such paths still occurs now that
+  work-unit records are stored and not tracked.
 - An edit after the gates and before the first look moves the finished head; the look reads the current head and
   nothing stops. The Candidate-level stop that can fire there today (`candidate-unexplained-delta` from
   `composePrePublicationReviewRequest`) goes with the record.
@@ -464,6 +470,10 @@ From the inbound entries:
   still offered as a choice.
 - `2d185d57`: the movement check reads the conflict resolution (`git log --remerge-diff`), the residual's files and
   dependencies across both sides, and stores nothing; a stored selection reads `covered` without naming the check.
+- `ec5588f8`: `classifyReviewContributionApplicability` has no path filter, so a divergence that holds only
+  non-reviewable paths still raises the applicability ask (the residue of `cb00f1db`). `classifyCandidateApplicability`
+  filters a divergence by its subject's treatments, keeps any path the subject does not know and never filters a
+  conflict's paths, but that source goes with the Candidate.
 - `b9194562`: a fix for findings no look recorded is the same case as an approved fix: content no review has read.
 
 ### The sequence up to publication
