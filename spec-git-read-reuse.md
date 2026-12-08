@@ -81,8 +81,7 @@ that head. The baselines the success criteria compare against are retaken at the
 
 1. A batched store read of N items takes one tip listing per attempt, and the reconcile loops that read item by item
    use it.
-2. A local review of a work unit or Errand resolves the Git common directory once per checkout, and the Markdown fix
-   resolves the checkout's Git directories once per run.
+2. The Markdown fix resolves the checkout's Git directories once per run.
 3. The slow fixtures named in § 4 are built once per file rather than once per case.
 4. One recorded rule says when an answer may be reused within a command, so later readers follow it.
 5. The success criteria's start counts hold when measured by § 5's counter.
@@ -112,6 +111,11 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   them (§ Success Criteria) — the Owner decided that `review-orchestration-right-sizing` deletes the Candidate record
   for every vehicle. Those paths' measured repeats went to that unit as a design input, and the seam-memo question to
   `store-cross-call-sharing`.
+- No change to how the local review commands (`arc review local prepare`, `arc review local attest`) and the
+  review-lock primitives (`withRepositoryLocalReviewLock`, `withRepositoryReviewOperationLock`) resolve the Git common
+  directory. Amended 2026-12-08 — a shared common-state publisher for those commands was taken out after the task-list
+  review: no target rested on it, and its measured repeats sit in the review suites, which went to
+  `review-orchestration-right-sizing` as a design input.
 - No change to the 49 nightly timeouts whose cause is not Git process cost, which `ci-cross-platform-hardening`
   triages, or to the store withdraw suites (`store-ref-withdraw-*`), whose setup is inline and whose cost is per-step
   transactions this design keeps.
@@ -154,10 +158,9 @@ Every part of this design applies one rule.
   execution option that changes it. A diff never qualifies: its rename detection and path quoting follow later
   options and configuration.
 - **Where an answer lives.** An answer this design reuses is held by an object whose lifetime is one command or less.
-  Its holder is one of three: the reader's own call, as the Markdown fix's is; the store operation scope
-  (`withRefOperation`'s `RefOperationScope`), as § 3.2's push URL is; or an object the command creates where it starts
-  and passes down explicitly, as § 3.1's shared publisher is. No such answer is held in module state, keyed by an
-  executor instance, or reached through an ambient context. The shipped holders stay as they are: the
+  Its holder is the reader's own call, as the Markdown fix's is, or the store operation scope (`withRefOperation`'s
+  `RefOperationScope`), as § 3.2's push URL is. No such answer is held in module state, keyed by an executor instance,
+  or reached through an ambient context. The shipped holders stay as they are: the
   process-level lookup cache in `readCapturedLookupTrees` and the per-executor capability answer (`capabilityByExec`).
 
 ### 2. Phase 1 — store reads at one capture
@@ -216,8 +219,9 @@ exactly as today.
       returns no results without entering `nested`.
     - A wrapper or view that changes, pins, observes or retries a read does not offer them, so its callers read item
       by item through its own `read` and `lookup`, as today. That includes `storeAtVersion`, the projection
-      preparation view (`createProjectionPreparationView`), the rename plan view in `rename-admission.ts`, and
-      `retryEndedItemHistory`. Any other wrapper offers them only when it passes reads through unchanged.
+      preparation view (`createProjectionPreparationView`), the rename plan view in `rename-admission.ts`,
+      `retryEndedItemHistory`, and decomposition's read cache (`decomposeReadCache`), whose proxy forwards members it
+      does not override. Any other wrapper offers them only when it passes reads through unchanged.
     - The in-repository backend (`lib/store/in-repo/`) does not offer them.
     - The savings rest on the command paths § 5's measures take; counting tests pin each one (§ Cross-cutting
       Considerations › Testing).
@@ -252,18 +256,9 @@ exactly as today.
 
 #### 3.1 Repository constants read once
 
-1. **Common directory.** In a local review of a work unit or Errand (`arc review local prepare`,
-   `arc review local attest`), every `RepositoryGitCommonStatePublisher` the command's compositions build for its
-   checkout, and every common-directory resolution they make, comes from one publisher the command creates where it
-   starts and passes down. A counting test over both commands is the check.
-    - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` take an optional publisher and read the
-      common directory from it. A caller that passes none resolves it as today.
-    - Each composition still binds its review family ports (`bindReviewFamilyPorts`) to its own invocation's work item.
-    - A delivery member's local review keeps the publisher its member lookup (`RepositoryDeliveryMemberLookup`) builds.
-      Pre-publication's and delivery's compositions, and their direct resolutions, stay as they are (§ Non-Goals).
-2. **Markdown fix.** `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every
-   candidate against them. Each path keeps its own containment check (`assertOutsideGitDirectories`) and its own
-   refusal. A failed resolution is not kept: the next candidate resolves again.
+`prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every candidate against
+them. Each path keeps its own containment check (`assertOutsideGitDirectories`) and its own refusal. A failed
+resolution is not kept: the next candidate resolves again.
 
 #### 3.2 Mutable reads, decided per reader
 
@@ -289,8 +284,8 @@ decided behavior.
     - the actor and virtual clock `preparedRefSync` reattaches (`attachRefSync`);
     - closures over tip maps, such as `lateFollowFixture`'s `landLate`.
 
-  A restore copies to a fresh path and relocates the returned data, as `preparedRefSync` does. A variant whose objects
-  would name its own path is built per case instead, as `preparedRefSync` already requires.
+  A restore copies to a fresh path and relocates the returned data, as `preparedRefSync` does. A variant whose reachable
+  objects would name its own path is built per case instead, as `preparedRefSync` already requires.
 - **Containment.** First confirm that each fixture writes nothing outside its temporary directory. A fixture that
   does is restored in full or left per case.
 - **End-to-end cases.** The first case of `store-ref-follow-copy-handoff.test.ts` keeps building its fixture in its
@@ -357,6 +352,10 @@ finished is a concurrent duplicate, also reported on its own.
   whatever its repository or spelling.
 - **Not repeats.** Commands fed by standard input (`--batch`, `--stdin`, `mktree`, `commit-tree`) never count, and
   neither does `merge-tree` in any form, which writes objects.
+- **Cross-call repeats.** A separate figure, reported apart from the repeats above, for the withdraw suite only. Within
+  one test case, the public store calls the test makes run in sequence, and a configuration or remote read identical to
+  one made in an earlier call of the same case is a cross-call repeat. Each is split by whether a lock was taken
+  between the two reads. One pair of known calls with a known repeat pins the count.
 
 #### 5.3 Servable reads
 
@@ -463,6 +462,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   writes invalidate, which `store-cross-call-sharing` decides.
 - **Repeated immutable reads in the review paths.** Left to `review-orchestration-right-sizing`, which deletes the
   Candidate code those reads sit on, and the seam-memo question to `store-cross-call-sharing` (§ Non-Goals).
+- **One common-state publisher per local review command.** Declined. It saves a few starts per command, no target
+  rests on it, and each statement of it left a reachable composition or vehicle uncovered.
 - **The store suites' remaining cost.** Each slow fixture built once per file, chosen: it removes the per-case
   rebuild, 18–35% of the follow and copy suites' starts. The rejected or deferred alternatives:
     - _A ref-update session per store operation:_ one `update-ref --stdin` process would run each step's transaction in
@@ -520,8 +521,6 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
       `test-suite-contention-hardening`'s per-file limits.
     - Few follow, copy or withdraw store-suite timeouts clear: follow and copy rest on phase 3's fixtures alone, and
       withdraw keeps its per-step transactions.
-    - The large-corpus `markdown-fix` cases get no Windows prediction: their fixture commits the workspace's
-      `node_modules` junction as real files on Windows, which likely dominates their time.
 - **Testing.** For each part:
     - § 2.1 passes the existing single-read and lookup suites through the batched path, with one item and with
       several.
@@ -537,15 +536,12 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
     - A batched read that throws after an earlier item's refusal still yields today's refusal from
       `recheckDecomposeAdditiveRefusal`; one that throws while today's loop then completes returns that loop's
       result.
-    - § 3.1's shared publisher: in a work unit's local review, `arc review local prepare` and
-      `arc review local attest` each resolve the common directory once per checkout, and each composition binds its
-      review ports to its own work item.
     - § 3.1's markdown fix keeps its containment refusals with the directories resolved once, and a failed resolution is
       not kept: the next candidate resolves again.
     - § 3.2 has its value-change tests.
 - **Compatibility.** The `Store` contract gains two optional members. A store that lacks them reads item by item, as
   today. ARC is pre-release, so no stored state, format or command surface changes.
-- **User-facing impact.** Session start, the local review commands and the Markdown fixer start fewer processes.
+- **User-facing impact.** Session start and the Markdown fixer start fewer processes.
   No output, refusal or exit status changes.
 - **Rollout.** No migration and no configuration. Each phase lands behind the existing quality gates.
 
@@ -590,9 +586,7 @@ for scale.
 
 ## Open Questions
 
-None that block building. Two implementation details are left to each task's grounding:
-
-- any runtime state a fixture variant returns beyond what § 4 names, and its rebinding;
-- the exact signature that passes § 3.1's shared publisher down the local review compositions.
+None that block building. One implementation detail is left to its task's grounding: any runtime state a fixture
+variant returns beyond what § 4 names, and its rebinding.
 
 ---
