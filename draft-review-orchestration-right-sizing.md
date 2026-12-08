@@ -363,7 +363,7 @@ review's findings 1, 2 and 14):
   33 Owner asks were applicability stops: 69 minutes, 4 hours 3 minutes, 1 minute, and 7 plus 3 minutes; the three long
   ones all followed approved fixes, and both movement checks run after such fixes returned findings.
 
-- The restatement (1:45 pm CT), after two independent reviews had each broken the rule as worded. It was run on twelve
+- The restatement (1:45 pm CT), after two independent reviews had each broken the rule as worded. It was run on eleven
   scratch histories with the proof's own Git arguments (`git merge-tree --write-tree --merge-base`). With only fix
   commits the difference is exactly the fix's range, so a fix, a base merge and a hand resolution are one computation.
   A fix made while base advanced unmerged shows the fix alone; measured against the base branch's tip it would show
