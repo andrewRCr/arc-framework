@@ -1,0 +1,51 @@
+You are performing one fresh adversarial-review pass. This is a design review of a planning draft, pass 1.
+
+Use only the context supplied in this prompt plus source files you inspect directly. Do not rely on the primary agent's intent, unstated assumptions, or prior session context. Personal files under .arc/user/ and a meta's session context carry that context; read them only where this prompt names them (it names none).
+
+All paths are relative to this clone. Three files were copied in and are not in Git: .arc/active/current/draft-applicability-by-head-movement.md, .arc/active/current/cohort-review-right-sizing.md, .arc/active/current/draft-review-orchestration-right-sizing.md. Write only under review-probes/.
+
+Rubric (read each method's default section, and apply all four):
+- .arc/system/methods/assess-draft-readiness.md, its divergence test and the rest of its bar
+- .arc/system/methods/assess-design-proportionality.md
+- .arc/system/methods/design-audit.md
+- .arc/system/methods/source-grounding.md, at scope: artifact
+Gate question: is this draft formalization-ready, meaning create-spec could crystallize it without reopening design, and is every claim it makes about shipped code, rules and other records true at source?
+
+Artifacts (paths; read them directly before forming any finding):
+- The artifact under audit: .arc/active/current/draft-applicability-by-head-movement.md
+- Upstream chain: .arc/active/current/cohort-review-right-sizing.md; .arc/active/current/draft-review-orchestration-right-sizing.md (its sections Throughline, Boundary, and Delivery Boundary; the rest of that draft belongs to another work unit and is not under audit); .arc/reference/adr/adr-029-right-size-review-authority.md; .arc/reference/adr/adr-030-anchor-agent-rule-authority.md; .arc/system/rules/DEV-RULES.ARC.md; .arc/system/rules/DEV-RULES.PROJECT.md
+- Key files, not necessarily complete: packages/arc-framework/src/lib/delivery/git-contribution-proof.ts; packages/arc-framework/src/lib/delivery/contribution-proof.ts; packages/arc-framework/src/lib/evidence-applicability/ (reducer.ts, schema.ts, compose.ts, git-contribution-facts.ts); packages/arc-framework/src/lib/work-unit/candidate-applicability.ts, candidate-applicability-resolution.ts, git-candidate-applicability.ts, candidate-attestation.ts; packages/arc-framework/src/scripts/review-gate/policy/ (review-contribution-applicability.ts, git-review-contribution-applicability.ts, review-applicability-resolution.ts, review-applicability-authority.ts, earlier-review-applicability.ts, review-next-pass.ts, review-delta-range-proof.ts, incremental-coverage-basis.ts, pre-publication-request.ts); packages/arc-framework/src/scripts/review-gate/status.ts and status-errand.ts; packages/arc-framework/src/scripts/integration/checkpoint.ts and errand-merge.ts; packages/arc-framework/arc/system/methods/assess-evidence-applicability.md, code-review.md, review-model.md; packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md and prepare-work-unit.md; packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md and deliver-stack.md; packages/arc-framework/arc/reference/strategies/arc/strategy-integration.md; .arc/system/arc-config.yml. Commit 2825c67c04 is in this clone's history.
+
+Orientation (paths; read them directly before forming any finding):
+- .arc/reference/briefs/AGENT-BRIEF.ARC.md
+- .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifact and its governing rubric before using prior findings.
+
+Prior findings and fixes: None. This is pass one.
+Authored partition: None. No authored partition applies to this call.
+Aggregate evidence: None. This is not an authored-partition aggregate call.
+Partition map: None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that plainly and specifically. Where a behavior claim can be cheaply executed, probe it (for example in a scratch Git repository under review-probes/) instead of only tracing it.
+
+withstood records decision-relevant attention without a finding. It does not mean the artifact is correct, complete, or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as YAML in a Markdown file:
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure | independent), and any session files it loaded
+
+Severity: critical is a real correctness defect or gate-breaking gap, such as a false claim a settled decision depends on; major is a substantive design, grounding, or conformance problem that should resolve; minor is coherence residue, wording, or another low-materiality finding. For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on it.
