@@ -316,5 +316,33 @@ Planning review history for this work unit's draft, kept for continuity across s
       store and lock folds, then an accepted stop with no pass 3. The counter's definitions carry as residual risk.
       Pre-committed: if the check finds another freshness-boundary problem, sharing is cut back to stop at every lock
       and boundary rather than repaired again.
+    - Fix check, round 1 since pass 2 (headless Codex, scoped to the store and lock folds): kept versions
+      `633dbfbe….md` → `1c3a4887….md` (spec); the notes were left out. Prompt `1e543422….md`, report `1b652ee6….md`.
+      Runner `independent`.
+        - 4 major, 1 minor; all verified at source. The default-store forwarding and publication's lock-entry
+          refresh held. Same-hold reuse let the final movement check (`observeEndpoints`) take the initial check's
+          answer, the fourth look at freshness boundaries, so the pre-committed cut-back applied. The
+          missing-conflict-evidence sentence broke per-item equivalence on the archive path and across an owner's
+          retirement; an empty batch could fail in `nested`'s reset; the counter lacked the lock rule.
+        - Approved (Owner, about 7:45 pm CT, with `project-manager.ARC`'s view: "A, the full cut. It is the
+          pre-committed reading"):
+            - An object read made while a review lock is held is never served from an earlier answer, and every
+              movement check reads fresh, full-ID reads included. § 3.1 item 3 is cut and declined under
+              Alternatives (906 of its 916 repeats in `review-status-base-movement` are movement checks); items 4–6
+              become 3–5.
+            - A missing-conflict-evidence item is refused exactly as its single read refuses it, its listing outside
+              the bound; an empty batch skips `nested`.
+            - Counter `count-v7.mjs` (summaries in `summaries-v7/`): lock-held and movement-check object reads are
+              not servable. Servable shares 24.8%, 26.7% and 25.9%; non-servable 19.7% and 28.4%; the coordinate
+              reads make 48% and 76% of servable repeats. § 3.1's readers reach 21.2%, 23.2% and 17.2% of starts.
+            - Targets restated (Owner, with `project-manager.ARC`'s agreement, to keep about 70% of reach):
+              `review-status-base-movement` per command 20% → 16%, `pre-publication-correction-proof` 15% → 12%.
+        - `project-manager.ARC` routes the movement-check repeats (906 in `review-status-base-movement`) to
+          `review-orchestration-right-sizing` as evidence: how many movement checks a command needs is a review
+          design question.
+- **Loop stop (2026-12-07):** Owner-accepted, as approved with pass 2's ceiling: no pass 3. Residual risk carried to
+  the task list: the counter's definitions (seven looks; every remaining hole is a form no measured run contains, and
+  a run meeting one reports itself incomplete), and this round's folds, which no review has read; the post-settle
+  reread covers them.
 
 ---
