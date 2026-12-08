@@ -70,7 +70,8 @@
   cleared the failed reservation. The pre-native readiness gap costs a failed effect and a second attended interlock.
 
 ### `[ ]` **Carry explicit whole-target review scope through delivery-member admission**
-- _WU_Target:_ `review-orchestration-right-sizing`
+- _WU_Target:_ `delivery-rebuild-continuity`
+- _Shapes:_ `Scope boundary: proposal-side review scope for a member, which the re-scope must admit`
 - _Created:_ `2026-09-16`
 - _Id:_ `b082df4c`
 
@@ -172,7 +173,8 @@
   2026-09-10.
 
 ### `[ ]` **Admit review fixes that correctly land outside a finding's cited file**
-- _WU_Target:_ `delivery-review-fix-locus-applicability (provisional)`
+- _WU_Target:_ `delivery-rebuild-continuity`
+- _Shapes:_ `Scope boundary: review-fix authorization at the authoring rebind, which the re-scope must admit`
 - _Created:_ `2026-09-16`
 - _Id:_ `fc876e9d`
 
@@ -272,6 +274,8 @@
   typed refusal when the exemption does not apply.
 
 ### `[ ]` **Treat stacked review correction as one resumable control loop**
+- _WU_Target:_ `delivery-rebuild-continuity`
+- _Shapes:_ `The correction continuation: one resumable loop across the stack`
 - _Created:_ `2026-09-07`
 - _Id:_ `efacf5ba`
 
@@ -862,7 +866,8 @@
   head checks, applicability and exact-head authority. No early base mutation is authorized.
 
 ### `[ ]` **Mark a held review correction on the delivery continuation's stops**
-- _Shapes:_ `Stacked correction control loop: pending-correction signal blocks review and landing`
+- _WU_Target:_ `delivery-rebuild-continuity`
+- _Shapes:_ `The correction continuation: a typed mark for a held correction on its stops`
 - _Created:_ `2026-10-19`
 - _Id:_ `34b2d81e`
 
@@ -885,7 +890,8 @@
 - _Captured during:_ `review-coverage-cadence` draft-design, 2026-10-16.
 
 ### `[ ]` **Decide whether a review fix may land before the Owner's choice at a bound applicability stop**
-- _Shapes:_ `Stacked correction control loop: ordering the approved fix before applicability selection`
+- _WU_Target:_ `delivery-rebuild-continuity`
+- _Shapes:_ `The applicability obligations, traced: a fix landing before the choice at a bound stop`
 - _Created:_ `2026-10-19`
 - _Id:_ `1042abaa`
 
