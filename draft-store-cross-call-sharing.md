@@ -175,6 +175,29 @@ Leanings only. Each is elaborated after § Open decisions is answered.
       or clean result (`draft-session-init-performance.md`'s direction).
     - _An object answer is not stable by its ID alone._ A configured refspec can map a fetched ref into
       `refs/replace/`, so the command's own fetch can change what an object ID reads as (inbound `ebece4b5`).
+    - _Membership, by rule (leaning)._ Session start reports and offers commands; no probe acts on what it read. The
+      reconcile probes prepare without applying (`CurrentWuReconcileSessionOp` omits `apply`), and
+      `runOrphanBranchSweep` returns its `git branch -D` as an offered action. So every probe reads the one snapshot
+      taken after the pull, and two things stay live: the pull itself, and `revalidateLifecycleRecords`, which keeps
+      `spec-git-read-reuse.md`'s fresh batched read. A command that then acts (`arc wu reconcile --apply`) reads live
+      under its own checks. Today's probes read at different moments across 22 s, so one snapshot is more consistent
+      than what ships, not less.
+
+  The traced starts by probe, in this unit's checkout:
+
+  | Probe (root frame)                       | Starts | Store reads behind them                      |
+  | ---------------------------------------- | -----: | -------------------------------------------- |
+  | `runCurrentWuReconcileSessionProbe`      |    872 | 821 lookups, 3 listings, 16 history listings |
+  | `createStoreUserReferencePrepareContext` |    232 | 179 reads, 4 lookups, 17 history listings    |
+  | `probeStoreUserPull`                     |    248 | 205 sync-ref captures, the fetch             |
+  | `runStaleWorktreeSweep`                  |     26 | 22 lookups, 3 listings                       |
+  | `deriveStoreInFlight`                    |     19 | 2 listings, 14 `git worktree list`           |
+  | `runDerivedLocusStateProbe`              |     17 | 14 lookups                                   |
+  | `runIdentityScopedWorktreeRoster`        |     15 | 14 lookups                                   |
+  | `planScratchReconcile`                   |     14 | 9 lookups, 5 reads                           |
+  | `readPausedWork`                         |      7 | 2 listings, 5 `git worktree list`            |
+  | Batch readers, caller not recorded       |    504 | one `cat-file --batch` an operation          |
+
 - **B. Fix each caller.** Batch or hoist each repeated read where it sits, as `git-read-reuse` does for its two
   loops. No new concept, but about 90 separate operations remain, each with its own listing, reader and decode, and
   nothing stops the next probe adding another.
@@ -191,6 +214,27 @@ Leanings only. Each is elaborated after § Open decisions is answered.
 
 A's fixed floor is the CLI's own start (0.2 s) plus, at session start, the pull's two remote round trips (0.55 s).
 
+### Where session start would land (estimates)
+
+In a checkout holding a current unit, at 20 checkouts and about 200 live records. Every row after the first is an
+estimate from one traced run; a prototype of the read session replaces them before the spec commits to numbers.
+
+| Step                                                                        | Starts left | Time      |
+| --------------------------------------------------------------------------- | ----------: | --------- |
+| Today, at `a6cb1bece0`                                                      |       1,995 | 22.5 s    |
+| After `git-read-reuse`'s phase 1                                            |        ~820 | 10–12 s   |
+| One tip capture and one reader for the other store operations (A)           |        ~370 |           |
+| History walks read as one batch (D)                                         |        ~275 |           |
+| The pull skips refs whose tips match                                        |         ~75 |           |
+| One `git worktree list` a command; no tracked-state check on unmoved `HEAD` |         ~30 | 0.8–1.0 s |
+
+- The last row's time is the 0.2 s floor, about 30 starts, one decode of about 200 units, and the probes' own work.
+  The pull's two remote round trips add 0.55 s here, outside the bar as decided.
+- One cost this table does not remove: matching each alias candidate against the lookup capture
+  (`lookupCapturedRefTrees`) took 1.3 s in process for about 820 candidates, and batching the listing does not change
+  it. Whether `lookupSlugs` matches through a name index built once is `git-read-reuse`'s build, measured at its
+  landing; if it does not, the name index is the first read sized by need here.
+
 ### The pull at session start
 
 - Skip the lock and capture for an incoming ref whose tip equals the captured local tip, keeping the locked re-check
@@ -203,9 +247,13 @@ A's fixed floor is the CLI's own start (0.2 s) plus, at session start, the pull'
   `store-ref-projection-timing.test.ts`) already measures medians over repeated samples against per-platform bounds
   from `projectionPerformanceBounds`, on a calibrated runner. Add per-command cases on a fixture with several checkouts
   and a realistic store, one of them holding a current work unit.
-- **Fail on starts, bound time by median.** A start count is exact on any runner, so it can fail a change that adds
-  starts. Wall time needs repeated samples and a platform bound. The half of the cost that is decoding shows only in
-  time, so the check needs both.
+- **Exact measures block; time is bounded by median (leaning).** Two measures are exact on any runner: Git starts,
+  and records decoded, which the read session can count because every read passes through it. The check fails a
+  change that raises either past its bound, or that makes either differ between the two store sizes. Wall time needs
+  repeated samples and a per-platform bound, and is enforced where the timing suites are already calibrated.
+- **The override is a reviewed change to the bounds.** The bounds live in one checked-in table beside
+  `projectionPerformanceBounds`. Raising one is a diff a code owner approves by merging it, with no separate waiver
+  mechanism.
 - **The counter.** `spec-git-read-reuse.md` § 5.1 keeps its counter as measurement tooling, not shipped code. A
   declared check needs a counter that ships; Git's trace alone gives the count without that unit's attribution.
 
@@ -277,8 +325,10 @@ reasonable … but a real team with a long running project - we need scalability
     - _The trigger._ The check's two sizes report when cost outgrows the bar, which is `query-cache`'s tripwire.
 
    Not prepaid: no interface without an implementer, no persisted format, no configuration for the index. Two
-   proposals leave this unit for their owners: `query-cache` moves from deferred to planned behind this unit, and
-   `git-read-reuse`'s decision record scopes "never across commands" to answers a command holds in memory.
+   proposals left this unit for their owners and were approved (12:16 pm CT, relayed by `project-manager.ARC`):
+   `query-cache` moves from deferred to planned with this unit as its dependency, its inbound `ecd9c8ce` recording
+   the tripwire and scale figures; and `git-read-reuse`'s decision record scopes "never across commands" to answers
+   a command holds in memory.
 
 ### Unmeasured
 
@@ -326,9 +376,10 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
   `git-read-reuse`; that half its cost is in-process decoding; that the pull takes a lock and a capture per ref; that
   cost grows with every unit recorded; the bar's coverage, the go/no-go, that the unit stays whole, and the scale
   target with its seams for a later index.
-- **Open:** the read session's membership (which probes read through it); which reads can be sized by need and what
-  each costs a unit; the check's fixture, bounds and noise handling; the per-command table of expected savings.
-- **Next:** measure one capture and one decode a unit in isolation, to state the cost model; then shape the read
-  session against the session-start probes and the check against the timing suites.
+- **Open:** what blocks a merge in the latency check and where its time bound is enforced; the list of
+  question-shaped reads the session offers; the check's fixture; the same table for the 1 s commands; the pull's and
+  the fan-out's changes in detail; the store-suite tail's text.
+- **Next:** take the check's enforcement decision; prototype the read session on session start to replace the
+  estimates; then write the session's reads and the check's fixture.
 
 ---
