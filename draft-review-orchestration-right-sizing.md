@@ -1004,7 +1004,7 @@ From the inbound entries:
   it. Related and not absorbed: `c15b2509` in `autonomy-levels`. Reopen when a project wants a person's read required
   beside the fresh reads.
 - Dropping the frontline shapes from the stored review schemas (`dc02b5e4`, from `local-review-default`; the Owner,
-  2:28 pm CT there, "yes, agreed - *if* RORS can take it", and 2:45 pm CT here). It is a removal, which this unit does
+  2:28 pm CT there, "yes, agreed - _if_ RORS can take it", and 2:45 pm CT here). It is a removal, which this unit does
   not make (The head-bound model): seven lane-named schema modules of 943 lines, the `lane` enum's `frontline` value,
   `frontlineActive`, the `frontline-inactive` reason and `lane-skip`, and every standard-lane record still carries
   `frontlineActive: false`. They stay as schema with no behavior. Captured for the one reset of development state
