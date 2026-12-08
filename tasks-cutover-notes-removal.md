@@ -224,38 +224,16 @@ dormant path reads or writes notes state except through the pieces held for the 
 - _Goal:_ Nothing reads or writes `refs/arc/user/<id>/sync-state`, nothing records a partial-push marker and no
   helper exists to clear one, and the machine ID has one source, `lib/store/machine-id.ts`, which adopts no legacy ID.
 
-- _Note:_ The local sync-state file stays until Task 6.2: `runUserSave` and `runUserLoad` read and write it
-  (`readLocalSyncState`, `writeLocalSyncState`), so it is notes code they reach (§ 4). Its marker fields go with it;
-  until then a held save or load still drops a stale notes marker when it rewrites the file.
-
     - `[ ]` **4.3.a Remove the sync-state ref**
-        - `syncStateRef` and the rest of `lib/user-sync/sync-state-ref.ts`, `sync-state-marker.ts`,
-          `sync-state-merge.ts`, and `sync-state-publish.ts`, with `lib/user-sync/compaction-marker.ts` whole, whose
-          writer and publisher write the ref, and their barrel exports. Their writers left in Tasks 3.1 and 4.1, and
-          their one reader in Task 2.1.
-        - `integration/sync-state-ref.test.ts`, `integration/sync-state-ref-reconcile.test.ts`,
-          `integration/sync-state-marker-publish.test.ts`, `unit/sync-state-marker.test.ts`,
-          `unit/sync-state-merge.test.ts`, and `unit/user-sync-compaction-marker.test.ts`.
-        - `e2e/race-worker.ts` retires its `sync-state` arm, with `e2e/state-ref-race.e2e.test.ts`'s sync-state case.
+        - The sync-state ref's four modules and `compaction-marker.ts` are deleted with their barrel exports and six
+          suites. The race worker's `sync-state` arm and its race case are gone, and the change classifier's portability
+          globs no longer name the deleted `sync-state-ref*` suites.
 
     - `[ ]` **4.3.b Remove the partial-push markers and the wrappers**
-        - `recordPartialPushMarker` and `clearPartialPushMarker` (`lib/user-sync/sync-state.ts`), whose callers left
-          with the paired push, and `getOrCreateMachineId` and `getOrCreateMachineIdAtCommonDir`, whose callers are gone
-          once Task 1.2 has moved the production actors, 4.3.a has removed the publisher (`sync-state-publish.ts`), and
-          the race worker's `machine-id` arm has moved below, with the legacy readers they adopt from and their barrel
-          exports (`lib/user-sync/index.ts`). The cases that call the two marker helpers go from
-          `unit/save-load.test.ts` and `integration/local-sync-state.test.ts`. Their re-exports leave `commands/user.ts`
-          too.
-        - `MachineIdOptions.candidate` (`lib/store/machine-id.ts`), which only the wrappers set, with its cases in
-          `unit/lib/store/machine-id.test.ts`; that suite's shared-ID case that goes through a wrapper calls the store
-          module instead.
-        - `e2e/race-worker.ts`'s `machine-id` arm calls `getOrCreateMachineId` in `lib/store/machine-id.ts`, so
-          `e2e/state-ref-race.e2e.test.ts` keeps its first-writer and sibling-worktree convergence cases; the wrapper
-          cases in `unit/save-load.test.ts` and `unit/user-sync/sync-state-read.test.ts` go.
-        - Task 4.3's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
-        - Prune what this task left unused in the size gate's record: `lint:ts` names it,
-          `lint:ts --prune-suppressions` removes it, and the shrunk `eslint-suppressions.json` lands in the task's
-          commit.
+        - `recordPartialPushMarker`, `clearPartialPushMarker`, both machine-ID wrappers, and the legacy ID readers are
+          gone, along with `MachineIdOptions.candidate`. The race worker's `machine-id` arm and the store suite's
+          shared-ID case call `lib/store/machine-id.ts` directly, so both convergence races still run. The local
+          sync-state file keeps its marker fields until Task 6.2.
 
 ### `[ ]` **4.4 The three notes keys, `arc.notesPush`, and the update migrator — § 2.9, D5**
 
