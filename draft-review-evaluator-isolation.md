@@ -4,7 +4,8 @@
 - **Cohort:** `review-right-sizing`
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   refuse a run the disclosure shows is the author's, and stop ARC's own recovery from handing it the author's notes.
-- **State:** Draft — formalization-ready by the author's check (2026-12-08); its third design review's fixes are in.
+- **State:** Draft — formalization-ready by the author's check (2026-12-08); the fixes from its third design review's
+  first pass and two fix checks are in.
 
 ---
 
