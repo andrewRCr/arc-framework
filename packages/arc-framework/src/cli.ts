@@ -1696,14 +1696,13 @@ program
 program
   .command("sync")
   .description("Pull and publish ARC state, then synchronize the worktree branch according to its push policy")
-  .option("-y, --yes", "Run without prompts. Set any required remote role with arc store remote")
   .option("--dry-run", "Inspect branch state and show the planned store and branch actions without applying them")
   .option("--json", "Emit the structured result as JSON")
   // Call explicitly with only the parsed options — Commander otherwise passes
   // the Command instance as a second arg, which would collide with the
   // injectable `output` parameter.
   .action(withInteractionContext(
-    { yes: "authority", machineReadable: (opts) => opts.json === true },
+    { machineReadable: (opts) => opts.json === true },
     async (context, opts: SyncOptions) => {
       await (await import("./handlers/sync.js")).handleSync(opts, undefined, context, projectionCommandBinding().store);
     },

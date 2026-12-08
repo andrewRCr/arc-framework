@@ -213,11 +213,6 @@ function setWorktree(state: WorktreeSyncState, ahead = 0, behind = 0, branch: st
   mockRunWorktreeSyncStatus.mockResolvedValue({ state, ahead, behind, branch });
 }
 
-function setNotesPolicy(policy: "on-sync" | "prompt" | "manual") {
-  resolvedState.notesPush = policy;
-  syncResolvedSettingsMock();
-}
-
 function setAutoPull(enabled: boolean) {
   resolvedState.autoPull = enabled;
   syncResolvedSettingsMock();
@@ -226,11 +221,9 @@ function setAutoPull(enabled: boolean) {
 function resetResolvedState(): void {
   resolvedState.pushInterlock = "manual";
   resolvedState.syncInterlock = "on-handoff";
-  resolvedState.notesPush = "on-sync";
   resolvedState.autoPull = false;
   resolvedState.pushSource = "default";
   resolvedState.syncSource = "default";
-  resolvedState.notesSource = "default";
   syncResolvedSettingsMock();
 }
 
@@ -298,7 +291,7 @@ function installWorktreeGitScript() {
 let capturedStderr: string[] = [];
 
 async function captureSyncJson(
-  opts: { dryRun?: boolean; yes?: boolean } = {},
+  opts: { dryRun?: boolean } = {},
 ): Promise<Record<string, unknown>> {
   const cap = makeCapturingSyncOutput();
   capturedStderr = cap.stderr;
@@ -309,7 +302,7 @@ async function captureSyncJson(
 
   try {
     await handleSync({ json: true, ...opts }, cap.output,
-      makeTestContext({ machineReadable: true, yes: opts.yes === true ? "authority" : "absent" }), inRepoStore);
+      makeTestContext({ machineReadable: true }), inRepoStore);
     written = stdoutWrite.mock.calls.map((call) => String(call[0])).join("");
   } finally {
     stdoutWrite.mockRestore();
@@ -363,7 +356,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("push interlock on-sync with a clean worktree reports worktree-only", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("clean");
 
     const outcome = await captureSyncJson();
@@ -380,7 +372,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
   it("push_interlock: on-sync + clean worktree → branch push fires", async () => {
     const { calls } = installWorktreeGitScript();
     setConfig("on-sync");
-    setNotesPolicy("manual");
     setWorktree("clean");
 
     await handleSync({}, undefined, makeTestContext(), inRepoStore);
@@ -398,7 +389,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
       { match: { prefix: ["diff"] }, responses: [{ stdout: "", stderr: "" }] },
     ]).exec);
     setConfig("on-sync");
-    setNotesPolicy("manual");
     setWorktree("clean");
     const gate = { checks: [{ id: "lint:md:underwrap", outcome: "failed", logPath: "/repo/.git/arc-checks/underwrap.log",
       remedy: "arc check run lint:md:underwrap --range abc1234" }] };
@@ -418,7 +408,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("keeps Git's message when the gate recorded no refusal for the failed push", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("clean");
 
     mockGitExec.mockImplementation(scriptGitExec([
@@ -435,7 +424,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("manual → no pushes; unpushed state surfaced in output", async () => {
     setConfig("manual");
-    setNotesPolicy("manual");
     setWorktree("local-ahead", 3);
 
     await handleSync({}, undefined, makeTestContext(), inRepoStore);
@@ -453,7 +441,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
     installWorktreeGitScript();
     includeExecInput = true;
     setConfig("manual");
-    setNotesPolicy("manual");
     setWorktree("clean");
     mockReconcileErrandPush.mockResolvedValue({ kind: "pushed" });
 
@@ -470,7 +457,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
     installWorktreeGitScript();
     includeExecInput = true;
     setConfig("manual");
-    setNotesPolicy("manual");
     setWorktree("clean");
     mockReconcileErrandPush.mockResolvedValue({ kind: "conflict", slugs: ["clash", "other"] });
 
@@ -486,7 +472,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("diverged worktree + push_interlock: on-sync → reports blocked-diverged without pushing", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("diverged", 1, 2);
 
     const outcome = await captureSyncJson();
@@ -496,7 +481,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
       cell: "blocked-diverged",
       interlockState: {
         pushInterlock: { value: "on-sync", source: "default" },
-        notesPush: { value: "on-sync", source: "default" },
         syncInterlock: { value: "on-handoff", source: "default" },
       },
       worktree: { action: "skip", result: "blocked", detail: "diverged" },
@@ -516,7 +500,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
     "%s blocks the worktree push",
     async (state, ahead, behind, branch) => {
       setConfig("on-sync");
-      setNotesPolicy("on-sync");
       setWorktree(state, ahead, behind, branch);
       if (branch === null) {
         mockGitExec.mockImplementation(async (_cmd: unknown, args: unknown) => {
@@ -539,7 +522,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("on-sync without an upstream reports worktree-only-with-upstream-init and sets upstream", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("no-upstream", 0, 0, "main");
 
     const outcome = await captureSyncJson();
@@ -555,7 +537,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("no-upstream + push_interlock: manual → reports noop without initializing the upstream", async () => {
     setConfig("manual");
-    setNotesPolicy("on-sync");
     setWorktree("no-upstream", 0, 0, "main");
 
     const outcome = await captureSyncJson();
@@ -570,7 +551,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("rebase-in-progress surfaces guidance before refusing sync", async () => {
     setConfig("manual");
-    setNotesPolicy("on-sync");
     setWorktree("clean");
     mockAccess.mockImplementation(async (path: unknown) => {
       if (path === "/repo/.git/rebase-merge") return;
@@ -598,7 +578,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
       cell: "noop",
       interlockState: {
         pushInterlock: { value: "manual", source: "default" },
-        notesPush: { value: "on-sync", source: "default" },
         syncInterlock: { value: "on-handoff", source: "default" },
       },
       worktree: { action: "skip", result: "skipped", detail: "not-configured" },
@@ -614,21 +593,18 @@ describe("handleSync orchestrator matrix dispatch", () => {
   it("interlockState envelope reports configured sync_interlock verbatim", async () => {
     installWorktreeGitScript();
     setConfig("on-sync", "manual");
-    setNotesPolicy("on-sync");
     setWorktree("clean");
 
     const outcome = await captureSyncJson();
 
     expect(outcome.interlockState).toEqual({
       pushInterlock: { value: "on-sync", source: "default" },
-      notesPush: { value: "on-sync", source: "default" },
       syncInterlock: { value: "manual", source: "default" },
     });
   });
 
-  it("interlockState retains the configured prompt policy when authority is unavailable", async () => {
+  it("interlockState when authority is unavailable", async () => {
     setConfig("manual");
-    setNotesPolicy("prompt");
     setWorktree("clean");
     nonInteractive = true;
 
@@ -636,14 +612,12 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
     expect(outcome.interlockState).toEqual({
       pushInterlock: { value: "manual", source: "default" },
-      notesPush: { value: "prompt", source: "default" },
       syncInterlock: { value: "on-handoff", source: "default" },
     });
   });
 
   it("--dry-run → no pushes fire; matrix decision printed", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("local-ahead", 2);
 
     await handleSync({ dryRun: true }, undefined, makeTestContext(), inRepoStore);
@@ -657,7 +631,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("--dry-run --json worktree-only → envelope shape parity with runtime; no legs fire", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("clean");
 
     const outcome = await captureSyncJson({ dryRun: true });
@@ -667,7 +640,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
       cell: "worktree-only",
       interlockState: {
         pushInterlock: { value: "on-sync", source: "default" },
-        notesPush: { value: "on-sync", source: "default" },
         syncInterlock: { value: "on-handoff", source: "default" },
       },
       worktree: { action: "push", result: "skipped", detail: "dry-run" },
@@ -680,7 +652,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("--dry-run --json blocked-diverged → reconcile populated; no legs fire", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("diverged", 1, 2);
 
     const outcome = await captureSyncJson({ dryRun: true });
@@ -689,7 +660,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
       cell: "blocked-diverged",
       interlockState: {
         pushInterlock: { value: "on-sync", source: "default" },
-        notesPush: { value: "on-sync", source: "default" },
         syncInterlock: { value: "on-handoff", source: "default" },
       },
       worktree: { action: "skip", result: "skipped", detail: "dry-run" },
@@ -704,7 +674,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("--dry-run --json noop → minimal envelope; no pushes", async () => {
     setConfig("manual");
-    setNotesPolicy("manual");
     setWorktree("clean");
 
     const outcome = await captureSyncJson({ dryRun: true });
@@ -713,7 +682,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
       cell: "noop",
       interlockState: {
         pushInterlock: { value: "manual", source: "default" },
-        notesPush: { value: "manual", source: "default" },
         syncInterlock: { value: "on-handoff", source: "default" },
       },
       worktree: { action: "skip", result: "skipped", detail: "dry-run" },
@@ -725,7 +693,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
 
   it("--dry-run --json manual push with a local lead reports noop", async () => {
     setConfig("manual");
-    setNotesPolicy("on-sync");
     setWorktree("local-ahead", 2);
 
     const outcome = await captureSyncJson({ dryRun: true });
@@ -734,7 +701,6 @@ describe("handleSync orchestrator matrix dispatch", () => {
       cell: "noop",
       interlockState: {
         pushInterlock: { value: "manual", source: "default" },
-        notesPush: { value: "on-sync", source: "default" },
         syncInterlock: { value: "on-handoff", source: "default" },
       },
       worktree: { action: "skip", result: "skipped", detail: "dry-run" },
@@ -757,7 +723,6 @@ describe("--json stdout-purity contract", () => {
   it("emits exactly one JSON object on stdout — no Clack call leaks through", async () => {
     installWorktreeGitScript();
     setConfig("manual");
-    setNotesPolicy("manual");
     setWorktree("clean");
 
     const stdoutWrite = vi
@@ -787,7 +752,6 @@ describe("--json stdout-purity contract", () => {
   it("non-JSON path keeps Clack output as-is (regression guard for routing flag)", async () => {
     installWorktreeGitScript();
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("clean");
 
     await handleSync({}, undefined, makeTestContext(), inRepoStore);
@@ -942,7 +906,6 @@ describe("audit-log integration", () => {
 
   it("noop cell writes one proceeded audit entry with kind sync", async () => {
     setConfig("manual");
-    setNotesPolicy("manual");
     setWorktree("clean");
 
     await handleSync({}, undefined, makeTestContext(), inRepoStore);
@@ -963,7 +926,6 @@ describe("audit-log integration", () => {
       interlockState: {
         command: "sync",
         pushInterlock: { value: "manual", source: "default" },
-        notesPush: { value: "manual", source: "default" },
         syncInterlock: { value: "on-handoff", source: "default" },
       },
       decision: "proceeded",
@@ -988,7 +950,6 @@ describe("audit-log integration", () => {
     "blocked-%s cell writes refused entry with refusalCode 14",
     async (state, ahead, behind, branch) => {
       setConfig("on-sync");
-      setNotesPolicy("on-sync");
       setWorktree(state, ahead, behind, branch);
       if (branch === null) {
         mockGitExec.mockImplementation(scriptGitExec([
@@ -1052,7 +1013,6 @@ describe("audit-log integration", () => {
 
   it("dry-run path skips the audit write", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("clean");
 
     await handleSync({ dryRun: true }, undefined, makeTestContext(), inRepoStore);
@@ -1071,7 +1031,6 @@ describe("audit-log integration", () => {
   it("audit-write I/O failure does not change exitCode (success cell)", async () => {
     installWorktreeGitScript();
     setConfig("manual");
-    setNotesPolicy("manual");
     setWorktree("clean");
     mockAppendAuditEntry.mockResolvedValueOnce({
       ok: false,
@@ -1087,7 +1046,6 @@ describe("audit-log integration", () => {
   it("audit-write I/O failure does not change exitCode (refused cell)", async () => {
     installWorktreeGitScript();
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("diverged", 1, 2);
     mockAppendAuditEntry.mockResolvedValueOnce({
       ok: false,
@@ -1153,7 +1111,6 @@ describe("audit-log integration > schema round-trip", () => {
 
   it("noop entry validates and round-trips", async () => {
     setConfig("manual");
-    setNotesPolicy("manual");
     setWorktree("clean");
 
     const built = await captureEntry();
@@ -1163,7 +1120,6 @@ describe("audit-log integration > schema round-trip", () => {
 
   it("blocked-diverged refused entry validates and round-trips", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("diverged", 1, 2);
 
     const built = await captureEntry();
@@ -1191,7 +1147,6 @@ describe("audit-log integration > success cells", () => {
   it("worktree-only success entry: worktree=push:success", async () => {
     installWorktreeGitScript();
     setConfig("on-sync");
-    setNotesPolicy("manual");
     setWorktree("clean");
 
     await handleSync({}, undefined, makeTestContext(), inRepoStore);
@@ -1203,7 +1158,6 @@ describe("audit-log integration > success cells", () => {
       interlockState: {
         command: "sync",
         pushInterlock: { value: "on-sync", source: "default" },
-        notesPush: { value: "manual", source: "default" },
       },
       outcome: {
         kind: "sync",
@@ -1227,7 +1181,6 @@ describe("handleSync inbound fast-forward leg", () => {
 
   it("TTY + remote-ahead + clean → inbound-ff-pull executes; files-changed report emitted", async () => {
     setConfig("on-sync");
-    setNotesPolicy("manual");
     setWorktree("remote-ahead", 0, 3, "main");
     nonInteractive = false;
     mockExecuteInboundPull.mockResolvedValue({
@@ -1261,7 +1214,6 @@ describe("handleSync inbound fast-forward leg", () => {
   it("interactive remote-ahead reports inbound-pull", async () => {
     installWorktreeGitScript();
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("remote-ahead", 0, 2, "main");
     nonInteractive = false;
     mockExecuteInboundPull.mockResolvedValue({
@@ -1284,7 +1236,6 @@ describe("handleSync inbound fast-forward leg", () => {
 
   it("non-TTY + remote-ahead + sync.auto_pull false (default) → surface; no inbound pull fires", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("remote-ahead", 0, 3, "main");
     nonInteractive = true;
 
@@ -1303,7 +1254,6 @@ describe("handleSync inbound fast-forward leg", () => {
   it("non-TTY + remote-ahead + sync.auto_pull true → inbound-ff-pull fires", async () => {
     installWorktreeGitScript();
     setConfig("on-sync");
-    setNotesPolicy("manual");
     setAutoPull(true);
     setWorktree("remote-ahead", 0, 3, "main");
     nonInteractive = true;
@@ -1332,7 +1282,6 @@ describe("handleSync inbound fast-forward leg", () => {
 
   it("remote-ahead but dirty tree reports an inbound refusal", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("remote-ahead", 0, 3, "main");
     nonInteractive = false;
     mockExecuteInboundPull.mockResolvedValue({
@@ -1355,7 +1304,6 @@ describe("handleSync inbound fast-forward leg", () => {
 
   it("diverged worktree → stays blocked; no inbound pull attempted", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("diverged", 1, 2, "main");
     nonInteractive = false;
 
@@ -1372,7 +1320,6 @@ describe("handleSync inbound fast-forward leg", () => {
 
   it("remote-ahead races to diverged during the inbound pull", async () => {
     setConfig("on-sync");
-    setNotesPolicy("on-sync");
     setWorktree("remote-ahead", 0, 3, "main");
     nonInteractive = false;
     mockExecuteInboundPull.mockResolvedValue({

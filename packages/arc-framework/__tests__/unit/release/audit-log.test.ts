@@ -250,7 +250,6 @@ function syncEntry(overrides: Record<string, unknown> = {}): AuditEntry {
     interlockState: {
       command: "sync",
       pushInterlock: { value: "on-sync", source: "git-config" },
-      notesPush: { value: "on-sync", source: "default" },
       syncInterlock: { value: "on-handoff", source: "git-config" },
     },
     decision: "proceeded",

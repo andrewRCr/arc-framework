@@ -166,7 +166,7 @@ describe("errand-ref cross-clone sync regression", () => {
       const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
       process.chdir(harness.cloneA);
       try {
-        await handleSync({ json: true, yes: true }, undefined,
+        await handleSync({ json: true }, undefined,
           makeInteractionContext({ noInput: true, yes: "authority", machineReadable: true }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
       } finally {
         const written = stdoutWrite.mock.calls.map((call) => String(call[0])).join("");
@@ -232,7 +232,7 @@ describe("errand-ref cross-clone sync regression", () => {
       const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
       process.chdir(harness.cloneA);
       try {
-        await handleSync({ json: true, yes: true }, undefined,
+        await handleSync({ json: true }, undefined,
           makeInteractionContext({ noInput: true, yes: "authority", machineReadable: true }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
       } finally {
         const written = stdoutWrite.mock.calls.map((call) => String(call[0])).join("");
@@ -309,7 +309,7 @@ describe("errand-ref cross-clone sync regression", () => {
         const capture = makeCapturingSyncOutput();
         const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
         try {
-          await handleSync({ json, yes: true }, { ...capture.output, jsonMode: json },
+          await handleSync({ json }, { ...capture.output, jsonMode: json },
             makeInteractionContext({ noInput: true, yes: "authority", machineReadable: json }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
           return { text: stdoutWrite.mock.calls.map((call) => String(call[0])).join(""), warnings: capture.stderr };
         } finally {
@@ -370,7 +370,7 @@ describe("errand-ref cross-clone sync regression", () => {
       const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
       process.chdir(harness.cloneA);
       try {
-        await handleSync({ json: true, yes: true }, undefined,
+        await handleSync({ json: true }, undefined,
           makeInteractionContext({ noInput: true, yes: "authority", machineReadable: true }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
       } finally {
         const written = stdoutWrite.mock.calls.map((call) => String(call[0])).join("");

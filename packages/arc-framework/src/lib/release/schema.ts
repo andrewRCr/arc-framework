@@ -7,7 +7,6 @@ import { createResolvedConfigOverrideSchema } from "../config/resolve-override.j
 export const CommitInterlockSchema = z.enum(["manual", "on-task-approval", "on-workflow"]);
 export const PushInterlockSchema = z.enum(["manual", "on-sync", "on-workflow"]);
 const SyncInterlockSchema = z.enum(["manual", "on-handoff", "on-workflow"]);
-const NotesPushPolicySchema = z.enum(["manual", "prompt", "on-sync"]);
 
 /** Audit-log JSONL command discriminator. */
 export const AuditCommandSchema = z.enum(["release-commit", "release-push", "sync"]);
@@ -42,7 +41,6 @@ const PushInterlockStateSchema = z.strictObject({
 const SyncInterlockStateSchema = z.strictObject({
   command: z.literal("sync"),
   pushInterlock: createResolvedConfigOverrideSchema(PushInterlockSchema),
-  notesPush: createResolvedConfigOverrideSchema(NotesPushPolicySchema),
   syncInterlock: createResolvedConfigOverrideSchema(SyncInterlockSchema),
 });
 

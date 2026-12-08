@@ -155,7 +155,6 @@ describe("validation-surface projection fidelity", () => {
       interlockState: {
         command: "sync",
         pushInterlock: { value: "manual", source: "git-config" },
-        notesPush: { value: "on-sync", source: "yaml" },
         syncInterlock: { value: "on-workflow", source: "default" },
       },
       decision: "proceeded",

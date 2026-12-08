@@ -44,6 +44,24 @@ describe("built CLI navigation", () => {
     },
   );
 
+  it("lists no -y option in arc sync help", async () => {
+    const help = await runCli(["sync", "--help"]);
+    expect(help.exitCode).toBe(0);
+    expect(help.stdout).toContain("--no-input");
+    expect(help.stdout).not.toMatch(/(?:^|\s)-y\b|--yes\b/mu);
+  });
+
+  it.each(["-y", "--yes"])("refuses arc sync %s as an unknown option", async (flag) => {
+    const cwd = await mkdtemp(join(tmpdir(), "arc-retired-sync-option-"));
+    try {
+      const result = await runCli(["sync", flag], { cwd });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(`unknown option '${flag}'`);
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
+
   it.each(["", "review", "user", "errand", "release", "delivery"])("covers every child exactly once in %s help", async (path) => {
     const cwd = await mkdtemp(join(tmpdir(), "arc-inventory-help-"));
     try {

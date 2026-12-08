@@ -19,7 +19,6 @@ import type { UserIOContext } from "../commands/user.js";
 import { reconcileErrandPush, type ErrandPushOutcome } from "../lib/errand/index.js";
 import {
   resolveAllSettings,
-  type NotesPushPolicy,
   type PushInterlock,
   type SyncInterlock,
 } from "../lib/config/resolved-settings.js";
@@ -57,7 +56,6 @@ import { storeDesignationRunSite, type StoreDesignationPorts } from "./store-des
 import type { HandoffTripwireReport } from "../lib/handoff/tripwires.js";
 
 export interface SyncOptions {
-  yes?: boolean;
   dryRun?: boolean;
   json?: boolean;
 }
@@ -71,11 +69,6 @@ export const syncCommandInputPolicyDeclarations = [{
       acquisition: "machine-mode", schemaOwnership: "none", cancellation: "not-applicable",
       automation: { noInput: "same", flags: ["--json"], acceptedSyntax: [] },
       mutationBoundary: "output selection", subprocess: "none",
-    }),
-    declareCliOptionSite("yes", {
-      acquisition: "protected-confirmation", schemaOwnership: "none", cancellation: "not-applicable",
-      automation: { noInput: "require-authority", flags: ["--yes"], acceptedSyntax: [] },
-      mutationBoundary: "sync handler", subprocess: "none",
     }),
     syncStoreDesignationSite,
     storeDesignationRunSite,
@@ -94,7 +87,6 @@ export const syncCommandInputPolicyDeclarations = [{
  */
 export interface InterlockState {
   pushInterlock: ResolvedConfigOverride<PushInterlock>;
-  notesPush: ResolvedConfigOverride<NotesPushPolicy>;
   syncInterlock: ResolvedConfigOverride<SyncInterlock>;
 }
 
@@ -285,13 +277,9 @@ export async function handleSync(
   });
   const pushInterlock = resolvedSettings.resolved.pushInterlock.value;
   const syncInterlock = resolvedSettings.resolved.syncInterlock;
-  const notesPushResolved = resolvedSettings.resolved.notesPush;
-
-  const notesPush = notesPushResolved.value;
 
   const interlockState: InterlockState = {
     pushInterlock: resolvedSettings.resolved.pushInterlock,
-    notesPush: { value: notesPush, source: notesPushResolved.source },
     syncInterlock,
   };
 

@@ -123,6 +123,20 @@ describe("arc sync --json stdout purity", () => {
     }
   });
 
+  it("reports the push and sync interlocks alone in its interlock state", async () => {
+    const harness = await setupClonesWithIdentity(identity);
+    try {
+      await installArcInClone(harness.cloneA);
+
+      const result = await runCli(["sync", "--json"], { cwd: harness.cloneA });
+
+      const envelope = parsePureEnvelope(result.stdout) as PureEnvelope & { interlockState?: Record<string, unknown> };
+      expect(Object.keys(envelope.interlockState ?? {}).sort()).toEqual(["pushInterlock", "syncInterlock"]);
+    } finally {
+      await harness.cleanup();
+    }
+  });
+
   it("blocked-diverged cell: pure stdout JSON, exit 1", async () => {
     const harness = await setupClonesWithIdentity(identity);
     try {

@@ -89,7 +89,7 @@ export async function inspectSyncWorktree(input: {
     process.exitCode = 1;
     if (opts.json === true) {
       const argv = ["arc", "sync", "--json",
-        ...(opts.dryRun ? ["--dry-run"] : []), ...(opts.yes ? ["--yes"] : [])];
+        ...(opts.dryRun ? ["--dry-run"] : [])];
       process.stdout.write(`${JSON.stringify({
         cell: "none", reason, exitCode: 1,
         branch: error.branch, remoteBranch: error.remoteBranch, ...failure.fields,

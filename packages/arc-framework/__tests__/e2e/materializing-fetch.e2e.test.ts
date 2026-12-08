@@ -22,7 +22,7 @@ const failureCases = [
   ...fetchFailures.flatMap(failure => [["sync", "--json"], ["release", "push"]]
     .map(args => ({ ...failure, args, label: `${args.join(" ")} ${failure.kind}` }))),
   { ...fetchFailures[1]!, args: ["sync"], label: "sync transport" },
-  { ...fetchFailures[0]!, args: ["sync", "--json", "--dry-run", "--yes"], label: "sync dry run authentication" },
+  { ...fetchFailures[0]!, args: ["sync", "--json", "--dry-run"], label: "sync dry run authentication" },
 ];
 
 async function auditEntries(root: string): Promise<unknown[]> {
@@ -156,7 +156,7 @@ describe("materializing command fetch", () => {
   it.each(commands)("$label allows a slow fetch to finish", allowsSlowFetch);
 
   it.each([...commands, { label: "sync", args: ["sync"] },
-    { label: "sync dry run", args: ["sync", "--json", "--dry-run", "--yes"] }])(
+    { label: "sync dry run", args: ["sync", "--json", "--dry-run"] }])(
     "$label reports a recoverable timeout and succeeds on retry", reportsTimeoutThenRetries);
 
   it.each(failureCases)(
