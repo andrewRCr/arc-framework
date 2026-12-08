@@ -149,9 +149,9 @@ Every part of this design applies one rule.
   options and configuration.
 - **Where an answer lives.** An answer this design reuses is held by an object whose lifetime is one command or less.
   Its holder is either the reader's own call or an object the command creates where it starts and passes down
-  explicitly, as § 3.1's shared publisher and local review target reads are. No such answer is held in module state, keyed by an executor instance,
-  or reached through an ambient context. The shipped holders stay as they are: the process-level lookup cache in
-  `readCapturedLookupTrees` and the per-executor capability answer (`capabilityByExec`).
+  explicitly, as § 3.1's shared publisher and local review target reads are. No such answer is held in module state,
+  keyed by an executor instance, or reached through an ambient context. The shipped holders stay as they are: the
+  process-level lookup cache in `readCapturedLookupTrees` and the per-executor capability answer (`capabilityByExec`).
 
 ### 2. Phase 1 — store reads at one capture
 
