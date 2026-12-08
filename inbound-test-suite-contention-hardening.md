@@ -674,6 +674,15 @@
   a stated margin, and record how the limits are re-derived, so a slow runner changes a margin and not a verdict.
   Decide whether a case whose passing time sits near its limit is split or sped up instead.
 
+- _Further evidence:_ on 2026-12-08, on `cutover-notes-removal`'s branch, `save-relock.test.ts` › "takes in saves
+  between acceptance and replacement or retains an unsettled guard (ongoing=true)" timed out on hosted Windows shard 7
+  three times, at 31.6 to 32.1 s of its 30 s limit (run 48094205842's two attempts and run 48127661782). `main`'s
+  nightly run 48028489830 passed it in 16.5 s, but `main`'s weekly targeted pair 47780256833, with the same
+  seven-shard layout, passed it in 29.7 s, and the desktop's Windows side passed the whole suite at the branch's
+  `6004ab6cc3`. The branch's only change on the case's path does less work. The Owner treated it as a case at its
+  limit, not a regression. The same day, `candidate-lineage-settlement.e2e.test.ts` › "repeats the settlement pass
+  without appending a second response" timed out at 30.1 s in run 48135430759 and passed on its rerun.
+
 - _Captured during:_ `cutover-flip`'s integration and cutover window (Owner, 2026-11-29 and 2026-11-30).
 
 ### `[ ]` **Hosted Windows runs the store setup chain at 6–8 times its desktop time beside the lifecycle cases**
