@@ -97,7 +97,7 @@ destination authoring, `--finish` and `--finish --apply`) and an extraction to t
 branch or base advancement; both type checks, `lint:ts` and the surviving decomposition suites pass; and a search finds
 no reference to a deleted module or export outside the dated cost analysis.
 
-### `[ ]` **3.1 Remove the exports left without a caller**
+### `[x]` **3.1 Remove the exports left without a caller**
 
 - _Goal:_ The exports spec Decision 4 lists are gone from their surviving modules.
 
