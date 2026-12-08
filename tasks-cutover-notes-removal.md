@@ -365,13 +365,13 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
   found the retired-subdirectory reconcile to be `removeStaleUserWuSubdir`'s last production caller
   (`notes-cutover-notes-removal.md` § Census at task generation).
 
-### `[ ]` **6.2 The notes save/load core and `UserIOContext`'s note fields — § 4, D2**
+### `[x]` **6.2 The notes save/load core and `UserIOContext`'s note fields — § 4, D2**
 
 - _Goal:_ No code reads or writes a notes ref or the local sync-state file, its partial-push markers among them:
   `arc user save`, `runUserSave`, `runUserLoad`, and what only they reached are gone, and `UserIOContext` has no note
   writer or reader.
 
-    - `[ ]` **6.2.a The save/load core**
+    - `[x]` **6.2.a The save/load core**
         - `arc user save` is gone with its registration, help, handler, and save summary, and `e2e/cli-help.e2e.test.ts`
           pins it as an unknown command. `save-load.ts`, `shared.ts`, `format.ts`, `notes-ref.ts`, `compaction.ts`,
           `compaction-manifest.ts`, `materialized-baseline.ts`, `current-wu.ts`, `orphan-classification.ts`,
@@ -381,11 +381,11 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           steps name `arc save` alone; the cases pinning them failed before the change. `strategy-session-operations.md`
           already named no `arc user save` in either copy.
 
-    - `[ ]` **6.2.b The local sync-state file**
+    - `[x]` **6.2.b The local sync-state file**
         - The local sync-state file's reader, writer, paths, and `PersistedLocalSyncStateSchema` with its marker fields
           are gone, with the `local-sync-state` validation surface and their suites and cases.
 
-    - `[ ]` **6.2.c `UserIOContext`'s note writer and reader**
+    - `[x]` **6.2.c `UserIOContext`'s note writer and reader**
         - `writeNote`, `readNote`, `writeGitNote`, and `readGitNote` are gone, with the notes result and error types and
           `isHandledError`'s `UserSaveError` branch; the typed `UserIOContext` literals follow the interface. No source
           reads or writes a `refs/notes/` ref or `.sync-state.json`. The size-gate record dropped the deleted modules'
