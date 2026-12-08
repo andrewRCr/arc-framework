@@ -21,28 +21,15 @@
   read of what remained: stays one work unit, by the Owner's decision (12:27 pm CT), with its reason under Boundary.
 - **Resolved:** every decision is under Design, by subject.
 - **Open:**
-    - What an accepted stop does when a base update makes a new head. Where none is made, `arc base drift`'s `movement:
-      disjoint` already serves (`b6355673`). Lean, for the Owner: the stop survives when the contribution proof accepts
-      the new head (`tree-equality`, `mechanical-reapply`), since the head then holds the reviewed change on the new
-      base and nothing unread; any refusal ends it and the session asks once. A stop accepts what was read, so content
-      is what it needs witnessed, not who moved the head.
     - Two throughline lines wait on `applicability-by-head-movement`: who judges an overlap with base movement, and
       when a hand-resolved base conflict stops. That unit is narrowing, with the Owner, to the rule for what carries a
       review across a moved head by content, the hand-resolved base merge, and ADR-029's amendment; this unit consumes
       the rule.
-    - Lane closure under `full-final`. The Owner's answer in that unit's session (12:28 pm CT, "agree with your leans
-      on both"): the CLI always routes the read of the session's own commits after a look; under `incremental` nothing
-      is asked; under `full-final` the choice between the earlier complete pass standing and another complete pass
-      stays the Owner's, carried in the findings ask. Read against What ends a review lane, to confirm with the Owner:
-      when the bar is met the earlier pass stands by rule, with no stored `covered` choice; when it is not, the look's
-      ask already offers another complete pass or an accepted stop, which is that choice.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: whether `logicalPass` can leave the records.
-- **Next:** the readiness assessment found two gaps, both under Open: the accepted stop at a new head (a lean, for the
-  Owner) and `applicability-by-head-movement`'s outcome for the two throughline lines and lane closure. Then the
-  stage's author checks and review offer.
-
+- **Next:** the stage's source check over the draft, then the review offer. One gap keeps readiness open: the two
+  throughline lines, until `applicability-by-head-movement` states its rule.
 ---
 
 ## Problem / Motivation
@@ -358,17 +345,24 @@ Read from the code; this decides nothing:
 - Every approved fix gets a fresh read of its range by default, a minor-only fix included: the throughline's
   sequence and the applicability rule already say so. The read is bound to the fix's range and reopens no
   complete pass.
-- What ends a review lane (the Owner, 2026-12-08). A lane ends by itself when the bar is met: a complete pass with
-  no critical or major finding, and clean reads of its fixes, wherever the ceiling stands and with no ceiling ask
-  (`85478006`). At the last allowed pass, a pass that found critical or major findings offers another complete pass
-  or an accepted stop in its own ask (`0c9a1d94`; retires working-memory `6f4872a6`). Under `incremental` routing,
-  policy still closes the lane once the fix reads converge, but the ask states that and shows the pass's critical
-  and major count, and the session recommends another complete pass when the count warrants one; no threshold is
-  added (`1b34b29e`). One counter is shown: complete passes against the ceiling. Fix reads are listed under their
-  pass, uncounted and uncapped, bounded by the recurrence stop; the internal attempt number (`logicalPass`) leaves
-  what the Owner sees, and whether it can leave the records is checked at the spec. A cause's looks are counted
-  across approved fixes: only the Owner's explicit decision on the cause restarts the count, and approving a repair
-  does not (`16043aec`; retires working-memory `c61e28de`).
+- What ends a review lane (the Owner, 2026-12-08). A lane ends by itself when the bar is met: a complete pass with no
+  critical or major finding, and clean reads of its fixes, wherever the ceiling stands and with no ceiling ask
+  (`85478006`). At the last allowed pass, a pass that found critical or major findings offers another complete pass or
+  an accepted stop in its own ask (`0c9a1d94`; retires working-memory `6f4872a6`). Under `incremental` routing, policy
+  still closes the lane once the fix reads converge, but the ask states that and shows the pass's critical and major
+  count, and the session recommends another complete pass when the count warrants one; no threshold is added
+  (`1b34b29e`). One counter is shown: complete passes against the ceiling. Fix reads are listed under their pass,
+  uncounted and uncapped, bounded by the recurrence stop; the internal attempt number (`logicalPass`) leaves what the
+  Owner sees, and whether it can leave the records is checked at the spec. A cause's looks are counted across approved
+  fixes: only the Owner's explicit decision on the cause restarts the count, and approving a repair does not
+  (`16043aec`; retires working-memory `c61e28de`). Under `full-final` (the Owner, 12:38 pm CT, after answering in
+  `applicability-by-head-movement`'s session at 12:28 pm that the choice between the earlier complete pass standing and
+  another complete pass stays the Owner's, in the findings ask): when the bar is met, the earlier complete pass stands
+  for the moved head by rule, derived from review progress bound to a head and the concluded reads since, and nothing
+  is asked or stored. When it is not met, the look's ask offers another complete pass or an accepted stop, and that is
+  the choice. `deriveVerifiedTerminalSignal` accepts only complete coverage at the current head today, and
+  `projectHostedReservationDischarge` discharges through a retained clean attempt, so both change; the covering test is
+  `applicability-by-head-movement`'s rule.
 
 From the inbound entries:
 
@@ -416,14 +410,18 @@ From the inbound entries:
 
 ### The Owner-accepted stop
 
-- What ends an Owner-accepted stop (the Owner, 2026-12-08). It survives the fixes approved in the ask it was
-  given with and a base move the CLI proves disjoint; the session reports the movement at the merge ask and never
-  asks again on movement alone. It ends when the session commits anything that ask did not cover, or a
-  base overlap needs resolving by hand; the session then reports and asks once. A stop given in the ask that approves
-  fixes means those fixes get no fresh read: that is the Owner accepting less, and the ask shows what the fixes
-  would otherwise trigger. A finding that arrives later (from a hosted reviewer a project opted into, say) does
-  not end the stop; it is verified and brought as its own dispositions ask. The record keeps the head and pass
-  count the stop was given at as provenance and reads as accepted risk, never as a clean result.
+- What ends an Owner-accepted stop (the Owner, 2026-12-08). It survives the fixes approved in the ask it was given with
+  and a base move the CLI proves disjoint; the session reports the movement at the merge ask and never asks again on
+  movement alone. It ends when the session commits anything that ask did not cover, or a base overlap needs resolving
+  by hand; the session then reports and asks once. A stop given in the ask that approves fixes means those fixes get no
+  fresh read: that is the Owner accepting less, and the ask shows what the fixes would otherwise trigger. A finding
+  that arrives later (from a hosted reviewer a project opted into, say) does not end the stop; it is verified and
+  brought as its own dispositions ask. The record keeps the head and pass count the stop was given at as provenance and
+  reads as accepted risk, never as a clean result. Where a base update makes a new head (the Owner, 12:38 pm CT): the
+  stop survives when the contribution proof accepts that head (`tree-equality`, `mechanical-reapply`), since it then
+  holds the reviewed change on the new base and nothing unread; any refusal ends the stop and the session asks once. A
+  stop accepts what was read, so content is what it needs witnessed, not who moved the head. Where no new head is made,
+  `arc base drift`'s `movement: disjoint` serves (`b6355673`).
 
 From the inbound entries:
 
