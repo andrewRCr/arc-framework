@@ -195,7 +195,9 @@ async function prepareIndexedFile(input: IndexedFileInput): Promise<IndexedFileR
     if (root.unsent.has(path)) return { index, unresolved: true };
     const mark = markStoreRefusal(read.refusal);
     root.context.report?.({ path, copy: null, mark });
-    return { index: withProjectionEntry(index, path, { ...entry, pending: true, refused: mark }), unresolved: true };
+    return { index: withProjectionEntry(index, path, {
+      ...entry, pending: true, refused: { ...mark, origin: "refresh-read" },
+    }), unresolved: true };
   }
   if (prior?.kind === "record" && !sameReference(prior.reference, read.result.reference)) {
     return { ...await prepareMaterializationFile({ root, index, path, record: read.result, renderer: input.renderer,
