@@ -342,9 +342,9 @@ one § 2.1 keeps or holds code § 4 holds.
   checks, and the unit, integration, and E2E tiers on its second attempt. The first attempt's only failure was
   `e2e/candidate-lineage-settlement.e2e.test.ts` › "repeats the settlement pass without appending a second response"
   timing out at 30.1 s, on a path this change does not touch; it was rerun once under the Owner's rule for time-limit
-  failures. Task 5.3's reference search at this head found a removed surface only in § 1's exemptions, § 4's held code,
-  or the dormant code § Non-Goals keeps, and Task 5.1's census left in `lib/user-sync/` and `commands/user/` only § 2.1
-  survivors and held code.
+  failures. Task 5.3's reference search at this head found a removed surface only in § 1's exemptions, § 4's held
+  code, or the dormant code § Non-Goals keeps, and Task 5.1's census left in `lib/user-sync/` and `commands/user/`
+  only § 2.1 survivors and held code.
 
 ## **Phase 6:** The deletions held for the tracked-state removal, and the owner's clones cleaned
 
