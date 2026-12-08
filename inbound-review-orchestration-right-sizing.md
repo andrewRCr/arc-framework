@@ -26,6 +26,12 @@
 - _Approach:_ remove these in the same change that moves review records onto the head-bound model, under that
   change's cutover, so the records are reshaped once. It cannot run before `local-review-default` lands.
 
+- _Observation:_ `review-orchestration-right-sizing` does not take this (the Owner, 2026-12-08, 2:45 pm CT). Its rule
+  is that stored review shapes only gain, so it has no cutover to ride: a removal breaks a newer CLI on older records
+  in the places `local-review-default`'s reviews named, and every standard-lane record still carries `frontlineActive:
+  false`. The natural home is the one reset of development state before the first public release, when no older record
+  remains to read.
+
 - _Captured during:_ `local-review-default` draft-design, design review (fresh loop, pass 1), 2026-12-08; the home
   confirmed by the project manager.
 
