@@ -64,6 +64,14 @@
     - Every approved fix gets a fresh read of its range by default, a minor-only fix included: the throughline's
       sequence and the applicability rule already say so. The read is bound to the fix's range and reopens no
       complete pass.
+    - What ends an Owner-accepted stop (the Owner, 2026-12-08). It survives the fixes approved in the ask it was
+      given with and a base move the CLI proves disjoint; the session reports the movement at the merge ask and never
+      asks again on movement alone. It ends when the session commits anything that ask did not cover, or a base
+      overlap needs resolving by hand; the session then reports and asks once. A stop given in the ask that approves
+      fixes means those fixes get no fresh read: that is the Owner accepting less, and the ask shows what the fixes
+      would otherwise trigger. A finding that arrives later (from a hosted reviewer a project opted into, say) does
+      not end the stop; it is verified and brought as its own dispositions ask. The record keeps the head and pass
+      count the stop was given at as provenance and reads as accepted risk, never as a clean result.
     - The independent criteria read always runs and stays its own lens. Across many work units it has nearly always
       found a gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind
       "met, but not under this condition or on this arm", seldom a core design that fails its criteria (the Owner).
@@ -202,7 +210,6 @@ add no stop. The clean row rests on the verification report arriving in the publ
 - How a design reaches both reviewers (`cb1a25b2`), and how much detail the remaining text carries (`1cfca760`).
 - Whether a merge approval given ahead carries to a later head the tooling proves unchanged (`230c2f0b`). It would
   amend "merge needs the Owner's approval of the exact head" in the throughline.
-- Which head movement voids an accepted stop: an approved fix and a disjoint base move do not; a new finding does.
 
 ---
 
@@ -418,8 +425,8 @@ Grouped by subject.
   risk, never as a clean result. The session may report that the head moved; it never revokes the stop, asks again or
   routes another metered pass on movement alone. The pass count a carried stop holds is provenance of the judgment,
   not authority over the new head (`readLaneProgressAcrossLineage`). The Owner's principle (2026-10-01): acceptance
-  overrides routed review policy, above all on token spend. Open against `df71b130` and `b6355673`: which movement
-  voids a stop. Retires working-memory `438cc21a`.
+  overrides routed review policy, above all on token spend. What ends a stop is settled under Grooming
+  Status, Resolved. Retires working-memory `438cc21a`.
 - `20148486`: Owner acceptance has three instances of one shape: a review stop, a contribution's applicability, and a
   Candidate movement the CLI cannot prove (the `applicability-selection` transition). Applicability by head movement
   and the Candidate's removal take the second and third from the Errand and the singleton; `230c2f0b` would add a
