@@ -4763,6 +4763,22 @@
 
 - _Captured during:_ `local-review-default` draft-design, at handoff, 2026-12-08.
 
+### `[ ]` **Check for tracked state once per command, not three times**
+- _Created:_ `2026-12-08`
+- _Id:_ `407e5efd`
+
+- _Observation:_ every command runs the tracked-state guard three times at its start (`findTrackedStateRoots`, two Git
+  starts each), so six starts where two would do. `store-cross-call-sharing`'s design (its draft, § Scope boundary)
+  leaves them as they are because its latency bar is met without them, and no other unit holds them; under the
+  route-out rule (Owner, 3:47 pm CT 2026-12-08) an item with no receiver needs a home.
+
+- _Approach:_ compute the guard's answer once per command and pass it to the later checks, keeping each check's own
+  failure policy. Measure the Git starts at command start before and after. Run it after `git-read-reuse` lands, since
+  that unit is reworking Git reads at command start, and read `store-cross-call-sharing`'s read session first so the
+  two do not collide.
+
+- _Captured during:_ `project-manager.ARC`, from `draft-design.SCCS`'s first design review, 2026-12-08.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
