@@ -81,17 +81,11 @@ the step that breaks it.
   modules are gone with `decompose-candidate.ts`; of `decompose-v3-plan.ts` and `decompose-v3-schema.ts` only the
   types graduation uses remain; and `arc schema list` no longer shows `decompose-cut-map`.
 
-    - `decompose-v3-plan.ts`: keep `V3PlanCanonicalPathState`, `V3PlanObservedPathState` and the schemas they are
-      inferred from.
-    - `decompose-v3-schema.ts`: keep `V3DecomposeMachine` and the declarations it is inferred from, as written; remove
-      `registerDecomposeSchemas` and its call in `production-schema-registry.ts`, with the two registry assertions in
-      `integration/review-gate-workflows.test.ts`.
-    - Modules, suites and mixed-suite cases: `notes-cutover-decompose-removal.md` § Deleted modules and § Tests,
-      batch 2.3, with `decompose-candidate.ts` whole once `scripts/cutover-window/` is gone, or otherwise its exports
-      that have no live caller.
-    - `src/lib/local-vitest-runner.ts`: drop `work-unit/decompose-v3-topology` from `ARC_CONTRACT_SUITES`, with its
-      row in `unit/vitest-controller-logic.test.ts`.
-    - Prune the suppression record.
+- _Outcome:_ The nine batch 2.3 modules and `decompose-candidate.ts` are gone with their suites; the two type-only
+  modules keep only graduation's declarations, unchanged, and `arc schema list` no longer shows `decompose-cut-map`.
+  The schema suite's assertion of the locator's ancestry rule moved to `decompose-content.test.ts` against the schema
+  itself (`notes-cutover-decompose-removal.md` § Tests, batch 2.3), and the boundary-fit assertion to the
+  authority-boundary suite.
 
 ## **Phase 3:** Leftover exports and the inventory's close
 
