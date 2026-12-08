@@ -19,7 +19,7 @@
 
 - **Next Action:** create-spec — begin at its entry read, with `draft-local-review-default.md` as the settled design
 
-- **State at Handoff:** `6ff5894da6a72bbef272786aa4b76233fbb5d3ec`
+- **State at Handoff:** `4c4c038c71a12bc3e3a5138d0634393db9351e36`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
 
 - **PR URL:** [none]
