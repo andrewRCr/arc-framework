@@ -178,3 +178,21 @@
 
 - _Captured during:_ `storage-ref-backend` pre-publication review, pass 8 and its fix checks, 2026-10-29.
 
+### `[ ]` **Carry each contributing evaluator's disclosure into a chunked review's attested aggregate**
+- _Shapes:_ `Purpose — a per-chunk review driven by tooling: the evaluator and report stages`
+- _Created:_ `2026-12-08`
+- _Id:_ `6e3cb941`
+
+- _Observation:_ `review-evaluator-isolation` has every local evaluator state what it loaded, and has
+  `arc review local attest` refuse an author's run or one whose brief carried the author's reasoning. In a chunked
+  pass only the aggregate is attested, so each chunk and seam evaluator makes the same statements in its report, the
+  attested disclosure lists every contributor's beside the aggregate's own, and the worst label governs
+  (`review-evaluator-isolation`, Design, In a chunked pass). Until chunks have identities, ARC cannot check that the
+  list of contributors is complete, and the session's orchestration carries it by method text.
+
+- _Approach:_ The chunk-series driver collects each contributor's disclosure with its report, binds it to the chunk's
+  identity, and supplies the complete list at attest. When a contributor is replaced, the driver replaces every report
+  that read its conclusions.
+
+- _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; route confirmed by the Owner at 3:57 pm CT.
+
