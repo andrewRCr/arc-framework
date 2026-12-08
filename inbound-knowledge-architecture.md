@@ -182,3 +182,31 @@
   `rewrite-with-lease` with `append-only` opt-in (ADR-035 items 9 and 10), built by `history-policy`.
 - _Approach:_ Re-derive whatever rests on append-only against the policy at next planning.
 
+### `[ ]` **How on-demand files are actually reached: range reads, Codex runs, and nine files never read (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `442269c5`
+
+- _Observation:_ The guidance audit extended the transcript scan of which ARC Markdown files sessions open: 56 Claude
+  Code transcripts (10-20 to 12-08) and 1,432 Codex sessions in this repository's checkouts (10-01 to 12-08).
+  - **"Never opened" was mostly a counting gap.** The earlier scan counted whole-file reads and listed 69 shipped
+    files (532 KB) as never opened. Counting short line-range reads by shell, 38 of them were read in Claude sessions,
+    and 59 in Codex sessions. Nine files (36 KB) have no read by any route: `setup-release-wrapper.md` (22.5 KB),
+    `template-spec-detailed-prd.md`, `add-agent.md`, `template-dev-rules.md`, `template-workflow.md`, two README
+    files, and the `arc-verify` and `arc-recover` skill bodies.
+  - **Large references are read in slices.** `strategy-work-organization` (72.5 KB) was never read whole; 12 Claude
+    sessions and 71 Codex sessions read ranges of it. Sessions find the lines by search, then read a window.
+  - **The index works.** 24 of 29 strategy files were opened at least once, and strategies were named in 25 of 56
+    sessions. `STRATEGY-INDEX` (7.1 KB, always loaded) is all judgment by the audit's classing and stays.
+  - **Headless runs load rules without session start.** Of 797 headless Codex runs, 463 read `DEV-RULES.PROJECT` and
+    392 `DEV-RULES.ARC`; two read the rules, the brief and the index together. Every one of their briefs points at
+    `AGENTS.md`, and none names a rules file, while the briefs restate rules inline ("No planning references in code,
+    tests, comments or test names").
+  - **Always-loaded files load again at each compaction:** 2,554 reads of the six start files in 56 sessions with 542
+    compactions.
+
+- _Approach:_ treat a file's size as its search surface, not its load cost, when sessions read it by range; decide
+  what a delegated run should load, since today each delegating session restates the rules it thinks matter; and
+  check the nine unread files for a missing trigger before treating them as dead.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
+
