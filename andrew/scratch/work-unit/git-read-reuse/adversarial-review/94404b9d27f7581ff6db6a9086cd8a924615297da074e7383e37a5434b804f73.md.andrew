@@ -1,0 +1,95 @@
+```yaml
+findings:
+  - title: Delivery-member local review still reaches separate common-state publishers
+    severity: major
+    locus: "Spec § 3.1 item 1 and Tasks 2.1.b–c"
+    evidence: >-
+      `createBoundLocalPrepareDependencies` creates a `RepositoryDeliveryMemberLookup`
+      (`packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-composition.ts:250–267`).
+      Local prepare resolves member authority through it, and local attest calls the same
+      authority path for a retained member (`runtime/local-prepare.ts:871–884`,
+      `runtime/local-attest-command.ts:385–396`, and `hosts/local/review-authority.ts:66–77`).
+      The lookup creates its own publisher (`hosts/local/delivery-member-lookup.ts:115–125`)
+      and reads state through that publisher (`src/lib/delivery/local-stores.ts:504–511`).
+      A disposable Git probe using the shipped lookup constructor and common-directory resolver
+      recorded one start for repeated reads through one publisher and a second start when the
+      member lookup ran.
+    rationale: >-
+      The once-per-checkout criterion covers these member invocations, but the instruction to
+      leave delivery compositions unchanged can exclude the delivery adapter inside them.
+      The plan needs to identify the publisher consumers reached from local review, including
+      member admission's nested status composition, and count a delivery-member prepare and attest.
+    fails: "R1-F3 closure, propagation and completeness, and task-audit test strategy."
+
+  - title: The loop regressions can pass with the pre-change implementation
+    severity: major
+    locus: "Tasks 1.1.c, 1.4.b, and 1.5.b"
+    evidence: >-
+      `artifactAliasTransitions` skips candidates already in the index before calling
+      `artifactAliasLookup` (`packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts:115–125`).
+      `revalidateLifecycleRecords` stops at the first refusal or version conflict
+      (`packages/arc-framework/src/lib/work-unit/prepared-lifecycle-write.ts:55–65`).
+      Probes of the shipped loops with Git-counting store doubles produced zero starts for both
+      one and three indexed aliases, and one start for both one and three acquired records
+      when the first record conflicted.
+    rationale: >-
+      Task 1.1.c records both cardinalities but accepts a flat baseline. Either test can
+      therefore pass before batching and keep passing if a wrapper later falls back to
+      per-item reads. Require successful traversal at both sizes, vary the items that
+      actually reach the store, and require the larger workload to show growth at the base.
+    fails: "Behavioral grounding and task-audit test strategy and acceptance criteria."
+
+  - title: The alias task still promises a flat count for the whole reconcile
+    severity: minor
+    locus: "Task 1.5 goal"
+    evidence: >-
+      `createStoreReconcilePrepareContext` calls `readPairedReferenceOwners` after
+      `artifactAliasTransitions` (`packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts:38–45`).
+      `readPairedReferenceOwners` looks up both interpretations of each distinct paired
+      filename (`packages/arc-framework/src/lib/work-unit/paired-reference-owners.ts:14–24,40–58`).
+      A probe with one and three paired filenames made two and six lookups respectively.
+    rationale: >-
+      The revised counting tasks correctly isolate the alias loop. The goal still says
+      that the current-unit reconcile stops growing with the length of the unit's records.
+      Limit the goal to the starts attributable to `artifactAliasTransitions`.
+    fails: "R1-F5 propagation and completeness."
+
+  - title: The scope amendment forbids sharing that Phase 2 still requires
+    severity: minor
+    locus: "Spec Non-Goals, § 1, and §§ 3.1–3.2"
+    evidence: >-
+      The new Non-Goals paragraph says no answer is shared across readers in a command.
+      Section 3.1 shares the common-directory answer across the review locks, source
+      descriptor, and release. Section 3.2 shares the push-URL read between
+      `readRemoteTransports` and `readNamedTransport`, which currently use separate keys
+      in `packages/arc-framework/src/lib/store/ref/effective-transport.ts:24–42`.
+      Task 2.3 expressly keeps the shared read inside the store operation scope.
+    rationale: >-
+      The implementation is inferable from the tasks. The general rule going into the ADR
+      needs to name the store operation scope as a holder and limit the amendment's
+      prohibition to the deferred Candidate and contribution reads.
+    fails: "Propagation and completeness, and new failure."
+
+  - title: The fixture scan checks reachable objects
+    severity: minor
+    locus: "Spec § 4 Runtime state and Task 3.1's template-shape instruction"
+    evidence: >-
+      `objectsName` uses `git rev-list --objects --all` before reading the listed objects
+      (`packages/arc-framework/__tests__/helpers/prepared-repository.ts:205–210`).
+      `saveMoveRecord` writes endpoint URLs into a Git object and `removeMoveRecord`
+      deletes the controlling ref (`packages/arc-framework/src/lib/store/ref/migrate-record.ts:26–29,101–116`).
+      The probe found a root path while its move record was reachable. After the ref was
+      deleted, the scanner returned false while `git cat-file` still found the blob.
+    rationale: >-
+      The task describes refusal for any object naming the root. That wording can make
+      an implementer leave a completed fixture per case even though its temporary move
+      record is unreachable and the helper accepts it. State the reachable-object boundary.
+    fails: "Behavioral grounding."
+
+withstood:
+  - "R1-F1, R1-F2, and R1-F6 are deferred in both artifacts. The implementation tasks, lock suspension, trigger, moved-Candidate fixture, and four associated targets were removed."
+  - "R1-F4's loop baselines now precede implementation. R1-F5's revised counters measure only the named loop calls and exclude paired-owner lookups and downstream reconcile writes."
+  - "The available notes-removal branch leaves the follow and copy suites and their shared fixture helpers untouched. The removed Phase 3 wait and merged-main comparison have no dependency on that fixture work."
+
+verdict: "Fix-check round 2 at fold scope: the folds need repairs. Independent runner. No session files loaded. Historical counts could not be reproduced because the counter was unavailable. No repository test suites ran."
+```
