@@ -1,7 +1,7 @@
 # Draft: Review Evaluator Isolation
 
 - **Origin:** `USER-INBOX § Work Unit`, housekeep drain (2026-08-20).
-- **Cohort:** `review-protocol-alignment`
+- **Cohort:** `review-right-sizing`
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   class a run by that disclosure, and stop ARC's own recovery from handing it the author's notes.
 - **State:** Draft — maturing (2026-12-08). The shape is decided; the details under Open are not.
@@ -349,7 +349,7 @@ was given, and no file of the author's is named.
 
 ## Inbound
 
-Disposed at the Owner's pass (2026-12-08, 2:31 pm CT) and routed at 2:40 pm CT.
+Disposed at the Owner's pass (2026-12-08, 2:31 pm CT) and routed at 2:33 pm CT.
 
 | Entry      | Outcome                    |
 | ---------- | -------------------------- |
