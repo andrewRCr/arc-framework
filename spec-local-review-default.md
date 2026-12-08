@@ -93,9 +93,9 @@ boundary).
     - The policy returns `no-op`, and pre-publication counts that as settled (`isSettledStandard`).
     - Review status then reads the publication boundary as settled (`readUnreservedObligation`).
 - **Local prepare.** With the list empty and no standard review recorded for the subject, `arc review local prepare`
-  refuses before it admits or records a pass. Its remedy names
-  `review.standard_sources`: standard review is off, and adding `delegated-agent` turns local review on. With a review
-  recorded, prepare behaves as today, including its fallback to `delegated-agent` for a pass after material fixes.
+  refuses before it admits or records a pass. Its remedy names `review.standard_sources`: standard review is off, and
+  adding `delegated-agent` turns local review on. With a review recorded, prepare behaves as today, including its
+  fallback to `delegated-agent` for a pass after material fixes.
 
 Why: off must mean off on both vehicles for a subject nobody has reviewed. Before a pull request exists, a pass prepared
 with review off starts a review that `arc review resolve` cannot continue. A review already under way meets a changed
