@@ -4700,6 +4700,27 @@
 
 - _Captured during:_ `review-evaluator-isolation`, draft-design, 2026-12-08.
 
+### `[ ]` **Run the harness vendor's prompt audit over the shipped rules and skills as a cross-check**
+- _Created:_ `2026-12-08`
+- _Id:_ `d921c77a`
+
+- _Observation:_ Anthropic's post "Unhobbling agent harnesses" (2026-12-08) names an audit command for instruction
+  files, `/doctor prompt-audit` in Claude Code; the guide it follows is present in the installed `claude-api` skill
+  (about 96 KB). It reads each file, blames each emphatic or prohibitive line in Git, classes every line, and
+  writes a report with a proposed diff. It applies nothing unless asked. The guidance audit classed the same files
+  line by line, so this is a second classifier over the same text, and the lines where the two disagree are the
+  useful output.
+- _Approach:_ in a session of its own on Opus, run it over the shipped `DEV-RULES.ARC`, `AGENT-BRIEF.ARC`,
+  `STRATEGY-INDEX` and the fourteen skill bodies, targeting the Opus model. Apply nothing. Compare its findings with
+  the guidance audit's class table and report only the disagreements, each with the line and both readings. Read it
+  with three limits in mind:
+  - it is tuned to one vendor's current models, so "the model no longer needs this" says nothing about a headless
+    run on another vendor's model or about other installations' models;
+  - its own keep list says never to cut for size alone, to keep reasons, exact scripts for fragile operations and
+    approval stops a person set on purpose;
+  - its proposed diff is a hypothesis to test, by its own Step 7, not a change to land.
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
