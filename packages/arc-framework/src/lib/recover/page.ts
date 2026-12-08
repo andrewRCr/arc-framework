@@ -71,7 +71,7 @@ function readyPage(report: RecoverAuditReport, seedPath: string | undefined): Pa
     ...missingWorkflowLines(frame, entries),
     ...addedDirtyPathLines(report),
     ...guidanceNotes(recover),
-    ...frameLines(frame, recover),
+    ...frameLines(frame),
     "Recovered ARC context governs procedure and state; the compacted summary covers only the work in progress."
       + " Context loaded on demand before compaction (methods, design files, nested workflows) is not restored: load"
       + " it at its usual trigger. Recovery runs nothing else (no session-init, sync, pull, commit or push); keep any"
@@ -135,26 +135,19 @@ function resumeTarget(frame: RecoveryLocusFrame): string {
     + (frame.parentCheckoutPath === null ? "" : `, before its parent work unit at ${frame.parentCheckoutPath}`);
 }
 
-function frameLines(frame: RecoveryLocusFrame, recover: Recover): string[] {
+function frameLines(frame: RecoveryLocusFrame): string[] {
   if (frame.kind === "none") {
     return ["If the compacted summary claims open Errand or other transient work, stop for direction: durable state"
       + " and the summary disagree."];
   }
   if (frame.subject.kind !== "work-unit") {
-    return [`When ${frame.workflow} leaves or closes, continue from ${returnCheckout(frame.parentCheckoutPath, recover)}:`
-      + " derive the fresh frame there with arc status --recover --json, never by auditing this seed again."];
+    return [`When ${frame.workflow} leaves or closes, derive the fresh frame with arc status --recover --json and continue`
+      + " from it, never by auditing this seed again."];
   }
   return frame.sessionType === "planning"
     ? [`The planning stage comes from the meta and may lag: confirm ${frame.workflow} against the compacted summary,`
       + " and if they disagree or it is unclear, stop for direction."]
     : [];
-}
-
-/** Where a transient's session continues once it leaves or closes: its parent, else the primary checkout. */
-function returnCheckout(parentCheckoutPath: string | null, recover: Recover): string {
-  if (parentCheckoutPath !== null) return parentCheckoutPath;
-  const state = recover.derivedLocusState;
-  return (state.ok ? state.value.primaryAvailability.checkoutPath : null) ?? "the parent or primary checkout";
 }
 
 function stopLines(report: RecoverAuditReport, seedPath: string | undefined, extra: readonly string[] = []): string[] {
