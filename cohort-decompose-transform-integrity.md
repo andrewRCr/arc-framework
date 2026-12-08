@@ -147,8 +147,32 @@ Recorded dispositions per the closeout criteria — each member retired against 
   a work unit.
 
 **2026-10-16 retirement amendment:** `decompose-scaling` is abandoned by the disposition in
-`cohort-decompose-core-hardening.md`. The interrupted-execute caveat above remains part of representative rehearsal
-evidence and closeout owned by `storage-cutover`, against both cohorts' unchanged closeout criteria. Neither cohort
-closes with the scaling stub's retirement.
+`cohort-decompose-core-hardening.md`. The interrupted-execute caveat above remains part of the representative rehearsal
+evidence, which `cutover-flip` supplied with Stage 2's cut on run 14's copy, and of the closeout, which
+`cutover-decompose-removal` owns, against both cohorts' unchanged closeout criteria. Neither cohort closes with the
+scaling stub's retirement.
+
+## Closeout
+
+- **Closed:** 2026-12-08
+- **Final member:** `decompose-conservation-coverage`
+- **Member archives:** `39_decompose-transform-integrity`, `41_decompose-base-mobility`, `42_decompose-planning-lane`,
+  `53_decompose-transition-record`, `57_decompose-extraction`, and the subcohort's `66_decompose-conservation-coverage`;
+  the retired members have none, their dispositions recorded in § Retired members and in
+  `cohort-decompose-core-hardening.md`
+- **Outcome:** Every direct member shipped or was retired against a recorded disposition: the core (#394), base mobility
+  (#418), the planning lane (#426), the transition record (#482) and extraction (#533) shipped;
+  `decompose-candidate-abandon` and `decompose-durable-consumers` retired at the 2026-08-11 consolidation; and
+  `decompose-core-hardening` closed first, against its own criteria. Ordinary installs still default to reviewed
+  decomposition: the shipped `decompose-work-unit.md`, which `init-recipe.json` installs with every work-unit lifecycle
+  workflow, runs a specification review over each new member's specification set in step 4 and stops for the
+  distribution's approval in step 5, the sole approval that authorizes the terminal batch. Origin-addressable anchor,
+  met by the store implementation rather than the repository-backed transition record: a retirement's terminal batch
+  writes one lineage record keyed by the origin, carrying its successors and each incoming edge's authored disposition,
+  and `arc decompose <origin> --finish` reads it back as `landed`; an extraction keeps the origin itself, and its landed
+  finish reads the origin's stored map history. Neither needs a scheduler or status record. Interrupted-execute caveat:
+  the execute halves took 8.4 s on run 11's copy and 8.9 and 8.5 s for the two cuts on run 14's copy, far below common
+  command timeouts, so no apply was interrupted and the condition for revisiting recovery does not arise.
+- **Follow-up:** none
 
 ---
