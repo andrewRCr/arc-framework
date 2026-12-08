@@ -4655,7 +4655,8 @@
 
 - _Approach:_ have the shared resolver return the selected owner from a single observation, reporting a refusal or the
   candidate list from that same observation, and have each verb read that generation; add the two-observation case
-  (no unit at the first read, a bound unit at the second that completes before its lookup) as a test.
+  (no unit at the first read, a bound unit at the second that completes before its lookup) as a test, and replace the
+  archive CLI test that mocks a completed checkout resolution with one driven by a real UID-bearing marker.
 
 - _Files:_ `src/handlers/lifecycle.ts` (`resolveVerbTargetOrReport`, `canonicalVerbTarget`, `resolveArchiveTarget`),
   `src/lib/store/lifecycle-write.ts` (`readWorkUnit`).
