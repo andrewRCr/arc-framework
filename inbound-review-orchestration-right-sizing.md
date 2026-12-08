@@ -208,21 +208,6 @@
 - _Fold-in:_ preserve strict exemption authority while reducing the route to discoverable caller-held facts and a
   typed refusal when the exemption does not apply.
 
-### `[ ]` **Treat stacked review correction as one resumable control loop**
-- _WU_Target:_ `delivery-rebuild-continuity`
-- _Shapes:_ `The correction continuation: one resumable loop across the stack`
-- _Created:_ `2026-09-07`
-- _Id:_ `efacf5ba`
-
-- _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: review-orchestration-right-sizing`), housekeep drain
-  (2026-09-07); captured during `delivery-native-stack-composition` dogfooding.
-- _Concern:_ review correction across a delivery stack repeatedly re-enters member selection, reviewability,
-  response, verification, and progression as separate ceremonies, losing the active correction position and
-  multiplying manual reconstruction.
-- _Fold-in:_ compose one resumable correction loop with an explicit member-reviewability checkpoint and typed
-  continuation. The `tier1Reuse` vocabulary cleanup is extracted as an Errand; local-coverage truthfulness remains
-  with `review-signal-convergence`.
-
 ### `[ ]` **Retire a retained attempt when a later clean pass proves complete residual coverage**
 - _Created:_ `2026-09-07`
 - _Id:_ `cb00f1db`
