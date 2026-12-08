@@ -22,12 +22,20 @@
 - **Resolved:** every decision is under Design, by subject.
 - **Open:**
     - What an accepted stop does when a base update makes a new head. Where none is made, `arc base drift`'s `movement:
-      disjoint` already serves (`b6355673`). A base merge commit is a commit the stop's ask did not cover, and no
-      shipped proof witnesses that only a clean base move happened (see Non-goals), so the lean is that it ends the
-      stop and the session asks once.
+      disjoint` already serves (`b6355673`). Lean, for the Owner: the stop survives when the contribution proof accepts
+      the new head (`tree-equality`, `mechanical-reapply`), since the head then holds the reviewed change on the new
+      base and nothing unread; any refusal ends it and the session asks once. A stop accepts what was read, so content
+      is what it needs witnessed, not who moved the head.
     - Two throughline lines wait on `applicability-by-head-movement`: who judges an overlap with base movement, and
-      when a hand-resolved base conflict stops. With them, how a lane closes under `full-final` once the applicability
-      ask goes (Coordination).
+      when a hand-resolved base conflict stops. That unit is narrowing, with the Owner, to the rule for what carries a
+      review across a moved head by content, the hand-resolved base merge, and ADR-029's amendment; this unit consumes
+      the rule.
+    - Lane closure under `full-final`. The Owner's answer in that unit's session (12:28 pm CT, "agree with your leans
+      on both"): the CLI always routes the read of the session's own commits after a look; under `incremental` nothing
+      is asked; under `full-final` the choice between the earlier complete pass standing and another complete pass
+      stays the Owner's, carried in the findings ask. Read against What ends a review lane, to confirm with the Owner:
+      when the bar is met the earlier pass stands by rule, with no stored `covered` choice; when it is not, the look's
+      ask already offers another complete pass or an accepted stop, which is that choice.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: whether `logicalPass` can leave the records.
