@@ -133,7 +133,7 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   from the command's input, so the input drops the frontline half and the stored shape stays. The check: the review
   records in this repository's 2026 Q4 archive and its in-flight records parse under the new CLI, and the records the
   walk's path writes on the new CLI parse at `a6cb1bece0`. ADR: none; temporary, until the frontline shapes are removed.
-  **What that leaves, and where its removal stands.** About 1,000 lines of lane-named schema source that stored records
+- **What that leaves, and where its removal stands.** About 1,000 lines of lane-named schema source that stored records
   embed, and in shared schemas the `lane` enum's `frontline` value, `frontlineActive`, the reason `frontline-inactive`
   and a decision's `lane-skip` choice. Their removal is open in `review-orchestration-right-sizing`, which holds it as
   an inbound entry (`dc02b5e4`): that unit has no change to stored review kinds planned yet, and whether they change
@@ -141,7 +141,7 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   This replaces the earlier decision to delete stored frontline records here with no reader kept (the Owner, 2026-12-08,
   2:28 pm CT). Under the pre-release posture the shapes would go at once; they stay because removing them is the one
   part of the removal that needs a cutover.
-  **Alternatives to leaving the schemas.** Narrowing them here, with a landing rule or a quiet cutover: three review
+- **Alternatives to leaving the schemas.** Narrowing them here, with a landing rule or a quiet cutover: three review
   looks showed the readers and writers of these records have no closed list (the removal branch's own review, which runs
   the new parsers before it lands; the cross-owner sweep in `createNativeLocalSourceSweepRecords`; lifecycle commands
   outside `arc review`; an archived unit with an open pull request; other clones). Moving the whole removal to a later
