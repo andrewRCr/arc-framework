@@ -600,7 +600,7 @@
   routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 46.
 
 ### `[ ]` **Include carrier-native review blockers in integration readiness**
-- _Shapes:_ `What an Owner-accepted stop settles on the host: a provider's blocking review, beside a1ad620a and 6b2e3859`
+- _Shapes:_ `What an Owner-accepted stop settles on the host: a provider's blocking review (a1ad620a, 6b2e3859)`
 - _Created:_ `2026-12-08`
 - _Id:_ `3338762c`
 - _Routed from:_ 92fd41c5-b9d9-48ae-95d1-395b6aeb93e2 § Inbound
