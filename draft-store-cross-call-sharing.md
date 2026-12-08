@@ -408,9 +408,8 @@ third's level 6 (§ Evidence from the prototypes). Decisions 20 to 22, 24, 26 an
 - **One parse a metadata blob a command, by object ID (decision 22).** It serves the listings, the point read's
   registry parse and the change window (§ The change window).
 - **The freshness note asks about one unit (decision 24; built by Errand `39a1bb42`, decision 31).**
-  `compileStateFreshness` passes the entering unit's
-  records as `store.changes`' `references`, so the store narrows its windows to that unit's ref
-  (`restrictedChangeWindow`) before walking them. At 2:57 pm the note held 244 lines: 11 on this unit, 48 on
+  `compileStateFreshness` passes the entering unit's records as `store.changes`' `references`, so the store narrows
+  its windows to that unit's ref (`restrictedChangeWindow`) before walking them. At 2:57 pm the note held 244 lines: 11 on this unit, 48 on
   personal records and 185 on 19 other units and cohorts. Its use is to show an interrupted session
   (`session-init.md` § 5). How a handover between identities is bounded (`boundedHandoverChanges`) is the spec's.
 - **What is kept lives in the read session (decision 29, amending decisions 21 and 22).** The session holds parsed
