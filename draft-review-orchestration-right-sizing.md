@@ -129,6 +129,17 @@
       2026-12-08): when the criteria walk recorded a deviation, a supersession or a deferral. Otherwise the archive is
       composed from the criteria marks and the pull request's description. Release notes are unchanged.
       `integrate-work-unit` calls the checks soft and completion notes "always present" today.
+    - What ends a review lane (the Owner, 2026-12-08). A lane ends by itself when the bar is met: a complete pass with
+      no critical or major finding, and clean reads of its fixes, wherever the ceiling stands and with no ceiling ask
+      (`85478006`). At the last allowed pass, a pass that found critical or major findings offers another complete pass
+      or an accepted stop in its own ask (`0c9a1d94`; retires working-memory `6f4872a6`). Under `incremental` routing,
+      policy still closes the lane once the fix reads converge, but the ask states that and shows the pass's critical
+      and major count, and the session recommends another complete pass when the count warrants one; no threshold is
+      added (`1b34b29e`). One counter is shown: complete passes against the ceiling. Fix reads are listed under their
+      pass, uncounted and uncapped, bounded by the recurrence stop; the internal attempt number (`logicalPass`) leaves
+      what the Owner sees, and whether it can leave the records is checked at the spec. A cause's looks are counted
+      across approved fixes: only the Owner's explicit decision on the cause restarts the count, and approving a repair
+      does not (`16043aec`; retires working-memory `c61e28de`).
     - The independent criteria read always runs and stays its own lens. Across many work units it has nearly always
       found a gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind
       "met, but not under this condition or on this arm", seldom a core design that fails its criteria (the Owner).
@@ -182,8 +193,7 @@
       axis), and the movement check. The complete pass's rubric names "Intent and scope" and "Verification quality
       and missing cases" but is not given the success criteria; the criteria read is given the design and task list.
       Unexamined: what the author's criteria walk catches that the independent read then does not.
-    - Three counters for one lane: complete passes, fix-check rounds, and the logical pass number.
-- **Next:** what ends a review lane (the last candidate above), then consolidation and a second boundary read: what stays
+- **Next:** consolidation, the proportionality re-run and a second boundary read: what stays
   here is still large (the Candidate record alone is about 5,600 lines referenced from 110 files).
 
 ---
