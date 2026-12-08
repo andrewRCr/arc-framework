@@ -1464,16 +1464,22 @@ export async function handleArchive(
   reportOutcome("Archived", lines, result.outcome);
 }
 
-/** The work unit an archive names: a typed operand selects its exact generation once, and a typed slug travels on. */
+/**
+ * The work unit an archive names, selected once: a typed operand selects its exact generation and a typed slug travels
+ * on; with no operand, the checkout's own generation is carried rather than looked up again by its name.
+ */
 async function resolveArchiveTarget(slug: string | undefined, base: VerbBase): Promise<{ name: string; owner?: OwnerIdentity; operand?: string } | null> {
-  if (slug === undefined || base.store === undefined || !usesOffBranchState(base.store)) {
-    const name = await resolveVerbTargetOrReport("archive", slug, base.cwd, false, base.store);
-    return name === null ? null : { name };
+  const store = base.store !== undefined && usesOffBranchState(base.store) ? base.store : undefined;
+  if (store !== undefined && slug !== undefined) {
+    const selected = await selectArchiveOperand(store, slug);
+    if (selected.status === "selected") return selected.target;
+    refuseWithRemedy(selected.condition, selected.remedy, false, selected.refusal);
+    return null;
   }
-  const selected = await selectArchiveOperand(base.store, slug);
-  if (selected.status === "selected") return selected.target;
-  refuseWithRemedy(selected.condition, selected.remedy, false, selected.refusal);
-  return null;
+  const current = store === undefined || slug !== undefined ? null : await resolveCurrentWuOwner(base.cwd, store);
+  if (current !== null && !("exits" in current)) return { name: current.name, owner: current };
+  const name = await resolveVerbTargetOrReport("archive", slug, base.cwd, false, base.store);
+  return name === null ? null : { name };
 }
 
 /** Options for `arc teardown`. */

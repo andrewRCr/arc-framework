@@ -1,5 +1,5 @@
 /** `arc archive` and `arc rename` select the generation their operand names, through the registered CLI. */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 import { createKindRegistry, RecordReferenceSchema } from "../../src/lib/store/index.js";
@@ -13,6 +13,18 @@ import { seed, success, fixtureRenameProvenance } from "../helpers/store/suite-t
 import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { runRenameCommand, type RenameCommandContext } from "../../src/commands/rename.js";
+import type { OwnerIdentity } from "../../src/lib/store/identity.js";
+
+/** The generation this checkout is bound to, when a test pins one; otherwise the checkout resolves as usual. */
+const checkout = vi.hoisted(() => ({ owner: undefined as OwnerIdentity | undefined }));
+vi.mock("../../src/lib/store/current-work-unit.js", async importOriginal => {
+  const actual = await importOriginal<typeof import("../../src/lib/store/current-work-unit.js")>();
+  return { ...actual, resolveCurrentWorkUnit: async (input: Parameters<typeof actual.resolveCurrentWorkUnit>[0]) => {
+    if (checkout.owner === undefined) return actual.resolveCurrentWorkUnit(input);
+    const candidate = { reference: { kind: "work-item/meta", owner: checkout.owner } } as never;
+    return { status: "resolved", candidate, candidates: [candidate], warnings: [] };
+  } };
+});
 
 const production = createKindRegistry(PRODUCTION_REGISTRATIONS);
 const prUrl = ["--pr-url", "https://github.com/o/r/pull/1"];
@@ -125,6 +137,23 @@ it("settles the unit a former slug named, not a later completed namesake", async
   const settled = await f.invoke(["archive", "old"]);
   expect(settled.exitCode ?? 0, output(settled)).toBe(0);
   expect(archive(settled)).toBe(archive(archivedFirst));
+}, 60_000);
+
+it("settles the checkout's own unit with no operand, not a live unit that formerly held its slug", async () => {
+  const f = await fixture();
+  const bound = await f.unit("bound");
+  const arrival = await plantRefPrimary(f, { kind: "work-item/meta", uid: "abcdef15-2345-4678-9abc-def012345678", name: "bound",
+    content: makeMetaFixture("bound", { owner: "test-user" }) });
+  const holder = await rename(f.store, success(await f.store.read({ reference: arrival })), "bound-arrival");
+  const archived = await f.invoke(["archive", "bound", ...prUrl]);
+  expect(archived.exitCode ?? 0, output(archived)).toBe(0);
+  checkout.owner = bound.reference.owner;
+  try {
+    const settled = await f.invoke(["archive", ...prUrl]);
+    expect(settled.exitCode ?? 0, output(settled)).toBe(0);
+  } finally { checkout.owner = undefined; }
+  expect(success(await f.store.read({ reference: bound.reference })).placement).toMatchObject({ kind: "completed" });
+  expect(success(await f.store.read({ reference: holder.reference })).placement).toEqual({ kind: "active" });
 }, 60_000);
 
 it("refuses --cohort with --settle-move before reading any checkout or marker", async () => {
