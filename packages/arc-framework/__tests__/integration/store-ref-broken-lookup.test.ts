@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { lookupByRoute, pointReadRoutes } from "../helpers/store/point-read-routes.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { plantRef, removeLooseObject } from "../helpers/store/ref-plant.js";
 import { seed, success, update, testProvenance } from "../helpers/store/suite-tools.js";
@@ -26,12 +27,12 @@ async function brokenScan(damage: "metadata" | "root") {
   return { ...f, broken, readable, ref, tip: planted.tip };
 }
 
-describe("lookup with an unreadable item ref", () => {
+describe.each(pointReadRoutes)("lookup with an unreadable item ref (%s)", (route) => {
   // These outcomes share one captured scan and its precedence decision.
   it.each(["metadata", "root"] as const)("answers readable highest-tier matches despite %s damage", async (damage) => {
     const f = await brokenScan(damage);
     const slug = { kind: "slug" as const, slug: SlugSchema.parse(f.readable.reference.owner.name) };
-    expect(success(await f.store.lookup(slug))).toEqual({ reference: f.readable.reference });
+    expect(success(await lookupByRoute(f, route, slug.slug))).toEqual({ reference: f.readable.reference });
     expect(success(await f.store.lookup({ kind: "commit", repository, sha, copyKey }))).toEqual({ reference: f.readable.reference, taskIds: ["1.1"] });
     expect(success(await f.store.lookup({ kind: "ref", repository, ref: "feat/readable" }))).toEqual({ reference: f.readable.reference });
     const named = RecordReferenceSchema.parse({ ...f.readable.reference, owner: { type: "work-item", name: f.readable.reference.owner.name } });
@@ -51,7 +52,8 @@ describe("lookup with an unreadable item ref", () => {
       { kind: "ref", repository, ref: "feat/unknown" },
       { kind: "claim", claim: { kind: "work-unit", slug: SlugSchema.parse("unknown"), uid: unknownUid } },
     ];
-    for (const input of inputs) expect(await f.store.lookup(input)).toMatchObject({ status: "refused", refusal: damage === "root"
+    const lookup = (input: LookupInput) => input.kind === "slug" ? lookupByRoute(f, route, input.slug) : f.store.lookup(input);
+    for (const input of inputs) expect(await lookup(input)).toMatchObject({ status: "refused", refusal: damage === "root"
       ? { code: "state-unresolvable", class: "recoverable", historyRefs: [], condition: expect.stringContaining(f.ref),
         remedy: { text: expect.stringMatching(/restore|fetch/iu) } }
       : { code: "namespace-corrupt", class: "terminal", namespace: f.ref } });
@@ -66,7 +68,7 @@ describe("lookup with an unreadable item ref", () => {
     await plantRef(f.root, ref, [{ path, content: JSON.stringify(metadata) },
       { path: `meta-${f.readable.reference.owner.name}.md`, content: f.readable.content }], { parents: [parent] });
     const reference = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "previous" } });
-    for (const result of [await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("previous") }), await f.store.read({ reference }),
+    for (const result of [await lookupByRoute(f, route, SlugSchema.parse("previous")), await f.store.read({ reference }),
       await f.store.history({ reference }), await f.store.list({ family: "work-item", owner: reference.owner })]) {
       expect(result).toMatchObject({ status: "refused", refusal: { code: "namespace-corrupt", namespace: f.ref } });
     }
@@ -108,15 +110,15 @@ describe("lookup with an unreadable item ref", () => {
     const parent = (await git("git", ["rev-parse", ref])).stdout;
     const metadata = (await git("git", ["show", `${ref}:${path}`])).stdout;
     const damaged = await plantRef(f.root, ref, [{ path: `cohort-${cohort.reference.owner.name}.md`, content: cohort.content }], { parents: [parent] });
-    expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse(readable.reference.owner.name) }))).toEqual({ reference: readable.reference });
+    expect(success(await lookupByRoute(f, route, SlugSchema.parse(readable.reference.owner.name)))).toEqual({ reference: readable.reference });
     expect(success(await f.store.lookup({ kind: "commit", repository, sha, copyKey }))).toEqual({ reference: readable.reference, taskIds: ["1.1"] });
     expect(success(await f.store.lookup({ kind: "claim", claim: { kind: "work-unit", slug: SlugSchema.parse(readable.reference.owner.name), uid: "uid" in readable.reference.owner ? readable.reference.owner.uid : undefined } })))
       .toEqual({ reference: readable.reference });
     for (const slug of ["absent", cohort.reference.owner.name]) {
-      expect(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) }))
+      expect(await lookupByRoute(f, route, SlugSchema.parse(slug)))
         .toMatchObject({ status: "refused", refusal: { code: "namespace-corrupt", namespace: ref } });
     }
-    expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse(known.reference.owner.name) })))
+    expect(success(await lookupByRoute(f, route, SlugSchema.parse(known.reference.owner.name))))
       .toEqual({ reference: known.reference });
     for (const input of [{ kind: "commit", repository, sha: "d".repeat(40), copyKey: `v1:${"e".repeat(64)}:${"f".repeat(64)}` },
       { kind: "claim", claim: { kind: "work-unit", slug: SlugSchema.parse("absent"), uid: unknownUid } }] satisfies LookupInput[]) {
@@ -125,9 +127,9 @@ describe("lookup with an unreadable item ref", () => {
     expect(await f.store.lookup({ kind: "ref", repository, ref: "feat/unknown" })).toMatchObject({ status: "refused", refusal: { code: "namespace-corrupt", namespace: ref } });
     await plantRef(f.root, ref, [{ path, content: metadata },
       { path: `cohort-${cohort.reference.owner.name}.md`, content: cohort.content }], { parents: [damaged.tip] });
-    expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse(cohort.reference.owner.name) })))
+    expect(success(await lookupByRoute(f, route, SlugSchema.parse(cohort.reference.owner.name))))
       .toEqual({ reference: cohort.reference });
-    expect(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("absent") }))
+    expect(await lookupByRoute(f, route, SlugSchema.parse("absent")))
       .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   });
 

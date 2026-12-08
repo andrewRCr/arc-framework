@@ -1,5 +1,6 @@
 /** Prepared lookups follow completed renames and select one owner through reopen. */
 import { describe, expect, it } from "vitest";
+import { lookupByRoute, withPointReadRoutes } from "../helpers/store/point-read-routes.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
@@ -7,7 +8,7 @@ import { seed, success, update, testProvenance } from "../helpers/store/suite-to
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), newSlug = SlugSchema.parse("renamed");
 
-describe.each(["default", "separate"] as const)("checked ended-owner lookups in %s", layout => {
+describe.each(withPointReadRoutes([["default"], ["separate"]] as const))("checked ended-owner lookups in %s (%s)", (layout, route) => {
   it("looks up a completed rename by its prepared new slug", async () => {
     const f = await createRefFixture({ "work-item/meta": { check: async ({ writer, reference, after }) => {
       if (writer.kind !== "verb" || writer.verb !== "rename") return [];
@@ -21,7 +22,7 @@ describe.each(["default", "separate"] as const)("checked ended-owner lookups in 
     const closed = success(await f.store.read({ reference: first.reference }));
     const renamed = RecordReferenceSchema.parse({ ...closed.reference, owner: { ...closed.reference.owner, name: "renamed" } });
     success(await f.store.write({ ...update(f, closed), reference: renamed, provenance: { ...testProvenance, verb: "rename" } }));
-    expect(success(await f.store.lookup({ kind: "slug", slug: newSlug })).reference).toEqual(renamed);
+    expect(success(await lookupByRoute(f, route, newSlug)).reference).toEqual(renamed);
   });
 
   it("selects one prepared reopened owner by branch, commit and checkout claim", async () => {

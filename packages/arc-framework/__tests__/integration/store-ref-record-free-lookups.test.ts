@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { lookupByRoute, withPointReadRoutes } from "../helpers/store/point-read-routes.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
@@ -13,7 +14,7 @@ import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 const uid = "12345678-1234-4234-8234-123456789abc";
 const shapes = ["empty", "metadata", "manifest"] as const;
 
-describe.each(["default", "separate"] as const)("record-free lookup trees in %s", layout => {
+describe.each(withPointReadRoutes([["default"], ["separate"]] as const))("record-free lookup trees in %s (%s)", (layout, route) => {
   it.each(["read", "write"] as const)("keeps a metadata-only reused generation out of named lineage %s", async mode => {
     const h = await refSyncFixture(layout), store = h.a.store, provenance = { verb: "edit", lifecycleAction: "save" };
     const named = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "reused" } });
@@ -59,9 +60,9 @@ describe.each(["default", "separate"] as const)("record-free lookup trees in %s"
     const concrete = RecordReferenceSchema.parse({ ...requested, owner: { ...requested.owner, uid } }), home = expandStoredPath(concrete);
     const entries: PlantTreeEntry[] = shape === "empty" ? [] : [{ path: shape === "metadata" ? home.metadataPath : `${home.manifestPath}retained`, content: "Auxiliary bytes\n" }];
     await plantRef(f.root, home.ref, entries, { gitDir: f.gitDir });
-    expect(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("record-free-owner") })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+    expect(await lookupByRoute(f, route, SlugSchema.parse("record-free-owner"))).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     const written = success(await f.store.write({ action: "put", reference: requested, expected: null, content: f.content(requested),
       placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
-    expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("record-free-owner") })).reference).toEqual(written.reference);
+    expect(success(await lookupByRoute(f, route, SlugSchema.parse("record-free-owner"))).reference).toEqual(written.reference);
   });
 });
