@@ -156,3 +156,33 @@
 
 - _Captured during:_ `review-orchestration-right-sizing` draft-design, 2026-12-08 (the Owner, 11:33 am CT: "yes").
 
+### `[ ]` **Hold the opt-in owner sign-off class in scope, beside `c15b2509`**
+- _Created:_ `2026-12-08`
+- _Shapes:_ `` `Merge-ready handoff and Kinds of stop: an opt-in owner-review obligation, met by the owner's revision-bound ``
+- _Id:_ `c2ed5f9f`
+
+  record of reading the change`
+
+- _Decision:_ the Owner, 3:47 pm CT 2026-12-08 ("yes, agreed"), on `project-manager.ARC`'s read that today's design
+  passes cut too much: this class comes back in scope here. It had fallen between units. `local-review-default`'s draft
+  says it is "open in `review-orchestration-right-sizing`", and that draft lists it as a non-goal (`160d770a`, the
+  Owner, 2:34 pm CT, "nothing in this unit's stated problem asks for it").
+
+- _What it is:_ an opt-in change class whose review obligation a person meets: the owner's record that they read the
+  exact revision and either have feedback or have none (the Owner, 9:05 am CT 2026-12-03). It is separate from merge
+  approval and lapses when the head moves. On a team, ARC records the confirmation and the forge (rulesets, CODEOWNERS)
+  enforces who may give it. It is never presented as independent review or as two-person review. It is a strong default
+  with an explicit override, in line with the ARC flexibility line (Owner, 12-01).
+
+- _Why here:_ the placement research of 2026-12-03 (kept with `project-manager.ARC`'s notes) names this capture's seam,
+  `c15b2509`, as its home. Both stop the merge prompt on a person's confirmation, and ARC records the confirmation
+  without modelling reviewers.
+
+- _Open for the design:_ which classes are core and which come from project policy, and whether the agent's judgment
+  can raise one; what the record binds (the head, the diff against base, the evidence shown); what the agent presents at
+  the sign-off; and whether a waived `recommended` pass (`bda801cf`, in `review-orchestration-right-sizing`) shares the
+  record's shape. Agree the seam with `review-orchestration-right-sizing`, whose routing reasons and obligations the
+  class extends.
+
+- _Captured during:_ `project-manager.ARC`, the scope claw-back read, 2026-12-08.
+
