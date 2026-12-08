@@ -550,3 +550,24 @@
 
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
 
+### `[ ]` **Recovery loads the current step of a workflow, not the whole file (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `94392eb4`
+
+- _Observation:_ After a compaction, the recovery load set names the state-selected workflow with read mode `full`,
+  so the session re-reads the whole file to resume one step. The files are large (at `2318da7624`):
+  `integrate-work-unit` 51.6 KB, `run-errand` 44.9 KB, `generate-tasks` 43.2 KB, `process-task-loop` 33.3 KB. In 56
+  Claude Code transcripts with 542 compactions, `process-task-loop` was read 129 times in 21 sessions (100 whole),
+  `prepare-work-unit` 98 times in 18 (53 whole), `generate-tasks` 93 times in 18 (68 whole). `run-errand` was read
+  410 times in 16 sessions and only 19 whole: sessions already work from it by line range. Beside the always-loaded
+  rules (53 KB shipped) this is the other large part of each reload.
+  - The load set already has a section read mode: `partial-section` reads one heading's section, and it is used for
+    `QUICK-REFERENCE`.
+  - Three of these files are also too large to arrive whole from one Codex read (about 39 KB).
+- _Approach:_ where the CLI can derive the step (the task cursor for the task loop, the typed delivery or
+  integration state for the later phases), the load set names that step's section instead of the file. That needs
+  each step to stand alone under its own heading, with any shared rules in a short preamble the section read
+  includes. Where the step cannot be derived, keep `full`.
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction. Entry `82f78cd9` in
+  `handoff-optimization`'s inbound list carries the reload measurements.
+
