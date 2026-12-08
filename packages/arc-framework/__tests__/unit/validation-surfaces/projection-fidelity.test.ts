@@ -7,7 +7,6 @@ import { type z } from "zod";
 import { MetaRecordSchema } from "../../../src/lib/active/meta-schema.js";
 import { ArcConfigSchema } from "../../../src/lib/config/schema.js";
 import { AuditEntrySchema } from "../../../src/lib/release/schema.js";
-import { PersistedLocalSyncStateSchema } from "../../../src/lib/user-sync/schema.js";
 import {
   VALIDATION_SURFACE_SCHEMA_IDS,
   createValidationSurfacesRegistry,
@@ -87,12 +86,6 @@ const metaRecord = {
   sessionContext: null, pause: null,
   completionNotes: [],
   releaseNotesEntry: [],
-} as const;
-
-const syncBase = {
-  materializedManifestHash: "manifest",
-  sourceCommit: "commit",
-  sourceOperation: "save",
 } as const;
 
 describe("validation-surface projection fidelity", () => {
@@ -232,31 +225,6 @@ describe("validation-surface projection fidelity", () => {
       },
       { label: "malformed key", value: { "Future-setting": "value" }, accepted: false },
       { label: "non-string unknown value", value: { "future.setting": 1 }, accepted: false },
-    ]);
-  });
-
-  it("matches persisted sync-state runtime acceptance", () => {
-    assertAcceptanceParity(VALIDATION_SURFACE_SCHEMA_IDS.localSyncState, PersistedLocalSyncStateSchema, [
-      ...[2, 3, 4].map((version) => ({
-        label: `version ${String(version)}`,
-        value: { version, ...syncBase },
-        accepted: true,
-      })),
-      {
-        label: "malformed required field",
-        value: { version: 4, ...syncBase, sourceCommit: "" },
-        accepted: false,
-      },
-      {
-        label: "malformed optional extension remains tolerated",
-        value: { version: 4, ...syncBase, partialPush: "legacy" },
-        accepted: true,
-      },
-      {
-        label: "unknown additive field",
-        value: { version: 4, ...syncBase, future: { retained: true } },
-        accepted: true,
-      },
     ]);
   });
 });

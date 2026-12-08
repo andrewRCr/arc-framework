@@ -29,11 +29,6 @@ import type { GitExecInput } from "../../src/lib/errand/index.js";
 import type { Manifest, FileEntry, Classification } from "../../src/lib/types.js";
 import type { InitPromptResult } from "../../src/prompts/init-prompts.js";
 import { MANIFEST_SCHEMA_VERSION } from "../../src/lib/constants.js";
-import {
-  NOTES_COMPACTION_MANIFEST_PATH,
-  serializeNotesCompactionManifest,
-  type NotesCompactionManifest,
-} from "../../src/lib/user-sync/compaction-manifest.js";
 import { createTempRepoCore, removeGitBackedDir } from "./temp-repo.js";
 import { createExecaGitExec, createExecaGitExecInput } from "../../src/lib/git/process-executor.js";
 import { createUserIOContext } from "../../src/lib/io-context.js";
@@ -59,94 +54,6 @@ export function makeGitExecInput(cwd: string): GitExecInput {
   const exec = createExecaGitExecInput();
   return async (args, input, options) =>
     await exec(args, input, { ...options, cwd: options?.cwd ?? cwd });
-}
-
-/** One entry in a synthetic notes tree. */
-export interface NotesTreeCommitEntry {
-  /** Annotated commit represented by the entry. */
-  commit: string;
-  /** Note blob content. */
-  content: string;
-  /** Optional raw tree path for fanout and malformed-path fixtures. */
-  path?: string;
-}
-
-/** Options for a synthetic notes-tree commit. */
-export interface NotesTreeCommitOptions {
-  /** Optional compaction manifest tree entry. */
-  manifest?: NotesCompactionManifest | null;
-  /** Commit subject. */
-  message?: string;
-  /** Parent notes-history commits, in order. */
-  parents?: string[];
-}
-
-interface FixtureTreeNode {
-  children: Map<string, FixtureTreeNode>;
-  files: Map<string, string>;
-}
-
-function fixtureTreeNode(): FixtureTreeNode {
-  return { children: new Map(), files: new Map() };
-}
-
-async function writeFixtureTree(execInput: GitExecInput, node: FixtureTreeNode): Promise<string> {
-  const rows = [...node.files.entries()].map(([name, blob]) => ({ name, row: `100644 blob ${blob}\t${name}` }));
-  for (const [name, child] of node.children) {
-    const tree = await writeFixtureTree(execInput, child);
-    rows.push({ name, row: `040000 tree ${tree}\t${name}` });
-  }
-  rows.sort((left, right) => left.name.localeCompare(right.name));
-  const input = rows.length === 0 ? "" : `${rows.map(({ row }) => row).join("\n")}\n`;
-  return (await execInput(["mktree"], input)).trim();
-}
-
-/** Build a notes-tree commit from real blobs and tree objects. */
-export async function makeNotesTreeCommit(
-  cwd: string,
-  entries: NotesTreeCommitEntry[],
-  options: NotesTreeCommitOptions = {},
-): Promise<{ blobs: Map<string, string>; manifestBlob: string | null; tip: string }> {
-  const execInput = makeGitExecInput(cwd);
-  const blobs = new Map<string, string>();
-  const treeEntries = new Map<string, string>();
-  for (const entry of entries) {
-    const blob = (await execInput(["hash-object", "-w", "--stdin"], entry.content)).trim();
-    blobs.set(entry.commit, blob);
-    treeEntries.set(entry.path ?? entry.commit, blob);
-  }
-  const manifestBlob = options.manifest === undefined || options.manifest === null
-    ? null
-    : (await execInput(
-        ["hash-object", "-w", "--stdin"],
-        serializeNotesCompactionManifest(options.manifest),
-      )).trim();
-  if (manifestBlob !== null) treeEntries.set(NOTES_COMPACTION_MANIFEST_PATH, manifestBlob);
-  const root = fixtureTreeNode();
-  for (const [path, blob] of treeEntries) {
-    const segments = path.split("/");
-    const file = segments.pop();
-    if (file === undefined || file === "" || segments.some((segment) => segment === "")) {
-      throw new Error(`Invalid fixture tree path: ${path}`);
-    }
-    let node = root;
-    for (const segment of segments) {
-      const child = node.children.get(segment) ?? fixtureTreeNode();
-      node.children.set(segment, child);
-      node = child;
-    }
-    node.files.set(file, blob);
-  }
-  const tree = await writeFixtureTree(execInput, root);
-  const args = [
-    "commit-tree",
-    tree,
-    ...((options.parents ?? []).flatMap((parent) => ["-p", parent])),
-    "-m",
-    options.message ?? "test notes tree",
-  ];
-  const { stdout } = await execFileAsync("git", args, { cwd });
-  return { blobs, manifestBlob, tip: stdout.trim() };
 }
 
 /** Create a real IOContext for a given cwd. */
@@ -355,51 +262,10 @@ export async function createTemplateDir(
   return dir;
 }
 
-// --- Git Notes Helpers ---
+// --- Personal command I/O ---
 
-import { spawn } from "node:child_process";
 import type { DirEntry } from "../../src/lib/git/index.js";
 import type { UserIOContext } from "../../src/commands/user.js";
-
-/**
- * Write content to a git note ref on a commit via stdin piping.
- * Returns a function bound to the given cwd.
- */
-export function makeGitNoteWriter(cwd: string) {
-  return (ref: string, content: string, commit: string): Promise<void> => {
-    return new Promise((resolve, reject) => {
-      const proc = spawn("git", [
-        "notes", "--ref", ref, "add", "-f", "-F", "-", commit,
-      ], { cwd });
-      let stderr = "";
-      proc.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
-      proc.on("close", (code) => {
-        if (code === 0) resolve();
-        else reject(new Error(`git notes add failed (code ${code}): ${stderr}`));
-      });
-      proc.on("error", reject);
-      proc.stdin.write(content);
-      proc.stdin.end();
-    });
-  };
-}
-
-/**
- * Read content from a git note ref on a commit.
- * Returns a function bound to the given cwd.
- */
-export function makeGitNoteReader(cwd: string) {
-  return async (ref: string, commit: string): Promise<string | null> => {
-    try {
-      const { stdout } = await execFileAsync("git", [
-        "notes", "--ref", ref, "show", commit,
-      ], { cwd });
-      return stdout;
-    } catch {
-      return null;
-    }
-  };
-}
 
 /** Create a real UserIOContext for a temp repo. */
 export function makeUserIO(cwd: string): UserIOContext {
@@ -407,8 +273,6 @@ export function makeUserIO(cwd: string): UserIOContext {
     ...createUserIOContext(),
     exec: makeGitExec(cwd),
     execInput: makeGitExecInput(cwd),
-    writeNote: makeGitNoteWriter(cwd),
-    readNote: makeGitNoteReader(cwd),
   };
 }
 

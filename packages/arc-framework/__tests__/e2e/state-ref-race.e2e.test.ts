@@ -13,7 +13,6 @@
  *
  * Per-guard coverage:
  *   - errand ref (D1): two errand records both land in the ref tree.
- *   - user-notes (D4): two notes for two commits both land under the lock.
  *   - machine-id (D3): two first-callers converge on a single id.
  */
 
@@ -38,7 +37,6 @@ const RACERS = 2;
 
 const IDENTITY = "test-user";
 const ERRANDS_REF = `refs/arc/user/${IDENTITY}/errands`;
-const NOTES_REF = `refs/notes/arc/user/${IDENTITY}`;
 
 /**
  * Per-it budget: each round's cold-started `tsx` racers get one child-process call's limit, plus one for setup, since
@@ -81,16 +79,6 @@ async function refTreeKeys(repo: string, ref: string): Promise<string[]> {
   return stdout.split("\n").map((s) => s.trim()).filter(Boolean).sort();
 }
 
-/** Show a note's content for `commit`, or `null` when no note is attached. */
-async function noteShow(repo: string, commit: string): Promise<string | null> {
-  try {
-    const { stdout } = await execFileAsync("git", ["notes", "--ref", NOTES_REF, "show", commit], { cwd: repo });
-    return stdout;
-  } catch {
-    return null;
-  }
-}
-
 /** Create an empty commit (hooks bypassed) and return its hash. */
 async function emptyCommit(repo: string, message: string): Promise<string> {
   await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", "commit", "--allow-empty", "-m", message], { cwd: repo });
@@ -119,59 +107,6 @@ describe("true-race smokes — same-machine write-safety guards", () => {
       }
     } finally {
       await cleanupTempDir(dir);
-    }
-  }, SMOKE_TIMEOUT_MS);
-
-  it("user-notes (D4): two racing note writes both land under the lock", async () => {
-    const dir = await createTempRepo("arc-race-notes-");
-    try {
-      const noted: string[] = [];
-      for (let round = 0; round < ROUNDS; round++) {
-        const commitA = await emptyCommit(dir, `note-round-${round}-a`);
-        const commitB = await emptyCommit(dir, `note-round-${round}-b`);
-        const results = await runRound([
-          ["notes", dir, IDENTITY, commitA],
-          ["notes", dir, IDENTITY, commitB],
-        ]);
-        expectAllOk(results, round);
-        noted.push(commitA, commitB);
-        // Every note ever written still resolves — the lock kept the unguarded
-        // `git notes add` RMW from collapsing concurrent writes, and no later round
-        // silently dropped an earlier round's note.
-        for (const commit of noted) {
-          expect(await noteShow(dir, commit), `round ${round} note ${commit}`).toContain(`note for ${commit}`);
-        }
-      }
-    } finally {
-      await cleanupTempDir(dir);
-    }
-  }, SMOKE_TIMEOUT_MS);
-
-  it("user-notes (D4): sibling worktrees contend through one common-dir lock", async () => {
-    const dir = await createTempRepo("arc-race-notes-worktrees-");
-    const worktree = join(dirname(dir), `${basename(dir)}-sibling`);
-    try {
-      await emptyCommit(dir, "base");
-      await execFileAsync("git", ["worktree", "add", "-b", "sibling", worktree, "HEAD"], { cwd: dir });
-
-      const noted: string[] = [];
-      for (let round = 0; round < ROUNDS; round++) {
-        const commitA = await emptyCommit(dir, `worktree-note-round-${round}-a`);
-        const commitB = await emptyCommit(worktree, `worktree-note-round-${round}-b`);
-        const results = await runRound([
-          ["notes", dir, IDENTITY, commitA],
-          ["notes", worktree, IDENTITY, commitB],
-        ]);
-        expectAllOk(results, round);
-        noted.push(commitA, commitB);
-        for (const commit of noted) {
-          expect(await noteShow(dir, commit), `round ${round} note ${commit}`).toContain(`note for ${commit}`);
-        }
-      }
-    } finally {
-      await execFileAsync("git", ["worktree", "remove", "--force", worktree], { cwd: dir }).catch(() => {});
-      await cleanupTempDir(dir);
-      await removeGitBackedDir(worktree);
     }
   }, SMOKE_TIMEOUT_MS);
 

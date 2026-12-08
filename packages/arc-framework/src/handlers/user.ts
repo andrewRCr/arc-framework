@@ -19,11 +19,7 @@ import { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-
 
 export { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-inbox-remove-input.js";
 
-import {
-  runUserSave, runUserAdd,
-  buildSaveSummary,
-  hasSaveWarnings,
-} from "../commands/user.js";
+import { runUserAdd } from "../commands/user.js";
 import { normalizeCommandIdentity } from "../lib/command-input/identity.js";
 import { SlugSchema } from "../lib/kernel/index.js";
 import {
@@ -33,13 +29,11 @@ import {
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import { resolveReconcileCurrentWorkUnit } from "./user-reference-current-work-unit.js";
 import type { Store } from "../lib/store/contract.js";
-import { resolveCurrentWuName } from "../lib/user-sync/index.js";
 import { getInternalTemplatePath } from "../lib/paths.js";
 import { createGitExec, createRawGitExec, createUserIOContext } from "../lib/io-context.js";
 import {
   type InteractionContext,
 } from "../lib/command-input/interaction-context.js";
-import { createSyncOutput } from "../lib/sync-output.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import { userAddIdentityInUsePromptSite } from "../prompts/identity-prompt-sites.js";
 import { confirmPersonalIdentity } from "./identity-setup.js";
@@ -54,7 +48,7 @@ import {
 } from "../lib/user-reference-reconcile.js";
 import type { GitExec } from "../lib/git/exec.js";
 import {
-  runWithSpinner, isHandledError,
+  isHandledError,
   requireArcProjectRoot, resolveUserIdentity,
 } from "./shared.js";
 
@@ -198,44 +192,6 @@ export async function handleUserInboxRemove(
   ports: InboxHandlerPorts = {},
 ): Promise<void> {
   await handleStoreInboxRemove(opts, context, ports);
-}
-
-// --- Save ---
-
-export async function handleUserSave(): Promise<void> {
-  p.intro("arc user save");
-  const output = createSyncOutput(false);
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-  const io = createUserIOContext();
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-
-  try {
-    const currentWuName = await resolveCurrentWuName(cwd, io.exec);
-    const result = await runWithSpinner(
-      output,
-      "Saving user directory...",
-      () => runUserSave({ cwd, io, identity, currentWuName }),
-      "Save complete.",
-    );
-    p.note(buildSaveSummary(result), "Saved");
-
-    if (hasSaveWarnings(result)) {
-      p.log.warn("Save completed with warnings (see details above).");
-    }
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  p.outro("Done.");
 }
 
 /** Registry contributions owned by schema-bearing user commands. */

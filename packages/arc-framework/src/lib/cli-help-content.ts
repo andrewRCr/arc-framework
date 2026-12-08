@@ -27,7 +27,6 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
     ["Check readiness:", ["status", "readiness", "checks", "change-request", "merge-method"]],
   ],
   user: [
-    ["Inspect and synchronize:", ["save"]],
     ["Prepare an identity:", ["add"]],
     ["Maintain notes and inbox:", ["reconcile-references", "inbox-remove"]],
   ],

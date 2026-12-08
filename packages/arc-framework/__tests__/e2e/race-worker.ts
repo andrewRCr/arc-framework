@@ -15,7 +15,6 @@
  * Per guard, `extra` is:
  *   machine-id  (none)        — converge on one id
  *   errand      <slug>        — write the errand record <slug>
- *   notes       <commit>      — lock + `git notes add` to <commit>
  *
  * The worker writes `<barrierDir>/ready.<workerId>` once it is set up, spins
  * until `<barrierDir>/go` appears, then performs the single write. On success it
@@ -27,7 +26,6 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { notesRef } from "../../src/commands/user/shared.js";
 import {
   TransientIdentityRecordV3Schema,
   type TransientIdentityRecord,
@@ -36,11 +34,6 @@ import { transactTransientIdentities } from "../../src/lib/errand/identity-trans
 import { resolveGitCommonDir, type GitExec, type GitExecInput } from "../../src/lib/git/exec.js";
 import { createGitExec, createGitExecInput } from "../../src/lib/io-context.js";
 import { getOrCreateMachineId } from "../../src/lib/store/machine-id.js";
-import {
-  acquireAdvisoryLock,
-  releaseAdvisoryLock,
-} from "../../src/lib/advisory-lock.js";
-import { getNotesLockPath } from "../../src/lib/user-sync/notes-lock.js";
 
 /** A fixed timestamp so an errand record's blob is deterministic across rounds. */
 const FIXED_CREATED_AT = "2026-01-01T00:00:00.000Z";
@@ -146,20 +139,6 @@ async function main(): Promise<void> {
       });
       if (outcome.kind !== "applied" && outcome.kind !== "idempotent") {
         throw new Error(`identity write failed: ${outcome.kind}`);
-      }
-      process.stdout.write(`${JSON.stringify({ ok: true })}\n`);
-      break;
-    }
-    case "notes": {
-      const commit = req(extra[0], "commit");
-      const lock = await acquireAdvisoryLock(await getNotesLockPath(exec, repo, id));
-      try {
-        await execInput(
-          ["notes", "--ref", notesRef(id), "add", "-f", "-F", "-", commit],
-          `note for ${commit}\n`,
-        );
-      } finally {
-        await releaseAdvisoryLock(lock);
       }
       process.stdout.write(`${JSON.stringify({ ok: true })}\n`);
       break;

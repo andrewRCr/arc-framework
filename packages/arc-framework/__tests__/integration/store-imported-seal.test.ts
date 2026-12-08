@@ -1,18 +1,16 @@
 /** Writes from a build that predates the storage cutover refuse once the repository's store has been imported. */
 import { execFile } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { storeImported, StoreImportedError, storeImportedRefusal } from "../../src/lib/store/store-imported.js";
-import { runUserLoad, runUserSave } from "../../src/commands/user/save-load.js";
 import { transactTransientIdentities } from "../../src/lib/errand/identity-transaction.js";
 import { reconcileErrandPush } from "../../src/lib/errand/merge.js";
 import { TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
 import { errandsRef } from "../../src/lib/errand/ref-tree.js";
 import { runUserRenameWorkspace } from "../../src/lib/work-unit/rename-user-workspace.js";
-import { cleanupTempDir, DEFAULT_PROMPTS, makeCommit, makeGitExec, makeGitExecInput, makeUserIO } from "../helpers/integration.js";
+import { cleanupTempDir, DEFAULT_PROMPTS, makeCommit, makeGitExec, makeGitExecInput } from "../helpers/integration.js";
 import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import { inRepoStore, testStorePorts } from "../helpers/store/in-repo-ports.js";
 import { createReferenceFixture } from "../helpers/store/reference-fixture.js";
@@ -42,8 +40,6 @@ beforeAll(async () => {
   root = await withInRepoStore(async () => initInTempRepo(DEFAULT_PROMPTS, IDENTITY));
   cleanup.push(root);
   await makeCommit(root, "initial commit");
-  await mkdir(join(root, ".arc", "user", IDENTITY), { recursive: true });
-  await writeFile(join(root, ".arc", "user", IDENTITY, "WORKING-MEMORY.md"), "# Working Memory\n", "utf8");
 });
 afterAll(async () => { await Promise.all(cleanup.map((dir) => cleanupTempDir(dir))); });
 
@@ -88,43 +84,15 @@ describe("sealed writes", () => {
     });
   });
 
-  it("refuses a notes save without writing a note, and saves once the store is not imported", async () => {
-    const io = makeUserIO(root);
-    await whileImported(async () => {
-      await expect(runUserSave({ cwd: root, io, identity: IDENTITY })).rejects.toBeInstanceOf(StoreImportedError);
-      expect(await git(root, "for-each-ref", "refs/notes/")).toBe("");
-    });
-    expect((await runUserSave({ cwd: root, io, identity: IDENTITY })).fileCount).toBeGreaterThan(0);
-  });
-
-  it("refuses a saved notes load without restoring files, then restores after the registry is removed", async () => {
-    const io = makeUserIO(root);
-    const path = join(root, ".arc", "user", IDENTITY, "WORKING-MEMORY.md");
-    await writeFile(path, "# Saved for load\n", "utf8");
-    await runUserSave({ cwd: root, io, identity: IDENTITY });
-    await rm(path);
-    await whileImported(async () => {
-      await expect(runUserLoad({ cwd: root, io, identity: IDENTITY })).rejects.toBeInstanceOf(StoreImportedError);
-      await expect(readFile(path, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-    });
-    expect(await runUserLoad({ cwd: root, io, identity: IDENTITY })).not.toBeNull();
-    expect(await readFile(path, "utf8")).toBe("# Saved for load\n");
-  });
-
-  it("refuses rename and load, running no Git beyond the import lookup", async () => {
+  it("refuses rename, running no Git beyond the import lookup", async () => {
     const real = makeGitExec(root);
     const exec = vi.fn<GitExec>((command, args, execOptions) => real(command, args, execOptions));
-    const io = { ...makeUserIO(root), exec };
-    const options = { cwd: root, io, identity: IDENTITY };
-    const writers = [
-      () => runUserRenameWorkspace({ cwd: root, exec, identity: IDENTITY, oldWuName: "alpha", newWuName: "beta" }),
-      () => runUserLoad(options),
-    ];
     await whileImported(async () => {
-      for (const write of writers) await expect(write()).rejects.toBeInstanceOf(StoreImportedError);
+      await expect(runUserRenameWorkspace({ cwd: root, exec, identity: IDENTITY, oldWuName: "alpha", newWuName: "beta" }))
+        .rejects.toBeInstanceOf(StoreImportedError);
     });
-    expect(exec).toHaveBeenCalledTimes(writers.length);
-    for (const [, args] of exec.mock.calls) expect(args).toEqual(expect.arrayContaining(["rev-parse", "--verify", REGISTRY]));
+    expect(exec).toHaveBeenCalledTimes(1);
+    expect(exec.mock.calls[0]?.[1]).toEqual(expect.arrayContaining(["rev-parse", "--verify", REGISTRY]));
   });
 
   it("refuses to mint or publish an Errand identity, and mints one once the store is not imported", async () => {

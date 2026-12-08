@@ -1300,7 +1300,7 @@ program
 const userCmd = program
   .command("user")
   .description(
-    "Manage personal ARC records and synchronize user notes",
+    "Manage personal ARC records",
   );
 
 userCmd
@@ -1324,13 +1324,6 @@ userCmd
       await (await import("./handlers/user.js")).handleUserInboxRemove(opts, context);
     },
   ));
-
-userCmd
-  .command("save")
-  .description("Save user directory to user notes on HEAD")
-  .action(async () => {
-    await (await import("./handlers/user.js")).handleUserSave();
-  });
 
 userCmd
   .command("reconcile-references")

@@ -27,7 +27,7 @@ describe("built CLI navigation", () => {
     }
   });
 
-  it.each(["load", "push", "fetch", "pull", "compact", "sync", "status", "inbox-list"])(
+  it.each(["save", "load", "push", "fetch", "pull", "compact", "sync", "status", "inbox-list"])(
     "rejects the retired notes command user %s and omits it from user help",
     async (name) => {
       const cwd = await mkdtemp(join(tmpdir(), "arc-retired-user-command-"));

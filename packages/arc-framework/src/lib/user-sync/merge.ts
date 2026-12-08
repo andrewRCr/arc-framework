@@ -61,14 +61,6 @@ export interface MergeResult {
   malformed: string[];
 }
 
-/** Prior materialized entry identity used to synthesize deletion tombstones. */
-export interface RemovalTombstoneBasisEntry {
-  /** Containing H2 section of the removed entry. */
-  section: string;
-  /** Entry key within the section. */
-  key: string;
-}
-
 /** Per-note parse products feeding `resolveCrossWuState`. */
 interface ParsedNotesForResolution {
   /** Per-note entry lists, recency-ordered (most-recent first). */
@@ -117,8 +109,6 @@ function parseNotesForResolution(notes: readonly MergeNote[], shape: CrossWuShap
 interface ResolvedCrossWuState {
   /** Union of entries surviving suppression, in merge order. */
   liveEntries: CrossWuEntry[];
-  /** `(section, key)` identities removed by a winning live tombstone. */
-  suppressed: Set<string>;
   /** Tombstones that won their identity — carried forward into the merged file. */
   winningTombstones: Tombstone[];
 }
@@ -165,7 +155,7 @@ function resolveCrossWuState(
   }
 
   const liveEntries = mergeEntries(perNoteEntries).filter((entry) => !suppressed.has(identityOf(entry)));
-  return { liveEntries, suppressed, winningTombstones };
+  return { liveEntries, winningTombstones };
 }
 
 /**
@@ -285,53 +275,9 @@ interface Tombstone {
   removedAt: string;
 }
 
-/**
- * Entries live in the prior state but neither live nor already-tombstoned in the
- * current state — the genuine new removals. `accountedFor` carries the current
- * state's present-or-recorded identities (live entries ∪ suppressed), so an entry
- * the saved file already tombstones is recognized rather than re-marked.
- */
-function synthesizeTombstones(
-  prior: readonly RemovalTombstoneBasisEntry[],
-  accountedFor: ReadonlySet<string>,
-  now: string,
-): Tombstone[] {
-  return prior
-    .filter((entry) => !accountedFor.has(identityOf(entry)))
-    .map((entry) => ({ section: entry.section, key: entry.key, removedAt: now }));
-}
-
 /** Render one tombstone as an `## Removed:` H2 marker block. */
 function renderTombstone(tombstone: Tombstone): string {
   return `## Removed: ${tombstone.key}\n\n- _Section:_ ${tombstone.section}\n- _Removed:_ ${tombstone.removedAt}`;
-}
-
-/**
- * Append deletion tombstones for identities recorded as materialized before the
- * current save but absent from the current file.
- *
- * The prior basis is identity-only: removal synthesis only needs `(section,
- * key)`, while current-file parsing still honors existing tombstones so a
- * repeated save does not duplicate markers.
- */
-export function appendRemovalTombstonesFromEntries(
-  filename: string,
-  currentContent: string,
-  priorEntries: readonly RemovalTombstoneBasisEntry[],
-  now: string,
-): string {
-  const shape = shapeForFile(filename);
-  if (shape === null || priorEntries.length === 0) return currentContent;
-
-  const currentParsed = parseNotesForResolution([{ content: currentContent }], shape);
-  const current = resolveCrossWuState(currentParsed.perNoteEntries, currentParsed.perNoteTombstones, now);
-  const accountedFor = new Set([...current.liveEntries.map(identityOf), ...current.suppressed]);
-
-  const tombstones = synthesizeTombstones(priorEntries, accountedFor, now);
-  if (tombstones.length === 0) return currentContent;
-
-  const block = tombstones.map(renderTombstone).join("\n\n");
-  return `${currentContent.replace(/\n+$/u, "")}\n\n${block}\n`;
 }
 
 /**

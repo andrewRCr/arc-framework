@@ -29,7 +29,7 @@ async function fixture(mode: PrWithdrawMode = "close") {
   ]);
   const forbidden = async (): Promise<never> => { throw new Error("Tracked artifacts must not be used"); };
   const io: UserIOContext = { exec: git.exec, readFile: forbidden, writeFile: forbidden, mkdir: forbidden,
-    readDir: forbidden, writeNote: forbidden, readNote: forbidden };
+    readDir: forbidden };
   const ctx = buildExecutorContext({ cwd: "/absent", io, store: h.store, projectId: async () => "repo",
     identity: "test-user", teamMode: false, internalTemplateDir: "/absent" });
   const run = () => executeTransition(ctx, { verb: "reopen", slug: "demo", inputs: { prMerged: false, prWithdrawMode: mode } });
@@ -70,7 +70,7 @@ it("fails branch preparation before persisting the reopen transition", async () 
   h.ctx.projectId = async () => { throw new Error("repository identity unavailable"); };
   // Rebind the production callback to the failing invocation boundary.
   const next = buildExecutorContext({ cwd: h.ctx.cwd, io: { exec: h.ctx.exec!, readFile: async () => "", writeFile: async () => {},
-    mkdir: async () => {}, readDir: async () => [], writeNote: async () => {}, readNote: async () => null }, store: h.store,
+    mkdir: async () => {}, readDir: async () => [] }, store: h.store,
     projectId: h.ctx.projectId, identity: "test-user", teamMode: false, internalTemplateDir: "/absent" });
   expect(await executeTransition(next, { verb: "reopen", slug: "demo", inputs: { prMerged: false } })).toMatchObject({
     status: "rejected", stage: "inputs", message: expect.stringContaining("repository identity unavailable"),

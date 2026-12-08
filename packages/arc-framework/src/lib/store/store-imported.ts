@@ -24,7 +24,6 @@ const REMEDY = "Merge the base branch into this checkout with Git (for example `
   + "then run the command again.";
 const NOTES_CONDITION = "Git notes are retired. Personal state lives in the store.";
 const NOTES_GUIDANCE = {
-  save: "Run `arc save` to save personal state.",
   "projected-files": "The projection keeps these files. No replacement step is needed.",
 };
 const files = { lstat, readFile: (path: string) => readFile(path, "utf8"), realpath };

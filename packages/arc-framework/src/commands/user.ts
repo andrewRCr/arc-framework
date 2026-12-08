@@ -16,30 +16,9 @@ export {
   type UserInboxMutationDependencies,
 } from "./user/inbox-mutation.js";
 export {
-  findNearestUserNote,
-  hashSyncManifest,
-  runUserLoad,
-  runUserSave,
-} from "./user/save-load.js";
-export {
-  readLocalSyncState,
-} from "../lib/user-sync/index.js";
-export {
-  buildSaveSummary,
-  hasSaveWarnings,
-} from "./user/format.js";
-export {
-  BACKUP_FILENAME,
-  UserSaveError,
-  UserSaveVerificationError,
   type UserAddOptions,
   type UserIOContext,
   type UserInboxPostImage,
-  type UserLoadOutcome,
-  type UserLoadOptions,
-  type UserLoadResult,
   type UserCloseOptions,
   type UserOpenOptions,
-  type UserSaveOptions,
-  type UserSaveResult,
 } from "./user/types.js";

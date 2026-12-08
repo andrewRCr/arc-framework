@@ -107,11 +107,6 @@ export type {
 } from "./base-drift-types.js";
 
 export {
-  filterCommitsReachableFromHead,
-  reduceCommitsToCausallyMaximal,
-} from "./ancestry.js";
-
-export {
   analyzeSupersessionSnapshot,
   detectSupersession,
   type AnalyzeSupersessionSnapshotOptions,
@@ -292,15 +287,4 @@ export {
   type ResolveWriteContextOptions,
 } from "./write-context.js";
 
-export {
-  isAllowedFile,
-  isExcludedFile,
-  isSafeManifestPath,
-  serialize,
-  deserialize,
-  MAX_FILE_SIZE,
-  type DirEntry,
-  type SyncManifest,
-  type SerializeResult,
-  type SkipWarning,
-} from "./user-sync.js";
+export type { DirEntry } from "./user-sync.js";

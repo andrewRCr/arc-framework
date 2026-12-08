@@ -37,7 +37,7 @@ function meta(slug: string, branch: string, dependsOn: string): string {
 
 // Every case here reconciles state the in-repo store keeps in tracked files: metas, specs, and notes staged in the
 // checkout, transition records that reach a branch by merge, a sibling worktree's own copy, an archived meta on its
-// branch, personal notes and their baseline, or a base tree read under full protection; or it needs no identity because
+// branch, personal inbox targets, or a base tree read under full protection; or it needs no identity because
 // it only stages. The store rewrites records in one attributed write, and its cases follow.
 describe("arc wu reconcile", () => {
   useInRepoStoreForEach();
@@ -314,7 +314,7 @@ describe("arc wu reconcile", () => {
     }
   });
 
-  it("reconciles managed user targets without advancing notes or the materialized baseline", async () => {
+  it("reconciles managed user targets", async () => {
     const userRoot = join(repo, ".arc", "user", "test-user");
     const sessionRoot = join(userRoot, "dependent");
     const inboxPath = join(userRoot, "USER-INBOX.md");
@@ -329,20 +329,6 @@ describe("arc wu reconcile", () => {
     );
     await writeFile(workingMemoryPath, "# Working Memory\n\n## Memories\n\norigin prose\n", "utf8");
     await writeFile(sessionNotesPath, "# Session Notes\n\norigin prose\n", "utf8");
-    const saved = await runArc(["user", "save"], repo);
-    expect(saved.exitCode).toBe(0);
-    const notesRef = "refs/notes/arc/user/test-user";
-    const notesBefore = await git(repo, ["rev-parse", notesRef]);
-    const baselinePath = join(
-      repo,
-      ".git",
-      "arc",
-      "user",
-      "test-user",
-      ".internal",
-      "materialized-baseline.json",
-    );
-    const baselineBefore = await readFile(baselinePath, "utf8");
     const workingBefore = await readFile(workingMemoryPath, "utf8");
     const sessionBefore = await readFile(sessionNotesPath, "utf8");
 
@@ -399,8 +385,6 @@ describe("arc wu reconcile", () => {
     expect(await readFile(inboxPath, "utf8")).toContain("- _WU_Target:_ `successor (provisional)`");
     expect(await readFile(workingMemoryPath, "utf8")).toBe(workingBefore);
     expect(await readFile(sessionNotesPath, "utf8")).toBe(sessionBefore);
-    expect(await git(repo, ["rev-parse", notesRef])).toBe(notesBefore);
-    expect(await readFile(baselinePath, "utf8")).toBe(baselineBefore);
   });
 
   it("exits without a plan when full-protection base materialization fails", async () => {

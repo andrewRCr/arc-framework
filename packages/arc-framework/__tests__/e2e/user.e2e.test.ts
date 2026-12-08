@@ -3,15 +3,13 @@
  */
 
 import { execFile } from "node:child_process";
-import { access, readFile } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { runArc, runArcNoTty, createTempRepo, cleanupTempDir } from "./helpers.js";
 import { initializedRepository } from "../helpers/initialized-repository.js";
-import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { expectPersonalFileSet, expectStoredPersonalFileSet } from "./personal-file-set.js";
-import { LocalSyncStateSchema } from "../../src/lib/user-sync/sync-state.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -29,13 +27,6 @@ async function pathExists(p: string): Promise<boolean> {
 async function git(args: string[], cwd: string): Promise<string> {
   const { stdout } = await execFileAsync("git", args, { cwd });
   return stdout.trim();
-}
-
-/** Commit initialized ARC so git notes can attach.
- *  Bypasses hooks — these are scaffolding commits for test setup, not hook tests. */
-async function commitInitializedRepository(tmpDir: string): Promise<void> {
-  await git(["add", "."], tmpDir);
-  await git(["-c", "core.hooksPath=/dev/null", "commit", "-m", "initial commit"], tmpDir);
 }
 
 describe("user add", () => {
@@ -84,52 +75,5 @@ describe("user add", () => {
     } finally {
       await cleanupTempDir(tmpDir2);
     }
-  });
-});
-
-describe("user save", () => {
-  useInRepoStoreForEach();
-  let tmpDir: string;
-
-  beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized");
-  });
-
-  afterEach(async () => {
-    await cleanupTempDir(tmpDir);
-  });
-
-  it("save", async () => {
-    await commitInitializedRepository(tmpDir);
-
-    // User directory exists after init (WORKING-MEMORY.md)
-    const userDir = join(tmpDir, ".arc", "user", "test-user");
-    expect(await pathExists(join(userDir, "WORKING-MEMORY.md"))).toBe(true);
-
-    // Save user directory to git note
-    const save = await runArc(["user", "save"], tmpDir);
-    expect(save.exitCode).toBe(0);
-    const saveOutput = save.stdout + save.stderr;
-    expect(saveOutput).toContain("Save");
-    const syncStatePath = join(userDir, ".internal", ".sync-state.json");
-    expect(LocalSyncStateSchema.parse(JSON.parse(await readFile(syncStatePath, "utf8")))).toMatchObject({
-      version: 4,
-      sourceOperation: "save",
-    });
-  });
-
-  it("save without identity exits non-zero", async () => {
-    await commitInitializedRepository(tmpDir);
-
-    // Unset local arc.identity — user.name may still exist in global config,
-    // so also isolate HOME to prevent fallback to global git config
-    await git(["config", "--unset", "arc.identity"], tmpDir);
-    await git(["config", "--unset", "user.name"], tmpDir);
-
-    const result = await runArc(["user", "save"], tmpDir, {
-      env: { HOME: tmpDir, GIT_CONFIG_NOSYSTEM: "1" },
-    });
-
-    expect(result.exitCode).not.toBe(0);
   });
 });

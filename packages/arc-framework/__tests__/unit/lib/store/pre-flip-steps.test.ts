@@ -17,8 +17,9 @@ describe("pre-flip steps", () => {
       + " arc release commit again without --close.");
   });
 
-  it("save names the commit for tracked files beside the personal save", () => {
-    expect(projectionSaveStep()).toMatch(/commit edited tracked ARC files with git commit.*save personal files with arc user save/u);
+  it("save names the commit for tracked files", () => {
+    expect(projectionSaveStep()).toMatch(/commit edited tracked ARC files with git commit/u);
+    expect(projectionSaveStep()).not.toContain("arc user save");
   });
 
   it("handoff write names the meta commit and the session notes it writes", () => {
@@ -26,7 +27,7 @@ describe("pre-flip steps", () => {
     expect(step).toContain("Last Completed, Next Task, and Next Action and commit it");
     expect(step).toContain("SESSION-NOTES.md in the work unit's personal workspace");
     expect(step).toContain("Commit at Handoff");
-    expect(step).toContain("arc user save");
+    expect(step).not.toContain("arc user save");
     expect(step).not.toMatch(/existing|workflow/u);
   });
 

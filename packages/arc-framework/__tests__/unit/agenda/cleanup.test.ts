@@ -63,7 +63,7 @@ describe("agenda current husk cleanup", () => {
     expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "husk", text: expect.stringContaining("pre-store-husk") })]);
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
-    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*arc user save[\s\S]*git worktree unlock[\s\S]*git worktree remove/iu);
+    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*arc save[\s\S]*git worktree unlock[\s\S]*git worktree remove/iu);
     expect(render.text).toContain("primary checkout");
     expect(offers(steps)).toEqual([]);
   });
@@ -206,7 +206,7 @@ describe("agenda stale worktree cleanup", () => {
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toContain(`git worktree unlock ${quotedPath}`);
     expect(render.text).toContain(`git worktree remove ${quotedPath}`);
-    expect(render.text).toMatch(/arc user save[\s\S]*saves only the records projected there[\s\S]*if it refuses there, copy out by hand[\s\S]*status --ignored --untracked-files=all[\s\S]*log --oneline HEAD --not --branches --remotes[\s\S]*creating a branch for it[\s\S]*primary checkout/u);
+    expect(render.text).toMatch(/arc save[\s\S]*saves only the records projected there[\s\S]*if it refuses there, copy out by hand[\s\S]*status --ignored --untracked-files=all[\s\S]*log --oneline HEAD --not --branches --remotes[\s\S]*creating a branch for it[\s\S]*primary checkout/u);
     expect(steps.every(step => step.type === "render")).toBe(true);
   });
 });

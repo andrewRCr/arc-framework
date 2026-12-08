@@ -405,7 +405,6 @@ const PORTABILITY_SURFACE_GLOBS = [
   "packages/arc-framework/src/lib/git/ref-tree.ts",
   "packages/arc-framework/src/lib/errand/*",
   "packages/arc-framework/src/lib/user-sync/*",
-  "packages/arc-framework/src/commands/user/shared.ts",
   "packages/arc-framework/__tests__/unit/advisory-lock.test.ts",
   "packages/arc-framework/__tests__/unit/fs.test.ts",
   "packages/arc-framework/__tests__/unit/local-test-admission.test.ts",

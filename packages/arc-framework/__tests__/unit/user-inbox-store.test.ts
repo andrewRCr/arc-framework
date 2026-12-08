@@ -11,7 +11,7 @@ function fixture() {
   const h = createLifecycleHarness();
   const io: UserIOContext = { exec: async () => ({ stdout: "/repo/.git" }), readFile: async () => { throw Object.assign(new Error("Missing workspace copy"), { code: "ENOENT" }); },
     writeFile: async () => { throw new Error("Workspace write is forbidden"); }, mkdir: async () => {},
-    readDir: async () => [], readNote: async () => null, writeNote: async () => {} };
+    readDir: async () => [] };
   return { ...h, options: { cwd: "/repo", io, identity: "andrew", store: h.store } };
 }
 it("removes one exact capture and returns the Store's surviving post-image without a workspace inbox", async () => {

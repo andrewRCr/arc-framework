@@ -13,9 +13,6 @@ import * as p from "../lib/terminal.js";
 import { resolveIdentity, isGitRepo, resolvePrimaryWorktreePath, type GitExec } from "../lib/git/index.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import { formatError, UserFacingError } from "../lib/errors.js";
-import {
-  UserSaveError,
-} from "../commands/user.js";
 import { prompt } from "../lib/command-input/prompter.js";
 import type { PromptSite } from "../lib/command-input/declaration.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
@@ -114,10 +111,6 @@ export function isHandledError(err: unknown): boolean {
   if (err instanceof UserFacingError) {
     p.log.error(formatError(err));
     process.exitCode = 1;
-    return true;
-  }
-  if (err instanceof UserSaveError) {
-    p.log.error(err.message);
     return true;
   }
   return false;
