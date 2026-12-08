@@ -85,18 +85,18 @@
       the merge verbs. One landing waited 96 minutes 50 seconds between a clean pass and merge with unchanged sources
       (`dc028077`).
     - **What binds verification to a head without a Candidate.** The Errand has no verification stage, so its model
-      shows only that review can bind to a head. Today `runAttest` is given the unit's name, records a pointer to
-      the task list's verification section (`verificationEvidenceRef`) and checks that the pointer was not used
-      before; it reads no check result. What the record adds is which tree was verified, by whom and when. Decided (the Owner, 2026-12-08),
-      after a proportionality read: add no verification record. The checkpoint reads what already exists at the
-      head: `arc check`'s merge-gate evidence for that tree, the hosted run whose `headSha` is the head
-      (`2ee5a63e`), and the closed verification task. An approved fix carries by its approved scope and a base merge
-      by `arc check new-head`, as now. `arc check`'s pass records are disposable, local to a checkout and keyed by
-      the content a check reads (`checkContentKey`), so they are not durable evidence: the checkpoint asks for the
-      merge gate at the head, which reuses a pass for identical content or runs. The hosted run is the durable
-      witness where a project has one; without it the gate asked at the head is. Which head was verified is named by
-      the criteria read's pass record (`codeHead`), which always exists now that the read always runs. Since the
-      verification task closes after both reads, the verified head is the one both reads read.
+      shows only that review can bind to a head. Today `runAttest` is given the unit's name, records a pointer to the
+      task list's verification section (`verificationEvidenceRef`) and checks that the pointer was not used before; it
+      reads no check result. What the record adds is which tree was verified, by whom and when. Decided (the Owner,
+      2026-12-08), after a proportionality read: add no verification record. The checkpoint reads what already exists
+      at the head: `arc check`'s merge-gate evidence for that tree, the hosted run whose `headSha` is the head
+      (`2ee5a63e`), and the closed verification task. An approved fix carries by its approved scope and a base merge by
+      `arc check new-head`, as now. `arc check`'s pass records are disposable, local to a checkout and keyed by the
+      content a check reads (`checkContentKey`), so they are not durable evidence: the checkpoint asks for the merge
+      gate at the head, which reuses a pass for identical content or runs. The hosted run is the durable witness where
+      a project has one; without it the gate asked at the head is. Which head was verified is named by the criteria
+      read's pass record (`codeHead`), which always exists now that the read always runs. Since the verification task
+      closes after both reads, the verified head is the one both reads read.
     - The independent criteria read always runs and stays its own lens. Across many work units it has nearly always
       found a gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind
       "met, but not under this condition or on this arm", seldom a core design that fails its criteria (the Owner).
