@@ -264,23 +264,25 @@ its baseline.
   its own body.
 
     - `[ ]` **3.2.a The template over the whole repeated setup**
-        - Extend `preparedRefSync`'s per-file template (`templates`, `copyPreparedRepository`, `relocate`) to end
-          after `followFixture`'s `store migrate --to`, the follower's pull and pointer write, and the late
-          publication's write and its landing (`landLate`). A restore starts no Git process.
+        - Met by Task 3.1's `prepareLateFollowFixture()`: its template ends after the move, the follower's pull and
+          pointer write, and the late publication's landing, and a restore starts no Git process.
 
     - `[ ]` **3.2.b Runtime state rebound per case**
-        - Each restore reattaches the actor and virtual clock (`attachRefSync`) and rebinds the closures over tip maps,
-          such as `landLate`, to the case's copy.
+        - Met by the same helper: each restore reattaches the checkouts' actor and clock and binds `landLate` to its
+          copy.
 
     - `[ ]` **3.2.c The end-to-end case**
-        - The file's first case keeps building `lateFollowFixture()` in its own body, so the setup path stays tested.
+        - The file's first case calls `lateFollowFixture()` in its own body; the other 23 restore from a template a
+          `beforeAll` builds under a 60-second limit (about 1.9 s on Linux).
 
 ### `[ ]` **3.3 The copy suite on the restored fixture — § 4**
 
 - _Goal:_ The cases of `store-ref-copy-journal-exits.test.ts` that use `lateFollowFixture()` with its defaults take
   the restored fixture, relying on the follow suite's first case for the end-to-end build.
 
-    - The recorded-follow exit (`store migrate --leave-source --to h.to`) passes on the restored fixture.
+- _Outcome:_ The eight `follow` rows and the recorded-follow case restore from a template a `beforeAll` builds under
+  a 60-second limit. The recorded-follow exit (`store migrate --leave-source --to h.to`) passes on the restored copy,
+  on Linux and native Windows.
 
 ### `[ ]` **3.4 The withdraw suite's cross-call configuration repeats — § Success Criteria**
 
