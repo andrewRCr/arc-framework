@@ -10,8 +10,9 @@
 - **Commitment:** planned, P2, Heavy: a command-wide read session with its freshness rules, and a latency check that
   holds on shared runners, are design to author, composed from shipped parts. Depends on `store-operation-git-access`
   (landed); designed on `spec-git-read-reuse.md`.
-- **Readiness:** rough. The evidence is taken, and the bar, the direction, the check's enforcement, the scale target
-  and the boundary are decided (§ Decided). The mechanisms are not yet shaped (§ Open).
+- **Readiness:** maturing. Scope, the bar, the direction, the session's shape and membership, the check's
+  enforcement and fixture, the scale target and the boundary are decided (§ Decided). What is open is detail: the
+  reads sized by need, which a second prototype is measuring, and the items in § Open.
 
 ---
 
@@ -217,7 +218,7 @@ the check's enforcement and its override. Each subsection below states what is d
       or clean result (`draft-session-init-performance.md`'s direction).
     - _An object answer is not stable by its ID alone._ A configured refspec can map a fetched ref into
       `refs/replace/`, so the command's own fetch can change what an object ID reads as (inbound `ebece4b5`).
-    - _Membership, by rule (leaning)._ Session start reports and offers commands; no probe acts on what it read. So
+    - _Membership, by rule (decision 10)._ Session start reports and offers commands; no probe acts on what it read. So
       every probe reads the one snapshot, and what writes or must stay fresh is named in § The read session, shaped.
       A command that then acts (`arc wu reconcile --apply`) reads live under its own checks. Today's probes read at
       different moments across 22 s, so one snapshot is more consistent than what ships, not less.
@@ -237,9 +238,10 @@ the check's enforcement and its override. Each subsection below states what is d
 
 A's fixed floor is the CLI's own start (0.2 s) plus, at session start, the two remote round trips (0.55 s).
 
-### The read session, shaped (leanings)
+### The read session, shaped
 
-Shaped 2026-12-08 against source at `a6cb1bece0`. Every item is a leaning until it is agreed.
+Shaped 2026-12-08 against source at `a6cb1bece0`. Decision 9 settles the session's shape and decision 10 what stays
+live. The three reads sized by need are leanings until the second prototype reports (decision 12).
 
 **When the snapshot is taken.** Three things write before or around the probes, and the session opens after them:
 
@@ -252,7 +254,7 @@ Shaped 2026-12-08 against source at `a6cb1bece0`. Every item is a leaning until 
   `refs/arc/`: `partialPushMarker` returns a fixed result, and the rest, `retiredSubdirs` among them, read Git
   configuration, files and the code remote. Every probe that reads the store starts after that group resolves.
 
-**What stays live.**
+**What stays live (decision 10).**
 
 - `revalidateLifecycleRecords`, which at session start runs in the user-reference preparation
   (`createStoreUserReferencePrepareContext`), not in the current unit's reconcile, whose prepare path does not call
@@ -263,7 +265,7 @@ Shaped 2026-12-08 against source at `a6cb1bece0`. Every item is a leaning until 
   can `fetch`, and compares observed coordinates for movement. It is a delivery path and outside this unit.
 - Reads under a held lock and reads after a write, as § 1 of that spec says. No probe makes either.
 
-**What may read the snapshot although it compares two reads.** These checks guard one read against another taken at
+**What may read the snapshot although it compares two reads (decision 10).** These checks guard one read against another taken at
 a different moment, and none of them gates a write at session start. On one snapshot each passes by construction:
 
 - `resolveAliases` refuses when a lookup no longer matches the listing it was captured beside, and `capturedLookup`
@@ -298,11 +300,11 @@ reads are one or two calls each and read the same capture: the Errand and claim 
 the lineage and project-identity listings, and the personal records. `arc status`'s and `arc inbox`'s reads are not
 yet listed against this table.
 
-- **The session is a store view, not a new interface.** `lookup` and `list` with a placement filter are already
+- **The session is a store view, not a new interface (decision 9).** `lookup` and `list` with a placement filter are already
   questions and not scans, so the session is a read-only `Store` view over one capture that the handler passes to its
   probes where it passes the store today, as `storeAtVersion` already is for one probe. It offers `readMany` and
   `lookupSlugs`. Former names need no new read either (below), so the `Store` contract gains nothing here.
-- **Sized by need, in three places.**
+- **Sized by need, in three places (leanings).**
     - _Names._ A live unit's current name is in its tree (`meta-<slug>.md` under `refs/arc/work/<uid>`), and an
       archived unit's is its folder name in the quarter's tree. The capture builds one index from those paths and
       from the registry's former names, and parses a unit's metadata only when a lookup matches it. Today
@@ -324,7 +326,7 @@ yet listed against this table.
   at 2,000 units and cannot be assumed inside a 1 s bar. The three reads above parse live and matched units only and
   read ended units' names from tree paths, which is cheaper but unmeasured at 2,000 units. Decision 5's claim that A
   with D holds the bar at ten times the store is therefore unproven until D is run on a store that size.
-- **The command holds the session.** Session start already composes one operational store
+- **The command holds the session (decision 9).** Session start already composes one operational store
   (`createSessionStatusContext`) and passes it to every store-backed probe, so the handler opens the session on it
   after the pull and closes it at the end. `arc locus`'s probe composes its own store
   (`runDerivedLocusStateProbe`), and the projection hooks compose theirs (`lib/store/projection/command-hooks.ts`);
@@ -455,11 +457,11 @@ for this repository stay estimates until the check's fixture can measure them.
   four runs each: the first run took 215 and 845 starts, and every later run 212 and 842. The three extra are the
   projection's first-run set-up (one `config` read and two `check-ignore`). The check counts after one warm-up run.
   The prototype's table counted first runs, so each of its figures includes those three.
-- **What "records decoded" counts (leaning, open under decision 6).** A record is decoded when its content is parsed
+- **What "records decoded" counts (decision 11).** A record is decoded when its content is parsed
   (`decodeRecord`), counted there through a test-only port, since `revalidateLifecycleRecords` reads outside the
   session. Metadata blobs parsed are counted apart, as units scanned. Decision 6's equality at two sizes binds starts
   and records decoded. Units scanned is reported at both sizes and held by the time bound.
-- **What the larger store grows (leaning, open).** The two fixtures hold the same live state: the same checkouts,
+- **What the larger store grows (decision 11).** The two fixtures hold the same live state: the same checkouts,
   current unit, active and backlog units and personal records. The larger adds ten times the ended units: archived,
   abandoned, decomposed and renamed. That is how a long-running project grows, and it is the case in which a
   command's cost should follow what is active. A command whose answer is every live unit (`arc status --project`)
@@ -559,19 +561,27 @@ reasonable … but a real team with a long running project - we need scalability
    built in a scratch copy with nothing committed to this unit's branch, replaces § Where session start would land's
    estimates.
 
+Decided 2026-12-08, 1:10 pm CT ("yes, agreed - and yes"), on this draft's shaped leanings:
+
+9. **The session's shape.** A read-only `Store` view over one capture, held by the command and passed to its probes,
+   with no change to the `Store` contract. Former names ride on the listed lineage record.
+10. **What stays live.** The pull, `revalidateLifecycleRecords` and `deliveryPosition`. The checks that compare two
+    reads read the snapshot, since none gates a write at session start.
+11. **The check's counted unit and fixture.** "Records decoded" counts record contents parsed. The larger fixture
+    keeps live state equal and adds ten times the ended units. Accepted with its stated cost: the live-unit slope
+    (about 1 ms a unit) is not guarded.
+12. **A second prototype before the spec.** The reads sized by need are prototyped on a 2,000-unit store: a
+    throwaway in a scratch copy, run on fixture copies only, as the first was.
+
 ### Open
 
-Shaped as leanings in § The read session, shaped, § The pull at session start and § The latency check, and waiting
-on agreement:
+Waiting on the second prototype (decision 12):
 
-- The session as a store view held by the command, with no change to the `Store` contract.
-- Membership: what stays live, and that the comparing checks may read the snapshot.
-- The counted unit of "records decoded", and what the larger fixture grows.
-- Whether D is prototyped on a 2,000-unit store before the spec, as A was.
+- Whether A with the three reads sized by need holds the bar at 2,000 units, and what else grows with ended units.
+- Whether `lineageFormerSlugs` gives the history walks' answer for a unit renamed and then ended.
 
 Not yet shaped:
 
-- Former names for a unit renamed and then ended, through each writer of `lineageFormerSlugs`.
 - Which declared check carries the blocking counts and at which deadline. The timing suites are a Vitest project
   (`integration-timing`) that CI's `portability-timing` job runs on dispatch and schedule, not on every pull
   request, and no declared check names them.
@@ -627,7 +637,7 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
   with its seams for a later index, the check's enforcement and override; and, by prototype, that one tip listing and
   one reader remove the starts they were expected to while decoding still grows with the store.
 - **Open:** § Open.
-- **Next:** take the answers on § Open's leanings; then the items under "Not yet shaped"; then the planning pass
-  over the inbound list.
+- **Next:** read the second prototype's report into § What the prototype showed; then the items under "Not yet
+  shaped"; then the planning pass over the inbound list.
 
 ---
