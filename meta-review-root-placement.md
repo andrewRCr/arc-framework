@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
 - **Cohort:** `review-right-sizing`
-- **Depends On:** [none]
+- **Depends On:** `review-evaluator-isolation`
 
 - **Origin:** [internal]
 - **Design:** `draft-review-root-placement.md`
