@@ -1817,3 +1817,29 @@
   The method text was present in every session that ran these commands, so the transcripts do not show whether a
   session manages without it; the audit's pilot tests that.
 
+### `[ ]` **Three more review-procedure moves from the guidance audit, beyond its review slice**
+- _Created:_ `2026-12-08`
+- _Id:_ `2ee5a63e`
+
+- _Observation:_ The rest of the guidance audit found three passages outside the review slice that belong to this
+  unit's design. They add to entry `d5bc5ad7`.
+  - **`run-errand` § Ship — full protection, 26.6 KB (L198–555 at `3803f2b580`),** is a third hand-written dispatch
+    over the same review and merge commands as `integrate-work-unit` § 2 and `prepare-work-unit` § 2. It names 47
+    distinct state and action pairs and 17 commands; 25 of the pairs and 13 of the commands are also in those two
+    workflows. In 56 transcripts it was read 410 times in 16 sessions, 19 of them whole, as sessions returned to it by
+    line range to find each arm.
+  - **The `arc review changeset resolve` dispatch is written five times:** twice in `process-task-loop` (3.3 KB), and
+    in `verify-work-unit` Step 2, `code-review` § Chunk gate and `integrate-work-unit`.
+  - **`DEV-RULES.PROJECT` § Hosted CI before verification attests, 1.0 KB, always loaded,** named in 22 of 56
+    sessions: verification attests only on a passing run at the pushed head with no diagnostic input set.
+  - Eight of working memory's ten interim entries (10.6 KB together, loaded at every start and compaction) are
+    review workarounds; each names the unit that retires it.
+  - A stricter recount of how sessions consume `arc review` output (standard output only, a redirect of standard
+    error alone not counted) gives the same share as `d5bc5ad7`: 98% of 6,941 runs were piped or sent to a file.
+
+- _Approach:_ the driver or named-continuation convention from `d5bc5ad7` retires the Errand dispatch with the other
+  two; each carrier sizing its own target retires the five `changeset resolve` copies; `arc attest` checks for the
+  passing run itself.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
+
