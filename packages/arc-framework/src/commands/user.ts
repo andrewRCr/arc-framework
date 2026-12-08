@@ -18,7 +18,6 @@ export {
 export {
   findNearestUserNote,
   hashSyncManifest,
-  listBackupFiles,
   runUserLoad,
   runUserSave,
 } from "./user/save-load.js";
@@ -26,7 +25,6 @@ export {
   readLocalSyncState,
 } from "../lib/user-sync/index.js";
 export {
-  buildLoadSummary,
   buildSaveSummary,
   hasSaveWarnings,
 } from "./user/format.js";

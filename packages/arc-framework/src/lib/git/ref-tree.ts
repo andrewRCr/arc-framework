@@ -22,11 +22,7 @@ import { gitFailureText } from "./process-error.js";
 
 /**
  * The shared bound on tree-ref reconcile / retry attempts before a persistently
- * losing writer gives up. One value governs both the cross-machine reconcile
- * push (`reconcileSyncStatePush` / `reconcileErrandPush`) and the same-machine
- * compare-and-swap retry (`writeTreeWithCasRetry`), so the two contention guards
- * share one cap. Lives here, the lowest tier both consumers already depend on, to
- * keep that single source of truth free of an upward dependency.
+ * losing writer gives up.
  */
 export const MAX_RECONCILE_ATTEMPTS = 3;
 

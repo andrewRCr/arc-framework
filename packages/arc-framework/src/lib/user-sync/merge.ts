@@ -307,41 +307,6 @@ function renderTombstone(tombstone: Tombstone): string {
 }
 
 /**
- * Append deletion tombstones to a cross-WU file for entries removed since the
- * prior merged state.
- *
- * Prior and current state are both reconstructed through the shared tombstone-aware
- * resolution: an identity live in the prior window but neither live nor already
- * tombstoned in `currentContent` is a removal and earns a timestamped
- * `## Removed: {key}` marker. Because prior is resolved tombstone-aware, an identity
- * the window already records as removed is not a live prior entry, so re-running
- * the synthesis over a window that already records the removal is a no-op — no
- * duplicate marker. Unknown-shape files, an empty prior window, and the no-removal
- * case return the content unchanged. The marker is recorded here; honoring it
- * (suppression, TTL) happens at the next merge.
- *
- * @param filename - Manifest-relative or bare filename; the basename selects the parser.
- * @param currentContent - The file content being saved.
- * @param priorNotes - Prior copies of the file, recency-ordered (most-recent first).
- * @param now - ISO-8601 timestamp stamped on each new tombstone.
- * @returns The content with any removal tombstones appended at EOF.
- */
-export function appendRemovalTombstones(
-  filename: string,
-  currentContent: string,
-  priorNotes: readonly MergeNote[],
-  now: string,
-): string {
-  const shape = shapeForFile(filename);
-  if (shape === null) return currentContent;
-
-  const priorParsed = parseNotesForResolution(priorNotes, shape);
-  const prior = resolveCrossWuState(priorParsed.perNoteEntries, priorParsed.perNoteTombstones, now);
-
-  return appendRemovalTombstonesFromEntries(filename, currentContent, prior.liveEntries, now);
-}
-
-/**
  * Append deletion tombstones for identities recorded as materialized before the
  * current save but absent from the current file.
  *

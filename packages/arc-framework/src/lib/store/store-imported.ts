@@ -25,10 +25,7 @@ const REMEDY = "Merge the base branch into this checkout with Git (for example `
 const NOTES_CONDITION = "Git notes are retired. Personal state lives in the store.";
 const NOTES_GUIDANCE = {
   save: "Run `arc save` to save personal state.",
-  sync: "Run `arc sync` to pull store state. It also publishes store state to the configured push remote "
-    + "and can push local code commits when the branch push policy allows it.",
   "projected-files": "The projection keeps these files. No replacement step is needed.",
-  compact: "No notes history remains to compact.",
 };
 const files = { lstat, readFile: (path: string) => readFile(path, "utf8"), realpath };
 let defaultExec: GitExec | undefined;

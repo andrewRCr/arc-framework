@@ -203,9 +203,6 @@
       "count": 2
     },
     "jsdoc/require-jsdoc": {
-      "count": 2
-    },
-    "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
@@ -1515,14 +1512,6 @@
       "count": 1
     }
   },
-  "src/lib/user-sync/cas-retry.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/user-sync/compaction-manifest.ts": {
     "jsdoc/require-jsdoc": {
       "count": 1
@@ -1554,17 +1543,12 @@
       "count": 1
     }
   },
-  "src/lib/user-sync/notes-merge.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
   "src/lib/user-sync/notes-ref.ts": {
     "max-depth": {
       "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 2
     }
   },
   "src/lib/user-sync/orphan-classification.ts": {
@@ -1579,7 +1563,7 @@
   },
   "src/lib/user-sync/sync-state.ts": {
     "jsdoc/require-jsdoc": {
-      "count": 3
+      "count": 2
     }
   },
   "src/lib/view-artifact.ts": {

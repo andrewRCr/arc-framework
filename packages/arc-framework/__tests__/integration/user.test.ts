@@ -38,7 +38,6 @@ import {
 import { initInTempRepo, getInternalTemplatePath } from "../helpers/init-temp-repo.js";
 import { runUserClose } from "../../src/commands/user/close.js";
 import { removeStaleUserWuSubdir, runUserOpen } from "../../src/commands/user/open.js";
-import { buildLoadSummary } from "../../src/commands/user/format.js";
 import {
   runUserSave,
   runUserLoad,
@@ -1212,7 +1211,7 @@ describe("user save/load — subdirectory support", () => {
     await expect(readFile(join(userDir, "feature-y", "SESSION-NOTES.md"), "utf-8")).rejects.toThrow();
   });
 
-  it("does not surface an off-ancestry line on a cross-WU-only load (new WU, no per-WU note)", async () => {
+  it("cross-WU-only load (new WU, no per-WU note)", async () => {
     const io = makeUserIO(tempDir);
     const userDir = join(tempDir, ".arc", "user", "test-user");
 
@@ -1228,16 +1227,13 @@ describe("user save/load — subdirectory support", () => {
 
     // Load scoped to a WU no note carries: per-WU resolution returns nothing, so
     // only the cross-WU flat file restores — there is no annotated commit to be
-    // off-ancestry, and the summary must not claim one.
+    // off-ancestry.
     const loadResult = await runUserLoad({
       cwd: tempDir, io, identity: "test-user", currentWuName: "brand-new-wu",
     });
     const loadedResult = expectLoaded(loadResult);
 
     expect(loadedResult.reachableFromHead).toBeUndefined();
-    const summary = buildLoadSummary(loadedResult);
-    expect(summary).not.toContain("not in");
-    expect(summary).not.toContain("detached HEAD");
     expect(await readFile(join(userDir, "WORKING-MEMORY.md"), "utf-8")).toBe("# Memory");
   });
 

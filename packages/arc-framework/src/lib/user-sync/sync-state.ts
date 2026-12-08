@@ -48,14 +48,6 @@ const LOCAL_SYNC_STATE_RETRY_BACKOFF_JITTER_MS = 4;
 /** Sentinel basis for loads that materialize shared context without a comparable branch commit. */
 export const NO_COMPARABLE_SOURCE_COMMIT = "no-comparable-saved-commit";
 
-export function isComparableSourceCommit(
-  sourceCommit: string | null | undefined,
-): sourceCommit is string {
-  return sourceCommit !== undefined
-    && sourceCommit !== null
-    && sourceCommit !== NO_COMPARABLE_SOURCE_COMMIT;
-}
-
 /** Absolute path to the user's `.internal/` bookkeeping directory. */
 export function getUserInternalDir(cwd: string, identity: string): string {
   return join(cwd, ".arc", "user", identity, USER_INTERNAL_DIRNAME);

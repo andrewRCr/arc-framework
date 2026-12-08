@@ -1,19 +1,8 @@
 /**
- * User-sync inference domain — pure helpers for classifying user-notes-ref
- * divergence and related signals.
+ * User-sync helpers.
  *
  * @module
  */
-
-export {
-  inferUserSyncCause,
-  SAVED_AT_RECENCY_THRESHOLD_MS,
-  type InferUserSyncCauseInput,
-  type InferUserSyncCauseOutput,
-  type UserSyncCause,
-  type UserSyncCauseConfidence,
-  type UserSyncRefRelation,
-} from "./inference.js";
 
 export { classifyUserSyncPath, wuNameOfPath, type UserSyncClass } from "./classifier.js";
 
@@ -24,8 +13,6 @@ export {
   listNoteEntries,
   listNoteTreeEntries,
   notePathToCommit,
-  parseNotesHistoryNameStatus,
-  readLocalExclusiveAnnotatedNoteCommits,
   readNoteContentAtAnnotatedCommit,
   readRecentUserNotes,
   CROSS_WU_NOTE_WINDOW,
@@ -34,12 +21,6 @@ export {
   type NoteEntry,
   type RecentNote,
 } from "./notes-ref.js";
-
-export {
-  proveNotesPublication,
-  type NotesPublicationProofResult,
-  type ProveNotesPublicationInput,
-} from "./notes-publication-proof.js";
 
 export {
   adoptCompactedNotesRef,
@@ -62,37 +43,6 @@ export {
 } from "./compaction-manifest.js";
 
 export {
-  classifyNoteSetRelation,
-  resolveExcludedNotePairKeys,
-  type NoteSetRelation,
-  type NoteSetSnapshot,
-} from "./note-set-relation.js";
-
-export {
-  COMPACTION_ADVISORY_HISTORY_THRESHOLD,
-  COMPACTION_BACKUP_RETENTION_DAYS,
-  COMPACTION_NEWEST_RETAIN_COUNT,
-  COMPACTION_PRUNE_AGE_DAYS,
-  decideNotesCompactionRetention,
-  type DecideNotesCompactionRetentionInput,
-  type NotesCompactionRetentionDecision,
-  type RetentionPolicyNoteEntry,
-} from "./compaction-retention.js";
-
-export {
-  inspectNotesCompactionAdvisory,
-  type NotesCompactionAdvisory,
-} from "./compaction-advisory.js";
-
-export {
-  isResolvedNoteValid,
-  incomingNotesRef,
-  incomingFetchRefspec,
-  notesMergeArgs,
-} from "./notes-merge.js";
-
-export {
-  appendRemovalTombstones,
   appendRemovalTombstonesFromEntries,
   mergeEntries,
   mergeCrossWuFile,
@@ -132,7 +82,6 @@ export {
 
 export {
   getUserInternalDir,
-  isComparableSourceCommit,
   NO_COMPARABLE_SOURCE_COMMIT,
   readLocalSyncState,
   LocalSyncStateSchema,

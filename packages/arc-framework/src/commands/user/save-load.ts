@@ -22,7 +22,6 @@ import {
   classifyOrphans,
   classifyUserSyncPath,
   getNotesLockPath,
-  getUserInternalDir,
   releaseAdvisoryLock,
   mergeCrossWuFile,
   NO_COMPARABLE_SOURCE_COMMIT,
@@ -1146,29 +1145,6 @@ async function countCommitsSince(
   } catch {
     return 0;
   }
-}
-
-export async function listBackupFiles(
-  cwd: string,
-  io: UserIOContext,
-  identity: string,
-): Promise<string[]> {
-  const resolver = await resolveUserSurfaceResolver({ cwd, identity: SlugSchema.parse(identity), exec: io.exec });
-  const roots = uniquePaths([resolver.identityGlobalRoot, join(cwd, ".arc", "user", identity)]);
-  const internalDirs = uniquePaths([join(resolver.identityGlobalRoot, ".internal"), getUserInternalDir(cwd, identity)]);
-  const backupFiles = [
-    ...(await Promise.all(internalDirs.map((dir) => readBackupNames(dir, io.readDir)))).flat(),
-    ...(await Promise.all(roots.map((dir) => readBackupNames(dir, io.readDir)))).flat(),
-  ];
-  const legacy = backupFiles.filter((name) => name === BACKUP_FILENAME);
-  const timestamped = backupFiles
-    .filter((name) => isTimestampedBackupFile(name))
-    .sort((left, right) => right.localeCompare(left));
-  return [...new Set([...timestamped, ...legacy])];
-}
-
-function uniquePaths(paths: readonly string[]): string[] {
-  return [...new Set(paths)];
 }
 
 function createTimestampedBackupFilename(at: Date = new Date()): string {
