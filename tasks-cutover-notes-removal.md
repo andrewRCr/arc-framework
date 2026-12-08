@@ -149,39 +149,13 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
   and `arc status` and `arc status --json` carry no user section, while the identity, configuration, active-work, and
   projection sections are unchanged.
 
-    - Build `test-first` (one behavior at a time):
-        - `arc status` prints no `User:` section, and `arc status --json` has no `user` field.
-        - `arc user status` reports an unknown command.
-    - `handleUserStatus` (`handlers/user.ts`) with its registration, input declaration, help entries, and option type.
-      `arc status --user` is a different view (`handleUserStatus` in `handlers/status/views.ts`, which reads the store
-      and lifecycle) and stays.
-    - `handleCompositeStatus` (`handlers/status/session.ts`) loses the `user` probe (`runUserStatus`), and
-      `commands/status/format.ts` its `renderSlot("User", …)` with `buildUserStatusSummary`.
-    - The `status` entry in `lib/cli-help-content.ts` loses the sentence saying bare status can check the identity's
-      notes ref on `origin`; the description in `cli.ts` no longer names user sync.
-    - `runStatus` (`commands/status/run.ts`) loses its `user` probe call and result field, and `StatusProbes` and
-      `StatusResult` (`commands/status/types.ts`) their `user` members, with `unit/status/run.test.ts`'s cases, the
-      missing-identity path among them.
-    - `runUserStatus`, `runUserSessionInitStatus`, and the rest of `commands/user/sync-status.ts` go, with
-      `commands/user/drift.ts` and `commands/user/format.ts`'s `buildUserStatusSummary` and
-      `buildUserSessionInitStatusSummary`, `unit/user-status.test.ts`, and the drift cases.
-    - `UserSessionInitStatusResultSchema` (`commands/user/session-init-schema.ts`) and `UserSessionInitStatusResult`
-      (`commands/user/types.ts`) go with their last producer, with `commands/user.ts`'s re-export and every remaining
-      reference in the same commit: among them `unit/status/schema.test.ts`'s import of the schema and its cases, and
-      `unit/session-envelope/type-authority.test.ts`'s entry for the type, which it looks up by name.
-    - `integration/user.test.ts` and `integration/multi-clone.test.ts` stop calling `runUserSessionInitStatus`, with the
-      assertions it fed, and `unit/lib/cli-help-coverage.test.ts`'s `user` groups drop `status`.
-    - Among what else still reaches the two status surfaces, in the same commit: `unit/status-format.test.ts`'s full
-      result and its `User:` section order; `integration/status.test.ts`'s full-mode user result and missing-identity
-      path; `integration/user.test.ts`'s `runUserStatus` and `buildUserStatusSummary` cases;
-      `unit/user-handlers.test.ts`'s `handleUserStatus` import and cases; `e2e/user.e2e.test.ts`'s "user status from a
-      subdirectory" describe; `e2e/session-init-remote-boundary.e2e.test.ts`'s local-flags case, which stops expecting
-      bare status's notes `ls-remote` and the help's notes-ref sentence and keeps its registry assertions; the
-      `user status` entry in `e2e/cli-help-examples.e2e.test.ts`; and the closing `user status` run in
-      `e2e/wu-reconcile.e2e.test.ts`, whose reference reconcile assertions stay.
-    - Task 3.2's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
-    - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
-      removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
+- _Outcome:_ `arc user status` and the composite's `user` probe, field, and `User:` section are gone. With them went
+  `commands/user/sync-status.ts`, `commands/user/drift.ts`, `unit/user-status.test.ts`, the standalone session status
+  schema and type, and the help sentence about the notes ref. `e2e/status-sections.e2e.test.ts` pins `arc status` text
+  and JSON without a user section, and `e2e/cli-help.e2e.test.ts` pins `user status` as unknown. `arc status --user`'s
+  store view is unchanged. Of the remaining search hits, `lib/git/worktree-sync.ts`'s comment naming the deleted
+  `sync-status.ts` goes with Task 5.3's sweep, and the rest belong to Tasks 4.1 and 5.1 or the in-repo migration. The
+  size-gate record dropped the deleted modules' entries and one unused `handlers/user.ts` entry.
 
 ### `[ ]` **3.3 `arc user inbox-list`, which `arc inbox` replaces — § 2.2**
 
