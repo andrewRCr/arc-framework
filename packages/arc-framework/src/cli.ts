@@ -77,12 +77,7 @@ import type {
   UserInboxListCommandOptions,
   UserInboxRemoveOptions,
   UserReconcileReferencesOptions,
-  UserPushOptions,
-  UserFetchOptions,
-  UserCompactHandlerOptions,
   UserStatusOptions,
-  UserLoadOptions,
-  UserPullOptions,
 } from "./handlers/user.js";
 import type { ConfigStatusCliOptions, ConfigValidateCliOptions } from "./handlers/config.js";
 import type {
@@ -97,7 +92,6 @@ import type { LocusCliOptions } from "./handlers/locus.js";
 import type { ViewCliOptions } from "./handlers/view.js";
 import type { RecoverAuditOptions } from "./handlers/recover.js";
 import type { SyncOptions } from "./handlers/sync.js";
-import type { UserSyncOptions } from "./handlers/user-sync.js";
 import type { LogStandaloneOptions } from "./handlers/log.js";
 import type {
   IntegrationCheckpointOptions,
@@ -1353,62 +1347,6 @@ userCmd
   });
 
 userCmd
-  .command("load")
-  .description("Restore user directory from user notes")
-  .option("-y, --yes", "Skip overwrite confirmation prompts")
-  .action(withInteractionContext(
-    { yes: "compatibility" },
-    async (context, opts: UserLoadOptions) => {
-      await (await import("./handlers/user.js")).handleUserLoad(opts, context);
-    },
-  ));
-
-userCmd
-  .command("push")
-  .description("Push user notes to remote")
-  .option("--force", "Force-push even when remote and local notes conflict")
-  .action(withInteractionContext(
-    {},
-    async (context, opts: UserPushOptions) => {
-      await (await import("./handlers/user.js")).handleUserPush(opts, context);
-    },
-  ));
-
-userCmd
-  .command("fetch")
-  .description("Fetch user notes from remote")
-  .option("--identity <name>", "Pull another developer's notes instead of your own")
-  .action(withInteractionContext(
-    {},
-    async (context, opts: UserFetchOptions) => {
-      await (await import("./handlers/user.js")).handleUserFetch(opts, context);
-    },
-  ));
-
-userCmd
-  .command("pull")
-  .description("Fetch user notes from remote and restore them to disk")
-  .option("--identity <name>", "Pull another developer's notes instead of your own")
-  .option("-y, --yes", "Skip overwrite confirmation prompts")
-  .action(withInteractionContext(
-    { yes: "authority" },
-    async (context, opts: UserPullOptions) => {
-      await (await import("./handlers/user.js")).handleUserPull(opts, context);
-    },
-  ));
-
-userCmd
-  .command("compact")
-  .description("Compact user notes history to a retained snapshot baseline")
-  .option("--json", "Emit the typed result as JSON")
-  .action(withInteractionContext(
-    { machineReadable: (opts) => opts.json === true },
-    async (context, opts: UserCompactHandlerOptions) => {
-      await (await import("./handlers/user.js")).handleUserCompact(opts, context);
-    },
-  ));
-
-userCmd
   .command("status")
   .description("Inspect local, remote, and on-disk user sync state (includes worktree-drift qualifier)")
   .option("--offline", "Skip remote and worktree probes; inspect only local snapshot vs disk")
@@ -1432,17 +1370,6 @@ userCmd
     { machineReadable: (opts) => opts.json === true },
     async (context, opts: UserReconcileReferencesOptions) => {
       await (await import("./handlers/user.js")).handleUserReconcileReferences(opts, context);
-    },
-  ));
-
-userCmd
-  .command("sync")
-  .description("Direction-aware notes-only sync — push, pull, or prompt on conflict")
-  .option("-y, --yes", "Skip overwrite confirmation prompts")
-  .action(withInteractionContext(
-    { yes: "authority" },
-    async (context, opts: UserSyncOptions) => {
-      await (await import("./handlers/user-sync.js")).handleUserSync(opts, context);
     },
   ));
 

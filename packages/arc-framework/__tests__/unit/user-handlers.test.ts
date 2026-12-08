@@ -1,15 +1,10 @@
 /**
- * Unit tests for user handlers (push/pull).
- *
- * Tests the interactive divergence resolution flow in handleUserPush and
- * the fetch/pull overwrite flows in the user portability handlers.
+ * Unit tests for user handlers.
  */
 
-import { makeInteractionContext } from "../helpers/interaction-context.js";
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 
 import { UserFacingError } from "../../src/lib/errors.js";
-import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 // --- Mocks ---
 
@@ -17,9 +12,6 @@ const mockIntro = vi.fn();
 const mockOutro = vi.fn();
 const mockLog = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const mockNote = vi.fn();
-const mockSelect = vi.fn();
-const mockConfirm = vi.fn();
-const mockIsCancel = vi.fn(() => false) as Mock<(val: unknown) => boolean>;
 const mockSpinnerInstance = { start: vi.fn(), stop: vi.fn() };
 
 vi.mock("@clack/prompts", () => ({
@@ -27,54 +19,25 @@ vi.mock("@clack/prompts", () => ({
   outro: (...args: unknown[]) => mockOutro(...args),
   log: mockLog,
   note: (...args: unknown[]) => mockNote(...args),
-  select: (opts: unknown) => mockSelect(opts),
-  confirm: (opts: unknown) => mockConfirm(opts),
-  isCancel: (val: unknown) => mockIsCancel(val),
   spinner: () => mockSpinnerInstance,
 }));
 
 const mockRunUserSave = vi.fn();
-const mockRunUserPush = vi.fn();
-const mockRunUserFetch = vi.fn();
-const mockRunUserPull = vi.fn();
-const mockRunUserLoad = vi.fn();
 const mockRunUserAdd = vi.fn();
 const mockRunUserStatus = vi.fn();
 const mockRunUserSessionInitStatus = vi.fn();
-const mockRunUserCompact = vi.fn();
-const mockHasLocalNotes = vi.fn();
 const mockBuildSaveSummary: Mock<(result: unknown) => string> = vi.fn(() => "");
-const mockBuildLoadSummary: Mock<(result: unknown) => string> = vi.fn(() => "");
-const mockBuildUserCompactSummary: Mock<(result: unknown) => string> = vi.fn(() => "");
 const mockBuildUserStatusSummary = vi.fn((result: { summary?: string }) => result.summary ?? "");
 const mockBuildUserSessionInitStatusSummary = vi.fn((result: { summary?: string }) => result.summary ?? "");
 
-class MockUserPushBlockedError extends Error {
-  readonly conditions: unknown[];
-  constructor(conditions: unknown[]) {
-    super("blocked");
-    this.name = "UserPushBlockedError";
-    this.conditions = conditions;
-  }
-}
-
 vi.mock("../../src/commands/user.js", () => ({
   runUserSave: (...args: unknown[]) => mockRunUserSave(...args),
-  runUserLoad: (...args: unknown[]) => mockRunUserLoad(...args),
   runUserAdd: (...args: unknown[]) => mockRunUserAdd(...args),
-  runUserPush: (...args: unknown[]) => mockRunUserPush(...args),
-  runUserFetch: (...args: unknown[]) => mockRunUserFetch(...args),
-  runUserPull: (...args: unknown[]) => mockRunUserPull(...args),
   runUserStatus: (...args: unknown[]) => mockRunUserStatus(...args),
   runUserSessionInitStatus: (...args: unknown[]) => mockRunUserSessionInitStatus(...args),
-  runUserCompact: (...args: unknown[]) => mockRunUserCompact(...args),
-  hasLocalNotes: (...args: unknown[]) => mockHasLocalNotes(...args),
   buildSaveSummary: (result: unknown) => mockBuildSaveSummary(result),
-  buildLoadSummary: (result: unknown) => mockBuildLoadSummary(result),
-  buildUserCompactSummary: (result: unknown) => mockBuildUserCompactSummary(result),
   buildUserSessionInitStatusSummary: (result: { summary?: string }) => mockBuildUserSessionInitStatusSummary(result),
   buildUserStatusSummary: (result: { summary?: string }) => mockBuildUserStatusSummary(result),
-  UserPushBlockedError: MockUserPushBlockedError,
 }));
 
 const mockResolveUserIdentity = vi.fn();
@@ -90,13 +53,6 @@ const mockRunWithSpinner = vi.fn(
   ) => { void output; void label; void done; return fn(); },
 );
 
-let nonInteractive = false;
-function makeTestContext(signals: Parameters<typeof makeInteractionContext>[0] = {}) {
-  return makeInteractionContext({
-    promptInputIsTTY: !nonInteractive, promptOutputIsTTY: !nonInteractive, ...signals,
-  });
-}
-
 vi.mock("../../src/handlers/shared.js", () => ({
   resolveUserIdentity: (...args: unknown[]) => mockResolveUserIdentity(...args),
   runWithSpinner: (...args: unknown[]) =>
@@ -104,32 +60,7 @@ vi.mock("../../src/handlers/shared.js", () => ({
       ...(args as [unknown, string, () => Promise<unknown>, string]),
     ),
   isHandledError: () => false,
-  isRemoteError: (msg: string) =>
-    msg.includes("No configured push destination") || msg.includes("does not appear to be a git repository"),
   requireArcProjectRoot: () => process.cwd(),
-  resolveCurrentBranchName: async () => "feature/x",
-  isUserFetchSuccess: (result: { kind: string }) =>
-    result.kind === "fast-forwarded" || result.kind === "created",
-  isUserFetchOutcome: (result: { kind: string } | null) =>
-    result !== null && result.kind !== "loaded",
-  reportUserFetchOutcome: (
-    result: { kind: string; error?: Error },
-    identity: string,
-    operation: "fetch" | "pull",
-  ) => {
-    if (result.kind === "remote-unavailable") {
-      const message = result.error?.message ?? "";
-      if (message.includes("couldn't find remote ref")) {
-        mockLog.warn(`No notes found on remote for identity "${identity}".`);
-      } else {
-        mockLog.error(`Failed to ${operation} user notes: ${message}`);
-      }
-      process.exitCode = 1;
-      return;
-    }
-    mockLog.error(`${operation} refused for ${identity}`);
-    process.exitCode = 1;
-  },
   ARC_PROJECT_ROOT_ERROR: "Not inside an ARC project (no .arc/ directory found walking up from cwd).",
 }));
 
@@ -152,18 +83,10 @@ vi.mock("../../src/lib/paths.js", () => ({
 
 vi.mock("../../src/lib/git/index.js", () => ({
   slugifyIdentity: (s: string) => s.toLowerCase(),
-  isRefusalCondition: (c: { disposition: string }) =>
-    c.disposition === "block" || c.disposition === "caller-resolvable",
-}));
-
-const mockPushNotesWithReconcile = vi.fn();
-vi.mock("../../src/handlers/push-recovery.js", () => ({
-  pushNotesWithReconcile: (...args: unknown[]) => mockPushNotesWithReconcile(...args),
 }));
 
 const {
-  handleUserAdd, handleUserPush, handleUserFetch, handleUserPull, handleUserLoad, handleUserStatus,
-  handleUserCompact,
+  handleUserAdd, handleUserStatus,
 } = await import("../../src/handlers/user.js");
 
 /**
@@ -171,8 +94,6 @@ const {
  * `vi.resetAllMocks()` clears implementations as well as call history.
  */
 function resetMockDefaults() {
-  mockIsCancel.mockReturnValue(false);
-  nonInteractive = false;
   mockRunWithSpinner.mockImplementation(
     async (
       output: unknown,
@@ -182,7 +103,6 @@ function resetMockDefaults() {
     ) => { void output; void label; void done; return fn(); },
   );
   mockBuildSaveSummary.mockReturnValue("");
-  mockBuildLoadSummary.mockReturnValue("");
   mockBuildUserStatusSummary.mockImplementation((result: { summary?: string }) => result.summary ?? "");
   mockBuildUserSessionInitStatusSummary.mockImplementation((result: { summary?: string }) => result.summary ?? "");
   mockReadConfigSettings.mockResolvedValue({
@@ -223,354 +143,6 @@ describe("handleUserAdd", () => {
 
     expect(mockRunUserAdd).not.toHaveBeenCalled();
     expect(mockLog.error).toHaveBeenCalled();
-    expect(process.exitCode).toBe(1);
-  });
-});
-
-// --- handleUserPush tests ---
-
-describe("handleUserPush", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    resetMockDefaults();
-    mockResolveUserIdentity.mockResolvedValue("andrew");
-    process.exitCode = undefined;
-  });
-
-  it.each([
-    ["pushed", { kind: "pushed" }],
-    ["reconciled", { kind: "reconciled" }],
-    ["noop", { kind: "noop" }],
-  ])("auto-reconcile outcome %s → reports Done without prompting", async (_label, outcome) => {
-    mockPushNotesWithReconcile.mockResolvedValue(outcome);
-
-    await handleUserPush({});
-
-    expect(mockOutro).toHaveBeenCalledWith("Done.");
-    expect(mockSelect).not.toHaveBeenCalled();
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it("reports missing remote with a helpful message and exits 1", async () => {
-    mockPushNotesWithReconcile.mockResolvedValue({ kind: "no-remote" });
-
-    await handleUserPush({});
-
-    expect(mockLog.error).toHaveBeenCalledWith(
-      expect.stringContaining("No remote configured"),
-    );
-    expect(mockLog.info).toHaveBeenCalledWith(
-      expect.stringContaining("git remote add origin"),
-    );
-    expect(process.exitCode).toBe(1);
-  });
-
-  it("threads worktreeBranch into the reconcile pusher; surfaces matrix-blocked guidance and exits 1", async () => {
-    mockPushNotesWithReconcile.mockResolvedValue({
-      kind: "blocked",
-      conditions: [
-        {
-          kind: "worktree-not-aligned-with-origin",
-          disposition: "block",
-          guidance: "Worktree has 2 unpushed commit(s) on `feature/x` — push the worktree first.",
-          worktreeAlignment: { state: "local-ahead", ahead: 2, behind: 0 },
-        },
-      ],
-    });
-
-    await handleUserPush({});
-
-    expect(mockPushNotesWithReconcile).toHaveBeenCalledWith(
-      expect.objectContaining({ worktreeBranch: "feature/x" }),
-    );
-    expect(mockLog.error).toHaveBeenCalledWith(
-      expect.stringContaining("push the worktree first"),
-    );
-    expect(process.exitCode).toBe(1);
-  });
-
-  it("rethrows an unhandled failure from the reconcile pusher", async () => {
-    const err = new Error("network timeout");
-    mockPushNotesWithReconcile.mockResolvedValue({ kind: "failed", error: err });
-
-    await expect(handleUserPush({})).rejects.toThrow("network timeout");
-  });
-
-  it("surfaces a reconcile conflict message and exits 1 without throwing", async () => {
-    mockPushNotesWithReconcile.mockResolvedValue({
-      kind: "conflict",
-      message: "Concurrent notes on commit abc12345 could not be auto-merged.",
-    });
-
-    await handleUserPush({});
-
-    expect(mockLog.error).toHaveBeenCalledWith(
-      expect.stringContaining("could not be auto-merged"),
-    );
-    expect(process.exitCode).toBe(1);
-  });
-
-  it("--force escape hatch pushes forcibly via runUserPush, bypassing reconcile", async () => {
-    mockRunUserPush.mockResolvedValue({ kind: "pushed" });
-
-    await handleUserPush({ force: true });
-
-    expect(mockRunUserPush).toHaveBeenCalledWith(
-      expect.objectContaining({ force: true }),
-    );
-    expect(mockPushNotesWithReconcile).not.toHaveBeenCalled();
-    expect(mockOutro).toHaveBeenCalledWith("Done.");
-  });
-});
-
-// --- handleUserFetch tests ---
-
-describe("handleUserFetch flow", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    resetMockDefaults();
-    mockResolveUserIdentity.mockResolvedValue("andrew");
-    mockHasLocalNotes.mockResolvedValue(false);
-    process.exitCode = undefined;
-  });
-
-  it("fetches through the guarded fetch path without an overwrite prompt", async () => {
-    mockHasLocalNotes.mockResolvedValue(false);
-    mockRunUserFetch.mockResolvedValue({
-      kind: "fast-forwarded",
-      localTip: "local",
-      remoteTip: "remote",
-    });
-
-    await handleUserFetch({});
-
-    expect(mockConfirm).not.toHaveBeenCalled();
-    const callArg = mockRunUserFetch.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(callArg).toEqual(expect.objectContaining({ identity: "andrew" }));
-    expect(callArg).not.toHaveProperty("force");
-  });
-
-  it("does not prompt or force-overwrite when local notes exist", async () => {
-    mockHasLocalNotes.mockResolvedValue(true);
-    mockRunUserFetch.mockResolvedValue({
-      kind: "fast-forwarded",
-      localTip: "local",
-      remoteTip: "remote",
-    });
-
-    await handleUserFetch({});
-
-    expect(mockConfirm).not.toHaveBeenCalled();
-    const callArg = mockRunUserFetch.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(callArg).toEqual(expect.objectContaining({ identity: "andrew" }));
-    expect(callArg).not.toHaveProperty("force");
-  });
-
-  it("reports missing remote ref with identity hint", async () => {
-    mockRunUserFetch.mockResolvedValue({
-      kind: "remote-unavailable",
-      error: new Error("couldn't find remote ref refs/notes/arc/user/andrew"),
-    });
-
-    await handleUserFetch({});
-
-    expect(mockLog.warn).toHaveBeenCalledWith(
-      expect.stringContaining('No notes found on remote for identity "andrew"'),
-    );
-    expect(process.exitCode).toBe(1);
-  });
-});
-
-// --- handleUserPull tests ---
-
-describe("handleUserPull fetch+load flow", () => {
-  // Git-notes user state is written and read only by the pre-flip build, which builds the in-repo store.
-  useInRepoStoreForEach();
-  beforeEach(() => {
-    vi.resetAllMocks();
-    resetMockDefaults();
-    mockResolveUserIdentity.mockResolvedValue("andrew");
-    mockHasLocalNotes.mockResolvedValue(false);
-    process.exitCode = undefined;
-  });
-
-  it("pulls and renders the load summary when fetch+load succeeds", async () => {
-    mockRunUserPull.mockResolvedValue({
-      kind: "loaded",
-      identity: "andrew",
-      commit: "abc1234",
-      fileCount: 1,
-      fromAncestor: false,
-      ancestorDistance: 0,
-      warnings: [],
-    });
-
-    await handleUserPull({}, makeTestContext());
-
-    expect(mockRunUserPull).toHaveBeenCalledWith(
-      expect.objectContaining({ cwd: process.cwd() }),
-    );
-    const callArg = mockRunUserPull.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(callArg).not.toHaveProperty("force");
-    expect(mockOutro).toHaveBeenCalledWith("Done.");
-  });
-
-  it("prompts before pulling when local notes exist", async () => {
-    mockHasLocalNotes.mockResolvedValue(true);
-    mockConfirm.mockResolvedValue(true);
-    mockRunUserPull.mockResolvedValue({
-      kind: "loaded",
-      identity: "andrew",
-      commit: "abc1234",
-      fileCount: 1,
-      fromAncestor: false,
-      ancestorDistance: 0,
-      warnings: [],
-    });
-
-    await handleUserPull({}, makeTestContext());
-
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    const callArg = mockRunUserPull.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(callArg).toEqual(expect.objectContaining({ identity: "andrew" }));
-    expect(callArg).not.toHaveProperty("force");
-  });
-
-  it("cancels cleanly when user declines overwrite", async () => {
-    mockHasLocalNotes.mockResolvedValue(true);
-    mockConfirm.mockResolvedValue(false);
-
-    await handleUserPull({}, makeTestContext());
-
-    expect(mockLog.info).toHaveBeenCalledWith("Pull cancelled.");
-    expect(mockRunUserPull).not.toHaveBeenCalled();
-  });
-
-  it("bypasses overwrite confirm when --yes is passed", async () => {
-    mockHasLocalNotes.mockResolvedValue(true);
-    mockRunUserPull.mockResolvedValue({
-      kind: "loaded",
-      identity: "andrew",
-      commit: "abc1234",
-      fileCount: 1,
-      fromAncestor: false,
-      ancestorDistance: 0,
-      warnings: [],
-    });
-
-    await handleUserPull({ yes: true }, makeTestContext({ yes: "authority" }));
-
-    expect(mockConfirm).not.toHaveBeenCalled();
-    const callArg = mockRunUserPull.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(callArg).toEqual(expect.objectContaining({ identity: "andrew" }));
-    expect(callArg).not.toHaveProperty("force");
-  });
-
-  it("requires explicit overwrite authority in non-TTY environments", async () => {
-    mockHasLocalNotes.mockResolvedValue(true);
-    nonInteractive = true;
-    await handleUserPull({}, makeTestContext());
-
-    expect(mockConfirm).not.toHaveBeenCalled();
-    expect(mockRunUserPull).not.toHaveBeenCalled();
-    expect(mockLog.error).toHaveBeenCalledWith(expect.stringContaining("--yes"));
-    expect(process.exitCode).toBe(1);
-  });
-
-  it("sets exitCode when pull returns no note after fetch", async () => {
-    mockRunUserPull.mockResolvedValue(null);
-
-    await handleUserPull({}, makeTestContext());
-
-    expect(mockLog.warn).toHaveBeenCalledWith(
-      expect.stringContaining("No saved user directory"),
-    );
-    expect(process.exitCode).toBe(1);
-  });
-
-  it("skips load rendering when guarded pull refuses local-ahead notes", async () => {
-    mockRunUserPull.mockResolvedValue({
-      kind: "refused-local-ahead",
-      localTip: "local",
-      remoteTip: "remote",
-    });
-
-    await handleUserPull({}, makeTestContext());
-
-    expect(mockLog.error).toHaveBeenCalledWith("pull refused for andrew");
-    expect(mockNote).not.toHaveBeenCalled();
-    expect(process.exitCode).toBe(1);
-  });
-});
-
-describe("handleUserLoad empty result", () => {
-  // Git-notes user state is written and read only by the pre-flip build, which builds the in-repo store.
-  useInRepoStoreForEach();
-  beforeEach(() => {
-    vi.resetAllMocks();
-    resetMockDefaults();
-    mockResolveUserIdentity.mockResolvedValue("andrew");
-    process.exitCode = undefined;
-  });
-
-  it("falls back to 'No saved user directory' without setting exit code when load returns null", async () => {
-    mockRunUserLoad.mockResolvedValue(null);
-
-    await handleUserLoad({});
-
-    expect(mockLog.warn).toHaveBeenCalledWith(
-      expect.stringContaining("No saved user directory"),
-    );
-    // Plain "no note" stays at exit 0 — unambiguous state, nothing to load.
-    expect(process.exitCode).toBeUndefined();
-  });
-});
-
-describe("handleUserCompact", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    resetMockDefaults();
-    mockResolveUserIdentity.mockResolvedValue("andrew");
-    mockRunUserCompact.mockResolvedValue({
-      kind: "nothing-to-prune",
-      identity: "andrew",
-      retainedCount: 1,
-      prunedCount: 0,
-    });
-    mockBuildUserCompactSummary.mockReturnValue("Nothing to prune. Retained 1 note(s).");
-    process.exitCode = undefined;
-  });
-
-  it("renders the compact summary from the command layer", async () => {
-    await handleUserCompact({});
-
-    expect(mockRunUserCompact).toHaveBeenCalledWith(
-      expect.objectContaining({ cwd: process.cwd(), identity: "andrew" }),
-    );
-    expect(mockNote).toHaveBeenCalledWith("Nothing to prune. Retained 1 note(s).", "Compact");
-    expect(mockOutro).toHaveBeenCalledWith("Done.");
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it("sets a failure exit code when compaction succeeds but marker publication fails", async () => {
-    mockRunUserCompact.mockResolvedValue({
-      kind: "compacted",
-      identity: "andrew",
-      generation: 3,
-      preCompactionTip: "a".repeat(40),
-      snapshotTip: "b".repeat(40),
-      backupRef: "refs/backup/arc-user-andrew-compaction-g2",
-      retainedCount: 5,
-      prunedCount: 10,
-      marker: "failed",
-      backupPrune: { deletedRefs: [], failedRefs: [] },
-    });
-    mockBuildUserCompactSummary.mockReturnValue("Generation marker: failed.");
-
-    await handleUserCompact({});
-
-    expect(mockNote).toHaveBeenCalledWith("Generation marker: failed.", "Compact");
-    expect(mockOutro).toHaveBeenCalledWith("Failed.");
     expect(process.exitCode).toBe(1);
   });
 });

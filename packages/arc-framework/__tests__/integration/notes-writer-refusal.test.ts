@@ -2,7 +2,6 @@
 import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
-import { runUserCompact } from "../../src/commands/user/compact.js";
 import { runUserFetch, runUserPull, runUserPush } from "../../src/commands/user/push-fetch.js";
 import { runUserLoad, runUserSave } from "../../src/commands/user/save-load.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
@@ -32,7 +31,6 @@ const writers: [string, (options: UserSaveOptions) => Promise<unknown>, string][
   ["push without a checkout path", ({ io }) => runUserPush({ io, identity }), sync],
   ["fetch", runUserFetch, sync],
   ["pull", runUserPull, sync],
-  ["compact", runUserCompact, "No notes history remains to compact."],
 ];
 
 it.each(writers)("reports the notes refusal for %s on the default store", async (_name, write, guidance) => {

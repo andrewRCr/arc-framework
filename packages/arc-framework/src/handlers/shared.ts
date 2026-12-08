@@ -13,13 +13,9 @@ import * as p from "../lib/terminal.js";
 import { resolveIdentity, isGitRepo, resolvePrimaryWorktreePath, type GitExec } from "../lib/git/index.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import { formatError, UserFacingError } from "../lib/errors.js";
-import { assertNever } from "../lib/kernel/index.js";
 import {
   UserSaveError,
-  type UserFetchResult,
-  type UserPullResult,
 } from "../commands/user.js";
-import { gitFailureText, isGitProcessError } from "../lib/git/process-error.js";
 import { prompt } from "../lib/command-input/prompter.js";
 import type { PromptSite } from "../lib/command-input/declaration.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
@@ -42,9 +38,7 @@ import type { SyncOutput } from "../lib/sync-output.js";
  *   failure label (e.g., "Pull failed.") manage their own spinner inline via
  *   `output.spinner()`.
  * - Result-box labels (`output.note(..., "Label")`): past tense matching the
- *   caller's outer verb, not the internal function called — "Pulled" for
- *   `arc sync pull` and `arc user pull` even though they consume
- *   `buildLoadSummary`; "Loaded" only for `arc user load`.
+ *   caller's outer verb.
  */
 export async function runWithSpinner<T>(
   output: SyncOutput,
@@ -127,85 +121,6 @@ export function isHandledError(err: unknown): boolean {
     return true;
   }
   return false;
-}
-
-/** Check whether a git error message indicates a missing remote. */
-export function isRemoteError(msg: string): boolean {
-  return msg.includes("Could not read from remote") || isMissingRemoteError(msg);
-}
-
-/** Check whether a git error message indicates the named remote is absent. */
-export function isMissingRemoteError(msg: string): boolean {
-  return msg.includes("No such remote");
-}
-
-/** True when a pull result stopped at the fetch boundary rather than loading disk. */
-export function isUserFetchOutcome(result: UserPullResult): result is UserFetchResult {
-  return result !== null && result.kind !== "loaded";
-}
-
-/** True when a fetch outcome means the remote ref was applied locally. */
-export function isUserFetchSuccess(result: UserFetchResult): boolean {
-  return result.kind === "fast-forwarded" || result.kind === "created";
-}
-
-/** Surface a typed fetch refusal/failure and set the process exit code. */
-export function reportUserFetchOutcome(
-  result: UserFetchResult,
-  identity: string,
-  operation: "fetch" | "pull",
-): void {
-  switch (result.kind) {
-    case "fast-forwarded":
-    case "created":
-      return;
-    case "refused-local-ahead":
-      p.log.error(`Local notes for "${identity}" are ahead of remote; ${operation} would discard them.`);
-      p.log.info("Run `arc user push` or `arc sync` to reconcile, then retry.");
-      process.exitCode = 1;
-      return;
-    case "refused-diverged":
-      p.log.error(
-        `Local and remote notes for "${identity}" have diverged; `
-        + `${operation} refuses diverged notes refs to preserve local notes.`,
-      );
-      p.log.info("Inspect with `arc user status`, then choose an explicit push or repair.");
-      process.exitCode = 1;
-      return;
-    case "remote-unavailable": {
-      const msg = gitFailureText(result.error) || result.error.message;
-      if (isMissingRemoteError(msg)) {
-        p.log.error(`No remote configured. ${capitalize(operation)} requires a remote repository.`);
-        p.log.info("Set up a remote with: git remote add origin <url>");
-        process.exitCode = 1;
-        return;
-      }
-
-      if (isRemoteError(msg)) {
-        p.log.error(`Remote unavailable. ${capitalize(operation)} requires access to the remote repository.`);
-        p.log.info("Check network, authentication, and repository permissions, then retry.");
-        process.exitCode = 1;
-        return;
-      }
-
-      if (isGitProcessError(result.error) && result.error.expectedOutcome === "absent-remote-ref") {
-        p.log.warn(`No notes found on remote for identity "${identity}".`);
-        p.log.info("The identity may not have pushed notes, or the name may be incorrect.");
-        process.exitCode = 1;
-        return;
-      }
-
-      p.log.error(`Failed to ${operation} user notes: ${msg}`);
-      process.exitCode = 1;
-      return;
-    }
-    default:
-      return assertNever(result);
-  }
-}
-
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 // --- Identity ---

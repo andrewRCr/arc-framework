@@ -1,13 +1,9 @@
 /**
  * User command E2E tests.
- *
- * Exercises `arc user add`, save/load round-trip, error handling when
- * identity is missing, and the full push/pull portability contract
- * across cloned repositories.
  */
 
 import { execFile } from "node:child_process";
-import { access, mkdir, readFile, rm } from "node:fs/promises";
+import { access, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
@@ -15,7 +11,6 @@ import { runArc, runArcNoTty, createTempRepo, cleanupTempDir } from "./helpers.j
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { expectPersonalFileSet, expectStoredPersonalFileSet } from "./personal-file-set.js";
-import { storeImportedRefusal } from "../../src/lib/store/store-imported.js";
 import { LocalSyncStateSchema } from "../../src/lib/user-sync/sync-state.js";
 
 const execFileAsync = promisify(execFile);
@@ -92,9 +87,7 @@ describe("user add", () => {
   });
 });
 
-describe("user save/load", () => {
-  // Saving and loading the identity's files through user notes, and the in-repo arm's refusal once the store is
-  // imported, are the in-repo store's: the store retires user notes and refuses their writers.
+describe("user save", () => {
   useInRepoStoreForEach();
   let tmpDir: string;
 
@@ -106,7 +99,7 @@ describe("user save/load", () => {
     await cleanupTempDir(tmpDir);
   });
 
-  it("save/load round-trip: files restored after deletion", async () => {
+  it("save", async () => {
     await commitInitializedRepository(tmpDir);
 
     // User directory exists after init (WORKING-MEMORY.md)
@@ -123,43 +116,6 @@ describe("user save/load", () => {
       version: 4,
       sourceOperation: "save",
     });
-
-    // Delete user directory
-    await rm(userDir, { recursive: true, force: true });
-    expect(await pathExists(userDir)).toBe(false);
-
-    // Load user directory from git note
-    const load = await runArc(["user", "load"], tmpDir);
-    expect(load.exitCode).toBe(0);
-    const loadOutput = load.stdout + load.stderr;
-    expect(loadOutput).toContain("Load");
-    expect(LocalSyncStateSchema.parse(JSON.parse(await readFile(syncStatePath, "utf8")))).toMatchObject({
-      version: 4,
-      sourceOperation: "load",
-    });
-
-    // Files restored
-    expect(await pathExists(join(userDir, "WORKING-MEMORY.md"))).toBe(true);
-  });
-
-  it("refuses an imported-store load with its condition and remedy, then loads after removal", async () => {
-    await commitInitializedRepository(tmpDir);
-    const userDir = join(tmpDir, ".arc", "user", "test-user");
-    expect((await runArc(["user", "save"], tmpDir)).exitCode).toBe(0);
-    await rm(userDir, { recursive: true, force: true });
-    const registry = "refs/arc/project/registry";
-    await git(["update-ref", registry, "HEAD"], tmpDir);
-
-    const load = await runArcNoTty(["user", "load"], tmpDir);
-
-    expect(load.exitCode).toBe(1);
-    const refusal = storeImportedRefusal();
-    expect(load.stderr).toContain(refusal.condition);
-    expect(load.stderr).toContain(refusal.remedy.text);
-    expect(await pathExists(join(userDir, "WORKING-MEMORY.md"))).toBe(false);
-    await git(["update-ref", "-d", registry], tmpDir);
-    expect((await runArcNoTty(["user", "load"], tmpDir)).exitCode).toBe(0);
-    expect(await pathExists(join(userDir, "WORKING-MEMORY.md"))).toBe(true);
   });
 
   it("save without identity exits non-zero", async () => {
@@ -238,64 +194,5 @@ describe("sync orchestrator", () => {
     await expect(
       git(["notes", "--ref", "refs/notes/arc/user/test-user", "show", "HEAD"], tmpDir),
     ).resolves.toContain("WORKING-MEMORY.md");
-  });
-});
-
-describe("user push/pull portability", () => {
-  // Carrying the identity's files between clones as user notes is the in-repo store's, which alone keeps user notes.
-  useInRepoStoreForEach();
-  let tmpDir: string;
-  let bareDir: string;
-  let cloneDir: string;
-  const tempDirs: string[] = [];
-
-  beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized");
-    tempDirs.push(tmpDir);
-  });
-
-  afterEach(async () => {
-    for (const dir of tempDirs) {
-      await cleanupTempDir(dir);
-    }
-    tempDirs.length = 0;
-  });
-
-  it("full portability: save → push → clone → pull → load restores files", async () => {
-    await commitInitializedRepository(tmpDir);
-
-    // Save user directory to git note
-    const save = await runArc(["user", "save"], tmpDir);
-    expect(save.exitCode).toBe(0);
-
-    // Create bare remote and add as origin
-    bareDir = join(tmpDir, "bare-remote.git");
-    await git(["init", "-b", "main", "--bare", bareDir], tmpDir);
-    await git(["remote", "add", "origin", bareDir], tmpDir);
-
-    // Push commits and notes
-    const branch = await git(["branch", "--show-current"], tmpDir);
-    await git(["push", "origin", branch], tmpDir);
-    const push = await runArc(["user", "push"], tmpDir);
-    expect(push.exitCode).toBe(0);
-
-    // Clone fresh repo from bare
-    cloneDir = join(tmpDir, "fresh-clone");
-    await git(["clone", bareDir, cloneDir], tmpDir);
-
-    // Configure identity in clone
-    await git(["config", "arc.identity", "test-user"], cloneDir);
-
-    // Pull user notes
-    const pull = await runArc(["user", "pull"], cloneDir);
-    expect(pull.exitCode).toBe(0);
-
-    // Load user directory from note
-    const load = await runArc(["user", "load"], cloneDir);
-    expect(load.exitCode).toBe(0);
-
-    // Verify files are present in the clone
-    const userDir = join(cloneDir, ".arc", "user", "test-user");
-    expect(await pathExists(join(userDir, "WORKING-MEMORY.md"))).toBe(true);
   });
 });

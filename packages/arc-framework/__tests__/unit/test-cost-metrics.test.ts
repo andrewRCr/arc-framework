@@ -22,7 +22,6 @@ describe("resolveTimeoutHeadroom", () => {
 describe("substrate-bound share", () => {
   it.each([
     "__tests__/integration/user.test.ts",
-    "__tests__/integration/user-notes-compaction.test.ts",
     "__tests__/integration/notes-publication-proof.test.ts",
     "__tests__/integration/sync-state-ref.test.ts",
     "__tests__/integration/multi-clone.test.ts",

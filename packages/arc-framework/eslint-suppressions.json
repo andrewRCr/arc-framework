@@ -194,14 +194,6 @@
       "count": 3
     }
   },
-  "src/commands/user/compact.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/commands/user/drift.ts": {
     "arc/surface-names": {
       "count": 1
@@ -534,22 +526,11 @@
       "count": 1
     }
   },
-  "src/handlers/user-sync.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/handlers/user.ts": {
     "arc/store-raw-state": {
       "count": 1
     },
     "jsdoc/require-jsdoc": {
-      "count": 6
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 2
     }
   },

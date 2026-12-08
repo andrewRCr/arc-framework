@@ -8,7 +8,6 @@ import type { GitExec } from "../../src/lib/git/exec.js";
 import { storeImported, StoreImportedError, storeImportedRefusal } from "../../src/lib/store/store-imported.js";
 import { runUserLoad, runUserSave } from "../../src/commands/user/save-load.js";
 import { runUserFetch, runUserPull, runUserPush } from "../../src/commands/user/push-fetch.js";
-import { runUserCompact } from "../../src/commands/user/compact.js";
 import { transactTransientIdentities } from "../../src/lib/errand/identity-transaction.js";
 import { reconcileErrandPush } from "../../src/lib/errand/merge.js";
 import { TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
@@ -121,7 +120,7 @@ describe("sealed writes", () => {
     const writers = [
       () => runUserRenameWorkspace({ cwd: root, exec, identity: IDENTITY, oldWuName: "alpha", newWuName: "beta" }),
       () => runUserLoad(options),
-      () => runUserPush(options), () => runUserFetch(options), () => runUserPull(options), () => runUserCompact(options),
+      () => runUserPush(options), () => runUserFetch(options), () => runUserPull(options),
     ];
     await whileImported(async () => {
       for (const write of writers) await expect(write()).rejects.toBeInstanceOf(StoreImportedError);

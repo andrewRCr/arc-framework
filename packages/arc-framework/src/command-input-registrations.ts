@@ -104,7 +104,6 @@ import {
   userInboxListCommandInputPolicyDeclarations,
   userInboxListCommandInputRegistration,
 } from "./handlers/user-inbox-list.js";
-import { userSyncCommandInputPolicyDeclarations } from "./handlers/user-sync.js";
 import type { CommandInputDeclaration } from "./lib/command-input/declaration.js";
 import { viewCommandInputPolicyDeclarations, viewCommandInputRegistration } from "./handlers/view.js";
 import {
@@ -201,7 +200,6 @@ export const commandInputPolicyDeclarations = [
   ...editorCommandInputPolicyDeclarations,
   ...userCommandInputPolicyDeclarations,
   ...userInboxListCommandInputPolicyDeclarations,
-  ...userSyncCommandInputPolicyDeclarations,
   ...viewCommandInputPolicyDeclarations,
   ...refStoreCommandInputPolicyDeclarations,
   ...validateFrontmatterInputPolicyDeclarations,

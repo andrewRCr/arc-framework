@@ -168,10 +168,6 @@ describe("command-input no-input matrix", () => {
         // The stub is a store record, so no tracked file changes.
         expect(stubbed.exitCode, JSON.stringify(stubbed)).toBe(0);
       }
-      if (entry.setup === "local-notes") {
-        const saved = await runArcNoTty(["--no-input", "user", "save"], cwd);
-        expect(saved.exitCode, JSON.stringify(saved)).toBe(0);
-      }
       if (entry.setup === "store-pointer") {
         await mkdir(join(cwd, ".arc", "system"), { recursive: true });
         await writeFile(join(cwd, ".arc", "system", "arc-config.yml"), 'storage.backing_repository: "https://example.invalid/project-state.git"\n');
@@ -191,8 +187,6 @@ describe("command-input no-input matrix", () => {
         await git(cwd, ["push", "-u", "origin", "main"]);
       }
       const before = entry.preservesWorktree === true ? await git(cwd, ["status", "--porcelain=v1"]) : undefined;
-      const notesBefore = entry.setup === "local-notes"
-        ? await git(cwd, ["rev-parse", "refs/notes/arc/user/matrix"]) : undefined;
       // Reading the store can write its version token before the command refuses.
       const ignoredRef = entry.setup === "store-pointer" ? STORE_READ_TOKEN_REF : undefined;
       const refsBefore = entry.preservesWorktree === true ? await stateRefs(cwd, ignoredRef) : undefined;
@@ -225,9 +219,6 @@ describe("command-input no-input matrix", () => {
         expect(`${result.stdout}\n${result.stderr}`).toContain(
           "could not completely expand remote work-unit candidates; retry `arc start`.",
         );
-      }
-      if (notesBefore !== undefined) {
-        expect(await git(cwd, ["rev-parse", "refs/notes/arc/user/matrix"])).toBe(notesBefore);
       }
       if (refsBefore !== undefined) expect(await stateRefs(cwd, ignoredRef)).toBe(refsBefore);
       const after = entry.preservesWorktree === true ? await git(cwd, ["status", "--porcelain=v1"]) : undefined;

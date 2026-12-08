@@ -27,6 +27,23 @@ describe("built CLI navigation", () => {
     }
   });
 
+  it.each(["load", "push", "fetch", "pull", "compact", "sync"])(
+    "rejects the retired notes command user %s and omits it from user help",
+    async (name) => {
+      const cwd = await mkdtemp(join(tmpdir(), "arc-retired-user-command-"));
+      try {
+        const removed = await runCli(["user", name], { cwd });
+        expect(removed.exitCode).toBe(1);
+        expect(removed.stderr).toContain(`unknown command '${name}'`);
+        const help = await runCli(["user", "--help"], { cwd });
+        expect(help.exitCode).toBe(0);
+        expect(help.stdout).not.toMatch(new RegExp(`^ {2}${name}\\b`, "mu"));
+      } finally {
+        await rm(cwd, { recursive: true, force: true });
+      }
+    },
+  );
+
   it.each(["", "review", "user", "errand", "release", "delivery"])("covers every child exactly once in %s help", async (path) => {
     const cwd = await mkdtemp(join(tmpdir(), "arc-inventory-help-"));
     try {

@@ -61,7 +61,6 @@ import {
 } from "../../src/commands/user.js";
 import { runUserRenameWorkspace } from "../../src/lib/work-unit/rename-user-workspace.js";
 import { pushNotesWithReconcile } from "../../src/handlers/push-recovery.js";
-import { decideSyncAction } from "../../src/handlers/user-sync.js";
 import { createSyncOutput } from "../../src/lib/sync-output.js";
 import {
   getMaterializedBaselineStampPath,
@@ -2260,7 +2259,6 @@ describe("user status", () => {
     const ancestorState = await inspectUserSyncState({ cwd: tempDir, io, identity: "test-user" });
     expect(ancestorState.remoteStatus).toBe("in sync");
     expect(ancestorState.localNoteFreshness?.state).toBe("ancestor");
-    expect(decideSyncAction(ancestorState)).toBe("push");
 
     // A save attaches a note to current HEAD; freshness returns to current-head.
     await runUserSave({ cwd: tempDir, io, identity: "test-user" });
