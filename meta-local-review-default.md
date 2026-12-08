@@ -19,7 +19,7 @@
 
 - **Next Action:** create-spec — begin at its entry read, with `draft-local-review-default.md` as the settled design
 
-- **State at Handoff:** `4c4c038c71a12bc3e3a5138d0634393db9351e36`
+- **State at Handoff:** `24c68ae669ba187929dc0d6f7066e2fcf37bb07f`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
 
 - **PR URL:** [none]
@@ -46,12 +46,13 @@
 - The Owner's choice for this unit's evaluator and design-review runs: Codex, not Claude ("use codex, not claude, for
   these", said for the walk's evaluator runs and kept for the design reviews).
 - `cohort-review-right-sizing.md` still describes this unit as holding the lane's removal (one unit, about 13,400 lines
-  deleted, ahead of `review-source-authority`). Those lines predate the split: `frontline-lane-removal` holds the
-  removal, and this unit is the default alone. The project manager and `review-orchestration-right-sizing`'s session
-  were told at the split; the record's edit is theirs with the Owner.
-- Open with other sessions, none blocking create-spec: `review-orchestration-right-sizing` repoints its `Depends On` to
-  `frontline-lane-removal` (approved by the Owner at 3:15 pm CT; the move is its owner's); the Owner has not said
-  whether a version boundary reopens that unit's "stored review shapes only gain" rule; personal inbox capture
+  deleted, ahead of `review-source-authority`, with `2b684c4c` in its inbound list). Those lines predate the split and
+  the entry's move: `frontline-lane-removal` holds the removal, `review-orchestration-right-sizing` holds `2b684c4c`,
+  and this unit is the default alone. The project manager was told at the split; the record's edit is theirs with the
+  Owner.
+- Settled with other sessions after capture: `review-orchestration-right-sizing` now depends on
+  `frontline-lane-removal`, holds the full-protection Errand's push moving behind its review, and withdrew its "stored
+  review shapes only gain" rule (the Owner, 3:49 pm CT). Still open, not blocking create-spec: personal inbox capture
   `dc02b5e4` is moot since the split and is the Owner's to delete.
 - The walk's command results, the four review reports with their prompts, and the boundary trace's two inventories are
   kept in this unit's runs folder outside the repository; the throwaway walk projects were in a session scratch folder
