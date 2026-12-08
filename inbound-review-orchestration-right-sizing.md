@@ -3,7 +3,8 @@
 ## Inbound
 
 ### `[ ]` **Include carrier-native review blockers in integration readiness**
-- _WU_Target:_ `review-orchestration-right-sizing`
+- _WU_Target:_ `review-source-authority`
+- _Shapes:_ `What an Owner-accepted stop settles on the host: a provider's blocking review, beside a1ad620a and 6b2e3859`
 - _Created:_ `2026-09-16`
 - _Id:_ `3338762c`
 
