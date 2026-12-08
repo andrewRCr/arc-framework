@@ -815,7 +815,7 @@ each decodes every archived unit once.
   more ended units cost 0.09 s instead of 0.66 s.
 - **Level 5 still misses the bar at 2,000 units, by 0.55 s.** Its profile is decoding: each archived unit is
   decoded six times, once a listing (`decodeArchivedListing` 0.74 s, `decodeRecord` 0.46 s,
-  `captureArchivedFolders` 0.34 s, `validateExcludedRecord` 0.23 s). The prototype's decoded-listing reuse does not
+  `captureArchivedFolders` 0.34 s, the prototype's `validateExcludedRecord` 0.23 s). Its decoded-listing reuse does not
   reach these listings. Decoded once a command, at the 0.25 ms a unit the 1 s commands show, session start would
   be about 1.2–1.4 s at 2,000 units. That is a projection, not a measurement.
 - **The unswitched build does not survive this size,** and most of its 22 minutes is command start, not session
@@ -1088,9 +1088,12 @@ review of this draft is where they are accepted or changed:
   session start reports).
 - The ADR dispositions of decisions 24 to 30.
 
-Not yet covered:
+For the spec's grounding:
 
-- Former names for an entry written by a sync merge or by a decompose.
+- Former names agree with the history walks where a rename wrote them (`renameLineageOwner`). A sync merges the
+  entry (`mergeLineageAliases`, under `mergeSyncMetadata` and the two withdraw paths), and no decompose path
+  writes one, since a decompose renames nothing. Not compared: a unit renamed before the registry kept former
+  names, which the history walk would still find.
 
 ### Unmeasured
 
