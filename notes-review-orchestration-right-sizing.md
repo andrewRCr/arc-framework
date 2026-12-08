@@ -242,3 +242,10 @@ The draft holds each decision, by subject. Settled so far:
   look whose findings were all fixed under the advance word, with the lane's bar met, does not stop and the publication
   ask lists the fixes (F15); and the sixth step's wording for the manual cadence (F22). Remaining: the moved-head
   decision (F1, F2), which waits on the probe, and the table of cases.
+- Decided (the Owner, 4:14 pm CT, "yes, agreed"): the moved-head rule becomes the would-land comparison (F1, F2), after
+  an adversarial probe ran 40 histories (42 decisions; the 1:45 pm restatement wrong on 15, the comparison on the 5
+  where Git's own clean merge is wrong). Kept with the unit's review evidence: the probe's report, its script and its
+  decision matrix. Entry `9021e687` is folded under After the head moves. The fix check is scoped by the difference
+  from the reviewed draft and given the script. Held until the fix check has attacked the rule: the cohort record's
+  line that names the 1:45 pm restatement as binding, and the notice to the project manager for the rebuild. Entry
+  `5d49a058` arrived at 4:13 pm CT from the same unit and waits for the Owner's fold.
