@@ -5077,3 +5077,24 @@
 - _Captured during:_ `local-review-default` draft-design, design review (fresh loop, pass 1), 2026-12-08; the home
   confirmed by the project manager.
 
+### `[ ]` **Let an adversarial pass record say which review loop its pass belongs to**
+- _WU_Target:_ `review-orchestration-right-sizing`
+- _Shapes:_ `§ Design, Pass records (what one planning pass record carries)`
+- _Created:_ `2026-12-08`
+- _Id:_ `bfd12b39`
+
+- _Observation:_ `arc review adversarial record` takes `pass: { number, cap }` and assigns the stored key's number
+  itself, in sequence per activity (`nextPassNumber`). A review loop that ends in a return to shaping is followed by
+  a fresh loop with a fresh cap, so the request's number is the pass's place in its loop while the key counts every
+  pass of the activity. Nothing in the request or the record names the loop. A request whose number exceeds its cap
+  is refused without an over-cap approval, which is right for one loop and wrong for the third loop's first pass.
+
+- _Observation:_ in `local-review-default`'s planning on 2026-12-08, three loops each ended as re-entered. The
+  second loop's record was written with `pass: { number: 2, cap: 2 }` where 1 of 2 was meant, and a create-only
+  record cannot be corrected; its report text carries the truth.
+
+- _Approach:_ decide whether the record gains a loop field, or the verb's help and schema say that `number` is
+  counted within the loop and the key is not.
+
+- _Captured during:_ `local-review-default` draft-design, at handoff, 2026-12-08.
+
