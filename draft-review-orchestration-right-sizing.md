@@ -28,13 +28,12 @@
     - Two throughline lines wait on `applicability-by-head-movement`: who judges an overlap with base movement, and
       when a hand-resolved base conflict stops. With them, how a lane closes under `full-final` once the applicability
       ask goes (Coordination).
-    - The trace of what the work-unit checkpoint guards that the Errand's merge does not is partial (The head-bound
-      model).
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: whether `logicalPass` can leave the records.
-- **Next:** an ADR disposition for each decision, then the readiness assessment. Readiness waits on
-  `applicability-by-head-movement`'s outcome for the two throughline lines and lane closure.
+- **Next:** the readiness assessment found two gaps, both under Open: the accepted stop at a new head (a lean, for the
+  Owner) and `applicability-by-head-movement`'s outcome for the two throughline lines and lane closure. Then the
+  stage's author checks and review offer.
 
 ---
 
@@ -218,11 +217,14 @@ named code and constraints the specs need. The throughline above is what they se
 
 Read from the code; these decide nothing:
 
-- **What the work-unit checkpoint guards that the Errand's merge does not** (a partial trace): a missing
-  Candidate; a change no recorded response explains (`candidate-unexplained-delta`); verification owed after a
-  fix (`candidate-convergence-pending`); a stale publication (`candidate-publication-stale`); a pending hosted
-  reservation; a Candidate record that moved under the checkpoint (`candidate-record-moved`); and an incomplete
-  lifecycle. The arms at merge time match: checks pending, failed, head moved, merge method moved.
+- **What the work-unit checkpoint guards that the Errand's merge does not.** Its refusals in `scripts/integration` that
+  the Errand's merge lacks, and what each becomes without the record: `candidate-missing`, `candidate-record-moved`,
+  `candidate-publication-stale` and `candidate-publication-boundary-staged` exist for the record and go with it;
+  `candidate-unexplained-delta` (a change no recorded response explains) and `bounded-review-residual` become head
+  movement since the last look, which `applicability-by-head-movement` routes; `candidate-convergence-pending`
+  (verification owed after a fix) becomes the fix's fresh read and its checks; `hosted-reservation-pending` stays for a
+  project that opts into hosted review; `lifecycle-incomplete` stays. The arms at merge time match: checks pending,
+  failed, head moved, merge method moved. The reason names are read from source; the spec grounds each arm's behavior.
 - **What the Errand path shares with the Candidate path.** `status-errand.ts` uses the same contribution proof
   (`projectGitReviewContributionApplicability`), overlap analysis (`analyzeRevisionOverlap`) and
   evidence-applicability reducer. What it lacks is the record: the attestation, the per-path subject snapshot,
@@ -513,6 +515,37 @@ From the inbound entries:
   models need (the Owner's lean), detail that arrives from the CLI at the step or refusal that needs it, or a setting.
   A model's own judgment of whether it needs detail is unreliable. `workflow-eval-harness` judges a stripped version on
   more than one model tier.
+
+### ADR dispositions
+
+One list for the decisions above. Each ADR file is written with the build, in the change that completes it.
+
+- **A new ADR: the throughline.** What must hold, the sequence for one change, and who decides, with the alternatives
+  turned down. It records these decisions: review, verification and merge bind to a head with no Candidate record for
+  an Errand or a singleton, and no verification record; the verification report arrives in the publication ask; the
+  criteria read always runs; one ask per look, with the review terms shown once; every approved fix gets a fresh read;
+  what ends a review lane; and what an Owner-accepted stop survives. It is also the throughline's shipped rationale,
+  which the cohort's closeout asks for.
+- **An amendment to ADR-029** (the CLI, agent and human division). Its third item keeps finding-driven fixes and
+  pass-ceiling overrides with the human. Three decisions change how that authority is exercised without moving it:
+  fixes may be approved in advance, once per unit; the author check's findings take the in-scope path; and a lane that
+  meets the bar ends with no ceiling ask, while the last allowed pass carries the choice in its own ask.
+- **An amendment to ADR-034.** Its 2026-09-10 amendment has the disposition approval authorize a verification scope per
+  fix, bound by a lineage attestation. No scope is approved per fix, and the attestation goes with the Candidate for an
+  Errand and a singleton; the amendment notes that the new ADR displaces it there.
+- **Covered by ADR-029** as it stands: the stop test, the step test for the agent, and one dispatch carried by the CLI,
+  which its first item already assigns.
+- **Covered by ADR-036** as it stands: pass records, whose eleventh point already has the pass record carry each
+  finding's origin; and the disposition rule for a plan, which changes what the session recommends and not who
+  approves.
+- **`none`, tactical:** two workflows split at publication; the slimmer criteria walk; the design reaching reviewers
+  through the brief and `storage.track_design_docs` defaulting to `none`; alignment checks and completion notes only on
+  a deviation; one counter shown; counting a cause's looks across approved fixes; the one text.
+- **`none`, meets no criterion:** the scope, the aim, the vocabulary, no new configuration axis, publication staying a
+  stop, the composition with `autonomy-levels`, both boundary decisions, and the withdrawn merge-approval carry, which
+  is a non-goal.
+- **Decided in another unit, which carries the disposition:** the review posture, local review by default, and
+  applicability by head movement.
 
 ### Pass records
 
