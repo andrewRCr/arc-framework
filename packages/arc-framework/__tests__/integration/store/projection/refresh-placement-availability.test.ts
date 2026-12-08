@@ -146,39 +146,46 @@ it("lays a peer's update from its own primary while the active inventory listing
   expect((await h.disk()).state).toBe(version);
 }, AVAILABILITY_TIMEOUT_MS);
 
-async function laidPeerNotes(h: Awaited<ReturnType<typeof fixture>>) {
-  const notes = await seed(h.f, recordReferences["work-item/notes"](h.peer.reference.owner), "Peer notes.\n");
+async function laidPeerNotes(h: Awaited<ReturnType<typeof fixture>>, placement: "active" | "backlog" = "active") {
+  const peer = placement === "active" ? h.peer : await seed(h.f, recordReferences["work-item/meta"](OwnerIdentitySchema.parse({
+    type: "work-item", name: "delta" })), makeMetaFixture("delta", { state: "Planning", owner: "andrew", workClass: "Light",
+    priority: "P1", currentWorkflow: "draft-design", nextAction: "Initial peer action" }), { kind: "backlog", commitment: "planned" });
+  const notes = await seed(h.f, recordReferences["work-item/notes"](peer.reference.owner), "Peer notes.\n");
   await h.cycle();
-  const path = ".arc/active/in-flight/beta/notes-beta.md";
+  const name = peer.reference.owner.name;
+  const path = placement === "active" ? `.arc/active/in-flight/${name}/notes-${name}.md` : `.arc/backlog/planned/${name}/notes-${name}.md`;
   expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Peer notes.\n");
-  return { notes, path };
+  return { peer, notes, path };
 }
 
-it("holds a peer's changed notes while its owner listing omits its unreadable metadata", async () => {
-  const h = await fixture();
-  const { notes, path } = await laidPeerNotes(h);
-  const before = await h.disk();
-  success(await h.f.store.write(update(h.f, h.peer, h.peer.content.replace("Initial peer action", "Updated peer action"))));
-  success(await h.f.store.write(update(h.f, notes, "Updated peer notes.\n")));
-  const version = success(await h.f.store.version());
-  let failed = true;
-  const store = overrideEngineStore(h.f.store, {
-    list: async input => {
-      const listing = await h.f.store.list(input);
-      if (!failed || input.owner?.name !== "beta" || listing.status !== "ok" || listing.result.status !== "complete") return listing;
-      return { status: "ok", result: { ...listing.result, missed: true,
-        records: listing.result.records.filter(record => record.reference.kind !== "work-item/meta"),
-        diagnostics: [{ kind: "unreadable", key: "meta", condition: "Peer metadata unreadable.", remedy: { text: "Repair it." } }] } };
-    },
-  });
-  await h.cycle(store);
-  expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Peer notes.\n");
-  expect((await h.disk()).state).toBe(before.state);
-  failed = false;
-  await h.cycle(store);
-  expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Updated peer notes.\n");
-  expect((await h.disk()).state).toBe(version);
-}, AVAILABILITY_TIMEOUT_MS);
+for (const placement of ["active", "backlog"] as const) {
+  it(`holds a peer's changed ${placement} notes while its owner listing omits its unreadable metadata`, async () => {
+    const h = await fixture();
+    const { peer, notes, path } = await laidPeerNotes(h, placement);
+    const before = await h.disk();
+    success(await h.f.store.write(update(h.f, peer, peer.content.replace("Initial peer action", "Updated peer action"))));
+    success(await h.f.store.write(update(h.f, notes, "Updated peer notes.\n")));
+    const version = success(await h.f.store.version());
+    let failed = true;
+    const store = overrideEngineStore(h.f.store, {
+      list: async input => {
+        const listing = await h.f.store.list(input);
+        if (!failed || input.owner?.name !== peer.reference.owner.name || listing.status !== "ok"
+          || listing.result.status !== "complete") return listing;
+        return { status: "ok", result: { ...listing.result, missed: true,
+          records: listing.result.records.filter(record => record.reference.kind !== "work-item/meta"),
+          diagnostics: [{ kind: "unreadable", key: "meta", condition: "Peer metadata unreadable.", remedy: { text: "Repair it." } }] } };
+      },
+    });
+    await h.cycle(store);
+    expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Peer notes.\n");
+    expect((await h.disk()).state).toBe(before.state);
+    failed = false;
+    await h.cycle(store);
+    expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Updated peer notes.\n");
+    expect((await h.disk()).state).toBe(version);
+  }, AVAILABILITY_TIMEOUT_MS);
+}
 
 it("lays a visible peer's notes while another re-planned peer's metadata holds a stored conflict", async () => {
   const h = await fixture();

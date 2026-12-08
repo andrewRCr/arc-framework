@@ -43,7 +43,8 @@ export function isClaimedProjectionOwner(claim: ProjectionClaim, owner: OwnerIde
  * Project visible records through the same semantic layout addresses commands use.
  * @param options - Whether the own unit's read failed, and the owners a re-plan lays. Outside the cohort view their
  *   view membership then comes from their own primaries rather than the whole active inventory, and placement is
- *   decided only for them: another owner's indexed paths keep the placement its own primary read established.
+ *   decided only for them: another owner's indexed paths keep the placement its own primary read established. In
+ *   every view, a re-planned owner whose listing came back incomplete without its primary keeps all its indexed paths.
  */
 export async function desiredProjectionPaths(root: ProjectionRootState, inventory: ProjectionInventory,
   options: { readonly ownUnavailable?: boolean; readonly scope?: { readonly owners: readonly OwnerIdentity[] } } = {}): Promise<DesiredProjection> {
@@ -51,8 +52,9 @@ export async function desiredProjectionPaths(root: ProjectionRootState, inventor
   const matches = primaries.filter(record => isClaimedProjectionOwner(root, record.reference.owner) && record.placement?.kind === "active");
   const own = matches.length === 1 ? matches[0]?.reference.owner ?? null : null;
   if (matches.length > 1) root.context.report?.({ path: root.checkout, copy: null, mark: claimClashMark(root.claim, matches) });
+  const replanned = options.scope?.owners;
   // A cohort view needs other units' cohort fields, so it keeps the whole inventory read.
-  const scoped = root.view.mode === "cohort" ? undefined : options.scope?.owners;
+  const scoped = root.view.mode === "cohort" ? undefined : replanned;
   const selection = await selectProjectionView({ store: inventory.source, identity: root.identity, view: root.view, own,
     ...(scoped === undefined ? {} : { scope: inventory.records.filter(record => record.reference.kind === "work-item/meta"
       || record.reference.kind === "work-item/record") }) });
@@ -71,15 +73,14 @@ export async function desiredProjectionPaths(root: ProjectionRootState, inventor
     active: ActiveLayoutContext = { claim: root.claim, layoutActive: root.layoutActive }): boolean => {
     const address = identifyArcFileAddress(path, { active });
     if (address?.kind === "cohort-copy") return !unknownOwn && !unavailableCohorts.has(address.cohort);
+    // A re-planned owner whose listing came back incomplete without its primary has no placement to decide from.
+    if (reference.owner.type === "work-item" && replanned !== undefined && replanned.some(owner => sameOwner(owner, reference.owner))
+      && !inventory.complete(reference) && !primaries.some(primary => sameOwner(primary.reference.owner, reference.owner))) return false;
     if (!path.startsWith(`${resolveArcPath({ kind: "placement-root", tier: "active" })}/`) || reference.owner.type !== "work-item"
       || own !== null && sameOwner(reference.owner, own)) return true;
     // While the own unit is unknown, any unit the claim could name may belong in the own folder or out of it, in every view.
     if (unknownOwn && isClaimedProjectionOwner(root, reference.owner)) return false;
-    if (scoped !== undefined) {
-      if (!scoped.some(owner => sameOwner(owner, reference.owner))) return true;
-      // An owner whose listing came back incomplete without its primary has no placement to decide from.
-      if (!inventory.complete(reference) && !primaries.some(primary => sameOwner(primary.reference.owner, reference.owner))) return false;
-    }
+    if (scoped !== undefined && !scoped.some(owner => sameOwner(owner, reference.owner))) return true;
     return !unknownView || !unknownOwn && selection.references.some(selected => sameOwner(selected.owner, reference.owner));
   };
   for (const [path, record] of files) if (!placementKnown(path, record.reference)) files.delete(path);
