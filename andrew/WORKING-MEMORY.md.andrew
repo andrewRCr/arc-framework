@@ -88,20 +88,23 @@ lane admits instead of preparing. Once a review is prepared, run and attest it, 
 same pass. To switch source or take the Owner's stop after a cancel, move to a new head — the next fix commit or a base
 merge — never hand-edit review records.
 
-**At the integration checkpoint, a base conflict beyond ROADMAP has no typed path: merge by hand, and stop for
-approval before committing:**
+**At the integration checkpoint, a base conflict beyond ROADMAP has no typed path: merge by hand, and commit without
+asking unless the resolution is a design question:**
 _Remove when: a typed `arc base merge` continuation for substantive conflicts ships (`history-policy`'s inbound entry
 `90907993`, "Give the integration checkpoint a typed continuation for a base merge with substantive conflicts")._
 _Id:_ `3edf4733`
 
-Owner-approved, 2026-11-10, from `cohort-identity-verbs`' integration (13 conflicting paths).
-`arc integrate checkpoint` returns `blocked / stop` with reason `conflict`, and its remedy, `arc base drift --json`,
-only reports; `arc base merge` covers a clean or ROADMAP-only merge, and `integrate-work-unit.md` Step 10 has no arm
-for this case. Merge base with `git merge --no-commit` (never rebase a pushed branch), resolve, and stop at a
-structured approval gate before the commit: `DEV-RULES.ARC`'s provisional-candidate exception names only a typed base
-reconcile, so a hand-resolved merge is an ordinary change. Then run `arc check new-head --from <pre-merge head>`,
-push, and re-run the checkpoint. `arc hook-remedy-roadmap-conflict` acts only once every other conflict is staged, and
-exits 0 silently before then.
+Owner-approved, 2026-11-10, from `cohort-identity-verbs`' integration (13 conflicting paths); commit rule changed by
+the Owner, 2026-12-08 (#1480). `arc integrate checkpoint` returns `blocked / stop` with reason `conflict`, and its
+remedy, `arc base drift --json`, only reports; `arc base merge` covers a clean or ROADMAP-only merge, and
+`integrate-work-unit.md` Step 10's hand-resolve arm takes only the base-merge remedy's `conflict / stop`, not this
+case. Go by hand only when the conflict result's `payload.observation` shows `integrationEvidenceComplete: true` and an
+admission that is settled or refused only as `not-mergeable`; otherwise stop for the Owner. Merge base with
+`git merge --no-commit` (never rebase a pushed branch), resolve, and commit under that arm's rule and
+`DEV-RULES.ARC` § Review-Increment Invariant: no prior approval unless the resolution is a design question, and the
+commit body names each alternative set aside and why it is strictly worse. Then run
+`arc check new-head --from <pre-merge head>`, push, and re-run the checkpoint. `arc hook-remedy-roadmap-conflict` acts
+only once every other conflict is staged, and exits 0 silently before then.
 
 **`RELEASE-GATES.md`, `PM-NOTES.md`, `CINEXPLORER-MIGRATION.md` and `pm-briefs/` live in
 `~/dev/agents/arc-framework/pm/`:**
