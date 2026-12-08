@@ -134,13 +134,13 @@ compares the same tests on both revisions.
           session start's user-reference revalidation starts 3 Git processes for 5 and for 11 records (9 and 15 at the
           base); publication's reconcile apply 1 for 3 and for 6 records (3 and 6).
 
-### `[ ]` **1.5 Alias candidates resolved from one lookup capture — § 2.2**
+### `[x]` **1.5 Alias candidates resolved from one lookup capture — § 2.2**
 
 - _Goal:_ `artifactAliasTransitions` resolves every slug candidate absent from the index in one `lookupSlugs` call
   when the store offers it, and handles each result in candidate order as `artifactAliasLookup` does, so the starts
   inside `artifactAliasTransitions` no longer grow with the number of alias candidates.
 
-    - `[ ]` **1.5.a The batched path, and today's loop after a throw**
+    - `[x]` **1.5.a The batched path, and today's loop after a throw**
         - `artifactAliasTransitions` collects the candidates that parse as slugs and are absent from the index, in
           first-seen order, resolves them in one `lookupSlugs` when offered, and handles each result through one rule
           (`artifactAliasLookupTransitions`) whichever way it was read; without it, or after it throws, it looks up
@@ -148,7 +148,7 @@ compares the same tests on both revisions.
         - Tests: `store-reconcile-context-aliases.test.ts` (the ordered batch, mixed outcomes, the first other
           refusal, both fallbacks, an earlier refusal kept when a later candidate throws).
 
-    - `[ ]` **1.5.b The counting tests on the two reconciles that resolve aliases**
+    - `[x]` **1.5.b The counting tests on the two reconciles that resolve aliases**
         - `reconcile-alias-git-starts.test.ts`, through the command store at the workload's two sizes: the alias loop
           starts 2 Git processes for 9 and for 27 candidates on both session start's current-unit probe and
           publication's prepare (18 and 54 at the base).
