@@ -1075,8 +1075,9 @@ By the other things that vary:
 | The stack as a whole               | its own continuation and stops                      | the rebuild              |
 
 Grouping a chunked change's ask by chunk is designed here; the driver that runs a chunk series is
-`chunk-scope-binding`'s. Nothing in the decisions depends on where state is kept. This repository keeps it off the
-branch; what each record change looks like where it is kept on the branch is not designed here.
+`chunk-scope-binding`'s. This repository keeps state off the branch. Where a project keeps it on the branch the
+decisions are the same, and how each record change and the version boundary work there is for the spec;
+`frontline-lane-removal` lists that arm as an open point of its boundary.
 
 ### Carried to the spec
 
