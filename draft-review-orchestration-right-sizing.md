@@ -340,9 +340,9 @@ The rest is one coupled design and stays whole in this unit: the head-bound mode
 with its records and accepted stop, the single ask per look, and the driver that carries both, with the pass-record
 verbs as a phase of it. Its open items sit here, so cutting it further now would cut before the cuts are real.
 
-Decided (the Owner, 2026-12-08): the three parts are extracted as their own work units, the coupled design stays
-here, and the throughline is the contract the cohort's members share. Its text stays in this draft; the cohort's
-record names it and who consumes it, since a cohort record carries coordination and points at design. One work unit with a
+Decided (the Owner, 2026-12-08): the three parts are extracted as their own work units, the coupled design stays here,
+and the throughline is the contract the cohort's members share. Its text stays in this draft; the cohort's record
+names it and who consumes it, since a cohort record carries coordination and points at design. One work unit with a
 Delivery Plan was the alternative; no single review can hold the whole change.
 
 Names (agreed by the Owner, 2026-12-08): cohort `review-right-sizing`; members `review-guidance-cut`,
