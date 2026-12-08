@@ -857,6 +857,7 @@ Waiting on agreement, with the 2,000-unit figures:
 | `65f7ae1d` | reject  | The epoch outlives a command (§ The conditional tail). Its residual is held, below.          |
 | `fcd78bcf` | dismiss | `spec-git-read-reuse.md` § 3.2 commits that unit, now building, to this fix; not yet landed. |
 | `83ab318b` | fold    | § Scope boundary: the compaction seed is emitted from session start's own result.           |
+| `48147bdd` | dismiss | The stub's pointer to this fold, moved here so the stub could retire; the fold resolves it.  |
 | `66d98e09` | errand  | Stays a personal Errand capture (§ Command start and fan-out).                              |
 
 - **`65f7ae1d`'s residual.** The review response port's repeated listings (5.6% of
@@ -864,7 +865,8 @@ Waiting on agreement, with the 2,000-unit figures:
   the head-bound model keeps is read by that design's commands. Held in `review-orchestration-right-sizing`'s
   inbound list, shaping its § The head-bound model, where `30b7936f` reads each fact once a command.
 - **`session-init-performance`'s stub.** Folded whole (§ Scope boundary), so nothing is left for it to plan. Its
-  list's other entry, `48147bdd`, is the pointer to this fold. The stub is abandoned, citing this unit.
+  two inbound entries, `83ab318b` and `48147bdd`, moved to this unit's list and are disposed above. The stub is
+  abandoned, citing this unit.
 
 ## Scope boundary (Won't Do)
 
