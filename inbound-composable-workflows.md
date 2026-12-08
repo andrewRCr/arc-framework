@@ -529,3 +529,24 @@
 
 - _Captured during:_ `project-manager.ARC`, a process review of `seam-delivery-review`'s landing, 2026-11-02.
 
+### `[ ]` **Let commands carry the task close and the session-start steps (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `053c1963`
+
+- _Observation:_ The audit classed the five most-run workflows outside review by section (`session-init`,
+  `session-recover`, `session-handoff`, `process-task-loop`, `run-errand`; 138.5 KB at `3803f2b580`). 63% is steps a
+  session carries out by hand that a command could perform or print. Two parts belong here:
+  - **Closing a task, `process-task-loop` item 5 and § Crash Recovery, 5.2 KB.** Deferrals, state-only closes, the
+    commit that closes its tasks, capture of earlier commits, the save, and then a check that the save stored the edit
+    ("A successful save can still leave a file's edit unstored"). In 56 transcripts `arc release commit` ran 1,671
+    times in 38 sessions and `arc save` 594 times in 23.
+  - **Starting a session, `session-init` L23–104, 6.7 KB.** The workflow is an interpreter for the compiled agenda:
+    it builds the invocation, runs each `exec` step's fixed arguments, recompiles and carries answers.
+    `arc agenda session-init` ran in 52 sessions.
+
+- _Approach:_ one closing command that commits, closes the tasks it carries, saves and confirms the edit is stored,
+  with a recovery scan as its own command. The agenda's `exec` steps are commands with fixed arguments, so the CLI can
+  run them and return the next step that needs the session.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
+
