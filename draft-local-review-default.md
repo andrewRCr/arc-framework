@@ -268,7 +268,8 @@ Three things the Errand half showed:
 - A hosted provider's blocking review at merge, and hosted sources' own defects (`review-source-authority`).
 - A second reviewer on one change, whether as a required second source or a pass rule over model families. No setting
   asks for complete passes from two sources, and no local review record names a model (Traced, Sources). Trigger: a
-  project asks for one.
+  project asks for one. The Owner measures it (2026-12-08, 3:50 pm CT): the trigger is a request, and today every
+  project is the Owner's.
 - Migration or a notice for the changed default: none, under the pre-release posture (Design, No migration and no
   notice). Migrating a project's config when ARC's keys change is `config-migration-registry`'s.
 - Review for an Errand under partial protection (`c968060e`), and moving a full-protection Errand's push behind its
@@ -279,7 +280,9 @@ Three things the Errand half showed:
 - A rule for a source list that changes while a review is in flight (`review-source-authority`, `a5a53f8e`).
 - This repository's own source list.
 - The evaluator's isolation (`review-evaluator-isolation`).
-- The pages under `docs/`, which the documentation sweep rewrites as a whole (`docs-content-sweep`).
+- The pages under `docs/`, which the documentation sweep rewrites as a whole (`docs-content-sweep`). The two pages this
+  unit's change makes stale are personal inbox capture `8bff136c`, targeted at that unit; the next inbox drain routes it
+  into its inbound list.
 
 ## Coordination
 
