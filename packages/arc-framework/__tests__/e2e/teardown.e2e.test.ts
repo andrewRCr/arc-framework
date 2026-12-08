@@ -158,7 +158,7 @@ describe("arc teardown (CLI surface)", () => {
 
   it.each([
     { mode: "husk", staged: false }, { mode: "remove", staged: false }, { mode: "husk", staged: true },
-  ])("honors self disposition for a decomposition candidate: $mode, staged=$staged", async ({ mode, staged }) => {
+  ])("honors self disposition for a marked recordless branch: $mode, staged=$staged", async ({ mode, staged }) => {
     tmpDir = await initializedRepository("initialized");
     worktreeParent = await mkdtemp(join(tmpdir(), "arc-candidate-self-"));
     await git(tmpDir, ["add", "."]);

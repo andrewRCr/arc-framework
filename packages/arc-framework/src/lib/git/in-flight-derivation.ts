@@ -27,7 +27,6 @@ import { validateState, WORK_UNIT_STATE_ORDER, type WorkUnitState } from "../ker
 import { emptyParsedMetaRecord, parseMetaRecord } from "../active/meta-reader.js";
 import { type ParsedMetaRecord } from "../active/meta-schema.js";
 import { branchToWorkUnitSlug } from "../work-unit/work-unit-slug.js";
-import { isDecomposeCandidateBranch } from "../work-unit/decompose-candidate.js";
 import type { DerivedCheckoutRow } from "../locus/derived-roster.js";
 import { locusOwnsBranch } from "../session-init/locus-classification.js";
 
@@ -282,28 +281,6 @@ export interface DeriveInFlightOptions {
   prSource?: PrSource;
 }
 
-async function deriveOwnedDecompositionCandidateBranches(
-  worktreePaths: ReadonlyMap<string, string>,
-  readMarker: (worktreePath: string) => Promise<WorktreeMarkerReadResult>,
-): Promise<Set<string>> {
-  const candidates = [...worktreePaths.entries()]
-    .filter(([branch]) => isDecomposeCandidateBranch(branch));
-  const owned = await Promise.all(candidates.map(async ([branch, path]) => {
-    try {
-      const marker = await readMarker(path);
-      return marker.kind === "present"
-        && marker.marker.spawnedByArc
-        && marker.marker.createdFor?.kind === "branch"
-        && marker.marker.createdFor.ref === branch
-        ? branch
-        : null;
-    } catch {
-      return null;
-    }
-  }));
-  return new Set(owned.filter((branch): branch is string => branch !== null));
-}
-
 /** Default base branch excluded from the in-flight discovery universe. */
 const DEFAULT_BASE_BRANCH = "main";
 
@@ -477,10 +454,6 @@ async function deriveFromResolvedInputs(
       derivedRoster: options.derivedRoster,
     },
   });
-  const decompositionCandidateBranches = await deriveOwnedDecompositionCandidateBranches(
-    worktreePaths,
-    options.readMarker ?? readWorktreeMarker,
-  );
   const candidateEntries = [
     ...dedupeErrandCandidates(
       classified
@@ -490,8 +463,7 @@ async function deriveFromResolvedInputs(
     ...deduped.entries,
   ]
     .sort((a, b) => a.index - b.index)
-    .map(({ entry }) => entry)
-    .filter((entry) => !decompositionCandidateBranches.has(entry.branch));
+    .map(({ entry }) => entry);
   const remoteReadDegraded = internallyAcquired
     && !("localOnly" in options && (options.localOnly ?? false))
     && !branchSet.reachable;
@@ -500,8 +472,7 @@ async function deriveFromResolvedInputs(
       .map((classification) => classification.residue)
       .filter((item): item is IndexedResidue => item !== null),
   ).filter(({ residue: item }) =>
-    !candidateEntries.some((entry) => entry.branch === item.branch)
-    && !(item.reason === "no-record-or-meta" && decompositionCandidateBranches.has(item.branch)));
+    !candidateEntries.some((entry) => entry.branch === item.branch));
   const observedBranches = new Set(markedInputs.map((input) => input.branch));
   for (const ref of Object.keys(branchSet.liveRefs)) observedBranches.add(branchFromInputRef(ref, remote));
   const recordResidue = internallyAcquired
@@ -538,8 +509,6 @@ async function deriveFromResolvedInputs(
   }
   warnings.unshift(...input.warnings);
   if (!errandRecordsComplete) warnings.unshift(errandRecordReadFailedWarning());
-  const visibleWarnings = warnings.filter((warning) =>
-    warning.branch === undefined || !decompositionCandidateBranches.has(warning.branch));
   const entriesWithWorktreeMarks = worktreeResult.ok ? candidateEntries : candidateEntries.map(markEntryDegraded);
   const entriesForIdentity = entriesWithWorktreeMarks
     .filter((entry) => keepForIdentity(entry, identity, teamMode));
@@ -554,7 +523,7 @@ async function deriveFromResolvedInputs(
   return {
     entries,
     residue,
-    warnings: visibleWarnings,
+    warnings,
     ...(resultMarks.length > 0 ? { marks: resultMarks } : {}),
     snapshot: input.snapshot,
     liveRefs: branchSet.liveRefs,
