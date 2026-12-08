@@ -208,3 +208,20 @@ The draft holds each decision, by subject. Settled so far:
 - At 3:23 pm CT `local-review-default` split: `frontline-lane-removal` (planned, in the cohort) starts with a version
   boundary for stored review state. The Owner approved repointing this unit's `Depends On` to it (3:15 pm CT, relayed
   by that session and the project manager); the move and the reopened record rule go to the Owner here.
+- Dispositions (the Owner, 3:39 pm CT, "ok, go ahead"). The author first proposed a cut-back by cluster; the Owner
+  declined it at 3:33 pm CT ("it seems the goal is more to satisfy the reviewer than to fulfill the design intent") and
+  said at 3:37 pm CT that turning the draft into a spec is not right, with `create-spec` still ahead. Approved with
+  scope unchanged: 7 fixes settled with the Owner in five decisions (F1 and F2, the moved-head cases; F5, which CI run
+  counts; F9, reopening; F11 and F13, how stored records cross the landing; F15, the look that should not stop); 14
+  local corrections (F3, F4, F6, F7, F10, F14, F20, F21, F22, F23, F24, F26, F27, F28); 7 deferrals to the spec, each
+  with the reviewer's case (F8, F12, F16, F17, F18, F19, F25; the draft's Carried to the spec). Labels are canonical:
+  critical, then major, then minor, each in the report's order. Stored record: `draft-readiness` number 2, pass 1 of 2
+  in this loop, stop reason not yet set, version
+  `sha256:cacbe4248701680c6b8f5b1944d2b9a98f1b7bf2688e8a64a45c839eaaf9690e`.
+- Also approved at 3:39 pm CT: read-only grounding lookups and one adversarial probe of the moved-head rule, run
+  alongside; no further whole-draft pass at this stage, a fix check of the fixes instead; and the `Depends On` move to
+  `frontline-lane-removal`, made in the meta at 3:44 pm CT by direct edit, since `arc decompose` leaves a started
+  unit's edge to its owner and no verb moves one.
+- Written at 3:50 pm CT: local corrections for F3, F4, F6, F10, F14, F23, F26, F27 and F28, and the seven deferrals.
+  Still to write: F7, F20, F21, F22 and F24, and a table of the cases each core decision designs, leaves as today, or
+  leaves to the spec.
