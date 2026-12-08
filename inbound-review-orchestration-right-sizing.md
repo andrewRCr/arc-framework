@@ -1706,3 +1706,20 @@
   "pass it to the PM (the proposd entry) - it may be worth adding to WM or otherwise integrating, but let them route it
   and decide".
 
+### `[ ]` **Weigh how many movement checks a command needs: each reads fresh, and they are review's largest Git repeat**
+- _Created:_ `2026-12-08`
+- _Id:_ `2093f48b`
+
+- _Observation:_ `git-read-reuse`'s create-spec (2026-12-07) found that the movement checks (`observeEndpoints`, run
+  before and after the applicability decision, and elsewhere) make 906 of the 916 repeats of its third reader fix in
+  `review-status-base-movement`, at `main` `00c64171`. Its review then showed they must read fresh. A shared
+  merge-base answer let the final check reuse the initial one: fresh reads caught `base-moved`, reuse returned
+  `applicable`. That unit therefore cut sharing back so that every movement check and every read under a held review
+  lock reads fresh. The review suites keep that cost; Windows times them out nightly.
+
+- _Approach:_ when the throughline names which checks must hold, decide how many movement checks each command needs
+  and where they sit. Fewer checks, each fresh, is a lever no read-reuse work can take. Measure with `git-read-reuse`'s
+  counter.
+
+- _Captured during:_ `project-manager.ARC`, from `create-spec.GRR`'s scoped fix check, 2026-12-07.
+
