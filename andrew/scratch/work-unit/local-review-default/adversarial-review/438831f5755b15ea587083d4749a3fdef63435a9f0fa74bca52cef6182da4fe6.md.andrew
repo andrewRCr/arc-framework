@@ -1,0 +1,73 @@
+findings:
+
+  - title: The change-request remedy can prescribe a retry that cannot clear the refusal
+    severity: major
+    locus: D4 host lookup, D5 point 6, and Success Criterion 8
+    evidence: `packages/arc-framework/src/scripts/review-gate/runtime/local-correction-context.ts:32–50` throws the same error for every non-null-target `blocked` or `ambiguous` result. In `packages/arc-framework/src/scripts/review-gate/change-request.ts:223–264,292–339`, a successful lookup can still find a wrong base, a mismatched head, or ambiguous PRs. D3 preserves behavior once review is recorded. `GhDeliveryHostPort.openRequest` in `packages/arc-framework/src/scripts/delivery/hosts/github.ts:368–376` uses `gh pr create`. The earlier lookup has its own exact-head authority checks.
+    rationale: An authenticated caller with a reachable origin can hit this same refusal during an existing review. Authentication and connectivity cannot repair the conflicting PR, and `[]` is not an off switch for that recorded review. Scope the new advice to actual host failures or preserve the specific authority failure and its recovery, and qualify when the project setting applies.
+    fails: Closure of F1 and behavioral grounding of the added recovery path.
+
+  - title: The frontline wording overpromises when the lane runs and conflicts with removal-first landing
+    severity: major
+    locus: D5 point 3, the frontline no-go, the shared-file consequence, and Success Criterion 9
+    evidence: `packages/arc-framework/arc/system/methods/code-review-frontline.md:13` ships inactive. `resolveReviewPolicy` in `packages/arc-framework/src/scripts/review-gate/policy/review-policy-driver.ts:696–738` independently honors frontline activity, invocation skip, and the closed phase. `review-input/upstream/cohort-review-right-sizing.md:51–58` allows either landing order, and `review-input/upstream/draft-frontline-lane-removal.md:44–46` requires shipped content to stop naming the lane. Criterion 9 still requires D5's frontline point in every carrier, including `arc init`.
+    rationale: Configuring a source does not make it run. The setting leaves the frontline decision alone while that lane exists. If removal lands first, rereading the shared files still leaves a literal acceptance test requiring the removed lane to be advertised. Make the notice and its check apply to the lane that exists at landing.
+    fails: Behavioral grounding, propagation, and new failure in the F2 and F11 repairs.
+
+  - title: A private delivery member can already have a stored review reservation
+    severity: major
+    locus: D4's private-delivery evidence
+    evidence: `composePrePublicationReviewRequest` in `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts:524–553` binds a delivery reservation target. `projectPrePublicationReview` in `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts:217–245,490–505` creates the reservation on `awaiting-change-request`, and `persistPrePublicationOutcome` in `packages/arc-framework/src/handlers/review-pre-publication-persistence.ts:36–63` persists it before publication. `validateLocalDeliveryAdmission` in `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-delivery-admission.ts:13–39` requires a matching status action as well, and `createReviewStatusPort` in `packages/arc-framework/src/scripts/review-gate/status-composition.ts:785–818` has no such action without an exact open PR.
+    rationale: An earlier hosted reservation can exist while the member is still private. Exact open-PR status admission is the unmet condition. Keep the refusal keyed to the private target and the selected local action.
+    fails: Behavioral grounding and new failure in the F4 repair.
+
+  - title: The pre-publication refusal does not itself block the delivery publication verb
+    severity: major
+    locus: D4's claim that publication is blocked, the delivery consequence, and Success Criterion 7
+    evidence: The ordinary workflow in `packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md:31–44,205–224` goes through pre-publication. Separately, the `publish` arm of `executeDeliveryCommand` in `packages/arc-framework/src/handlers/delivery-execution.ts:5460–5609` calls `executeWithFreshDeliveryEligibility` and then pushes refs and publishes requests. `packages/arc-framework/src/lib/delivery/eligibility.ts:258–284,303–319` checks plan, exact refs, lifecycle paths, and gates without checking the pre-publication review outcome. The production `resolveOriginatingTopRef` at `delivery-execution.ts:4246–4250` checks the current unit and branch.
+    rationale: The specified refusal stops the ordinary Candidate workflow. The delivery verb has an independent admitted path, so an unconditional publication-block guarantee needs an enforcement point on that path. Criterion 7 can pass with the independent path still open. State the narrower workflow guarantee if enforcing both is outside the settled boundary.
+    fails: Propagation and completeness of the F4 repair through the delivery caller.
+
+  - title: The delivery remedy can pass its test without reaching a hosted reservation
+    severity: major
+    locus: D4 and D5 point 5, the delivery consequence, and Success Criterion 7
+    evidence: `resolveReviewPolicy` in `packages/arc-framework/src/scripts/review-gate/policy/review-policy-driver.ts:931–965` can reserve a hosted-only list in whole-target scope because `firstAvailableSource` may be undefined. It can also reserve a hosted source that outranks the first available local source. The delivery consequence omits whole-target scope. Criterion 7 tests only the default refusal and the remedy's words.
+    rationale: D4's list of the only settings that work excludes a valid hosted-only configuration. The criterion cannot catch a refusal that persists even after the reader selects a hosted-first whole-target route. Exercise the advertised route and require the exact hosted reservation, while carrying the scope requirement through the consequence.
+    fails: Closure of F5, behavioral grounding, and propagation and completeness of the recovery path.
+
+  - title: The off-setting boundary omits a hosted reservation made before the first pass
+    severity: major
+    locus: D3's definition of an unreviewed subject, the source-list no-go, and Success Criteria 5–6
+    evidence: `projectPrePublicationReview` in `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts:217–245` reserves hosted review on `awaiting-change-request`, before any attempt is consumed. The handler in `packages/arc-framework/src/handlers/review.ts:4234–4241` calls `applyCarriedStandardReviewReservation`, which restores the reservation's sources in `policy/pre-publication-request.ts:125–152`. `packages/arc-framework/src/scripts/review-gate/runtime/local-reserved-obligation.ts:53–61` also reads the reservation during prepare. `packages/arc-framework/src/scripts/review-gate/status-composition.ts:522–540` calls `readUnreservedObligation` only without a reservation.
+    rationale: A work unit can have no pass, attempt, or predecessor operation and still owe its reserved standard review after the list is emptied. D3's enumerated test says the setting turns review off for that unit, while its scope boundary preserves recorded reviews. Specify how a reservation fits the boundary and make the work-unit `no-op` check explicit about its absence.
+    fails: Behavioral grounding, propagation, and completeness of the revised D3 rule.
+
+  - title: The off-setting criteria can pass while recorded review behavior changes
+    severity: major
+    locus: D3 and Success Criteria 5–6
+    evidence: `readErrandRoutedObligation` in `packages/arc-framework/src/scripts/review-gate/status-errand.ts:800–827,895–945` separates an unrecorded claim, a moved head with earlier completed passes, and a current-head terminal result. `resolveReviewStatus` in `packages/arc-framework/src/scripts/review-gate/status.ts:1362–1371` exposes this at `routedObligation.state`, and `createReviewStatusPort` in `packages/arc-framework/src/scripts/review-gate/status-composition.ts:803–818` requires an exact open PR first. For prepare, `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:472–541,734–778,920–936` replays pending work and filters the failed attempt from a same-source retry before validating policy. The retained test at `packages/arc-framework/__tests__/integration/review-status-errand-correction.test.ts:1106–1118` calls `validatePolicyAdmission` directly with a completed predecessor.
+    rationale: Criterion 6's unspecified recorded pass can exercise only a current-head settlement and miss a moved head accidentally treated as unrecorded. Criterion 5's existing test can stay green if a new command-level check breaks pending replay, or if the check mistakes the empty filtered policy inputs on a zero-pass retry for no recorded review. Require the distinct status paths and bind the prepare check to durable history before attempts are filtered, with public continuation coverage.
+    fails: Closure of F6–F7 and binding completeness of the off-setting repair.
+
+  - title: The verification walk can satisfy the criterion without a non-author pre-PR run
+    severity: major
+    locus: Success Criteria 2–3
+    evidence: `review-input/draft-local-review-default.md:48–50` requires a non-author pass with no PR, hosted source, or frontline source. `completeLocalReview` in `packages/arc-framework/__tests__/e2e/publication-spine.e2e.test.ts:268–300` fabricates attestation results, and the incremental-correction case at lines 684–749 ends at convergence verification. `review-input/walk-evidence/walk-work-unit/16-prepare-2b.json` and `25-prepub.json` support the historical incremental path under the explicit local list recorded in the draft. At `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts:217–245,418–429`, the settled public envelope has `policy: null` even when the internal policy returned `no-op`.
+    rationale: Criterion 3 adds the missing publish-ready endpoint, but its walk never requires evidence that fresh non-author contexts performed the complete pass and fix check or that the entire path ran without a PR. A synthetic walk under the installed default would satisfy the words while missing the settled success signal. Record the actual review runs and PR state in the walk, and distinguish the public envelope from the internal `no-op` in criterion 2.
+    fails: Closure of F8 and binding completeness of the acceptance signal.
+
+  - title: The isolation landing contract still omits report storage
+    severity: major
+    locus: D7's expected evaluator contract
+    evidence: `review-input/draft-local-review-default.md:292–294` requires a non-author boundary across chunking, report storage, and compaction recovery. `packages/arc-framework/arc/system/methods/code-review-standard.md:46–59` has the fresh aggregate consume structured chunk and seam reports, and `packages/arc-framework/arc/system/methods/code-review.md:196–201` attests only the aggregate. D7 covers each evaluator's disclosure and recovery of author notes, but gives the intermediate report handoff no requirement of its own.
+    rationale: A report amended by the author can reach the aggregate under the expected filename. A disclosure listing that filename may say nothing about who supplied the text, leaving the attest check without evidence of the contamination. The landing condition needs the expected boundary for the reports the later evaluators consume, without prescribing where or how to store them.
+    fails: Closure of F10 and reader independence and binding completeness for an unshipped prerequisite.
+
+withstood:
+
+  - D2 now distinguishes a missing evaluator from permission for the session to skip. `validatePolicyCommandInput` rejects a standard-lane skip, and the still-shipped Owner-accepted work-unit terminus in `prepare-work-unit.md:64–74` remains available. Placing the specific unavailable-evaluator instruction at `code-review.md` § Local operation reaches both ordinary callers without changing the planning fallback.
+  - Criterion 4 now exercises the changed full-protection Errand's actual dispatch in `run-errand.md:194–258`, from standard-lane resolution to local prepare. The empty-list walk in `review-input/walk-evidence/walk-errand/24-resolve-off.json` and `25-prepare-off.json` shows why calling prepare alone would miss the route.
+  - D6 now describes normal update handling with a possible silent flip. `mergeFileContents` replaces an untouched baseline and delegates divergent edits to merge. The spec no longer pins this repository to a literal config value or asserts runtime mechanics in the cancellation exclusion.
+  - D8 gives this ADR a self-contained standard-review scope, and Consequences names the shared-file handoff. The supplied companion draft still assigns the removal decision to this ADR at lines 222–223. The separately approved inbound correction cannot be inspected because the clone lacks the state store.
+
+verdict: The specification repairs leave material closure and propagation gaps in the fold fix check. Runner independent. Session files loaded: none. Both specification versions were available. The companion inbound correction was outside the available state store.
