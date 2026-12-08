@@ -12,7 +12,7 @@
   (landed); designed on `spec-git-read-reuse.md`.
 - **Readiness:** maturing. Scope, the bar, the direction, the read session and the reads sized by need, what a unit's
   session start reports, the check and its fixture, the go/no-go and the boundary are decided (§ Decided, items
-  1–43), and three prototype levels are in. The first review loop ended in a return to shaping, folded here; what
+  1–45), and three prototype levels are in. The first review loop ended in a return to shaping, folded here; what
   remains is readiness and a fresh review loop (§ Open).
 
 ---
@@ -1167,6 +1167,15 @@ Confirmed in the same message: decision 31's second half, which rested on a rela
 command on an otherwise idle machine; and that § Scope boundary names the receiver of each item it routes out (the
 3:47 pm rule relayed by `project-manager.ARC`).
 
+Decided 2026-12-08, 3:57 pm CT ("yes"), on two items this draft left with no receiving unit:
+
+44. **The tracked-state guard's repeated checks at command start are not this unit's.** Accepted as landing with
+    no receiving unit; `project-manager.ARC` has since captured them as the Errand `407e5efd`, to run after
+    `git-read-reuse` lands.
+45. **The live-unit slope decision 11 leaves unguarded is `query-cache`'s to measure,** and its inbound list holds
+    the entry (`f0f5c973`). Until that design lands, `project-manager.ARC` reads the live-unit count at each inbox
+    drain and brings `query-cache` forward once it passes half the measured crossing, about 250–300 live units.
+
 ### ADR dispositions (decision 18)
 
 - **The latency bar and its check** (decisions 1, 2, 6, 7, 11, 13, 14 and 21): a new ADR this unit delivers. It
@@ -1210,10 +1219,7 @@ review of this draft is where they are accepted or changed:
 - The long-idle checkout in the check is left 250 store commits behind, the freshness note's figure.
 - The entering unit's session context stays in the user-reference report in a unit's checkout (§ What a unit's
   session start reports).
-- The ADR dispositions of decisions 24 to 43.
-- Two items here have no receiving unit, which the 3:47 pm rule returns as a scope call: the tracked-state
-  guard's repeated checks at command start (left as they are, since the bar does not need the four starts), and
-  who measures the live-unit slope that decision 11 leaves unguarded.
+- The ADR dispositions of decisions 24 to 45 (44 and 45: `none`, scope calls).
 
 For the spec's grounding:
 
@@ -1287,7 +1293,8 @@ seed and the result it is written from share one session.
 - No raised test time limit. `test-suite-contention-hardening` holds the residue in scope and plans once
   `git-read-reuse` lands, from the timeouts that unit's re-measure shows.
 - `session-init-performance`'s notes items stay with `seam-locus`.
-- The tracked-state guard's checks at command start.
+- The tracked-state guard's repeated checks at command start: the Errand `407e5efd` (decision 44).
+- A guard on cost that grows with live units: `query-cache`, measured as decision 45 says.
 - No paid runner: the check runs on what CI already has, or locally.
 - The latency bar is a default with an explicit override, not an invariant.
 
