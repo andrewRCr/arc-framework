@@ -26,3 +26,24 @@
 
 
 - _Captured during:_ `git-read-reuse`'s task-list review.
+
+### `[ ]` **Reconcile the three Owner-acceptance instances behind one primitive, or record why not**
+- _Shapes:_ `The head-bound model and its records: the Owner-accepted stop, one acceptance shape`
+- _Created:_ `2026-12-08`
+- _Id:_ `20148486`
+- _Routed from:_ c1df4ad2-ea45-4e8d-9852-2546ab41f01b § Inbound
+
+- _Observation:_ `delivery-post-landing-conflict-recovery` closed planning consuming the Candidate
+  `applicability-selection` transition as the terminal member's acceptance rather than minting a record of its
+  own. That leaves three instances of one shape in the tree — an Owner accepting a review terminus, an Owner
+  accepting a review contribution's applicability, and an Owner accepting a Candidate movement whose
+  contribution ARC cannot prove. Whether they should consume one abstracted acceptance primitive is a real
+  question and deliberately not that work unit's to answer.
+
+- _Approach:_ decide after the terminus binding defect is fixed — an abstraction authored against the current
+  shape would be authored against a shape about to change. Consuming the existing selection rather than adding
+  a sibling leaves one fewer instance to reconcile, so the seam is narrower than it was.
+
+- _Captured during:_ `delivery-post-landing-conflict-recovery` planning close, 2026-09-16, per that draft's
+  § Boundaries instruction to route the seam at planning close.
+
