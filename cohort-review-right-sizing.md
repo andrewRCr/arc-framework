@@ -55,7 +55,6 @@ Errand.
   Whichever lands second re-reads its list against the other's change.
 - `review-guidance-cut` removes only text a command or another passage already states. Text that waits on CLI work
   stays until `review-orchestration-right-sizing` ships that work.
-
 - `review-evaluator-isolation` joined the cohort on 2026-12-08 (the Owner, 2:45 pm CT, in that unit's planning), with
   its first slice only, `Heavy`. It gains weight since local evaluators become the default reviewers, and it precedes
   `local-review-default`'s change of the shipped default, or lands with it. That order binds the shipped default only,
@@ -124,9 +123,9 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
 - `review-orchestration-right-sizing` is no longer the protocol chain's closing pass.
 - `local-review-default` builds ahead of `review-source-authority`, and the chain's first three units are re-read after
   it lands.
-- Planning order: `local-review-default` (with `review-evaluator-isolation` ahead of its change of the shipped
-  default, or with it, and `review-root-placement` after that unit), then `review-guidance-cut`. `applicability-by-head-movement` was first in this order until it
-  retired.
+- Planning order: `local-review-default` (with `review-evaluator-isolation` ahead of its change of the shipped default,
+  or with it, and `review-root-placement` after that unit), then `review-guidance-cut`.
+  `applicability-by-head-movement` was first in this order until it retired.
 - `delivery-rebuild-continuity`'s re-scope waits for `review-orchestration-right-sizing`'s final draft.
 - Whether each build falls before or after the deadline is decided later, with its size.
 
