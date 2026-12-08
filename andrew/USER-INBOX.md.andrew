@@ -4776,3 +4776,27 @@
 
 - _Captured during:_ `git-read-reuse` create-spec, spec review loop 1 (Owner-approved capture, 2026-12-07).
 
+### `[ ]` **Sweep workflow and rule text for instructions that contradict how the store behaves**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-08`
+- _Id:_ `dd5fadbb`
+
+- _Observation:_ `draft-design.md` says to "await approval before persisting `Class` and saving any draft", but the
+  `arc check increment` it requires before that interlock saved the pending draft edit to the local store: the file's
+  `arc-base` marker advanced during the command and `arc status --json` then listed no pending files, with no
+  `arc save` run. The instruction describes a gate an ordinary ARC command already crosses, so an agent that follows
+  it reports an unsaved draft that is in fact saved.
+
+- _Approach:_ Sweep every workflow, method, rule and strategy for the same class, and correct each to what the store
+  does (the Owner, 2026-12-08, 11:56 am CT: "we should sweep for any and all instructions that contradict how the new
+  storage system actaully works, like this"). Look for: save timing that assumes an edit stays pending until
+  `arc save`; a "do not save until approved" gate that automatic projection work crosses; text that treats a save as
+  a commit or as publication; and steps written for tracked files (commit the meta, stage the draft) that are now
+  stored records. Decide for each gate whether the approval still guards something real, such as `arc sync`'s
+  publication or the `Class` and stage writes, and restate it there.
+
+- _Scope:_ the steps are not knowable until the text is mapped, so this is captured as a work unit; the drain may
+  find it is a known sweep. Candidate homes to check: the guidance audit's queue and the `state-storage` cohort.
+
+- _Captured during:_ `applicability-by-head-movement` draft-design.
+
