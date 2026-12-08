@@ -17,8 +17,9 @@ const additionalContext = [
   [
     "ARC post-compaction session recovery is required before continuing — mandatory even if your context",
     "feels sufficient, because compaction loss is silent and you cannot tell from inside what was dropped.",
-    "Recovery workflow: .arc/system/workflows/arc/session-lifecycle/session-recover.md.",
-    `Recovery audit command: ${arcCommand} recover audit --json.`,
+    `Recovery audit command: ${arcCommand} recover audit.`,
+    "Follow the page it prints: on ready it lists the files to read and the workflow to resume; on a stop, follow",
+    ".arc/system/workflows/arc/session-lifecycle/session-recover.md.",
     "Use recovered ARC context as the procedural floor; use the compacted harness summary only for the volatile",
     "current work locus.",
   ].join(" "),
