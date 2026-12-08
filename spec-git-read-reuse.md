@@ -371,8 +371,8 @@ evidence, not shipped code.
 #### 5.2 Repeats
 
 Repeats are counted over the spawn record's launches that ran. A start repeats when it is a read identical to a
-successful read started earlier in the same invocation, by any reader. A repeat that starts before that earlier read has finished is a concurrent duplicate, also reported on its
-own.
+successful read started earlier in the same invocation, by any reader. A repeat that starts before that earlier read has
+finished is a concurrent duplicate, also reported on its own.
 
 - **Identity.** Two reads are identical when their repository, every argument, global options included, and
   answer-changing Git environment (`GIT_DIR`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, configuration parameters and
@@ -391,8 +391,9 @@ invalidation. This is a closed list:
 - **Object reads by full ID.** `rev-parse`, `cat-file`, `ls-tree`, `diff-tree`, `merge-base`, `rev-list`, `show` and
   `log`, when every revision operand is a full object ID, optionally peeled (`^{commit}`, `^{tree}`). Operands that
   name the index (`--cached`) or standard input exclude the read, and so do options that select refs (`--branches`,
-  `--tags`, `--remotes`, `--glob`, `--exclude`, with or without a value, and `--all` for `rev-list` and `log`). `diff` and `merge-tree` are not on
-  the list: a diff's output follows later options and configuration, and `merge-tree --write-tree` writes objects.
+  `--tags`, `--remotes`, `--glob`, `--exclude`, with or without a value, and `--all` for `rev-list` and `log`). `diff`
+  and `merge-tree` are not on the list: a diff's output follows later options and configuration, and
+  `merge-tree --write-tree` writes objects.
 - **Repository constants.** `rev-parse --git-common-dir`, `--absolute-git-dir` or `--git-dir`, and `--show-toplevel`,
   and `git --version`.
 
@@ -486,7 +487,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   ports, so invalidating on port writes would miss them. Invalidation at every commit is cross-call sharing that
   writes invalidate, which `store-cross-call-sharing` decides.
 - **Repeated immutable reads.** Reader fixes at the hot readers were chosen, with the registered trigger: no new
-  mechanism, and the listed fixes cover about 88% and 94% of the two trigger files' servable repeats. The rejected alternatives:
+  mechanism, and the listed fixes cover about 88% and 94% of the two trigger files' servable repeats. The rejected
+  alternatives:
     - _A seam memo per command:_ catches every reader, current and future, with one mechanism. Its cost is an ambient
       scope, a remembered-command grammar, invalidation rules and an override. It is designed only if the trigger
       fires.
