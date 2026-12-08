@@ -3,13 +3,11 @@
 ## Inbound
 
 ### `[ ]` **Give a chunked local review's evaluator and report stages the verbs agents now script per round**
-- _Shapes:_ `§ Direction — per-evaluator report namespaces, and deterministic replacement of a dead evaluator without`
+- _Shapes:_ `Purpose — a per-chunk review driven by tooling: the evaluator and report stages, with run replacement`
 - _Created:_ `2026-10-30`
 - _Id:_ `84e06486`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-30).
-
-  losing target, partition, or coverage progress.
 
 - _Observation:_ `storage-ref-backend`'s review accumulated 323 per-round scripts, about 40k lines, across 47 round
   directories, each round's set rewritten with its scope IDs hard-coded; a copy without its repository clones is
