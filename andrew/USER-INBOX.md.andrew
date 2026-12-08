@@ -4322,6 +4322,20 @@
   files beside each case it leaves open rather than deciding it. Then cut the DEV-RULES section down to the command and
   the judgment it leaves. Test it on fixture reports covering each outcome.
 
+- _Findings (2026-12-08, from a start set aside for the fan-out pair):_ a `portability_files` dispatch uploads no
+  per-case report. Its `portability-results-<os>-<shard>` artifact holds only Vitest's per-file `results.json` cache, so
+  the branch's failing cases exist only in the job log. Add `--reporter=default --reporter=github-actions
+  --reporter=json --outputFile=<file>` to `ci.yml`'s "Run named files only" step, as the timing job does (a CLI
+  `--reporter` replaces the focused runner's defaults, and one controller runs every file, so one report holds them
+  all). Upload it per OS and `run_attempt` under a name the nightly's `full-portability-report-*` pattern does not
+  match, and refuse a dispatch made without it (merge `main`, dispatch again). Shape it like `check-adr-records.ts`:
+  exported functions behind an injected `gh`/`git` port under `src/scripts/`, a root npm script, unit tests on fixture
+  reports. Traps seen in nightly `48028489830` (Windows): four files failed with no failed case (hook timeout, `spawn
+  EINVAL`, a blocked launch), 400 repeated `(file, fullName)` pairs (keep every occurrence), timeouts reported as
+  `STACK_TRACE_ERROR` as well as "timed out", absolute runner paths (normalise to repository-relative), and stacks that
+  always differ (compare the message before the stack). Verify by dispatching a few known-red Windows files from a
+  branch whose merge base is a nightly's head.
+
 - _Owner:_ approved 2:33 pm CT 2026-12-07 ("yes, agreed on both"); next on ARC's Errand queue after `aa1dd90d`.
 
 - _Captured during:_ `project-manager.ARC`, 2026-12-07, from the Owner's ask to stop working around a red `main` in
