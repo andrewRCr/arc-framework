@@ -122,6 +122,28 @@ found no difference that changes the task list:
   directory. No checkout-local `.machine-id` exists, and none of the twelve `.sync-state.json` files carries a
   `machineId`, so no clone mints a new ID or writes under a new actor after Task 1.2.
 
+**After the tracked-state removal (2026-12-08).** Re-run on `main` at `3803f2b580` (#1461) merged into `873bfb3e3e`.
+Each sweep was compared with the same sweep at `873bfb3e3e`:
+
+- **Import graph.** No importer of a deletion-set module is new. The ones gone are the import's modules
+  (`lib/store/ref/import/`), the window's `rehearse-prepare.ts`, and their suites. A few suites also no longer import the
+  inbox writer, which survives. Every remaining importer sits in a class above.
+- **Held pieces (§ 4).** Now that the import, the window's tooling, and `arc user open`'s reconcile are gone, every
+  remaining outside caller of a held piece falls in one of § 1's classes. Those callers are `arc user save`'s
+  registration (`cli.ts`), the barrels, `handlers/user.ts`, the dormant notes leg in `handlers/sync.ts` (Task 4.1), the
+  note writer and reader in `lib/io-context.ts`, and the validation registry's local sync-state schema. Every test file
+  that reaches a held piece is named by a task, from 3.1 to 6.2, so Task 6.2 proceeds as written.
+- **`removeStaleUserWuSubdir`** (`commands/user/open.ts`). Its only production caller is the retired-subdirectory
+  reconcile in `save-load.ts`, and its only other caller is its direct case in `integration/user.test.ts`, so Task 6.2.a
+  removes it with that case. `main` already dropped the `commands/user.ts` re-export that 6.2.a names, along with
+  `arc user open`. `open.ts` and `close.ts` survive, because `handlers/lifecycle.ts`, `lib/git/worktree-scaffold.ts`,
+  and `lib/work-unit/executor-context.ts` still call `runUserOpen` and `runUserClose`.
+- **Terms and references.** Each task's terms were run over both trees. Hits fell everywhere except two places:
+    - The `session.remote_sync` comment in both `arc-config.yml` copies now names `arc user pull` and `arc user load`.
+      Task 4.4.c removes only the three keys' blocks, so Task 5.3's reference sweep takes this line.
+    - `cutover-documentation`'s dated amendments to ADR-012, ADR-016, and ADR-017 name `user.notes_push`,
+      `arc.notesPush`, and the paired-push cells. These are point-in-time records, which § 1 exempts.
+
 ## Held until Task 6.2
 
 Spec § 4 holds, until `main` carries the tracked-state removal, the notes code that the import, the window's tooling,
