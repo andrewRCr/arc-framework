@@ -593,17 +593,17 @@ Candidate head. `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`
 `head-contained-by-base / rerun-checkpoint` restart this step. `blocked / stop` and `conflict / stop` stop before every
 later fire point, except a base conflict (`blocked / stop` with reason `conflict`, or `conflict / stop`). Before
 stopping, render the supplied semantic reason, detail, decisive coordinates, and `continuation` remedy or terminal
-explanation.
+explanation. `skipped-clean / continue-reconcile` restarts this step without a push. On `merged / run-quality-gates`,
+request `arc check new-head --from <pre-merge head>`, using the returned `expectedHead`; when the result's
+`dependencyChange` is not null, reinstall the project's dependencies first. Make no applicability or review judgment
+before the checkpoint classifies the exact target.
 
 Resolve a base conflict by hand: merge the base without rebasing and resolve it. Commit without a prior approval unless
 the resolution is a design question, with more than one defensible resolution differing in something a user, a test or
 another unit would see; whether it combines both sides or lets one yield does not decide that. Name in the commit body
 each alternative set aside and why it is strictly worse; where you cannot, stop for approval before committing. Then
 request `arc check new-head --from <pre-merge head>`, push, and restart this step; the applicability stop that follows
-reads the resolution. `skipped-clean / continue-reconcile` restarts this step without a push. On
-`merged / run-quality-gates`, request `arc check new-head --from <pre-merge head>`, using the returned `expectedHead`;
-when the result's `dependencyChange` is not null, reinstall the project's dependencies first. Make no applicability or
-review judgment before the checkpoint classifies the exact target.
+reads the resolution.
 
 For `merged / run-quality-gates` only, push the reconciled head.
 
