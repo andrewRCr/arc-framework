@@ -1,0 +1,78 @@
+findings:
+  - title: Finishing reviews leaves incompatible records in the repository-backed store
+    severity: critical
+    locus: Design, The lane's removal, “The landing check is a parse” and “Other projects and other arms”
+    evidence: In `packages/arc-framework/src/scripts/review-gate/hosts/local/operation-state-store.ts:369`, `LocalReviewOperationStateStore.readOperationSnapshot` parses every file under the shared `operations` namespace and returns `incomplete` on the first failure. `hosts/local/review-result-reader-composition.ts:60` binds that store on the repository arm, and `hosts/local/review-result-reader.ts:258` rejects an incomplete snapshot before looking for the requested producer. `lane-progress.ts:514` publishes the ended attempt and updated operation state. A finished frontline lane can therefore leave an operation with `lane: "frontline"` in that namespace after its owner lands.
+    rationale: The proposed quiet window and live-owner parse can both pass while an ended frontline operation remains. The draft then keeps the namespace that contains it and removes its accepted schema. An unrelated new standard review can record a result but fail when it reads the producer. The cutover needs a disposition for incompatible shared residue on this arm, including records with no live owner to finish first.
+    fails: Closure of findings 7–9, behavioral grounding, and propagation to the repository-backed reader.
+
+  - title: The one-time parse misses ended pins and old writers can invalidate it
+    severity: critical
+    locus: Design, The lane's removal, “A review in progress crosses the removal” and “The landing check is a parse”
+    evidence: In `packages/arc-framework/src/scripts/review-gate/hosts/local/source-sweep-records.ts:23`, `createNativeLocalSourceSweepRecords` parses every in-flight file matching a pin before it consults `isComplete` at line 33. `runtime/local-attest-composition.ts:69` calls that same reader on release. `runtime/local-attest-command.ts:409` persists a completed result before releasing its materialization, and `runtime/local-cancel-command.ts:98` has the same write-before-release order. `runtime/local-prepare.ts:920` continues to admit new operations on old checkouts, and `runtime/local-source-sweep-composition.ts:22` takes the repository lock for its own pin inventory and sweep.
+    rationale: An interruption after persisting a clean result can leave a pinned, ended operation that the new CLI must parse before learning it ended. The proposed inventory names pending operations and live owners, so it can miss such a pin once its owner has landed. An old checkout also remains free to start another pass after the one-time check. The landing rule needs to cover every pin the sweep can parse and specify how incompatible pins are kept from appearing while both CLI versions remain in use.
+    fails: Closure of finding 7, propagation across the shared store, and new failure at the cutover boundary.
+
+  - title: The overlap-only landing guarantee remains in the check and in Coordination
+    severity: major
+    locus: Design, The lane's removal, “The landing check is a parse,” and Coordination's landing-rule paragraph
+    evidence: `packages/arc-framework/src/scripts/integration/checkpoint.ts:201` has `composeCheckpointMovementPlan` block on inconsistent coordinates, unrelated histories, and unavailable movement. It can require `reconcile-base` for ambiguous ancestry or host currentness and `reconcile-regenerable` for regenerable conflicts. The supplied walk uses a throwaway origin and supplies no host observation for this repository's `main` ruleset.
+    rationale: The earlier bullet correctly keys escalation to the checkpoint action. The later claim still says a unit lands unless the changed paths overlap, and Coordination still limits project-manager ordering to units whose changes overlap the review gate. Even a confirmed non-currentness ruleset leaves the other checkpoint branches. Scheduling from the overlap language can clear a unit the preceding rule requires to hold.
+    fails: Closure of finding 9, behavioral grounding, and propagation of the checkpoint rule.
+
+  - title: The separate source-list change has no landing rule of its own
+    severity: major
+    locus: Design, The default, “This repository's setting changes in a change of its own,” and Planning boundaries, “A changed source list is not this unit's”
+    evidence: `.arc/system/arc-config.yml:209` supplies `[codex-pr,delegated-agent]`. `packages/arc-framework/src/lib/config/status-reader.ts:119` reads the checkout's config, `src/scripts/review-gate/policy/lane-policy-config.ts:35` takes standard sources from that setting, and `src/scripts/review-gate/runtime/respond-composition.ts:445` uses the current nonempty list. `src/scripts/review-gate/policy/review-policy-driver.ts:286` rejects attempts outside the configured order. The new hold names the base containing the lane removal, while the setting is a separate change.
+    rationale: A config-only advance can reach a unit with a `codex-pr` attempt while the lane-removal hold is inapplicable. A unit can also start review after the lane removal and before the later config change. The draft removes the compatibility fix on the premise that the list stays fixed, but supplies no timing or hold that binds the separate list change in both cases.
+    fails: Closure of finding 4, propagation of the deferred source-list rule, and new failure in rollout ordering.
+
+  - title: An explicit review under the off setting lacks a continuation on both vehicle paths
+    severity: major
+    locus: Design, The default, “The off value removes the obligation to start a review,” and Scope
+    evidence: Under `packages/arc-framework/src/scripts/review-gate/`, `runtime/local-prepare-composition.ts:158` forces `delegated-agent` and supplies it as the binding list when config is empty. `policy/pre-publication-request.ts:650` instead composes persisted attempts against the configured list at lines 678 and 711. `policy/review-policy-evidence.ts:440` binds those attempts before `projectPrePublicationReview` can act on the pending response, and `policy/review-policy-driver.ts:286` rejects an attempt outside `[]`. On the Errand path `lane-progress.ts:981` can return recorded history with no attempts at the new head. `status-errand.ts:809` sends that state to `readUnreviewedErrandHead`, and `nextErrandPassObligation` falls back to `review-required` at line 680 even when its policy result is `no-op`.
+    rationale: An implementation limited to the unrecorded Errand branch leaves the work-unit result unbindable. It also cannot distinguish an approved fix that still owes its check from a later head after the explicit review settled. The rule needs to carry the admitted source through response and any owed successor, and define when the empty project list resumes control on each vehicle.
+    fails: Closure of finding 5, propagation through response and successor routing, and determinacy of the off behavior.
+
+  - title: Keeping the terminal delivery member also requires retaining the Candidate-to-member binding
+    severity: major
+    locus: Design, The lane's removal, “What stays under a lane-named file moves” and “A private delivery plan's review target is unchanged,” and Scope
+    evidence: `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts:770` keeps the selected member's exact target and lineage and builds `responseBinding` with the separate root Candidate head. `policy/pre-publication-procedure.ts:26` imports `FrontlineResponseBindingSchema` from `core/frontline-response-binding.ts` for this shared request. `packages/arc-framework/src/handlers/review.ts:4624` uses that binding's root head for the Candidate/Git consistency check, including when standard review is selected. A delivery reservation does not qualify for that check's `pinned-head` fallback. `hosts/local/review-authority.ts:94` also requires exact admission to address the terminal head as a delivery member.
+    rationale: The draft settles which member to select but inventories only two surviving behaviors in lane-named files. Removing the third binding with its frontline-named schema can yield a correctly selected terminal member that fails the Candidate head check before standard review starts. Preserve the root and member coordinates through their shared consumers and distinguish them from the frontline-only response data.
+    fails: Propagation of finding 3's repair and closure of finding 12's surviving-code inventory.
+
+  - title: The Errand's resolve command cannot see the proposed cancellation mark
+    severity: major
+    locus: Design, A cancelled review, and Scope's rule for every reader of an ended attempt
+    evidence: `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:208` sends full-protection Errands through caller-composed `arc review resolve -`. `packages/arc-framework/src/handlers/review.ts:1514` takes those attempts from the request and passes them into policy. `src/scripts/review-gate/policy/review-policy-evidence.ts:440` returns the bound nonterminal attempt without reading a result, and `policy/review-policy-attempt.ts:28` has neither an operation reference nor a mark on that input arm. `runtime/local-resume-command.ts:97` projects both receiptless failures and cancellations as `terminal-operation / rerun-review`. The cancellation walk's `e-resolve-3-after-cancel.json` constructs `terminal-failure` by hand.
+    rationale: A mark on the stored attempt gives store-derived projections authority to distinguish the cases. The Errand continuation still sends the same failure-shaped input for either case after a resume. The draft leaves the caller to keep sending a blocking failure or to omit one using facts that this command cannot verify. Specify the trusted cancellation fact that reaches this workflow and how an eligible alternate source can be selected afterward.
+    fails: Closure of finding 1 on the full-protection Errand path and propagation to the caller-composed policy boundary.
+
+  - title: The deferred zero-pass stop is narrower than the launch wording implies
+    severity: minor
+    locus: Design, The default, “Code review gets no skip of its own,” and the cohort's Shared contracts
+    evidence: `packages/arc-framework/arc/system/methods/code-review.md:378` requires an open PR and either a completed same-claim pass or the verified unbound provider completion basis. `packages/arc-framework/src/scripts/review-gate/policy/routing.ts:116` routes unknown and sensitive changes as `required` and can promote other changes to `required`. `review-input/upstream/draft-review-orchestration-right-sizing.md:663` limits `bda801cf` to `recommended` review. `review-input/upstream/cohort-review-right-sizing.md:31` still describes the off value and accepted stop as covering evaluator unavailability without the first-pass qualification.
+    rationale: The fix names the current Errand stop barrier. Its statement that the first-pass case waits on `bda801cf` can still lead `arc init` guidance to promise an eventual exit for required reviews, and the shared posture still implies a present exit. Carry the launch limitation and the future obligation-class boundary into the shared contract this draft consumes.
+    fails: Closure of finding 2 in the shared posture and completeness of the future stop's stated reach.
+
+  - title: The cancellation ADR disposition treats a durable policy decision as a field addition
+    severity: major
+    locus: Design, A cancelled review, its `ADR: none` disposition
+    evidence: `packages/arc-framework/arc/system/methods/assess-draft-readiness.md:41` requires a qualifying ADR disposition. `packages/arc-framework/arc/reference/strategies/arc/strategy-adr-methodology.md:46` includes external contracts, data modeling, and alternatives with trade-offs. `packages/arc-framework/src/scripts/review-gate/runtime/local-cancel-command.ts:98` and `runtime/local-attest-command.ts:225` currently give both cases the same terminal semantics. The changed draft chooses persistent cancellation provenance on both arms, defines treatment for old records, and rejects a new outcome value and withdrawal of the attempt.
+    rationale: The rationale says none of the five criteria applies. The decision changes which retained records block later attempts and accepted stops, and it explicitly weighs alternative durable contracts. The disposition needs a qualifying basis that accounts for those choices.
+    fails: Closure of finding 13 and behavioral grounding against the ADR criteria.
+
+  - title: The Walk reports one advisory where the supplied outputs show seven
+    severity: minor
+    locus: The Walk, “What the removal must reach, seen in the walk”
+    evidence: In `review-input/walk-evidence/walk-work-unit/`, `02-prepub.err`, `03.err`, `09.err`, `14.err`, `20.err`, `23.err`, and `25.err` carry the frontline advisory. `08.err`, `08b.err`, `13.err`, and `26.err` are empty. `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts:629` adds it for unrecorded progress, and `packages/arc-framework/src/handlers/review.ts:4654` emits accumulated advisories when the call reaches that point.
+    rationale: The source condition in the repair holds. “One of its five calls” contradicts the supplied stderr and understates how many successful workflow continuations carry the advisory.
+    fails: Closure of finding 14 and behavioral grounding against the raw walk.
+
+withstood:
+  - Positive cancellation provenance resolves the original ambiguity at the write boundary. The failed-attest path returns before writing a receipt, and cancelling an already ended operation replays rather than replacing its outcome. Keeping conditional approvals attached to their original attempts preserves the evidence that `requireConsumedReviewRetryAttempts` needs for a same-source retry.
+  - The default is specified at both effective sources. `readConfigSettings` applies the catalog value to an absent key, `renderStandardSources` consumes that same default, and `mergeFileContents` takes the updated template when the whole installed file matches its baseline. The draft distinguishes those cases from an explicit empty list read at runtime.
+  - Naming the terminal private member settles the selector's intended result when all frontline lanes are skipped or complete. The draft also brings publication reservations into the stored-record parse, including a reservation created before any hosted attempt.
+  - The work-unit walk reaches `candidate-publish-ready` after local review and correction, with a null reservation and a local change-set target. The full-protection Errand walk separately reaches `pass-complete`. The published configuration and methods pages fall under the explicit `docs/` deferral.
+
+verdict: The fixes leave material findings unresolved and introduce new cutover failure paths. Scope `fold` at `a6cb1bece0`. Runner `independent`. Session files loaded: none.
