@@ -28,8 +28,6 @@
     - One decision with the Owner, from the fresh loop's pass 1: the moved-head rule's two cases where base takes
       reviewed content and later removes it (After the head moves). It waits on an adversarial probe of the rule. Four
       are decided (3:49 and 3:56 pm CT).
-    - Still to write from that pass: a table of which cases each core decision designs, leaves as today, or leaves to
-      the spec.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
@@ -1033,6 +1031,52 @@ A phase of this unit's build. From the inbound entries:
 - `438f2bfe`: a neutral render verb takes typed finding judgments and returns the report and evidence texts, reusing
   code review's renderer and none of its records.
 - `bdcccc8f`: nothing lists or shows a stored pass, so a resuming session cannot take its history from the records.
+
+### What each decision covers
+
+Which cases each core decision designs here, leaves as it is today, leaves to the spec, or leaves to another unit. A
+case in neither table is not claimed by this draft. "Here" is this draft's Design; "today" is shipped behavior,
+unchanged; "spec" is a particular the spec pins, with a finding number where Carried to the spec holds its case; "the
+rebuild" is `delivery-rebuild-continuity`.
+
+By kind of change:
+
+| Decision                             | Singleton | Full Errand | Partial Errand        | Stack member             |
+| ------------------------------------ | --------- | ----------- | --------------------- | ------------------------ |
+| Review bound to a head, no Candidate | here      | here        | here                  | today, until the rebuild |
+| A moved head carried by content      | here      | here        | here                  | today, until the rebuild |
+| An accepted stop that binds          | here      | here        | here                  | today, until the rebuild |
+| One ask per look; the advance word   | here      | here        | here                  | here                     |
+| Reads local, before publication      | here      | here        | here                  | the rebuild (`7e76ab20`) |
+| A lane that ends by itself           | here      | here        | here                  | here                     |
+| What witnesses verification          | here      | host checks | gates before the push | the rebuild              |
+
+An Errand has no criteria, so its only read is the code pass. A partial Errand has no pull request, so nothing hosted
+witnesses it.
+
+By the other things that vary:
+
+| Case                               | What applies                                        | Where                    |
+| ---------------------------------- | --------------------------------------------------- | ------------------------ |
+| A local review source              | the whole sequence                                  | here                     |
+| Hosted sources only                | code pass on the pull request, with its own ask     | here; spec (16, 17)      |
+| Code review off                    | no code pass, and the ask says so                   | `local-review-default`   |
+| No reader can run                  | criteria read skipped with a note; a zero-pass stop | here                     |
+| Commit stop `manual`               | each commit keeps its stop; no advance word         | today                    |
+| Push stop `manual`                 | each push is the Owner's word                       | today                    |
+| Archive with the merge, or by hand | the sixth step                                      | here; today              |
+| Reopened with no task              | resumes at the reads; publication asked again       | here                     |
+| Reopened with a task               | execution and verification, then the sequence       | today                    |
+| A design amended after the reads   | which marks and reads it voids                      | spec (8)                 |
+| A change reviewed in chunks        | the ask groups by chunk; the series driver          | `chunk-scope-binding`    |
+| A unit mid-review when this lands  | redoes its review                                   | here                     |
+| An older checkout, a newer record  | the version boundary                                | `frontline-lane-removal` |
+| State kept on the branch           | every decision; each record change's form           | spec                     |
+| The stack as a whole               | its own continuation and stops                      | the rebuild              |
+
+Grouping a chunked change's ask by chunk is designed here; the driver that runs a chunk series is
+`chunk-scope-binding`'s. Nothing in the decisions depends on where state is kept. This repository keeps it off the
+branch; what each record change looks like where it is kept on the branch is not designed here.
 
 ### Carried to the spec
 
