@@ -17,10 +17,10 @@
 - **Next Task:** 1.1 - `tasks-git-read-reuse.md`
 - **Blockers:** [none]
 
-- **Next Action:** process-task-loop — Task 1.1.a, the file baselines at the work branch's base
+- **Next Action:** Start Task 1.1 — The baselines at the work branch's base (1.1.a first)
 
-- **State at Handoff:** `88d220a71c4cd38bf639a0a27d9ca24668880cd1`
-- **Commit at Handoff:** `00c64171c004a79b2418f2aff49d3708f7fcfe61`
+- **State at Handoff:** `14468c32f3e351671f56b7d59cce4d555c85d0ce`
+- **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -41,13 +41,15 @@
 
 ### Additional Context
 
-- Owner direction for this unit's planning (2026-12-07, given at create-spec and still in force for generate-tasks):
-  run direction and scope changes past `project-manager.ARC` before committing to them, and carry its view in each ask
-  as one line. Its brief for this unit is `~/dev/agents/arc-framework/pm/pm-briefs/git-read-reuse.md`. Every
-  finding-disposition set goes to the Owner as a structured ask.
-- Run evidence is in `~/dev/agents/arc-framework/runs/git-read-reuse/`. `counter/` holds the counter the spec's § 5
-  defines: `count-v7.mjs` (current), `spawn-hook.mjs`, `grr-plugin.mjs`, `grr-runtime.mjs`, `run.sh` and
-  `grr-vitest.config.template.mts` (rendered per checkout), every run under `runs/`, and `summaries-v7/`. `review/`
-  holds the spec review's reports and probes.
+- Run evidence is in `~/dev/agents/arc-framework/runs/git-read-reuse/`. `counter/` holds the counter § 5 defines:
+  `count-v7.mjs`, `spawn-hook.mjs`, `grr-plugin.mjs`, `grr-runtime.mjs`, `run.sh` and
+  `grr-vitest.config.template.mts` (rendered per checkout), with earlier runs under `runs/` and `summaries-v7/`.
+  Task 1.1's baselines are taken with it at the work branch's base (`main` `a6cb1bec`), not at `00c64171`.
+- Owner direction for this unit's planning (2026-12-07, held through generate-tasks): direction and scope changes went
+  past `project-manager.ARC` first, its view carried as one line in each ask, and every finding-disposition set went
+  to the Owner as a structured ask. A scope change during execution still goes to the PM.
+- `arc check increment` reports `lint:md:selection` red when a projected inbound list is in its selection: `arc route`
+  writes entries without the blank lines markdownlint requires (captured as `7dba4ddf`, `e0ea651b`, `0f164190`). It is
+  not this unit's failure.
 
 ---
