@@ -337,3 +337,23 @@ The draft holds each decision, by subject. Settled so far:
   moves the head or the count; and it is the unchanged pre-publication continuation that refuses a fresh judgment,
   while `arc review local prepare` can record one. Both traced at source by the author and corrected in the two folded
   bullets at 5:01 pm CT. Fix-check round 2 was launched before the correction, so it reads the earlier wording.
+- Fix check, round 2, returned at 5:04 pm CT after 699 seconds: 1 critical, 6 major and 3 minor, gate not met, runner
+  independent with no session files loaded. Report look file
+  `c60d61ff977a84e8cfdc70b661734f5a5b763705bc72004e073cb94f7e37c210.md`; its own check of the rule on all 42 probe
+  decisions and on round 1's histories is kept with it and matches the draft's account. Verified by the author: all ten
+  supported. Labels: F1 a clean read after a hand merge repeats where the local base lags, because admission takes the
+  diff base from the local branch (`deriveFromCheckout`) (critical); F2 a resumed publication and a partial Errand's
+  push skip closure and the comparison; F3 a rebase landing's tree can differ from the merge composition compared; F4
+  the merged-tree guard can be an older run on a different tree; F5 a directed additional pass has no outcome once the
+  head moves; F6 a ready Candidate can still take a recorded decision through local prepare (already corrected at 5:01
+  pm CT); F7 marking `chain` carried would skip its last fix (major); F8 the cut-back rule's basis overstates shipped
+  guidance; F9 the Evidence sentence names one command of several; F10 Grooming pointed at a folded entry (minor).
+  Origins: one of the seven material findings in text an earlier look also read (F3), the rest in text written since
+  round 1.
+- Dispositions (the Owner, 5:08 pm CT, "yes, agreed"): all ten fixed. F1 and F5 are new design: a read's diff base is
+  the head's merge base with the remote base tip the command observes, and confirming a read checks the head only; a
+  directed additional pass belongs to the change and holds through any head movement. F4 keeps the pull request's run
+  read as today and states the cost: a loss under either limit can reach `main` and be caught there. Round 3 of the fix
+  check approved in the same answer. Written with them: `be708447`'s answer (approved at 4:57 pm CT), and, for the
+  project's in-force rule of 4:54 pm CT, what the project goes without under each non-goal and that the spec deferrals
+  lose nothing. The inbound list is empty.
