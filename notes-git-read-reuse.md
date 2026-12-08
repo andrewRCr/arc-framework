@@ -345,4 +345,30 @@ Planning review history for this work unit's draft, kept for continuity across s
   a run meeting one reports itself incomplete), and this round's folds, which no review has read; the post-settle
   reread covers them.
 
+## Carried from the draft (2026-12-07)
+
+Supplemental context from `draft-git-read-reuse.md`, kept for task generation and the landing re-measure when the
+draft retired. The spec carries every binding decision.
+
+- **Inbound folded into the design:** `190c857a` (post-cutover profile) and `49384a59`'s Git rereads into the
+  evidence and phases 1–2; `7e639611` (session-start growth) into phase 1 and § 5.5; `3bf958d7` (fixtures) into
+  phase 3. `49384a59`'s Node-side stretch went to the personal Errand capture `50a0ab56`.
+- **Coordination:**
+    - `store-cross-call-sharing`'s inbound `fcd78bcf` (the push-URL read) is § 3.2's here; it moves at that unit's
+      next pass. Its inbound `56c3c8fa` holds the ref-update session's conditions and probes.
+    - `test-suite-contention-hardening` raises no case limit before this unit's landing re-measure (`13ac8a2e`).
+    - Capture `e11055d8` (an Errand): `markdown-fix`'s fixture commits the workspace `node_modules` junction as about
+      17,640 files through one `git add --all` on Windows, which likely dominates those cases' Windows time.
+- **Earlier evidence:**
+    - Review-fix continue (2026-10-29): about 300 starts per `arc delivery review-fix continue`, 70% repeating an
+      identical call; resolving the common directory once per state publisher (`b04dc82ed`) removed a quarter.
+    - Hosted review applicability (2026-10-19): 3,506 exact commit and tree reads covering 47 unique commands.
+    - Windows join (`49384a59`): 65–80 ms per start on the desktop, `git.exe` alone about 40 ms.
+- **Session-start baseline:** `190c857a` recorded 3,358 starts for `--session-init` on 2026-12-04, the draft 1,625
+  and the spec's counter 2,564 on 2026-12-07, in different checkouts holding different records; § 5.5 fixes the
+  measure on a fixture.
+- **Store-suite composition** (the draft's grouping, 2026-12-07): in `store-ref-withdraw-entry-inverse`, `readSyncRefs`
+  captures are 25% of starts, configuration reads about 10%, ref transactions 9%, `syncRefIsAncestor` checks 4% and
+  `arc.identity` reads 3.5%. Push-URL reads are 1.0–2.5% of the three store suites' starts.
+
 ---
