@@ -109,3 +109,24 @@
 
 - _Captured during:_ `cutover-decompose-removal` task generation, 2026-12-04.
 
+### `[ ]` **Require delivery evidence beyond review-surface separation**
+- _Shapes:_ `Where stacked delivery ends and decomposition begins: what warrants a delivery-plan candidate`
+- _Created:_ `2026-12-08`
+- _Id:_ `5796e031`
+- _Routed from:_ 92fd41c5-b9d9-48ae-95d1-395b6aeb93e2 § Inbound
+
+- _Observation:_ `assess-boundary-fit` permits an independently reviewable surface to trigger a delivery-plan
+  candidate, while integration doctrine defines delivery members as independently landable merge boundaries. In
+  `plan-segmentation`, two coherent review surfaces became two members, improving reviewer attention but doubling
+  per-member review and landing overhead even though one hosted change request could carry the combined diff.
+
+- _Approach:_ make review-only separation prefer review chunks within one merge boundary. Require a delivery-plan
+  candidate to establish a coherent intermediate landing plus a material merge-topology benefit such as dependency
+  ordering, rollback value, distinct ownership, or a review-carrier limitation. Decide whether canonicalization
+  should revalidate that stronger evidence when planning records only independent reviewability.
+
+- _Files:_ `assess-boundary-fit.md`, `review-chunking.md`, `strategy-integration.md`, and delivery-plan authoring and
+  canonicalization surfaces as the resulting policy requires.
+
+- _Captured during:_ `plan-segmentation` pre-publication review, 2026-09-08.
+
