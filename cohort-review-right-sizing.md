@@ -12,7 +12,10 @@ change, and who decides), so a part can land alone without the parts drifting ap
 ## Coordination
 
 `applicability-by-head-movement` lands first (the Owner, 2026-12-08); `review-orchestration-right-sizing` then moves
-the Errand and the singleton onto one head-bound model. No member records a dependency edge.
+the Errand and the singleton onto one head-bound model. The first was narrowed that day (the Owner, 12:30 and 12:37 pm
+CT, in its planning): it states the rule for what carries a review across a moved head, as an amendment to ADR-029, and
+builds nothing. `review-orchestration-right-sizing` builds the covering test and removes both applicability stops, so
+those stops stand until it lands.
 
 ### Shared contracts
 
