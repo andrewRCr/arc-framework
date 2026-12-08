@@ -209,6 +209,15 @@ named code and constraints the specs need. The throughline above is what they se
   read's pass record (`codeHead`), which always exists now that the read always runs. Since the verification task
   closes after both reads, the verified head is the one both reads read.
 
+- **A partial-protection Errand is reviewed before its push to base** (the Owner, 2026-12-08, 12:45 pm CT; `c968060e`).
+  The throughline's sequence holds unchanged: the fresh read runs locally on the unpushed commit, and for a partial
+  Errand the push is the publication. Routing sets the obligation as for any Errand, and no branch or pull request is
+  added. The review's records are owned by the checkout's Errand marker (the `partial-errand` authority
+  `openOrdinaryErrand` writes) and are discarded at close, so ADR-042's sixth item stands: a partial Errand has no
+  stored work-item record. Turned down: a stored record for partial Errands, which reverses that item for a side
+  effect; and shipping `branch.protection: full` as the default (the project manager's input), which gives every Errand
+  a branch and a pull request, is a decision about protection modes, and leaves `partial` unreviewed for a project that
+  chooses it. Until this ships, `local-review-default` states the default's reach in `arc init`.
 - `delivery-rebuild-continuity` has been paused for some time and is likely stale; its re-scope starts from
   this draft's decision on the Candidate.
 
@@ -233,6 +242,11 @@ Read from the code; these decide nothing:
 
 From the inbound entries:
 
+- `c968060e`: under the shipped `branch.protection: partial`, `arc errand open` occupies the primary on the base branch
+  with no branch and no stored record, and `run-errand` § Ship — partial protection pushes and closes with no review
+  step. `resolveLocalReviewVehicle` refuses there ("No single work unit or Errand is active at this checkout to review
+  for"), because `readStoredLiveContext` finds an Errand only through a stored record with a branch. Observed in a
+  throwaway project built with the CLI at `a6cb1bece0`.
 - `b838cc68`: both terminal paths use `composeCheckpointMovementPlan` and `reduceEvidenceApplicability` but sequence
   them separately (`errand-merge.ts`, `checkpoint.ts`), which let their order diverge once. One sequence: blocked
   plan, reconcile, then applicability for a direct merge.
@@ -543,6 +557,8 @@ One list for the decisions above. Each ADR file is written with the build, in th
   Errand and a singleton; the amendment notes that the new ADR displaces it there.
 - **Covered by ADR-029** as it stands: the stop test, the step test for the agent, and one dispatch carried by the CLI,
   which its first item already assigns.
+- **Covered by ADR-042** as it stands: the partial Errand's review keeps that ADR's sixth item, with the checkout
+  marker owning the review's records.
 - **Covered by ADR-036** as it stands: pass records, whose eleventh point already has the pass record carry each
   finding's origin; and the disposition rule for a plan, which changes what the session recommends and not who
   approves.
@@ -582,8 +598,8 @@ From the inbound entries:
 
 ## Scope
 
-- Verification, preparation, integration and archive for a work unit; the Errand's review and merge path; the review
-  methods they reach; the CLI results those steps consume.
+- Verification, preparation, integration and archive for a work unit; the Errand's review and merge path under both
+  protection modes; the review methods they reach; the CLI results those steps consume.
 
 ## Non-goals
 
@@ -819,7 +835,8 @@ after the sort was confirmed and is folded beside `30b7936f`.
 
 Five entries came from `review-source-authority`'s inbound list and are folded: the accepted stop this unit absorbs
 (`923cc4e6`, `885a69d7`, `20148486`, `f0e57a7a`) and, as an open item, a merge approval carried to a later head
-(`230c2f0b`). The inbound list is empty; Design holds each entry's substance, by subject.
+(`230c2f0b`). The inbound list is empty; Design holds each entry's substance, by subject. `c968060e` arrived after the
+sort (2026-12-08, from `local-review-default`) and is folded under The head-bound model.
 
 The owner-review class in `160d770a` is folded as an open item.
 
