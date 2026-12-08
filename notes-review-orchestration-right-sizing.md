@@ -271,3 +271,24 @@ The draft holds each decision, by subject. Settled so far:
   grounding, propagation and completeness, new failure. Prompt look file
   `1ee962ee591284196c862217498e1f6b577aba49557d437d84afc9619eac1e5a.md`. The notes were not given: no reviewed copy of
   them was kept at the pass's launch, and they hold the author's reasoning.
+- Fix check, round 1, returned at 4:32 pm CT after 569 seconds: 3 critical, 9 major and 2 minor findings, gate not met,
+  runner independent with no session files loaded. Report look file
+  `cd77b4a355d96c8ec1ab9be0e6531c43a4b6ebefdfe543b0c2e1fbf452bd0d5f.md`; its history script and results are kept with
+  it. Verified by the author, 4:33 to 4:45 pm CT: all 14 supported. Its eight Git histories reproduce. Labels,
+  canonical: F1 a clean read of a retained conflict cannot settle the comparison; F2 the merge command recomputes its
+  final plan and can bypass the comparison and closure (`readFinalPlan` in `mergeIntegration`); F3 an accepted
+  difference that restores a path to its first-base value vanishes from the kept change (critical); F4 an earlier
+  pull-request run can be green for a different would-land tree (`testMergeLagsOnlyTheBase`); F5 a partial Errand's
+  remote tip can be ahead of its reviewed commit; F6 the overlap planner does not reconcile every limit case, which
+  refutes a sentence the author added while grounding; F7 the cohort record still names the 1:45 pm rule and an
+  unconditional criteria read; F8 local admission reads the host (`resolveLocalPolicyTarget`), which refutes "consults
+  no remote"; F9 `code-review` still orders a hosted dispatch before publication; F10 a base move during a read changes
+  the difference recorded as accepted; F11 the partial Errand's close remedy still instructs a branch push; F12 where
+  state is kept on the branch the archive is a commit (major); F13 the Evidence sentence on status continuations; F14
+  the Errand stop's provider completion is verified (minor). F6, F8 and F12 sit in sentences added during grounding and
+  checked by symbol search only. Origins: F1, F3 and F10 in the kept reviewed change, new design at 4:14 pm CT. The
+  moved-head rule has now drawn findings in three consecutive looks (`c61e28de`). A variant that keeps no reviewed
+  change, each concluded read installing the pair it was admitted on, was run by the author on the probe's histories
+  and the fix check's: it settles F1, F3 and F10 and differs from the probe's expected outcome on `K1` and `chain`
+  (content base held at the last read and later removed) and on the five cases of the stated limit. Dispositions go to
+  the Owner with that question.
