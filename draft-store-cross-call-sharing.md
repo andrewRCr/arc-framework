@@ -460,12 +460,21 @@ not yet read at source.
       (nine here, each one `merge-base`) keeps the locked path.
     - `spec-storage-ref-hardening.md` left dropping a `readSyncRefs` capture inside a sync call out of its own
       scope; it set no rule against it.
-- **One checkout scan a command (leaning).** `scanRegisteredWorktrees` ran `git worktree list` 23 times in the
-  traced session start, 14 under `deriveStoreInFlight`'s `holders` and 5 under `readPausedWork`'s. `holders` already
-  serves a supplied `CheckoutObservation` without another scan (`lib/locus/lifecycle-ports.ts`), so the command
-  supplies one.
 - **Leave the pull as it is and state the bar without it.** Decision 1 counts the pull's local work inside the bar,
   so this stands only if the skip cannot be shown safe.
+
+### Command start and fan-out (leanings)
+
+- **One checkout scan a command.** `scanRegisteredWorktrees` ran `git worktree list` 23 times in the traced session
+  start, 14 under `deriveStoreInFlight`'s `holders` and 5 under `readPausedWork`'s. `holders` already serves a
+  supplied `CheckoutObservation` without another scan (`lib/locus/lifecycle-ports.ts`), so the command supplies one.
+- **View selection captures once (inbound `915f593c`).** `readViewInventory` lists active work units and active
+  Errands at one version (`readActiveWorkUnits`, `readActiveErrands`), and each listing captures the same snapshot
+  (`listSnapshotRecords`). The two read through one session view, opened for those reads and closed before the
+  start's writes. This is the command's session mechanism at a smaller scope, not a second one.
+- **Tracked-state checks.** A command checks three times, and the fan-out checks every sibling on every visit
+  (7–13 ms each). Whether one answer may serve a command, and whether a sibling whose `HEAD` has not moved may be
+  skipped (personal capture `66d98e09`), are not yet read at source.
 
 ### The latency check
 
@@ -612,6 +621,25 @@ Decided 2026-12-08, 1:10 pm CT ("yes, agreed - and yes"), on this draft's shaped
     (about 1 ms a unit) is not guarded.
 12. **A second prototype before the spec.** The reads sized by need are prototyped on a 2,000-unit store: a
     throwaway in a scratch copy, run on fixture copies only, as the first was.
+
+### ADR dispositions
+
+- **The latency bar and its check** (decisions 1, 2, 6, 7 and 11): a new ADR this unit delivers. It records the bar
+  and what it covers, that exact counts at two store sizes block and time is bounded where it is calibrated, that
+  the bounds are a reviewed table with no waiver, and what the larger store grows with its accepted cost.
+- **The command-held read session** (decisions 5, 9 and 10): a new ADR this unit delivers. It records one snapshot a
+  command taken after its writes, what stays live, reads sized by need, and the three seams left for a later index.
+  Its rejected alternatives are B and a backend-held scope; C is recorded as later work.
+- **Former names carried on the lineage record:** covered by the read-session ADR, as one of its reads sized by
+  need. The added `aliases` on a listed lineage record is also recorded in the cohort record's § Shared contracts.
+- **The pull's skip for a ref whose tips match:** `none`, a tactical choice inside a pull whose results do not
+  change.
+- **Identity by composition, one checkout scan a command, and view selection's one capture:** `none`, tactical
+  choices obvious from the code.
+- **The go/no-go, the boundary and the two prototypes** (decisions 3, 4, 8 and 12): `none`, temporary planning
+  choices.
+- **The store-suite tail:** set when the re-measure decides it. If the ref-update session is built, its rule for a
+  retained process's configuration is a decision of the kind an ADR records.
 
 ### Open
 
