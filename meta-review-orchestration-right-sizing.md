@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
 - **Cohort:** `review-right-sizing`
-- **Depends On:** `applicability-by-head-movement`, `local-review-default`
+- **Depends On:** `local-review-default`
 
 - **Origin:** [internal]
 - **Design:** `draft-review-orchestration-right-sizing.md`
