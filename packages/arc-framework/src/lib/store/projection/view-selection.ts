@@ -35,7 +35,7 @@ interface ViewCandidate {
 type ViewInventory = { readonly kind: "complete"; readonly items: readonly ViewCandidate[] }
   | { readonly kind: "unavailable"; readonly diagnostics: readonly RefusedMark[]; readonly items: readonly ViewCandidate[] };
 
-/** Read the active inventory only when a status, refresh, or materialization consumer requests it. */
+/** Select a view's in-flight units from the whole active inventory, or outside the cohort view from a given scope. */
 export async function selectProjectionView(input: ProjectionViewSelectionInput): Promise<ProjectionViewSelection> {
   // A cohort view needs other units' cohort fields, which only the whole inventory holds.
   const scope = input.view.mode === "cohort" ? undefined : input.scope;
