@@ -26,7 +26,7 @@ async function fixture(state: "Active" | "Integrating" | "Shipped" = "Active", t
 }
 it.each(["Active", "Integrating", "Shipped"] as const)("admits closed stored input in %s without metadata or task files", async state => {
   const h = await fixture(state), version = lifecycleSuccess(await h.store.version());
-  expect(await readAttestInput(h.ports, "example", state === "Shipped")).toMatchObject({ status: "ready",
+  expect(await readAttestInput(h.ports, "example")).toMatchObject({ status: "ready",
     primary: h.primary, metaContent: h.primary.content, lifecycle: state, taskList: closedTasks,
     lastCompleted: "Task 1.1 — Build" });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
@@ -46,7 +46,7 @@ it("reads the selected completed generation despite a live namesake with open ta
   const live = await h.seedMeta("example", { taskList: "tasks-example.md" });
   await h.seed(recordReferences["work-item/task-list"](live.reference.owner), closedTasks.replace("[x]", "[ ]"));
   const selected = { ...h.ports, workItem: h.primary.reference.owner };
-  expect(await readAttestInput(selected, "example", true)).toMatchObject({ status: "ready",
+  expect(await readAttestInput(selected, "example")).toMatchObject({ status: "ready",
     primary: h.primary, lifecycle: "Shipped", taskList: closedTasks });
 });
 it("preserves a missing task's repair route and admits it after restoration", async () => {

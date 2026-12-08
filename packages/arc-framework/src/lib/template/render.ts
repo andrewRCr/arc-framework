@@ -5,6 +5,8 @@
  * reconstruct pristine baselines from stored install config).
  */
 
+import { evaluatePredicate, parsePredicate, type Predicate } from "./predicate.js";
+
 /**
  * Replace `{{TOKEN}}` placeholders in content with values from the provided map.
  * Unknown tokens are left as-is.
@@ -22,13 +24,19 @@ export function renderTokens(
   });
 }
 
+/** Recognize a complete `arc:if` line with a valid predicate. */
+export function parseArcIfLine(line: string): Predicate | undefined {
+  const predicateText = line.match(/^\s*<!--\s*arc:if\s+(\S.*)-->\s*$/s)?.[1];
+  if (predicateText === undefined) return undefined;
+  const parsed = parsePredicate(predicateText);
+  return parsed.ok ? parsed.predicate : undefined;
+}
+
 /**
  * Process `<!-- arc:if KEY == VALUE -->` and `<!-- arc:if KEY != VALUE -->`
- * conditional blocks. Includes the block content when the condition matches,
- * removes it (including the directive lines) when it doesn't.
- *
- * Note: template conditionals support `==` and `!=`; recipe conditions
- * (recipe.ts) gate on `==` only.
+ * blocks. Keeps their contents only when the predicate matches and removes
+ * directive lines. An unset config key matches `!=`. Lines with invalid
+ * predicates are treated as ordinary template text.
  *
  * @param content - Template string with conditional directives
  * @param config - Map of dotted config keys to their values (e.g., `pm.mode` → `arc-in-git`)
@@ -47,17 +55,14 @@ export function renderConditionals(
   let including = true;
 
   for (const [index, line] of lines.entries()) {
-    const ifMatch = line.match(
-      /^\s*<!--\s*arc:if\s+([\w.]+)\s*(==|!=)\s*(\S+)\s*-->\s*$/,
-    );
+    const predicate = parseArcIfLine(line);
     const endifMatch = line.match(/^\s*<!--\s*arc:endif\s*-->\s*$/);
 
-    if (ifMatch) {
+    if (predicate !== undefined) {
       includeStack.push(including);
       openingLines.push(index + 1);
       if (including) {
-        const [, key = "", operator = "", value = ""] = ifMatch;
-        including = operator === "==" ? config[key] === value : config[key] !== value;
+        including = evaluatePredicate(predicate, config);
       }
       // If already excluding, nested blocks stay excluded
     } else if (endifMatch) {

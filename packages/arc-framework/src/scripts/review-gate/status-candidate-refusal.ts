@@ -2,13 +2,9 @@
 import type { CandidateEffectiveTargetProjection } from "../../lib/work-unit/candidate-effective-target.js";
 import { projectGitCandidateEffectiveTarget } from "../../lib/work-unit/git-candidate-effective-target.js";
 import { resolveGitCandidateBaseRevision } from "../../lib/work-unit/git-candidate-subject.js";
-import { sameOwner, type OwnerIdentity } from "../../lib/store/identity.js";
 import type { Store } from "../../lib/store/contract.js";
-import type { StoreRecord } from "../../lib/store/read.js";
-import { unwrapReviewRecordResult } from "../../lib/store/kinds/review/access-shared.js";
-import { readLifecycleMetaFields, readWorkUnit } from "../../lib/store/lifecycle-write.js";
 import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
-import { attestArgv, attestNewRootArgv, spineRemedy } from "../integration/spine-refusal.js";
+import { attestArgv, spineRemedy } from "../integration/spine-refusal.js";
 import { prePublicationCandidateRefusal } from "./core/pre-publication-remedy.js";
 import { readPendingCandidateReviewFixAuthority } from "./policy/candidate-review-fix-continuation.js";
 import { projectBlockedPrePublicationCandidateRead, readPrePublicationResolutionSelector } from "./policy/pre-publication-composition.js";
@@ -95,41 +91,26 @@ export async function readReviewStatusCandidateRefusal(
 }
 
 interface PublicationRefusalContext {
-  readonly store: Pick<Store, "capabilities" | "lookup" | "read">;
-  readonly workItem?: OwnerIdentity;
-  readonly lifecycle?: string | undefined;
-  readonly workUnitMeta?: StoreRecord | undefined;
-}
-
-async function isShipped(workUnit: string, input: PublicationRefusalContext): Promise<boolean> {
-  if (input.lifecycle !== undefined) return input.lifecycle === "Shipped";
-  const { workUnitMeta, workItem } = input;
-  const read = workUnitMeta !== undefined && workItem !== undefined && sameOwner(workUnitMeta.reference.owner, workItem)
-    ? { status: "ok" as const, result: workUnitMeta }
-    : await readWorkUnit(input.store, workUnit, workItem);
-  if (read.status === "refused" && read.refusal.code === "not-found") return false;
-  const record = unwrapReviewRecordResult(input.store, read);
-  return unwrapReviewRecordResult(input.store, readLifecycleMetaFields(record)).state === "Shipped";
+  readonly store: Pick<Store, "capabilities">;
 }
 
 /** Report a mismatched publication, carrying attestation for a stale published subject of the same Candidate. */
-export async function projectReviewStatusPublicationRefusal(
+export function projectReviewStatusPublicationRefusal(
   boundary: ReviewIntegrationBoundary,
   candidate: Extract<CandidateEffectiveTargetProjection, { state: "current" }>,
   input: PublicationRefusalContext,
-): Promise<RoutedReviewObligation | null> {
+): RoutedReviewObligation | null {
   const mismatched = { state: "blocked" as const, detail: "The publication boundary belongs to a different Candidate subject." };
   if (boundary.candidateId !== candidate.candidateId) return mismatched;
   if (boundary.candidateSubjectDigest === candidate.recognizedTarget.subject.subjectDigest) return null;
   if (boundary.locus !== "publication-pending"
     && boundary.locus !== "hosted-review-pending"
     && boundary.locus !== "delivery-status-required") return mismatched;
-  const attest = await isShipped(boundary.workUnit, input) ? attestNewRootArgv : attestArgv;
   const correction = input.store.capabilities.stateOffBranch
     ? "Run the following command, then re-run status"
     : "Run the following command, then commit the refreshed record and re-run status";
   const detail = "The recognized Candidate boundary must be refreshed before review status can continue.";
   return { state: "blocked", reason: "candidate-publication-refresh-required", detail, remedy: spineRemedy(
-    detail, correction, [...attest(boundary.workUnit), "--json"],
+    detail, correction, [...attestArgv(boundary.workUnit), "--json"],
   ) };
 }

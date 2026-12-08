@@ -39,6 +39,8 @@ import type { UpdateOptions, UpdateResult } from "../../src/commands/update.js";
 import { runInit } from "../../src/commands/init.js";
 import { UserFacingError } from "../../src/lib/errors.js";
 import type { Recipe } from "../../src/lib/types.js";
+import { makeClaimsTable } from "../helpers/claims-table.js";
+import { loadRecipeFile } from "../../src/lib/template/recipe.js";
 
 // --- Minimal recipe for synthetic tests ---
 
@@ -47,15 +49,12 @@ const CONFIGURABLE_FILE = "system/rules/DEV-RULES.PROJECT.md";
 const SCAFFOLDED_FILE = "reference/PROJECT-PRD.template.md";
 const SCAFFOLDED_OUTPUT = "reference/PROJECT-PRD.md";
 
-function makeRecipe(
-  includeFiles: string[],
-  conditions?: Recipe["conditions"],
-): Recipe {
-  return {
-    include_files: includeFiles,
-    prompts: [],
-    conditions: conditions ?? {},
-  };
+function updateClaims(paths: string[]): Recipe {
+  return makeClaimsTable(paths.map((target) => ({
+    target,
+    class: target === SCAFFOLDED_FILE ? "Scaffolded"
+      : target === CONFIGURABLE_FILE || target === "system/arc-config.yml" ? "Configurable" : "Framework",
+  })));
 }
 
 /** Update a project whose installed state and customizations are committed. */
@@ -106,13 +105,13 @@ describe("update integration — baseline (real recipe)", () => {
         .replace("[No extension configured]", "1. Preserve the project's authored action.");
       await ensureDir(dirname(join(tempDir, ".arc", path)));
       await writeFile(join(tempDir, ".arc", path), edited, "utf8");
-      manifest.files[path] = { classification: "Configurable", layer: "core", pristine_hash: sha256(baseline) };
+      manifest.files[path] = { classification: "Configurable", pristine_hash: sha256(baseline) };
       pristine[path] = baseline;
       retained.set(path, edited);
     }
     const readme = "system/extensions/README.md";
     await writeFile(join(tempDir, ".arc", readme), "# Legacy lifecycle actions\n", "utf8");
-    manifest.files[readme] = { classification: "Framework", layer: "core", pristine_hash: sha256("# Legacy lifecycle actions\n") };
+    manifest.files[readme] = { classification: "Framework", pristine_hash: sha256("# Legacy lifecycle actions\n") };
     pristine[readme] = "# Legacy lifecycle actions\n";
     await writeFile(manifestPath(tempDir), JSON.stringify(manifest), "utf8");
     await writePristineStore(tempDir, pristine);
@@ -159,7 +158,6 @@ describe("update integration — baseline (real recipe)", () => {
     expect(Object.keys(manifest.files).length).toBeGreaterThan(0);
     expect(manifest.files["system/.internal/skills/arc-design-audit/SKILL.md"]).toMatchObject({
       classification: "Framework",
-      layer: "core",
     });
   });
 
@@ -171,7 +169,7 @@ describe("update integration — baseline (real recipe)", () => {
     const pristine = await readPristineStore(tempDir);
     await ensureDir(dirname(join(tempDir, ".arc", old)));
     await writeFile(join(tempDir, ".arc", old), baseline, "utf8");
-    manifest.files[old] = { classification: "Framework", layer: "core", pristine_hash: sha256(baseline) };
+    manifest.files[old] = { classification: "Framework", pristine_hash: sha256(baseline) };
     pristine[old] = baseline;
     Reflect.deleteProperty(manifest.files, method);
     Reflect.deleteProperty(pristine, method);
@@ -205,7 +203,7 @@ describe("update integration — baseline (real recipe)", () => {
     expect(result.conflicts).toEqual([]);
     expect(await readFile(installedPath, "utf8")).toBe(customized);
     expect((await readManifestFile(tempDir)).files[methodPath]).toMatchObject({
-      classification: "Configurable", layer: "core",
+      classification: "Configurable",
       pristine_hash: sha256(await readFile(join(realTemplateDir, methodPath), "utf8")),
     });
     expect((await readPristineStore(tempDir))[methodPath]).toBe(
@@ -361,7 +359,7 @@ describe("update integration — downgrade prevention", () => {
   let templateDir: string;
 
   const baseRecipeFiles = [FRAMEWORK_FILE, CONFIGURABLE_FILE, SCAFFOLDED_FILE];
-  const baseRecipe = makeRecipe(baseRecipeFiles);
+  const baseRecipe = updateClaims(baseRecipeFiles);
 
   beforeEach(async () => {
     tempDir = await createTempRepo("arc-update-test-");
@@ -473,7 +471,7 @@ describe("update integration — merge scenarios", () => {
   ].join("\n");
 
   const baseRecipeFiles = [FRAMEWORK_FILE, CONFIGURABLE_FILE, SCAFFOLDED_FILE];
-  const baseRecipe = makeRecipe(baseRecipeFiles);
+  const baseRecipe = updateClaims(baseRecipeFiles);
 
   beforeEach(async () => {
     tempDir = await createTempRepo("arc-update-test-");
@@ -564,7 +562,7 @@ describe("update integration — merge scenarios", () => {
       [CONFIGURABLE_FILE]: v2Content,
     });
 
-    const recipe = makeRecipe([CONFIGURABLE_FILE]);
+    const recipe = updateClaims([CONFIGURABLE_FILE]);
     const result = await updateCommitted({
       cwd: tempDir,
       io: makeIOContext(tempDir),
@@ -606,7 +604,7 @@ describe("update integration — merge scenarios", () => {
       [CONFIGURABLE_FILE]: v2Content,
     });
 
-    const recipe = makeRecipe([CONFIGURABLE_FILE]);
+    const recipe = updateClaims([CONFIGURABLE_FILE]);
     const result = await updateCommitted({
       cwd: tempDir,
       io: makeIOContext(tempDir),
@@ -647,7 +645,7 @@ describe("update integration — merge scenarios", () => {
       [SCAFFOLDED_FILE]: "# New template\n\nCompletely different.\n",
     });
 
-    const recipe = makeRecipe([SCAFFOLDED_FILE]);
+    const recipe = updateClaims([SCAFFOLDED_FILE]);
     const result = await updateCommitted({
       cwd: tempDir,
       io: makeIOContext(tempDir),
@@ -699,7 +697,7 @@ describe("update integration — arc-config migration", () => {
       cwd: tempDir,
       io: makeIOContext(tempDir),
       templateDir,
-      recipe: makeRecipe([configPath]),
+      recipe: updateClaims([configPath]),
     });
   }
 
@@ -908,7 +906,7 @@ describe("update integration — file add/remove", () => {
       [NEW_FILE]: NEW_FILE_CONTENT,
     });
 
-    const recipe = makeRecipe([FRAMEWORK_FILE, NEW_FILE]);
+    const recipe = updateClaims([FRAMEWORK_FILE, NEW_FILE]);
     const result = await updateCommitted({
       cwd: tempDir,
       io: makeIOContext(tempDir),
@@ -955,7 +953,7 @@ describe("update integration — file add/remove", () => {
       [FRAMEWORK_FILE]: INITIAL_CONTENT,
     });
 
-    const recipe = makeRecipe([FRAMEWORK_FILE]);
+    const recipe = updateClaims([FRAMEWORK_FILE]);
     const result = await updateCommitted({
       cwd: tempDir,
       io: makeIOContext(tempDir),
@@ -993,7 +991,7 @@ describe("update integration — file add/remove", () => {
       [FRAMEWORK_FILE]: INITIAL_CONTENT,
     });
 
-    const recipe = makeRecipe([FRAMEWORK_FILE]);
+    const recipe = updateClaims([FRAMEWORK_FILE]);
     const result = await updateCommitted({
       cwd: tempDir,
       io: makeIOContext(tempDir),
@@ -1053,7 +1051,7 @@ describe("update integration — missing merge baseline", () => {
       cwd: tempDir,
       io: makeIOContext(tempDir),
       templateDir,
-      recipe: makeRecipe([CONFIGURABLE_FILE]),
+      recipe: updateClaims([CONFIGURABLE_FILE]),
     });
 
     expect(result.updated).toBe(1);
@@ -1075,7 +1073,7 @@ describe("update integration — missing merge baseline", () => {
       cwd: tempDir,
       io: makeIOContext(tempDir),
       templateDir,
-      recipe: makeRecipe([CONFIGURABLE_FILE]),
+      recipe: updateClaims([CONFIGURABLE_FILE]),
     });
 
     expect(result.pristineRebuilt).toEqual([]);
@@ -1100,7 +1098,7 @@ describe("update integration — missing merge baseline", () => {
         cwd: tempDir,
         io: makeIOContext(tempDir),
         templateDir,
-        recipe: makeRecipe([FRAMEWORK_FILE, CONFIGURABLE_FILE]),
+        recipe: updateClaims([FRAMEWORK_FILE, CONFIGURABLE_FILE]),
       }),
     ).rejects.toThrow(expect.objectContaining({ code: "manifest.baseline-missing", name: "UserFacingError" }));
 
@@ -1120,7 +1118,7 @@ describe("update integration — missing merge baseline", () => {
       [CONFIGURABLE_FILE]: base.replace("Original content", "Updated content"),
     });
     const options = {
-      cwd: tempDir, io: makeIOContext(tempDir), templateDir, recipe: makeRecipe([CONFIGURABLE_FILE]),
+      cwd: tempDir, io: makeIOContext(tempDir), templateDir, recipe: updateClaims([CONFIGURABLE_FILE]),
     };
 
     await expect(updateCommitted(options)).rejects.toThrow(expect.objectContaining({ code: "manifest.baseline-missing" }));
@@ -1147,7 +1145,7 @@ describe("update integration — missing merge baseline", () => {
       cwd: tempDir,
       io: makeIOContext(tempDir),
       templateDir,
-      recipe: makeRecipe([CONFIGURABLE_FILE]),
+      recipe: updateClaims([CONFIGURABLE_FILE]),
       keepLocalWithoutBaseline: true,
     });
 
@@ -1178,7 +1176,7 @@ describe("update integration — missing merge baseline", () => {
       [CONFIGURABLE_FILE]: V2_CONTENT,
     });
 
-    const recipe = makeRecipe([CONFIGURABLE_FILE]);
+    const recipe = updateClaims([CONFIGURABLE_FILE]);
 
     // First update: the unedited file recovers its baseline from the manifest hash
     await updateCommitted({
@@ -1240,7 +1238,7 @@ describe("update integration — uncommitted changes", () => {
     cwd: tempDir,
     io: makeIOContext(tempDir),
     templateDir,
-    recipe: makeRecipe([FRAMEWORK_FILE, CONFIGURABLE_FILE, ADDED_FILE]),
+    recipe: updateClaims([FRAMEWORK_FILE, CONFIGURABLE_FILE, ADDED_FILE]),
   });
 
   it("an uncommitted edit to a file it rewrites → refuses before writing, and applies once committed", async () => {
@@ -1360,7 +1358,7 @@ describe("update integration — error cases", () => {
   });
 
   it("manifest missing → UserFacingError with MANIFEST_MISSING", async () => {
-    const recipe = makeRecipe([FRAMEWORK_FILE]);
+    const recipe = updateClaims([FRAMEWORK_FILE]);
 
     await expect(
       updateCommitted({
@@ -1385,7 +1383,7 @@ describe("update integration — error cases", () => {
       "utf-8",
     );
 
-    const recipe = makeRecipe([FRAMEWORK_FILE]);
+    const recipe = updateClaims([FRAMEWORK_FILE]);
 
     await expect(
       updateCommitted({
@@ -1410,7 +1408,7 @@ describe("update integration — error cases", () => {
       "utf-8",
     );
 
-    const recipe = makeRecipe([FRAMEWORK_FILE]);
+    const recipe = updateClaims([FRAMEWORK_FILE]);
 
     await expect(
       updateCommitted({
@@ -1427,7 +1425,7 @@ describe("update integration — error cases", () => {
     );
   });
 
-  it("rejects an unsafe enumerated source before mutating installed files", async () => {
+  it("rejects a claim outside the package before mutating installed files", async () => {
     await setupInitialState(tempDir, {
       [FRAMEWORK_FILE]: { content: "# Existing\n", classification: "Framework" },
     });
@@ -1437,14 +1435,18 @@ describe("update integration — error cases", () => {
     await writeFile(join(boundedTemplateDir, FRAMEWORK_FILE), "# Content\n", "utf-8");
     await writeFile(join(templateDir, "outside.template.md"), "outside\n", "utf-8");
 
-    await expect(updateCommitted({
+    const tablePath = join(boundedTemplateDir, "init-recipe.json");
+    await writeFile(tablePath, JSON.stringify({
+      prompts: [], claims: [{ target: "../outside.template.md", class: "Framework" }],
+    }));
+    await expect(loadRecipeFile(tablePath, (path) => readFile(path, "utf-8")).then((recipe) => updateCommitted({
       cwd: tempDir,
       io: makeIOContext(tempDir),
       templateDir: boundedTemplateDir,
-      recipe: makeRecipe([FRAMEWORK_FILE, "../outside.template.md"]),
-    })).rejects.toMatchObject({
-      name: "LayoutError",
-      code: "layout.invalid-template-path",
+      recipe,
+    }))).rejects.toMatchObject({
+      code: "RECIPE_INVALID",
+      why: expect.stringContaining("claims.0.target"),
     });
 
     expect(await readFile(join(tempDir, ".arc", FRAMEWORK_FILE), "utf-8")).toBe("# Existing\n");
@@ -1468,6 +1470,7 @@ describe("buildUpdateSummary", () => {
     unchanged: 0,
     skipped: 0,
     reclassified: [],
+    held: [],
     previousVersion: "0.1.0",
     currentVersion: "0.1.0",
     skillWarnings: [],

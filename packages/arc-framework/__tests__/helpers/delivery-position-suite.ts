@@ -2834,12 +2834,12 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       state: "candidate-publication-required",
       nextAction: "refresh-shipped-delivery",
       payload: {
-        attestArgv: ["arc", "attest", fixture.plan.workUnitId, "--new-root", "--json"],
+        attestArgv: ["arc", "attest", fixture.plan.workUnitId, "--json"],
       },
     });
 
     const refreshed = await runBuiltArc(
-      ["attest", fixture.plan.workUnitId, "--new-root", "--json"],
+      ["attest", fixture.plan.workUnitId, "--json"],
       archivedCheckout,
       { env: fixture.env },
     );
@@ -2883,7 +2883,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       currentBase,
     )).resolves.toEqual({ status: "refresh-required" });
     const refreshedAfterRebind = await runBuiltArc(
-      ["attest", fixture.plan.workUnitId, "--new-root", "--json"],
+      ["attest", fixture.plan.workUnitId, "--json"],
       archivedCheckout,
       { env: fixture.env },
     );

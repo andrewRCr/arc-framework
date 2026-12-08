@@ -6,22 +6,26 @@
  */
 
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 
 import { runInit } from "../../src/commands/init.js";
 import type { Recipe } from "../../src/lib/types.js";
 import type { InitPromptResult } from "../../src/prompts/init-prompts.js";
-import { getArcTemplatePath, getInternalTemplatePath } from "../../src/lib/paths.js";
-import { createTempRepo, makeIOContext } from "./integration.js";
+import { getArcTemplatePath, getInternalTemplatePath, getRecipePath } from "../../src/lib/paths.js";
+import { buildConfigMap } from "../../src/lib/config/index.js";
+import { resolveInstallSet, type InstallResolution } from "../../src/lib/template/claims-resolution.js";
+import { listPackageFiles } from "../../src/lib/template/package-listing.js";
+import { loadRecipeFile } from "../../src/lib/template/recipe.js";
+import { createTempRepo, DEFAULT_PROMPTS, makeIOContext } from "./integration.js";
 
-/** Load the real init recipe from the template directory. */
-export async function loadRecipe(): Promise<Recipe> {
-  const templateDir = getArcTemplatePath();
-  const content = await readFile(
-    join(templateDir, "..", "init-recipe.json"),
-    "utf-8",
-  );
-  return JSON.parse(content) as Recipe;
+/** Load the shipped, schema-parsed claims table. */
+export function loadRecipe(): Promise<Recipe> {
+  return loadRecipeFile(getRecipePath(), (path) => readFile(path, "utf-8"));
+}
+
+/** Resolve the shipped templates against the given install answers. */
+export async function resolvePackagedInstall(prompts = DEFAULT_PROMPTS): Promise<InstallResolution> {
+  const [table, listing] = await Promise.all([loadRecipe(), listPackageFiles(getArcTemplatePath())]);
+  return resolveInstallSet(table, listing, buildConfigMap(prompts));
 }
 
 /**

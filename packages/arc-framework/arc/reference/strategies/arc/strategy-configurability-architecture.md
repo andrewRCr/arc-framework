@@ -339,9 +339,11 @@ Config settings divide into two categories based on how changes take effect:
 **Structural settings** affect which files are installed and how templates render. Changing them requires
 `arc init --reconfigure`:
 
-- `pm.mode` — Selects rendered workflow guidance and installs the Planning Module strategy in arc-in-git mode.
-  The store supplies backlog projections and the project status view.
-- `team.mode` — Adds or removes team coordination content in rendered templates
+- `pm.mode` — Selects rendered workflow guidance. Reconfiguration adds the external-integration setup workflow when
+  selecting `external` and removes it when switching away from `external`.
+- `team.mode` — Installs the same files at either value. Reconfiguration writes `team.mode` to `arc-config.yml` and
+  sets `user.notes_push` to `prompt` when team mode is on, or to its default, `on-sync`, when it is off. Status views,
+  the stale-worktree sweep, and in-flight filtering also read team mode at runtime.
 - `project_name` — Re-renders token substitutions (`{{PROJECT_NAME}}`) across templates
 
 **Runtime settings** are read by hooks and the agent at runtime. Changing them is a direct edit to

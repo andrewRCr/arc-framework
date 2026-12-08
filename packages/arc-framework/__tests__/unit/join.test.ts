@@ -6,7 +6,7 @@ import type {
   JoinIOContext, JoinOptions, JoinReconfigureOptions, JoinResult,
 } from "../../src/commands/join.js";
 import { UserFacingError } from "../../src/lib/errors.js";
-import { CANONICAL_SKILLS } from "../../src/lib/skills/index.js";
+import { skillSourceFixtures } from "../helpers/claims-table.js";
 import type { SkillRemovalIO } from "../../src/lib/skills/index.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
@@ -33,23 +33,11 @@ function keyedIgnoreSetup(store: Map<string, string>): ReturnType<typeof virtual
 
 // --- Test Helpers ---
 
-/** Build stub canonical skill files for a template directory. */
-function canonicalSkillFiles(templateDir: string): Record<string, string> {
-  const files: Record<string, string> = {};
-  for (const name of CANONICAL_SKILLS) {
-    files[`${templateDir}/system/.internal/skills/${name}/SKILL.md`] = [
-      "---",
-      `name: ${name}`,
-      `description: Stub skill for testing.`,
-      "disable-model-invocation: false",
-      "---",
-      "",
-      `# ${name}`,
-      "",
-    ].join("\n");
-  }
-  return files;
-}
+const skillNames = ["arc-workflow", "arc-workspace"];
+const skillSources = skillSourceFixtures(skillNames);
+const templateSkillFiles = Object.fromEntries(
+  Object.entries(skillSources).map(([path, content]) => [`/templates/${path}`, content]),
+);
 
 /** Create a mock IOContext with an in-memory filesystem. */
 function mockIO(files: Record<string, string> = {}): JoinIOContext {
@@ -90,6 +78,7 @@ function baseOptions(io: JoinIOContext): JoinOptions {
     cwd: PROJECT,
     io,
     templateDir: TEMPLATES,
+    skillNames,
     internalTemplateDir: INTERNAL_TEMPLATES,
     prompts: DEFAULT_PROMPTS,
     identityResult: "andrew",
@@ -109,7 +98,7 @@ describe("runJoin", () => {
       // Gitignore for managed block writes
       "/project/.gitignore": "node_modules/\n",
       // Canonical skill templates
-      ...canonicalSkillFiles("/templates"),
+      ...templateSkillFiles,
       // Internal templates for user directory setup
       "/internal-templates/user/WORKING-MEMORY.md": "# Working Memory\n",
       "/internal-templates/user/USER-INBOX.md": "# User Inbox\n",
@@ -272,6 +261,7 @@ describe("runJoinReconfigure", () => {
       cwd: PROJECT,
       io,
       templateDir: TEMPLATES,
+      skillNames,
       prompts: { role: "maintainer", tools: ["cursor"] },
       previousTools: ["claude"],
       removeIO,
@@ -281,7 +271,7 @@ describe("runJoinReconfigure", () => {
 
   /** Pre-populate skill files on disk for cleanup testing. */
   function addSkillFiles(store: Map<string, string>, dir: string): void {
-    for (const name of CANONICAL_SKILLS) {
+    for (const name of skillNames) {
       const path = `/project/${dir}/${name}/SKILL.md`;
       store.set(path, `---\nname: ${name}\n---\n`);
     }
@@ -293,7 +283,7 @@ describe("runJoinReconfigure", () => {
     const store = new Map<string, string>([
       ["/project/.arc/system/arc-config.yml", "pm.mode: none\n"],
       ["/project/.gitignore", "node_modules/\n"],
-      ...Object.entries(canonicalSkillFiles("/templates")),
+      ...Object.entries(templateSkillFiles),
     ]);
 
     // Add existing claude skill files (the old tools)
@@ -368,13 +358,10 @@ describe("runJoinReconfigure", () => {
 
     expect(result.tools).toEqual(["cursor"]);
 
-    // Verify new skill files were written to the universal dir (cursor is universal)
-    const writeCalls = (io.writeFile as ReturnType<typeof vi.fn>).mock.calls as [string, string][];
-    const skillWrites = writeCalls.filter(
-      (c) => key(c[0]).startsWith("/project/.agents/skills/arc-") && c[0].endsWith("SKILL.md"),
-    );
-    // Should have written skills for cursor (resolves to .agents/skills/)
-    expect(skillWrites.length).toBe(CANONICAL_SKILLS.length);
+    for (const name of skillNames) {
+      const content = skillSources[`system/.internal/skills/${name}/SKILL.md`];
+      expect(await io.readFile(join(PROJECT, ".agents", "skills", name, "SKILL.md"))).toBe(content);
+    }
   });
 
   it("tool change removes skill files for deselected tools", async () => {

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  FRONTLINE_BINDING_REMEDY,
   FRONTLINE_REVIEW_PROMPT,
   FrontlineSemanticRecordSchema,
   resolveFrontlineReview,
@@ -100,21 +99,21 @@ describe("frontline semantic resolution", () => {
     ]);
   });
 
-  it("downgrades a source-less attempt to an actionable offer", async () => {
+  it.each(["attempt", "offer"] as const)("skips a source-less %s", async routerAction => {
     await expect(resolveFrontlineReview({
       methodActive: true,
-      routerAction: "attempt",
+      routerAction,
       preferences: preferences(),
       registry,
     })).resolves.toEqual({
       frontlineReview: {
         schemaVersion: 1,
         semanticsVersion: "frontline-review/v1",
-        action: "offer",
-        reasons: ["frontline-policy-attempt", "source-unbound"],
+        action: "skip",
+        reasons: [`frontline-policy-${routerAction}`, "source-unbound"],
         source: null,
-        maxPasses: 2,
-        promptText: FRONTLINE_BINDING_REMEDY,
+        maxPasses: 0,
+        promptText: null,
       },
       diagnostics: [],
     });
@@ -137,7 +136,7 @@ describe("frontline semantic resolution", () => {
     });
   });
 
-  it("retains source diagnostics while emitting the unbound remedy", async () => {
+  it("retains source diagnostics when an unregistered source leaves the lane unbound", async () => {
     const result = await resolveFrontlineReview({
       methodActive: true,
       routerAction: "attempt",
@@ -146,10 +145,10 @@ describe("frontline semantic resolution", () => {
     });
 
     expect(result.frontlineReview).toMatchObject({
-      action: "offer",
+      action: "skip",
       reasons: ["frontline-policy-attempt", "source-unbound"],
       source: null,
-      promptText: FRONTLINE_BINDING_REMEDY,
+      promptText: null,
     });
     expect(result.diagnostics).toEqual([
       { code: "unregistered-source-id", tier: "developer", sourceId: "missing-source" },
@@ -160,7 +159,7 @@ describe("frontline semantic resolution", () => {
     await expect(resolveFrontlineReview({
       methodActive: true,
       routerAction: "attempt",
-      preferences: preferences(),
+      preferences: preferences({ developer: "fresh-agent" }),
       registry,
       maxPasses: 3,
     })).resolves.toMatchObject({ frontlineReview: { maxPasses: 3 } });

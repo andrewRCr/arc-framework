@@ -338,6 +338,35 @@ it("reports an arriving record whose read the store refuses and lays it at the n
   expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("A new assessment.\n");
 });
 
+it("clears an indexed refresh read refusal when the repaired read installs the new file", async () => {
+  const h = await fixture();
+  const command = { checkout: h.f.root, store: h.f.store };
+  const content = "Opening.\nUpdated stored note.\nClosing.\n";
+  success(await h.f.store.write(update(h.f, h.notes, content)));
+  // Plan the note from the owner's listing so its read can fail at the lay boundary.
+  const primary = success(await h.f.store.read({ reference: h.primary.reference }));
+  success(await h.f.store.write(update(h.f, primary, primary.content.replace("`P1`", "`P2`"))));
+  const refusal = StoreRefusalSchema.parse({ code: "namespace-corrupt", class: "terminal",
+    namespace: "refs/arc/project/work-items", condition: "The stored note cannot be read.",
+    remedy: { text: "Repair the note and retry." } });
+  const store = overrideEngineStore(h.f.store, { read: request => request.reference.kind === "work-item/notes" && request.asOf === undefined
+    ? Promise.resolve({ status: "refused", refusal }) : h.f.store.read(request) });
+  const refused = { ...command, store };
+  expect(await startProjection(refused)).toMatchObject({ kind: "ready" });
+  await endProjection(refused);
+  const file = join(h.f.root, h.path);
+  expect(parseStampedFile(await readFile(file, "utf8")).content).toBe(h.notes.content);
+  expect(await readProjectionIndex(h.projected.location, true)).toMatchObject({ kind: "index", index: { entries: {
+    [h.path]: { pending: true, refused: { reason: refusal.condition, origin: "refresh-read" } },
+  } } });
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await endProjection(command);
+  expect(parseStampedFile(await readFile(file, "utf8")).content).toBe(content);
+  expect(await readProjectionIndex(h.projected.location, true)).toMatchObject({ kind: "index", index: { entries: {
+    [h.path]: { pending: false, refused: null },
+  } } });
+});
+
 it("clears a reverted refused edit and performs its pending refresh without sending the clean bytes", async () => {
   const h = await fixture();
   const companion = await seed(h.f, recordReferences["work-item/companion"](h.primary.reference.owner, "repair.txt"), "Opening.\nBase.\nClosing.\n");

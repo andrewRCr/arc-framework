@@ -206,6 +206,7 @@ function readinessRequest(
     number: number;
     state: "open" | "closed";
     headBranch: string;
+    headRepository: string | null;
     headSha: string;
   }> = {},
 ) {
@@ -1396,9 +1397,10 @@ async function nativeErrandFixture() {
     savedHead: null, changeRequest: null, createdAt: "2026-11-13T12:00:00Z", updatedAt: "2026-11-13T12:00:00Z" });
   if (record.kind !== "errand" || record.purpose !== "errand") throw new Error("Expected ordinary Errand");
   const primary = await h.seedErrand(record, { branches: [{ repository: projectId, ref: branch, linkedAs: "created", excluded: [] }] });
-  const check = (headBranch = branch) => evaluateReviewReadiness(readinessRequest({ kind: "errand", slug: record.slug }, { headBranch }), {
-    fs: buildFs({}), store: h.store,
-  });
+  const check = (headBranch = branch) => evaluateReviewReadiness(
+    readinessRequest({ kind: "errand", slug: record.slug }, { headBranch, headRepository: "owner/repo" }),
+    { fs: buildFs({}), store: h.store },
+  );
   return { store: h.store, primary, check, record, branch, projectId };
 }
 

@@ -1,5 +1,5 @@
 /**
- * Template domain — rendering, recipe evaluation, file operations.
+ * Template domain — rendering, claims loading, file operations.
  *
  * @module
  */
@@ -8,12 +8,17 @@ export { renderTokens, renderConditionals, renderConfigOverrides } from "./rende
 export { preflightIgnoreFiles } from "./ignore-files.js";
 
 export {
-  validateRecipe,
-  evaluateCondition,
+  parsePredicate,
+  evaluatePredicate,
+  type Predicate,
+  type PredicateOperator,
+  type PredicateParseResult,
+} from "./predicate.js";
+
+export {
   getInitTokenNames,
   findResidualInitTokens,
   loadRecipeFile,
-  type RecipeValidationResult,
 } from "./recipe.js";
 
 export {

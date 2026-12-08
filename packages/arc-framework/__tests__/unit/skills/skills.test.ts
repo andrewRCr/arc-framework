@@ -6,15 +6,17 @@
  * I/O dependencies.
  */
 
+import { access, readdir, readFile, rmdir, unlink } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
+import { createTestPackage } from "../../helpers/claims-table.js";
 import {
   generateSkills,
   parseSkillFrontmatter,
   buildCodexYaml,
+  removeArcSkills,
   validateTools,
   VALID_TOOL_IDS,
-  CANONICAL_SKILLS,
-  type CanonicalSkillName,
   type SkillGenerationIO,
 } from "../../../src/lib/skills/index.js";
 
@@ -36,41 +38,25 @@ function skillMd(name: string, description: string): string {
   ].join("\n");
 }
 
-/** Build a file system map with all canonical skills. */
-function buildCanonicalFiles(
-  skillsDir: string,
-): Record<string, string> {
-  const files: Record<string, string> = {};
-  const descriptions: Record<CanonicalSkillName, string> = {
-    "arc-session": "Initialize and resume the active working ARC session.",
-    "arc-commit": "Commit current repository changes with atomic boundaries.",
-    "arc-amend-design": "Amend a settled design when execution falsifies it.",
-    "arc-design-audit": "Re-validate a finished design for efficacy, fit, and material proportionality.",
-    "arc-errand": "Run an isolated ARC errand.",
-    "arc-handoff": "Update and finalize current ARC session documentation.",
-    "arc-housekeep": "Drain and route captured ARC inbox entries.",
-    "arc-inbox": "Capture deferred ARC work into the user inbox.",
-    "arc-plan": "Begin or resume ARC planning.",
-    "arc-recover": "Recover ARC context after harness compaction.",
-    "arc-setup": "Run post-install ARC setup.",
-    "arc-task-audit": "Audit task readiness before implementation.",
-    "arc-task-review": "Review a completed task increment.",
-    "arc-verify": "Run ARC installation health checks.",
-  };
-  for (const name of CANONICAL_SKILLS) {
-    files[`${skillsDir}/${name}/SKILL.md`] = skillMd(
-      name,
-      descriptions[name]!,
-    );
-  }
-  return files;
+const descriptions = {
+  "arc-session": "Initialize and resume the active working ARC session.",
+  "arc-design-audit": "Re-validate a finished design for efficacy, fit, and material proportionality.",
+};
+const skillNames = Object.keys(descriptions);
+
+/** Build a file system map with the test skill sources. */
+function buildSkillFiles(skillsDir: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(descriptions).map(([name, description]) => [
+    `${skillsDir}/${name}/SKILL.md`, skillMd(name, description),
+  ]));
 }
 
 /** Build a SkillGenerationIO from a file map. */
 function buildIO(files: Record<string, string>): SkillGenerationIO {
   return {
     readFile: async (path: string) => {
-      if (path in files) return files[path]!;
+      const key = path.replaceAll("\\", "/");
+      if (key in files) return files[key]!;
       const err = new Error(`ENOENT: ${path}`) as NodeJS.ErrnoException;
       err.code = "ENOENT";
       throw err;
@@ -84,8 +70,26 @@ const CWD = "/repo";
 // --- Tests ---
 
 describe("generateSkills", () => {
-  it("copies all canonical skills to universal default directory", async () => {
-    const files = buildCanonicalFiles(SKILLS_DIR);
+  it("produces exactly one harness copy per claimed skill", async () => {
+    const newSkillContent = skillMd("arc-new-skill", "Run a new workflow.");
+    const io = buildIO({
+      ...buildSkillFiles(SKILLS_DIR),
+      [`${SKILLS_DIR}/arc-new-skill/SKILL.md`]: newSkillContent,
+      [`${SKILLS_DIR}/arc-empty/SKILL.md`]: "",
+    });
+
+    const result = await generateSkills(
+      ["claude"], SKILLS_DIR, [], CWD, io, ["arc-empty", "arc-new-skill"],
+    );
+
+    expect(result.outputs).toEqual([
+      { path: ".claude/skills/arc-empty/SKILL.md", content: "" },
+      { path: ".claude/skills/arc-new-skill/SKILL.md", content: newSkillContent },
+    ]);
+  });
+
+  it("copies the claimed skills to universal default directory", async () => {
+    const files = buildSkillFiles(SKILLS_DIR);
     const io = buildIO(files);
 
     const result = await generateSkills(
@@ -94,15 +98,16 @@ describe("generateSkills", () => {
       [],
       CWD,
       io,
+      skillNames,
     );
 
     // Should produce one SKILL.md per canonical skill in .agents/skills/
     const skillOutputs = result.outputs.filter((o) =>
       o.path.endsWith("/SKILL.md"),
     );
-    expect(skillOutputs).toHaveLength(CANONICAL_SKILLS.length);
+    expect(skillOutputs).toHaveLength(skillNames.length);
 
-    for (const name of CANONICAL_SKILLS) {
+    for (const name of skillNames) {
       const output = result.outputs.find(
         (o) => o.path === `.agents/skills/${name}/SKILL.md`,
       );
@@ -119,8 +124,8 @@ describe("generateSkills", () => {
     expect(result.warnings).toHaveLength(0);
   });
 
-  it("copies all canonical skills to standalone tool directory", async () => {
-    const files = buildCanonicalFiles(SKILLS_DIR);
+  it("copies the claimed skills to standalone tool directory", async () => {
+    const files = buildSkillFiles(SKILLS_DIR);
     const io = buildIO(files);
 
     const result = await generateSkills(
@@ -129,14 +134,15 @@ describe("generateSkills", () => {
       [],
       CWD,
       io,
+      skillNames,
     );
 
     const skillOutputs = result.outputs.filter((o) =>
       o.path.endsWith("/SKILL.md"),
     );
-    expect(skillOutputs).toHaveLength(CANONICAL_SKILLS.length);
+    expect(skillOutputs).toHaveLength(skillNames.length);
 
-    for (const name of CANONICAL_SKILLS) {
+    for (const name of skillNames) {
       const output = result.outputs.find(
         (o) => o.path === `.claude/skills/${name}/SKILL.md`,
       );
@@ -148,7 +154,7 @@ describe("generateSkills", () => {
   });
 
   it("produces outputs for multiple resolved directories", async () => {
-    const files = buildCanonicalFiles(SKILLS_DIR);
+    const files = buildSkillFiles(SKILLS_DIR);
     const io = buildIO(files);
 
     // claude (standalone: .claude/skills/) + cursor (universal: .agents/skills/)
@@ -158,13 +164,14 @@ describe("generateSkills", () => {
       [],
       CWD,
       io,
+      skillNames,
     );
 
     // Two directories times the canonical skill set.
     const skillOutputs = result.outputs.filter((o) =>
       o.path.endsWith("/SKILL.md"),
     );
-    expect(skillOutputs).toHaveLength(CANONICAL_SKILLS.length * 2);
+    expect(skillOutputs).toHaveLength(skillNames.length * 2);
 
     // Verify both directories are represented
     const claudeOutputs = skillOutputs.filter((o) =>
@@ -173,12 +180,12 @@ describe("generateSkills", () => {
     const agentsOutputs = skillOutputs.filter((o) =>
       o.path.startsWith(".agents/skills/"),
     );
-    expect(claudeOutputs).toHaveLength(CANONICAL_SKILLS.length);
-    expect(agentsOutputs).toHaveLength(CANONICAL_SKILLS.length);
+    expect(claudeOutputs).toHaveLength(skillNames.length);
+    expect(agentsOutputs).toHaveLength(skillNames.length);
   });
 
   it("emits warning when existing skill file differs from canonical", async () => {
-    const canonicalFiles = buildCanonicalFiles(SKILLS_DIR);
+    const canonicalFiles = buildSkillFiles(SKILLS_DIR);
     // Add a modified existing file at the target path
     const existingFiles: Record<string, string> = {
       ...canonicalFiles,
@@ -192,6 +199,7 @@ describe("generateSkills", () => {
       [],
       CWD,
       io,
+      skillNames,
     );
 
     // Should emit exactly one warning for the modified file
@@ -210,7 +218,7 @@ describe("generateSkills", () => {
   });
 
   it("does not warn when existing skill file matches canonical", async () => {
-    const canonicalFiles = buildCanonicalFiles(SKILLS_DIR);
+    const canonicalFiles = buildSkillFiles(SKILLS_DIR);
     // Existing file with identical content
     const existingFiles: Record<string, string> = {
       ...canonicalFiles,
@@ -225,6 +233,7 @@ describe("generateSkills", () => {
       [],
       CWD,
       io,
+      skillNames,
     );
 
     expect(result.warnings).toHaveLength(0);
@@ -243,7 +252,7 @@ describe("generateSkills", () => {
     ].join("\n");
 
     const files: Record<string, string> = {
-      ...buildCanonicalFiles(SKILLS_DIR),
+      ...buildSkillFiles(SKILLS_DIR),
       [`${SKILLS_DIR}/arc-session/SKILL.md`]: contentWithRef,
     };
     const io = buildIO(files);
@@ -254,6 +263,7 @@ describe("generateSkills", () => {
       [],
       CWD,
       io,
+      skillNames,
     );
 
     const output = result.outputs.find(
@@ -264,7 +274,7 @@ describe("generateSkills", () => {
   });
 
   it("generates codex openai.yaml supplement when codex is selected", async () => {
-    const files = buildCanonicalFiles(SKILLS_DIR);
+    const files = buildSkillFiles(SKILLS_DIR);
     const io = buildIO(files);
 
     const result = await generateSkills(
@@ -273,6 +283,7 @@ describe("generateSkills", () => {
       [],
       CWD,
       io,
+      skillNames,
     );
 
     // Should have SKILL.md + openai.yaml for each canonical skill
@@ -282,8 +293,8 @@ describe("generateSkills", () => {
     const yamlOutputs = result.outputs.filter((o) =>
       o.path.endsWith("/agents/openai.yaml"),
     );
-    expect(skillOutputs).toHaveLength(CANONICAL_SKILLS.length);
-    expect(yamlOutputs).toHaveLength(CANONICAL_SKILLS.length);
+    expect(skillOutputs).toHaveLength(skillNames.length);
+    expect(yamlOutputs).toHaveLength(skillNames.length);
 
     // Verify one yaml output structure
     const resumeYaml = result.outputs.find(
@@ -293,6 +304,25 @@ describe("generateSkills", () => {
     expect(resumeYaml!.content).toContain('display_name: "ARC Session"');
     expect(resumeYaml!.content).toContain("short_description:");
     expect(resumeYaml!.content).toContain("default_prompt:");
+  });
+});
+
+describe("removeArcSkills", () => {
+  it("removes the claimed skill directories and preserves unclaimed ones", async () => {
+    const target = join(".agents", "skills");
+    const cwd = await createTestPackage({
+      [`${target}/arc-retained/SKILL.md`]: "Keep this skill.",
+      [`${target}/arc-session/SKILL.md`]: "Keep this skill too.",
+      [`${target}/arc-cleanup/SKILL.md`]: "Remove this skill.",
+      [`${target}/arc-cleanup/agents/openai.yaml`]: "interface:\n",
+    });
+
+    const removed = await removeArcSkills([target], cwd, { access, unlink, rmdir }, ["arc-cleanup"]);
+
+    expect(removed).toEqual([join(target, "arc-cleanup")]);
+    expect((await readdir(join(cwd, target))).sort()).toEqual(["arc-retained", "arc-session"]);
+    expect(await readFile(join(cwd, target, "arc-retained", "SKILL.md"), "utf-8")).toBe("Keep this skill.");
+    expect(await readFile(join(cwd, target, "arc-session", "SKILL.md"), "utf-8")).toBe("Keep this skill too.");
   });
 });
 

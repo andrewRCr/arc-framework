@@ -790,7 +790,7 @@ describe("frontline workflow command", () => {
     })).resolves.toMatchObject({ state: "ready", nextAction: "run-frontline", payload: { pass: 1 } });
   });
 
-  it("projects skipped and both offered actions from the resolved semantic state", async () => {
+  it("records an unbound skip and offers authorization when a fresh lane has a source", async () => {
     const commandDependencies = dependencies();
     const activeAtomic = {
       ...routineCode,
@@ -813,15 +813,24 @@ describe("frontline workflow command", () => {
       changeSet: activeAtomic,
       invocation: { mode: "inherit" },
     }, commandDependencies)).resolves.toMatchObject({
-      state: "offered",
-      nextAction: "bind-source",
+      state: "skipped",
+      nextAction: "none",
+      diagnostics: expect.arrayContaining([expect.objectContaining({
+        code: "source-unbound",
+        message: expect.stringContaining("review.frontline_sources"),
+      })]),
+      payload: { frontlineReview: { reasons: expect.arrayContaining(["source-unbound"]) } },
     });
+    await expect(readSingletonFrontlinePhaseClosure(commandDependencies.operationStore, {
+      repositoryId: target.repositoryId,
+      candidateIds: [lineage.candidateId],
+    })).resolves.toMatchObject({ closedBy: "initial-skip" });
     await expect(resolveFrontlineCommand({
       schemaVersion: 1,
       target,
       changeSet: activeAtomic,
       invocation: { mode: "inherit" },
-    }, { ...commandDependencies, preferences: preferences(["review-command"]) })).resolves.toMatchObject({
+    }, { ...dependencies(), preferences: preferences(["review-command"]) })).resolves.toMatchObject({
       state: "offered",
       nextAction: "obtain-authorization",
     });
@@ -837,7 +846,7 @@ describe("frontline workflow command", () => {
 
     expect(result.payload.routing).toMatchObject({ facts: { changeSetState: "unknown" } });
     expect(result.payload.frontlineReview).toMatchObject({
-      action: "offer",
+      action: "skip",
       reasons: expect.arrayContaining(["unknown-change-set", "frontline-policy-attempt", "source-unbound"]),
     });
     expect(result.diagnostics.length).toBeGreaterThan(0);

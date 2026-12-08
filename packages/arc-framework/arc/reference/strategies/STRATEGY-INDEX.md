@@ -2,17 +2,13 @@
 
 ## ARC Framework Strategies
 
-Strategies marked **(arc-in-git)** are only present when arc-in-git Project Management mode is active
-(`pm.mode: arc-in-git`); those marked **(team mode)** only when `team.mode: true` — both in `arc-config.yml`.
-
 - `arc/strategy-adr-methodology.md`
     - ALWAYS load before writing, amending, or accepting an ADR; `assess-draft-readiness` carries the planning-close
       test of which decisions warrant one.
 - `arc/strategy-configurability-architecture.md`
     - Consult when: working on config or methods infrastructure
-- `arc/strategy-planning-module.md` **(arc-in-git)** - What arc-in-git installs, routing/promotion, scaling
-  boundaries
-    - Consult when: working with backlog structure, routing deferred work, evaluating PM mode fit
+- `arc/strategy-planning-module.md` - Capture, backlog routing and promotion, and scaling boundaries
+    - Consult when: working under `pm.mode: arc-in-git`, or deciding whether to adopt it
 - `arc/strategy-file-classification.md`
     - Consult when: classifying new files, naming new artifacts, determining merge strategies
 - `arc/strategy-integration.md`
@@ -47,7 +43,7 @@ Strategies marked **(arc-in-git)** are only present when arc-in-git Project Mana
 - `arc/strategy-workflow-authoring.md`
     - ALWAYS load before authoring or editing a workflow file — frontmatter, method declarations,
       interlock markers, routing class tags; do not copy the shape from an existing workflow.
-- `arc/strategy-team-coordination.md` **(team mode)**
+- `arc/strategy-team-coordination.md`
     - ALWAYS load before assigning or transferring work-unit ownership across developers, or setting
       interlock-release configuration in a shared repository; do not resolve cross-person coordination from the
       single-owner conventions.

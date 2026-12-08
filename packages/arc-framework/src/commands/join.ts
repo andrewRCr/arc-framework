@@ -50,6 +50,8 @@ export interface JoinOptions extends PersonalIdentitySetupOptions {
   cwd: string;
   io: JoinIOContext;
   templateDir: string;
+  /** Names of package skill sources matched by the install claims. */
+  skillNames: readonly string[];
   internalTemplateDir: string;
   prompts: JoinPromptResult;
   identityResult: string | null;
@@ -79,7 +81,7 @@ export interface JoinResult {
  * @throws UserFacingError with code 'NO_ARC_INSTALLATION' if `.arc/` doesn't exist
  */
 export async function runJoin(options: JoinOptions): Promise<JoinResult> {
-  const { cwd, io, templateDir, internalTemplateDir, prompts, identityResult } = options;
+  const { cwd, io, templateDir, skillNames, internalTemplateDir, prompts, identityResult } = options;
 
   // Verify ARC installation exists
   try {
@@ -121,6 +123,7 @@ export async function runJoin(options: JoinOptions): Promise<JoinResult> {
     existingSkillDirs,
     cwd,
     { readFile: io.readFile },
+    skillNames,
   );
   await writeSkillOutputs(skillResult, cwd, io.mkdir, io.writeFile);
 
@@ -155,6 +158,8 @@ export interface JoinReconfigureOptions {
   cwd: string;
   io: JoinIOContext;
   templateDir: string;
+  /** Names of package skill sources matched by the install claims. */
+  skillNames: readonly string[];
   /** New role and tools from prompts. */
   prompts: JoinPromptResult;
   /** Previous tools from git config arc.tools. */
@@ -185,7 +190,7 @@ export interface JoinReconfigureResult {
 export async function runJoinReconfigure(
   options: JoinReconfigureOptions,
 ): Promise<JoinReconfigureResult> {
-  const { cwd, io, templateDir, prompts, previousTools, removeIO } = options;
+  const { cwd, io, templateDir, skillNames, prompts, previousTools, removeIO } = options;
 
   // Verify ARC installation exists
   try {
@@ -218,12 +223,13 @@ export async function runJoinReconfigure(
     existingSkillDirs,
     cwd,
     { readFile: io.readFile },
+    skillNames,
   );
   const newTargetDirs = new Set(skillResult.targetDirs);
 
   // Clean up skill files from dirs that are no longer targets
   const dirsToClean = oldTargetDirs.filter((d) => !newTargetDirs.has(d));
-  const removedSkills = await removeArcSkills(dirsToClean, cwd, removeIO);
+  const removedSkills = await removeArcSkills(dirsToClean, cwd, removeIO, skillNames);
 
   // Write new skill files
   await writeSkillOutputs(skillResult, cwd, io.mkdir, io.writeFile);

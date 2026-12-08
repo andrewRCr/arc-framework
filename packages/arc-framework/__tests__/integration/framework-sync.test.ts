@@ -1,6 +1,7 @@
 /**
- * Framework sync drift check — verifies this repo's `.arc/` state stays
- * consistent with its package source under the current install config.
+ * Check that the self-hosting manifest and formatter inputs follow the
+ * current install claims, and that rendered Framework copies match the
+ * package source.
  *
  * Unlike most tests in this directory (which exercise CLI commands against
  * temp repos created by `arc init`), this test validates the self-hosting
@@ -12,30 +13,119 @@
  * being mirrored to the other. Fix by mirroring the edit to the lagging
  * copy — see `strategy-package-project-sync.md` for the direction rules.
  *
- * Scope: Framework classification only. Scaffolded files are adopter-owned
+ * The content comparison covers Framework files. Scaffolded files are adopter-owned
  * and Configurable files have customizable sections, so both are expected
  * to diverge between package source and `.arc/`.
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { renderTokens, renderConditionals } from "../../src/lib/template/render.js";
 import { readManifest } from "../../src/lib/manifest/index.js";
-import { buildConfigMap, buildTokenMap } from "../../src/lib/config/index.js";
-import { classifyFile, resolveFileList } from "../../src/lib/classification.js";
-import { resolveTemplateOutputPath } from "../../src/lib/layout/index.js";
+import { buildConfigKeyOverrides, buildConfigMap, buildTokenMap } from "../../src/lib/config/index.js";
+import { renderTemplate } from "../../src/lib/manifest/apply.js";
+import { readTypedProjectFile } from "../../src/lib/config/typed-file-reader.js";
+import { CheckDeclarationSchema } from "../../src/lib/checks/declaration.js";
+import { inputPathspecs } from "../../src/lib/checks/matching.js";
+import {
+  createMarkdownAuthority, loadMarkdownAuthority, routeMarkdownFormatting, type MarkdownAuthority,
+} from "../../src/lib/markdown/authority.js";
+import { validateManagedPath } from "../../src/lib/kernel/index.js";
+import { createMissingMarkdownCopyError } from "../../src/lib/markdown/contracts.js";
+import { resolveInstallSet, type InstallResolution } from "../../src/lib/template/claims-resolution.js";
+import { literalClaims } from "../helpers/claims-table.js";
+import { loadRecipe } from "../helpers/init-temp-repo.js";
+import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
 import { editorDocumentReference } from "../../src/lib/schema-command/editor-documents.js";
 import { parseWorkflowFrontmatter } from "../../src/scripts/audit-method-triggers.js";
-import type { Manifest, Recipe } from "../../src/lib/types.js";
+import type { Manifest } from "../../src/lib/types.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT_DIR = resolve(currentDir, "../../../..");
 const ARC_DIR = join(REPO_ROOT_DIR, ".arc");
 const PKG_ARC_DIR = join(REPO_ROOT_DIR, "packages/arc-framework/arc");
+
+async function selectedPaths(root: string, inputs: readonly string[]): Promise<Set<string>> {
+  if (inputs.length === 0) return new Set();
+  const exec = makeGitExec(root);
+  const { stdout } = await exec("git", ["ls-files", "-z", "--", ...inputPathspecs(inputs)], {
+    clearPathspecEnvironment: true,
+  });
+  return new Set(stdout.split("\0").filter(Boolean));
+}
+
+async function assertFormatInputs(
+  root: string, inputs: readonly string[], copies: readonly string[], authority: MarkdownAuthority,
+): Promise<void> {
+  const selected = await selectedPaths(root, inputs);
+  const fixes: string[] = [];
+  for (const path of copies) {
+    const identity = authority.classify(path);
+    if (identity.counterpart === undefined) continue;
+
+    const { action } = routeMarkdownFormatting(identity);
+    if (action === "format-direct" && !selected.has(path)) {
+      fixes.push(`Add: - ${path}`);
+    }
+    if ((action === "refuse" || action === "regenerate") && selected.has(path)) {
+      const hasLiteral = inputs.includes(path);
+      if (hasLiteral) fixes.push(`Remove: - ${path}`);
+      if (!hasLiteral || (await selectedPaths(root, inputs.filter(input => input !== path))).has(path)) {
+        fixes.push(`Add: - '!${path.replaceAll("'", "''")}'`);
+      }
+    }
+  }
+  expect(fixes.length, ["format:tables inputs drift from Markdown authority", ...fixes].join("\n")).toBe(0);
+}
+
+async function assertManifestAlignment(
+  installed: InstallResolution["installed"],
+  files: Manifest["files"],
+  readCopy: (path: string) => Promise<Buffer>,
+  readPristine: (file: InstallResolution["installed"][number]) => Promise<string>,
+): Promise<void> {
+  const missing = installed.filter(({ outputPath }) => !Object.hasOwn(files, outputPath));
+  const lines = await Promise.all(missing.map(async (file) => {
+    const { templatePath, outputPath, classification } = file;
+    try {
+      await readCopy(outputPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      const refusal = createMissingMarkdownCopyError(validateManagedPath(`packages/arc-framework/arc/${templatePath}`),
+        validateManagedPath(`.arc/${outputPath}`), classification);
+      return { kind: "copy" as const, line: `${refusal.whatHappened}. ${refusal.whatToDo}` };
+    }
+    // The baseline is what the package installs, so a copy already carrying project edits never becomes pristine
+    const pristine_hash = createHash("sha256").update(await readPristine(file)).digest("hex");
+    const entry = JSON.stringify({ classification, pristine_hash });
+    return { kind: "entry" as const, line: `${JSON.stringify(outputPath)}: ${entry}` };
+  }));
+  const copies = lines.filter(({ kind }) => kind === "copy").map(({ line }) => line);
+  const entries = lines.filter(({ kind }) => kind === "entry").map(({ line }) => line);
+  const sections = [
+    ...(copies.length ? ["Create these copies, then add their manifest entries", ...copies] : []),
+    ...(entries.length ? ["Add these manifest entries", entries.join(",\n")] : []),
+  ];
+  const message = sections.length ? sections.join("\n") : undefined;
+  expect(Object.keys(files).sort(), message).toEqual(installed.map(({ outputPath }) => outputPath).sort());
+  for (const { outputPath, classification } of installed) {
+    expect(files[outputPath]?.classification, outputPath).toBe(classification);
+  }
+}
+
+async function resolveTrackedInstall(conditionals: Record<string, string>): Promise<InstallResolution> {
+  const prefix = "packages/arc-framework/arc/";
+  const exec = makeGitExec(REPO_ROOT_DIR);
+  const [table, { stdout }] = await Promise.all([
+    loadRecipe(),
+    exec("git", ["ls-files", "-z", "--", prefix], { clearPathspecEnvironment: true }),
+  ]);
+  const listing = stdout.split("\0").filter(Boolean).map(path => path.slice(prefix.length));
+  return resolveInstallSet(table, listing, conditionals);
+}
 
 describe.each([["shipped", PKG_ARC_DIR], ["project", ARC_DIR]])("%s setup reference", (_copy, root) => {
   it("documents the session and drain triggers separately and dates inbound age from Created", async () => {
@@ -98,39 +188,13 @@ describe.each([["shipped", PKG_ARC_DIR], ["project", ARC_DIR]])("%s setup refere
   });
 });
 
-/**
- * Locate the package source for a `.arc/`-relative path.
- *
- * Templates are stored with a `.template.{ext}` suffix in package source;
- * non-template files use the plain path. Prefer the template variant — if
- * it exists, the file needs rendering; otherwise it's copied as-is.
- */
-async function loadPackageSource(
-  relPath: string,
-): Promise<{ content: string; rendered: boolean } | null> {
-  const plain = join(PKG_ARC_DIR, relPath);
-  const dotIdx = plain.lastIndexOf(".");
-  const template =
-    dotIdx >= 0
-      ? plain.slice(0, dotIdx) + ".template" + plain.slice(dotIdx)
-      : plain + ".template";
-  try {
-    const content = await readFile(template, "utf-8");
-    return { content, rendered: true };
-  } catch {
-    try {
-      const content = await readFile(plain, "utf-8");
-      return { content, rendered: false };
-    } catch {
-      return null;
-    }
-  }
-}
-
 describe("framework sync (self-hosting drift check)", () => {
   let manifest: Manifest;
   let tokens: Record<string, string>;
   let conditionals: Record<string, string>;
+  let configKeyOverrides: Record<string, string>;
+  const readPristine = ({ templatePath }: InstallResolution["installed"][number]): Promise<string> =>
+    renderTemplate(PKG_ARC_DIR, templatePath, tokens, conditionals, configKeyOverrides, path => readFile(path, "utf-8"));
 
   beforeAll(async () => {
     const loaded = await readManifest(
@@ -149,23 +213,24 @@ describe("framework sync (self-hosting drift check)", () => {
       tools: cfg.tools,
       team_mode: cfg.team_mode,
     });
+    configKeyOverrides = buildConfigKeyOverrides(cfg);
   });
 
   it("every Framework file in .arc/ matches its rendered package source", async () => {
     const drifts: string[] = [];
+    const { installed } = await resolveTrackedInstall(conditionals);
+    const sources = new Map(installed.map(file => [file.outputPath, file]));
 
     for (const [relPath, entry] of Object.entries(manifest.files)) {
       if (entry.classification !== "Framework") continue;
 
-      const pkg = await loadPackageSource(relPath);
-      if (!pkg) {
-        drifts.push(`${relPath}: package source missing`);
+      const source = sources.get(relPath);
+      if (!source) {
+        drifts.push(`${relPath}: no package source installs it`);
         continue;
       }
 
-      const expected = pkg.rendered
-        ? renderConditionals(renderTokens(pkg.content, tokens), conditionals, relPath)
-        : pkg.content;
+      const expected = await readPristine(source);
 
       let actual: string;
       try {
@@ -313,98 +378,134 @@ describe("framework sync (self-hosting drift check)", () => {
     }
   });
 
-  it("ships pull-request formatting with recipe-derived classification and pristine content", async () => {
+  it("ships pull-request formatting with its resolved class and pristine content", async () => {
     const methodPath = "system/methods/pull-request-format.md";
-    const recipe = JSON.parse(await readFile(
-      join(REPO_ROOT_DIR, "packages/arc-framework/init-recipe.json"), "utf8",
-    )) as Recipe;
     const packaged = await readFile(join(PKG_ARC_DIR, methodPath), "utf8");
-    expect(resolveFileList(recipe, conditionals)).toContain(methodPath);
-    expect(classifyFile(methodPath)).toBe("Configurable");
     expect(await readFile(join(ARC_DIR, methodPath), "utf8")).toBe(packaged);
-    expect(manifest.files[methodPath]).toEqual({ classification: "Configurable", layer: "core",
+    expect(manifest.files[methodPath]).toEqual({ classification: "Configurable",
       pristine_hash: createHash("sha256").update(packaged).digest("hex") });
   });
 
   it("ships discovered-work routing as a configurable core method", async () => {
     const methodPath = "system/methods/route-discovered-work.md";
-    const recipe = JSON.parse(await readFile(
-      join(REPO_ROOT_DIR, "packages/arc-framework/init-recipe.json"), "utf8",
-    )) as Recipe;
     const packaged = await readFile(join(PKG_ARC_DIR, methodPath), "utf8");
-    expect(resolveFileList(recipe, conditionals)).toContain(methodPath);
-    expect(classifyFile(methodPath)).toBe("Configurable");
     expect(await readFile(join(ARC_DIR, methodPath), "utf8")).toBe(packaged);
     expect(manifest.files[methodPath]).toEqual({
-      classification: "Configurable", layer: "core",
+      classification: "Configurable",
       pristine_hash: createHash("sha256").update(packaged).digest("hex"),
     });
   });
 
   it("ships the state storage strategy as a Framework core file", async () => {
     const strategyPath = "reference/strategies/arc/strategy-state-storage.md";
-    const recipe = JSON.parse(await readFile(
-      join(REPO_ROOT_DIR, "packages/arc-framework/init-recipe.json"), "utf8",
-    )) as Recipe;
     const packaged = await readFile(join(PKG_ARC_DIR, strategyPath), "utf8");
-    expect(resolveFileList(recipe, conditionals)).toContain(strategyPath);
-    expect(classifyFile(strategyPath)).toBe("Framework");
     expect(await readFile(join(ARC_DIR, strategyPath), "utf8")).toBe(packaged);
     expect(manifest.files[strategyPath]).toEqual({
-      classification: "Framework", layer: "core",
+      classification: "Framework",
       pristine_hash: createHash("sha256").update(packaged).digest("hex"),
     });
   });
 
-  it("keeps residual evidence assessment registered across every shipment surface", async () => {
+  it("keeps residual evidence assessment and its trigger aligned", async () => {
     const methodPath = "system/methods/assess-evidence-applicability.md";
-    const recipeText = await readFile(join(REPO_ROOT_DIR, "packages/arc-framework/init-recipe.json"), "utf8");
-    const recipe = JSON.parse(recipeText) as Recipe;
     const packagedMethod = await readFile(join(PKG_ARC_DIR, methodPath), "utf8");
     const projectMethod = await readFile(join(ARC_DIR, methodPath), "utf8");
     const pristineHash = createHash("sha256").update(packagedMethod).digest("hex");
 
-    expect(recipe.include_files).toContain(methodPath);
-    expect(classifyFile(methodPath)).toBe("Configurable");
     expect(projectMethod).toBe(packagedMethod);
     expect(manifest.files[methodPath]).toEqual({
       classification: "Configurable",
-      layer: "core",
       pristine_hash: pristineHash,
     });
 
-    const [packagedSessionOps, projectSessionOps, inventory] = await Promise.all([
+    const [packagedSessionOps, projectSessionOps] = await Promise.all([
       readFile(join(PKG_ARC_DIR, "reference/strategies/arc/strategy-session-operations.md"), "utf8"),
       readFile(join(ARC_DIR, "reference/strategies/arc/strategy-session-operations.md"), "utf8"),
-      readFile(join(ARC_DIR, "reference/strategies/project/strategy-package-project-sync.md"), "utf8"),
-    ]);
+      ]);
     const triggerRow = /\| assess-evidence-applicability\s+\| integrate \/ deliver \/ errand\s+\|[^\n]+\|/u;
-    const installedPaths = resolveFileList(recipe, conditionals);
-    const configurableCount = installedPaths.filter((path) => classifyFile(path) === "Configurable").length;
     expect(packagedSessionOps).toMatch(triggerRow);
     expect(projectSessionOps).toMatch(triggerRow);
-    expect(inventory).toContain(`### Configurable files (project sections expected to differ) — ${configurableCount}`);
-    expect(inventory).toContain(`- \`${methodPath}\``);
-    expect(inventory).toContain(`| Configurable   | ${configurableCount}`);
-    expect(inventory).toContain(`**Self-hosting installed files:** ${installedPaths.length}.`);
   });
 
-  it("keeps the self-hosting manifest aligned with recipe-derived membership and classification", async () => {
-    const recipeText = await readFile(join(REPO_ROOT_DIR, "packages/arc-framework/init-recipe.json"), "utf8");
-    const recipe = JSON.parse(recipeText) as Recipe;
-    const expected = resolveFileList(recipe, conditionals);
-    const expectedOutputs = expected.map((path) => resolveTemplateOutputPath(path)).sort();
-    expect(Object.keys(manifest.files).sort()).toEqual(expectedOutputs);
-
-    for (const templatePath of expected) {
-      const outputPath = resolveTemplateOutputPath(templatePath);
-      expect(manifest.files[outputPath]?.classification, outputPath).toBe(classifyFile(templatePath));
+  it("excludes a rendered Framework ADR selected by the formatter glob", async () => {
+    const outputPath = "reference/adr/nested/example.md";
+    const path = `.arc/${outputPath}`;
+    const authority = createMarkdownAuthority({
+      recipe: { ...await loadRecipe(), claims: [{ target: outputPath, class: "Framework" }] },
+      listing: [outputPath],
+      manifest: { ...manifest, files: {} },
+      existingPaths: new Set([path]),
+    });
+    const root = await createTempRepo("arc-format-inputs-");
+    try {
+      const copy = join(root, path);
+      await mkdir(dirname(copy), { recursive: true });
+      await writeFile(copy, "# ADR\n");
+      await makeGitExec(root)("git", ["add", "--force", "--", path], { clearPathspecEnvironment: true });
+      const inputs = [".arc/reference/adr/**/*.md"];
+      await expect(assertFormatInputs(root, inputs, [path], authority))
+        .rejects.toThrow(`format:tables inputs drift from Markdown authority\nAdd: - '!${path}'`);
+      await assertFormatInputs(root, [...inputs, `!${path}`], [path], authority);
+    } finally {
+      await cleanupTempDir(root);
     }
+  });
+
+  it("keeps the self-hosting manifest aligned with resolved membership and classification", async () => {
+    const { installed, ambiguous } = await resolveTrackedInstall(conditionals);
+    expect(ambiguous).toEqual([]);
+    await assertManifestAlignment(installed, manifest.files, path => readFile(join(ARC_DIR, path)), readPristine);
+  });
+
+  it("prints the JSON entry to add for a missing manifest entry from the package's pristine content", async () => {
+    const outputPath = "system/methods/pull-request-format.md";
+    const { installed } = await resolveTrackedInstall(conditionals);
+    const { [outputPath]: removed, ...files } = manifest.files;
+    expect(removed).toBeDefined();
+    const editedCopy = async (path: string) => path === outputPath
+      ? Buffer.from("A project edit the pristine hash must not record.\n")
+      : readFile(join(ARC_DIR, path));
+    const packaged = await readFile(join(PKG_ARC_DIR, outputPath));
+    const hash = createHash("sha256").update(packaged).digest("hex");
+    const entry = `"${outputPath}": {"classification":"Configurable","pristine_hash":"${hash}"}`;
+
+    await expect(assertManifestAlignment(installed, files, editedCopy, readPristine)).rejects.toThrow(entry);
+  });
+
+  it.each([
+    ["reference/adr/scratch-notes.txt", "Place the copy by hand at `.arc/reference/adr/scratch-notes.txt` and retry."],
+    ["reference/adr/scratch.md",
+      "Run `npm run render:framework -- 'packages/arc-framework/arc/reference/adr/scratch.md'`."],
+  ])("prints the remedy for a missing entry whose copy is absent at %s", async (outputPath, remedy) => {
+    const { installed } = resolveInstallSet(literalClaims([outputPath], "Framework"), [outputPath], {});
+    const absent = (path: string): Promise<Buffer> =>
+      Promise.reject(Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" }));
+
+    await expect(assertManifestAlignment(installed, {}, absent, readPristine)).rejects.toThrow(
+      `Mapped Framework output is missing: .arc/${outputPath}. ${remedy}`,
+    );
   });
 });
 
 
 describe("project check declaration setup", () => {
+  it("selects the installed Markdown copies that can be formatted directly", async () => {
+    const [declaration, authority, entries] = await Promise.all([
+      readTypedProjectFile(REPO_ROOT_DIR, "check-declaration", CheckDeclarationSchema),
+      loadMarkdownAuthority({ root: REPO_ROOT_DIR, readFile: p => readFile(p, "utf8"), lstat }),
+      readdir(ARC_DIR, { recursive: true, withFileTypes: true }),
+    ]);
+    if (declaration.status !== "valid") {
+      throw new Error(`Invalid check declaration: ${declaration.location} (${declaration.status === "invalid"
+        ? declaration.message : declaration.status})`);
+    }
+    const check = declaration.value.checks["format:tables"];
+    if (check === undefined) throw new Error("Check declaration is missing format:tables");
+    const copies = entries.filter(entry => entry.isFile() && entry.name.endsWith(".md"))
+      .map(entry => relative(REPO_ROOT_DIR, join(entry.parentPath, entry.name)).split(sep).join("/")).sort();
+    await assertFormatInputs(REPO_ROOT_DIR, check.inputs, copies, authority);
+  });
+
   it("starts the authored declaration with the registered editor reference", async () => {
     const content = await readFile(join(PKG_ARC_DIR, "system/workflows/arc/initial-setup/02_define-project.template.md"), "utf8");
     const reference = editorDocumentReference("check-declaration", ".arc/system/arc-checks.yml");

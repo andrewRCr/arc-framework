@@ -1,9 +1,10 @@
+import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
-import type { Recipe } from "../../src/lib/types.js";
+import { DEFAULT_PROMPTS } from "../helpers/integration.js";
 import { RETIRED_HOST_POLICY_ASSETS } from "../helpers/retired-host-policy-assets.js";
 
 import { assertSchemaAccepts, assertSchemaRefuses } from "../helpers/schema-assertion.js";
@@ -912,13 +913,13 @@ describe("trusted review-gate workflows", () => {
   });
 
   it("ships onboarding and Errand guidance without the retired host-policy assets", async () => {
-    const recipe = JSON.parse(await readRepositoryFile("packages/arc-framework/init-recipe.json")) as Recipe;
-    const included = recipe.include_files ?? [];
-    const installable = [...included, ...Object.values(recipe.conditions).flatMap((arm) => arm.include_files)];
-
-    expect(included).toContain("system/workflows/arc/initial-setup/01_verify-and-configure.md");
-    expect(included).toContain("system/workflows/arc/supplemental/run-errand.md");
-    for (const path of RETIRED_HOST_POLICY_ASSETS) expect(installable).not.toContain(path);
+    for (const pm_mode of ["none", "external", "arc-in-git"]) {
+      const { installed } = await resolvePackagedInstall({ ...DEFAULT_PROMPTS, pm_mode });
+      const templatePaths = installed.map(({ templatePath }) => templatePath);
+      expect(templatePaths).toContain("system/workflows/arc/initial-setup/01_verify-and-configure.md");
+      expect(templatePaths).toContain("system/workflows/arc/supplemental/run-errand.md");
+      for (const path of RETIRED_HOST_POLICY_ASSETS) expect(templatePaths, pm_mode).not.toContain(path);
+    }
   });
 
   it("keeps shipped onboarding byte-identical to its project mirror", async () => {
