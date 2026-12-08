@@ -815,6 +815,12 @@ From the inbound entries:
   need, with no per-model setting, since a model's own judgment of whether it needs detail is unreliable.
   Detail that applies only in some cases arrives from the CLI at the step or refusal that needs it.
   `workflow-eval-harness` judges a stripped version on more than one model tier.
+- A size bound on the text this unit rewrites (the project manager's relay, 2:34 pm CT; #1477). The commit check
+  `lint:arc:read-budget` holds each file over its 39,000-byte budget at its recorded size
+  (`packages/arc-framework/read-budget.json`): `integrate-work-unit` 51,601 bytes, `adversarial-review` 49,041,
+  `deliver-stack` 45,499, `run-errand` 44,860 and `generate-tasks` 43,188. A rewrite must leave each the same size or
+  smaller, or raise its record with the Owner's yes. The spec says where each file this unit rewrites lands against the
+  budget.
 
 From the inbound entries:
 
