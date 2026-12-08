@@ -51,8 +51,9 @@ compares the same tests on both revisions.
           reconcile probe, and publication's reconcile and its revalidation. They are the loops' baseline in the
           spec's Success Criteria.
         - Each count takes only the Git processes started inside the loop's own call (`revalidateLifecycleRecords`,
-          `artifactAliasTransitions`) on the store the command composes. The reconcile's other work stays out of it:
-          `readPairedReferenceOwners`' lookups, and the reference edits and store write a rename transition plans.
+          `artifactAliasTransitions`) on the store the command composes.
+        - At the base each count grows with the item count. A workload whose count does not grow is corrected before
+          Task 1.2.
 
 ### `[ ]` **1.2 Batched point reads in the ref backend — § 2.1**
 
@@ -162,8 +163,8 @@ compares the same tests on both revisions.
 ### `[ ]` **1.5 Alias candidates resolved from one lookup capture — § 2.2**
 
 - _Goal:_ `artifactAliasTransitions` resolves every slug candidate absent from the index in one `lookupSlugs` call
-  when the store offers it, and handles each result in candidate order as `artifactAliasLookup` does, so the
-  current-unit reconcile no longer grows with the length of the unit's records.
+  when the store offers it, and handles each result in candidate order as `artifactAliasLookup` does, so the starts
+  inside `artifactAliasTransitions` no longer grow with the number of alias candidates.
 
     - `[ ]` **1.5.a The batched path, and today's loop after a throw**
         - Build `test-first` (one behavior at a time):
@@ -202,29 +203,28 @@ _Design decisions:_ Each answer this phase reuses lives in the reader's own call
 store operation scope (the push URL), or the publisher a local review command creates where it starts and passes down
 explicitly. None lives in module state, is keyed by an executor, or is reached through an ambient context (§ 1).
 
-### `[ ]` **2.1 One common-state publisher per local review command — § 3.1 (1)**
+### `[ ]` **2.1 One common-state publisher per local review — § 3.1 (1)**
 
-- _Goal:_ `arc review local prepare` and `arc review local attest` each create one `RepositoryGitCommonStatePublisher`
-  per checkout where they start and pass it down, so `rev-parse --git-common-dir` runs once per command and checkout,
-  while each composition binds its review family ports to its own work item as today.
+- _Goal:_ In a local review of a work unit or Errand, `arc review local prepare` and `arc review local attest` each run
+  `rev-parse --git-common-dir` once per checkout, while each composition binds its review family ports to its own work
+  item as today.
 
-    - `[ ]` **2.1.a The review-lock primitives read the common directory from a publisher**
+    - `[ ]` **2.1.a The counting test**
+        - Write it first: a work unit's `arc review local prepare` and `arc review local attest`, each counted as its
+          own command run, start one common-directory resolution per checkout. It fails at the base.
+
+    - `[ ]` **2.1.b The review-lock primitives read the common directory from a publisher**
         - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` take an optional publisher from their
           caller and read the common directory from it, a failed resolution not kept. A caller that passes none, such
           as the hosted review and publication paths, resolves it as today.
 
-    - `[ ]` **2.1.b The local review compositions share the command's publisher**
-        - A composition that builds its own publisher, directly (`createLocalAttestDependencies`) or through
-          `createReviewCompositionContext`, takes the command's instead, and binds its review family ports
+    - `[ ]` **2.1.c The command's publisher reaches every composition**
+        - Each command creates one `RepositoryGitCommonStatePublisher` per checkout where it starts and passes it down.
+          Every publisher its compositions build for that checkout, and every common-directory resolution they make,
+          takes it instead, until Task 2.1.a's test passes. Each composition binds its review family ports
           (`bindReviewFamilyPorts`) to its own invocation's work item as today.
-        - The local review's source descriptor (`createLocalReviewSourceDescriptor`) and its release
-          (`releaseWithinLock`) read the common directory from the same publisher instead of calling
-          `resolveGitCommonDir`.
-        - Pre-publication's and delivery's compositions, and their direct resolutions, stay as they are.
-
-    - `[ ]` **2.1.c The counting test**
-        - `arc review local prepare` and `arc review local attest`, each counted as its own command run, resolve the
-          common directory once per checkout they touch.
+        - A delivery member's review keeps its member lookup's own publisher (`RepositoryDeliveryMemberLookup`).
+          Pre-publication's and delivery's compositions, and their direct resolutions, stay as they are.
 
 ### `[ ]` **2.2 The Markdown fix's Git directories resolved once per run — § 3.1 (2)**
 
@@ -291,7 +291,7 @@ its baseline.
     - Choose the template's shape from the files found to name its root, not from how the fixture was built.
       `copyPreparedRepository` rewrites a `remote-bearing` copy's `.git/config`, refusing one whose configuration does
       not name the root, and a `multi-clone` copy's non-object files that `prepareRepositoryTemplate`'s scan found
-      naming it; that scan refuses a template whose Git objects name the root.
+      naming it; that scan refuses a template whose reachable Git objects name the root.
     - A test restores the template and shows the copy resolving its own remotes and store state, not the template's.
     - If the fixture has to stay per case, stop for the Owner: the follow and copy targets assume it is built once.
 
@@ -359,8 +359,8 @@ its baseline.
 - `[ ]` Every freshness-bearing read stays fresh: revalidation reads after preparation, and no movement check or read
   under a review lock is served from an earlier answer.
 
-- `[ ]` `arc review local prepare` and `arc review local attest` each resolve the Git common directory once per
-  checkout, each composition binding its review ports to its own work item.
+- `[ ]` In a local review of a work unit or Errand, `arc review local prepare` and `arc review local attest` each
+  resolve the Git common directory once per checkout, each composition binding its review ports to its own work item.
 
 - `[ ]` The Markdown fix keeps its containment refusals with the Git directories resolved once and a failed resolution
   retried, and the push-URL value-change tests pass.
