@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** generate-tasks Step 1 — inbound entry check, then re-read review-orchestration-right-sizing's design against spec § 3.1 (§ 6)
 
-- **State at Handoff:** `8b60fcc1ac69769527886adcdd0108c50875bb99`
+- **State at Handoff:** `d85adaa83421e62fa33d8467c87791e223106268`
 - **Commit at Handoff:** `00c64171c004a79b2418f2aff49d3708f7fcfe61`
 
 - **PR URL:** [none]
@@ -41,15 +41,17 @@
 
 ### Additional Context
 
-- Owner direction for this unit's planning (2026-12-07): run direction and scope changes past `project-manager.ARC`
-  before committing to them, and carry its view in each ask as one line. Its brief for this unit is
-  `~/dev/agents/arc-framework/pm/pm-briefs/git-read-reuse.md`. Every finding-disposition set goes to the Owner as a
-  structured ask.
-- Run evidence is in `~/dev/agents/arc-framework/runs/git-read-reuse/`. `reprofile-2026-12-07/` holds the trace hook
-  (`grr-trace.mjs`, `spawn-hook.mjs`), the traces (`*.jsonl.gz`), and the scripts behind the draft's figures:
-  `rank.js` (statement-grouped repeat shares), `recut3.js` (store-suite grouping), and `basis.js`. `review/` holds the
-  review briefs, reports, probes, and the final percentage inventory (`percent-inventory-final.md`). The trace cuts
-  arguments at 160 characters and records no invocation boundary, so create-spec builds its own counter before it
-  re-measures the targets.
+- Owner direction for this unit's planning (2026-12-07, given at create-spec and still in force for generate-tasks):
+  run direction and scope changes past `project-manager.ARC` before committing to them, and carry its view in each ask
+  as one line. Its brief for this unit is `~/dev/agents/arc-framework/pm/pm-briefs/git-read-reuse.md`. Every
+  finding-disposition set goes to the Owner as a structured ask.
+- Run evidence is in `~/dev/agents/arc-framework/runs/git-read-reuse/`. `counter/` holds the counter the spec's § 5
+  defines: `count-v7.mjs` (current), `spawn-hook.mjs`, `grr-plugin.mjs`, `grr-runtime.mjs`, `run.sh` and
+  `grr-vitest.config.template.mts` (rendered per checkout), every run under `runs/`, and `summaries-v7/`. `review/`
+  holds the spec review's reports and probes. The `review-fan-out-lifecycle` run needs more than 1 GB, so a full count
+  waits for `memcap_policy` to allow it or routes elsewhere.
+- Spec review loop 1 ended at an Owner-accepted stop (recorded as `spec-finalization` pass 2). Its last fix check's
+  folds were read only by the post-settle reread; the counter's definitions carry as residual risk (see the notes'
+  "Loop stop" entry).
 
 ---
