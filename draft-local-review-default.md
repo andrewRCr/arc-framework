@@ -4,26 +4,27 @@
   decision recorded in that unit's draft.
 - **Purpose:** Make local review through `delegated-agent` the shipped default, make hosted review an opt-in, and remove
   the frontline lane.
-- **State:** Draft — reshaped on 2026-12-08 after a design review's first loop; a fresh review follows.
+- **State:** Draft — cut back on 2026-12-08 after a second design review loop; no stored review schema changes.
 - **Created:** 2026-12-08
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing. Four decisions were reshaped after design review pass 1 and its fix check (Design); readiness
-  is assessed again before a fresh review.
+- **Readiness:** maturing. Two design review loops ended in a return to shaping (the unit's notes); readiness is
+  assessed again on this version.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers at this unit's entry read (2026-12-08). A design is
-  owed before work can start (the switch, the cutover, the off value, the posture's skip), and the lane's surface
-  needs a substantial map (Size). It composes and cuts existing pieces, so not `Novel`.
+  owed before work can start (the switch, the off value, the posture's skip, what the removal leaves in place), and the
+  lane's surface needs a substantial map (Size). It composes and cuts existing pieces, so not `Novel`.
 - **Boundary fit:** `stays one WU`, decided by the Owner above the project's size marks (2026-12-08). The files deleted
-  whole pass the 10,000-line mark on their own; the reason one review can hold the change is that much of it is
-  whole-file deletion and the review is chunked. Cutting the lane's removal into its own unit was the alternative: the
-  default does not need the removal, since with no frontline source `resolveReviewPolicy` returns `skipped` for the
-  lane. The cost accepted: the default, a small change, lands with the removal and not ahead of it.
+  pass the 10,000-line mark on their own; the reason one review can hold the change is that much of it is whole-file
+  deletion and the review is chunked. Cutting the lane's removal into its own unit was the alternative: the default does
+  not need the removal, since with no frontline source `resolveReviewPolicy` returns `skipped` for the lane. The cost
+  accepted: the default, a small change, lands with the removal and not ahead of it. ADR: none; a planning boundary
+  meets none of the five criteria.
 - **Resolved (2026-12-08):** every item under Design, each decided by the Owner in this unit's pass.
 - **Open:** none.
-- **Next:** readiness, then a fresh review loop, then capture.
+- **Next:** readiness, the Owner's call on a further review look, then capture.
 
 ## Problem
 
@@ -49,6 +50,9 @@ complete local pass by a non-author evaluator, its findings, a fix and a fix che
 pull request, hosted source or frontline source. `arc review frontline` and the frontline settings no longer exist, and
 source, tests and shipped content no longer name the lane.
 
+Amended by the Owner on 2026-12-08 (2:28 pm CT): the last clause holds outside the schemas stored review records are
+read with, which this unit leaves as they are (Design, Stored review schemas are untouched).
+
 ## Design
 
 Each item was decided by the Owner on 2026-12-08. Each names its alternatives and its ADR disposition.
@@ -64,12 +68,12 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   the frontline lane's removal with nothing in its place.
 - **Code review gets no skip of its own.** The cohort's review posture says a pass is skipped with a note where no
   subagent can run. For code review that would have the session judge whether a check applies to its own commits, which
-  the throughline rules out. Where no evaluator can run, the setting's off value (`review.standard_sources: []`) covers
-  the project, and the Owner-accepted stop covers a review that has a completed pass. An Errand's first pass that cannot
-  run has neither: `code-review` § Errand stop needs an open pull request and a completed pass or a provider's
-  completion receipt. The zero-pass stop `review-orchestration-right-sizing` designs (`bda801cf`) covers that case for a
-  `recommended` review only; a `required` review whose first pass cannot run has no planned exit but the off value. `arc
-  init` says what exists at launch and promises nothing further. ADR: covered by the new ADR.
+  the throughline rules out. The exit this unit gives a project where no evaluator can run is the off value
+  (`review.standard_sources: []`), set before a review is prepared, and `arc init` says that and promises no other. What
+  happens once a review has started and cannot go on belongs to other units: the Owner-accepted stop and its reach, and
+  a cancelled review (`review-orchestration-right-sizing`: `bda801cf`, `982cfcf5`, `2b684c4c`); and a source list
+  changed under a review in flight, which includes turning review off after a prepare (`review-source-authority`,
+  `a5a53f8e`). ADR: covered by the new ADR.
 - **The off value turns code review off, for an Errand as for a work unit.** With an empty list `resolveReviewPolicy`
   returns `no-op`, and `readErrandRoutedObligation` still reports `review-required` for an Errand head with no recorded
   review; the Errand status path is brought into line. `arc review local prepare` refuses on an empty list, with a
@@ -78,89 +82,87 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   with "attempts must be an ordered unique subsequence of configured sources" (`validateConfiguredAttempts`). Keeping
   explicit prepare working was the alternative; it needs a continuation designed through response and successor passes
   on both vehicles. ADR: covered by the new ADR.
-- **The default's reach is stated as it is.** Code review is on by default for a work unit and for an Errand under
-  `full` protection. Under the shipped `branch.protection: partial` an Errand is not reviewed, and what `arc init` says
-  states that. The gap is not intended: partial protection relaxes branches and pull requests, and a local review needs
-  neither. It is structural: a partial Errand has no claim, and `arc review local prepare` refuses without one ("No
-  single work unit or Errand is active at this checkout to review for"). Closing it needs an owner for review records on
-  an Errand that has none, which is the Errand's review binding `review-orchestration-right-sizing` designs, so the
-  concern is routed there (`c968060e`) and not built here. Taking it into this unit was the alternative; it would be
-  built on the model that unit replaces. It is not a regression: before this unit nothing is reviewed by default. ADR:
-  none; temporary, until that entry lands.
+- **The default's reach is stated as it is.** By default, code review runs for a work unit delivered as one change and
+  for an Errand under `full` protection, and what `arc init` says states that and no more. Three limits, none intended,
+  each another unit's to close:
+    - An Errand under the shipped `branch.protection: partial` is not reviewed. It has no claim, and `arc review local
+      prepare` refuses without one ("No single work unit or Errand is active at this checkout to review for"). Closing
+      it needs an owner for review records on an Errand that has none, which is the Errand's review binding
+      `review-orchestration-right-sizing` designs (`c968060e`).
+    - A work unit with a private delivery plan is not reviewed locally before publication. `LocalPrepareRequestSchema`
+      refuses a member selector without a delivery admission, which `validateLocalDeliveryAdmission` grants only against
+      a stored delivery reservation and a matching status action for the member; and a pass on the last member alone
+      would not read the others, since `deriveDeliveryMaterialization` bases each member on its predecessor's head.
+      `delivery-rebuild-continuity` holds it (`7e76ab20`).
+    - A full-protection Errand is reviewed before its pull request and after its branch's first push: `run-errand` §
+      Ship — full protection pushes the branch in step 2, before it resolves review. Moving the push behind the review
+      is the sequence `review-orchestration-right-sizing` designs (its draft, § The sequence up to publication).
+  Taking any of the three into this unit was the alternative; each would be built on a model its owning unit replaces.
+  None is a regression: before this unit nothing is reviewed by default. ADR: none; temporary, until those units land.
 - **No migration and no notice for an existing config.** ARC has no users beyond its own projects. A config with no
   `review.standard_sources` key takes the new default as soon as the new CLI runs. A project that never edited its
   config takes it at its next `arc update` (`mergeFileContents` takes the new packaged file whenever the project's copy
   equals its stored baseline, so an untouched `[]` cannot be told from a chosen one). A config that still names a
   frontline key is not migrated or warned about beyond what `validateConfigFile` already reports for an unknown key.
   ADR: none; temporary, under the pre-release posture.
-- **This repository's setting changes in a change of its own,** apart from the build: `review.standard_sources` goes
-  from `[codex-pr,delegated-agent]` to `[delegated-agent]`. Its `arc-config.yml` is tracked, so a branch gets the new
-  list when it merges base, and a unit whose current pass holds a `codex-pr` attempt is then refused (Traced, A changed
-  source list). So the switch is made when no live unit's current pass holds a hosted attempt, which the project manager
-  checks at the switch. A unit caught keeps the old list on its own branch until its pass settles. ADR: none; a
-  project's own configuration value meets none of the five criteria.
+- **This repository's own source list is not this unit's.** Its change from `[codex-pr,delegated-agent]` to
+  `[delegated-agent]` is a project configuration change the project manager times, for a moment when no live unit's
+  review state names a hosted source: an attempt, a reservation or a pending request (Traced, A changed source list).
+  ADR: none; a project's own configuration value meets none of the five criteria.
 
 ### The lane's removal
 
-- **What goes.** The `arc review frontline resolve` and `arc review frontline run` verbs; the frontline half of
-  `--lanes` and of every request, result and record shape; the `coderabbit-cli` source, the only one
-  `REVIEW_SOURCE_CAPABILITIES` declares for the lane, with `providers/coderabbit/executable.ts` and `process.ts`; the
-  settings `review.frontline_sources` and `review.frontline_max_passes` and the git config key `arc.frontlineSources`; a
-  decision's `lane-skip` choice, which `ReviewDecisionSchema` admits only for the frontline lane; the routing reason
-  `frontline-inactive`, the policy request's `frontlineActive`, and the advisory `unrecordedLaneAdvisory` writes for
-  unrecorded frontline progress; the `code-review-frontline` method and the lane's passages in the 18 other shipped
-  content files (Size). The standard lane's hosted sources `coderabbit-pr` and `codex-pr` stay. ADR: covered by the new
+- **The rule: the CLI behaves as today's does with no frontline source configured.** That is every default install, and
+  this repository since it dropped its frontline source on 2026-12-03. Wherever a surviving path consults the frontline
+  lane, it takes the result it gets today when the lane is skipped; `selectDeliveryReviewMember`, for one, keeps a
+  delivery plan's last member. The removal adds no behavior and changes none for such a project. ADR: covered by the new
   ADR.
+- **What goes.** The `arc review frontline resolve` and `arc review frontline run` verbs; the frontline half of
+  `--lanes` and of every command's request and result; the `coderabbit-cli` source, the only one
+  `REVIEW_SOURCE_CAPABILITIES` declares for the lane, with `providers/coderabbit/executable.ts` and `process.ts`; the
+  settings `review.frontline_sources` and `review.frontline_max_passes` and the git config key `arc.frontlineSources`;
+  the advisory `unrecordedLaneAdvisory` writes for unrecorded frontline progress; the `code-review-frontline` method and
+  the lane's passages in the 18 other shipped content files (Size). The standard lane's hosted sources `coderabbit-pr`
+  and `codex-pr` stay. ADR: covered by the new ADR.
+- **Stored review schemas are untouched.** The property: every schema a stored review record is parsed with accepts
+  exactly what it accepts at `a6cb1bece0`, and the new CLI writes only records that CLI reads. Old and new CLIs
+  therefore read each other's records, in any checkout or clone, and the removal needs no cutover, hold or landing
+  check. A standard-lane record is written as today, with its constant fields (`frontlineActive: false`, the routing
+  reason `frontline-inactive`); no frontline-lane record is written; one a unit already holds is parsed and ignored. Two
+  command request schemas are embedded in stored records (Traced, What stored records embed): the stored copy is split
+  from the command's input, so the input drops the frontline half and the stored shape stays. The check: the review
+  records in this repository's 2026 Q4 archive and its in-flight records parse under the new CLI, and the records the
+  walk's path writes on the new CLI parse at `a6cb1bece0`. ADR: none; temporary, until the frontline shapes are removed.
+  **What that leaves, and where its removal stands.** About 1,000 lines of lane-named schema source that stored records
+  embed, and in shared schemas the `lane` enum's `frontline` value, `frontlineActive`, the reason `frontline-inactive`
+  and a decision's `lane-skip` choice. Their removal is open in `review-orchestration-right-sizing`, which holds it as
+  an inbound entry (`dc02b5e4`): that unit has no change to stored review kinds planned yet, and whether they change
+  shape there, and whether these shapes go with that change or in an Errand after it, is its question for the Owner.
+  This replaces the earlier decision to delete stored frontline records here with no reader kept (the Owner, 2026-12-08,
+  2:28 pm CT). Under the pre-release posture the shapes would go at once; they stay because removing them is the one
+  part of the removal that needs a cutover.
+  **Alternatives to leaving the schemas.** Narrowing them here, with a landing rule or a quiet cutover: three review
+  looks showed the readers and writers of these records have no closed list (the removal branch's own review, which runs
+  the new parsers before it lands; the cross-owner sweep in `createNativeLocalSourceSweepRecords`; lifecycle commands
+  outside `arc review`; an archived unit with an open pull request; other clones). Moving the whole removal to a later
+  unit: it delays what `review-source-authority` waits on and reopens the one-unit decision.
+- **The `lane` field stays in commands too, with `standard` as its one value.** Requests keep `lanes.standard` and the
+  lane keeps its name. Flattening the field out of every request and result was the alternative: it reshapes each of
+  them for no change in behavior, while the stored records keep the field. ADR: none; temporary, with the stored shapes.
 - **What a surviving file uses from a lane-named file moves.** A lane-named file is not deleted whole by its name.
   Surviving files import 63 exports from 27 lane-named modules (counted from every import of a lane-named module at
-  `a6cb1bece0`); each either goes with the frontline code that uses it or moves under another name, and the spec
-  classifies all 63. Known to move: `parseReviewSourceIds`, which parses the standard list too;
+  `a6cb1bece0`); each goes with the frontline behavior that uses it, stays as stored schema, or moves under another
+  name, and the spec classifies all 63. Known to move: `parseReviewSourceIds`, which parses the standard list too;
   `readNativeApprovedFixPassJudgment`, which reads conditional pass authority for the standard lane; and the response
-  binding (`FrontlineResponseBindingSchema` and its bound form), which carries a delivery plan's root Candidate head
-  beside the selected member for requests the standard lane shares. ADR: none; code organization.
-- **A private delivery plan's review target is unchanged.** `selectDeliveryReviewMember` picks the member standard
-  review targets by walking each member's frontline state, and keeps the last member when every one is skipped or
-  complete, which is every case with no frontline source. With the lane gone the selection is that result: the plan's
-  terminal member, with its root Candidate head carried as today. ADR: none; existing behavior kept.
+  binding, which carries a delivery plan's root Candidate head beside the selected member for requests the standard lane
+  shares. ADR: none; a tactical choice.
 - **Nothing takes the lane's place now.** Where a project wants a second reviewer, the choice was an ordered source or a
   pass rule such as two model families for a sensitive class. Either is new mechanism: no setting asks for complete
   passes from two sources, and no local review record names a model (Traced, Sources). No project asks for it: this
   repository dropped its own frontline source on 2026-12-03. It becomes a non-goal with its trigger. ADR: covered by the
   new ADR.
-- **The `lane` field stays, with `standard` as its one value.** Requests keep `lanes.standard`, records keep `lane:
-  "standard"`, and the lane keeps its name. Flattening the field out of every request, result and record was the
-  alternative: it reshapes each of them a second time just before `review-orchestration-right-sizing` moves review onto
-  its head-bound model, which reshapes them again. The cost of keeping it is a field with one value until then. ADR:
-  none; temporary.
-- **Stored frontline records are deleted, with no reader kept for them,** under the pre-release posture
-  (`DEV-RULES.PROJECT` § Engineering Standards). ADR: none; temporary, under the pre-release posture.
-- **The removal lands as a quiet cutover, with no mechanism.** The property: once the removal has landed in a
-  repository, no CLI without it writes or reads review state there, and no CLI with it reads review state written before
-  it. Two conditions give that here. At landing no review is in progress: no live work unit or Errand holds a review
-  record, stored or in flight, and no local review's source is pinned. After landing, every checkout takes the removal
-  before its next review command, by merging base or by starting its branch from it. The check at landing is a parse of
-  every live review record with the new schemas, and an empty pin list. ADR: none; temporary, a one-time cutover.
-- **What the cutover costs, and what it accepts.** The project manager holds reviews around the landing: on 2026-12-08
-  that is 3 active units among 19 checkouts. A unit that reviews on the old CLI after landing, or still holds old
-  records when it must merge, has no recovery of its own, since its records cannot be removed and hand edits are barred;
-  it goes to the Owner. That dead end is accepted for a one-time event among this repository's own units.
-- **Other projects.** One installed CLI serves every unit there, so the upgrade is taken while no review is in progress,
-  and review-gate state written before it is cleared at that moment: on the repository arm
-  `LocalReviewOperationStateStore.readOperationSnapshot` reads one shared operations directory, where an ended frontline
-  record would otherwise stay. In this repository, on the stored arm, the directories nothing reads (operations,
-  outcomes, evidence, and landed units' in-flight records) are deleted by hand after landing.
-- **Alternatives to the cutover.** A rule keyed to which unit merges what: two review looks showed its readers and
-  writers have no closed list (the repository arm's shared directory, the cross-owner sweep in
-  `createNativeLocalSourceSweepRecords`, ended pins, old checkouts that keep writing). Schemas that keep accepting the
-  old keys: a reader kept, with the frontline outcome and decision schemas kept beside it. A schema-version bump, with
-  readers skipping older records so a unit that crosses mid-review reviews again: new mechanism for a one-time event,
-  and `sweepLocalReviewSources` releases the source of any pin it finds no record for. A verb that removes a unit's
-  review records: the same (`review-orchestration-right-sizing` has review records leave at teardown, `914da12d`).
-- **Frontline defects that go with the lane.** `executeFrontlineRun` refuses replay (`uncertain-provider-execution`) and
-  `assertFreshRetryAdmission` leaves no reachable retry (`70ed5312`); stale private frontline dispositions were selected
-  as pending corrections (`review-fix-response-invalid`, `review-fix-response-ambiguous`; `0811a49e`). Both are folded
-  in `review-orchestration-right-sizing`'s draft on the lane's removal, and the cutover above answers what happens to a
-  review's stored responses.
+- **Frontline defects that go moot with the lane.** `70ed5312` and `0811a49e`, both folded in
+  `review-orchestration-right-sizing`'s draft on the lane's removal.
 
 ### Planning boundaries
 
@@ -194,11 +196,10 @@ Measured at `a6cb1bece0`.
 | Other test, fixture and helper files that name it     | 188   | 1,770 matching lines |
 | Shipped methods, workflows, strategies and config     | 19    | not sized            |
 
-- The extraction's figure is the first two rows: gross lines in files named for the lane, about 13,400. Matching lines
-  under-count an edit, so the total is unknown above that floor, and not all of the floor is deletion (Design, What a
-  surviving file uses from a lane-named file moves).
-- That floor includes `providers/coderabbit/executable.ts` and `process.ts` (249 lines), which only
-  `frontline-run-composition.ts` imports.
+- The extraction's figure is the first two rows plus `providers/coderabbit/executable.ts` and `process.ts` (249 lines):
+  about 13,400 gross lines. Matching lines under-count an edit, so the total is unknown above that floor, and not all of
+  the floor is deletion: about 1,000 source lines stay as stored schema, and what surviving files use moves (Design, The
+  lane's removal).
 - 34 of the 117 shared source files import a lane-named module, and 16 name the lane more than 15 times
   (`handlers/review.ts` 158, `review-command-envelope.ts` 62, `pre-publication-request.ts` 60).
 - `AGENT-BRIEF.ARC` names `code-review-frontline` in its review-authority paragraph; that edit goes through the rule
@@ -238,32 +239,20 @@ What this unit read at source on 2026-12-08.
   IDs.
 - **This repository's lane today.** `review.frontline_sources` is `[]` here and no frontline pass runs; sessions still
   send `lanes.frontline.invocation: { mode: "skip" }`.
-- **Stored records in this repository.** `bindReviewFamilyPorts` selects the stored arm when the store keeps state off
-  the branch, and the repository arm otherwise. On the repository arm,
-  `LocalReviewOperationStateStore.readOperationSnapshot` parses every file in the shared operations directory and
-  returns `incomplete` on one it cannot parse, whichever unit wrote it. On the stored arm,
-  `NativeReviewInFlightStateStore.readOperationSnapshot` parses only the entries under the current work item's prefix.
-  This repository is on the stored arm: its operations, outcomes and evidence directories hold 1,393, 421 and 702 files,
-  none written since 2026-11-27 (523 operation records are `frontline-run` or `frontline-phase`, or `lane-progress` for
-  the frontline lane). So a frontline value leaving the schemas cannot stop an unrelated unit here; it stops a unit in
-  review on its own records, and it stops every unit in a project still on the repository arm.
-- **What a stored record holds, and who reads it.** `ReviewEvidenceObjectSchema` stores the response's whole policy
-  request under `ReviewPolicyCommandRequestSchema`, a strict object whose keys include `lane` and `frontlineActive`. So
-  every evidence record written before the removal carries a key the removal takes out of the schema, on the standard
-  lane too. An integration-boundary record's reservation (`StandardReviewReservationV1Schema`) holds the obligation's
-  routing reasons and the saved source list. `review/outcome` and `review/decision` are create-only in
-  `KIND_MECHANISMS`, and no command removes a live unit's review records. `deriveReviewReadinessBinding` and
-  `checkReviewOutcome` list every record of the kind for one owner and parse before they filter, so one record that no
-  longer parses refuses that owner's review reads and its publish check. One reader crosses owners: `prepareLocalReview`
-  runs a source sweep, and `createNativeLocalSourceSweepRecords` parses the in-flight record of every pending local
-  review whose source is still pinned, and throws on one it cannot parse. `mergeArchiveTree` composes archived folders
-  as tree entries and imports no kind parser, so archived records pass through no parser at sync.
-- **Counted on 2026-12-08.** No live work unit or Errand holds an outcome, evidence or decision record: the 175 live
-  refs hold 25 review records, all adversarial passes. The in-flight directory holds 187 records; its frontline records
-  belong to 16 Errands, all landed, and its 93 local-review records carry no reason the removal takes out. The 2026 Q4
-  archive holds 458 review records; all 140 evidence records, 15 outcomes and 13 decisions carry a frontline value, and
-  all 458 parse today. Five of the Q3 archive's 13 candidate records already fail today's parser, left so by an earlier
-  narrowing.
+- **What stored records embed.** `ReviewEvidenceObjectSchema` stores the response's whole policy request under
+  `ReviewPolicyCommandRequestSchema`, a strict object whose keys include `lane` and `frontlineActive`. The integration
+  boundary stores two optional `FrontlineResolveRequestSchema` values and a reservation
+  (`StandardReviewReservationV1Schema`) that holds the obligation's routing reasons. The outcome schema embeds
+  `FrontlineOutcomeBindingSchema`, and the operation state embeds `PortableFrontlineAdmissionSchema` and
+  `BoundFrontlineResponseBindingSchema`. Following schema imports from the stored review kinds and the in-flight record
+  reaches seven lane-named modules, 943 lines; the frontline resolve request's module is an eighth.
+- **Who reads them.** `deriveReviewReadinessBinding` and `checkReviewOutcome` list every record of a kind for one owner
+  and parse before they filter. `prepareLocalReview` runs a source sweep in which `createNativeLocalSourceSweepRecords`
+  parses the in-flight record of every pinned local review, whoever owns it. `review/outcome` and `review/decision` are
+  create-only in `KIND_MECHANISMS`, and no command removes a live unit's review records.
+- **A corpus for the check.** In this repository's store on 2026-12-08 the 2026 Q4 archive held 458 review records, all
+  parsing at `a6cb1bece0`, among them frontline outcomes and decisions. The count is this session's measurement and the
+  check reruns it.
 
 ## The Walk (2026-12-08)
 
@@ -358,26 +347,30 @@ Three things the Errand half showed:
 ## Scope
 
 - The shipped default for `review.standard_sources` in the packaged config and the catalog, and what `arc init`, the
-  config file and the setup workflow say about it.
+  config file and the setup workflow say about it and its reach.
 - The off value: the Errand status path, and `arc review local prepare`'s refusal on an empty list.
-- The frontline lane's code, tests, settings, methods and workflow text (Design, What goes), with what surviving files
-  use from it moved.
+- The frontline lane's behavior, tests, settings, methods and workflow text (Design, What goes), with what surviving
+  files use from it moved.
+- The split of the two stored request schemas from their command inputs, and the check that stored records parse both
+  ways.
 - The new ADR.
-- The cutover's landing check, run once.
 
 ## Non-goals
 
+- Any change to what a stored review schema accepts, including removing the frontline shapes
+  (`review-orchestration-right-sizing`, `dc02b5e4`).
 - An owner-review obligation (`160d770a`, open in `review-orchestration-right-sizing`).
 - A hosted provider's blocking review at merge, and hosted sources' own defects (`review-source-authority`).
 - A second reviewer on one change, whether as a required second source or a pass rule over model families. Trigger: a
   project asks for one.
 - Config migration, and notices for removed keys or the changed default.
-- Review for an Errand under partial protection (`review-orchestration-right-sizing`, `c968060e`).
-- A cancelled, unrun review that still blocks its head (`2b684c4c`), an accepted stop for a review with no completed
-  pass (`bda801cf`), and the fate of a conditional approval a cancelled pass consumed (`982cfcf5`).
+- Review for an Errand under partial protection (`c968060e`), and moving a full-protection Errand's push behind its
+  review (`review-orchestration-right-sizing`).
+- Local review of a private delivery plan's members (`delivery-rebuild-continuity`, `7e76ab20`).
+- A cancelled, unrun review that still blocks its head (`2b684c4c`), the Owner-accepted stop's reach (`bda801cf`), and
+  the fate of a conditional approval a cancelled pass consumed (`982cfcf5`).
 - A rule for a source list that changes while a review is in flight (`review-source-authority`, `a5a53f8e`).
-- A reader, a version skip, a migration or a removal verb for review records written before the removal.
-- This repository's own source list, which changes in a change of its own.
+- This repository's own source list.
 - The evaluator's isolation (`review-evaluator-isolation`).
 - The pages under `docs/`, which the documentation sweep rewrites as a whole (`docs-content-sweep`).
 
@@ -388,18 +381,18 @@ Three things the Errand half showed:
 - `review-evaluator-isolation` splits off the slice the default's change needs (the non-author boundary across chunking,
   report storage and compaction recovery). That slice lands before this unit or with it; which is settled with that unit
   once the slice is sized.
-- The project manager holds the quiet cutover (Design, The lane's removal) for this repository and passes it to other
-  projects' CLI upgrades, and checks this repository's source-list switch when it is made.
+- The removal needs no landing rule (Design, Stored review schemas are untouched). The project manager times this
+  repository's own source-list switch.
 - `review-guidance-cut` also changes `code-review-frontline` and `code-review-standard`; whichever lands second re-reads
   its list against the other's change.
 - `review-source-authority` and `host-policy-evidence` design hosted review, which becomes an opt-in here.
   `review-source-authority`'s inbound entries on frontline targets and outcomes (`c7d9455d`, `26b6845e`) go moot with
-  the lane, and it holds the changed-source-list rule as its inbound entry `a5a53f8e`, routed from this unit's design
-  review on 2026-12-08.
+  the lane, and it holds the changed-source-list rule as its inbound entry `a5a53f8e`.
 - The rule files' owner changes `AGENT-BRIEF.ARC`'s review-authority paragraph, which names `code-review-frontline`.
-- `review-orchestration-right-sizing` holds two concerns routed from this unit on 2026-12-08: review for an Errand under
-  partial protection (`c968060e`, from the walk) and the cancel rule (`2b684c4c`, moved by the Owner after the design
-  review; the project manager confirmed the home). It also owns the zero-pass accepted stop (`bda801cf`) and the fate of
-  a consumed conditional approval (`982cfcf5`).
+- `review-orchestration-right-sizing` holds three concerns routed from this unit on 2026-12-08, each home confirmed by
+  the project manager: review for an Errand under partial protection (`c968060e`), the cancel rule (`2b684c4c`), and the
+  frontline shapes' removal from stored schemas (`dc02b5e4`), which is open there and cannot run before this unit lands.
+  It also owns the accepted stop (`bda801cf`, `982cfcf5`) and the sequence that would move an Errand's push.
+- `delivery-rebuild-continuity` holds local review of a delivery plan's members as its inbound entry `7e76ab20`.
 
 ---
