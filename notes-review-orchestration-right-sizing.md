@@ -357,3 +357,9 @@ The draft holds each decision, by subject. Settled so far:
   check approved in the same answer. Written with them: `be708447`'s answer (approved at 4:57 pm CT), and, for the
   project's in-force rule of 4:54 pm CT, what the project goes without under each non-goal and that the spec deferrals
   lose nothing. The inbound list is empty.
+- Fix check, round 3, launched at 5:12 pm CT (the Owner, 5:08 pm CT): one independent reviewer on a disposable clone at
+  `5f84d50571`, given the draft as round 2 read it (sha256
+  `b4d97d6865e21b333d00648f58efda19e089806e663c62017d1068ff4d70c946`) and as it stands (sha256
+  `59cbeb198749c852d7b98cf5901865eeee5cef7c58ef9071bce0eef0b803e453`), round 2's report, the two earlier reports as
+  context, an account of the change, and the three earlier looks' history scripts with round 2's printed results.
+  Prompt look file `e94c731a3c9ced45149f66a4c3551f0b5ce16fe339f89d81ce65365f0261fd77.md`.
