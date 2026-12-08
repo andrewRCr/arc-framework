@@ -895,12 +895,12 @@ function composeHandoffPathSet(options: {
 
 async function probeDormantSessionState(
   probes: SessionInitProbes,
-  primaryIdentity: string | null,
+  checkoutIdentity: string | null,
   workUnitId: string | null,
 ): Promise<Pick<SessionInitProbeResult, "pausedWork" | "inboundBackPressure">> {
   const [pausedWork, inboundBackPressure] = await Promise.all([
-    primaryIdentity === null ? undefined : safeProbe("pausedWork", () =>
-      probes.pausedWork === undefined ? Promise.resolve(runPausedWork()) : probes.pausedWork(primaryIdentity)),
+    checkoutIdentity === null ? undefined : safeProbe("pausedWork", () =>
+      probes.pausedWork === undefined ? Promise.resolve(runPausedWork()) : probes.pausedWork(checkoutIdentity)),
     workUnitId === null ? undefined : safeProbe("inboundBackPressure", () =>
       probes.inboundBackPressure === undefined ? Promise.resolve(runInboundBackPressure()) : probes.inboundBackPressure(workUnitId)),
   ]);
