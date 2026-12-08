@@ -142,7 +142,7 @@ lists F16, F17 and F23 as routed to capture `384df645`.
   `decompose-reporting`. The closeout owner reads `cutover-decompose-removal`, and the close returned the previewed ID
   (`notes-cutover-decompose-removal.md` § Close results).
 
-### `[ ]` **4.2 Close `decompose-transform-integrity`**
+### `[x]` **4.2 Close `decompose-transform-integrity`**
 
 - _Goal:_ The parent's record shows each closeout criterion met by recorded evidence, including its interrupted-execute
   caveat, names this change as its closeout owner, and is closed.
