@@ -4482,6 +4482,24 @@
 - _Captured during:_ the review of the `recover-audit-page` Errand (fix checks on its recovery page, 2026-12-08). The
   page now only directs the fresh status probe, leaving the destination to these commands.
 
+### `[ ]` **Stop `arc status <slug>` repeating location warnings for unrelated transients on every call**
+- _Created:_ `2026-12-08`
+- _Id:_ `ab1ce199`
+
+- _Observation:_ every `arc status <slug>` run in the `store-cross-call-sharing` checkout at `a6cb1bece0` printed
+  the same four warnings, whatever work unit was queried (`store-cross-call-sharing`, `git-read-reuse`,
+  `session-init-performance`, `query-cache`, `storage-ref-hardening`): "Location for transient '<name>' is
+  unavailable: the checkout roster was not available. Inspect arc locus --json, repair its checkout evidence, then
+  retry." They named `store-replay-linear`, `write-fan-out-attribution`, `routed-source-copy-concurrency` and
+  `recover-audit-page`, none of them the queried unit. `arc locus` listed the registered checkouts in the same
+  session, so the roster was readable there. The warnings fill a single-unit answer with four unrelated lines and
+  train the reader to skip warnings.
+
+- _Approach:_ find why the per-slug status reads the roster as unavailable where `arc locus` reads it, and report a
+  transient's location only when the query concerns it.
+
+- _Captured during:_ `store-cross-call-sharing` draft-design, 2026-12-08.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
