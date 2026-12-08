@@ -262,3 +262,12 @@ The draft holds each decision, by subject. Settled so far:
   inline: the kept reviewed change answers finding 1, the tip endpoint answers finding 2 and the unread-file histories,
   the alternative of stating the limit lands unread content, and the merge-tree computation is the proof's own
   (`readMergeTreeComposition`); the new stored state and its conflict case are the cost, carried to the spec.
+- Fix check, round 1, launched at 4:23 pm CT: one independent reviewer on a disposable clone at `5f84d50571`, given
+  both versions of the draft (the reviewed one, sha256
+  `8f00b290fc4f1e3c33ad57e89c08b0f378622eef1c59f62b0cdb9e602f7a454a`, and the current one, sha256
+  `f95613ac8a6a129cf1a161965e182c97d6ab9f165b3384c3536c482c7168ff8a`), the pass's report, an account of the change with
+  each finding's approved action, `frontline-lane-removal`'s draft, this unit's inbound list, and the moved-head
+  probe's script and histories as evidence the draft cites (the Owner, 4:14 pm CT). Rubric: closure, behavioral
+  grounding, propagation and completeness, new failure. Prompt look file
+  `1ee962ee591284196c862217498e1f6b577aba49557d437d84afc9619eac1e5a.md`. The notes were not given: no reviewed copy of
+  them was kept at the pass's launch, and they hold the author's reasoning.
