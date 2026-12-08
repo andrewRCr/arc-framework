@@ -1188,6 +1188,70 @@ Decided 2026-12-08, 4:56 pm CT ("A, agreed"), in the second return to shaping, o
     guard an apply already runs catches a change to it. A rename made before the registry kept former names
     (2026-10-19) is not seen; no real project's store predates the 2026-11-30 import.
 
+Decided 2026-12-08, 4:58 pm CT ("bind it, agreed"):
+
+47. **`arc wu reconcile --apply` observes the transition records its plan relied on.** They join the record
+    versions its write already carries (`observations`), so a transition record or former name that changes
+    between its read and its write refuses the write. The command has had no such guard.
+
+Decided 2026-12-08, 4:59 pm CT ("A - agreed"), on delivery's fetch:
+
+48. **Delivery's fetch of a landed commit takes `--refmap=`** (amending decision 32, and § Scope boundary: this one
+    argument in `lib/delivery/git-landing-result.ts` is this unit's). The fetch then writes no ref, so it can
+    change no answer the session holds and the session lasts the whole command. Probed on Git 2.55 with a refspec
+    whose source is the exact commit ID and with tags on the commit; the spec repeats it on Git for Windows at
+    ARC's floor. Options weighed: ending the session at that fetch, and accepting the residue.
+
+Decided 2026-12-08, 5:01 pm CT ("A, agreed"), on publishing the session's version:
+
+49. **Opening the session never depends on publishing its version** (amending decision 32). The version is
+    computed from the capture (`buildRefManifest`), and the session tries once to retain it
+    (`saveCapturedManifest`). If that fails on a held lock, every read still comes from the capture, and only the
+    two consumers that need the version resolvable degrade, as they do today: the freshness note reports itself
+    unavailable and the compaction seed records no state version. For the spec: whether the note can still
+    resolve the version in the same command when only the ref update failed.
+
+Decided 2026-12-08, 5:02 pm CT ("B, agreed"), on a store directory replaced under a session:
+
+50. **The command restarts its whole report once on a fresh session.** Today each store operation restarts itself
+    when the directory it bound is gone (`restartOnVanishedStore`), which a session holding one capture cannot do
+    without mixing two locations. So the command opens a fresh session on the new location and runs its probes
+    again, the pull included. A second disappearance ends in a typed, recoverable refusal to run the command
+    again. Options weighed: that refusal at once, and continuing on what was captured.
+
+Decided 2026-12-08, 5:06 pm CT ("confirmed; no change"), on two statements put with their traces:
+
+51. **One session for the whole command, and reads at another version** (amending decision 33). The command's
+    context holds the session; after the pull resolves, the store it hands out is the session's view, for the
+    status probes and the agenda's compile alike (`commands/agenda/index.ts` compiles through the same context).
+    A read that names another version, such as a list at the handoff version or `store.changes` between two
+    versions, resolves from that version's manifest as today, through the session's object reader. So every read
+    that names no version resolves from the opening listing.
+52. **One key for what is kept and what is counted** (amending decisions 37 and 38). Metadata: the schema-parsed
+    value is kept and counted by blob, and `parseRefMetadata`'s namespace rule runs at each use, neither kept nor
+    counted. Content: the parser's result is kept and counted by blob and kind, and a read with no parser is a
+    decode, not a parse. The check fails when the same key is parsed twice through the session. Failure handling
+    and diagnostics stay per use.
+
+Decided 2026-12-08, 5:09 pm CT ("A - agreed"), on the user-reference report in a unit's checkout:
+
+53. **In a unit's checkout the report is derived from the unit's own reconcile** (amending decision 36). It covers
+    the unit's session context alone, using what the reconcile already acquired for that unit's records: the
+    renames `artifactAliasTransitions` resolved, and the removed and decomposed units in the transition-record
+    enumeration (`validateTransitionRecordEnumeration`'s groups by origin). It lists no other unit, another unit's
+    conflict cannot fail it, and its `authority` carries only transitions for names the unit's own text mentions
+    (the result schema requires the array, of any length). The personal files are reported in the primary.
+    Options weighed: no slot at all in a unit's checkout, which leaves a stale name in a session context flagged
+    by no report; and the slot as it is.
+
+Decided 2026-12-08, 5:11 pm CT ("A, agreed"), on the check with no build:
+
+54. **The check is the go/no-go** (amending decisions 3, 15 and 42). The check and its fixture are built first.
+    The read session and the reads sized by need are built unless the check already passes on the code as it
+    stands, at both store sizes. This replaces the six-command measure in this repository. On today's code
+    session start takes 842 Git starts at 200 units and 23,351 at 2,000, so the build goes ahead. Options weighed:
+    keeping the local measure with a waiver of start equality, and requiring both tests.
+
 ### ADR dispositions (decision 18)
 
 - **The latency bar and its check** (decisions 1, 2, 6, 7, 11, 13, 14 and 21): a new ADR this unit delivers. It
@@ -1245,17 +1309,15 @@ this out"; the boundary stays one unit, decision 4). The second review loop's fi
     - `arc user reconcile-references --apply` re-reads its acquired records under its lock
       (`revalidateLifecycleRecords`), transition records among them, so the extended version binds it.
     - `arc wu reconcile --apply` guards only the unit's own records (`acquired.result`); it reads transition
-      records and former names outside that set, so nothing binds them today. Open: whether its batch observes the
-      transition records its plan relied on (`observations`).
+      records and former names outside that set, so nothing binds them today. Decision 47 adds them to the record
+      versions its write carries (`observations`).
     - For the spec: a sync between two sides whose transition record is the same blob with different former names
       must still merge without a conflict (`sync-records.ts` compares versions), ending with the union
       `mergeLineageAliases` gives.
-- **The read session:** delivery's fetch can write a replacement ref (decision 32); a refused version read falls
-  back to live reads today (decision 32); no rule for a store directory replaced mid-command; who holds the view
-  through the agenda, and how lists at the handoff version resolve (decisions 33 and 35); the parse count's key
-  against the kept parse's key (decisions 37 and 38); the user-reference slot still carries every unit's
-  transitions (decision 36).
-- **The check:** no rule when start equality fails and the build is not triggered (decision 42); the larger
+- **The read session:** delivery's fetch, settled by decision 48; a refused version read, settled by decision 49; a
+  store directory replaced mid-command, settled by decision 50; who holds the view through the agenda, and the parse
+  count's key, settled by decisions 51 and 52; the user-reference slot, settled by decision 53.
+- **The check:** the go/no-go, settled by decision 54; the larger
   fixture is 650 or 2,000 units (decisions 5 and 11); the fixture's workload must make the measured loops run.
 - **The pull's skip:** it leaves a divergent replacement to the next pull and reaches push's pull (decisions 28
   and 40).
