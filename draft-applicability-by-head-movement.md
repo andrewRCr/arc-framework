@@ -14,7 +14,8 @@
 
 - **Readiness:** rough. Design review pass 1 (2026-12-08: 3 critical, 10 major, 1 minor) falsified the reading the
   Design section rests on. The stage returned to shaping at the `high` depth, and the review loop ended as
-  `re-entered` (approved 12:16 pm CT).
+  `re-entered` (approved 12:16 pm CT). The fix check of the four local corrections was declined (the Owner,
+  12:28 pm CT), since shaping rewrites the sections they touch.
 - **Class:** `Heavy`, on the derivation trigger. The design composes existing parts, so it is not `Novel`.
 - **Boundary:** one work unit, read before the review. Open again under the first question below, which may move
   part of this to `review-orchestration-right-sizing`.
@@ -23,10 +24,15 @@
       moves the Errand and the singleton onto one head-bound model (the Owner).
     - The test for a hand-resolved base merge (the Owner, 11:42 am CT), under Restated after the code read. It did
       not depend on the failed reading.
+    - For the session's own commits after a look (the Owner, 12:28 pm CT): the CLI always routes the read of their
+      range. Under `incremental` nothing is asked. Under `full-final` the choice between the earlier complete pass
+      standing and another complete pass stays the Owner's, carried in the findings ask and bound through the
+      approved fixes. Under `full-final` `deriveVerifiedTerminalSignal` accepts only complete coverage at the current
+      head, so that choice is the Owner declining another complete pass, not a judgment the session could make.
 - **Open,** each from the review, in the order shaping takes them:
-    1. What `covered` does today under the review terms. `projectHostedReservationDischarge` can discharge the lane
-       through a retained clean attempt, so under `full-final` the selection may be how the Owner declines another
-       complete pass. This decides what removing the ask costs, what an unchecked fix followed by a base merge owes,
+    1. The cut with `review-orchestration-right-sizing`, worked out on the decision above. Its draft already has
+       every approved fix read by default, each look's single ask carrying what follows the fixes, and What ends a
+       review lane. What is left here once those are its own, what an unchecked fix followed by a base merge owes,
        and how the Owner's three choices stay reachable (F6, F7, F10).
     2. How the moved range, its base merges and each resolution are established, with the contribution proof kept
        for equality only, and what happens past the path bound (F1, F5).
