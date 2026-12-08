@@ -22,7 +22,8 @@
   "0.1.0": {
     "date": "2026-12-03",
     "highlights": [
-      "Commands, options, hook checks, and the merge-gate recipe that acted only on tracked ARC state are removed; ARC state lives in the store"
+      "Commands, options, hook checks, and the merge-gate recipe that acted only on tracked ARC state are removed; ARC state lives in the store",
+      "Git-notes sync is removed: the notes arc user subcommands, arc sync's notes leg, and the notes configuration keys"
     ],
     "breaking": [
       "The merge-gate recipe (templates/arc/merge-gate/ and the Set Up the Auto-Merge Gate workflow) is retired with arc review planning-lane. If you copied its ci-ok gate, remove the classify job, the needs: classify line and lane condition from each heavy job, and classify from ci-ok's needs, so no required job is skipped or waits on a removed job; drop its unowned planning-path block from CODEOWNERS",
@@ -35,7 +36,12 @@
       "The pre-commit hook no longer checks tracked ARC state (its meta, task list, task numbering, cohort, ROADMAP, foreign-write, and contributor path checks); record-kind checks reject newly introduced task-ID diagnostics and orphan member sections on hand edits",
       "The staging and contributor-path advisories are retired",
       "Successful reports from arc store migrate --json and arc store remote --json omit refused, brokenChains, reviewMapping, and differingNotes. The same fields are omitted from the migration report nested in arc store remote --json",
-      "Personal keys with a .internal path component at any depth become unreadable. Move those files to paths without that component before upgrading. ARC reserves .arc/user/<identity>/.internal/ for its own use"
+      "Personal keys with a .internal path component at any depth become unreadable. Move those files to paths without that component before upgrading. ARC reserves .arc/user/<identity>/.internal/ for its own use",
+      "Removed notes commands: arc user save, load, push, fetch, pull, compact, status, sync, and inbox-list (use arc inbox personal --target <slug> in place of inbox-list)",
+      "The user.notes_push, session.init_pull.notes, and session.init_load.notes keys are retired and no longer appear in arc config status, the session envelopes' config slot, or arc agenda session-init's residual.config; delete them from arc-config.yml, where config validation now reports them as unknown, and run git config --unset arc.notesPush if you set that override",
+      "arc sync drops -y (use --no-input), and its JSON interlock state no longer carries notesPush",
+      "arc status and arc status --json no longer include a user section",
+      "arc status --session-init --json no longer carries partialPushMarker, compactionAdvisory, retiredSubdirs, or recommendedCombinedPrompt"
     ]
   }
 }
