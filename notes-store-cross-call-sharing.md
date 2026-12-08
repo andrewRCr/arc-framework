@@ -78,3 +78,15 @@ The planning and review history of this work unit.
       work unit's scratch `adversarial-review/`.
 - **Shaping rule for this return:** each call path is traced in source before an answer is proposed, and questions
   go to the Owner one place at a time.
+
+## Second return to shaping
+
+- **Former names** (Owner, 4:56 pm CT 2026-12-08, "A, agreed"): the registry is the record, for reports and applies;
+  the draft's decision 46. Options weighed: B, history for both read in one batch (blind to imported names, cost
+  unmeasured); C, both with a refusal on disagreement.
+- **Traced for the next question, the delivery fetch** (decision 32): `spec-git-read-reuse.md` § 1 already says a
+  command's own fetch drops the answers it can change and that another process's replacement-ref change may be
+  missed. ARC's Git reads honor replacement refs (`sanitizeGitRepositoryEnvironment` removes an inherited
+  `GIT_NO_REPLACE_OBJECTS`; nothing passes `--no-replace-objects`). Probed on Git 2.55: with a refspec whose source
+  is the exact commit ID, `git fetch --no-write-fetch-head origin <id>` writes `refs/replace/<id>`; with `--refmap=`
+  added it writes no ref, tags on the commit included, and still fetches the commit.
