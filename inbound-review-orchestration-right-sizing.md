@@ -69,45 +69,6 @@
   only the latest stale review (ID `5188891084`) cleared the host block; ARC had already proved no landing and
   cleared the failed reservation. The pre-native readiness gap costs a failed effect and a second attended interlock.
 
-### `[ ]` **Carry explicit whole-target review scope through delivery-member admission**
-- _WU_Target:_ `delivery-rebuild-continuity`
-- _Shapes:_ `Scope boundary: proposal-side review scope for a member, which the re-scope must admit`
-- _Created:_ `2026-09-16`
-- _Id:_ `b082df4c`
-
-- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-09-16).
-
-
-- _Observation:_ delivery-member status currently turns changeset-size attention directly into chunked scope,
-  which can exclude hosted sources and select delegated local review even when the Owner would choose coherent
-  whole-target review. Unlike the ordinary command path, delivery has no exact-target Owner selection to persist
-  and replay through status and admission.
-
-- _Approach:_ design the authority, persistence, stale-target invalidation, and source-capability behavior for an
-  explicit whole-target delivery-member choice. Preserve review obligations, convergence evidence, pass ceilings,
-  and fail-closed admission; scope choice must not become review exemption or extra-pass authority.
-
-- _Field evidence (2026-09-12):_ private prepublication admitted a default whole-target Frontline run over an exact
-  13,381-line delivery member even though the existing sizing resolver returned `consider-chunks`. The workflow
-  instruction was bypassable because neither prepublication policy nor `review frontline run` requires the sizing
-  result or an exact-target scope decision. The run timed out once, then consumed a second provider invocation before
-  the oversized target was recognized. The interim Errand **Guard delivery-member scale before expensive verification
-  and review** adds a workflow stop; this WU should consume that field evidence and replace the prose-only rail with
-  typed admission shared by private prepublication and public delivery status.
-
-- _Field evidence (2026-09-12):_ private prepublication then selected `standard / chunked / delegated-agent` for an
-  exact member and returned `ready / local-prepare`, but supplied no local-review admission. Passing the selected
-  private member head to `arc review local prepare` refused `delivery-member-unbound` because authority resolution
-  recognizes only an already-public Delivery State member. The required review could run only outside the durable
-  local-review operation, leaving exact-target Owner acceptance as the remaining typed terminus. Add a private-plan
-  admission carrying the selected deliverable, base/head coordinates, Candidate binding, scope, and source so the
-  policy's advertised local action is executable before publication and stale replay still fails closed.
-
-- _Files:_ delivery status composition, delivery local-review admission, governing preparation/integration
-  workflows, and end-to-end fan-out coverage.
-
-- _Captured during:_ `planning-grooming-review-exemption` Errand routing follow-up, 2026-09-07.
-
 ### `[ ]` **Collapse approved review correction into one resumable action**
 - _WU_Target:_ `review-orchestration-right-sizing`
 - _Created:_ `2026-09-16`
