@@ -180,8 +180,10 @@ The draft holds each decision, by subject. Settled so far:
   `8f00b290fc4f1e3c33ad57e89c08b0f378622eef1c59f62b0cdb9e602f7a454a`), one whole-draft reviewer, the same four rubrics,
   the ended loop's findings as context and no account of their fixes. Prompt look file
   `8b83e97727a365c54ff8f33941ebede23c1f898424fda80e40ff517484738475.md`.
-- Held for the draft until the pass returns, since the draft is frozen while it is read: `review-evaluator-isolation`
-  adds a set-aside standing for an attested local run and a disclosure line shown with a local result (the Owner, 2:45
-  and 2:57 pm CT, in that unit's session). Its decision record and this unit's cancel mark stay separate stored shapes,
-  and whichever unit lands second re-reads the other's change in the policy driver and the lane projection (agreed
-  between the two sessions, 3:02 pm CT). This goes under Coordination.
+- Not settled, and not for the draft yet: `review-evaluator-isolation` proposed a set-aside standing for an attested
+  local run, and withdrew it as settled at 3:09 pm CT after its own design review found the standing reaches reduce,
+  resume and the pre-publication route; a smaller shape is with the Owner there. What stands from that unit: a
+  disclosure line shown with a local result. The agreement to keep its decision record and this unit's cancel mark as
+  separate stored shapes, with the unit landing second re-reading the other's change in the policy driver and the lane
+  projection, holds only if its lane reading survives. Wait for that unit's corrected shape before writing any of it
+  under Coordination.
