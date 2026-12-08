@@ -58,16 +58,16 @@ compares the same tests on both revisions.
           with the item count. The § 5 counter run over the same workload matches the alias counts exactly and the
           revalidation counts by row order.
 
-### `[ ]` **1.2 Batched point reads in the ref backend — § 2.1**
+### `[x]` **1.2 Batched point reads in the ref backend — § 2.1**
 
 - _Goal:_ The ref backend's `readMany` and `lookupSlugs` return, in input order, each item's single-call result from one
   tip listing per attempt, and fail the whole call, with no results, on any thrown failure.
 
-    - `[ ]` **1.2.a The optional members on the contract**
+    - `[x]` **1.2.a The optional members on the contract**
         - `Store` and `ReadOnlyStore` carry optional `readMany` and `lookupSlugs`, each resolving to one `StoreResult`
           per item in input order and rejecting on a thrown failure.
 
-    - `[ ]` **1.2.b `readMany` in `refReadOperations`**
+    - `[x]` **1.2.b `readMany` in `refReadOperations`**
         - `readManyRefRecords` admits and reads each reference in turn inside one `restartOnVanishedStore` attempt,
           sharing one lazily taken tip capture with the single read's own path (`readBoundRecord` takes a capture
           callback; `admitPointReference` holds the key and personal-identity checks both share). The read-source
@@ -79,7 +79,7 @@ compares the same tests on both revisions.
           through the single call, a batch of one and a batch of several (`point-read-routes.ts`), whose surrounding
           items must equal their own single reads; process-count assertions stay on the single route.
 
-    - `[ ]` **1.2.c `lookupSlugs` in `refReadOperations`**
+    - `[x]` **1.2.c `lookupSlugs` in `refReadOperations`**
         - `lookupRefSlugs` matches every slug against one `readLookupTrees` capture per attempt through the single
           lookup's own capture and match (`withLookupCapture`, `matchLookupCapture`).
         - `store-ref-lookup-slugs.test.ts` covers one capture and listing, per-slug refusals, the empty input, capture
