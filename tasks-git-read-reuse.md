@@ -289,18 +289,22 @@ its baseline.
 - _Goal:_ The cross-call configuration repeats of `store-ref-withdraw-entry-inverse.test.ts` are counted at the
   phase's head with each public store call's and each lock's boundaries, as a measurement with no pass mark.
 
-    - Extend the counter to mark public store call boundaries and lock holds, and count the file's cross-call repeats
-      as § 5.2 defines them, split by whether a lock was taken between, apart from its per-invocation repeats.
-    - Pin the count first with § 5.2's two known pairs: a serial pair with a lock taken between, and an
-      overlapping pair.
+- _Outcome:_ At `65620b3f`, § 5's counter (extended to mark each top-level `withRefOperation` scope and each lock the
+  ref lock factory acquires, and pinned first on a serial pair with a lock between and an overlapping pair, both by
+  hand-built rows and in the run's own rows) records 2,120 cross-call repeats among the 6,380 configuration and remote
+  reads made inside 1,536 public store calls over 92 cases: 1,770 serial with a lock taken between, 328 serial with
+  none (all `arc.identity`), and 22 concurrent, counted apart (29 and 32 in trial runs; overlap depends on timing).
+  Apart from them, the file's per-invocation repeats are 3,555 of 33,727 starts (10.5%), 120 servable.
 
 ### `[ ]` **3.5 The per-case counts** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 3's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
-    - Request `arc check segment`.
-    - Count `store-ref-follow-copy-handoff.test.ts` and `store-ref-copy-journal-exits.test.ts` per case with § 5's
-      counter against Task 1.1.a's baseline.
+- _Outcome:_ Held at `65620b3f`. `arc check segment` passed; the follow and copy suites passed with the late-follow
+  fixture built once per file; Task 3.1's trace found nothing it writes outside its temporary directories that a copy
+  depends on. § 5's counter, complete on a clean checkout, records `store-ref-follow-copy-handoff.test.ts` at 502
+  starts per case against 730 (31.2% fewer, against at least 15%; 12,051 over 24 cases) and
+  `store-ref-copy-journal-exits.test.ts` at 516 against 611 (15.5% fewer, against at least 12%; 10,841 over 21).
 
 ## **Phase 4:** Verification
 
