@@ -1,7 +1,9 @@
 /** The tracked-state predicate treats only an unborn HEAD or a missing repository as tracking nothing. */
 
 import { describe, expect, it } from "vitest";
-import { findTrackedStateRoots } from "../../../../src/lib/store/selection.js";
+import { findTrackedStateRoots, refusingStore, type TrackedStateRefusal } from "../../../../src/lib/store/selection.js";
+import { SlugSchema } from "../../../../src/lib/kernel/index.js";
+import { RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
 import type { GitExec } from "../../../../src/lib/git/exec.js";
 import { makeGitProcessError } from "../../../helpers/git-exec-fake.js";
 
@@ -38,4 +40,17 @@ describe("tracked-state predicate failures", () => {
     };
     await expect(findTrackedStateRoots(exec)).rejects.toThrow(/not a tree object/u);
   });
+});
+
+it("returns the tracked-state refusal for each item and no results for empty batches", async () => {
+  const refusal: TrackedStateRefusal = { code: "tracked-state", class: "recoverable", roots: ["tracked-state/"],
+    condition: "The checkout still tracks state.", remedy: { text: "Migrate the tracked state." } };
+  const store = refusingStore(refusal);
+  const slugs = ["first", "second"].map(slug => SlugSchema.parse(slug));
+  const references = slugs.map(name => RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name } }));
+  const item = { status: "refused", refusal };
+  expect(await store.readMany?.({ references })).toEqual([item, item]);
+  expect(await store.lookupSlugs?.({ slugs })).toEqual([item, item]);
+  expect(await store.readMany?.({ references: [] })).toEqual([]);
+  expect(await store.lookupSlugs?.({ slugs: [] })).toEqual([]);
 });

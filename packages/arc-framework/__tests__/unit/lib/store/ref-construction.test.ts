@@ -43,6 +43,20 @@ describe("ref store construction", () => {
     for (const operation of ["write", "batch", "push", "pull", "maintain"]) expect(source).not.toHaveProperty(operation);
   });
 
+  it.each([
+    ["ref store", createRefStore],
+    ["read source", (ports: RefStorePorts) => createReadSourceStore(ports, "upstream")],
+  ] as const)("answers empty batches through the %s without constructing its backend", async (_label, create) => {
+    const { ports, calls } = observedPorts();
+    const registry = createKindRegistry();
+    const store = create({ ...ports, registry: { ...registry,
+      "work-item/meta": { ...registry["work-item/meta"], anchorFields: ["one", "two"] } } });
+    expect(await store.readMany?.({ references: [] })).toEqual([]);
+    expect(await store.lookupSlugs?.({ slugs: [] })).toEqual([]);
+    expect(calls).toEqual([]);
+    await expect(store.version()).rejects.toThrow("work-item/meta");
+  });
+
   it.each<KindId>(["personal/document", "lineage/transition", "project-machinery/prose"])("rejects an anchor outside a singleton's own ref: %s", async (kind) => {
     const { ports, calls } = observedPorts();
     const registry = createKindRegistry();

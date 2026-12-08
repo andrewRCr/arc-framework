@@ -28,7 +28,7 @@ export function selectStore(ports: StorePorts, environment: Readonly<Record<stri
     return lazyStore(ports.checkoutRoot, { stateOffBranch: false, batchedReads: false }, () => import("./in-repo/backend.js")
       .then(({ createInRepoBackend }) => createInRepoBackend(ports)));
   }
-  return lazyStore(ports.checkoutRoot, { stateOffBranch: true, batchedReads: false }, async () => {
+  return lazyStore(ports.checkoutRoot, { stateOffBranch: true, batchedReads: true }, async () => {
     const refusal = await findTrackedStateRefusal((cmd, args, options) =>
       ports.exec(cmd, args, { ...options, cwd: ports.checkoutRoot }));
     if (refusal !== null) return refusingStore(refusal);
