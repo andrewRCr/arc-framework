@@ -4793,6 +4793,22 @@
 
 - _Captured during:_ `cutover-notes-removal` verification, independent criteria review pass 1 (finding F9).
 
+### `[ ]` **Report a unit's records created and removed between its handoff and resume**
+- _Created:_ `2026-12-08`
+- _Id:_ `9245d96a`
+
+- _Observation:_ Session start's "State changes since handoff" note lists the entering unit's records and its cohort's
+  record at the handoff state and at the current state, then asks the store for changes to those records only. A
+  record created after the handoff and removed before resume is in neither listing, so both writes are left out; when
+  they are the only changes besides the handoff write, the note says nothing. Crash recovery reads this note for the
+  writes since the handoff.
+
+- _Approach:_ Let the store's change query take owners as well as references, so the note asks for every change to
+  the unit's and its cohort's records in the window. Every store backend implements that query, so weigh the contract
+  change against how often such a record occurs.
+
+- _Captured during:_ the `session-start-unit-scope` Errand's first review pass, on `compileStateFreshness`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
