@@ -1723,3 +1723,22 @@
 
 - _Captured during:_ `project-manager.ARC`, from `create-spec.GRR`'s scoped fix check, 2026-12-07.
 
+### `[ ]` **Decide whether a singleton's clean hosted result still needs `arc review resolve -`**
+- _Created:_ `2026-12-08`
+- _Id:_ `35e0a2b8`
+
+- _Observation:_ `integrate-work-unit.md` Step 2's `clean / complete` arm has an ordinary singleton feed the hosted
+  await's `attempt` unchanged to `arc review resolve -`. That request requires the routed `standardReview` projection,
+  which no command emits and no caller may hand-write, so the call cannot be made. It also looked unnecessary: in
+  `adopter-install-authority`'s integration (#1466), `arc review status --target` read the routed obligation as
+  `settled` ("Hosted source `codex-pr`") straight from the lane progress `arc review hosted await` had stored, and
+  Phase 2 and the integration checkpoint passed without the resolve call.
+- _Open cases:_ before cutting or narrowing the arm, check whether resolve writes anything status or the checkpoint
+  reads for a singleton in a fix-check chain, and under `full-final` after findings, where a clean look follows
+  approved fixes.
+- _Approach:_ keep the arm only for the cases that need the call, and cut it where the hosted await already settles
+  the lane. For callers that still need resolve, `review-request-contracts`' `D4.4` is the contract fix (derive the
+  projection from `routingFacts`); this is another instance of it, not new scope there.
+
+- _Captured during:_ `adopter-install-authority` integration, 2026-12-07 (Owner-requested routing, placed by the PM).
+
