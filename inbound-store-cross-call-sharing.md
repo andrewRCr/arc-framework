@@ -190,3 +190,20 @@
 
 - _Captured during:_ `project-manager.ARC`, 2026-12-08.
 
+### `[ ]` **Share one store snapshot capture between listings at the same version**
+- _Created:_ `2026-12-08`
+- _Id:_ `915f593c`
+
+- _Observation:_ projection view selection runs two listings in parallel at one anchor version (`work-item/meta` and
+  `work-item/record`), and each captures the same 177-ref snapshot separately, about 130 ms apiece, serialized on the
+  batch reader, before 115–190 ms of listing each. Any caller listing twice at one version pays the capture twice.
+
+- _Approach:_ reuse a captured snapshot view, or the enumerated trees keyed by their object IDs, across listings at the
+  same version within a process.
+
+- _Files:_ `lib/store/ref/snapshot-read.ts`, `lib/store/ref/batch-read.ts`.
+
+- _Captured during:_ the `write-fan-out-attribution` Errand (`199f0f58`), whose fan-out fix stops view selection from
+  reading the whole inventory on owner re-plans; probe evidence in `runs/write-fan-out-attribution/FINDINGS.md`,
+  cause 2.
+
