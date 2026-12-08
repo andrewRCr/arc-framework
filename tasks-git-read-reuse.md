@@ -249,17 +249,13 @@ its baseline.
 - _Goal:_ `lateFollowFixture()` with its defaults is confirmed to write only inside its temporary directory and to
   restore as a working copy, before either suite takes the restored fixture.
 
-    - List what the fixture writes outside its temporary directory and which of its files name the directory's path,
-      and build it as a template once. If it writes outside it, restore that in full or leave it per case.
-    - Choose the template's shape from the files found to name its root, not from how the fixture was built.
-      `copyPreparedRepository` rewrites a `remote-bearing` copy's `.git/config`, refusing one whose configuration does
-      not name the root, and a `multi-clone` copy's non-object files that `prepareRepositoryTemplate`'s scan found
-      naming it; that scan refuses a template whose reachable Git objects name the root.
-    - A test restores the template and shows the copy resolving its own remotes and store state, not the template's.
-      The restored pointer, the push operand the suites intercept (`args.includes(h.destinationDirectory)`) and the
-      explicit migration target (`h.to`, which `resolveLeaveSource` compares with the pointer exactly) agree, with
-      Windows path spelling included, and one unlanded fault branch runs on the restored fixture.
-    - If the fixture has to stay per case, stop for the Owner: the follow and copy targets assume it is built once.
+- _Outcome:_ Containment held (evidence in `notes-git-read-reuse.md` § Execution), so the fixture is built once.
+  `prepareLateFollowFixture()` in `follow.ts` builds the default state through the late push's landing once per file
+  on a copy of the follow baseline (`prepareRefSyncFrom` in `ref-sync.ts`); each restore rebinds the actor, clock
+  and `landLate` to its copy, pulling 3.2.a's template and 3.2.b's rebinding forward as the restore this task tests.
+  The follower's pointer is now written by the production writer and read back, since the hand-written JSON doubled
+  Windows backslashes and the push interception missed; the copy step keeps each path form's spelling and rewrites
+  reflogs naming the root. `store-ref-late-follow-restore.test.ts` passes on Linux and native Windows.
 
 ### `[ ]` **3.2 The follow suite's late-follow fixture built once — § 4**
 
