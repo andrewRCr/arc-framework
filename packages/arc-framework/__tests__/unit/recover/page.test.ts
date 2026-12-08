@@ -144,8 +144,21 @@ describe("recovery-audit page", () => {
     } }));
     expect(errand).toContain("Resume: process-task-loop for errand fix-it, before its parent work unit at"
       + " /redacted/parent, after the reads below.");
-    expect(errand).toContain("When process-task-loop leaves or closes, continue from the checkout its result restores:"
-      + " derive the fresh frame there with arc status --recover --json, never by auditing this seed again.");
+    expect(errand).toContain("When process-task-loop leaves or closes, continue from /redacted/parent: derive the fresh"
+      + " frame there with arc status --recover --json, never by auditing this seed again.");
+
+    const parentless = withFrame(value, { ok: true, value: {
+      ...frame, subject: { kind: "errand", key: "fix-it", claimId: "c".repeat(32) }, workflow: "run-errand",
+      parentCheckoutPath: null,
+    } });
+    expect(renderRecoverAuditPage(parentless)).toContain("When run-errand leaves or closes, continue from"
+      + " /redacted/primary: derive the fresh frame there");
+    const recover = recoverOf(parentless);
+    const unknownPrimary = { ...parentless, recover: { ...recover, derivedLocusState: {
+      ok: false as const, error: { kind: "runtime" as const, message: "unavailable" },
+    } } };
+    expect(renderRecoverAuditPage(unknownPrimary)).toContain("When run-errand leaves or closes, continue from the parent"
+      + " or primary checkout: derive the fresh frame there");
 
     const planning = renderRecoverAuditPage({ ...value, recover: { ...recoverOf(value), recoveryFrame: { ok: true, value: {
       ...frame, workflow: "draft-design", sessionType: "planning",
