@@ -17,7 +17,8 @@
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
 - **Boundary fit:** `cut-map`, an extraction, decided by the Owner on 2026-12-08: three decided, independently
-  landable parts become their own work units and the coupled design stays here. Names are under Boundary.
+  landable parts become their own work units and the coupled design stays here. Names are under Boundary. A second
+  read of what remained: stays one work unit, by the Owner's decision (12:27 pm CT), with its reason under Boundary.
 - **Resolved:** every decision is under Design, by subject.
 - **Open:**
     - What an accepted stop does when a base update makes a new head. Where none is made, `arc base drift`'s `movement:
@@ -32,8 +33,8 @@
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: whether `logicalPass` can leave the records.
-- **Next:** the proportionality re-run, a second boundary read (what stays here is still large: the Candidate
-  record alone is about 5,600 lines referenced from 110 files), then the readiness assessment.
+- **Next:** an ADR disposition for each decision, then the readiness assessment. Readiness waits on
+  `applicability-by-head-movement`'s outcome for the two throughline lines and lane closure.
 
 ---
 
@@ -594,6 +595,21 @@ rename does not free the name, because a slug lookup resolves a former slug to t
 (`preferredNameTrees`) and both the cut's cohort check (`checkNamespaceName`) and a rename's admission
 (`checkCreationAdmission`) refuse a name a live unit holds, current or former. The existing cohort
 `review-protocol-alignment` is not the home: its Purpose is reconciling surfaces with the hosted-review protocol.
+
+### The second read (the Owner, 2026-12-08, 12:27 pm CT)
+
+What remains still crosses the size marks: a forecast of 10,000 to 20,000 changed lines, and a spec past 1,500 lines.
+Known inputs: four workflows of 1,880 lines rewritten in both copies, and the integration scripts (7,842 lines in 17
+files) reworked. Unknown until the spec traces it: how many of the 744 test files that mention the Candidate change
+when the singleton stops using it. The Candidate record's own lines are not deleted here; they go when
+`delivery-rebuild-continuity` moves the stack.
+
+The seams offered were three: the head-bound model, the landing sequence, and planning pass records. The Owner decided
+it stays one work unit ("yes, agreed", to keeping it whole, built and reviewed in three chunks in that order, with no
+new members). The reason one review can hold it: the review is chunked along those three parts; the model and the
+sequence both rewrite the same four workflows, so two units would edit them one after the other; and each further unit
+costs the Owner attention now against a size risk that is a forecast. If the spec shows the model part alone far larger
+than forecast, the cut returns to the Owner with measured numbers.
 
 ## Delivery Boundary (for `delivery-rebuild-continuity`'s re-scope)
 
