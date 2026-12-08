@@ -219,17 +219,17 @@ dormant path reads or writes notes state except through the pieces held for the 
   `e2e/sync-purity.e2e.test.ts` pins the store arm's interlock state. The in-repo arm's unit expectations failed before
   the source change. The remaining `notesPush` hits are the resolved setting and its migrator, which Task 4.4 removes.
 
-### `[ ]` **4.3 The sync-state ref, the partial-push markers, and the machine-ID wrappers — § 2.7, D4**
+### `[x]` **4.3 The sync-state ref, the partial-push markers, and the machine-ID wrappers — § 2.7, D4**
 
 - _Goal:_ Nothing reads or writes `refs/arc/user/<id>/sync-state`, nothing records a partial-push marker and no
   helper exists to clear one, and the machine ID has one source, `lib/store/machine-id.ts`, which adopts no legacy ID.
 
-    - `[ ]` **4.3.a Remove the sync-state ref**
+    - `[x]` **4.3.a Remove the sync-state ref**
         - The sync-state ref's four modules and `compaction-marker.ts` are deleted with their barrel exports and six
           suites. The race worker's `sync-state` arm and its race case are gone, and the change classifier's portability
           globs no longer name the deleted `sync-state-ref*` suites.
 
-    - `[ ]` **4.3.b Remove the partial-push markers and the wrappers**
+    - `[x]` **4.3.b Remove the partial-push markers and the wrappers**
         - `recordPartialPushMarker`, `clearPartialPushMarker`, both machine-ID wrappers, and the legacy ID readers are
           gone, along with `MachineIdOptions.candidate`. The race worker's `machine-id` arm and the store suite's
           shared-ID case call `lib/store/machine-id.ts` directly, so both convergence races still run. The local
