@@ -54,6 +54,13 @@
       `autonomy-levels` may later make it a property of a level. Basis: in the replayed landing no disposition or
       severity differed between proposal and approval across 75 findings, and both checks run after approved fixes
       found new problems, so the fresh read protects where the approval did not.
+    - Built to compose with `autonomy-levels`, whose `merge-ready` level hands the agent "publication, review,
+      in-scope fixes" and needs "a policy-authorized arm in the finding mutation guard". The advance word is that
+      arm's first, narrower use, so three things hold. The arm names what authorizes it (the Owner's word for the
+      unit now, the grant later) and is written once. This unit mints no record or setting for the word: it is
+      recorded with the ask that gave it, per unit, never inherited. What always reaches the Owner is sorted by that
+      draft's kinds of stop: a decline, deferral or regrade accepts a risk and growth in scope is a break-out, both
+      at every level; a new design is a design stop.
     - Every approved fix gets a fresh read of its range by default, a minor-only fix included: the throughline's
       sequence and the applicability rule already say so. The read is bound to the fix's range and reopens no
       complete pass.
