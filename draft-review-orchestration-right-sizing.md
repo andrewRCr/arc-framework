@@ -47,11 +47,41 @@
     - How much detail the remaining text carries and who chooses it (`1cfca760`), now informed by the audit's finding
       that sessions filter 98% of command results.
     - How a design reaches its reviewers (`cb1a25b2`), which also decides whether the head moves after review.
-- **Candidates raised, not yet examined (2026-12-08):**
-    - The Candidate record and its applicability choices: whether a separately attested subject earns its cost beside
-      a review bound to a head and a computed carry rule (`62d67220`, `f56a55af`).
-    - How many kinds of look one change gets: author check, criteria companion, complete pass, fix checks, movement
-      check, landing re-read; and whether the criteria companion and the first complete pass can be one read.
+    - Applicability returns to ADR-029's division: the CLI decides what recorded state and Git determine, the agent
+      decides a bounded residual when confident and discloses it, and the Owner is asked for material uncertainty or
+      a costly choice. The current Owner stop at every bounded residual was not an intended departure; it grew from
+      agents choosing more conservatively than the Owner would (`targeted-check` where `covered` fit, `changed` for
+      one small isolated fix), which is less common with stronger models.
+    - The line for a bounded residual: the agent decides the cheap choices (`covered`, `targeted-check`) and
+      discloses them at the merge ask; the Owner decides the costly ones (`changed`, `review-required`).
+    - The independent criteria read always runs. Across many work units it has nearly always found something, so it
+      is not an offer, and it stays its own lens instead of folding into the code pass. What is open is how it is
+      run: against the same head as the code pass, with one disposition ask and one fix round, or before it as today.
+    - The Candidate: leaning toward the full cut for a singleton (the Errand's head-bound model), pending the trace
+      of what the checkpoint, the merge and delivery read from it. `delivery-rebuild-continuity` is paused and likely
+      stale; its re-scope starts from this draft's decision. The project manager session has been told.
+- **Candidates under examination (2026-12-08):**
+    - **What a singleton would lose without a Candidate.** `mergeErrand` already runs a terminal sequence with none:
+      an approved exact head, required checks on that head, the movement plan, a bounded-residual applicability
+      result, the merge lock, host admission and the merge. 110 non-test source files reference the Candidate and no
+      Errand file does. The checkpoint requires a current Candidate whose recognized revision is the head and whose
+      convergence verification is not pending. To compare arm by arm.
+    - **The Candidate record.** It holds an attestation, a per-path subject snapshot, transitions for each explained
+      head change, applicability selections and lineage attestations (`CandidateManagedRecordV1`), beside a separate
+      integration boundary record. Its subject digest covers reviewable paths only, so changes to regenerable and
+      evidence-neutral paths do not invalidate it. An Errand has none: its review is bound to its head and carries by
+      a mechanical rule (`readCarriedErrandReview`). Three depths to weigh: keep it and restore ADR-029; keep it but
+      take subject identity from Git; or give a singleton work unit the Errand's head-bound model and keep only what a
+      delivery stack needs. The third unifies the two vehicles and collides with `delivery-rebuild-continuity`, which
+      is planning on Candidate evidence now. The readers in the checkpoint, the merge and delivery are not yet traced.
+    - **Kinds of look.** Author-run: the author check, the criteria walk, the landing alignment read. Fresh evaluator:
+      the criteria companion (offered), the complete pass (required), the fix check and delta check (one instruction
+      set apart from a `Closure` axis), and the movement check (offered). The complete pass's rubric already names
+      "Intent and scope" and "Verification quality and missing cases" but is not given the success criteria; the
+      companion is given the design and task list. `validate-criteria` keeps the two apart as a guard against a
+      criteria review growing into a code review. Candidate: the one required pass carries the success criteria, the
+      separate companion becomes something the Owner asks for, and the reviewer's brief supplies the stored design,
+      which also answers `cb1a25b2`.
     - The `targeted | focused | full` verification scope and the gates it forces, beside `arc check`'s own selection.
     - Preparation and integration as two workflows around a publication transition, once no hosted reservation exists.
     - Three counters for one lane: complete passes, fix-check rounds, and the logical pass number.
@@ -153,6 +183,18 @@ The July capture's seam still holds and is kept as the test for what must surviv
   `35e0a2b8` is another instance of its `D4.4`.
 - `review-source-authority` holds the durable Owner-accepted terminus that several entries here depend on.
 - `git-read-reuse` re-checks its third phase against this draft: name any read whose freshness the design depends on.
+- **What builds on Candidate or integration-boundary records (project manager, 2026-12-08).** The depth decision on
+  the Candidate bears on each:
+    - `git-read-reuse`, building soon: its second-phase reader fixes and two per-command targets sit on Candidate
+      paths (`privateCandidateGitProof`, `refreshCandidateAuthorization`), measured by the `pre-publication-delta` and
+      `review-status-base-movement` suites. Those items wait on this draft's decision so they do not optimize code a
+      full cut deletes.
+    - `cutover-notes-removal`, the first stack, integrates through delivery's Candidate machinery; a cut that keeps
+      Candidates for stacks does not conflict. Its spec-copy question waits on `cb1a25b2`.
+    - Planned and not started: `candidate-reroot-recovery-frame`, `review-request-contracts`' `D4.4`, and
+      `store-cross-call-sharing`'s `65f7ae1d`.
+    - Held captures waiting on the decision: `be7027cd`, `4628d99d`, `ca5d073e`, `4636ef33`, `4ec9e4a5`, `62d1ca52`,
+      `7a115f64`, `440a242b`, `7080f5ce` with `8923de3e`, and `6da719f1` with `7d2ad8e4`.
 
 ## Provenance
 
