@@ -5,7 +5,8 @@
 - **Purpose:** Make the path from verification to merge lighter for the person and the agent while keeping a specific,
   repeatable structure: state the few approvals and checks that must hold and the decisions only the agent can make,
   move everything else into the CLI or into detail that arrives when it is needed, and cut what is left.
-- **State:** Draft — maturing (2026-12-08). The throughline is agreed; the inbound re-sort and the boundary remain.
+- **State:** Draft — maturing (2026-12-08). The throughline, the inbound sort and the boundary are agreed; the cut
+  and the open items remain.
 - **Created:** 2026-07-27
 
 ---
@@ -15,8 +16,8 @@
 - **Readiness:** maturing.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
-- **Boundary fit:** the size marks are crossed, so the decision is the Owner's. Proposed under Boundary: extract
-  three decided, independently landable parts and keep the coupled design here.
+- **Boundary fit:** `cut-map`, an extraction, decided by the Owner on 2026-12-08: three decided, independently
+  landable parts become their own work units and the coupled design stays here. Names are open (see Boundary).
 - **Resolved (2026-12-08):**
     - Scope runs from verification through integration, for work units and Errands alike. One rule set for both
       vehicles is itself a cut (`62d67220`, `b838cc68`).
@@ -137,8 +138,8 @@
     - Three counters for one lane: complete passes, fix-check rounds, and the logical pass number.
     - Phase 2's alignment checks and the always-present completion notes: who reads them.
     - The author check's findings taking a full approval round.
-- **Next:** the Owner's boundary decision; read `review-source-authority`'s accepted-stop entries; then the open
-  items.
+- **Next:** the Owner's choice of names and of the entries to take from `review-source-authority`; empty the
+  inbound list (two entries remain); run the cut; then the open items.
 
 ---
 
@@ -240,6 +241,7 @@ ready. Groups are the seams the boundary decision will weigh.
 | `f56a55af` | fold    | The per-path manifest goes; the remaining surfaces are pruned to their readers.            |
 | `2093f48b` | fold    | The design names how many movement checks each command needs.                              |
 | `30b7936f` | fold    | With `2093f48b`: each exact-head fact is read once per command, fresh under a lock.        |
+| `cd677b05` | fold    | With `30b7936f`: one common-directory resolution per command, passed down.                 |
 | `7facc33a` | fold    | Kept open: a reconcile between fix rounds waits on how often overlapping drift arrives.    |
 | `7d37c13d` | fold    | Kept open: whether a hosted run on the identical tree discharges the local check.          |
 | `0151bc32` | fold    | Which review records are durable under the model, and who collects them.                   |
@@ -312,15 +314,23 @@ ready. Groups are the seams the boundary decision will weigh.
 
 The five stack entries went to `delivery-rebuild-continuity` with this draft's delivery boundary, and a pointer entry
 there (`ffb58c84`) starts its re-scope from it; its present scope text excludes two of them, which the re-scope must
-admit. `5796e031` went to `decomposition-doctrine`. Both units are paused. `3338762c` waits until the Owner-accepted
-stop entries in `review-source-authority`'s inbound list are read, since the Owner agreed this unit absorbs them
-(2026-12-08) and the host-blocker entries there sit beside them.
+admit. `5796e031` went to `decomposition-doctrine`. Both units are paused. `3338762c` is proposed for
+`review-source-authority`, beside its two host-blocker entries (`a1ad620a`, `6b2e3859`): a provider's
+`CHANGES_REQUESTED` review arises only where a hosted reviewer is used, which that unit owns. `cd677b05` arrived
+after the sort was confirmed and is folded beside `30b7936f`.
+
+Proposed from `review-source-authority`'s inbound list, the accepted stop the Owner agreed this unit absorbs
+(2026-12-08): `923cc4e6` (an accepted stop binds through later movement and every lane), `885a69d7` (a stop given at
+the disposition turn binds through the fix it approves, Errand included), `20148486` (one acceptance shape, or the
+reason not: two of its three instances go with the Candidate) and `f0e57a7a` (the Owner discharging a pending
+re-verification). `230c2f0b` (a merge approval carried to a later head the tooling proves unchanged) touches Merge
+authority and is proposed as an open item here, not a decided one.
 
 The owner-review class in `160d770a` is folded as an open item.
 
 ---
 
-## Boundary (proposed 2026-12-08; the Owner decides)
+## Boundary (decided by the Owner, 2026-12-08)
 
 The design crosses this project's size marks whichever way it is counted. Removing the frontline lane alone touches 37
 source files named for it (about 4,500 lines) and about 8,500 lines of tests; the Candidate record is about 5,600
@@ -340,9 +350,22 @@ The rest is one coupled design and stays whole in this unit: the head-bound mode
 with its records and accepted stop, the single ask per look, and the driver that carries both, with the pass-record
 verbs as a phase of it. Its open items sit here, so cutting it further now would cut before the cuts are real.
 
-Proposed: extract the three parts as their own work units, keep the coupled design here, and hold the throughline
-as their shared coordination. The alternative is one work unit with a Delivery Plan, which needs the Owner's reason
-that one review can hold the whole change.
+Decided (the Owner, 2026-12-08): the three parts are extracted as their own work units, the coupled design stays
+here, and the throughline is their shared coordination, held by the cohort the cut creates. One work unit with a
+Delivery Plan was the alternative; no single review can hold the whole change.
+
+Names are open. The Owner's lean was that this unit's slug becomes the cohort's. The CLI does not allow it: the cut
+refuses a cohort named for its origin (`checkDecomposeNames`, `cohort-origin-name`), and renaming the origin first
+does not free the name, because a slug lookup resolves a former slug to the renamed unit (`preferredNameTrees`) and
+both the cut's cohort check (`checkNamespaceName`) and a rename's own admission (`checkCreationAdmission`) refuse a
+name a live unit holds, current or former. So this unit keeps its slug and the cohort takes a new one, or both take
+new ones. The existing cohort `review-protocol-alignment` is not the home: its Purpose is reconciling surfaces with
+the hosted-review protocol.
+
+Working names: cohort `review-right-sizing`; members `review-guidance-cut`, `applicability-by-head-movement` and
+`local-review-default`; this unit unchanged.
+
+---
 
 ## Delivery Boundary (for `delivery-rebuild-continuity`'s re-scope)
 
@@ -455,6 +478,13 @@ Grouped by the part that takes it.
   full object IDs and the exact argument list; serve nothing read before a review lock was taken and keep nothing read
   under it; a command's own fetch can change a commit's `^{tree}` through `refs/replace/`. Measured repeats on the
   code being deleted: 44.6% and 55.0% of starts in the two suites.
+- `cd677b05`: `rev-parse --git-common-dir` repeats 557, 331 and 313 times in three review suites, from each
+  `RepositoryGitCommonStatePublisher` a composition builds, `withRepositoryReviewOperationLock`,
+  `withRepositoryLocalReviewLock` and `createLocalReviewSourceDescriptor`. When the head-bound commands are composed,
+  one publisher per checkout is created where the command starts and passed down. A complete version: the review-lock
+  primitives take it from their caller; `createLocalAttestDependencies`, `RepositoryDeliveryMemberLookup` and
+  `readReviewCheckoutErrandSelection` stop building their own; a counting test over every vehicle is the check. The
+  common directory locates the review lock, so the rule that keeps reads under a lock fresh exempts it.
 - `7d37c13d` (open): after an overlapping reconcile the same tree is verified twice, by host CI and by
   `arc check new-head --from <pre-merge head>`, which now runs the whole push-deadline set. No seam accepts host
   evidence: pass keys include runtime fingerprints and host jobs are coarser than check IDs. Accepting it is an
