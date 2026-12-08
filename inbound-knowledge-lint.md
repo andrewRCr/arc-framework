@@ -249,3 +249,22 @@
 
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
 
+### `[ ]` **Lint the Audience Boundaries leak patterns in shipped Markdown (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `e74ddfa4`
+
+- _Observation:_ `DEV-RULES.PROJECT` § Audience Boundaries (L302–363 at `2318da7624`, 3,387 bytes, always loaded in
+  this repository) exists because "internal WU names and transitional language appeared in adopter-facing strategy
+  sections" (commit `bd8875e8de`, 2026-05-14). Its § Leak patterns lists things a lint can find in files under the
+  package's shipped content:
+  - the words `adopter` and `adopters` (none in shipped Markdown today);
+  - transitional phrases: "under the old model", "until X ships", "pre-CLI", "now hand-maintained";
+  - the slug of any active or backlog work unit.
+  The section was named in 2 of 56 sessions. It guards a quiet failure, so it cannot simply load on demand: a
+  session does not know to look for the rule it is about to break.
+- _Approach:_ a lint over shipped Markdown for the three patterns, with the slug list read from the backlog. Once it
+  runs, the section can shrink to the constraint and the surface taxonomy, since the lint names the leak when it
+  happens.
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction to route check
+  candidates.
+
