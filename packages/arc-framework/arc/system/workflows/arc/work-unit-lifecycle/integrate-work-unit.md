@@ -539,17 +539,17 @@ attestation commit and push contracts before a checkpoint rerun. Every stale, co
 resolution follows its typed next action without substituting a selection in prose.
 
 `candidate-publication-required / resume-pre-publication` renders its supplied reason, detail, coordinates, and
-`payload.recommendedActionText` verbatim and invokes `payload.attestArgv` unchanged. A returned
-`publication-pending` or `hosted-review-pending` locus keeps publication. A `blocked / establish-new-root` result has
-no locus: the staged subject is not the recognized Candidate. Render its `recommendedActionText` and `delta`, then
-stop. When the index should match the committed head, restore it and restart this step; for an intended change,
-follow ordinary scope selection, completed verification, the returned `continuation.argv`, and the ordinary
-attestation commit and push contracts, then continue with the locus it returns. For any other locus, invoke the
-returned `locus.nextAction.command` and follow that ordinary pre-publication procedure. At `candidate-publish-ready`, invoke
-`arc publish {name} --json`; require its idempotent `unchanged` result, then complete the already-open Step 2 review
-for any carried reservation. After an attestation on this route, check for a staged change to the review copy as
-[`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when `designExport` is absent, and commit and push it
-when one is staged:
+`payload.recommendedActionText` verbatim and invokes `payload.attestArgv` unchanged. A returned `publication-pending` or
+`hosted-review-pending` locus keeps publication. A `blocked / establish-new-root` result has no locus: the staged
+subject is not the recognized Candidate. Render its `recommendedActionText` and `delta`, then stop. When the change is
+not intended, set it aside from both the index and the working tree, for example with `git stash`, then restart this
+step; for an intended change, follow ordinary scope selection, completed verification, the returned `continuation.argv`,
+and the ordinary attestation commit and push contracts, then continue with the locus it returns. For any other locus,
+invoke the returned `locus.nextAction.command` and follow that ordinary pre-publication procedure. At
+`candidate-publish-ready`, invoke `arc publish {name} --json`; require its idempotent `unchanged` result, then complete
+the already-open Step 2 review for any carried reservation. After an attestation on this route, check for a staged
+change to the review copy as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when `designExport` is
+absent, and commit and push it when one is staged:
 
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `origin {branch}`.

@@ -37,3 +37,16 @@ it.each(["publish", "reopen"] as const)("%s binds an explicit slug to the genera
     createdAt: "2026-12-07T00:00:00Z" });
   expect(await resolvePublicationTarget({ cwd, store: h.store }, verb, "example")).toEqual({ name: "example", record: await read(shipped) });
 });
+
+it("falls back to the slug when the checkout's marker names a UID the store cannot hold", async () => {
+  const h = createLifecycleHarness();
+  const shipped = await h.seedMeta("example", { state: "Shipped" }, { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
+  const live = await h.seedMeta("example");
+  const cwd = await mkdtemp(join(tmpdir(), "arc-publication-target-"));
+  onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+  const subject = boundWorkUnitSubject(shipped);
+  await writeWorktreeMarker(cwd, { spawnedByArc: false, createdFor: { ...subject, uid: subject.uid.toUpperCase() },
+    spawningIdentity: "test-user", createdAt: "2026-12-07T00:00:00Z" });
+  expect(await resolvePublicationTarget({ cwd, store: h.store }, "publish", "example"))
+    .toEqual({ name: "example", record: lifecycleSuccess(await h.store.read({ reference: live.reference })) });
+});

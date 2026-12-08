@@ -31,14 +31,18 @@ async function readSelectedPrimary(cwd: string, store: Store, name: string, sele
   return unwrapReviewRecordResult(store, await readWorkUnit(store, name));
 }
 
-/** The work-unit generation a checkout's current marker names for this slug; absent when it names another subject or no UID. */
+/**
+ * The work-unit generation a checkout's current marker names for this slug; absent when it names another subject or no
+ * UID the store accepts.
+ */
 export async function readMarkedWorkUnitOwner(cwd: string, name: string): Promise<OwnerIdentity | undefined> {
   const marker = await readWorktreeMarker(cwd);
   if (marker.kind !== "present" || marker.marker.husk !== undefined) return undefined;
   const ownership = decodeWorktreeMarkerOwnership(marker.marker);
   if (ownership.kind !== "current" || ownership.subject.kind !== "work-unit" || ownership.subject.name !== name
     || ownership.subject.uid === undefined) return undefined;
-  return OwnerIdentitySchema.parse({ type: "work-item", name, uid: ownership.subject.uid });
+  const owner = OwnerIdentitySchema.safeParse({ type: "work-item", name, uid: ownership.subject.uid });
+  return owner.success ? owner.data : undefined;
 }
 
 /**
