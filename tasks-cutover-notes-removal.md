@@ -316,7 +316,7 @@ one § 2.1 keeps or holds code § 4 holds.
         - Run `lint:ts`, which names each suppression whose file or violation went, then `lint:ts --prune-suppressions`,
           and commit the shrunk `eslint-suppressions.json`.
 
-### `[ ]` **5.2 `strategy-user-notes-concurrency.md` cut to the notes lock — § 2.12, D6**
+### `[x]` **5.2 `strategy-user-notes-concurrency.md` cut to the notes lock — § 2.12, D6**
 
 - _Goal:_ The strategy governs only the notes lock: when a mutator takes it, how a stale holder is broken, and that
   break's residual, naming no surface this change removed, and its `STRATEGY-INDEX.md` entry names only the lock.
