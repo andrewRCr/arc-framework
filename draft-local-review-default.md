@@ -4,15 +4,15 @@
   decision recorded in that unit's draft.
 - **Purpose:** Make local review through `delegated-agent` the shipped default, make hosted review an opt-in, and remove
   the frontline lane.
-- **State:** Draft — maturing (2026-12-08). One leaning awaits the Owner: what the `lane` field becomes once one lane
-  remains.
+- **State:** Draft — every decision settled (2026-12-08); in the stage's review.
 - **Created:** 2026-12-08
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing; formalization-ready once the leaning under Open is decided and the inbound entry is disposed.
+- **Readiness:** every decision under Design is settled and the inbound entry is disposed; the stage's independent
+  review is running.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers at this unit's entry read (2026-12-08). A design is
   owed before work can start (the switch, stored records, the withdrawal, the posture's skip), and the lane's surface
   needs a substantial map (Size). It composes and cuts existing pieces, so not `Novel`.
@@ -22,9 +22,8 @@
   default does not need the removal, since with no frontline source `resolveReviewPolicy` returns `skipped` for the
   lane. The cost accepted: the default, a small change, lands with the removal and not ahead of it.
 - **Resolved (2026-12-08):** every item under Design, each decided by the Owner in this unit's pass.
-- **Open:** whether the `lane` field and the `--lanes` request shape stay with `standard` as their one value (Design,
-  The lane's removal). Leaning: they stay.
-- **Next:** the Owner's call on that leaning and the inbound entry's disposition, then the stage's review and capture.
+- **Open:** none.
+- **Next:** the independent review's findings, then capture.
 
 ## Problem
 
@@ -52,8 +51,7 @@ source, tests and shipped content no longer name the lane.
 
 ## Design
 
-Each item was decided by the Owner on 2026-12-08 unless marked as a leaning. Each names its alternatives and its ADR
-disposition.
+Each item was decided by the Owner on 2026-12-08. Each names its alternatives and its ADR disposition.
 
 ### The default
 
@@ -98,11 +96,14 @@ disposition.
   the switch by hand was the alternative. ADR: none, one path brought to the other's existing rule.
 - **A cancelled local review that never ran reads as a run that never happened** (`2b684c4c`, the second of its two
   shapes). `cancelLocalReviewCommand` keeps its ended record, which is how the store ends an execution; the lane
-  projection and the policy driver stop treating it as a blocking failure, so it blocks neither another source nor an
-  Owner-accepted stop, while an attested `failed` run still blocks. A refused hosted request names the holding operation
-  and its exit. This is on the main path for the posture above: a prepared review whose evaluator cannot run is
-  cancelled, and today that cancel blocks the accepted stop at that head. Withdrawing the attempt and its execution
-  record was the alternative; it changes how the store ends an execution. ADR: none, a defect's correction.
+  projection and the policy driver read a local failure with no receipt as a run that never happened, so it blocks
+  neither another source nor an Owner-accepted stop, while an attested `failed` run still blocks. The rule holds on both
+  store arms: the stored arm already records a cancel as an ended local `terminal-failure` with no receipt
+  (`replayEndedLocalCancel`), and the repository arm's lane attempt, which cannot carry that difference today, gains it.
+  A refused hosted request names the holding operation and its exit. This is on the main path for the posture above: a
+  prepared review whose evaluator cannot run is cancelled, and today that cancel blocks the accepted stop at that head.
+  Withdrawing the attempt and its execution record was the alternative; it changes how the store ends an execution. ADR:
+  none, a defect's correction.
 
 ### The lane's removal
 
@@ -119,11 +120,11 @@ disposition.
   passes from two sources, and no local review record names a model (Traced, Sources). No project asks for it: this
   repository dropped its own frontline source on 2026-12-03. It becomes a non-goal with its trigger. ADR: covered by the
   new ADR.
-- **Leaning, not decided: the `lane` field stays, with `standard` as its one value.** Requests keep `lanes.standard`,
-  records keep `lane: "standard"`, and the lane keeps its name. Flattening the field out of every request, result and
-  record was the alternative: it reshapes each of them a second time just before `review-orchestration-right-sizing`
-  moves review onto its head-bound model, which reshapes them again. The cost of keeping it is a field with one value
-  until then. ADR: none, temporary.
+- **The `lane` field stays, with `standard` as its one value.** Requests keep `lanes.standard`, records keep `lane:
+  "standard"`, and the lane keeps its name. Flattening the field out of every request, result and record was the
+  alternative: it reshapes each of them a second time just before `review-orchestration-right-sizing` moves review onto
+  its head-bound model, which reshapes them again. The cost of keeping it is a field with one value until then. ADR:
+  none, temporary.
 - **Stored frontline records are deleted, with no reader kept for them,** under the pre-release posture
   (`DEV-RULES.PROJECT` § Engineering Standards). ADR: none, a pre-release choice.
 - **A review in progress crosses the removal by a landing rule, with no mechanism.** A unit that holds review records
@@ -305,6 +306,12 @@ Three things the Errand half showed:
   after the verified fix refused until `--lanes` was supplied. Both refusals named a working continuation.
 - The evaluator ran on a clone made by the caller's own tooling, not in the review root `prepare` materialized; the two
   are independent, and ARC's contract names only the root.
+
+## Inbound dispositions
+
+| Entry      | Outcome | Fold location                | Reason                                              |
+| ---------- | ------- | ---------------------------- | --------------------------------------------------- |
+| `2b684c4c` | fold    | Design, A review in flight   | This unit's own change covers it, in its 2nd shape. |
 
 ## Scope
 
