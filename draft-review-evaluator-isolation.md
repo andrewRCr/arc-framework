@@ -334,8 +334,8 @@ One function says whether the current checkout is a review root, and three comma
   working-memory path, and writes a seed. In a root it composes no session: the result carries no load set and no
   work-unit state, and reports the seed as skipped with a reason of its own, beside the reasons `emitCompactionSeed`
   already has.
-- **Plain `arc status --json`** prints no load set and no working-memory path in any checkout, and no recovery text
-  names it. It does not change.
+- **Plain `arc status --json`** prints no load set and no working-memory path, and no recovery text names it. It does
+  not change.
 - **The hook scripts do not change.** What an evaluator in a root is told after a compaction, by harness:
     - Claude Code: `session-start-compact.mjs` names `arc recover audit` alone. The evaluator gets the root's answer.
     - Codex: `pre-compact-seed.mjs` runs the seed command in a child process whose output the evaluator never sees. It
