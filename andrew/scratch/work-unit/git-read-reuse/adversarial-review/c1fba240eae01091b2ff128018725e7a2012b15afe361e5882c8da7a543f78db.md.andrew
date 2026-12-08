@@ -1,0 +1,175 @@
+findings:
+  - title: The review-lock criterion forbids the common-directory reuse that Task 2.1 requires
+    severity: major
+    locus: "Task 2.1, the two adjacent freshness and common-directory success criteria, and spec §1"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:910,
+      prepare takes the lane lock and then enters the local review lock. Both lock primitives resolve
+      the same checkout directory in hosts/local/git-common-state.ts:43 and :56. With Task 2.1 implemented,
+      the inner lock must consume the publisher's earlier answer while the outer lock is held.
+    rationale: >-
+      That execution meets the once-per-checkout criterion and violates the literal criterion that no read
+      under a review lock is served from an earlier answer. State which reads establish freshness under the
+      lock and expressly allow the repository-directory answer used to locate it.
+    fails: "Interface contracts and acceptance criteria. The same successful execution receives opposite verdicts."
+
+  - title: The decompose preparation proxy would expose live batches beside its pinned single reads
+    severity: major
+    locus: "Task 1.3.b, inventory and verification of views that must omit both operations"
+    evidence: >-
+      packages/arc-framework/src/lib/decompose/read-cache.ts:9–43 overrides read and lookup but forwards
+      unrecognized properties with Reflect.get. additive-plan.ts:35 applies it to the executor's store.
+      In a read-only probe of the shipped proxy with a batch-capable inner store, read returned the seeded
+      version, readMany returned the later inner version, and lookupSlugs remained callable.
+    rationale: >-
+      The task calls out inheritance through object spread. This production view inherits through a proxy,
+      so all the named view tests can pass while a batch bypasses preparation's retained evidence.
+      Include decomposeReadCache in the implementation inventory and exercise it over a batch-capable store.
+    fails: "Source-grounding propagation and test strategy for wrappers that change read semantics."
+
+  - title: One push-URL read per operation is too broad across comparison-lock acquisition
+    severity: major
+    locus: "Task 2.3's goal and first counting test against spec §1's comparison-lock rule"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/comparison-witness.ts:33–48 reacquires protection and
+      checks the transport again before authorizing the comparison write. RefOperationScope.remember in
+      operation-scope.ts:19–29 rejects an answer older than a held lock. A probe of the shipped scope
+      returned A before acquisition, B under the lock, and B on a second locked read, with two reads in
+      one operation. The existing transport-failures test changes the URL to an invalid value and can
+      refuse during validation before reading the effective URL.
+    rationale: >-
+      A cache can revalidate the spelling yet retain a stale, valid receiver. Bound the one-read assertion
+      to reads eligible for reuse. Exercise both readers with a change from one valid URL to another at
+      lock acquisition and verify that the new receiver is observed.
+    fails: "Interface contracts and test strategy at a publication-authority boundary."
+
+  - title: A restored Windows fixture can resolve the right repository and miss its fault injection
+    severity: major
+    locus: "Tasks 3.1, 3.2.b and 3.3, agreement between the restored pointer and returned fixture data"
+    evidence: >-
+      packages/arc-framework/__tests__/helpers/store/follow.ts writes the follower pointer with
+      JSON.stringify(h.destinationDirectory). prepared-repository.ts:199–202 rewrites the root in that
+      file with forward slashes. store/ref-sync.ts:127–131 relocates the returned destinationDirectory
+      using the native root spelling. A probe of those functions with Windows paths produced two strings
+      that normalized to the same path but failed exact equality. store-ref-follow-copy-handoff.test.ts:37
+      and store-ref-copy-journal-exits.test.ts:50 use args.includes(h.destinationDirectory) to intercept a push.
+    rationale: >-
+      The proposed restore test can pass while an “unlanded” case lets the push run. Verify that a restored
+      copy's pointer-derived transport operand matches the operand its case intercepts, including Windows
+      path spelling, and exercise one of those fault branches on the restored fixture.
+    fails: "Source-grounding behavior and test strategy. Filesystem equivalence does not establish the suite's operand contract."
+
+  - title: The spec and Task 3.1 still give different reasons to abandon fixture reuse
+    severity: major
+    locus: "Spec §4 Runtime state, lines 293–294, and Task 3.1's reachable-object condition"
+    evidence: >-
+      The task says reachable Git objects. The spec still directs a per-case build for a variant whose
+      objects name its path. packages/arc-framework/__tests__/helpers/prepared-repository.ts:205–210
+      scans the objects listed by rev-list --objects --all. The distinction applies to this fixture:
+      src/lib/store/ref/migrate-record.ts:101–116 writes the move's endpoint data into a root commit and
+      removes its ref after cleanup. Removing the ref does not remove the object.
+    rationale: >-
+      An implementer following the spec can stop Phase 3 over an unreachable move record that the named
+      helper accepts. Carry the reachable-object boundary into the governing spec so the containment
+      check and the decision to stop use the same evidence.
+    fails: "Source-grounding behavior and propagation of the reachability correction."
+
+  - title: Task 2.1.a ends its review increment with an intentionally failing test
+    severity: major
+    locus: "Tasks 2.1.a–c, separation of the counting test from the change that makes it pass"
+    evidence: >-
+      Task 2.1.a is a checkbox whose sole deliverable is a test that fails at the base. Task 2.1.c owns
+      making it pass. .arc/system/workflows/arc/process-task-loop.md treats each checkbox as a review
+      increment by default, and batching requires approval. The Test-First Task Structure section of
+      .arc/reference/strategies/arc/strategy-task-list-formatting.md groups a behavior's test and
+      implementation in one increment.
+    rationale: >-
+      The normal per-checkbox execution reaches a review boundary with the regression still red and its
+      fix outside the increment. Keep the instruction to observe the initial failure, but put the test
+      and the wiring that makes it pass in the same executable increment.
+    fails: "Ordering dependencies and task-list structure."
+
+  - title: The local-review counting test covers only one of the two promised vehicles
+    severity: major
+    locus: "Tasks 2.1.a and 2.1.c against the work-unit and Errand success criterion"
+    evidence: >-
+      Task 2.1.a counts only a work unit, and 2.1.c stops wiring when that test passes.
+      packages/arc-framework/src/scripts/review-gate/hosts/local/live-context.ts:116–125 selects an
+      Errand through its checkout claim after work-unit lookup misses. runtime/local-review-subject.ts:46–63
+      uses that live claim for Errand lineage. Attest separately reconstructs the saved operation's owner in
+      runtime/local-review-invocation.ts:53–57.
+    rationale: >-
+      A passing work-unit prepare and attest cannot certify the distinct Errand selection and re-entry paths.
+      Count each command for a real Errand as well and verify that attest binds the retained Errand owner.
+    fails: "Test strategy and acceptance coverage for an explicitly named vehicle."
+
+  - title: The withdraw measurement does not settle which public calls may be compared
+    severity: major
+    locus: "Task 3.4 against spec §§5.1–5.2"
+    evidence: >-
+      packages/arc-framework/__tests__/integration/store-ref-withdraw-entry-inverse.test.ts:59–62
+      directly issues write, push, pull, read, read and batch from test code. Under §5.1 those are separate
+      invocations. Section 5.2 recognizes a repeat only within one invocation. Adding the call and lock
+      markers requested by Task 3.4 does not change that comparison window.
+    rationale: >-
+      Identical configuration reads in the two adjacent reads count under a same-test, cross-call scan
+      and are excluded under the specified invocation rule. Either implementation can produce a plausible
+      number. Define whether the report measures nested public calls within one command or introduces a
+      separate statistic across test-issued commands, and pin that choice with a pair of known calls.
+    fails: "Masked measurement decision. The comparison population changes the reported result."
+
+  - title: The dated store-contract record has no completion check
+    severity: major
+    locus: "Task 1.2.a and the final criteria against spec §§2.1 and 7"
+    evidence: >-
+      The spec requires a dated entry naming this work unit in the state-storage cohort's Shared contracts
+      section and names it again under Records. The task list covers the TypeScript contract and the ADR,
+      but never checks the cohort entry. .arc/reference/templates/arc/work-unit/template-cohort.md:38
+      identifies the separate shared-contract register. The cohort record was not supplied in this clone.
+    rationale: >-
+      Every listed deliverable can pass without evidence that this spec obligation was met. If planning
+      already recorded it, make verification of the existing entry a prerequisite. Otherwise the plan
+      needs an accountable point for recording it.
+    fails: "Missing acceptance criterion for an enumerable design deliverable."
+
+  - title: Task 1.1 promises a withdraw baseline that its subtasks never take
+    severity: minor
+    locus: "Task 1.1's goal and Task 3.4's phase-head measurement"
+    evidence: >-
+      Task 1.1 says every measurement with no pass mark compares against a pre-change count. Its subtasks
+      cover the three target workloads, the session fixture and the two loops. Task 3.4 first adds the
+      instrumentation for store-ref-withdraw-entry-inverse.test.ts at the Phase 3 head. The spec's
+      Success Criteria request the withdraw count with boundaries and specify no before-and-after comparison for it.
+    rationale: >-
+      Narrow Task 1.1's promise to the measurements that actually require a baseline. Otherwise its stated
+      goal cannot be completed by following its subtasks.
+    fails: "Internal coherence of the measurement acceptance criteria."
+
+  - title: The Windows Markdown fixture explanation predates a landed fix
+    severity: minor
+    locus: "Spec Cross-cutting Considerations, Performance, supporting Tasks 1.1.a and 2.5"
+    evidence: >-
+      The spec says the fixture commits the workspace's node_modules junction on Windows.
+      packages/arc-framework/__tests__/integration/markdown-fix.test.ts:24–32 now excludes /node_modules
+      before git add and asserts that git ls-files returns no staged dependencies. Commit cc402711a8
+      introduced that change after the historical measurement.
+    rationale: >-
+      Keep the historical figure tied to its measured revision and update the explanation of the current
+      workload. The old junction behavior cannot explain a timing observed with the current fixture.
+    fails: "Source-grounding codebase drift in the performance rationale."
+
+withstood:
+  - >-
+    Task 1.1.c now precedes both loop changes, requires growth at the base, and counts inside
+    revalidateLifecycleRecords and artifactAliasTransitions on the command-composed stores. An early
+    refusal or a workload consisting entirely of indexed aliases cannot qualify merely by producing flat counts.
+  - >-
+    Task 2.2's transient and persistent failure cases match prepareMarkdownFix's per-candidate catch.
+    A successful retry can admit the next path while preserving the first path's skip. The five measured
+    Markdown cases are also identifiable in source as two bounded-batch cases and three preflight cases.
+  - >-
+    The dependency on cutover-tracked-state-removal is satisfied at the reviewed head. Its merge,
+    3803f2b580, is an ancestor of bab79775.
+
+verdict: >-
+  Andrew, the full task list is not ready to execute against the spec at bab79775. Full-depth task-audit and artifact-scope source grounding were performed independently with no session files loaded. The external counter, its historical measurements, and the cohort entry could not be independently verified from the supplied clone.
