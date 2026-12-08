@@ -23,12 +23,13 @@
     - Two throughline lines wait on `applicability-by-head-movement`: who judges an overlap with base movement, and
       when a hand-resolved base conflict stops. With them, how a lane closes under `full-final` once the applicability
       ask goes (Coordination).
-    - An unvalidated assumption under three decisions: that the contribution proof (`proveGitDeliveryContribution`) can
-      witness "only a clean base move happened, and the change's own diff is unchanged". The merge approval's carry,
-      item 4 of What must hold and the accepted stop surviving a disjoint base move all rest on it.
-      `applicability-by-head-movement`'s draft review reproduced cases where it cannot: clean base merges reporting
-      `contribution-diverged`, and a resolution to base's side reporting `mechanical-reapply`. The decisions stand as
-      made; what witnesses them is open.
+    - An unvalidated assumption: what witnesses "only a clean base move happened, and the change's own diff is
+      unchanged" once a base update has made a new head. The merge approval's carry and item 4 of What must hold rest
+      on it, and so does the accepted stop wherever its base move makes a new head; where none is made, `arc base
+      drift`'s `movement: disjoint` already serves (`b6355673`). `applicability-by-head-movement`'s draft review
+      reproduced cases where the contribution proof (`proveGitDeliveryContribution`) cannot witness it: clean base
+      merges reporting `contribution-diverged`, and a resolution to base's side reporting `mechanical-reapply`. The
+      decisions stand as made; the witness is open.
     - The trace of what the work-unit checkpoint guards that the Errand's merge does not is partial (The head-bound
       model).
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
@@ -303,12 +304,13 @@ From the inbound entries:
   the ask, the author check is the session's own review of unfinished work, which `DEV-RULES.ARC` § Review finding
   mutation guard already lets it fix in scope and name in the report; that guard's list of formal passes says so. A
   finding the session would not fix goes to the ask.
-- A design reaches its reviewers through the brief (the Owner, 2026-12-08; `cb1a25b2`, `995cf79a`). No copy of
-  the spec is committed by default: the CLI gives both fresh reads the stored design, both halves of a layered
-  design included, so the head does not move between review and merge on a clean landing. For people, the pull
-  request's reviewer notes carry the decisions, as `pull-request-format` already rules when no design is in the
-  diff. `storage.track_design_docs` defaults to `none`; `specs` stays as an opt-in, and the CLI proves its
-  removal commit touches only the copy, so that commit needs no read.
+- A design reaches its reviewers through the brief (the Owner, 2026-12-08; `cb1a25b2`, `995cf79a`). No copy of the spec
+  is committed by default: the CLI gives both fresh reads the stored design, both halves of a layered design included,
+  so the head does not move between review and merge on a clean landing. For people, the pull request's reviewer notes
+  carry the decisions, as `pull-request-format` already rules when no design is in the diff.
+  `storage.track_design_docs` defaults to `none`; `specs` stays as an opt-in, and its removal commit needs no read and
+  no new proof, because path treatment already classes the export path as `evidence-neutral`
+  (`resolveWorkUnitSpecExportPath` in `path-treatment.ts`).
 - No verification scope is approved per fix (the Owner, 2026-12-08; `30d46b61`, `767b88d8`). `arc check` selects
   what a fix's content needs, and the merge gate runs once at the head that is published. This makes working-memory
   `51581735` the design and retires it.
@@ -448,18 +450,23 @@ From the inbound entries:
 
 ### Merge and after
 
-- A merge approval carries through a clean base update (the Owner, 2026-12-08; `230c2f0b`). It carries only when
-  the CLI proves all of: the only movement is a base merge with no conflict and no overlap with the change's
-  paths; the change's own diff is unchanged; checks are green at the new head; no new finding has arrived. An
-  overlap, a conflict or any commit by the session asks again. The merge ask says the approval holds through
-  such a move and the merge report says when it was used. This amends `DEV-RULES.ARC` § Review-Increment
-  Invariant ("never prospective merge authority over a head that does not yet exist") and needs a typed scope on
-  the merge verbs. One landing waited 96 minutes 50 seconds between a clean pass and merge with unchanged sources
-  (`dc028077`).
+- A merge approval carries through a clean base update (the Owner, 2026-12-08; `230c2f0b`). It carries only when the
+  CLI proves all of: the only movement is a base merge with no conflict and no overlap with the change's paths; the
+  change's own diff is unchanged; checks are green at the new head; no new finding has arrived. An overlap, a conflict
+  or any commit by the session asks again. The merge ask says the approval holds through such a move and the merge
+  report says when it was used. This amends `DEV-RULES.ARC` § Review-Increment Invariant ("never prospective merge
+  authority over a head that does not yet exist") and needs a typed scope on the merge verbs. One landing waited 96
+  minutes 50 seconds between a clean pass and merge with unchanged sources (`dc028077`). Its reach is narrower than
+  that wait suggests. An approval already binds the head and the target ref, not a base object, and disjoint base
+  movement needs no reconcile commit (`strategy-integration` § Terminal Integration Authority), so no new head is made.
+  The carry matters only where a base update does make one: a host that requires a current base, or the Errand's base
+  merge that `230c2f0b` reports.
 - Landing alignment checks and completion notes run only when the landing differs from its plan (the Owner,
   2026-12-08): when the criteria walk recorded a deviation, a supersession or a deferral. Otherwise the archive is
   composed from the criteria marks and the pull request's description. Release notes are unchanged.
-  `integrate-work-unit` calls the checks soft and completion notes "always present" today.
+  `integrate-work-unit` calls the checks soft and completion notes "always present" today. Code requires the section
+  too: `readiness-artifact-facts.ts` reports `missing-completion-notes`, and the checkpoint says they are verified
+  before merge, so that fact changes with the text.
 
 From the inbound entries:
 
