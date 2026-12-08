@@ -45,9 +45,6 @@ import type {
   SessionInitProbes,
   StatusProbes,
 } from "../../src/commands/status.js";
-import type {
-  UserStatusResult,
-} from "../../src/commands/user/types.js";
 import { runWorktreeSyncStatus } from "../../src/lib/git/worktree-sync.js";
 import {
   resolveAllSettings,
@@ -188,31 +185,6 @@ async function writeCandidate(root: string, slug: string, revision = "a".repeat(
   return attestation.candidateId;
 }
 
-// Stub user result — the probe is exercised in its own suite; here we just
-// confirm the composite carries it through.
-function stubUserResult(identity: string): UserStatusResult {
-  return {
-    identity,
-    spineState: "clean",
-    headline: "git note up to date",
-    remoteStatus: "in sync",
-    diskStatus: "current",
-    summary: `${identity}: git note up to date`,
-    actionHint: null,
-    detailLines: [],
-    remoteChecked: true,
-    refState: "same",
-    diskState: "same",
-    savedCommit: null,
-    savedFromAncestor: false,
-    ancestorDistance: 0,
-    savedAtRelative: null,
-    unsavedDirection: null,
-    backupFiles: [],
-    remoteIdentities: [],
-  };
-}
-
 function freePrimaryDerivedFrame(): DerivedLocusFrame {
   const row = {
     kind: "free-primary" as const,
@@ -325,7 +297,6 @@ function storeOption(store?: Store): { store?: Store } {
 
 function makeProbes(fixture: Fixture, store?: Store): StatusProbes {
   return {
-    user: async (identity) => stubUserResult(identity),
     config: () => runConfigStatus({ cwd: fixture.root }),
     active: () => runActiveStatus({ cwd: fixture.root, ...storeOption(store) }),
     projection: async () => ({ kind: "disabled" }),
@@ -575,7 +546,6 @@ describe("runStatus — clean state", () => {
     expect(result.mode).toBe("full");
     expect(result.identity).toEqual({ identity: "andrew", role: "maintainer" });
 
-    expect(result.user.ok).toBe(true);
     expect(result.config.ok).toBe(true);
     expect(result.active.ok).toBe(true);
 
@@ -857,7 +827,6 @@ describe("runStatus — mixed (one probe errors, others succeed)", () => {
     }
 
     // Other probes succeed
-    expect(result.user.ok).toBe(true);
     expect(result.active.ok).toBe(true);
   });
 });
@@ -872,23 +841,15 @@ describe("runStatus — identity missing", () => {
     await rm(fixture.root, { recursive: true, force: true });
   });
 
-  it("short-circuits the user slot without invoking the user probe", async () => {
-    let userInvoked = false;
+  it("returns the surviving slots without identity", async () => {
     const probes: StatusProbes = {
-      user: async (id) => {
-        userInvoked = true;
-        return stubUserResult(id);
-      },
       config: () => runConfigStatus({ cwd: fixture.root }),
       active: () => runActiveStatus({ cwd: fixture.root }),
       projection: async () => ({ kind: "disabled" }),
     };
     const result = await runStatus({ identity: null, role: null, probes });
 
-    expect(userInvoked).toBe(false);
     expect(result.identity).toEqual({ identity: null, role: null });
-    expect(result.user.ok).toBe(false);
-    if (!result.user.ok) expect(result.user.error.kind).toBe("identity-missing");
     expect(result.config.ok).toBe(true);
     expect(result.active.ok).toBe(true);
   });

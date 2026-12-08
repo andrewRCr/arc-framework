@@ -1,7 +1,7 @@
 /**
  * Type contracts for `arc status` — the composite probe orchestrator.
  *
- * Full status combines user, config, active, and projection probes. Session-specific
+ * Full status combines config, active, and projection probes. Session-specific
  * results carry their own scoped probe sets.
  *
  * Each probe slot is wrapped in a {@link Probe} discriminated union so
@@ -30,7 +30,6 @@ import type {
   ConfigStatusResult,
 } from "../config/types.js";
 import type { DomainRulesSessionInitResult } from "../constitution/types.js";
-import type { UserStatusResult } from "../user/types.js";
 import type { DirtyStateResult } from "../../lib/git/dirty-state.js";
 import type { HeadHashResult } from "../../lib/git/head-hash.js";
 import type { PushabilityResult } from "../../lib/git/pushability.js";
@@ -196,7 +195,6 @@ export type CompactionSeedWriteStatus = z.infer<typeof CompactionSeedWriteStatus
 export interface StatusResult {
   mode: "full";
   identity: StatusIdentity;
-  user: Probe<UserStatusResult>;
   config: Probe<ConfigStatusResult>;
   active: Probe<ActiveStatusResult>;
   projection: Probe<ProjectionStatus>;
@@ -408,12 +406,6 @@ export interface SessionRecoverProbeResult {
 
 /** Probe functions in full mode — bound to cwd and any required I/O. */
 export interface StatusProbes {
-  /**
-   * User-sync probe. Receives `identity` at call time so the composite can
-   * short-circuit the user slot when no identity resolves from `arc.identity` or Git `user.name` without ever
-   * invoking this function.
-   */
-  user: (identity: string) => Promise<UserStatusResult>;
   config: () => Promise<ConfigStatusResult>;
   active: () => Promise<ActiveStatusResult>;
   projection: () => Promise<ProjectionStatus>;

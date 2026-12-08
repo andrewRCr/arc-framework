@@ -16,7 +16,6 @@ import { buildActiveSessionInitSummary, buildActiveStatusSummary } from "../acti
 import { buildProjectionStatusSummary } from "../../lib/store/projection/status.js";
 import { buildConfigSessionInitSummary, buildConfigStatusSummary } from "../config/format.js";
 import { buildDomainRulesSessionInitSummary } from "../constitution/format.js";
-import { buildUserStatusSummary } from "../user/format.js";
 
 import type {
   WorktreeSnapshotAnalysisResult,
@@ -57,7 +56,6 @@ function renderSlot<T>(label: string, slot: Probe<T>, render: (value: T) => stri
 export function buildStatusSummary(result: StatusResult): string {
   const sections: string[] = [
     renderIdentity(result.identity),
-    renderSlot("User", result.user, buildUserStatusSummary),
     renderSlot("Config", result.config, buildConfigStatusSummary),
     renderSlot("Active", result.active, buildActiveStatusSummary),
   ];

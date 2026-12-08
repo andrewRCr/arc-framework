@@ -5,7 +5,7 @@ import { fixtureHuskProof } from "../../helpers/worktree-husk-fixture.js";
 import { ErrandStateResultSchema } from "../../../src/lib/session-init/errand-state-schema.js";
 import { WorkUnitStateResultSchema } from "../../../src/lib/session-init/work-unit-state-schema.js";
 import { StaleWorktreeSweepResultSchema } from "../../../src/lib/session-init/stale-worktree-sweep-schema.js";
-import { SessionInitUserValueSchema, UserSessionInitStatusResultSchema } from "../../../src/commands/user/session-init-schema.js";
+import { SessionInitUserValueSchema } from "../../../src/commands/user/session-init-schema.js";
 import { describe, expect, it } from "vitest";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../helpers/schema-assertion.js";
 import { buildBaseDistanceNotApplicable } from "../../../src/lib/git/base-distance.js";
@@ -107,23 +107,6 @@ describe("user and recommendation routing views", () => {
     loadNeeded: false, detailLines: ["kept"],
   };
 
-  it("pins mapped user fields and retains sync detail payloads", () => {
-    expect(UserSessionInitStatusResultSchema.parse(user)).toEqual(user);
-  });
-
-  it.each([
-    { ...user, state: "unknown" },
-    { ...user, refState: "unknown" },
-    { ...user, contentRelation: "unknown" },
-    { ...user, coherenceState: "unknown" },
-    { ...user, qualifier: "unknown" },
-    { ...user, localNoteFreshness: { state: "unknown" } },
-    { ...user, notesDrift: { direction: "unknown" } },
-    { ...user, loadNeeded: "yes" },
-  ])("rejects a malformed user routing field", (value) => {
-    expect(UserSessionInitStatusResultSchema.safeParse(value).success).toBe(false);
-  });
-
   it.each([
     [SessionInitBaseDistanceValueSchema, { verdict: "clean" }],
     [
@@ -155,17 +138,6 @@ describe("user and recommendation routing views", () => {
 });
 
 describe("deep advisory routing views", () => {
-  const passthroughUser = {
-    state: "clean",
-    refState: "same",
-    contentRelation: "equal",
-    coherenceState: "partial-push",
-    qualifier: "clean-at-current-head",
-    localNoteFreshness: { state: "current-head" },
-    notesDrift: { direction: "modified" },
-    loadNeeded: false,
-  };
-
   it("pins stale-worktree report and cleanup decision discriminants", () => {
     const value = {
       remoteEvidence: "exact",
@@ -381,17 +353,6 @@ describe("deep advisory routing views", () => {
           evidence: { retained: true },
         },
         nudge: { shouldNudge: false, evidence: { retained: true } },
-        evidence: { deep: { retained: true } },
-      },
-    ],
-    [
-      UserSessionInitStatusResultSchema,
-      {
-        ...passthroughUser,
-        localNoteFreshness: {
-          state: "current-head",
-          evidence: { retained: true },
-        },
         evidence: { deep: { retained: true } },
       },
     ],

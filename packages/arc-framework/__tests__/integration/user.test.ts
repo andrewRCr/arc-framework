@@ -16,7 +16,7 @@ import {
   vi,
   type Mock,
 } from "vitest";
-import { readFile, writeFile, mkdir, mkdtemp, readdir, rm, unlink } from "node:fs/promises";
+import { readFile, writeFile, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -36,7 +36,6 @@ import {
   type PreparedRepositoryTemplate,
 } from "../helpers/integration.js";
 import { initInTempRepo, getInternalTemplatePath } from "../helpers/init-temp-repo.js";
-import { hashSyncManifest, serializeSplitUserManifest } from "../../src/commands/user/save-load.js";
 import { runUserClose } from "../../src/commands/user/close.js";
 import { removeStaleUserWuSubdir, runUserOpen } from "../../src/commands/user/open.js";
 import { buildLoadSummary } from "../../src/commands/user/format.js";
@@ -47,14 +46,10 @@ import {
   runUserAdd,
   runUserPush,
   runUserPull,
-  runUserSessionInitStatus,
-  runUserStatus,
-  inspectUserSyncState,
   UserSaveError,
   BACKUP_FILENAME,
   hasLocalNotes,
   hasRemoteNotes,
-  buildUserStatusSummary,
   type UserLoadOutcome,
   type UserLoadResult,
   type UserIOContext,
@@ -62,10 +57,7 @@ import {
 import { runUserRenameWorkspace } from "../../src/lib/work-unit/rename-user-workspace.js";
 import { pushNotesWithReconcile } from "../../src/handlers/push-recovery.js";
 import { createSyncOutput } from "../../src/lib/sync-output.js";
-import {
-  getMaterializedBaselineStampPath,
-  NO_COMPARABLE_SOURCE_COMMIT,
-} from "../../src/lib/user-sync/index.js";
+import { NO_COMPARABLE_SOURCE_COMMIT } from "../../src/lib/user-sync/index.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { openPersonalIdentityStore } from "../../src/lib/personal-identity-setup.js";
 import { personalReference } from "../helpers/store/personal-fixture.js";
@@ -248,12 +240,6 @@ async function readLocalSyncStateFixture(
 ): Promise<Record<string, unknown>> {
   const syncStatePath = join(tempDir, ".arc", "user", identity, ".internal", ".sync-state.json");
   return JSON.parse(await readFile(syncStatePath, "utf-8")) as Record<string, unknown>;
-}
-
-async function hashUserDir(tempDir: string, identity: string): Promise<string> {
-  const io = makeUserIO(tempDir);
-  const result = await serializeSplitUserManifest({ cwd: tempDir, io, identity });
-  return hashSyncManifest(result.manifest);
 }
 
 async function writePartialPushMarker(
@@ -1385,7 +1371,7 @@ describe("user save/load — subdirectory support", () => {
     expect(await readFile(join(userDir, "WORKING-MEMORY.md"), "utf-8")).toBe("# Deep memory");
   });
 
-  it("keeps cross-WU-only load status current with the sentinel basis", async () => {
+  it("records the sentinel basis for a cross-WU-only load", async () => {
     const io = makeUserIO(tempDir);
     const userDir = join(tempDir, ".arc", "user", "test-user");
 
@@ -1404,13 +1390,6 @@ describe("user save/load — subdirectory support", () => {
 
     const syncState = await readLocalSyncStateFixture(tempDir, "test-user");
     expect(syncState.sourceCommit).toBe(NO_COMPARABLE_SOURCE_COMMIT);
-
-    const status = await runUserStatus({ cwd: tempDir, io, identity: "test-user", offline: true });
-
-    expect(status.diskStatus).not.toBe("mixed");
-    expect(status.unsavedDirection).not.toBe("mixed");
-    expect(status.diskStatus).toBe("current");
-    expect(status.unsavedDirection).toBeNull();
   });
 });
 
@@ -1549,8 +1528,7 @@ describe("user save/load — split-source worktree surfaces", () => {
 
   it("does not resolve a new WU's nearest note to an unrelated legacy root SESSION-NOTES", async () => {
     // A note carrying a WU-less root SESSION-NOTES (and another WU's subdir) must not
-    // be adopted as the nearest note for a fresh WU that has no notes of its own —
-    // otherwise `arc user status` / session-init report a false stale-note drift.
+    // be adopted as the nearest note for a fresh WU that has no notes of its own.
     const io = makeUserIO(tempDir);
     const head = await readHead(tempDir);
     await io.writeNote(
@@ -1714,19 +1692,6 @@ describe("user push and pull", () => {
     return readNotesRefTip(repo, identity);
   }
 
-  async function installNotesFetchWildcard(repo: string): Promise<void> {
-    await execFileAsync(
-      "git",
-      [
-        "config",
-        "--add",
-        "remote.origin.fetch",
-        "+refs/notes/arc/user/*:refs/notes/arc/user/*",
-      ],
-      { cwd: repo },
-    );
-  }
-
   it("init on a repo with origin keeps branch fetch configured without adding a notes wildcard", async () => {
     const { repo, remote } = await initRepoWithRemote();
     try {
@@ -1766,41 +1731,6 @@ describe("user push and pull", () => {
       const localTip = await saveUserMemory(repo, "test-user", "# Local only\n");
 
       await execFileAsync("git", ["fetch", "--prune", "origin"], { cwd: repo });
-
-      await expect(readNotesRefTip(repo, "test-user")).resolves.toBe(localTip);
-    } finally {
-      await cleanupTempDir(repo);
-      await cleanupTempDir(remote);
-    }
-  });
-
-  it("user status preserves an unpushed local user-notes save while comparing a stale remote note", async () => {
-    const { repo, remote } = await initRepoWithRemote();
-    try {
-      const io = makeUserIO(repo);
-      await saveUserMemory(repo, "test-user", "# Remote baseline\n");
-      await runUserPush({ io, identity: "test-user" });
-      const localTip = await saveUserMemory(repo, "test-user", "# Local unpushed\n");
-
-      await runUserStatus({ cwd: repo, io, identity: "test-user" });
-
-      await expect(readNotesRefTip(repo, "test-user")).resolves.toBe(localTip);
-    } finally {
-      await cleanupTempDir(repo);
-      await cleanupTempDir(remote);
-    }
-  });
-
-  it("user status ignores a stale configured notes wildcard during its temp fetch", async () => {
-    const { repo, remote } = await initRepoWithRemote();
-    try {
-      const io = makeUserIO(repo);
-      await installNotesFetchWildcard(repo);
-      await saveUserMemory(repo, "test-user", "# Remote baseline\n");
-      await runUserPush({ io, identity: "test-user" });
-      const localTip = await saveUserMemory(repo, "test-user", "# Local unpushed\n");
-
-      await runUserStatus({ cwd: repo, io, identity: "test-user" });
 
       await expect(readNotesRefTip(repo, "test-user")).resolves.toBe(localTip);
     } finally {
@@ -2200,551 +2130,6 @@ describe("user push and pull", () => {
     const syncState = await readLocalSyncStateFixture(tempDir, "test-user");
 
     expect(syncState).not.toHaveProperty("partialPush");
-  });
-});
-
-describe("user status", () => {
-  // Git-notes user state is written and read only by the pre-flip build, which builds the in-repo store.
-  useInRepoStoreForEach();
-  let tempDir: string;
-  let remoteDir: string;
-  let cloneDir: string | undefined;
-
-  beforeEach(async () => {
-    tempDir = await copyPreparedRepository(remoteTemplate, remoteShape);
-    remoteDir = join(tempDir, PREPARED_REMOTE_PATH);
-    cloneDir = undefined;
-  });
-
-  afterEach(async () => {
-    await cleanupTempDir(tempDir);
-    if (cloneDir) await cleanupTempDir(cloneDir);
-  });
-
-  it("reads current after a removal-bearing save and stays current across repeats", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-    const wmEntry = (header: string): string => `**${header}:**\n_Remove when: x._\n\n${header} body.`;
-    const wmFile = (...entries: string[]): string =>
-      `# Working Memory\n\n## Memories\n\n${entries.join("\n\n")}\n\n---\n`;
-    const wmPath = join(userDir, "WORKING-MEMORY.md");
-
-    await writeFile(wmPath, wmFile(wmEntry("Kept"), wmEntry("Dropped")), "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    // Remove an entry and save again — the note gains a `## Removed:` tombstone the disk never carries.
-    await writeFile(wmPath, wmFile(wmEntry("Kept")), "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    const afterRemoval = await runUserStatus({ cwd: tempDir, io, identity: "test-user", offline: true });
-    expect(afterRemoval.diskStatus).toBe("current");
-
-    // A second save with no disk edits, then status, stays current across the loop.
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    const afterRepeat = await runUserStatus({ cwd: tempDir, io, identity: "test-user", offline: true });
-    expect(afterRepeat.diskStatus).toBe("current");
-  });
-
-  it("recognizes a HEAD-ancestor note as a save and clears to current-head after a follow-up save", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Note", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-
-    // Advance HEAD so the pushed note now sits on an ancestor commit; remote stays in sync.
-    await makeCommit(tempDir, "second commit");
-
-    const ancestorState = await inspectUserSyncState({ cwd: tempDir, io, identity: "test-user" });
-    expect(ancestorState.remoteStatus).toBe("in sync");
-    expect(ancestorState.localNoteFreshness?.state).toBe("ancestor");
-
-    // A save attaches a note to current HEAD; freshness returns to current-head.
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    const afterSave = await inspectUserSyncState({ cwd: tempDir, io, identity: "test-user" });
-    expect(afterSave.localNoteFreshness?.state).toBe("current-head");
-  });
-
-  it("reports stale after a later cross-WU update lands on an older commit", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-    const olderCommit = await readHead(tempDir);
-    await makeCommit(tempDir, "middle commit");
-    const savedHead = await makeCommit(tempDir, "current commit");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Saved descendant", "utf-8");
-    const saveResult = await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    await io.writeNote(
-      "arc/user/test-user",
-      JSON.stringify({ version: 2, files: { "WORKING-MEMORY.md": "# Older arrival" } }),
-      olderCommit,
-    );
-
-    const status = await runUserStatus({ cwd: tempDir, io, identity: "test-user", offline: true });
-    const state = await inspectUserSyncState({ cwd: tempDir, io, identity: "test-user" });
-
-    expect(status.savedCommit).toBe(saveResult.commit);
-    expect(status.diskStatus).toBe("stale");
-    expect(status.actionHint).toBe("run `arc user load`");
-    expect(status.savedFromAncestor).toBe(false);
-    expect(status.ancestorDistance).toBe(0);
-    expect(status.savedReachableFromHead).toBe(true);
-    expect(state.localNoteFreshness).toMatchObject({
-      state: "current-head",
-      commit: savedHead,
-      reachableFromHead: true,
-      ancestorDistance: 0,
-    });
-  });
-
-  it("reports the descendant save as current after re-anchoring its manifest to an older commit", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-    const olderCommit = await readHead(tempDir);
-    await makeCommit(tempDir, "middle commit");
-    const savedHead = await makeCommit(tempDir, "current commit");
-    const savedContent = "# Saved descendant";
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), savedContent, "utf-8");
-    const saveResult = await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    await io.writeNote(
-      "arc/user/test-user",
-      JSON.stringify({ version: 2, files: { "WORKING-MEMORY.md": savedContent } }),
-      olderCommit,
-    );
-
-    const status = await runUserStatus({ cwd: tempDir, io, identity: "test-user", offline: true });
-    const state = await inspectUserSyncState({ cwd: tempDir, io, identity: "test-user" });
-
-    expect(status.savedCommit).toBe(saveResult.commit);
-    expect(status.diskStatus).toBe("current");
-    expect(status.savedFromAncestor).toBe(false);
-    expect(status.ancestorDistance).toBe(0);
-    expect(status.savedReachableFromHead).toBe(true);
-    expect(state.localNoteFreshness).toMatchObject({
-      state: "current-head",
-      commit: savedHead,
-      reachableFromHead: true,
-      ancestorDistance: 0,
-    });
-  });
-
-  it("reports remote-ahead status with an actionable pull hint", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Local", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-
-    cloneDir = await mkdtemp(join(tmpdir(), "arc-clone-"));
-    await execFileAsync("git", ["clone", remoteDir, cloneDir]);
-    await execFileAsync("git", ["config", "user.email", "clone@test.com"], { cwd: cloneDir });
-    await execFileAsync("git", ["config", "user.name", "Clone User"], { cwd: cloneDir });
-
-    const cloneIO = makeUserIO(cloneDir);
-    const cloneUserDir = join(cloneDir, ".arc", "user", "test-user");
-    await mkdir(cloneUserDir, { recursive: true });
-
-    const result = await runUserStatus({ cwd: cloneDir, io: cloneIO, identity: "test-user" });
-    const summary = buildUserStatusSummary(result);
-
-    expect(result.headline).toBe("remote note ahead");
-    expect(summary).toContain("test-user: remote notes are ahead of local notes");
-    expect(summary).toContain("Remote notes: ahead of local notes.");
-    expect(summary).toContain("Working files match the latest local git note.");
-    expect(summary).toContain("Next step: run `arc user pull`");
-  });
-
-  it("reports stale-on-disk status offline with a load hint when saved content was overwritten locally", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Original", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Modified locally", "utf-8");
-    await runUserLoad({ cwd: tempDir, io, identity: "test-user" });
-    await unlink(join(userDir, ".internal", ".sync-state.json"));
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Modified after load", "utf-8");
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user", offline: true });
-    const summary = buildUserStatusSummary(result);
-
-    expect(result.headline).toBe("git note out of date");
-    expect(summary).toContain("test-user: working files differ from local notes (offline)");
-    expect(summary).toContain("Remote notes: match local notes.");
-    expect(summary).toContain("Working files reflect an older local git note.");
-    expect(summary).toContain("Pre-load backup present: .pre-load-backup-");
-    expect(summary).toContain("Next step: run `arc user load`");
-    expect(result.unsavedDirection).toBe("modified");
-    expect(result.savedAtRelative).toBeNull();
-    expect(summary).not.toMatch(/Saved (?:just now|\d+ (?:minute|hour|day)s? ago)/u);
-  });
-
-  it("reports local-unsaved when disk changes after load and local sync provenance is present", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Original", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Modified locally", "utf-8");
-    await runUserLoad({ cwd: tempDir, io, identity: "test-user" });
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Modified after load", "utf-8");
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user", offline: true });
-    const summary = buildUserStatusSummary(result);
-
-    expect(result.headline).toBe("git note out of date");
-    expect(summary).toContain("test-user: working files differ from local notes (offline)");
-    expect(summary).toContain("Remote notes: match local notes.");
-    expect(summary).toContain("Working files have changed since the latest local git note.");
-    expect(summary).toContain("Next step: run `arc user save`");
-    expect(result.unsavedDirection).toBe("modified");
-  });
-
-  it("reports local-unsaved status with a save hint when disk has local-only files", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Original", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await writeFile(join(userDir, "scratch.md"), "# Local scratch", "utf-8");
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user", offline: true });
-    const summary = buildUserStatusSummary(result);
-
-    expect(result.headline).toBe("git note out of date");
-    expect(summary).toContain("test-user: working files differ from local notes (offline)");
-    expect(summary).toContain("Remote notes: match local notes.");
-    expect(summary).toContain("Working files have changed since the latest local git note.");
-    expect(summary).toContain("Next step: run `arc user save`");
-    expect(result.unsavedDirection).toBe("edits");
-  });
-
-  it("uses save provenance to prefer save when disk matches a newer local-only state", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Original", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Modified locally", "utf-8");
-
-    const modifiedHash = await hashUserDir(tempDir, "test-user");
-    const { stdout: head } = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: tempDir });
-    await writeLocalSyncStateFixture(tempDir, "test-user", {
-      version: 2,
-      materializedManifestHash: modifiedHash,
-      sourceCommit: head.trim(),
-      sourceOperation: "save",
-    });
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user", offline: true });
-    const summary = buildUserStatusSummary(result);
-
-    expect(result.diskStatus).toBe("local unsaved");
-    expect(summary).toContain("Next step: run `arc user save`");
-  });
-
-  it("uses legacy load provenance to prefer load when no shared baseline stamp exists", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Original", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Modified locally", "utf-8");
-
-    const modifiedHash = await hashUserDir(tempDir, "test-user");
-    const { stdout: head } = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: tempDir });
-    await rm(await getMaterializedBaselineStampPath(io.exec, tempDir, "test-user"), { force: true });
-    await writeLocalSyncStateFixture(tempDir, "test-user", {
-      version: 2,
-      materializedManifestHash: modifiedHash,
-      sourceCommit: head.trim(),
-      sourceOperation: "load",
-    });
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user", offline: true });
-    const summary = buildUserStatusSummary(result);
-
-    expect(result.diskStatus).toBe("stale");
-    expect(summary).toContain("Next step: run `arc user load`");
-  });
-
-  it("recommends load instead of save when the notes ref advanced without disk materialization", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Materialized", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    const mergedManifest = {
-      version: 2,
-      files: {
-        "WORKING-MEMORY.md": "# Materialized",
-        "USER-INBOX.md": "# Incoming",
-      },
-    };
-    await execFileAsync(
-      "git",
-      ["notes", "--ref", "arc/user/test-user", "add", "-f", "-m", JSON.stringify(mergedManifest), "HEAD"],
-      { cwd: tempDir },
-    );
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user" });
-    const summary = buildUserStatusSummary(result);
-
-    expect(result.diskStatus).toBe("stale");
-    expect(result.actionHint).toBe("run `arc user load`");
-    expect(summary).toContain("Next step: run `arc user load`");
-    expect(summary).not.toContain("Next step: run `arc user save`");
-  });
-
-  it("reports a validated partial-push marker when local notes are still ahead of remote", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Saved locally", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    const localRefHash = await readNotesRefTip(tempDir, "test-user");
-    const { stdout: head } = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: tempDir });
-    await writePartialPushMarker(tempDir, "test-user", localRefHash, head.trim());
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user" });
-    const summary = buildUserStatusSummary(result);
-
-    expect(result.refState).toBe("local-ahead");
-    expect(result.spineState).toBe("clean");
-    expect(result.coherenceState).toBe("partial-push");
-    expect(summary).toContain("Partial push recovery:");
-    expect(summary).toContain("Next step: run `arc user push` to retry the notes push");
-  });
-
-  it("keeps an ancestor-keyed partial-push marker when a sibling save advances the local ref", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# First save", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    const staleRefHash = await readNotesRefTip(tempDir, "test-user");
-    const { stdout: head } = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: tempDir });
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Second save", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await writePartialPushMarker(tempDir, "test-user", staleRefHash, head.trim());
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user" });
-    const syncState = await readLocalSyncStateFixture(tempDir, "test-user");
-
-    expect(result.refState).toBe("local-ahead");
-    expect(result.coherenceState).toBe("partial-push");
-    expect(syncState.partialPush).toEqual({ localRefHash: staleRefHash, sourceCommit: head.trim() });
-  });
-
-  it("ignores but preserves a partial-push marker whose recorded tip is no longer an ancestor", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# First save", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    const staleRefHash = await readNotesRefTip(tempDir, "test-user");
-    const { stdout: head } = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: tempDir });
-
-    await execFileAsync("git", ["update-ref", "-d", "refs/notes/arc/user/test-user"], { cwd: tempDir });
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Force-moved save", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await writePartialPushMarker(tempDir, "test-user", staleRefHash, head.trim());
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user" });
-    const syncState = await readLocalSyncStateFixture(tempDir, "test-user");
-
-    expect(result.refState).toBe("local-ahead");
-    expect(result.coherenceState).toBeUndefined();
-    expect(syncState.partialPush).toEqual({ localRefHash: staleRefHash, sourceCommit: head.trim() });
-  });
-
-  it("ignores but preserves a partial-push marker when remote notes already match local notes", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Pushed", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-    const localRefHash = await readNotesRefTip(tempDir, "test-user");
-    const { stdout: head } = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: tempDir });
-    await writePartialPushMarker(tempDir, "test-user", localRefHash, head.trim());
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user" });
-    const syncState = await readLocalSyncStateFixture(tempDir, "test-user");
-
-    expect(result.refState).toBe("same");
-    expect(result.spineState).toBe("clean");
-    expect(result.coherenceState).toBeUndefined();
-    expect(syncState.partialPush).toEqual({ localRefHash, sourceCommit: head.trim() });
-  });
-
-  it("reports partial-push verification uncertainty when remote notes are unavailable", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Saved locally", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    const localRefHash = await readNotesRefTip(tempDir, "test-user");
-    const { stdout: head } = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: tempDir });
-    await writePartialPushMarker(tempDir, "test-user", localRefHash, head.trim());
-    await execFileAsync("git", ["remote", "remove", "origin"], { cwd: tempDir });
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user" });
-    const summary = buildUserStatusSummary(result);
-
-    expect(result.refState).toBe("remote-unavailable");
-    expect(result.coherenceState).toBe("partial-push-unverified");
-    expect(summary).toContain("Partial push recovery cannot be verified");
-  });
-
-  it("lists remote identities when --all-style inspection is requested", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-    const otherDir = join(tempDir, ".arc", "user", "other-dev");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Test user", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-
-    await mkdir(otherDir, { recursive: true });
-    await writeFile(join(otherDir, "WORKING-MEMORY.md"), "# Other dev", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "other-dev" });
-    await runUserPush({ io, identity: "other-dev" });
-
-    const result = await runUserStatus({ cwd: tempDir, io, identity: "test-user", all: true });
-    const summary = buildUserStatusSummary(result);
-
-    expect(summary).toContain("Remote identities:");
-    expect(summary).toContain("other-dev");
-    expect(summary).toContain("test-user");
-  });
-
-  it("reports session-init remote-ahead state without mutating local notes", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Local", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-
-    cloneDir = await mkdtemp(join(tmpdir(), "arc-clone-"));
-    await execFileAsync("git", ["clone", remoteDir, cloneDir]);
-    await execFileAsync("git", ["config", "user.email", "clone@test.com"], { cwd: cloneDir });
-    await execFileAsync("git", ["config", "user.name", "Clone User"], { cwd: cloneDir });
-
-    const cloneIO = makeUserIO(cloneDir);
-    const cloneUserDir = join(cloneDir, ".arc", "user", "test-user");
-    await mkdir(cloneUserDir, { recursive: true });
-
-    const result = await runUserSessionInitStatus({
-      cwd: cloneDir,
-      io: cloneIO,
-      identity: "test-user",
-      remoteSyncEnabled: true,
-    });
-
-    expect(result.state).toBe("remote-ahead");
-    expect(result.shouldPromptToPull).toBe(true);
-
-    await expect(readFile(join(cloneUserDir, "WORKING-MEMORY.md"), "utf-8")).rejects.toMatchObject({
-      code: "ENOENT",
-    });
-  });
-
-  it("reports session-init stale local-note freshness when matching refs are behind HEAD", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Saved before new HEAD", "utf-8");
-    const saveResult = await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-    await makeCommit(tempDir, "advance after save");
-
-    const result = await runUserSessionInitStatus({
-      cwd: tempDir,
-      io,
-      identity: "test-user",
-      remoteSyncEnabled: true,
-    });
-
-    expect(result.state).toBe("clean");
-    expect(result.localNoteFreshness).toMatchObject({
-      state: "ancestor",
-      commit: expect.stringMatching(new RegExp(`^${saveResult.commit}`)),
-      ancestorDistance: 1,
-      reachableFromHead: true,
-    });
-    expect(result.detailLines).toContain(
-      `Latest local user note is from ${saveResult.commit}, 1 commit(s) behind HEAD.`,
-    );
-    expect(result.actionHint).toBe("run `arc user save` or `arc sync` before relying on handoff");
-  });
-
-  // --- Worktree drift qualifier (real exec) ---
-  //
-  // Verifies that `runUserStatus` orchestrates a real `runWorktreeSyncStatus`
-  // probe end-to-end against a bare-remote fixture and routes its verdict
-  // into `detailLines` via `formatWorktreeQualifierLine`. The qualifier
-  // vocabulary itself is unit-covered exhaustively at
-  // `__tests__/unit/user-status.test.ts` in the worktree qualifier coverage;
-  // these tests prove the wiring through the real exec layer.
-
-  it("emits a worktree drift qualifier when origin is ahead", async () => {
-    // Advance HEAD, push to bare, then reset local one commit back so origin
-    // is ahead of local by 1. (`addBareRemote` already pushed the initial
-    // commit during `beforeEach`; here we layer a second commit on top, then
-    // rewind locally.)
-    await makeCommit(tempDir, "future commit");
-    await execFileAsync("git", ["push"], { cwd: tempDir });
-    await execFileAsync("git", ["reset", "--hard", "HEAD~1"], { cwd: tempDir });
-
-    const io = makeUserIO(tempDir);
-    const result = await runUserStatus({
-      cwd: tempDir,
-      io,
-      identity: "test-user",
-      remoteSyncEnabled: true,
-    });
-
-    expect(result.detailLines).toContain(
-      "Local worktree HEAD is behind its origin upstream by 1 commit(s).",
-    );
-    expect(result.worktree?.state).toBe("remote-ahead");
-    expect(result.worktree?.behind).toBe(1);
-  });
-
-  it("substitutes an offline note when --offline is set with remote_sync enabled", async () => {
-    // Set up the same drift, but exercise `--offline` — the worktree probe
-    // should not run, and the offline-scope note should appear in place of
-    // the drift qualifier.
-    await makeCommit(tempDir, "future commit");
-    await execFileAsync("git", ["push"], { cwd: tempDir });
-    await execFileAsync("git", ["reset", "--hard", "HEAD~1"], { cwd: tempDir });
-
-    const io = makeUserIO(tempDir);
-    const result = await runUserStatus({
-      cwd: tempDir,
-      io,
-      identity: "test-user",
-      offline: true,
-      remoteSyncEnabled: true,
-    });
-
-    expect(result.detailLines).toContain(
-      "Worktree remote comparison skipped (`--offline`); reported state reflects local worktree refs only.",
-    );
-    expect(
-      result.detailLines.some((line) => line.startsWith("Local worktree HEAD is behind")),
-    ).toBe(false);
-    // No worktree probe was invoked, so the field is omitted.
-    expect(result.worktree).toBeUndefined();
   });
 });
 

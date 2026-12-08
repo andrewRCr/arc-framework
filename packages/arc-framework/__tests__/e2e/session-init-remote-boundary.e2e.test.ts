@@ -101,10 +101,8 @@ describe("session-init E2E — real remote-access boundaries", () => {
       const published = await git(remote, listRegistry);
       expect(published).toMatch(/^[0-9a-f]+$/u);
 
-      const trace = join(client, ".git", "bare-status.trace");
-      const bare = await runArc(["status", "--local", "--json"], client, { env: { GIT_TRACE: trace } });
+      const bare = await runArc(["status", "--local", "--json"], client);
       expect(bare.exitCode, bare.stderr).toBe(0);
-      expect(await readFile(trace, "utf8")).toContain("ls-remote origin refs/notes/arc/user/test-user");
       expect(await git(client, listRegistry)).toBe("");
 
       const session = await runArc(["status", "--session-init", "--no-fetch", "--json"], client);
@@ -115,7 +113,6 @@ describe("session-init E2E — real remote-access boundaries", () => {
       expect(help.exitCode).toBe(0);
       const defaults = help.stdout.split("Defaults:")[1]?.split("Choose one:")[0]?.replace(/\s+/gu, " ");
       expect.soft(defaults).toMatch(/session.remote_sync[^.]*even with --local or --no-fetch/u);
-      expect.soft(defaults).toMatch(/bare status[^.]*notes ref[^.]*origin/iu);
     } finally {
       await Promise.all([cleanupTempDir(client), cleanupTempDir(publisher), removeGitBackedDir(remote)]);
     }

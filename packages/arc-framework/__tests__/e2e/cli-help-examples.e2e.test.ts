@@ -11,7 +11,6 @@ const pages = [
   { path: ["errand", "open"], examples: ["arc errand open my-fix", "arc errand open my-fix --from-inbox personal:1a2b3c4d", "arc errand open my-fix --isolate"], notes: ["existing personal inbox entry", "Get an entry ID from arc inbox personal or arc inbox project"] },
   { path: ["errand", "next"], examples: ["arc errand next --json"], notes: ["without opening it"] },
   { path: ["sync"], examples: ["arc sync --dry-run", "arc sync"], notes: ["Pull and publish ARC state", "planned store and branch actions"] },
-  { path: ["user", "status"], examples: ["arc user status", "arc user status --offline --json"], notes: ["local snapshot", "identity"] },
   { path: ["review", "resolve"], examples: ["arc review resolve --schema", "arc review resolve request.json", "cat request.json | arc review resolve -"], notes: ["valid request", "actual review target"] },
   { path: ["review", "hosted", "request"], examples: ["arc review hosted request --schema", "arc review hosted request request.json"], notes: ["valid request", "emitted action unchanged", "arc review hosted await -"] },
   { path: ["release", "commit"], examples: ["arc release commit -F message.txt"], notes: ["valid commit-message file", "required approval", "forward Git arguments"] },

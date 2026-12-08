@@ -139,7 +139,6 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "user inbox-list": "List inbox captures naming a work unit",
   "user inbox-remove": "Remove a personal inbox entry by ID and version",
   "user save": "Save the user directory to Git notes",
-  "user status": "Inspect user notes and directory sync state",
   "user reconcile-references": "Inspect or repair managed user references",
   "schema": "Discover registered ARC contracts",
   "schema list": "List registered contract identities and metadata",

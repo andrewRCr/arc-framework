@@ -46,29 +46,8 @@ export {
 } from "./user/push-fetch.js";
 export { runPairedPush } from "./user/paired-push.js";
 export {
-  runUserSessionInitStatus,
-  buildUserStatusResult,
-  computeUserSyncSpine,
-  formatWorktreeQualifierLine,
-  inspectUserSyncRefsDetailed,
-  inspectUserSyncState,
-  runUserStatus,
-} from "./user/sync-status.js";
-export {
-  computeUnsavedDirection,
-  hasUnpushedLocalDrift,
-  hasUnpushedLocalDriftForScope,
-  missingFilesAreIntentionalRetirement,
-  resolveCleanArmNotesVerdict,
-  unsavedDirectionForScope,
-  type CleanArmNotesVerdict,
-  type DriftScope,
-} from "./user/drift.js";
-export {
   buildLoadSummary,
   buildSaveSummary,
-  buildUserSessionInitStatusSummary,
-  buildUserStatusSummary,
   hasSaveWarnings,
 } from "./user/format.js";
 export {
@@ -76,7 +55,6 @@ export {
   UserPushBlockedError,
   UserSaveError,
   UserSaveVerificationError,
-  type InspectUserSyncOptions,
   type UserAddOptions,
   type UserFetchOptions,
   type UserFetchResult,
@@ -104,17 +82,4 @@ export {
   type UserPushResult,
   type UserSaveOptions,
   type UserSaveResult,
-  type UserSessionInitState,
-  type UserSessionInitStatusOptions,
-  type UserSessionInitStatusResult,
-  type UserStatusHeadline,
-  type UserStatusOptions,
-  type UserStatusRemoteIdentity,
-  type UserStatusResult,
-  type UserSyncCoherenceState,
-  type UserSyncDiskState,
-  type UserSyncRefState,
-  type UserSyncSpine,
-  type UserSyncState,
-  type UserUnsavedDirection,
 } from "./user/types.js";

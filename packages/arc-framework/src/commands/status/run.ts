@@ -13,10 +13,8 @@
  * every present slot to the public {@link Probe} union at final composition.
  * The envelope itself never rejects on an ordinary probe failure.
  *
- * Identity/role are resolved in the handler and passed in as pointers; the
- * composite only short-circuits the user slot when `identity` is absent
- * (the user slot is identity-scoped). `config` and `identity` are independent —
- * config settings live in arc-config.yml, identity lives in git config.
+ * Identity/role are resolved in the handler and passed in as pointers.
+ * Config settings live in arc-config.yml, identity lives in git config.
  *
  * @module
  */
@@ -90,19 +88,16 @@ function buildIdentity(identity: string | null, role: string | null): StatusIden
  *
  * Parallel orchestration via `Promise.all` over three probe slots. Identity is
  * resolved in the handler (`arc.identity`, falling back to Git `user.name`, plus `arc.role`) and passed as
- * pointers; when `identity` is `null` the user slot resolves to an
- * `identity-missing` {@link Probe} error without invoking the user probe.
+ * pointers.
  */
 export async function runStatus(options: RunStatusOptions): Promise<StatusResult> {
   const { identity, role, probes } = options;
 
-  const userTask = userSlot(identity, (id) => probes.user(id));
   const configTask = safeProbe("config", () => probes.config());
   const activeTask = safeProbe("active", () => probes.active());
   const projectionTask = safeProbe("projection", () => probes.projection());
 
-  const [user, config, active, projection] = await Promise.all([
-    userTask,
+  const [config, active, projection] = await Promise.all([
     configTask,
     activeTask,
     projectionTask,
@@ -111,7 +106,6 @@ export async function runStatus(options: RunStatusOptions): Promise<StatusResult
   return {
     mode: "full",
     identity: buildIdentity(identity, role),
-    user: toProbe(user),
     config: toProbe(config),
     active: toProbe(active),
     projection: toProbe(projection),

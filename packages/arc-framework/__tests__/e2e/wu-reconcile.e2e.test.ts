@@ -401,10 +401,6 @@ describe("arc wu reconcile", () => {
     expect(await readFile(sessionNotesPath, "utf8")).toBe(sessionBefore);
     expect(await git(repo, ["rev-parse", notesRef])).toBe(notesBefore);
     expect(await readFile(baselinePath, "utf8")).toBe(baselineBefore);
-
-    const drift = await runArc(["user", "status", "--offline", "--json"], repo);
-    expect(drift.exitCode).toBe(0);
-    expect(JSON.parse(drift.stdout)).toMatchObject({ diskState: "different" });
   });
 
   it("exits without a plan when full-protection base materialization fails", async () => {

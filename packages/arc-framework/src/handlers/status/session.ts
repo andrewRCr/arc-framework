@@ -8,7 +8,6 @@ import { runConfigStatus } from "../../commands/config.js";
 import type { SessionHandoffProbes, StatusProbes } from "../../commands/status.js";
 import { buildStatusSummary, runRecoverStatus, runSessionHandoffStatus, runStatus } from "../../commands/status.js";
 import { assertSessionRecoverProbeResult } from "../../commands/status/schema.js";
-import { runUserStatus } from "../../commands/user.js";
 import { resolveAllSettings, type ResolvedSettingsResult } from "../../lib/config/resolved-settings.js";
 import { runDirtyStateStatus } from "../../lib/git/dirty-state.js";
 import { runHeadHashStatus } from "../../lib/git/head-hash.js";
@@ -228,13 +227,12 @@ export async function handleRecoverStatus(context: SessionStatusContext, opts: S
  * @returns Completion after writing the selected status output.
  */
 export async function handleCompositeStatus(context: SessionStatusContext, opts: StatusCliOptions): Promise<void> {
-  const { cwd, exec, io, identity, role } = context;
+  const { cwd, exec, identity, role } = context;
   const store = context.store ?? openDefaultStore(cwd, exec);
   const json = Boolean(opts.json);
   const warnings = context.store?.capabilities.stateOffBranch === true && opts.fetch === true && !opts.local
     ? await pullStoreStatus({ sync: context.storeSync }) : [];
   const probes: StatusProbes = {
-    user: (id) => runUserStatus({ cwd, io, identity: id }),
     config: () => runConfigStatus({ cwd }),
     active: () => runActiveStatus({ cwd, exec, store: context.store }),
     projection: () => readProjectionStatus({ store, checkout: cwd, ports: () => ({ ...createProjectionEnginePorts(cwd), exec }),

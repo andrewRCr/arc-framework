@@ -27,7 +27,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
     ["Check readiness:", ["status", "readiness", "checks", "change-request", "merge-method"]],
   ],
   user: [
-    ["Inspect and synchronize:", ["status", "save"]],
+    ["Inspect and synchronize:", ["save"]],
     ["Prepare an identity:", ["add"]],
     ["Maintain notes and inbox:", ["reconcile-references", "inbox-list", "inbox-remove"]],
   ],
@@ -153,7 +153,6 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["Defaults:", "Without a slug or mode flag, inspect identity, configuration, active work, and checkout projection.\n"
         + "Bare status, slug queries, and the user, project, and conflict views read local store state by default. "
         + "Use --fetch to pull remote state first.\n"
-        + "Bare status can still check your identity's notes ref on origin even with --local or --no-fetch.\n"
         + "Session initialization follows session.remote_sync for store pulls even with --local or --no-fetch. "
         + "Add --json for JSON output."],
       ["Choose one:", "A slug, --project, --user, --conflicts, --session-init, --session-handoff, or --recover. "
@@ -211,7 +210,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
   "review local resume": { summary: COMMAND_SUMMARIES["review local resume"], notes: requestNotes },
   "review terminus accept": { summary: COMMAND_SUMMARIES["review terminus accept"], notes: requestNotes },
   "review": { summary: COMMAND_SUMMARIES["review"], notes: [["Related:", "arc review resolve --help"]] },
-  "user": { summary: COMMAND_SUMMARIES["user"], notes: [["Related:", "arc user status --help"]] },
+  "user": { summary: COMMAND_SUMMARIES["user"] },
   "errand": { summary: COMMAND_SUMMARIES["errand"], notes: [["Related:", "arc errand open --help"]] },
   "release": { summary: COMMAND_SUMMARIES["release"], notes: [["Related:", "arc release commit --help"]] },
   "delivery": { summary: COMMAND_SUMMARIES["delivery"], notes: [["Related:", "arc delivery plan --help"]] },
@@ -255,15 +254,6 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc sync --dry-run", "Inspect synchronization decisions"],
       ["arc sync", "Synchronize according to configured policies"],
     ],
-  },
-  "user status": {
-    summary: COMMAND_SUMMARIES["user status"],
-    examples: [
-      ["arc user status", "Inspect local, remote, and on-disk note state"],
-      ["arc user status --offline --json", "Inspect the local snapshot and disk as JSON"],
-    ],
-    notes: [["Example context:", "These examples assume a configured ARC identity and notes workspace. "
-      + "--offline skips remote and worktree probes."]],
   },
   "release commit": {
     summary: COMMAND_SUMMARIES["release commit"],

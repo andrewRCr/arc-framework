@@ -74,7 +74,6 @@ const SCHEMA_OWNED_TYPES: readonly TypeLocus[] = [
         type: "WorkUnitStateResult",
     },
     { file: "lib/session-init/errand-state.ts", type: "ErrandStateResult" },
-    { file: "commands/user/types.ts", type: "UserSessionInitStatusResult" },
     { file: "lib/session-init/current-wu-reconcile.ts", type: "CurrentWuReconcileSessionResult" },
     { file: "lib/user-reference-reconcile.ts", type: "UserReferenceReconcileSessionResult" },
     { file: "lib/locus/derived-reader.ts", type: "DerivedLocusFrame" },

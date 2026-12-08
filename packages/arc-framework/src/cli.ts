@@ -77,7 +77,6 @@ import type {
   UserInboxListCommandOptions,
   UserInboxRemoveOptions,
   UserReconcileReferencesOptions,
-  UserStatusOptions,
 } from "./handlers/user.js";
 import type { ConfigStatusCliOptions, ConfigValidateCliOptions } from "./handlers/config.js";
 import type {
@@ -1345,21 +1344,6 @@ userCmd
   .action(async () => {
     await (await import("./handlers/user.js")).handleUserSave();
   });
-
-userCmd
-  .command("status")
-  .description("Inspect local, remote, and on-disk user sync state (includes worktree-drift qualifier)")
-  .option("--offline", "Skip remote and worktree probes; inspect only local snapshot vs disk")
-  .option("--all", "List all remote user-note identities when a remote is available")
-  .option("--session-init", "Render a non-destructive remote probe summary for session-init")
-  .option("--verbose", "Render the full ref/disk/working-files three-tier detail block (default: collapsed)")
-  .option("--json", "Emit the typed result as JSON")
-  .action(withInteractionContext(
-    { machineReadable: (opts) => opts.json === true || opts.sessionInit === true },
-    async (context, opts: UserStatusOptions) => {
-      await (await import("./handlers/user.js")).handleUserStatus(opts, context);
-    },
-  ));
 
 userCmd
   .command("reconcile-references")

@@ -21,9 +21,7 @@ export { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-
 
 import {
   runUserSave, runUserAdd,
-  runUserSessionInitStatus, runUserStatus,
   buildSaveSummary,
-  buildUserSessionInitStatusSummary, buildUserStatusSummary,
   hasSaveWarnings,
 } from "../commands/user.js";
 import { normalizeCommandIdentity } from "../lib/command-input/identity.js";
@@ -36,14 +34,12 @@ import type { CommandInputRegistration } from "../lib/command-input/registry.js"
 import { resolveReconcileCurrentWorkUnit } from "./user-reference-current-work-unit.js";
 import type { Store } from "../lib/store/contract.js";
 import { resolveCurrentWuName } from "../lib/user-sync/index.js";
-import { formatError, UserFacingError } from "../lib/errors.js";
-import { type ArcErrorCode } from "../lib/kernel/errors.js";
-import { getInternalTemplatePath, resolveArcRoot } from "../lib/paths.js";
+import { getInternalTemplatePath } from "../lib/paths.js";
 import { createGitExec, createRawGitExec, createUserIOContext } from "../lib/io-context.js";
 import {
   type InteractionContext,
 } from "../lib/command-input/interaction-context.js";
-import { createSyncOutput, type SyncOutput } from "../lib/sync-output.js";
+import { createSyncOutput } from "../lib/sync-output.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import { userAddIdentityInUsePromptSite } from "../prompts/identity-prompt-sites.js";
 import { confirmPersonalIdentity } from "./identity-setup.js";
@@ -60,7 +56,6 @@ import type { GitExec } from "../lib/git/exec.js";
 import {
   runWithSpinner, isHandledError,
   requireArcProjectRoot, resolveUserIdentity,
-  ARC_PROJECT_ROOT_ERROR,
 } from "./shared.js";
 
 /** CLI options for `arc user reconcile-references`. */
@@ -269,114 +264,4 @@ export const userCommandInputPolicyDeclarations = [{
     automation: { noInput: "same", flags: ["--json"], acceptedSyntax: [] },
     mutationBoundary: "output selection", subprocess: "none",
   })],
-}, {
-  commandPath: "user status",
-  aliases: [],
-  sites: (["json", "session-init"] as const).map((option) => declareCliOptionSite(option, {
-    acquisition: "machine-mode", schemaOwnership: "none", cancellation: "not-applicable",
-    automation: { noInput: "same", flags: [`--${option}`], acceptedSyntax: [] },
-    mutationBoundary: "output selection", subprocess: "none",
-  })),
 }] satisfies readonly CommandInputDeclaration[];
-
-// --- Status ---
-
-export interface UserStatusOptions {
-  offline?: boolean;
-  all?: boolean;
-  sessionInit?: boolean;
-  verbose?: boolean;
-  json?: boolean;
-}
-
-export async function handleUserStatus(
-  opts: UserStatusOptions,
-  context?: InteractionContext,
-): Promise<void> {
-  const json = Boolean(opts.json);
-  const output = createSyncOutput(json);
-  output.intro("arc user status");
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (err instanceof UserFacingError) {
-      emitStatusError(json, output, err.code, err.message, err);
-      process.exitCode = 1;
-      return;
-    }
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  const io = createUserIOContext(context?.subprocess);
-  const cwd = json ? resolveArcRoot(process.cwd()) : requireArcProjectRoot();
-  if (!cwd) {
-    if (json) {
-      emitStatusError(json, output, "NOT_IN_ARC_PROJECT", ARC_PROJECT_ROOT_ERROR);
-      process.exitCode = 1;
-    }
-    return;
-  }
-
-  if (opts.sessionInit) {
-    const { settings } = await readConfigSettings(cwd);
-    const remoteSyncEnabled = settings["session.remote_sync"] === "enabled";
-    const result = await runUserSessionInitStatus({
-      cwd,
-      io,
-      identity,
-      remoteSyncEnabled,
-    });
-    if (json) {
-      process.stdout.write(`${JSON.stringify(result)}\n`);
-      return;
-    }
-    output.note(buildUserSessionInitStatusSummary(result), "Session Init");
-    output.outro("Done.");
-    return;
-  }
-
-  const { settings } = await readConfigSettings(cwd);
-  const remoteSyncEnabled = settings["session.remote_sync"] === "enabled";
-  const result = await runUserStatus({
-    cwd,
-    io,
-    identity,
-    offline: opts.offline,
-    all: opts.all,
-    remoteSyncEnabled,
-    verbose: Boolean(opts.verbose),
-  });
-
-  if (json) {
-    process.stdout.write(`${JSON.stringify(result)}\n`);
-    return;
-  }
-
-  output.note(buildUserStatusSummary(result), "Status");
-  output.outro("Done.");
-}
-
-/**
- * Surface a status-handler error in the format appropriate for the active
- * mode. Under `--json`, writes a single envelope `{ error: { code, message } }`
- * to stdout — keeps the JSON pipe contract intact (every return path emits an
- * envelope) and avoids contaminating stdout with clack output. In human mode,
- * routes the formatted error through the SyncOutput log sink.
- */
-function emitStatusError(
-  json: boolean,
-  output: SyncOutput,
-  code: ArcErrorCode,
-  message: string,
-  formatSource?: Error,
-): void {
-  if (json) {
-    const envelope = { error: { code, message } };
-    process.stdout.write(`${JSON.stringify(envelope)}\n`);
-    return;
-  }
-  output.log.error(formatSource ? formatError(formatSource) : message);
-}

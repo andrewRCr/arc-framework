@@ -21,7 +21,6 @@ import type {
 } from "../../../src/commands/status.js";
 import type { ActiveSessionInitResult, ActiveStatusResult } from "../../../src/commands/active/types.js";
 import type { ConfigSessionInitResult, ConfigStatusResult } from "../../../src/commands/config/types.js";
-import type { UserStatusResult } from "../../../src/commands/user/types.js";
 import type { DirtyStateResult } from "../../../src/lib/git/dirty-state.js";
 import type { HeadHashResult } from "../../../src/lib/git/head-hash.js";
 import type { PushabilityResult } from "../../../src/lib/git/pushability.js";
@@ -55,31 +54,6 @@ import {
 } from "../../helpers/session-init-fixtures.js";
 
 // --- Fixtures ---
-
-function userResult(overrides: Partial<UserStatusResult> = {}): UserStatusResult {
-  return {
-    identity: "andrew",
-    spineState: "clean",
-    headline: "git note up to date",
-    remoteStatus: "in sync",
-    diskStatus: "current",
-    summary: "andrew: git note up to date",
-    actionHint: null,
-    detailLines: [],
-    remoteChecked: true,
-    refState: "same",
-    diskState: "same",
-    savedCommit: "abc1234",
-    savedFromAncestor: false,
-    ancestorDistance: 0,
-    savedAtRelative: null,
-    unsavedDirection: null,
-    backupFiles: [],
-    remoteIdentities: [],
-    ...overrides,
-  };
-}
-
 
 function configResult(overrides: Partial<ConfigStatusResult> = {}): ConfigStatusResult {
   return {
@@ -181,7 +155,6 @@ describe("projectDerivedActiveSession schema", () => {
 
 function fullProbes(overrides: Partial<StatusProbes> = {}): StatusProbes {
   return {
-    user: vi.fn(async () => userResult()),
     config: vi.fn(async () => configResult()),
     active: vi.fn(async () => activeResult()),
     projection: vi.fn(async () => ({ kind: "disabled" as const })),
@@ -304,21 +277,19 @@ describe("runStatus — orchestration", () => {
     const result = await runStatus({ identity: "andrew", role: "maintainer",
       probes: fullProbes({ projection: async () => { throw new Error("Projection cannot be read."); } }) });
     expect(result).toMatchObject({ projection: { ok: false, error: { kind: "runtime", message: "Projection cannot be read." } },
-      config: { ok: true }, active: { ok: true }, user: { ok: true } });
+      config: { ok: true }, active: { ok: true } });
   });
 
-  it("invokes every probe helper exactly once", async () => {
+  it("invokes the config probe exactly once", async () => {
     const probes = fullProbes();
     await runStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(probes.user).toHaveBeenCalledTimes(1);
     expect(probes.config).toHaveBeenCalledTimes(1);
-    expect(probes.user).toHaveBeenCalledWith("andrew");
   });
 
   it("starts all probes concurrently via Promise.all", async () => {
     // Deterministic parallelism check — record peak in-flight count. With
-    // `Promise.all` over four probes, each probe's body runs synchronously
-    // up to the first `await`, so all four increment `inFlight` before any
+    // `Promise.all`, each probe's body runs synchronously
+    // up to the first `await`, so all increment `inFlight` before any
     // microtask resolves. Sequential execution would peak at 1.
     let inFlight = 0;
     let peakInFlight = 0;
@@ -332,30 +303,27 @@ describe("runStatus — orchestration", () => {
       };
     }
     const probes = fullProbes({
-      user: tracked(userResult()),
       config: tracked(configResult()),
       active: tracked(activeResult()),
       projection: tracked({ kind: "disabled" as const }),
     });
     await runStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(peakInFlight).toBe(4);
+    expect(peakInFlight).toBe(3);
   });
 
   it("returns the full set of expected slots", async () => {
     const probes = fullProbes();
     const result = await runStatus({ identity: "andrew", role: "maintainer", probes });
     expect(Object.keys(result).sort()).toEqual(
-      ["active", "config", "identity", "mode", "projection", "user"],
+      ["active", "config", "identity", "mode", "projection"],
     );
   });
 
   it("wraps successful probe results as ok=true slots", async () => {
     const probes = fullProbes();
     const result = await runStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.user.ok).toBe(true);
     expect(result.config.ok).toBe(true);
     expect(result.active.ok).toBe(true);
-    if (result.user.ok) expect(result.user.value.headline).toBe("git note up to date");
   });
 
   it("carries top-level identity pointers without mutation", async () => {
@@ -371,19 +339,8 @@ describe("runStatus — orchestration", () => {
   });
 });
 
-describe("runStatus — identity-missing short-circuit", () => {
-  it("skips the user probe when identity is null and wraps the slot as identity-missing", async () => {
-    const probes = fullProbes();
-    const result = await runStatus({ identity: null, role: "maintainer", probes });
-    expect(probes.user).not.toHaveBeenCalled();
-    expect(result.user.ok).toBe(false);
-    if (!result.user.ok) {
-      expect(result.user.error.kind).toBe("identity-missing");
-      expect(result.user.error.message).toMatch(/arc\.identity/u);
-    }
-  });
-
-  it("still invokes the other two probes when identity is null", async () => {
+describe("runStatus — identity missing", () => {
+  it("invokes config and active probes when identity is null", async () => {
     const probes = fullProbes();
     const result = await runStatus({ identity: null, role: null, probes });
     expect(probes.config).toHaveBeenCalledTimes(1);
@@ -407,7 +364,6 @@ describe("runStatus — per-probe error isolation", () => {
       expect(result.config.error.message).toBe("config unavailable");
     }
     // Other slots unaffected
-    expect(result.user.ok).toBe(true);
     expect(result.active.ok).toBe(true);
   });
 
@@ -424,14 +380,12 @@ describe("runStatus — per-probe error isolation", () => {
     }
   });
 
-  it("does not throw when every probe rejects", async () => {
+  it("does not throw when config and active probes reject", async () => {
     const probes = fullProbes({
-      user: async () => { throw new Error("u"); },
       config: async () => { throw new Error("c"); },
       active: async () => { throw new Error("a"); },
     });
     const result = await runStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.user.ok).toBe(false);
     expect(result.config.ok).toBe(false);
     expect(result.active.ok).toBe(false);
   });

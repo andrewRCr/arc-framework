@@ -99,11 +99,6 @@
       "count": 1
     }
   },
-  "__tests__/unit/user-status.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/cli.ts": {
     "arc/surface-names": {
       "count": 1
@@ -194,11 +189,6 @@
       "count": 3
     }
   },
-  "src/commands/user/drift.ts": {
-    "arc/surface-names": {
-      "count": 1
-    }
-  },
   "src/commands/user/format.ts": {
     "arc/module-doc-comment": {
       "count": 1
@@ -243,26 +233,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/commands/user/sync-status.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
-    },
-    "arc/store-raw-state": {
-      "count": 2
-    },
-    "jsdoc/require-jsdoc": {
-      "count": 4
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 4
     }
   },
   "src/commands/user/types.ts": {
@@ -531,7 +501,7 @@
       "count": 1
     },
     "jsdoc/require-jsdoc": {
-      "count": 2
+      "count": 1
     }
   },
   "src/handlers/view.ts": {

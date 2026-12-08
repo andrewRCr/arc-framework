@@ -27,34 +27,6 @@ import type {
 } from "../../src/commands/status.js";
 import type { ActiveStatusResult } from "../../src/commands/active/types.js";
 import type { ConfigStatusResult } from "../../src/commands/config/types.js";
-import type { UserStatusResult } from "../../src/commands/user/types.js";
-
-function okUser(): Probe<UserStatusResult> {
-  return {
-    ok: true,
-    value: {
-      identity: "andrew",
-      spineState: "clean",
-      headline: "git note up to date",
-      remoteStatus: "in sync",
-      diskStatus: "current",
-      summary: "andrew: git note up to date",
-      actionHint: null,
-      detailLines: [],
-      remoteChecked: true,
-      refState: "same",
-      diskState: "same",
-      savedCommit: null,
-      savedFromAncestor: false,
-      ancestorDistance: 0,
-      savedAtRelative: null,
-      unsavedDirection: null,
-      backupFiles: [],
-      remoteIdentities: [],
-    },
-  };
-}
-
 
 function okConfig(): Probe<ConfigStatusResult> {
   return {
@@ -121,7 +93,6 @@ function makeFullResult(overrides: Partial<StatusResult> = {}): StatusResult {
   return {
     mode: "full",
     identity: { identity: "andrew", role: "maintainer" },
-    user: okUser(),
     config: okConfig(),
     active: okActive(),
     projection: { ok: true, value: { kind: "disabled" } },
@@ -280,7 +251,7 @@ describe("buildStatusSummary — full mode", () => {
   it("shows an unavailable projection alongside the healthy status sections", () => {
     const text = buildStatusSummary(makeFullResult({ projection: { ok: false,
       error: { kind: "runtime", message: "Projection cannot be read." } } }));
-    for (const value of ["Projection", "Projection cannot be read.", "User", "Config", "Active"]) expect(text).toContain(value);
+    for (const value of ["Projection", "Projection cannot be read.", "Config", "Active"]) expect(text).toContain(value);
   });
 
   it("omits the retired probe heading", () => {
@@ -292,12 +263,10 @@ describe("buildStatusSummary — full mode", () => {
     const lines = summary.split("\n");
     const idxOfLine = (label: string): number => lines.findIndex((l) => l === label);
     const identityIdx = idxOfLine("Identity:");
-    const userIdx = idxOfLine("User:");
     const configIdx = idxOfLine("Config:");
     const activeIdx = idxOfLine("Active:");
     expect(identityIdx).toBeGreaterThanOrEqual(0);
-    expect(userIdx).toBeGreaterThan(identityIdx);
-    expect(configIdx).toBeGreaterThan(userIdx);
+    expect(configIdx).toBeGreaterThan(identityIdx);
     expect(activeIdx).toBeGreaterThan(configIdx);
   });
 
@@ -317,8 +286,6 @@ describe("buildStatusSummary — full mode", () => {
 
   it("delegates each slot to its probe's formatter", () => {
     const summary = buildStatusSummary(makeFullResult());
-    // User formatter output: "andrew: git note up to date"
-    expect(summary).toContain("andrew: git note up to date");
     // Config formatter: "N agent-consumable settings"
     expect(summary).toContain("41 agent-consumable settings");
     // Active formatter: "0 active work units"
@@ -336,20 +303,6 @@ describe("buildStatusSummary — full mode", () => {
     // Other slots still render
     expect(summary).toContain("Config:");
     expect(summary).toContain("Active:");
-  });
-
-  it("renders the identity-missing marker for a user slot short-circuit", () => {
-    const summary = buildStatusSummary(
-      makeFullResult({
-        identity: { identity: null, role: null },
-        user: {
-          ok: false,
-          error: { kind: "identity-missing", message: "no arc.identity" },
-        },
-      }),
-    );
-    expect(summary).toContain("User:");
-    expect(summary).toContain("(unavailable) no arc.identity");
   });
 });
 

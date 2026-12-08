@@ -49,7 +49,7 @@ import { runInit } from "../../src/commands/init.js";
 import { handleSync } from "../../src/handlers/sync.js";
 import { createStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-store-ports.js";
-import { runUserPull, runUserSessionInitStatus } from "../../src/commands/user.js";
+import { runUserPull } from "../../src/commands/user.js";
 import { reconcileErrandPush, type ErrandRecordIO } from "../../src/lib/errand/index.js";
 import { errandsRef, readTreeEntries, writeTreeCommit } from "../../src/lib/errand/ref-tree.js";
 import { makeCapturingSyncOutput } from "../helpers/sync-output.js";
@@ -98,7 +98,7 @@ describe("setupMultiClone", () => {
 describe("user-notes cross-clone sync regression", () => {
   // Git-notes user state is written and read only by the pre-flip build, which builds the in-repo store.
   useInRepoStoreForEach();
-  it("clone A sync --json verifies HEAD note, advances origin notes ref, and clone B pull reflects current freshness", async () => {
+  it("clone A sync --json verifies HEAD note, advances origin notes ref", async () => {
     const harness = await setupMultiClone();
     const originalCwd = process.cwd();
     const identity = "test-user";
@@ -183,18 +183,6 @@ describe("user-notes cross-clone sync regression", () => {
         "utf-8",
       );
       expect(cloneBNotes).toBe(sessionNotesContent);
-
-      const cloneBStatus = await runUserSessionInitStatus({
-        cwd: harness.cloneB,
-        io: ioB,
-        identity,
-        remoteSyncEnabled: true,
-      });
-      expect(cloneBStatus.localNoteFreshness?.state).toBe("current-head");
-      const { stdout: cloneBHead } = await execFileAsync(
-        "git", ["rev-parse", "HEAD"], { cwd: harness.cloneB },
-      );
-      expect(cloneBStatus.localNoteFreshness?.commit).toBe(cloneBHead.trim());
     } finally {
       await harness.cleanup();
     }
@@ -206,7 +194,7 @@ describe("user-notes paired-push cross-clone regression", () => {
   useInRepoStoreForEach();
   it(
     "clone A sync --json executes paired push, advances main and notes ref on origin, "
-    + "and clone B fetch + pull observes the new HEAD with current freshness",
+    + "and clone B fetch + pull observes the new HEAD",
     async () => {
       const harness = await setupMultiClone();
       const originalCwd = process.cwd();
@@ -313,15 +301,6 @@ describe("user-notes paired-push cross-clone regression", () => {
           "utf-8",
         );
         expect(cloneBNotes).toBe(sessionNotesContent);
-
-        const cloneBStatus = await runUserSessionInitStatus({
-          cwd: harness.cloneB,
-          io: ioB,
-          identity,
-          remoteSyncEnabled: true,
-        });
-        expect(cloneBStatus.localNoteFreshness?.state).toBe("current-head");
-        expect(cloneBStatus.localNoteFreshness?.commit).toBe(cloneBHead.trim());
       } finally {
         await harness.cleanup();
       }

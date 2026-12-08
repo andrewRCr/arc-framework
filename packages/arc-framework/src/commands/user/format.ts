@@ -4,8 +4,6 @@ import type {
   LoadMessageLevel,
   UserLoadResult,
   UserSaveResult,
-  UserSessionInitStatusResult,
-  UserStatusResult,
 } from "./types.js";
 
 /**
@@ -84,26 +82,4 @@ function appendMessageGroup(
   for (const m of group) {
     lines.push(`  - ${m.text}`);
   }
-}
-
-/**
- * Build user-facing summary for `arc user status`.
- *
- * @param result - Status result
- * @returns Formatted message for terminal display
- */
-export function buildUserStatusSummary(result: UserStatusResult): string {
-  const lines = [result.summary, ...result.detailLines];
-  return lines.join("\n");
-}
-
-/**
- * Build user-facing summary for `arc user status --session-init`.
- *
- * @param result - Session-init probe result
- * @returns Formatted message for terminal display
- */
-export function buildUserSessionInitStatusSummary(result: UserSessionInitStatusResult): string {
-  const lines = [result.summary, ...result.detailLines];
-  return lines.join("\n");
 }
