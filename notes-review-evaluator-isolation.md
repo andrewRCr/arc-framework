@@ -89,9 +89,9 @@ Dispositions, each `fix`:
   receipt until it merges base.
 - Author grounding at fold scope: every symbol the reshaped sections name exists at fc3d5274b3; the rejected-findings
   convergence the void rests on reads `fixesMaterialFinding` in `review-policy-evidence.ts`; the fallback marker the
-  recovery design rests on is read in `pre-compact-seed.mjs` and `buildRecoveryInstructions`, not run. One thing is left
-  untraced and named in the draft's Unknowns: whether status holds the lane open while an additional-pass decision is
-  live.
+  recovery design rests on is read in `pre-compact-seed.mjs` and `buildRecoveryInstructions`, not run. The stored
+  route holds the lane open while an additional-pass decision is live (`resolveNativeStatusPassJudgment`); the in-repo
+  route does not, which the draft's Unknowns names.
 - `guidance.ARC` answered on 2026-12-08 at 3:11 pm CT that none of its queued recovery changes adds or removes an audit
   status or relaxes `ready`.
 
