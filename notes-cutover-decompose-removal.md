@@ -206,7 +206,12 @@ again at the build head; before a file or case goes, its step reads it for an as
       `decompose-result-occupation`, `decompose-transition-record`, `decompose-v3-materializer`,
       `decompose-v3-operation`, `decompose-v3-result-report`; `fixtures/decompose-v3.ts`, whose last users these are.
     - `unit/work-unit/decompose-v3-plan.test.ts` and `decompose-v3-schema.test.ts` test the deleted builders and
-      decoders and go unless a case covers a retained type.
+      decoders and go unless a case covers a retained type. Read at the build head, the schema suite holds the only
+      assertion that the shared locator schema (`V3DecomposeLocatorSchema`, which the store's `CutLocatorSchema`
+      extends) refuses ancestry at or below the section's level or out of order, made through `v3SourceId`; it moves
+      to `unit/work-unit/decompose-content.test.ts` against the schema itself. The suite's other `v3SourceId` cases,
+      its extra-operand refusal and pinned digest, leave with it: once this batch lands the function has no live
+      caller, and Task 3.1 removes it.
     - `unit/lib/store/kinds/cohort/fanout-writer.test.ts` builds its input without `planV3DecomposeTopology` and keeps
       the writer's assertions; `unit/work-unit/decompose-content.test.ts` imports `v3SourceId` from
       `decompose-content.ts`; `unit/lib/decompose/cut-map-decode.test.ts` drops its comparison with the old decoder.
