@@ -17,7 +17,7 @@ this inventory counts. The inventory was taken at `main` `0d8d09d32d`; Task 1.1 
 Each task prunes the suppression record in its own commit. See `notes-cutover-decompose-removal.md` § Inventory at the
 planning basis and § References outside the import graph.
 
-### `[ ]` **1.1 Re-check the inventory and the prerequisites at the build head**
+### `[x]` **1.1 Re-check the inventory and the prerequisites at the build head**
 
 - _Goal:_ The recorded inventory and prerequisites hold at the build head and the release condition still allows the
   build, or each difference is recorded, and any failed or changed prerequisite, any change in what the deletion rule
