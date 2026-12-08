@@ -156,7 +156,7 @@ lists F16, F17 and F23 as routed to capture `384df645`.
 
 ## **Phase 5:** Verification
 
-### `[ ]` **5.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[x]` **5.1 Complete verification** — load and follow `verify-work-unit.md`
 
 - _Quality gates:_ `arc check gate merge --force` at `0ef7d43346` passed 20 checks, among them both type checks,
   whole-project TypeScript and Markdown lint, the build, unit tests, the ARC contract checks and the 435 of 451 store
