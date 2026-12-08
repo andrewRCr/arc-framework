@@ -1,0 +1,136 @@
+```yaml
+findings:
+  - title: C6 counts failed launches as Git processes
+    severity: major
+    locus: Spec § 5.1, What counts, and the affected baselines
+    evidence: >-
+      `review-evidence/counter/spawn-hook.mjs:53–59` writes a start row before spawning and
+      records `ENOENT` on failure. `count-v3.mjs:113–115` counts every start row.
+      The raw `ppd-base` and `ppcp-base` runs contain 29 and 24 such failures, all for
+      `rev-parse --is-inside-work-tree`. Trace2's `cmd_ancestry` independently identifies
+      12,164 and 12,622 actual Node-launched Git processes. A disposable probe also showed
+      that the hook can log one shell launch for a command that starts Git twice.
+    rationale: >-
+      The denominator measures hook records while the spec promises Git processes that
+      started. The distinction already changes two baseline totals and can change the
+      measured savings when launch failures differ between revisions.
+    fails: Behavioral grounding and propagation
+
+  - title: C6 still hides distinct starts in the trace diagnostics
+    severity: major
+    locus: Spec § 5.1, Reported beside it, and `count-v3.mjs:107–114`
+    evidence: >-
+      A probe under `review-probes/round2-trace-eroEL5` ran a Node-launched `git --version`
+      with Trace2 cleared and a second `git --version` from a shell script with tracing
+      enabled. The counter correctly reported one Node start, but reported zero starts
+      in both unmatched categories. Its exact-argv subtraction paired the two processes.
+      The raw `rsbm-base` ancestry independently confirms the stated 1,172 starts from `gh`.
+    rationale: >-
+      The denominator repair works for this collision. The supplementary measure still
+      presents a per-argv difference as a count of processes outside the population.
+    fails: Closure of exact-argv reconciliation for the supplementary measure and behavioral grounding
+
+  - title: C6 leaves earlier answers eligible after some configuration writes
+    severity: major
+    locus: Spec §§ 1 and 5.2, and `count-v3.mjs:62–66,119–136`
+    evidence: >-
+      `kind` treats a `config` command with one non-option operand as a read. That includes
+      `--unset-all remote.backing.pushurl`, which `clearBackingPushUrls` runs in
+      `packages/arc-framework/src/lib/store/ref/backing-configuration.ts:56–58` and which
+      appears in both store-suite runs. In `review-probes/round2-counter-TZFBT6`, unsetting
+      `core.quotePath` changed the output of identical full-ID `diff-tree` calls, yet v3
+      counted a servable repeat. A recognized configuration set issued from a subdirectory
+      of the same checkout produced the same error because the invalidation key used its cwd.
+    rationale: >-
+      The counter can count two different answers as interchangeable across a write that
+      § 5.2 says ends the stretch. The invalidation boundary needs to cover both how a
+      configuration mutation is spelled and which repository it changes.
+    fails: Closure of the configuration-dependent-answer finding, behavioral grounding, and propagation
+
+  - title: C6 admits a ref pattern the closed servable list excludes
+    severity: major
+    locus: Spec § 5.3, Object reads by full ID, and `count-v3.mjs:158–174`
+    evidence: >-
+      The exclusion recognizes bare `--branches` but accepts `--branches=review-*`
+      alongside a full ID. In `review-probes/round2-ref-pattern-KTvtWz`, v3 counted
+      `rev-list --branches=review-* <full-id>` as servable. The identical command changed
+      from one output revision to two when the matching branch moved, with the full ID held fixed.
+    rationale: >-
+      The command reads a mutable set of refs and can enter the trigger numerator under
+      the current implementation. The full literal operand does not establish that all
+      revision selection is by full ID.
+    fails: Closure of the servable-grammar finding, behavioral grounding, and completeness
+
+  - title: C6 still counts merge-tree writes as repeated reads
+    severity: major
+    locus: Spec Introduction, §§ 3.3 and 5.2–5.3, Alternatives, and `count-v3.mjs:58–78,135–150`
+    evidence: >-
+      `servable` excludes `merge-tree`, but `kind` still returns `read` for
+      `merge-tree --write-tree`. Replaying the raw rows with just that form classified as
+      a write removed 135, 164, and 79 repeats from `ppd-base`, `rsbm-base`, and `ppcp-base`,
+      with the servable numerators unchanged. The two trigger files' non-servable shares
+      fell from 18.8% and 21.5% to 17.7% and 20.9% at the same denominators.
+    rationale: >-
+      The new exclusion reaches the servable numerator and misses the published totals
+      for repeated reads. The spec itself identifies the counted operation as an object write.
+    fails: Propagation and behavioral grounding
+
+  - title: The revised ranking overstates the coverage of the specified reader fixes
+    severity: major
+    locus: Spec Introduction, Hot readers, §§ 3.1 and 3.3, and Alternatives, Repeated immutable reads
+    evidence: >-
+      The v3 `ppd-base` top ten account for 3,047 of 3,269 repeats and include 186 from
+      `readCommit` in `git-candidate-effective-target.ts:46`. Section 3.1 leaves those reads
+      fresh, and § 3.3 explicitly keeps them in the trigger. Removing those 186 and adding
+      the four `readGitCandidateTargetBase` repeats selected via the other trigger file gives
+      2,865 of 3,269, or 87.6%. In `rsbm-base`, the top six account for 9,462 of 10,441,
+      or 90.62%, which the summary displays as a rounded 91%.
+    rationale: >-
+      The ranked prefix and the implementation list are different sets. Section 3.1 calls
+      its list exhaustive, while Alternatives credits the reader fixes with at least 91%
+      in both files. The spec needs to make clear which ranked reads stay fresh and how much
+      of the measured population its reader fixes cover.
+    fails: Propagation, completeness, and new failure
+
+  - title: C7's probe-cost explanation leaves out repeated canary reads
+    severity: minor
+    locus: Spec Alternatives, A command-wide merge-tree capability answer
+    evidence: >-
+      `merge-tree-capability.ts:21–51` resolves a canary before running the two write forms.
+      The 82 and 34 figures reproduce for repeated write-form executions. Applying the same
+      repeat definition to the raw rows also finds 84 and 47 repeated `rev-parse --verify`
+      canary reads with `probeMergeTreeWriteTree` in the stack. An unusable canary also deletes
+      the executor's entry, so probing can recur on that executor.
+    rationale: >-
+      The figures describe the repeated write forms. The surrounding statement presents
+      them as the probe's repeats as a whole. The distinction leaves the reason for declining
+      command-wide reuse intact.
+    fails: Behavioral grounding of the new rationale
+
+withstood:
+  - >-
+    C5 closes the fallback-order finding. Source probes of `revalidateLifecycleRecords`
+    stopped after the first refusal or version conflict. The alias probe skipped indexed
+    candidates, handled `ambiguous-match` and `not-found` in place, and stopped at the first
+    actionable refusal. The revised design, tests, and Alternatives put the existing loops
+    on both fallback paths and specify that the replay's outcome governs.
+  - >-
+    C7 closes the command-wide capability failure. The design and testing obligations for
+    sharing are removed, and § 1 and Alternatives retain the existing executor-owned answer.
+    A source probe produced false after a simulated timeout, true through a separate executor,
+    and false again through the original executor.
+  - >-
+    The copy-suite restatement holds. The saved run and `fixture-share.mjs` show 21 cases,
+    12,833 starts, and nine default `lateFollowFixture` uses. `preparedRefSync` builds the
+    inner template on first use. Retaining the 375-start build and removing eight 249-start
+    rebuilds gives a measured basis of 15.52%, about 3.5 percentage points above the 12%
+    target. The current spec and dated notes agree on the phase 3 per-case measure.
+
+verdict: >-
+  Fold scope, runner independent, no author-side session files loaded. C5 and the copy-suite
+  target hold. C7 closes the capability-sharing defect with a minor cost-description finding.
+  C6 removes exact-argv reconciliation from the denominator and leaves the measurement findings above open.
+```
+
+- Realized savings after implementation, including the start cost of the new copy-suite snapshot setup.
+- Post-phase trigger values and hosted Windows timing effects.
