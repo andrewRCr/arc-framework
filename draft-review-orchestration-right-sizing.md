@@ -1061,8 +1061,9 @@ From the inbound entries:
   overlapping reconciles prove common enough for the second run to matter; that frequency is not measured.
 - An owner-review obligation (`160d770a`; the Owner, 2:34 pm CT): an opt-in, revision-bound record of "I read this
   diff", lapsing when the head moves and separate from merge approval. Nothing in this unit's stated problem asks for
-  it. Related and not absorbed: `c15b2509` in `autonomy-levels`. Reopen when a project wants a person's read required
-  beside the fresh reads.
+  it. Its home is `autonomy-levels`, whose inbound list holds it in scope (`c2ed5f9f`, beside `c15b2509`; the Owner,
+  3:47 pm CT, through the project manager). The class extends this unit's routing reasons and obligations, so the seam
+  is agreed with that unit when it plans.
 - Dropping the frontline shapes from the stored review schemas (`dc02b5e4`, from `local-review-default`; the Owner,
   2:28 pm CT there, "yes, agreed - _if_ RORS can take it", and 2:45 pm CT here). It is a removal, which this unit does
   not make (The head-bound model): seven lane-named schema modules of 943 lines, the `lane` enum's `frontline` value,
