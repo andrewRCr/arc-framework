@@ -175,25 +175,25 @@ _Purpose:_ Remove the notes leg from `arc sync` on both arms, then the sync-stat
 machine-ID wrappers once their writers are gone, then the three keys once their last readers are gone, so no live or
 dormant path reads or writes notes state except through the pieces held for the tracked-state removal.
 
-### `[ ]` **4.1 `arc sync`'s notes leg with the capability false — § 2.4, D1**
+### `[x]` **4.1 `arc sync`'s notes leg with the capability false — § 2.4, D1**
 
 - _Goal:_ With the capability false, `arc sync` saves and pushes no notes and records no notes outcome: it keeps the
   branch leg it shares with the store path and the Errand reconcile leg, and each cell names the worktree action alone.
 
-    - `[ ]` **4.1.a Pin the arm's remaining result**
+    - `[x]` **4.1.a Pin the arm's remaining result**
         - The capability-false sync cases assert the worktree-only cells, `noop`, `inbound-pull`, and
           `blocked-<reason>`, with no `save` or `notes` record and an inspection-failure audit carrying none. The
           release and projection-fidelity fixtures accept the worktree-only outcome and reject a `notes` token. 28 of
           these cases failed before the source change. `unit/git/pushability.test.ts`'s clean and rebase cases now run
           against the worktree target, which already handled them, and its `notes` and `both` cases are gone.
 
-    - `[ ]` **4.1.b Remove the notes leg from `handlers/sync.ts`**
+    - `[x]` **4.1.b Remove the notes leg from `handlers/sync.ts`**
         - The matrix decides the worktree action alone, and each cell is named from it. The notes save, push, prompt,
           paired push, dry-run lines, and leg records are gone. The audit drops its `notes` token and stays at version
           2, and pushability keeps only the worktree target. A rebase in progress now warns that the branch leg was
           skipped, since no save is attempted.
 
-    - `[ ]` **4.1.c Remove the Errand leg's partial-push marker**
+    - `[x]` **4.1.c Remove the Errand leg's partial-push marker**
         - The Errand reconcile leg reports success, noop, or failure without writing or clearing a marker. Its two
           helpers, their re-exports, `integration/errand-partial-push-marker.test.ts`, and the cases and mocks that used
           them are gone. The local sync-state file keeps the marker's field until Task 6.2.
