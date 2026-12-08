@@ -3,7 +3,8 @@
 ## Inbound
 
 ### `[ ]` **Reconcile the three Owner-acceptance instances behind one primitive, or record why not**
-- _WU_Target:_ `review-source-authority`
+- _WU_Target:_ `review-orchestration-right-sizing`
+- _Shapes:_ `The head-bound model and its records: the Owner-accepted stop, one acceptance shape`
 - _Created:_ `2026-09-16`
 - _Id:_ `20148486`
 
@@ -24,7 +25,8 @@
   § Boundaries instruction to route the seam at planning close.
 
 ### `[ ]` **Make an Owner-accepted review terminus bind thereafter, across every lane and every later subject**
-- _WU_Target:_ `review-source-authority`
+- _WU_Target:_ `review-orchestration-right-sizing`
+- _Shapes:_ `The head-bound model and its records: the Owner-accepted stop`
 - _Created:_ `2026-09-16`
 - _Id:_ `923cc4e6`
 
@@ -89,7 +91,8 @@
   the ordinary terminus, so the durable design should state the choice rather than leave it incidental.
 
 ### `[ ]` **Let the Owner discharge a pending verification convergence, as a review terminus is accepted**
-- _WU_Target:_ `review-protocol-alignment`
+- _WU_Target:_ `review-orchestration-right-sizing`
+- _Shapes:_ `The head-bound model and its records: the Owner-accepted stop, for re-verification`
 - _Created:_ `2026-09-16`
 - _Id:_ `f0e57a7a`
 
@@ -436,7 +439,8 @@
   `terminus.kind` before this line can name one.
 
 ### `[ ]` **Let an explicit Owner merge authorization bind a later head the tooling proves carries no unseen change**
-- _WU_Target:_ `review-source-authority`
+- _WU_Target:_ `review-orchestration-right-sizing`
+- _Shapes:_ `Throughline, Open: a merge approval carried to a later head the tooling proves unchanged`
 - _Created:_ `2026-10-03`
 - _Id:_ `230c2f0b`
 
@@ -466,7 +470,8 @@
   paused housekeep PR, 2026-09-30.
 
 ### `[ ]` **Let an Owner's stop at the disposition turn bind through the fix it approves**
-- _WU_Target:_ `review-source-authority`
+- _WU_Target:_ `review-orchestration-right-sizing`
+- _Shapes:_ `The head-bound model and its records: the Owner-accepted stop`
 - _Created:_ `2026-10-03`
 - _Id:_ `885a69d7`
 
