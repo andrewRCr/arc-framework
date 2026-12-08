@@ -5,19 +5,19 @@
 - **Purpose:** Make the path from verification to merge lighter for the person and the agent while keeping a specific,
   repeatable structure: state the few approvals and checks that must hold and the decisions only the agent can make,
   move everything else into the CLI or into detail that arrives when it is needed, and cut what is left.
-- **State:** Draft — formalization-ready by the author's assessment, pending a fresh independent review (2026-12-08).
-  The first review loop returned the draft to shaping; what it reopened is settled and under Design.
+- **State:** Draft — maturing (2026-12-08). Two independent reviews so far; the second's fixes are being settled with
+  the Owner and its particulars are carried to the spec.
 - **Created:** 2026-07-27
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** formalization-ready by the author's assessment (2026-12-08, 2:57 pm CT), pending the fresh independent
-  review. All four criteria clear: no open design decision, the success signal under Measures and the throughline's
-  decisions table, an empty inbound list, and an ADR disposition for each decision. The stage's first review loop (pass
-  1: 6 critical, 14 major, 3 minor, all confirmed) ended as re-entered at 1:18 pm CT; shaping settled every reopened
-  item with the Owner between 1:45 and 2:57 pm CT, and the unit's notes hold both.
+- **Readiness:** maturing. The fresh review loop's pass 1 (2026-12-08, 3:19 pm CT) returned 5 critical, 20 major and 3
+  minor findings, all supported at source. The Owner approved, with scope unchanged (3:39 pm CT): 7 fixes settled in
+  five decisions, 14 local corrections, and 7 deferrals to the spec (Carried to the spec). No further whole-draft pass
+  is planned at this stage; a fix check reads the fixes. The first loop (6 critical, 14 major, 3 minor) ended as
+  re-entered at 1:18 pm CT. The unit's notes hold both.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
 - **Boundary fit:** `cut-map`, an extraction, decided by the Owner on 2026-12-08: three decided, independently
@@ -25,12 +25,18 @@
   read of what remained: stays one work unit, by the Owner's decision (12:27 pm CT), with its reason under Boundary.
 - **Resolved:** every decision not listed under Open is under Design, by subject.
 - **Open:**
+- Five decisions with the Owner, from the fresh loop's pass 1: the moved-head rule's two cases where base takes
+      reviewed content and later removes it (After the head moves); which CI run counts as the hosted witness (The
+      head-bound model); where a reopened singleton resumes; how stored records cross this unit's landing, which
+      reopens "stored review shapes only gain"; and whether a look fixed entirely under the advance word stops.
+- Local corrections still to write from that pass: findings 7, 20, 21, 22 and 24, and a table of which cases each core
+      decision designs, leaves as today, or leaves to the spec.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
     - For the spec: whether the first chunk can build alongside `local-review-default` (Coordination).
-- **Next:** pass 1 of a fresh review loop, its dispositions, then `create-spec`. The boundary returns to the Owner at
-  the spec, as agreed.
+- **Next:** the five decisions with the Owner, two at a time, then a fix check of the fixes and `create-spec` on the
+  Owner's acceptance. The boundary returns to the Owner at the spec, as agreed.
 
 ---
 
@@ -42,8 +48,10 @@ strong models need, and it adds a large amount of work that is not the domain wo
 
 The July capture's seam still holds and is kept as the test for what must survive:
 
-- **Merge-safety core:** request a review at an exact head, lock until that exact head clears, record what the person
-  approved. This needs exact-head identity and a reviewer who is not the author.
+- **Merge-safety core:** request a review at an exact head, merge only that exact head on the person's approval, record
+  what the person approved. The draft-state lock is a separate, optional hold: `merge.lock` defaults to `none`, and a
+  push does not re-lock a released pull request (ADR-031). This needs exact-head identity and a reviewer who is not the
+  author.
 - **Orchestration layer:** requirement records, admission construction, attestation ceremony, and pass and ceiling
   bookkeeping. Every defect `review-protocol-alignment` found sat on this side.
 
@@ -59,7 +67,9 @@ The July capture's seam still holds and is kept as the test for what must surviv
   files: 65 KB can be cut now because a command or another passage already says it, 82 KB needs CLI work first, and
   78 KB stays as judgment prose.
 - **Results name an action, not a command.** `arc review status` returns an action name and a payload, and only the
-  workflow says which command takes it; the checkpoint's and merge's remedies do carry a runnable continuation.
+  workflow says which command takes it; the checkpoint's and merge's remedies do carry a runnable continuation, as do
+  the refusals of `arc review status` that offer a retry (`reviewStatusRetryRemedy`). The gap is the ordinary next
+  actions.
 - **Sessions do not read results.** 98% of 5,450 command runs were filtered or redirected.
 - **A replay of one landing's disposition sets** (`cutover-tracked-state-removal`, 2026-12-07, from its recorded
   proposals and approvals). Of the complete pass's 62 findings, 37 were fixes that agreed with the reviewer's grade
@@ -97,8 +107,9 @@ review's findings on the sequence's variants (The sequence up to publication): i
 **The sequence for one change, work unit or Errand**
 
 1. The gates and the author's own check at the finished head.
-2. Two fresh reads of that head, locally and before publication: the criteria read, which always runs and stays
-   its own lens (a work unit only; an Errand has no criteria), and the code pass. Both read the same head. A project
+2. Two fresh reads of that head, locally and before publication: the criteria read, which runs by default and stays
+   its own lens (a work unit only; an Errand has no criteria; Ground rules names its two exceptions), and the code
+   pass. Both read the same head. A project
    with only hosted sources gets its code pass after publication.
 3. One ask for the findings of both, then the approved fixes, then a fresh read of each fix's range.
 4. Publication. The pull request is for people and CI. For a partial Errand the push to base is the landing, and
@@ -221,17 +232,23 @@ named code and constraints the specs need. The throughline above is what they se
   arrive after publication, and a project may run them locally first where a late failure would cost more. Which head
   was verified (the Owner, 2:06 pm CT, after the design review's findings 3 and 4): one binding point and no new
   record. The CLI, which launches both reads, binds the head and the design parts it hands out at that launch, and each
-  read's record takes both from the launch; nothing reads `HEAD` afterwards. It also records the head with the author's
-  criteria marks when they are written, in the code-head field a store write can carry (`Arc-Code-Head`,
-  `commit-provenance.ts`); the session never types a head. The pass record's and the handoff's writes set that field
-  today and a save of the task list does not, so the spec names the verb that writes the marks with it and how the
-  checkpoint reads it back. Every path then has a witness, the one with no criteria read included. Turned down: no
-  witness where no criteria read ran, with the report saying the marks are the author's alone, which puts an exception
-  into "verification binds to an exact head". The paths with no criteria read today are the declined offer and the skip
-  where no subagent can run; a setting that turns the read off is `review-activity-contracts`'.
+  read's record takes both from the launch; nothing reads `HEAD` afterwards. The author's criteria marks need a witness
+  for the head as well, on every path (design review, fresh loop, finding 4): an act the CLI records when the marks are
+  made at a head, which a re-mark with unchanged text at a new head also leaves. The store's record history cannot be
+  that act: `lib/store/ref/history.ts` skips a write that leaves a record's version unchanged, so a code-head trailer
+  on a task-list save would not show a second marking. The spec picks the act, and the session never types a head.
+  Every path then has a witness, the one with no criteria read included. Turned down: no witness where no criteria read
+  ran, with the report saying the marks are the author's alone, which puts an exception into "verification binds to an
+  exact head". The paths with no criteria read today are the declined offer and the skip where no subagent can run; a
+  setting that turns the read off is `review-activity-contracts`'.
 
 - **A partial-protection Errand is reviewed before its push to base** (the Owner, 2026-12-08, 12:45 pm CT; `c968060e`).
-  The fresh read runs locally on the unpushed commit, and the push to base is the landing: there is no pull request, no
+  The fresh read runs locally on the unpushed commit, and the push to base is the landing. Two terms bind the read to
+  what lands (design review, fresh loop, findings 3 and 6). The read's range starts at the remote base, as
+  `pinRemoteBaseHead` reads `origin/<base>`, and never at the local base branch: on a partial Errand that branch is the
+  one being worked on, so its merge base with the head is the head. And the push sends the reviewed commit itself,
+  where `arc release push` sends the branch today, so a commit made after the read cannot land with it; a head that
+  moved after the read re-enters the rule under After the head moves. As for the landing: there is no pull request, no
   later merge step and no check on a published head before it lands (`run-errand` § Ship — partial protection;
   `settlePartialErrandAtRuntime` only compares the local head with the remote base afterwards). What approves that
   landing (the Owner, 2:29 pm CT, after the design review's finding 6): no new stop, and the push keeps the project's
@@ -457,11 +474,13 @@ What this unit decides on that basis:
   of a whole new look.
 
 - What carries verification across a fix (the Owner, 12:48 pm CT). The fix's fresh read is given the success criteria
-  with the fix's range and names any criterion the fix could affect. The author re-marks each named criterion with
-  fresh evidence and the read confirms it; `arc check` covers the automated checks. The session does not say which
-  criteria a fix touches, since that would be judging a check on its own commits. An Errand has no criteria, so nothing
-  changes there. Today `decisionPresentation` in `candidate-applicability.ts` recommends `covered` only when review and
-  verification both cover the residual; that pairing is what this replaces.
+  with the fix's range and names any criterion the fix could affect. The read checks each criterion it names itself and
+  reports what it found, as the independent companion does (`verification-review`), and the author re-marks those
+  criteria after it; the read does not wait to confirm the author's evidence (design review, fresh loop, finding 10);
+  `arc check` covers the automated checks. The session does not say which criteria a fix touches, since that would be
+  judging a check on its own commits. An Errand has no criteria, so nothing changes there. Today `decisionPresentation`
+  in `candidate-applicability.ts` recommends `covered` only when review and verification both cover the residual; that
+  pairing is what this replaces.
 - The marks when the head moves (the Owner, 2:06 pm CT, after the design review's finding 7). Where the rule's
   comparison carries, the marks carry, with the gates run at the new head as now. Where a read of the difference runs,
   it names the criteria, as above. Where no read runs, the session may not choose which criteria a difference touches,
@@ -592,11 +611,12 @@ From the inbound entries:
   reviewer a project opted into, that changes a shipped outcome or adds a deferral refreshes the release notes and the
   pull request's description with it, as `code-review` § Hosted settlement already requires of the description, and
   counts as a deviation under Merge and after.
-- The independent criteria read always runs and stays its own lens. Across many work units it has nearly always found a
-  gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind "met, but not
-  under this condition or on this arm", seldom a core design that fails its criteria (the Owner). From that, as the
-  throughline's steps 2 and 3 have it: it reads the same head as the code pass, with one disposition ask and one fix
-  round between them, since real rework that would waste the code pass is uncommon.
+- The independent criteria read runs by default and stays its own lens; it does not run where a project turns its audit
+  off or no fresh reader can run (Ground rules). Across many work units it has nearly always found a gap, so it is not
+  an offer and does not fold into the code pass. Its findings are mostly of the kind "met, but not under this condition
+  or on this arm", seldom a core design that fails its criteria (the Owner). From that, as the throughline's steps 2
+  and 3 have it: it reads the same head as the code pass, with one disposition ask and one fix round between them,
+  since real rework that would waste the code pass is uncommon.
 - The author's criteria walk stays, slimmer (the Owner, 2026-12-08): a mark and one evidence pointer per
   criterion, made before the reads, with an unmet criterion still stopping there. Its prose report goes; the ask
   after the reads shows the marks beside what the reads found. How often the walk alone catches something is
@@ -647,13 +667,15 @@ Read from the code; this decides nothing:
   reviewer's grade and stay inside the design. A decline, deferral, regrade, new design or growth in scope always
   reaches the Owner, and each ask lists what was fixed under that word. The word releases, for those fixes and ahead of
   the look's ask, what a disposition approval releases there: applying them and committing them. A push and any hosted
-  settlement wait for the ask. Three shipped passages change with it: `DEV-RULES.ARC` § Review finding mutation guard,
-  which requires the complete disposition set before any fix; § Review-Increment Invariant, which makes the
-  complete-set approval the commit gate for a finding-driven fix; and `review-triage`, where no path may apply an
-  individual fix early. `autonomy-levels` may later make it a property of a level. Basis: in the replayed landing no
-  disposition or severity differed between proposal and approval across 75 findings, and both checks run after approved
-  fixes found new problems, so the fresh read protects where the approval did not. The recurrence stop (`16043aec`) and
-  the scope-growth stop (`a86947b2`, `b572603d`) apply to fixes made under it.
+  settlement wait for the ask. Where the commit stop is `manual`, each commit keeps its own stop (`DEV-RULES.ARC` §
+  Review-Increment Invariant), so the advance word is offered only where `arc.commitInterlock` already releases at an
+  approval (design review, fresh loop, finding 14). Three shipped passages change with it: `DEV-RULES.ARC` § Review
+  finding mutation guard, which requires the complete disposition set before any fix; § Review-Increment Invariant,
+  which makes the complete-set approval the commit gate for a finding-driven fix; and `review-triage`, where no path
+  may apply an individual fix early. `autonomy-levels` may later make it a property of a level. Basis: in the replayed
+  landing no disposition or severity differed between proposal and approval across 75 findings, and both checks run
+  after approved fixes found new problems, so the fresh read protects where the approval did not. The recurrence stop
+  (`16043aec`) and the scope-growth stop (`a86947b2`, `b572603d`) apply to fixes made under it.
 - Built to compose with `autonomy-levels`, whose `merge-ready` level hands the agent "publication, review,
   in-scope fixes" and needs "a policy-authorized arm in the finding mutation guard". The advance word is that
   arm's first, narrower use, so three things hold. The arm names what authorizes it (the Owner's word for the
@@ -902,12 +924,15 @@ One list for the decisions above. Each ADR file is written with the build, in th
 - **A new ADR: the throughline.** What must hold, the sequence for one change, and who decides, with the alternatives
   turned down. It records these decisions: review, verification and merge bind to a head with no Candidate record for
   an Errand or a singleton, and no verification record, the head being bound by the CLI at the reads' launch and with
-  the criteria marks; the verification report arrives in the publication ask; the criteria read always runs; one ask
-  per look, with the review terms shown once; every approved fix gets a fresh read; what ends a review lane, with each
-  read counting its own findings; and what an Owner-accepted stop survives and covers, zero passes included. It also
-  records that a partial Errand's push lands under the push interlock with no merge step. It is also the throughline's
-  shipped rationale, which the cohort's closeout asks for. It also records the rule for a moved head and what this unit
-  decides under After the head moves, and displaces ADR-029's second item at a moved head (next entry).
+  the criteria marks; the verification report arrives in the publication ask; the criteria read runs by default and is
+  not an offer; one ask per look, with the review terms shown once; every approved fix gets a fresh read; what ends a
+  review lane, with each read counting its own findings; and what an Owner-accepted stop survives and covers, zero
+  passes included. It also records that a partial Errand's push lands under the push interlock with no merge step. The
+  ADR is this repository's internal rationale and is not installed (`DEV-RULES.PROJECT` § Audience Boundaries). The
+  throughline's shipped home, which the cohort's closeout asks for, is adopter-facing text that stands alone; the spec
+  places it, and `strategy-integration` is where integration doctrine already lives (design review, fresh loop, finding
+  23). It also records the rule for a moved head and what this unit decides under After the head moves, and displaces
+  ADR-029's second item at a moved head (next entry).
 - **An amendment to ADR-029** (the CLI, agent and human division). Its third item keeps finding-driven fixes and
   pass-ceiling overrides with the human. Three decisions change how that authority is exercised without moving it:
   fixes may be approved in advance, once per unit; the author check's findings take the in-scope path; and a lane that
@@ -965,6 +990,35 @@ A phase of this unit's build. From the inbound entries:
 - `438f2bfe`: a neutral render verb takes typed finding judgments and returns the report and evidence texts, reusing
   code review's renderer and none of its records.
 - `bdcccc8f`: nothing lists or shows a stored pass, so a resuming session cannot take its history from the records.
+
+### Carried to the spec
+
+Seven findings of the design review's fresh loop are deferred to the spec (the Owner, 2026-12-08, 3:39 pm CT). Each is
+a particular the spec pins with the code in hand, and each carries the reviewer's case as its test.
+
+- **A design part changed after the reads, at a fixed head** (finding 8). Case: an amendment adds or supersedes a
+  criterion with no code change. The launch records which design parts each read was given; the spec says which marks
+  and which read a changed criterion voids and how a bounded re-read restores them. `validate-criteria` already
+  identifies a criterion by a digest of its text.
+- **What the stored disposition set holds where no verification scope is approved** (finding 12).
+  `disposition-records.ts` requires `proposedVerification` and `fix-authorization.ts` copies it into the approval. The
+  spec says what the record holds for a singleton and an Errand, and how a reader tells that from a stack member's
+  approved scope.
+- **A hosted-only project after its first hosted pass** (finding 16). Case: an unpushed, hand-resolved base merge.
+  `review-source-eligibility.ts` requires `delegated-agent` for a delta check, so that head has no reader before the
+  push. The spec says what that project is offered for that head and when it pushes.
+- **What a hosted reader is given** (finding 17). `hosted/codex.ts` posts `@codex review` and `hosted/request.ts`
+  carries no design. The spec says what reaches a hosted reader and what that discloses.
+- **What a pass record cannot hold when it is written** (finding 18). Case: the last approved repair, which has no
+  successor round, and a successor approval left unused or withdrawn. The spec says which facts belong to the approval
+  and where the response-performance check, the author's grounding corrections and the consumption of a next-pass
+  approval are read.
+- **What identifies a look** (finding 19). `adversarial-record-command.ts` takes the next global number for the
+  activity, a repeated call after a lost reply takes the one after it, and a fresh loop has its own pass 1. The spec
+  defines the identity of an admitted look, what a repeated call returns, and which identity a round names.
+- **The hosted-request owner index at teardown** (finding 25). Case: a request replayed after teardown.
+  `readDurableHostedRequestReplay` returns `ambiguous-delivery` for an admitted entry whose operation is gone and
+  `null` where no entry exists. The spec says when replay protection ends and who keeps or deletes the entry.
 
 ### Measures
 
