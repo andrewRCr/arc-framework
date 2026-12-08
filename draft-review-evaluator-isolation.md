@@ -261,6 +261,11 @@ The Owner's option on a run that counted: at the findings ask, or after a clean 
   converged look, and rejected findings converge.
 - A void is available while the run is the lane's latest look at the current head, which is what that authorization
   binds to. After a later look, the Owner directs a pass on that look instead.
+- On the stored route a live decision holds the lane open by itself. `resolveNativeStatusPassJudgment` lists the stored
+  decisions on a status call that supplies none and projects the authorization into the policy request, and
+  `resolveReviewPolicy` returns `pass-complete` for a terminal look only when none is present. So a voided clean result
+  stops closing the lane when the decision is recorded. On the in-repo route that function returns the caller's judgment
+  unchanged, so there the decision holds the lane open only while the caller supplies it.
 - The accounting is the lane's own. A voided complete pass is a completed pass; a voided fix check sits outside the
   ceiling as any fix check does; the rerun is a complete pass.
 
@@ -375,8 +380,7 @@ and no file of the author's is named.
   withdrawn at 3:12 pm). The first design review showed its reach: `reduceLocalReceipt`, the resume command, the
   pre-publication route's provisional signal, the coverage chain a later look reads, and both ceiling counts would each
   need to know a run was set aside. Refusing at attest keeps the Owner's word as the gate with none of that. It gives up
-  a stored trace of a refused run, and a voided clean result stops governing when the rerun's result arrives, not when
-  the Owner voids it.
+  a stored trace of a refused run.
 - **Leave a separation failure to method text.** The run would count from attest and the session's ask would carry
   accept-or-rerun. Rejected: that session is the author whose reasoning reached the evaluator.
 - **Answer `ready` in a review root** (chosen at 2:57 pm CT, reversed at 3:12 pm). `ready` requires a seed, an envelope
@@ -396,9 +400,9 @@ and no file of the author's is named.
 
 - Assumed: a harness reports a subagent with `agent_id`. The hooks' own comment records that as verified on Claude Code
   2.1.294 and Codex 0.160.1.
-- Not traced: whether `arc review status` holds the lane open while the Owner's additional-pass decision is live and
-  unrun. If it does not, a voided clean result reads as the lane's result until the rerun is attested, and running the
-  rerun rests on the session carrying out the Owner's decision.
+- On the in-repo storage route a voided clean result reads as the lane's result unless the caller supplies the Owner's
+  additional-pass decision, until the rerun is attested. Running the rerun there rests on the session carrying out the
+  Owner's decision. Not traced: the Errand status path on either route.
 - Unknown: whether another project's evaluator depends on running tests in the root. Nothing on this project does.
 - Unknown: how `agy` and harnesses beyond the two tested treat a directory never seen before.
 - A disclosure is the evaluator's own account, relayed by the authoring session. It is as strong as the lane's result,
