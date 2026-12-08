@@ -1,0 +1,147 @@
+```yaml
+findings:
+  - title: The per-item fallback no longer stops at the first refusal or conflict
+    severity: major
+    locus: Spec §§ 2.1–2.2, optional helpers and replay after a throw
+    evidence: >-
+      `prepared-lifecycle-write.ts:55` compares each result before reading the next record, and
+      `store-reconcile-context.ts:115` stops after the first actionable alias refusal. The specified
+      fallback helpers collect every result before either loop interprets it. A probe using the shipped
+      revalidation function read only the first item when it refused. Collecting the results as specified
+      reached the second item and threw. `history-retry.ts:15` and `pull-consumption.ts:55` also show that
+      a later fallback read can pull history and emit notices.
+    rationale: >-
+      A view without a batch method can now reach work the old loop skipped. A real batch throw creates
+      a second problem. If the item-by-item replay succeeds after a transient error, the spec leaves no
+      rule for preserving the original failure when there was no earlier refusal. The regression test
+      covers only replay that reproduces an earlier refusal.
+    fails: Closure of findings 2, 3 and 17, and new failure
+
+  - title: The listing bound still misses unreadable live tips and torn listings
+    severity: major
+    locus: Spec Introduction, Goal 1 and § 2.1, One operation and Restart
+    evidence: >-
+      `read-uid.ts:29` returns null unless the live ref resolves to a commit. `read.ts:49` then lists
+      the tips. In a disposable files-format repository, `for-each-ref` listed an existing UID ref
+      whose object was absent, while `cat-file --batch-check` returned `missing`. Separately,
+      `batch-read.ts:26` calls `retryTornRefListing`, which can start three listings within one
+      `restartOnVanishedStore` attempt. `ref-listing.test.ts` covers that retry.
+    rationale: >-
+      Ref existence alone cannot justify zero listings while preserving the current point-read result.
+      The per-attempt process bound also needs to account for retries within a logical tip capture.
+    fails: Closure of finding 1 and behavioral grounding
+
+  - title: The servable grammar still admits writes and configuration-dependent answers
+    severity: major
+    locus: Spec § 1 Exact forms and §§ 5.2–5.3, plus `count-v2.mjs:56–76,119–166`
+    evidence: >-
+      The classifier treats `merge-tree --write-tree` with full IDs as an object read. The current ranked
+      summaries include those calls from `probeMergeTreeWriteTree` and `readMergeTreeComposition`, and
+      a disposable Git probe wrote a new tree object. The diff check also accepts a literal
+      `--no-renames` anywhere in argv. Git produced a rename for `--no-renames --find-renames` and
+      delete/add for `--no-renames` alone. With the same exact two-ID `--no-renames --name-only`
+      invocation, changing `core.quotePath` changed stdout. The classifier recognizes that `git config`
+      write but leaves prior answers in `seen`.
+    rationale: >-
+      Full IDs and complete argv preserve execution identity, but they do not establish that the execution
+      is read-only or that its answer survives an intervening write. The trigger and reader rankings
+      include commands that a read memo cannot safely replace under § 1's rule.
+    fails: Closure of finding 6, behavioral grounding and propagation
+
+  - title: Pending duplicates still enter the trigger numerator and reader rankings
+    severity: major
+    locus: Spec §§ 3.3 and 5.2–5.3, Introduction, Success Criteria and notes loop 1
+    evidence: >-
+      `count-v2.mjs:129–142` increments the repeat and servable counts even when the earlier read's exit
+      follows the current start. A two-start probe counted one servable repeat and one concurrent duplicate
+      for the same start. Replaying the raw rows with only the completed-success rule changed the servable
+      shares from 28.4%, 34.2% and 39.9% to 27.3%, 34.0% and 39.2% for `ppd-base`, `rsbm-base` and
+      `ppcp-base`, respectively.
+    rationale: >-
+      Reporting concurrency separately leaves it in the decision population. The overlap reaches the 10%
+      trigger, the ranking used to select readers, and the stated bases for all three per-command targets.
+    fails: Closure of finding 13 and propagation
+
+  - title: Exact-argv reconciliation loses distinct Git starts
+    severity: major
+    locus: Spec § 5.1, Two records and Invocation
+    evidence: >-
+      `count-v2.mjs:95–113` takes the maximum of the two counts by argv. Under the supplied preload, a
+      direct `git --version` with Trace2 cleared and a separate `git --version` launched by a shell script
+      both executed. One was hook-only and the other trace-only. The counter reported one total start and
+      zero in both unmatched categories. The raw partial `rfl-base` run also reports one fallback start,
+      contrary to § 5.1's statement that there were none at `00c64171`.
+    rationale: >-
+      Identical argv cannot establish that a hook row and a Trace2 event describe the same process.
+      The reconciliation can undercount the denominator and conceal both kinds of missing attribution.
+    fails: Closure of finding 12 and behavioral grounding
+
+  - title: The harness can still stamp a different checkout's head on the tests
+    severity: major
+    locus: Spec §§ 5.1 and 5.4, Checkout and Baselines
+    evidence: >-
+      `run.sh:7–15` takes `GRR_CHECKOUT`, records its `HEAD`, and passes a fixed config path.
+      `grr-vitest.config.mts:2–9` fixes the imported Vitest configuration, test transform root and
+      Vite root to the original checkout's absolute paths. Neither kept analysis script changes that binding.
+    rationale: >-
+      The new Checkout bullet states the needed invariant, but the supplied command for retaking baselines
+      does not enforce it when aimed at another checkout.
+    fails: Closure of finding 14 and behavioral grounding
+
+  - title: A failed merge-tree execution can become a command-wide capability answer
+    severity: major
+    locus: Spec § 3.1 item 7, § 3.2 and Cross-cutting › Testing
+    evidence: >-
+      `merge-tree-capability.ts:40–57` returns `false` both for unsupported Git and for any thrown
+      execution error. A direct source probe resolved the canary, rejected one `merge-tree` call with
+      a timeout and left the other in flight. The first executor returned `false` while a second
+      executor probing the same forms returned `true`. The new test requirement covers only an
+      unusable canary.
+    rationale: >-
+      “Completed probe” leaves a fulfilled `false` from a transient error indistinguishable from a
+      capability determination. Sharing that value across executors can turn later successful calls
+      into unsupported refusals, despite § 1's rule that failed reads are retried.
+    fails: New failure and propagation of the failed-read rule
+
+  - title: The copy-suite savings estimate removes its retained template build
+    severity: minor
+    locus: Spec § 4 and Success Criteria, follow and copy fixture basis
+    evidence: >-
+      `copy-journal-exits-base` records 375 starts for the first `lateFollowFixture` use and 249
+      for each of the other eight, totaling 2,367. `ref-sync.ts:49–57` builds the inner
+      `preparedRefSync` template on its first request. Section 4 extends that template and therefore
+      retains the first build. Removing eight 249-start rebuilds saves 1,992 of 12,833 starts,
+      about 15.5% before any added snapshot setup starts.
+    rationale: >-
+      The stated 16.5% subtracts only 249 starts for the retained setup. The 15% target still sits
+      under the measured basis, with about half a percentage point of margin.
+    fails: Closure of finding 11 and behavioral grounding
+
+withstood:
+  - >-
+    Removing the held response listing also removed its lock marker and readiness reuse. The
+    Non-Goals and Alternatives agree with the direct `store.batch` and `store.write` paths in
+    `native-review-successor.ts` and `native-terminus-persistence.ts`.
+  - >-
+    The Candidate changes distinguish the hosted observer that calls `readGitCandidateTargetBase`
+    from the effective-target observer that calls `readCommit`. The subject keeps its current
+    diff and index forms. The registered servable-only trigger and the decision to keep bare
+    full-ID verification in Git match the supplied dispositions.
+  - >-
+    `artifactAliasLookup` limits rename matches to `work-item/meta`. The session-init rows
+    independently attribute 1,410 and 174 listings to the two named loops. The Markdown rows
+    support 1,124 directory resolutions in 1,183 starts, and the review-status Vitest report
+    confirms 22 executed cases.
+  - >-
+    Phase 3 names the retained fixture boundaries, the seven `prepareMovedCandidate` argument
+    pairs and the in-repository setup override. The raw rows support the 39.8% fixture-body share.
+    The three declined fixture suites are carried through the scope, design and criteria.
+
+verdict: >-
+  Fold scope. Several approved fixes remain open or introduce new defects. Runner
+  `separation-failure` because the supplied inputs included author-grounding conclusions.
+  No author-side session files were loaded independently.
+```
+
+- Full fan-out and session-init E2E start counts. The supplied evidence covers 13 of 38 fan-out cases and a standalone session-init command.
+- Realized phase savings, Windows timeout effects, and the full-run impact of the checkout-binding defect. The pass used source, saved runs, and focused probes.
