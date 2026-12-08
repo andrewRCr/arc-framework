@@ -1,0 +1,120 @@
+findings:
+
+  - title: A local pass can require a working GitHub connection even with no hosted reviewer
+    severity: critical
+    locus: D1's “no provider, pull request or setup”, D4 and success criteria 2–4
+    evidence: In `packages/arc-framework/src/scripts/review-gate/runtime/local-correction-context.ts`, `resolveLocalPolicyTarget` throws on a blocked lookup with a non-null target reference. `resolveChangeRequest` sets that reference before `createGhChangeRequestResolutionPort` runs `git ls-remote` and `gh pr list`. A reachable Git origin with parseable coordinates and no usable `gh` therefore blocks local prepare. The E2E helper `attachOriginWithoutPr` supplies a fake `gh` that returns an empty list.
+    rationale: A project can receive the local action, have a fresh evaluator available and still fail before launch. Settle the supported host conditions and check the default with an identifiable origin whose PR lookup fails.
+    fails: Design-audit mechanism validity and source-grounding of a load-bearing assumption.
+
+  - title: The advertised project-wide off switch leaves configured frontline review active
+    severity: major
+    locus: Purpose, D2–D3, D5 point 3, D8 and the frontline scope boundary
+    evidence: `resolveConfiguredLanePolicy` in `policy/lane-policy-config.ts` reads frontline preferences independently. `projectPrePublicationReview` dispatches an unsettled frontline action before resolving the standard lane. The packaged `run-errand.md` also dispatches frontline first. The packaged `arc-config.yml` currently describes the empty list as disabling the standard lane.
+    rationale: With frontline active and `coderabbit-cli` configured, a project can set `review.standard_sources: []` before any pass and still get code review. Align the notices, ADR and acceptance case with the decision to preserve that lane.
+    fails: Spec-review coherence and source-grounding propagation across both lanes.
+
+  - title: The Owner already has an exact-head exit before the first work-unit pass
+    severity: major
+    locus: D2's “Nothing else offers a way out”, D5 point 3 and D8
+    evidence: `projectPrePublicationTerminus` in `policy/pre-publication-owner-judgments.ts` binds an authorized Owner decision to the current pass count. `CompletedReviewPassCountSchema` admits zero. `resolveReviewPolicy` honors the terminus before source selection and `isSettledStandard` accepts `owner-accepted`. The shipped `prepare-work-unit.md` documents the invocation.
+    rationale: Rejecting a session's skip is compatible with an Owner accepting risk for one head. The proposed notices and ADR deny that existing choice and direct the Owner to change the whole project's setting. Preserve the distinction in the contract.
+    fails: Spec-review coherence with the accepted-stop no-go and source-grounding of the claimed exits.
+
+  - title: The no-skip decision does not reach the shared evaluator instructions
+    severity: major
+    locus: D2, D5 and the claimed planning-only skip distinction
+    evidence: The packaged `system/rules/DEV-RULES.ARC.md` § Sub-agent scope tells a caller to skip with a note when no fresh context can run. `methods/adversarial-review.md` sends its callers to that clause and names `code-review-standard` among them. `methods/code-review-standard.md` expressly permits this carrier. The mechanism also says that it cannot weaken a caller's obligation.
+    rationale: The runtime rejects a standard-lane skip, but an executing agent can still follow the shared instruction and leave the lane outstanding. Identify the operative guidance that tells a code-review caller what to do when the evaluator is unavailable and makes clear that a skip note cannot settle the lane.
+    fails: Source-grounding propagation of a changed rule to its executing caller.
+
+  - title: A quoted empty scalar silently disables standard review
+    severity: major
+    locus: D1–D2 and success criterion 1
+    evidence: `parseArcConfig` in `src/lib/config/index.ts` retains `review.standard_sources: ""` as an empty string. `readConfigSettings` passes it through, and `parseReviewSourceIds` in `hosts/local/frontline-source-preferences.ts` turns it into an empty list. Policy then returns `no-op`. The catalog marks quoted empty invalid and `__tests__/unit/validation-surfaces/projection-fidelity.test.ts` expects validation to reject it.
+    rationale: An invalid value can silently remove the default check. Specify the review-time behavior for absent, valid empty-list and quoted-empty values so the documented opt-out is deliberate.
+    fails: Design-audit failure behavior and source-grounding of the off-value contract.
+
+  - title: The ordinary delivery dispatch can review the root without reaching the proposed refusal
+    severity: major
+    locus: D4, success criterion 7 and Open items
+    evidence: The packaged `workflows/arc/work-unit-lifecycle/prepare-work-unit.md:159` forwards scope to local prepare and supplies no member selector or admission. Without a selector, `resolveLocalReviewVehicle` in `hosts/local/review-authority.ts` selects the work unit, and `createLocalReviewSubjectResolver` binds Candidate lineage. Pre-publication's `selectDeliveryReviewMember` reads member lineage. Only an explicit selector without admission triggers the cited schema error.
+    rationale: Improving that schema error can pass a hand-built test while the workflow spends a pass on the root and leaves the selected member pending. Check that the public pre-publication route presents the remedy before admitting an unrelated pass.
+    fails: Design-audit mechanism validity and spec-review grounding through callers.
+
+  - title: The hosted delivery remedy requires both first rank and whole-target scope
+    severity: major
+    locus: D4's remedy, D5 point 5, Consequences & Risks and success criterion 7
+    evidence: `resolveReviewPolicy` in `policy/review-policy-driver.ts` reserves a hosted source before publication only in whole-target scope and only if it outranks the first available source. `REVIEW_SOURCE_CAPABILITIES` makes both hosted sources ineligible for chunked scope. D5 only requires the project to name a hosted source before its first review.
+    rationale: Appending `codex-pr` after the default still selects local prepare. Even `[codex-pr,delegated-agent]` selects local prepare in chunked scope. Check that following the advertised remedy reaches a hosted reservation.
+    fails: Design-audit failure behavior and source-grounding of the recovery path.
+
+  - title: Errand status has two distinct cases with no review at the current head
+    severity: major
+    locus: Problem / Context, D3 and success criterion 6
+    evidence: `readLaneProgress` in `lane-progress.ts` returns a claim-wide count and head-filtered attempts. In `status-errand.ts`, `readErrandRoutedObligation` handles an absent record separately from a new head with earlier completed passes. On the latter path, `nextErrandPassObligation` maps a policy `no-op` to its final `review-required` result. Conversely, `resolveErrandLaneAtHead` can settle a clean current-head pass at an open PR by including its recorded source even when the list is empty.
+    rationale: A fresh-claim test misses the moved head. An unconditional early return can hide outstanding recorded work. Check both no-current-pass cases and a recorded obligation at `routedObligation.state`. Top-level status still depends on host checks. Limit the claim that an off-value pass “cannot be continued” to the pre-PR resolve failure the walk demonstrates.
+    fails: Spec-review binding completeness and source-grounding of status and continuation behavior.
+
+  - title: Removing the empty-list fallback changes an existing post-fix continuation
+    severity: major
+    locus: D3, the in-flight source-list no-go and the stated test impact
+    evidence: `__tests__/integration/review-status-errand-correction.test.ts` explicitly sets `[]` after a material fix and expects `validatePolicyAdmission` to admit pass 2. `readRespondProvisionalPassFacts` in `runtime/respond-composition.ts` treats empty configured and routed lists as making `delegated-agent` selectable. `projectFixConsequence` can consequently offer an incremental check.
+    rationale: Removing the fallback changes an explicitly configured successor path, beyond the fixtures that rely on an absent setting. The response can offer a pass that prepare now refuses. Settle the offer and fresh successor admission together and state the boundary for replay of an already-prepared operation.
+    fails: Spec-review binding completeness and source-grounding propagation through response and admission.
+
+  - title: Passing the named E2E suite does not establish the settled fix-check success signal
+    severity: major
+    locus: Success criteria 2–3
+    evidence: `review-input/draft-local-review-default.md:48` requires one unconfigured work unit to reach `candidate-publish-ready` through findings, a fix and a fix check. In `__tests__/e2e/publication-spine.e2e.test.ts`, `reachAtCapConvergence` uses a helper that selects complete coverage when offered a choice. The separate incremental-correction case ends at `candidate-convergence-verification-pending`. The test supplies the evaluator results itself. The historical walk joined those steps with an edited source list. Its first pre-publication result, `walk-work-unit/02-prepub.json`, asks for self-review before standard-lane dispatch.
+    rationale: Removing the rewrite can leave the suite green with a broken continuation after the incremental check. Settle the author check in criterion 2 and require that Candidate to reach publish-ready after the fix check under the installed default. Identify what establishes a non-author run beyond the fixture's synthetic result.
+    fails: Spec-review binding completeness and success criteria that distinguish correct behavior.
+
+  - title: Direct prepare does not establish that an Errand takes the default route
+    severity: major
+    locus: D4, the per-Errand cost claim and success criterion 4
+    evidence: The packaged `workflows/arc/supplemental/run-errand.md` closes a full-protection Errand with no tracked change before Ship. For a changed Errand it pushes and invokes `arc review resolve` before dispatching local prepare. In `review-input/walk-evidence/walk-errand/`, `24-resolve-off.json` and `25-prepare-off.json` show those commands returning `no-op` and `ready` on the same setting.
+    rationale: A direct prepare assertion misses a resolver that still skips the pass. Exercise standard-lane resolution before prepare on a changed full-protection Errand. Qualify the claim that every full-protection Errand incurs review cost.
+    fails: Spec-review grounding of workflow reach and checkable success criteria.
+
+  - title: The isolation landing condition drops three parts of the settled boundary
+    severity: major
+    locus: D7 and the evaluator-isolation no-go
+    evidence: `review-input/draft-local-review-default.md:292` requires isolation across chunking, report storage and compaction recovery. The shipped `methods/code-review-standard.md` assigns the chunks, seam and aggregate to fresh evaluator contexts. D7 describes disclosure and rejection at attest without specifying these cases.
+    rationale: A whole-target attest check could meet D7 while an aggregate consumes reports contaminated by author reasoning or a resumed evaluator recovers the author's context. State what must already hold across those paths when the default lands, leaving implementation with the prerequisite.
+    fails: Spec-review binding completeness and reader independence for an unshipped prerequisite.
+
+  - title: Keeping the shipped line does not guarantee a silent flip at the next update
+    severity: major
+    locus: D6 and Consequences & Risks
+    evidence: The settled draft guarantees the flip for an unedited config. `mergeFileContents` in `src/lib/manifest/merge.ts` takes the packaged file when the whole file matches the baseline. Other edits can conflict. With no recoverable baseline, `resolveMissingBaselines` and `applyMerge` support retaining the customized file with `--keep-local-without-baseline`. Conversely, `runReconfigure` in `src/commands/reconfigure.ts` also applies the packaged merge.
+    rationale: A fresh clone can update successfully while retaining its original `[]` line, and an unedited project can receive the change at reconfiguration before its next update. Describe the merge conditions that determine the outcome.
+    fails: Spec-review grounding and propagation of upgrade behavior.
+
+  - title: Criterion 10 pins a project preference whose timing belongs to the project manager
+    severity: major
+    locus: Repository-setting no-go and success criterion 10
+    evidence: `review-input/draft-local-review-default.md:109` assigns the eventual switch to the project manager when no live hosted attempt, reservation or pending request names that source. The spec drops the timing condition and requires an automated assertion of today's literal value. `applyCarriedStandardReviewReservation` in `policy/pre-publication-request.ts` illustrates why a reservation matters even before a pass runs.
+    rationale: An independently authorized switch would fail the literal assertion even if this change preserved the project setting. Check that this change leaves the setting alone. A fixture with an explicit nondefault list can verify precedence without binding the project's future configuration.
+    fails: Spec-review binding completeness and assess-design-proportionality, disproportionate rigor for a project preference.
+
+  - title: D8 conflicts with the companion unit's ADR agreement
+    severity: major
+    locus: D8, the frontline no-go and success criterion 9
+    evidence: D8 excludes the removal decision from the ADR. The final Coordination bullet in `review-input/upstream/draft-frontline-lane-removal.md` explicitly assigns that decision to this ADR while reserving the sibling's own dispositions. The settled draft at lines 295–296 and the cohort's Soft coordination also allow either landing order and require the second change to reread the config and setup workflow.
+    rationale: Moving implementation settles who removes the lane. It leaves incompatible instructions about what the ADR records. Reconcile the record's contents and retain the shared-file handoff so a later landing preserves the first change.
+    fails: Spec-review binding completeness and design-audit system coherence.
+
+  - title: The cancellation boundary omits the actors that enforce it
+    severity: minor
+    locus: Scope boundary, “No change for a cancelled review”
+    evidence: `cancelLocalReviewCommand` in `runtime/local-cancel-command.ts` records an unconsumed terminal failure. `resolveReviewPolicy` checks `isBlockingReviewOutcome` before the Owner terminus. `resolveSettlementPolicyAdmission` in `runtime/local-prepare.ts` filters the retrying local failure for a fresh local attempt. The scope passage names none of these actors.
+    rationale: Name the enforcement and retry sites so a reader can verify why the same-source rerun and the other-source stop differ.
+    fails: Source-grounding's named-actor requirement. The underlying cancellation distinction holds.
+
+withstood:
+
+  - The packaged config and the catalog are the two effective default sites. `readConfigSettings` applies the catalog value for an absent key, and `resolveConfiguredLanePolicy` preserves the order of an explicit standard list. The default itself needs no new registry or stored record shape.
+  - The raw work-unit walk reaches `candidate-publish-ready` after findings, an approved fix, an incremental check and focused attestation. The full-protection Errand reaches `pass-complete` before a PR. The final envelopes are `walk-work-unit/25-prepub.json` and `walk-errand/17-resolve.json` under `review-input/walk-evidence/`.
+
+verdict: The local-review-default outline is not ready to finalize for task generation. Scope is artifact, runner is independent, and no session files were loaded.
