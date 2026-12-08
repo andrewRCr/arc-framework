@@ -4617,6 +4617,20 @@
 
 - _Captured during:_ `store-cross-call-sharing` draft-design, 2026-12-08; capture approved by the Owner, 1:10 pm CT.
 
+### `[ ]` **Write a fresh compaction seed at every compaction, so recovery audits against current state**
+- _Created:_ `2026-12-08`
+- _Id:_ `9c736256`
+
+- _Observation:_ in a session that compacted twice, `arc recover audit` ran at about 11:00 am CT against a seed
+  emitted at 9:58 am CT, before two task commits (10:10 and 10:25 am CT). It stopped on `task-cursor-mismatch`
+  (`4.1.a` seeded, `4.3.a` live) even though its own drift report classed the head advance and the new dirty paths as
+  progression. The Owner had to clear a stop that carried no real drift.
+
+- _Approach:_ find why the later compaction left the earlier seed in place, whether the hook that writes it did not
+  run or the audit selected an older seed, and make every compaction leave the seed the audit then reads.
+
+- _Captured during:_ `cutover-notes-removal`'s deferred-review batch (Owner, 2026-12-08).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
