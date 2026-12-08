@@ -73,6 +73,9 @@ Phase-close platform runs:
   time-limit case that fails twice, it is not rerun again and goes to the Owner at the batch report.
 - **Phase 5** (`6004ab6cc3..a0cc5e44d6`): run `48143726409`, dispatched as the full pair once Task 5.5's hosted run
   (`48135430759`) had finished, so neither cancelled the other.
+- **The `save-relock` timeout's disposition** (Owner, 2026-12-08, 1:39 pm CT): a case running at its limit on hosted
+  Windows, not a regression of this unit's; its evidence was added to `test-suite-contention-hardening`'s inbound
+  `6bd28353`, and the limit stays unchanged.
 
 ## Census at task generation
 
