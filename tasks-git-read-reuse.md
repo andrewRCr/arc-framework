@@ -153,7 +153,7 @@ compares the same tests on both revisions.
           starts 2 Git processes for 9 and for 27 candidates on both session start's current-unit probe and
           publication's prepare (18 and 54 at the base).
 
-### `[ ]` **1.6 Session start's loops at one listing** — validate exit criterion at segment scope
+### `[x]` **1.6 Session start's loops at one listing** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 1's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
