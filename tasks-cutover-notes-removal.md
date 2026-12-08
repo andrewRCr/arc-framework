@@ -128,7 +128,7 @@ tracked-state removal, and batch-verified.
 _Purpose:_ Remove the notes commands a person can still run or read, with their registrations, input declarations, help,
 and handlers, so the user-visible surface goes and the machinery behind it loses its command callers.
 
-### `[ ]` **3.1 `arc user load`, `push`, `fetch`, `pull`, `compact`, and `sync` — § 2.2**
+### `[x]` **3.1 `arc user load`, `push`, `fetch`, `pull`, `compact`, and `sync` — § 2.2**
 
 - _Goal:_ `arc user` registers none of these six subcommands, their help and input declarations are gone, and no
   handler of theirs remains, while `save`, `add`, `reconcile-references`, and `inbox-remove` behave as before.
