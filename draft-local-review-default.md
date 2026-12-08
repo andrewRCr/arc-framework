@@ -3,19 +3,19 @@
 - **Origin:** [internal] — extracted from `review-orchestration-right-sizing` on 2026-12-08, by the Owner's boundary
   decision recorded in that unit's draft.
 - **Purpose:** Make local review through `delegated-agent` the shipped default and make hosted review an opt-in.
-- **State:** Draft — the default alone, after the lane's removal was extracted to `frontline-lane-removal` on
-  2026-12-08.
+- **State:** Draft — formalization-ready (2026-12-08); the default alone, after the lane's removal was extracted to
+  `frontline-lane-removal`.
 - **Created:** 2026-12-08
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing. Three design review loops ended in a return to shaping (the unit's notes); the last ended in
-  the split. Readiness is assessed again on this version.
-- **Depth and Class:** the meta holds `Heavy`, confirmed at the entry read while this unit held the lane's removal. With
-  the removal gone the design is small and composes existing pieces (a default in two places, the off value on two
-  paths, what `arc init` says, one ADR); `Light` is proposed, for the Owner at capture.
+- **Readiness:** formalization-ready (2026-12-08). Three design review loops ended in a return to shaping (the unit's
+  notes); the last ended in the split, and the Owner took this version to capture without a further look.
+- **Depth and Class:** `Light` (the Owner, 2026-12-08, 3:27 pm CT). `Heavy` was confirmed at the entry read while this
+  unit held the lane's removal; with the removal gone the design is small and composes existing pieces (a default in two
+  places, the off value on two paths, what `arc init` says, one ADR).
 - **Boundary fit:** a cut, by extraction (the Owner, 2026-12-08, 3:13 pm CT), on new evidence: the removal is not mostly
   deletion, which was the reason one review could hold both. It is `frontline-lane-removal` now, in this cohort. The
   earlier `stays one WU` decision (12:00 pm CT) is replaced. ADR: none; a planning boundary meets none of the five
@@ -24,7 +24,7 @@
   text of `arc init`, the config file and the setup workflow, and the ADR. Not counted in lines.
 - **Resolved (2026-12-08):** every item under Design, each decided by the Owner in this unit's pass.
 - **Open:** none.
-- **Next:** readiness, the Owner's call on a further review look, then capture.
+- **Next:** create-spec.
 
 ## Problem
 
@@ -96,6 +96,7 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
     - A full-protection Errand is reviewed before its pull request and after its branch's first push: `run-errand` §
       Ship — full protection pushes the branch in step 2, before it resolves review. Moving the push behind the review
       is the sequence `review-orchestration-right-sizing` designs (its draft, § The sequence up to publication).
+
   Taking any of the three into this unit was the alternative; each would be built on a model its owning unit replaces.
   The first and third are no regression, since before this unit nothing is reviewed by default; the second is one, for a
   project with a delivery plan. ADR: none; temporary, until those units land.
