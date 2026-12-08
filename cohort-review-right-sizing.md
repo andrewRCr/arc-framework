@@ -44,7 +44,7 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
     - Its host-blocker entries (`a1ad620a`, `6b2e3859`, `3338762c`) wait on the Owner-accepted stop that
       `review-orchestration-right-sizing` designs.
     - `2b684c4c` (withdraw a prepared local review that never ran; working-memory `fc589155`) is on the main path once
-      local review is the default. Proposed, not decided: `local-review-default` takes it.
+      local review is the default, and is in `local-review-default`'s inbound list (the Owner, 2026-12-08).
     - No relation to `applicability-by-head-movement` or `review-guidance-cut`.
 - `review-activity-contracts`
     - `local-review-default` precedes it and changes two premises. The audit keys are "disabled by default" because
