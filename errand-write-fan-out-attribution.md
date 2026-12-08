@@ -15,3 +15,4 @@
 
 - _Captured during:_ the projection-timing-bounds Errand (`0b78b84a`); evidence in
   `runs/projection-timing-bounds/FINDINGS.md`, 2:55 pm and 3:14 pm entries.
+- _Probe:_ fan-out sample
