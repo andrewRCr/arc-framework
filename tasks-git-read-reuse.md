@@ -244,7 +244,7 @@ _Exit criterion:_ At the phase's head, the follow and copy suites pass with the 
 nothing it writes lands outside its temporary directory, and § 5's counter records each file's per-case count against
 its baseline.
 
-### `[ ]` **3.1 The late-follow fixture's containment confirmed — § 4**
+### `[x]` **3.1 The late-follow fixture's containment confirmed — § 4**
 
 - _Goal:_ `lateFollowFixture()` with its defaults is confirmed to write only inside its temporary directory and to
   restore as a working copy, before either suite takes the restored fixture.
