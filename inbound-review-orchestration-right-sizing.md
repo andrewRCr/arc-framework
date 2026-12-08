@@ -110,3 +110,39 @@
   count as provenance of the judgment, not authority over the new subject, looks right; but convergence acceptance is
   the ordinary terminus, so the durable design should state the choice rather than leave it incidental.
 
+### `[ ]` **Let the Owner discharge a pending verification convergence, as a review terminus is accepted**
+- _Shapes:_ `The head-bound model and its records: the Owner-accepted stop, for re-verification`
+- _Created:_ `2026-12-08`
+- _Id:_ `f0e57a7a`
+- _Routed from:_ c1df4ad2-ea45-4e8d-9852-2546ab41f01b § Inbound
+
+- _Observation:_ A review lane can be concluded by explicit Owner judgment — a typed `owner-accepted` mode
+  producing a durable, Candidate-bound terminus that carries live Owner identity and the progress it concluded
+  over. Verification has no analogue. Convergence after an approved fix already reduces to three verdicts —
+  evidence carries (no re-verification at all), fresh (`full`), otherwise `focused` — so narrow re-verification is
+  built and a no-op path exists. But once a convergence is pending, the only exit is an attestation of covering
+  scope: `--scope focused|full` chooses what is supplied, never whether the requirement applies. Every
+  verification ARC asks for beyond the first is therefore effectively blocking, which is a poor default for a
+  project that has looked at the change and would accept it without a further pass.
+
+- _Approach:_ extract the acceptance shape both lanes share — judgment mode, live Owner identity, and the exact
+  subject the acceptance binds — and give convergence its own terminus bound to that primitive. Permit it to
+  discharge a pending convergence only; the initial attestation stays required. That last rule needs no new
+  mechanism, because the initial attestation is already gated structurally on task-list closure while subsequent
+  convergence is a derived evidence verdict.
+
+- _Boundary — stated because the target is the review lane:_ do not reuse the review terminus record itself, and
+  do not model convergence acceptance on its shape. That schema is bound to the standard lane and carries a
+  completed-pass count; convergence has neither lanes nor passes, so reusing it would drag review vocabulary into
+  Candidate state and couple two lifetimes that expire on different events. What the two share is the primitive,
+  not the record — two bindings of one acceptance shape. Bind the acceptance to the exact subject digest: an
+  acceptance that outlives the subject it accepted is precisely the stale-binding failure class the
+  characterization work has been recording.
+
+- _Not a remedy for:_ a convergence demanded over a wrong subject. Where an ambiguous history makes the collected
+  subject name the base's own change rather than the branch's, an Owner acceptance would approve a diff that is
+  not the real one. That correctness defect is routed to `delivery-post-landing-conflict-recovery`; this entry is
+  the ergonomics gap alone, and neither is the other's fix.
+
+- _Captured during:_ `concurrent-integration-characterization` Task 7.3, 2026-09-15.
+
