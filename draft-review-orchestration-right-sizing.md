@@ -126,7 +126,7 @@
 ## Throughline
 
 One page, stated without mechanism, so it reads the same whichever records carry it. Agreed as written by the
-Owner on 2026-12-08; its open items are kept in `draft-review-orchestration-right-sizing.md`.
+Owner on 2026-12-08; its open items follow under Throughline: Open Items.
 
 **What must hold**
 
@@ -341,7 +341,8 @@ with its records and accepted stop, the single ask per look, and the driver that
 verbs as a phase of it. Its open items sit here, so cutting it further now would cut before the cuts are real.
 
 Decided (the Owner, 2026-12-08): the three parts are extracted as their own work units, the coupled design stays
-here, and the throughline is their shared coordination, held by the cohort the cut creates. One work unit with a
+here, and the throughline is the contract the cohort's members share. Its text stays in this draft; the cohort's
+record names it and who consumes it, since a cohort record carries coordination and points at design. One work unit with a
 Delivery Plan was the alternative; no single review can hold the whole change.
 
 Names (agreed by the Owner, 2026-12-08): cohort `review-right-sizing`; members `review-guidance-cut`,
