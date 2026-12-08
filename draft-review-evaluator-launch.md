@@ -52,8 +52,11 @@ says where it worked or what its brief carried. Only a launch ARC performs close
 ## Coordination
 
 - `review-evaluator-isolation` lands first; this unit builds on its disclosure and refusals.
-- `local-review-default` and `frontline-lane-removal` change the lane this is designed against, the second by deleting
-  the frontline's command runner. This unit is designed after both, and re-reads what the removal left.
+- `local-review-default` changes the lane this is designed against, and this unit is designed after it.
+- `frontline-lane-removal` deletes the frontline's command runner. The two meet in code, not in order, so there is no
+  edge (the project manager's read, 2026-12-08). If this unit reuses any of that runner
+  (`providers/coderabbit/executable.ts`, `process.ts`), it moves what it reuses out of the lane-named files under a
+  neutral name, and whichever unit lands second re-reads the other's change.
 - `review-root-placement` owns the root a launched evaluator starts in and the reaping of one whose process died.
 
 ---
