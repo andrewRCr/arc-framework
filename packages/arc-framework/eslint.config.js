@@ -111,10 +111,6 @@ const architectureBans = [
       { selector: 'MemberExpression[object.name="process"][computed=false]', message: "Inject viewer process effects" }],
   },
   {
-    files: [src("lib/work-unit/git-decompose-transition-base-advancement.ts")],
-    ...restrictedReference("retirement-authority", false),
-  },
-  {
     files: [subtree("scripts/review-gate/core")],
     ...restrictedReference("\\.\\./(?:hosts|providers|runtime)/"),
   },

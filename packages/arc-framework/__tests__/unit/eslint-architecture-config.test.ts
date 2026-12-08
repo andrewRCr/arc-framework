@@ -77,7 +77,6 @@ describe("composed architecture configuration", () => {
     ["src/lib/kernel/canonical/canonical-json.ts", "^zod(?:/.*)?$"],
     ["src/lib/locus/role-derivation.ts", "^(?!\\.\\./git/worktree-roster\\.js$).*"],
     ["src/lib/view-renderer.ts", "/commands/"],
-    ["src/lib/work-unit/git-decompose-transition-base-advancement.ts", "retirement-authority"],
     ["src/scripts/review-gate/core/ports.ts", "\\.\\./(?:hosts|providers|runtime)/"],
     ["src/scripts/review-gate/policy/routing-schema.ts", "(?:^|/)validation\\.js$"],
     ["src/lib/change-facts.schema.ts", "(?:^|/)validation\\.js$"],
@@ -85,7 +84,7 @@ describe("composed architecture configuration", () => {
   ])("resolves the import pattern in %s", async (path, regex) => {
     const configuration = await eslint.calculateConfigForFile(resolve(packageRoot, path)) as { rules: Record<string, unknown> };
     expect(configuration.rules["no-restricted-imports"]).toEqual([
-      2, expect.objectContaining({ patterns: expect.arrayContaining([expect.objectContaining({ regex, caseSensitive: regex !== "retirement-authority" })]) }),
+      2, expect.objectContaining({ patterns: expect.arrayContaining([expect.objectContaining({ regex, caseSensitive: true })]) }),
     ]);
   });
 

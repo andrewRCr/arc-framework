@@ -17,7 +17,6 @@ import {
   readGitBlobEntries,
   readGitBlobEntry,
   readGitBlobBytes,
-  readGitObjectBytes,
 } from "../../src/lib/io-context.js";
 import { resolveInteractionContext } from "../../src/lib/command-input/interaction-context.js";
 import { handleSync } from "../../src/handlers/sync.js";
@@ -125,18 +124,6 @@ describe("createUserIOContext readDir", () => {
     const entries = await createUserIOContext().readDir(root);
 
     expect(entries).toEqual([{ name: "kept.md", size: 5 }]);
-  });
-});
-
-describe("readGitObjectBytes", () => {
-  it("reads a gitlink identity as a commit object", async () => {
-    mocks.execa.mockImplementation(async (_command, args: string[]) => ({
-      stdout: Buffer.from(args[1] ?? ""),
-      stderr: Buffer.alloc(0),
-    }));
-
-    await expect(readGitObjectBytes("/repo", "a".repeat(40), "gitlink"))
-      .resolves.toEqual(Buffer.from("commit"));
   });
 });
 

@@ -2,14 +2,7 @@
 
 import { z } from "zod";
 
-import {
-  canonicalize,
-  canonicalDigest,
-  digestBytes,
-  type CanonicalDigest,
-} from "../kernel/canonical/canonical-json.js";
-import { CanonicalDigestSchema } from "../kernel/schema/vocabulary.js";
-import { isManagedPath } from "../kernel/canonical/managed-path.js";
+import { canonicalize } from "../kernel/canonical/canonical-json.js";
 import { normalizeDecomposeHeadingSource } from "./decompose-heading.js";
 
 export { normalizeDecomposeHeadingSource } from "./decompose-heading.js";
@@ -37,7 +30,6 @@ function isArtifactBasename(artifact: string): boolean {
 }
 
 const BasenameSchema = z.string().min(1).refine(isArtifactBasename, "must be a slash-free NFC basename");
-const ManagedPathSchema = z.string().refine(isManagedPath, "must be a managed repository-relative path");
 
 const HeadingIdentitySchema = z.strictObject({
   level: z.number().int().min(2).max(6),
@@ -78,19 +70,6 @@ export const V3DecomposeLocatorSchema = z.discriminatedUnion("kind", [
     if (ancestor !== undefined) previousLevel = ancestor.level;
   }
 });
-
-
-/** Canonical identity for one source allocation unit. */
-export function v3SourceId(source: {
-  sourcePath: string;
-  sourceLocator: z.infer<typeof V3DecomposeLocatorSchema>;
-}): CanonicalDigest {
-  const preimage = z.strictObject({
-    sourcePath: ManagedPathSchema,
-    sourceLocator: V3DecomposeLocatorSchema,
-  }).parse(source);
-  return canonicalDigest({ schemaVersion: 3, ...preimage });
-}
 
 function sourceLines(content: string): SourceLine[] {
   if (content.length === 0) return [];
@@ -331,7 +310,7 @@ function markdownBoundaries(content: string, allLevels = false): HeadingBoundary
   return headings;
 }
 
-export type V3DecomposeContentLocator = z.infer<typeof V3DecomposeLocatorSchema>;
+type V3DecomposeContentLocator = z.infer<typeof V3DecomposeLocatorSchema>;
 
 /** One exact byte-preserving v3 allocation unit. */
 export interface V3DecomposeContentUnit {
@@ -353,15 +332,6 @@ export type V3DecomposeContentResolution =
       code?: "source-reference" | "source-id" | "source-locator" | "source-content";
       locus?: string;
     };
-
-const V3DecomposeSourceReferenceSchema = z.strictObject({
-  sourceId: CanonicalDigestSchema,
-  sourcePath: z.string().refine(isManagedPath, "must be a managed repository-relative path"),
-  sourceLocator: V3DecomposeLocatorSchema,
-  contentDigest: CanonicalDigestSchema,
-});
-
-export type V3DecomposeSourceReference = z.infer<typeof V3DecomposeSourceReferenceSchema>;
 
 function byteOffset(content: string, offset: number): number {
   return new TextEncoder().encode(content.slice(0, offset)).length;
@@ -480,71 +450,4 @@ export function resolveV3DecomposeContentLocator(
         code: "source-locator",
         locus: sourceLocus,
       };
-}
-
-/**
- * Authenticate one stored source reference against its exact artifact bytes.
- *
- * @param referenceInput - Closed path, locator, stable identity, and separate content binding
- * @param storedBytes - Exact stored blob bytes for the reference's source path
- * @returns The uniquely resolved byte unit, or one deterministic source locus
- */
-export function resolveV3DecomposeSourceUnit(
-  referenceInput: unknown,
-  storedBytes: Uint8Array,
-): V3DecomposeContentResolution {
-  const parsed = V3DecomposeSourceReferenceSchema.safeParse(referenceInput);
-  if (!parsed.success) {
-    return {
-      status: "rejected",
-      reason: "source reference is invalid.",
-      code: "source-reference",
-    };
-  }
-  const reference = parsed.data;
-  if (reference.sourceId !== v3SourceId({
-    sourcePath: reference.sourcePath,
-    sourceLocator: reference.sourceLocator,
-  })) {
-    return {
-      status: "rejected",
-      reason: "source identity does not match its path and locator.",
-      code: "source-id",
-      locus: reference.sourcePath,
-    };
-  }
-  const artifact = reference.sourcePath.split("/").at(-1);
-  if (artifact === undefined) {
-    return {
-      status: "rejected",
-      reason: "source path has no artifact basename.",
-      code: "source-reference",
-      locus: reference.sourcePath,
-    };
-  }
-  const scan = scanV3DecomposeContent(artifact, storedBytes);
-  if (scan.status === "rejected") {
-    return {
-      status: "rejected",
-      reason: scan.reason,
-      code: "source-locator",
-      locus: reference.sourcePath,
-    };
-  }
-  const resolved = resolveV3DecomposeContentLocator(scan.units, reference.sourceLocator, artifact);
-  if (resolved.status === "rejected") {
-    return {
-      ...resolved,
-      locus: `${reference.sourcePath}#${canonicalize(reference.sourceLocator)}`,
-    };
-  }
-  if (digestBytes(resolved.unit.bytes) !== reference.contentDigest) {
-    return {
-      status: "rejected",
-      reason: "source content digest does not match the resolved stored bytes.",
-      code: "source-content",
-      locus: `${reference.sourcePath}#${canonicalize(reference.sourceLocator)}`,
-    };
-  }
-  return resolved;
 }

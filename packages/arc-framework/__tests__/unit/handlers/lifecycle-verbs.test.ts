@@ -15,8 +15,6 @@ import {
   projectCandidateReviewBoundary,
   projectPublicationBoundary,
 } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { canonicalize } from "../../../src/lib/kernel/canonical/canonical-json.js";
-import { spineRemedy } from "../../../src/scripts/integration/spine-refusal.js";
 import type { Store } from "../../../src/lib/store/contract.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { useInRepoStore, useInRepoStoreForEach } from "../../helpers/in-repo-store-override.js";
@@ -90,7 +88,6 @@ vi.mock("../../../src/lib/io-context.js", () => ({
     };
   },
   readGitBlobBytes: vi.fn(),
-  readGitObjectBytes: vi.fn(),
 }));
 
 const storeBinding = vi.hoisted(() => ({ store: undefined as unknown }));
@@ -217,29 +214,12 @@ vi.mock("node:fs/promises", () => ({
   rmdir: vi.fn(),
 }));
 
-const mockRevalidateV3DecomposeExecutionPreflight = vi.fn();
-vi.mock("../../../src/lib/work-unit/decompose-v3-execution-preflight.js", () => ({
-  revalidateV3DecomposeExecutionPreflight: (...a: unknown[]) => mockRevalidateV3DecomposeExecutionPreflight(...a),
-}));
 const mockResolveProjectReadinessComposition = vi.fn();
 vi.mock("../../../src/lib/status/project-view.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../../src/lib/status/project-view.js")>(),
   resolveProjectReadinessComposition: (...a: unknown[]) => mockResolveProjectReadinessComposition(...a),
 }));
 
-const mockCreateGitV3DecomposePreflight = vi.fn();
-vi.mock("../../../src/lib/work-unit/git-decompose-v3-preflight.js", () => ({
-  createGitV3DecomposePreflight: (...args: unknown[]) => mockCreateGitV3DecomposePreflight(...args),
-}));
-const mockExecuteGitV3DecomposeCommand = vi.fn();
-const mockExecuteGitV3ExtractionCommand = vi.fn();
-vi.mock("../../../src/lib/work-unit/git-decompose-v3-operation.js", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../../../src/lib/work-unit/git-decompose-v3-operation.js")>(),
-  executeGitV3DecomposeCommand: (...args: unknown[]) =>
-    mockExecuteGitV3DecomposeCommand(...args),
-  executeGitV3ExtractionCommand: (...args: unknown[]) =>
-    mockExecuteGitV3ExtractionCommand(...args),
-}));
 const mockRunPromote = vi.fn();
 const mockRunDemote = vi.fn();
 vi.mock("../../../src/lib/work-unit/verbs/promote-demote.js", () => ({
@@ -595,11 +575,6 @@ beforeEach(async () => {
   });
   mockRunReopen.mockResolvedValue({ status: "reopened", outcome: okOutcome, metaPath: ".arc/active/meta-foo.md" });
   mockReadFile.mockResolvedValue('{"schemaVersion":1}');
-  mockRevalidateV3DecomposeExecutionPreflight.mockResolvedValue({
-    status: "current",
-    completedMap: {},
-    preflight: {},
-  });
   mockResolveProjectReadinessComposition.mockResolvedValue({
     acceptedCandidates: [],
     rejectedRecords: [],
@@ -609,18 +584,6 @@ beforeEach(async () => {
     sourceWarnings: [],
     indeterminate: false,
     view: { title: "Project", records: [], derivationWarnings: [], sourceWarnings: [], indeterminate: false },
-  });
-  mockCreateGitV3DecomposePreflight.mockResolvedValue({
-    status: "ready",
-    preflight: { starterMap: { schemaVersion: 3, origin: "mono" } },
-  });
-  mockExecuteGitV3DecomposeCommand.mockResolvedValue({
-    status: "staged",
-    operation: { report: { destinations: ["member"] } },
-  });
-  mockExecuteGitV3ExtractionCommand.mockResolvedValue({
-    status: "staged",
-    operation: { report: { extraction: { anchor: { origin: "mono" } } } },
   });
   mockIoExec.mockResolvedValue({ stdout: "", stderr: "" });
   mockIoWriteFile.mockResolvedValue(undefined);
@@ -714,189 +677,6 @@ describe("handleStub", () => {
 });
 
 describe("handleDecompose", () => {
-  // The old decomposition machine runs only on the pre-flip build; the store's cut is `decompose-store`'s.
-  selectInRepoArmForEach();
-
-  it("exposes only the complete read-only v3 preflight", async () => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-
-    await handleDecompose("mono", { preflight: true });
-
-    expect(stdoutWrite).toHaveBeenCalledWith('{"origin":"mono","schemaVersion":3}\n');
-    expect(mockExecuteGitV3DecomposeCommand).not.toHaveBeenCalled();
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it("routes execute only through the repository operation adapter", async () => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-
-    await handleDecompose("mono", { execute: "cut-map.json" });
-
-    expect(mockExecuteGitV3DecomposeCommand).toHaveBeenCalledWith(
-      expect.objectContaining({ cwd: "/repo", spawningIdentity: "andrew" }),
-      {
-        protection: "partial",
-        baseBranch: "main",
-        origin: "mono",
-        cutMapPath: "cut-map.json",
-      },
-    );
-    expect(stdoutWrite).toHaveBeenCalledWith(
-      `{"operation":{"report":{"destinations":["member"]}},"status":"staged"}\n`,
-    );
-    expect(process.exitCode).toBeUndefined();
-  });
-
-  it("maps full branch protection into full candidate execution", async () => {
-    mockReadConfigSettings.mockResolvedValue(configResult("full"));
-
-    await handleDecompose("mono", { execute: "cut-map.json" });
-
-    expect(mockExecuteGitV3DecomposeCommand).toHaveBeenCalledWith(
-      expect.objectContaining({ cwd: "/repo", spawningIdentity: "andrew" }),
-      {
-        protection: "full",
-        baseBranch: "main",
-        origin: "mono",
-        cutMapPath: "cut-map.json",
-      },
-    );
-  });
-
-  it("routes extract only through the additive repository operation adapter", async () => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-
-    await handleDecompose("mono", { extract: "cut-map.json" });
-
-    expect(mockExecuteGitV3ExtractionCommand).toHaveBeenCalledWith(
-      expect.objectContaining({ cwd: "/repo", spawningIdentity: "andrew" }),
-      {
-        protection: "partial",
-        baseBranch: "main",
-        origin: "mono",
-        cutMapPath: "cut-map.json",
-      },
-    );
-    expect(mockExecuteGitV3DecomposeCommand).not.toHaveBeenCalled();
-    expect(stdoutWrite).toHaveBeenCalledWith(
-      '{"operation":{"report":{"extraction":{"anchor":{"origin":"mono"}}}},"status":"staged"}\n',
-    );
-  });
-
-  it.each([
-    [
-      "preflight",
-      { preflight: true as const },
-      mockCreateGitV3DecomposePreflight,
-      ["arc", "decompose", "mono", "--preflight"],
-    ],
-    [
-      "execute",
-      { execute: "cut-map.json" },
-      mockExecuteGitV3DecomposeCommand,
-      ["arc", "decompose", "mono", "--execute", "cut-map.json"],
-    ],
-    [
-      "extract",
-      { extract: "cut-map.json" },
-      mockExecuteGitV3ExtractionCommand,
-      ["arc", "decompose", "mono", "--extract", "cut-map.json"],
-    ],
-  ] as const)("converts a thrown %s failure to the core refusal", async (mode, options, adapter, argv) => {
-    const forbidden = async (): Promise<never> => { throw new Error("Tracked-state dispatch must not call the store."); };
-    const store: Store = { capabilities: { stateOffBranch: false }, read: forbidden, list: forbidden, lookup: forbidden,
-      write: forbidden, batch: forbidden, history: forbidden, version: forbidden, changes: forbidden, pull: forbidden, push: forbidden, maintain: forbidden };
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    const locus = `${mode} exploded`;
-    adapter.mockRejectedValue(new Error(locus));
-    const remedy = spineRemedy(
-      "The selected decomposition mode must complete without an unexpected runtime failure.",
-      "Retry the selected mode",
-      argv,
-    );
-    const refusal = {
-      status: "refused",
-      reason: "unexpected-error",
-      locus,
-      remedy,
-    };
-
-    await handleDecompose("mono", options, undefined, { store });
-
-    expect(stdoutWrite).toHaveBeenCalledWith(`${canonicalize(refusal)}\n`);
-    expect(stderrWrite).toHaveBeenCalledWith(`unexpected-error\n${remedy.text}\n`);
-    expect(process.exitCode).toBe(1);
-
-    stdoutWrite.mockClear();
-    stderrWrite.mockClear();
-    process.exitCode = undefined;
-    adapter.mockRejectedValue(new Error(""));
-
-    await handleDecompose("mono", options, undefined, { store });
-
-    expect(stdoutWrite).toHaveBeenCalledWith(`${canonicalize({
-      status: "refused",
-      reason: "unexpected-error",
-      remedy,
-    })}\n`);
-    expect(stderrWrite).toHaveBeenCalledWith(`unexpected-error\n${remedy.text}\n`);
-    expect(process.exitCode).toBe(1);
-  });
-
-  it("surfaces the execute adapter's precomposed recovery without rebuilding it", async () => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    const remedy = spineRemedy(
-      "The candidate must be recoverable from its typed operation facts.",
-      "Retry the selected mode",
-      ["arc", "decompose", "mono", "--execute", "cut-map.json"],
-    );
-    mockExecuteGitV3DecomposeCommand.mockResolvedValue({
-      status: "refused",
-      stage: "occupation",
-      reason: "candidate-conflict",
-      recovery: { kind: "none" },
-      remedy,
-    });
-
-    await handleDecompose("mono", { execute: "cut-map.json" });
-
-    expect(stdoutWrite).toHaveBeenCalledWith(`${canonicalize({
-      status: "refused",
-      stage: "occupation",
-      reason: "candidate-conflict",
-      recovery: { kind: "none" },
-      remedy,
-    })}\n`);
-    expect(stderrWrite).toHaveBeenCalledWith(`candidate-conflict\n${remedy.text}\n`);
-    expect(process.exitCode).toBe(1);
-  });
-
-  it("emits uncovered retirement content through the strict decompose refusal boundary", async () => {
-    const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    const refusal = {
-      status: "refused" as const,
-      stage: "repository-plan" as const,
-      reason: "conservation:live-conservation:uncovered-retirement-content",
-      locus: ".arc/active/notes-mono.md",
-      recovery: { kind: "none" as const },
-      remedy: spineRemedy(
-        "Retirement cannot delete nonempty companion content outside the conservation proof.",
-        "Move the content into a scanned artifact or delete the file, then re-run preflight",
-        ["arc", "decompose", "mono", "--preflight"],
-      ),
-    };
-    mockExecuteGitV3DecomposeCommand.mockResolvedValue(refusal);
-
-    await handleDecompose("mono", { execute: "cut-map.json" });
-
-    expect(stdoutWrite).toHaveBeenCalledWith(`${canonicalize(refusal)}\n`);
-    expect(stderrWrite).toHaveBeenCalledWith(`${refusal.reason}\n${refusal.remedy.text}\n`);
-    expect(process.exitCode).toBe(1);
-  });
-
   it.each([
     ["conflicting modes", { preflight: true, execute: "cut-map.json" }],
     ["apply without finish", { apply: `sha256:${"a".repeat(64)}` }],
@@ -911,9 +691,7 @@ describe("handleDecompose", () => {
 
     expect(stdoutWrite).not.toHaveBeenCalled();
     expect(stderrWrite).toHaveBeenCalled();
-    expect(mockCreateGitV3DecomposePreflight).not.toHaveBeenCalled();
-    expect(mockExecuteGitV3DecomposeCommand).not.toHaveBeenCalled();
-    expect(mockExecuteGitV3ExtractionCommand).not.toHaveBeenCalled();
+    expect(mockCreateUserIOContext).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
   });
 
@@ -945,7 +723,7 @@ describe("handleDecompose", () => {
   it("refuses an invocation without preflight authority", async () => {
     await handleDecompose("mono", {});
 
-    expect(mockCreateGitV3DecomposePreflight).not.toHaveBeenCalled();
+    expect(mockCreateUserIOContext).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
   });
@@ -953,7 +731,7 @@ describe("handleDecompose", () => {
   it("refuses without an origin argument", async () => {
     await handleDecompose(undefined, { preflight: true });
 
-    expect(mockCreateGitV3DecomposePreflight).not.toHaveBeenCalled();
+    expect(mockCreateUserIOContext).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
   });
 });

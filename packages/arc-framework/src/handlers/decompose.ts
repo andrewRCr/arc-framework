@@ -1,64 +1,30 @@
 /** CLI adapters and command input for work-unit decomposition and extraction. */
 
-import { join } from "node:path";
-import { readFile } from "node:fs/promises";
 import { z } from "zod";
-import { readConfigSettings } from "../lib/config/status-reader.js";
 import { canonicalize } from "../lib/kernel/canonical/canonical-json.js";
 import { CanonicalDigestSchema } from "../lib/kernel/schema/vocabulary.js";
-import { createUserIOContext, readGitBlobBytes, readGitObjectBytes } from "../lib/io-context.js";
-import { getArcTemplatePath, resolveArcRoot } from "../lib/paths.js";
-import { createGitV3DecomposePreflight } from "../lib/work-unit/git-decompose-v3-preflight.js";
-import {
-  executeGitV3DecomposeCommand,
-  executeGitV3ExtractionCommand,
-  GitV3DecomposeCommandRefusalSchema,
-  GitV3ExtractionCommandRefusalSchema,
-} from "../lib/work-unit/git-decompose-v3-operation.js";
-import {
-  V3DecomposeCoreRefusalSchema,
-  v3DecomposeRemedy,
-  type V3DecomposeInvocation,
-} from "../lib/work-unit/decompose-v3-refusal.js";
+import { createUserIOContext } from "../lib/io-context.js";
+import { resolveArcRoot } from "../lib/paths.js";
 import {
   DECOMPOSE_MODE_KEYS,
   decomposeOptionSelected,
   isDecomposeMachineReadableInvocation,
 } from "../lib/work-unit/decompose-command-routing.js";
-import { resolveUserIdentity } from "./shared.js";
 import { SlugSchema } from "../lib/kernel/index.js";
 import { type InteractionContext } from "../lib/command-input/interaction-context.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import { refuse } from "./lifecycle-shared.js";
-import { RemedySchema } from "../lib/store/refusal.js";
+import type { Remedy } from "../lib/store/refusal.js";
 import { createStore } from "../lib/store/create.js";
 import { createDefaultStorePorts } from "../lib/store/default-ports.js";
-import { usesOffBranchState } from "../lib/store/lifecycle-write.js";
 import type { Store } from "../lib/store/contract.js";
 import type { LocusPorts } from "../lib/work-unit/locus-ports.js";
-import { decomposeDiscardStep, decomposeRevisionStep } from "../lib/store/pre-flip-steps.js";
 
 export {
   DECOMPOSE_MACHINE_READABLE_KEYS,
   DECOMPOSE_MODE_KEYS,
   isDecomposeMachineReadableInvocation,
 } from "../lib/work-unit/decompose-command-routing.js";
-
-function emitV3DecomposeRefusal(
-  input: unknown,
-  mode: "preflight" | "execute" | "extract",
-): void {
-  const refusal = mode === "execute"
-    ? GitV3DecomposeCommandRefusalSchema.parse(input)
-    : mode === "extract"
-      ? GitV3ExtractionCommandRefusalSchema.parse(input)
-      : V3DecomposeCoreRefusalSchema.parse(input);
-  process.stdout.write(`${canonicalize(refusal)}\n`);
-  const cause = (refusal.reason === "occupation-failed" || refusal.reason === "post-occupation-revalidation-failed")
-    && refusal.locus !== undefined ? `Cause: ${refusal.locus}\n` : "";
-  process.stderr.write(`${refusal.reason}\n${cause}${refusal.remedy.text}\n`);
-  process.exitCode = 1;
-}
 
 /** Decomposition modes consumed by schema exclusivity and machine-readable routing. */
 export const DecomposeCommandInputSchema = z.object({
@@ -89,19 +55,6 @@ export const DecomposeCommandInputSchema = z.object({
 /** Validated decomposition invocation, including optional-value Commander forms. */
 export type DecomposeCommandInput = z.infer<typeof DecomposeCommandInputSchema>;
 
-function v3DecomposeInvocation(
-  input: z.infer<typeof DecomposeCommandInputSchema>,
-): Extract<V3DecomposeInvocation, { mode: "preflight" | "execute" | "extract" }> {
-  if (input.preflight === true) return { mode: "preflight", origin: input.origin };
-  if (input.execute !== undefined) {
-    return { mode: "execute", origin: input.origin, cutMapPath: input.execute };
-  }
-  if (input.extract !== undefined) {
-    return { mode: "extract", origin: input.origin, cutMapPath: input.extract };
-  }
-  throw new Error("Validated decomposition input has no selected mode.");
-}
-
 /** Options for `arc decompose`. */
 export interface DecomposeOptions {
   /** Emit one exact machine-derived starter map without mutation. */
@@ -120,11 +73,14 @@ export interface DecomposeOptions {
   apply?: string;
 }
 
-const DecomposeDispatchRefusalSchema = z.strictObject({
-  status: z.literal("refused"), reason: z.string().min(1), class: z.enum(["recoverable", "terminal"]),
-  locus: z.string().min(1).optional(), remedy: RemedySchema,
-});
-export type DecomposeDispatchRefusal = z.infer<typeof DecomposeDispatchRefusalSchema>;
+/** Refusal returned by the decomposition command adapter. */
+export type DecomposeDispatchRefusal = {
+  status: "refused";
+  reason: string;
+  class: "recoverable" | "terminal";
+  locus?: string | undefined;
+  remedy: Remedy;
+};
 
 function emitDecomposeOutcome(result: { status: "ok"; result: unknown } | DecomposeDispatchRefusal): void {
   const payload: unknown = result.status === "refused" ? result : typeof result.result === "string" ? JSON.parse(result.result) : result.result;
@@ -135,20 +91,8 @@ function emitDecomposeOutcome(result: { status: "ok"; result: unknown } | Decomp
   }
 }
 
-function inRepoDecomposeDispatchRefusal(input: z.infer<typeof DecomposeCommandInputSchema>): DecomposeDispatchRefusal | undefined {
-  if (input.revise !== undefined || input.discard === true) return DecomposeDispatchRefusalSchema.parse({
-    status: "refused", reason: "unsupported", class: "recoverable",
-    remedy: { text: input.discard === true ? decomposeDiscardStep() : decomposeRevisionStep(input.origin) },
-  });
-  if (input.finish === true) return DecomposeDispatchRefusalSchema.parse({
-    status: "refused", reason: "unsupported", class: "terminal", locus: "finish",
-    remedy: { text: "Finishing a decomposition is unsupported on the in-repo storage backend." },
-  });
-  return undefined;
-}
-
 /**
- * Dispatch one closed v3 decomposition command mode.
+ * Dispatch one validated decomposition command mode.
  *
  * @param origin - Planning source slug to authenticate and inspect.
  * @param opts - Closed command mode and its exact cut-map operands.
@@ -180,106 +124,8 @@ export async function handleDecompose(
   }
   const io = createUserIOContext(context?.subprocess);
   const store = overrides.store ?? createStore(createDefaultStorePorts({ checkoutRoot: cwd, exec: io.exec }));
-  if (usesOffBranchState(store)) {
-    const { runStoreDecomposeCommand } = await import("./decompose-store.js");
-    emitDecomposeOutcome(await runStoreDecomposeCommand(parsed.data, { cwd, io, store, locusPorts: overrides.locusPorts }));
-    return;
-  }
-  const dispatchRefusal = inRepoDecomposeDispatchRefusal(parsed.data);
-  if (dispatchRefusal !== undefined) { emitDecomposeOutcome(dispatchRefusal); return; }
-  const invocation = v3DecomposeInvocation(parsed.data);
-  try {
-    const { settings, warnings } = await readConfigSettings(cwd);
-    for (const warning of warnings) process.stderr.write(`${warning}\n`);
-    if (parsed.data.preflight === true) {
-      const result = await createGitV3DecomposePreflight({
-        cwd,
-        exec: io.exec,
-        readBlob: (ref, path) => readGitBlobBytes(cwd, ref, path),
-      }, settings["branch.base"], parsed.data.origin);
-      if (result.status === "rejected") {
-        const locus = "locus" in result ? result.locus : undefined;
-        const evidence = "evidence" in result ? result.evidence : undefined;
-        emitV3DecomposeRefusal({
-          status: "refused",
-          reason: result.reason,
-          ...(locus === undefined ? {} : { locus }),
-          ...(evidence === undefined ? {} : { evidence }),
-          remedy: v3DecomposeRemedy({
-            invocation,
-            reason: result.reason,
-            ...(locus === undefined ? {} : { locus }),
-          }),
-        }, invocation.mode);
-        return;
-      }
-      process.stdout.write(`${canonicalize(result.preflight.starterMap)}\n`);
-      return;
-    }
-    const cohortTemplate = new Uint8Array(await readFile(join(
-      getArcTemplatePath(),
-      "reference",
-      "templates",
-      "arc",
-      "work-unit",
-      "template-cohort.md",
-    )));
-    const repository = {
-      cwd,
-      exec: io.exec,
-      readBlob: (ref: string, path: string) => readGitBlobBytes(cwd, ref, path),
-      readObject: (oid: string, objectKind: string) => readGitObjectBytes(cwd, oid, objectKind),
-      cohortTemplate,
-    };
-    const protection = settings["branch.protection"] === "full" ? "full" : "partial";
-    if (parsed.data.execute !== undefined) {
-      const result = await executeGitV3DecomposeCommand({
-        ...repository,
-        spawningIdentity: await resolveUserIdentity(io.exec),
-      }, {
-        protection,
-        baseBranch: settings["branch.base"],
-        origin: parsed.data.origin,
-        cutMapPath: parsed.data.execute,
-      });
-      if (result.status !== "staged") {
-        emitV3DecomposeRefusal(result, "execute");
-        return;
-      }
-      process.stdout.write(`${canonicalize(result)}\n`);
-      return;
-    }
-    if (parsed.data.extract !== undefined) {
-      const result = await executeGitV3ExtractionCommand({
-        ...repository,
-        spawningIdentity: await resolveUserIdentity(io.exec),
-      }, {
-        protection,
-        baseBranch: settings["branch.base"],
-        origin: parsed.data.origin,
-        cutMapPath: parsed.data.extract,
-      });
-      if (result.status !== "staged") {
-        emitV3DecomposeRefusal(result, "extract");
-        return;
-      }
-      process.stdout.write(`${canonicalize(result)}\n`);
-      return;
-    }
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    const locus = detail.trim() === "" ? undefined : detail;
-    emitV3DecomposeRefusal({
-      status: "refused",
-      reason: "unexpected-error",
-      ...(locus === undefined ? {} : { locus }),
-      remedy: v3DecomposeRemedy({
-        invocation,
-        reason: "unexpected-error",
-        ...(locus === undefined ? {} : { locus }),
-      }),
-    }, invocation.mode);
-  }
+  const { runStoreDecomposeCommand } = await import("./decompose-store.js");
+  emitDecomposeOutcome(await runStoreDecomposeCommand(parsed.data, { cwd, io, store, locusPorts: overrides.locusPorts }));
 }
 
 /** Command-owned decomposition input. */
