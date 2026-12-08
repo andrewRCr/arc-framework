@@ -146,19 +146,24 @@ it("lays a peer's update from its own primary while the active inventory listing
   expect((await h.disk()).state).toBe(version);
 }, AVAILABILITY_TIMEOUT_MS);
 
-async function laidPeerNotes(h: Awaited<ReturnType<typeof fixture>>, placement: "active" | "backlog" = "active") {
+type PeerPlacement = "active" | "backlog" | "cohort-view";
+
+async function laidPeerNotes(h: Awaited<ReturnType<typeof fixture>>, placement: PeerPlacement = "active") {
+  if (placement === "cohort-view") await h.exec("git", ["config", "arc.inflightView", "cohort"], { cwd: h.f.root });
+  const name = { active: "beta", backlog: "delta", "cohort-view": "epsilon" }[placement];
   const peer = placement === "active" ? h.peer : await seed(h.f, recordReferences["work-item/meta"](OwnerIdentitySchema.parse({
-    type: "work-item", name: "delta" })), makeMetaFixture("delta", { state: "Planning", owner: "andrew", workClass: "Light",
-    priority: "P1", currentWorkflow: "draft-design", nextAction: "Initial peer action" }), { kind: "backlog", commitment: "planned" });
+    type: "work-item", name })), makeMetaFixture(name, { owner: "andrew", workClass: "Light", priority: "P1", nextAction: "Initial peer action",
+    ...placement === "backlog" ? { state: "Planning", currentWorkflow: "draft-design" }
+      : { state: "Active", currentWorkflow: "process-task-loop", cohort: "group" } }),
+  placement === "backlog" ? { kind: "backlog", commitment: "planned" } : { kind: "active" });
   const notes = await seed(h.f, recordReferences["work-item/notes"](peer.reference.owner), "Peer notes.\n");
   await h.cycle();
-  const name = peer.reference.owner.name;
-  const path = placement === "active" ? `.arc/active/in-flight/${name}/notes-${name}.md` : `.arc/backlog/planned/${name}/notes-${name}.md`;
+  const path = placement === "backlog" ? `.arc/backlog/planned/${name}/notes-${name}.md` : `.arc/active/in-flight/${name}/notes-${name}.md`;
   expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Peer notes.\n");
   return { peer, notes, path };
 }
 
-for (const placement of ["active", "backlog"] as const) {
+for (const placement of ["active", "backlog", "cohort-view"] as const) {
   it(`holds a peer's changed ${placement} notes while its owner listing omits its unreadable metadata`, async () => {
     const h = await fixture();
     const { peer, notes, path } = await laidPeerNotes(h, placement);
@@ -186,6 +191,36 @@ for (const placement of ["active", "backlog"] as const) {
     expect((await h.disk()).state).toBe(version);
   }, AVAILABILITY_TIMEOUT_MS);
 }
+
+it("holds a reassigned peer's files in place while a malformed entry leaves its listing incomplete", async () => {
+  const h = await fixture();
+  await h.exec("git", ["config", "arc.inflightView", "mine"], { cwd: h.f.root });
+  const { notes, path } = await laidPeerNotes(h);
+  const before = await h.disk();
+  success(await h.f.store.write(update(h.f, h.peer, makeMetaFixture("beta", { state: "Active", owner: "bob", workClass: "Light",
+    priority: "P1", currentWorkflow: "process-task-loop", nextAction: "Initial peer action" }))));
+  success(await h.f.store.write(update(h.f, notes, "Updated peer notes.\n")));
+  const version = success(await h.f.store.version());
+  let failed = true;
+  // A malformed entry under beta shows in every work-item listing that walks beta's records.
+  const store = overrideEngineStore(h.f.store, {
+    list: async input => {
+      const listing = await h.f.store.list(input);
+      if (!failed || input.family !== "work-item" || input.owner !== undefined && input.owner.name !== "beta"
+        || listing.status !== "ok" || listing.result.status !== "complete") return listing;
+      return { status: "ok", result: { ...listing.result, missed: true, diagnostics: [...listing.result.diagnostics,
+        { kind: "malformed", key: "bad-entry", condition: "Unrecognized stored entry.", remedy: { text: "Repair it." } }] } };
+    },
+  });
+  await h.cycle(store);
+  expect(parseStampedFile(await readFile(join(h.f.root, peerPath), "utf8")).content).toBe(h.peer.content);
+  expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Peer notes.\n");
+  expect((await h.disk()).state).toBe(before.state);
+  failed = false;
+  await h.cycle(store);
+  for (const each of [peerPath, path]) await expect(readFile(join(h.f.root, each))).rejects.toMatchObject({ code: "ENOENT" });
+  expect((await h.disk()).state).toBe(version);
+}, AVAILABILITY_TIMEOUT_MS);
 
 it("lays a visible peer's notes while another re-planned peer's metadata holds a stored conflict", async () => {
   const h = await fixture();

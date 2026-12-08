@@ -41,20 +41,23 @@ export function isClaimedProjectionOwner(claim: ProjectionClaim, owner: OwnerIde
 
 /**
  * Project visible records through the same semantic layout addresses commands use.
- * @param options - Whether the own unit's read failed, and the owners a re-plan lays. Outside the cohort view their
- *   view membership then comes from their own primaries rather than the whole active inventory, and placement is
- *   decided only for them: another owner's indexed paths keep the placement its own primary read established. In
- *   every view, a re-planned owner whose listing came back incomplete without its primary keeps all its indexed paths.
+ * @param options - Whether the own unit's read failed, the owners a re-plan lays, and whether all their listings came
+ *   back complete. When they did, outside the cohort view their view membership comes from their own primaries rather
+ *   than the whole active inventory, and placement is decided only for them: another owner's indexed paths keep the
+ *   placement its own primary read established. In every view, a re-planned work item whose listing came back
+ *   incomplete without its primary keeps all its indexed paths.
  */
-export async function desiredProjectionPaths(root: ProjectionRootState, inventory: ProjectionInventory,
-  options: { readonly ownUnavailable?: boolean; readonly scope?: { readonly owners: readonly OwnerIdentity[] } } = {}): Promise<DesiredProjection> {
+export async function desiredProjectionPaths(root: ProjectionRootState, inventory: ProjectionInventory, options: {
+  readonly ownUnavailable?: boolean; readonly scope?: { readonly owners: readonly OwnerIdentity[]; readonly complete: boolean };
+} = {}): Promise<DesiredProjection> {
   const primaries = inventory.records.filter(record => record.reference.kind === "work-item/meta" || isErrand(record));
   const matches = primaries.filter(record => isClaimedProjectionOwner(root, record.reference.owner) && record.placement?.kind === "active");
   const own = matches.length === 1 ? matches[0]?.reference.owner ?? null : null;
   if (matches.length > 1) root.context.report?.({ path: root.checkout, copy: null, mark: claimClashMark(root.claim, matches) });
   const replanned = options.scope?.owners;
-  // A cohort view needs other units' cohort fields, so it keeps the whole inventory read.
-  const scoped = root.view.mode === "cohort" ? undefined : replanned;
+  // A cohort view needs other units' cohort fields, and an incomplete re-planned listing cannot settle its units'
+  // membership, so both keep the whole inventory read.
+  const scoped = root.view.mode === "cohort" || options.scope?.complete !== true ? undefined : replanned;
   const selection = await selectProjectionView({ store: inventory.source, identity: root.identity, view: root.view, own,
     ...(scoped === undefined ? {} : { scope: inventory.records.filter(record => record.reference.kind === "work-item/meta"
       || record.reference.kind === "work-item/record") }) });

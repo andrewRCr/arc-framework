@@ -25,7 +25,8 @@ export async function planOwnerRefresh(input: ProjectionRefreshPlanInput, owners
   if (own !== null && !records.some(record => sameReference(record.reference, own.reference))) records.push(own);
   const inventory: ProjectionInventory = { records, source: input.source, diagnostics: [],
     complete: reference => complete.some(owner => sameOwner(reference.owner, owner)) };
-  const desired = await desiredProjectionPaths(input.root, inventory, { ownUnavailable: located.unavailable, scope: { owners } });
+  const desired = await desiredProjectionPaths(input.root, inventory, { ownUnavailable: located.unavailable,
+    scope: { owners, complete: owners.every(owner => complete.some(listed => sameOwner(listed, owner))) } });
   const relaid = complete.filter(owner => !scope.pendingOnly.some(pending => sameOwner(pending, owner)));
   const membership = ownMembershipChanged(input, relaid, own);
   applyOwnerPaths({ input, owners, complete, plan, desired, membership, ...scope });
