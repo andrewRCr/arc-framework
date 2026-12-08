@@ -11,14 +11,12 @@
  * mechanism lives here.
  *
  * Reads run over the standard {@link GitExec}; blob and tree construction need
- * stdin, so they take the {@link GitExecInput} seam — the same split the
- * user-notes path uses between its `exec` and its spawn-backed note writer.
+ * stdin, so they take the {@link GitExecInput} seam.
  *
  * @module
  */
 
 import type { GitExec, GitExecInput } from "./exec.js";
-import { gitFailureText } from "./process-error.js";
 
 /**
  * The shared bound on tree-ref reconcile / retry attempts before a persistently
@@ -102,45 +100,6 @@ export async function readTreeEntriesStrict(exec: GitExec, ref: string): Promise
   return parseTreeEntries(stdout);
 }
 
-/**
- * A discriminating tree read — present entries, a legitimately absent ref, or a
- * genuine git read failure — as opposed to {@link readTreeEntries}, which collapses
- * the latter two into an empty map.
- */
-export type TreeReadResult =
-  | { kind: "entries"; entries: Map<string, string> }
-  | { kind: "absent" }
-  | { kind: "error"; error: Error };
-
-/**
- * Read a ref's tree, distinguishing a legitimately absent ref from a genuine git
- * read failure.
- *
- * {@link readTreeEntries} collapses both an absent ref and a failed read to an
- * empty map — the right fail-open stance for advisory orphan-state reads. The
- * sync-state reconcile cannot afford that conflation: an *errored* read after a
- * successful fetch would otherwise union a tree narrowed to this machine's own
- * key, transiently dropping siblings' entries. This reader returns a tagged result
- * so that one call site can abort on `error` while still unioning normally on
- * `absent`. The discrimination is opt-in there; the fail-open readers are unchanged.
- *
- * @param exec - Standard executor for the `ls-tree` read.
- * @param ref - The ref whose tree to read.
- * @returns `entries` with the key → blob-sha map, `absent` when the ref does not
- *   resolve, or `error` carrying the underlying git failure.
- */
-export async function readTreeEntriesDiscriminating(exec: GitExec, ref: string): Promise<TreeReadResult> {
-  let stdout: string;
-  try {
-    // --full-tree: pin to the tree root regardless of cwd (see readTreeEntries).
-    ({ stdout } = await exec("git", ["ls-tree", "--full-tree", ref]));
-  } catch (err) {
-    const error = err instanceof Error ? err : new Error(String(err));
-    return isAbsentRefError(gitFailureText(err)) ? { kind: "absent" } : { kind: "error", error };
-  }
-  return { kind: "entries", entries: parseTreeEntries(stdout) };
-}
-
 /** Parse `git ls-tree` stdout into key → blob-sha entries. */
 function parseTreeEntries(stdout: string): Map<string, string> {
   const entries = new Map<string, string>();
@@ -153,17 +112,6 @@ function parseTreeEntries(stdout: string): Map<string, string> {
     }
   }
   return entries;
-}
-
-/**
- * True when an `ls-tree` failure means the ref simply does not resolve — git's
- * "Not a valid object name" for a ref that was never created. Every other read
- * failure (a non-tree object, a corrupt object store, an unavailable repo) is a
- * genuine error, not a clean absence. Sibling in spirit to the push
- * discriminators (`isNonFastForwardError` / `isRemoteUnavailableError`).
- */
-function isAbsentRefError(message: string): boolean {
-  return message.includes("Not a valid object name");
 }
 
 /** Hash content into the object store as a blob, returning its sha. */
