@@ -576,9 +576,9 @@ This reuses ordinary delivery reconciliation and adds no new operation.
 operand in `action.attestArgv`, invoke that exact argv, then restart this step. Never
 invoke the placeholder-bearing argv unchanged or substitute the Candidate root verification reference.
 
-`blocked / stop` renders its supplied reason, detail, and structured remedy, then stops. The delivery-native
-`queue-not-atomic` refusal remains a stop and follows its supplied action. `ready / request-approval` continues at the
-ready checkpoint below.
+`blocked / stop` renders its supplied reason, detail, and structured remedy, then stops, except reason `conflict`,
+resolved by hand below. The delivery-native `queue-not-atomic` refusal remains a stop and follows its supplied action.
+`ready / request-approval` continues at the ready checkpoint below.
 
 `blocked` with `retarget` or `reopen-and-retarget` renders the returned reason and remedy, then stops for explicit
 direction to apply that exact remedy. On direction, invoke `remedy.argv` with `remedy.stdin` unchanged.
@@ -591,19 +591,18 @@ stops.
 checkpoint's supplied `remedy.argv` unchanged. The remedy binds the checkpoint's exact movement observation and
 Candidate head. `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and
 `head-contained-by-base / rerun-checkpoint` restart this step. `blocked / stop` and `conflict / stop` stop before every
-later fire point, except a base conflict (`blocked / stop` with reason `conflict`, or `conflict / stop`). Before
-stopping, render the supplied semantic reason, detail, decisive coordinates, and `continuation` remedy or terminal
-explanation. `skipped-clean / continue-reconcile` restarts this step without a push. On `merged / run-quality-gates`,
-request `arc check new-head --from <pre-merge head>`, using the returned `expectedHead`; when the result's
-`dependencyChange` is not null, reinstall the project's dependencies first. Make no applicability or review judgment
-before the checkpoint classifies the exact target.
+later fire point, except `conflict / stop`, resolved by hand below. Before stopping, render the supplied semantic
+reason, detail, decisive coordinates, and `continuation` remedy or terminal explanation.
+`skipped-clean / continue-reconcile` restarts this step without a push. On `merged / run-quality-gates`, request
+`arc check new-head --from <pre-merge head>`, using the returned `expectedHead`; when the result's `dependencyChange` is
+not null, reinstall the project's dependencies first. Make no applicability or review judgment before the checkpoint
+classifies the exact target.
 
-Resolve a base conflict by hand: merge the base without rebasing and resolve it. Commit without a prior approval unless
-the resolution is a design question, with more than one defensible resolution differing in something a user, a test or
-another unit would see; whether it combines both sides or lets one yield does not decide that. Name in the commit body
-each alternative set aside and why it is strictly worse; where you cannot, stop for approval before committing. Then
-request `arc check new-head --from <pre-merge head>`, push, and restart this step; the applicability stop that follows
-reads the resolution.
+Resolve a base conflict by hand, merging the base without rebasing. Commit without a prior approval unless the
+resolution is a design question, with more than one defensible resolution differing in something a user, a test or
+another unit would see; combining both sides or letting one yield does not decide that. Name in the commit body each
+alternative set aside and why it is strictly worse; where you cannot, ask before committing. Reinstall dependencies if
+the merge changed a lockfile. Then request `arc check new-head --from <pre-merge head>`, push, and restart this step.
 
 For `merged / run-quality-gates` only, push the reconciled head.
 
