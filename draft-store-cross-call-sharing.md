@@ -461,6 +461,10 @@ the morning trace's starts, and where each goes:
   were scratch folders of other, ended units.
 - Unseen for longer: a stale checkout, an orphan branch, paused work and a stale personal reference, until a
   session opens in the primary.
+- Built ahead of this unit (decision 31): the three rows whose gates stand alone in `commands/status/run.ts`, the
+  sweep with its private roster, the orphan-branch sweep and paused work. The user-reference row is this unit's:
+  the primary needs a form of the probe with no unit, and the session-context scan left in a unit's checkout costs
+  a listing of every unit until the reads sized by need land.
 
 ### The pull at session start
 
@@ -1050,8 +1054,11 @@ Decided 2026-12-08, 3:16 pm CT ("yes, agreed; go ahead"), on the choices put at 
 
 Decided 2026-12-08, 3:23 pm CT ("yes", to `project-manager.ARC`, which relayed it):
 
-31. **Decision 24 is built now, as Errand `39a1bb42`.** It is first on `primary.ARC`'s queue and no longer waits for
-    this unit's build. This unit's check measures its result.
+31. **Decision 24 is built now, as Errand `39a1bb42`,** first on `primary.ARC`'s queue, and no longer waits for
+    this unit's build. The same "yes" covered decision 25's parts if they proved small and separable: the
+    stale-worktree sweep, the orphan-branch sweep and paused work are captured as `1d0fb77d` and open folded into
+    that Errand. The user-reference report stays in this unit's build, as do the rule and its ADR line. This
+    unit's check counts both results.
 
 ### ADR dispositions (decision 18)
 
@@ -1146,7 +1153,9 @@ its one store read (`readEmissionStateVersion`) already takes the command's stor
 
 - Nothing `git-read-reuse` builds: the batched point reads and the two reconcile loops, the Markdown fix's directory
   resolution, the push-URL read, the follow and copy fixtures.
-- The freshness note's narrowed window (decision 24): Errand `39a1bb42` builds it, and this unit's check holds it.
+- The freshness note's narrowed window (decision 24) and the three probes decision 25 moves to the primary whose
+  gates stand alone (the stale-worktree sweep, the orphan-branch sweep and paused work): Errand `39a1bb42`, with
+  `1d0fb77d` folded in, builds them, and this unit's check holds them.
 - Nothing personal inbox `7f8cad9b` holds: the change window's linear replay (the Errand `store-replay-linear`),
   a projection rebuild past a threshold or on request, and the lease's renewal through a long replay.
 - No sharing on the review and Candidate paths: `arc review local prepare`, `attest`, the Candidate readers and
