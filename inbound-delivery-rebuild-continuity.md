@@ -263,3 +263,21 @@
 
 - _Captured during:_ `review-coverage-cadence` draft-design, 2026-10-16.
 
+### `[ ]` **Start the re-scope from `review-orchestration-right-sizing`'s delivery boundary**
+- _Shapes:_ `Scope boundary, and what publication reads as verification evidence`
+- _Created:_ `2026-12-08`
+- _Id:_ `ffb58c84`
+
+- _Observation:_ on 2026-12-08 the Owner decided that review moves to one head-bound model for an Errand, a singleton
+  and a stack member, and that the Candidate record is deleted for every vehicle: `review-orchestration-right-sizing`
+  moves the Errand and the singleton, and this unit moves the stack when it rebuilds it. This draft's Purpose (make
+  justified Candidate evidence survive a rebuild) rests on the record that decision removes.
+
+- _Approach:_ re-scope from that unit's draft, § Delivery Boundary and § Grooming Status (the Candidate cut). It names
+  what the stack reads from the record today: an identity threaded through publication and the terminal claim, the
+  recognized head, and the acknowledgement a member's review fix appends. Five entries routed here the same day
+  (`b082df4c`, `fc876e9d`, `efacf5ba`, `34b2d81e`, `1042abaa`) carry the stack's review-facing concerns; two of them
+  need the re-scope to admit what the present scope boundary excludes.
+
+- _Captured during:_ `review-orchestration-right-sizing` draft-design, 2026-12-08.
+
