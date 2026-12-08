@@ -28,7 +28,7 @@ planning basis and § References outside the import graph.
   What the tracked-state removal changed leaves the rule's result unchanged and is recorded in place in
   `notes-cutover-decompose-removal.md` § Inventory at the planning basis: `readAdvanceBaseMap` and the exposed options
   already gone, five more modules already unreachable, and `decompose-candidate.ts` going whole. All four prerequisites
-  hold (§ Prerequisite evidence pointers).
+  hold, and the Owner confirmed the renaming sweep had not started (§ Prerequisite evidence pointers).
 
 ### `[ ]` **1.2 Route every `arc decompose` invocation to the store implementation**
 
