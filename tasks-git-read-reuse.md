@@ -181,7 +181,7 @@ _Design decisions:_ Each answer this phase reuses lives in the reader's own call
 the store operation scope (the push URL). None lives in module state, is keyed by an executor, or is reached through an
 ambient context (§ 1).
 
-### `[ ]` **2.1 The Markdown fix's Git directories resolved once per run — § 3.1**
+### `[x]` **2.1 The Markdown fix's Git directories resolved once per run — § 3.1**
 
 - _Goal:_ `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every candidate
   against them, each path keeping its own containment check (`assertOutsideGitDirectories`) and its own refusal.
