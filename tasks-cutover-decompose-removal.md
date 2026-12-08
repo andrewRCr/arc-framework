@@ -71,11 +71,9 @@ the step that breaks it.
 - _Goal:_ The repository plan, projection, tree, conservation, retirement-delta, thinning, sweep, plan-composer and
   preflight modules are gone, and nothing live imports them.
 
-    - Modules, suites and mixed-suite cases: `notes-cutover-decompose-removal.md` § Deleted modules and § Tests,
-      batch 2.2.
-    - `src/lib/local-vitest-runner.ts`: drop `work-unit/decompose-v3-repository-plan` from `ARC_CONTRACT_SUITES`,
-      with its row in `unit/vitest-controller-logic.test.ts`.
-    - Prune the suppression record.
+- _Outcome:_ The nine batch 2.2 modules and their seven suites are gone, with the repository plan's contract-suite
+  entry and its controller test row. The store path's scaffold, allocation, binding and dependency suites under
+  `unit/lib/decompose/` already assert the behavior these suites shared with it.
 
 ### `[ ]` **2.3 Delete the operation core and cut the type-only modules down**
 
