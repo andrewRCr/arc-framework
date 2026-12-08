@@ -213,26 +213,11 @@ dormant path reads or writes notes state except through the pieces held for the 
 - _Goal:_ On both arms `arc sync` takes no `-y` (`--yes`), which `--no-input` replaces, and its JSON interlock state and
   the audit entry's snapshot carry no `notesPush`.
 
-    - Build `test-first` (one behavior at a time):
-        - `arc sync --help` shows no `-y`, and `arc sync -y` and `arc sync --yes` are refused as unknown options.
-        - `arc sync --json`'s interlock state has no `notesPush`.
-    - The `-y, --yes` option on `sync`'s registration (`cli.ts`), with `yes: "authority"` in its interaction binding
-      (`withInteractionContext`) and `SyncOptions.yes`; `-y`'s option site in `syncCommandInputPolicyDeclarations`
-      and its echo in the inspection failure path's JSON remedy argv (`handlers/sync-worktree-inspection.ts`);
-      `--no-input` already makes the run non-interactive (`resolveInteractionContext`).
-    - `notesPush` in `InterlockState` (`handlers/sync.ts`) and `SyncInterlockStateSchema` (`lib/release/schema.ts`). The
-      audit schema narrows in place at version 2.
-    - The fixtures and expectations that carry `notesPush` in an interlock state drop it: the sync interlock states
-      `unit/sync-orchestrator.test.ts` expects, and the audit fixtures in `unit/release/audit-log.test.ts`,
-      `unit/release/schema.test.ts`, and `unit/validation-surfaces/projection-fidelity.test.ts`. The resolved setting of
-      the same name stays until Task 4.4. `e2e/materializing-fetch.e2e.test.ts` runs `sync --json --dry-run` without
-      `--yes`, so the expected retry argv it derives from those args drops it too.
-    - The direct `handleSync` calls that pass `yes: true` drop it and keep their non-interactive interaction contexts:
-      the four in `integration/multi-clone.test.ts`'s Errand describe ("errand-ref cross-clone sync regression") that
-      Task 4.1 leaves, in its reconcile, remote-only record, ambiguous-history, and unavailable-remote cases.
-    - Task 4.2's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
-    - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
-      removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
+- _Outcome:_ `arc sync` registers no `-y`, its option site and binding are gone, and the inspection failure's retry argv
+  no longer echoes it. The interlock state and the version 2 audit schema carry `pushInterlock` and `syncInterlock`
+  alone. `e2e/cli-help.e2e.test.ts` pins `-y` and `--yes` as unknown options and absent from `arc sync --help`, and
+  `e2e/sync-purity.e2e.test.ts` pins the store arm's interlock state. The in-repo arm's unit expectations failed before
+  the source change. The remaining `notesPush` hits are the resolved setting and its migrator, which Task 4.4 removes.
 
 ### `[ ]` **4.3 The sync-state ref, the partial-push markers, and the machine-ID wrappers — § 2.7, D4**
 
