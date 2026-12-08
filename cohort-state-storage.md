@@ -219,6 +219,12 @@ stamp and landed version until recording completes before reuse. Missing entry I
 reading its history only when needed and read-back names a different version; unavailable evidence holds safely.
 The recording-only continuation preserves the existing guarded installation and ID-matcher ambiguity rules.
 
+Amended 2026-12-08 — `git-read-reuse` extends D1 forward in `spec-git-read-reuse.md` § 2.1: `Store` and
+`ReadOnlyStore` gain optional `readMany` and `lookupSlugs`. Each answers every item in input order exactly as its
+per-item `read` or `lookup` would, from one tip listing or one lookup capture per attempt, and a thrown failure fails
+the whole call with no partial result. A store or view that changes, pins, observes or retries a read does not offer
+them, so its callers read item by item as today.
+
 ### Soft coordination
 
 - **Landing.** Every program work unit lands single-branch with chunked review until the program completes. A work
