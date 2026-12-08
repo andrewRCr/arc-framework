@@ -1,0 +1,138 @@
+# Notes: review-orchestration-right-sizing
+
+## Planning review
+
+### Design review
+
+#### Pass 1 of 2 (2026-12-08), ended as re-entered
+
+- **Artifact:** `draft-review-orchestration-right-sizing.md`, sha256
+  `783ce7df8158bc46e1251da5a39a10d7ca8230d74cf3d30f2b7577a90fad936f`, kept as `draft-reviewed-pass-1.md`.
+- **Look:** one fresh whole-target reviewer, Codex gpt-6.2-astra (xhigh), headless on a push-disabled disposable clone
+  detached at `a6cb1bece0`; 620 s. Given the draft, the cohort record, five ADRs, both rule files, three strategies, a
+  neutral key-file list and the two briefs. It loaded no session files and could not read the store.
+- **Rubric:** `assess-draft-readiness`, `assess-design-proportionality`, `design-audit` and `source-grounding` at
+  artifact scope. Fold verification on.
+- **Look files,** in the work unit's run folder under `look-files/`, each named by its content hash: the prompt
+  `1eb0ba0dc7e37461256cd84c2a556db50815722ef8fddee0e6bee9fc37e7dfef.md` and the report
+  `0c93b42ea3a6282ec2e2d8d0c4aabd241b912a317a169b0261fdcdffe05188f4.md`.
+- **Stored record:** `review/adversarial-pass`, activity `draft-readiness`, number 1, version
+  `sha256:e58642b0975f6e3ee1cf13346c1b2ba15384f076b460bf1235a7215b0c7a5d81`. Written at the approval and before any
+  fix, so it names the draft version that was reviewed.
+- **Result:** 23 findings, verified at source at the reviewer's grades: 6 critical, 14 major, 3 minor; none
+  unsupported. F1, F2 and F5 were reproduced in a scratch repository with the contribution proof's own Git arguments.
+- **Dispositions:** all 23 approved as fixes (the Owner, 1:18 pm CT, "ok - agreed on both"): eight local corrections
+  applied in place, fifteen new-design fixes made through shaping.
+- **Stop reason:** re-entered. The return to shaping was offered with a recommendation to accept, against folding all
+  23 inside the loop, and the Owner accepted it in the same answer. No fix check was offered and no next-pass decision
+  was given. A fresh loop follows readiness, with a fresh cap; its first pass takes these findings as context and not
+  their folds.
+
+Findings, with each verified grade, fix tag and account. Every finding originates in the original artifact.
+
+- **F1** (critical, new design). The carry proof can accept the loss of a reviewed change. Confirmed at source and by
+  probe. `comparisonBase` in `git-review-contribution-applicability.ts` takes merge-base(priorHead, currentBase) when
+  the head changed. In a scratch repository where base fast-forwarded to the first reviewed commit and then reverted
+  it, the proof's own Git arguments accept the final head from that recomputed base, and report the lost path from the
+  reviewed base. The rule must measure from the base and head as read.
+- **F2** (critical, new design). An unrelated commit can hide reviewed work lost through a clean merge. Confirmed by
+  probe. With base adopting and then reverting the reviewed edit and one unrelated branch commit after, the end-to-end
+  comparison reports two differing paths, the branch's own commits touch one, and both merges' remerge diffs are empty,
+  so a reader given commits and merge departures never sees the loss, and the empty-range fallback does not fire. The
+  read's subject must be the full difference from the expected tree.
+- **F3** (critical, new design). Exact-head verification loses its witness when the criteria read is off. Confirmed in
+  the draft's own text and the cohort record. Ground rules let a project set the criteria read to `none`, and the
+  posture skips it where no subagent can run, while The head-bound model names that read's pass record as what says
+  which head was verified. No exact-head witness exists on that path.
+- **F4** (critical, new design). A stored criteria pass can name a head or design the evaluator never read. Confirmed
+  at source. `recordApprovedAdversarialPass` reads the checkout HEAD and the stored artifact versions when it records,
+  with no expected head in the request, and advance approval lets fixes start before the ask. `readArtifactVersions`
+  requires one `work-item/spec` for a criteria pass, which a layered design lacks.
+- **F5** (critical, new design). An approved fix followed by a disjoint base merge both preserves and expires the same
+  stop. Confirmed by probe. Measured from the acceptance head, an approved fix followed by a disjoint base merge
+  differs by the fix's file; measured from the fix's head nothing differs. The two rules in The Owner-accepted stop
+  give opposite results for that movement.
+- **F6** (critical, new design). A direct push to base has no later exact-head integration interlock. Confirmed in
+  `run-errand` § Ship — partial protection, `settlePartialErrandAtRuntime` and ADR-042 item 6: the push to base is the
+  landing, with no pull request and no later merge step, so a check or approval after publication protects nothing
+  there. The draft says the sequence holds unchanged.
+- **F7** (major, new design). A disabled fix read also removes the proposed verification of affected criteria.
+  Confirmed in the draft: the fix's read is the only step that names the criteria a fix touches, and an accepted stop
+  given with the fix declines that read. The inbound table also calls the verification stop the same stop that Design
+  treats as separate.
+- **F8** (major, new design). Hosted-only routing cannot deliver the promised private code pass. Confirmed at source:
+  `sourceDiagnostic` returns `source-awaits-change-request` for a source that requires a pull request when none exists.
+  A project with only hosted sources has no read before publication, and a partial Errand never opens a pull request.
+  The code-review off value is also unaddressed in the sequence.
+- **F9** (major, local correction). The formal author check and advance approval still conflict with the commit
+  invariant. Confirmed in three shipped passages: the mutation guard lists the author check among formal passes, the
+  Review-Increment Invariant makes complete-set approval the commit gate for a finding-driven fix, and `review-triage`
+  forbids applying an individual fix early. The draft named one sentence as changing and did not say what the advance
+  word releases.
+- **F10** (major, new design). The combined findings ask has no rule for a material criteria finding beside clean code
+  review. Confirmed: `verification-review` § Independent companion gives criteria evidence no lane progress, and the
+  draft's bar counts critical and major findings in a combined ask without naming their source.
+- **F11** (major, new design). Matching headSha does not qualify this project's hosted verification. Confirmed in
+  `DEV-RULES.PROJECT` § Hosted CI before verification attests: only a run at the pushed verified head with no
+  diagnostic input set attests, recorded by run ID. The draft names any hosted run at the head and places the push
+  after the publication ask.
+- **F12** (major, new design). Merge-before-archive leaves the default lifecycle checkpoint permanently incomplete.
+  Confirmed at source: `readLifecycleSummary` requires Shipped and completed before merge under `archive.cadence:
+  with-integration`, the schema's default, and Integrating and active under `manual`. The throughline's step 6 puts the
+  archive after the merge.
+- **F13** (major, local correction). Path treatment depends on the owning work unit and projection. Confirmed at
+  source: `classifyPathTreatment` returns `evidence-neutral` for the spec export only when its context names the owning
+  work unit, and consults the supplied projection paths. The draft said twice that it reads the path alone.
+- **F14** (major, new design). A failed proof is treated as an inspectable change. Confirmed at source: the proof's
+  result schema includes `contribution-endpoints-unverified`, `git-failure` and `merge-tree-write-tree-unsupported`,
+  and the producer also returns missing and ambiguous merge bases and moved endpoints. The rule sends any refusal to a
+  range read.
+- **F15** (major, local correction). The proposed ADR-029 amendment changes a decision it labels unchanged. Confirmed
+  in ADR-029's Decision text and the ADR strategy's tier table: item 2 gives the agent the bounded applicability and
+  review-strength judgment, and the rule gives the carry and the range to the CLI at a moved head. The disposition
+  called the item unchanged. Fixed as a disposition: the new ADR displaces item 2 at a moved head, with a note on
+  ADR-029.
+- **F16** (major, new design). Review teardown assumes the pre-flip storage owner for portable evidence. Confirmed at
+  source: `bindReviewFamilyPorts` binds outcome, evidence and decision ports to the work item on the stored backend,
+  `copyArchiveEntries` copies the item's entries to the archive, and the adversarial-pass check refuses removal. Only
+  repository-common in-flight state would go at teardown.
+- **F17** (major, new design). One immutable pass written at first approval cannot contain later fix-check rounds.
+  Confirmed at source: `registry.ts` registers `review/adversarial-pass` as create-only, the method attaches later
+  rounds to the same pass, and the draft offers two timings without choosing one.
+- **F18** (major, new design). Three review-policy choices explicitly remain open inside the declared build. Confirmed
+  in the draft: `7d37c13d` and `160d770a` are marked open inside Design, and `982cfcf5` lists three exclusive outcomes
+  while the inbound table calls it decided.
+- **F19** (major, local correction). Later hosted findings can invalidate completion content after its final authoring
+  point. Confirmed: the draft admits later hosted findings and their fixes while saying nothing is authored after
+  review; `code-review` § Hosted settlement already requires the description update after a pushed fix.
+- **F20** (major, local correction). The detached-Errand example omits the guard on the current response path.
+  Confirmed at source: `requireResponseErrand` throws before a response is proposed or persisted when no active claim
+  matches, so a detached head no longer writes an approved record with a null binding. What remains true is that no
+  verb repairs a record written earlier.
+- **F21** (minor, local correction). The two applicability selections share a public command still required by stacks.
+  Confirmed at source: `arc candidate applicability resolve` dispatches both selections and a delivery member's through
+  one handler in `handlers/candidate.ts`.
+- **F22** (minor, local correction). The new common-directory plumbing targets a reader that no longer constructs a
+  publisher. Confirmed at source: `readReviewCheckoutErrandSelection` reads a checkout marker and the supplied store
+  and builds no publisher.
+- **F23** (minor, local correction). The initial attestation and a convergence attestation check different evidence.
+  Confirmed at source: the reuse refusal in `runAttest` sits on the pending-convergence path over a supplied fresh
+  reference; the initial attestation does not perform it.
+
+Local corrections applied to the draft on 2026-12-08:
+
+- **F9:** The sequence up to publication and Looks, findings and the ask name the shipped passages that change and what
+  the advance word releases (applying and committing; a push and hosted settlement wait for the ask).
+- **F13:** After the head moves (two places) and The sequence up to publication say that path treatment needs the
+  owning work unit and the projected paths.
+- **F15:** ADR dispositions record the new ADR as displacing ADR-029's second item at a moved head, with the amendment
+  noting it; applicability by head movement is no longer listed as decided in another unit.
+- **F19:** nothing is authored after review on a clean landing only; a fix after publication that changes a shipped
+  outcome or adds a deferral refreshes the release notes and the description and counts as a deviation.
+- **F20:** entry `46bbfc5a` keeps only the missing repair verb.
+- **F21:** the selections' removal is stated at the request and the vehicle; the shared command stays for a stack
+  member. The Delivery Boundary says so too.
+- **F22:** the site list is cut; the objective and its counting test stay.
+- **F23:** the reuse refusal is credited to the convergence attestation only.
+
+Shaping after the re-entry is recorded in the draft, by subject, as each reopened item settles.
