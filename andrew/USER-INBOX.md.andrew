@@ -4266,13 +4266,17 @@
   `resolveNamedReviewWorkUnitInvocation` (`scripts/review-gate/runtime/review-work-unit.ts`), which reads the slug alone
   (`readWorkUnit(store, name)`), so when a new live unit reuses an archived, still-unmerged unit's slug, they select
   the live unit from the archived checkout and stop (`lifecycle-incomplete`, "No managed Candidate record exists").
-  `arc publish <slug>` and `arc reopen <slug>` bind the generation the checkout's marker names, but fall back to the
-  slug when the checkout has no marker and only its branch links the archived generation. Every case ends in a refusal
-  rather than a write to the wrong unit. Reproduced by probes in the `shipped-publication-refresh` fix check.
+  `arc publish <slug>` and `arc reopen <slug>` read the slug alone too (`resolvePublicationTarget` in
+  `handlers/lifecycle.ts`), while attestation binds the checkout's own generation, so sequential commands in one
+  checkout can target different generations. Every case ends in a refusal rather than a write to the wrong unit.
+  Reproduced by probes in the `shipped-publication-refresh` fix check and second complete pass; a publish-only marker
+  binding was tried there and cut back, because it left the commands disagreeing (uppercase marker UID, branch-only
+  link).
 
-- _Approach:_ bind the checkout's own generation in the shared resolver when no generation is selected: the marker's
-  UID, else the branch link (as attestation's `resolveOwnedCandidateGeneration` does); cover it with a namesake e2e
-  from an archived singleton's stale publication through `arc integrate merge`.
+- _Approach:_ bind the checkout's own generation in the shared resolvers (`resolveNamedReviewWorkUnitInvocation` and
+  `resolvePublicationTarget`) when no generation is selected: the marker's UID, else the branch link (as attestation's
+  `resolveOwnedCandidateGeneration` does), so every command agrees; cover it with a namesake e2e from an archived
+  singleton's stale publication through `arc integrate merge`.
 
 - _Captured during:_ the `shipped-publication-refresh` Errand's fix check (deferred finding).
 
