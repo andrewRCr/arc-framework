@@ -1,0 +1,200 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Goal: attack the specification `.arc/active/current/spec-git-read-reuse.md` and answer the gate question: is this spec
+ready for finalization? That means it is a complete, unambiguous technical contract that a task list can be built
+from and validated against; it carries every binding decision of its approved design draft; it is proportionate to
+its problem and fit for its purpose; and every claim about shipped code and every measured figure is grounded in the
+source at this checkout and the supplied evidence. This is pass 2 of the loop.
+
+Rubric (read each method file; apply its default section):
+- .arc/system/methods/spec-review.md at the `detailed` form, full depth: both common reader checks (reader
+  independence, binding completeness), coherence, and grounding through
+  .arc/system/methods/source-grounding.md (behavior-grade checks, propagation sweeps, named actors).
+- .arc/system/methods/assess-design-proportionality.md — does each material mechanism trace to a goal, constraint,
+  failure mode, or trust boundary; is there a less elaborate credible alternative; is rigor scaled to consequence?
+- .arc/system/methods/design-audit.md — efficacy, fit, and material proportionality.
+- The spec's form: .arc/reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md.
+- Standing rules: .arc/system/rules/DEV-RULES.ARC.md and .arc/system/rules/DEV-RULES.PROJECT.md;
+  .arc/reference/strategies/project/strategy-storage-evolution.md for the store-facing parts.
+
+Artifacts (paths relative to this clone — read them directly before forming any finding):
+- Artifact under audit: .arc/active/current/spec-git-read-reuse.md (copied in; not tracked in Git here).
+- Upstream chain: .arc/active/current/draft-git-read-reuse.md, the approved design draft the spec crystallizes. The
+  draft instructed the spec stage to build a counter, re-measure every target with it, and restate any target whose
+  basis moved; text the spec changes from the draft should be read against that instruction.
+- Records the spec cites (copied in; untracked here):
+  .arc/backlog/planned/state-storage/cohort-state-storage.md;
+  .arc/completed/2026-q4/25_store-operation-git-access/spec-store-operation-git-access.md;
+  .arc/backlog/planned/store-cross-call-sharing/draft-store-cross-call-sharing.md;
+  .arc/active/in-flight/cutover-notes-removal/spec-cutover-notes-removal.md.
+- Measurement evidence (review-evidence/counter/): the counter the spec's § 5 defines. `spawn-hook.mjs` is a Node
+  preload that records each Git start (arguments, working directory, Git environment subset, exit or launch failure,
+  JavaScript stack, Vitest test name, invocation scope). `grr-plugin.mjs` is a Vite transform of the test modules and
+  `grr-runtime.mjs` its runtime, which open invocation scopes. `grr-vitest.config.template.mts` and `run.sh` run one
+  test file under them with `GIT_TRACE2_EVENT` set. `count-v5.mjs` computes totals, repeats, servable repeats and
+  reader rankings from one run; `fixture-share-v4.mjs` computes a fixture's share of a run's starts.
+  `summaries/*.txt` are their outputs for each run at main 00c64171. The raw runs (rows/*.jsonl and trace2/) are at
+  /home/andrew/dev/agents/arc-framework/runs/git-read-reuse/counter/runs/<run>/; read them there without writing, and
+  re-run the analysis if you need to, for example
+  `node review-evidence/counter/count-v5.mjs /home/andrew/dev/agents/arc-framework/runs/git-read-reuse/counter/runs/ppd-base`
+  (it only prints). Run names: ppd-base (pre-publication-delta.test.ts), rsbm-base
+  (review-status-base-movement.test.ts), ppcp-base (pre-publication-correction-proof.test.ts), markdown-fix-base,
+  follow-copy-handoff-base, copy-journal-exits-base, session-init-here (one `arc status --session-init` in a
+  checkout), and rfl-base (review-fan-out-lifecycle.test.ts, partial: the run stopped at its memory cap).
+- Source: packages/arc-framework/src and packages/arc-framework/__tests__ at this checkout (main 00c64171). The spec
+  names symbols in backticks; locate them with grep. Key areas, not necessarily complete: lib/store/ (the ref backend,
+  its read coordinator, lookup and operation scope), lib/work-unit/ (lifecycle revalidation and the Candidate
+  readers), lib/delivery/ and lib/evidence-applicability/ (contribution proofs), scripts/review-gate/ (review ports,
+  readiness, the local repository target and lock helpers), lib/git/, and the markdown fixer under scripts/.
+
+Orientation (paths — read them directly before forming any finding):
+- .arc/reference/briefs/AGENT-BRIEF.ARC.md
+- .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+
+Context only, not the search frontier. Each line gives a finding as its look reported it, then the change made to the
+spec for it.
+
+Pass 1:
+1. [major] The zero-listing guarantee omits archived UID reads and recovery attempts. Change: § 2.1's listing bound
+   holds per attempt, archive fallbacks included.
+2. [major] Forwarding readMany can discard the state and observations that authorize a write. Change: the batched
+   reads became optional members, offered only by the stores § 2.1 names; any other store reads item by item.
+3. [major] The history-retry wrapper has no batch refusal policy. Change: as for 2.
+4. [major] Direct review-store commits bypass the proposed listing invalidation. Change: the review response port's
+   held listing was dropped and is declined under Alternatives.
+5. [major] Reading an object successfully does not keep it present for the command. Change: § 1 lists object removal
+   as accepted staleness.
+6. [major] The servable-read grammar admits mutable answers and merges distinct executions. Change: § 1's exact forms
+   and § 5.3's closed list.
+7. [major] The Candidate reader instructions conflict with the freshness and exact-form rules. Change: an observer's
+   ref and `HEAD` reads stay fresh while its full-ID reads may be shared; the subject diff keeps its form.
+8. [major] One merge-tree canary read per command loses a tested recovery path. Change: first limited to a completed
+   probe; the item was later dropped (round 1, 7).
+9. [major] The spec reverses the approved bare-object-ID decision. Change: the decline is recorded under Alternatives.
+10. [major] The follow-on trigger now makes a different decision on the same measured run. Change: none.
+11. [major] Two target calculations use the wrong measured populations. Change: the figures were corrected.
+12. [major] The counter's total and invocation counts do not cover the same Git starts. Change: § 5.1, reworked
+    again in rounds 1–3.
+13. [major] The counter counts an in-flight read as an earlier successful answer. Change: concurrent duplicates are
+    reported beside the trigger.
+14. [major] The measurement harness can stamp one checkout's head on another checkout's tests. Change: the counter
+    runs the measured checkout's configuration.
+15. [major] The alias transition rule admits renamed cohorts. Change: § 2.2's alias loop was corrected.
+16. [major] The fixture tasks lack an identifiable setup boundary in three named suites. Change: § 4 was narrowed to
+    the follow, copy and pre-publication-delta fixtures; a per-command target was added for
+    pre-publication-correction-proof.
+17. [minor] The failure-wins rationale overlooks caller recovery. Change: after a thrown batched call, the loops run
+    today's item-by-item reads.
+18. [minor] The introduction misidentifies a session probe and miscounts review-status cases. Change: corrected.
+
+Fix check, round 1 since pass 1:
+1. [major] The per-item fallback no longer stops at the first refusal or conflict. Change: no fallback helpers; a store
+   without the batched reads runs today's loops, and after a batched call throws, each loop runs today's loop and
+   returns what it returns.
+2. [major] The listing bound still misses unreadable live tips and torn listings. Change: a UID read skips the listing
+   only when its live UID ref resolves to a commit; a torn listing is listed again within the attempt.
+3. [major] The servable grammar still admits writes and configuration-dependent answers. Change: `diff` and
+   `merge-tree` left § 5.3's list; a configuration write ends a stretch.
+4. [major] Pending duplicates still enter the trigger numerator and reader rankings. Change: none; concurrent
+   duplicates stay reported beside the trigger.
+5. [major] Exact-argv reconciliation loses distinct Git starts. Change: § 5.1's population was redefined, and again in
+   round 2.
+6. [major] The harness can still stamp a different checkout's head on the tests. Change: the counter's test
+   configuration is rendered from the measured checkout.
+7. [major] A failed merge-tree execution can become a command-wide capability answer. Change: § 3.1's merge-tree
+   capability item was dropped and is declined under Alternatives.
+8. [minor] The copy-suite savings estimate removes its retained template build. Change: the follow and copy savings
+   were restated, and the copy target moved from 15% to 12%.
+
+Fix check, round 2 since pass 1:
+1. [major] Counting failed launches as Git processes. Change: § 5.1 counts from Git's trace2 and its process ancestry;
+   a launch that fails before Git runs starts no process.
+2. [major] Distinct starts hidden in the trace diagnostics. Change: as for 1; the spawn record only attributes.
+3. [major] Earlier answers left eligible after some configuration writes. Change: § 5.2, a configuration write ends
+   every stretch in the invocation.
+4. [major] A ref pattern admitted that the closed servable list excludes. Change: § 5.3, options that select refs
+   exclude a read with or without a value.
+5. [major] merge-tree writes counted as repeated reads. Change: § 5.2, `merge-tree --write-tree` is a write.
+6. [major] The revised ranking overstates the coverage of the specified reader fixes. Change: the coverage statements
+   were restated; they were later cut (round 4).
+7. [minor] The merge-tree decline's probe-cost explanation leaves out repeated canary reads. Change: the decline drops
+   its counts.
+
+Fix check, round 3 since pass 1:
+1. [major] The coverage figures credit reads that occur in separate target derivations. Change: § 3.1 item 4 was
+   widened to share the local review target's full-ID reads across a command's derivations; reverted in round 4.
+2. [major] Synchronous launch failures can become successful repeat candidates. Change: the spawn record marks failed
+   launches, synchronous ones included.
+3. [major] Trace2 nesting can put Node-launched Git in the Git-child bucket. Change: § 5.1 decides nesting by
+   ancestry.
+4. [major] A configuration write can bypass the invocation-wide stretch reset. Change: § 5.2, any `git config` the
+   counter does not recognize as a read ends every stretch.
+5. [major] The closed servable list still admits ref selection. Change: § 5.3, each command's options are a closed
+   list; a full-ID read with any other option is not servable, and each run reports how many it had.
+6. [major] The two-commit merge-tree write can still count as a read. Change: § 5.2 and § 5.3, `merge-tree` in any
+   form is a write.
+
+Fix check, round 4 since pass 1:
+1. [major] The coverage figures still credit reads outside the named preparation and confirmation paths. Change:
+   § 3.1 item 4 was cut, and sharing the local review target's reads is declined under Alternatives; the reader
+   coverage percentages were cut throughout.
+2. [major] Command-wide reuse can bypass a fresh check that a delivery member still exists. Change: as for 1; the
+   decline names the member check and the confirmation under the review lock as reads a seam memo keeps fresh.
+
+Other changes approved during the loop: the per-command targets for review-status-base-movement (25% to 20%) and
+pre-publication-correction-proof (20% to 15%) were restated after the item 4 cut; § 3.1's later items were renumbered.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: you may write only under review-probes/ in this clone and the report file; change no file under review and
+no repository. Probes that would mutate a repository run against a disposable copy under review-probes/. Do the work
+yourself; don't delegate.
+
+Return exactly this report shape, then a short list of what you could not check:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner (author | separation-failure | independent)
+                #   by source-grounding's rule, and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
