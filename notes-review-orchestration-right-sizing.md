@@ -167,3 +167,9 @@ The draft holds each decision, by subject. Settled so far:
   and two stale lines in the cohort record were corrected. A delegated source inventory of review record readers
   returned partial; its report and `local-review-default`'s three review reports are the basis, with the cleanup sweep
   read directly.
+- **Readiness after shaping** (2026-12-08, 2:57 pm CT). The author's re-check softened two claims (which writes carry a
+  code head; what the pull request's CI run covers) and left the cross-owner reader list attributed to
+  `local-review-default`'s review. Entry `7facc33a` became a non-goal (the Owner, "yes"). The stage verbs' owner is
+  settled outside this unit (`chunk-scope-binding`). The inbound table's last column was rewritten as pointers.
+  Readiness: all four criteria clear by the author's assessment; proportionality re-read `proportionate`. The Owner
+  approved a fresh review loop in the same answer.
