@@ -20,21 +20,13 @@
   landable parts become their own work units and the coupled design stays here. Names are under Boundary.
 - **Resolved:** every decision is under Design, by subject.
 - **Open:**
+    - What an accepted stop does when a base update makes a new head. Where none is made, `arc base drift`'s `movement:
+      disjoint` already serves (`b6355673`). A base merge commit is a commit the stop's ask did not cover, and no
+      shipped proof witnesses that only a clean base move happened (see Non-goals), so the lean is that it ends the
+      stop and the session asks once.
     - Two throughline lines wait on `applicability-by-head-movement`: who judges an overlap with base movement, and
       when a hand-resolved base conflict stops. With them, how a lane closes under `full-final` once the applicability
       ask goes (Coordination).
-    - An unvalidated assumption: what witnesses "only a clean base move happened, and the change's own diff is
-      unchanged" once a base update has made a new head. The merge approval's carry and item 4 of What must hold rest
-      on it, and so does the accepted stop wherever its base move makes a new head; where none is made, `arc base
-      drift`'s `movement: disjoint` already serves (`b6355673`). From `applicability-by-head-movement`'s read of
-      `git-contribution-proof.ts`, with four cases reproduced in a scratch repository: an accepted result
-      (`tree-equality`, `mechanical-reapply`) witnesses the second half, since the new head's tree is the reviewed
-      contribution re-applied on the new base. Nothing in the proof witnesses the first half: a session commit resolved
-      to base's side still reports `mechanical-reapply`, and two clean base merges with no branch commit can report
-      `contribution-diverged`. The first half needs facts about the range (every commit from the old head to the new
-      one is a base merge whose resolution equals Git's automatic merge), and no shipped code states that; the nearest,
-      `proveReviewDeltaRange`, proves the opposite shape. The decisions stand as made; the witness would be new
-      mechanism.
     - The trace of what the work-unit checkpoint guards that the Errand's merge does not is partial (The head-bound
       model).
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
@@ -88,8 +80,7 @@ The July capture's seam still holds and is kept as the test for what must surviv
 ## Throughline
 
 One page, stated without mechanism, so it reads the same whichever records carry it. Agreed as written by the Owner on
-2026-12-08; the open items it left were settled the same day and are under Design. Item 4 of What must hold was amended
-that day. Two lines are in question in `applicability-by-head-movement`'s planning: who judges an overlap with base
+2026-12-08; the open items it left were settled the same day and are under Design.  Two lines are in question in `applicability-by-head-movement`'s planning: who judges an overlap with base
 movement, and when a base conflict resolved by hand stops for the Owner. A restatement of both (the Owner, 11:49 am CT)
 rested on the contribution proof subtracting base movement, which that unit's draft review then showed it does not
 always do. Both lines read here as first agreed until that unit settles them. The Owner's test for a hand resolution
@@ -100,8 +91,7 @@ always do. Both lines read here as first agreed until that unit settles them. Th
 1. Review, verification and merge each bind to an exact head.
 2. A reviewer is never the author, and the session verifies every finding against source.
 3. Declining, deferring or regrading a finding, and stopping short of convergence, are the Owner's.
-4. Merge needs the Owner's approval of that exact head, which carries only through a base update the CLI proves
-   clean (amended 2026-12-08).
+4. Merge needs the Owner's approval of that exact head.
 5. A red gate is never reported green.
 6. The session never judges whether a check applies to its own commits.
 
@@ -455,17 +445,6 @@ From the inbound entries:
 
 ### Merge and after
 
-- A merge approval carries through a clean base update (the Owner, 2026-12-08; `230c2f0b`). It carries only when the
-  CLI proves all of: the only movement is a base merge with no conflict and no overlap with the change's paths; the
-  change's own diff is unchanged; checks are green at the new head; no new finding has arrived. An overlap, a conflict
-  or any commit by the session asks again. The merge ask says the approval holds through such a move and the merge
-  report says when it was used. This amends `DEV-RULES.ARC` § Review-Increment Invariant ("never prospective merge
-  authority over a head that does not yet exist") and needs a typed scope on the merge verbs. One landing waited 96
-  minutes 50 seconds between a clean pass and merge with unchanged sources (`dc028077`). Its reach is narrower than
-  that wait suggests. An approval already binds the head and the target ref, not a base object, and disjoint base
-  movement needs no reconcile commit (`strategy-integration` § Terminal Integration Authority), so no new head is made.
-  The carry matters only where a base update does make one: a host that requires a current base, or the Errand's base
-  merge that `230c2f0b` reports.
 - Landing alignment checks and completion notes run only when the landing differs from its plan (the Owner,
   2026-12-08): when the criteria walk recorded a deviation, a supersession or a deferral. Otherwise the archive is
   composed from the criteria marks and the pull request's description. Release notes are unchanged.
@@ -475,7 +454,7 @@ From the inbound entries:
 
 From the inbound entries:
 
-- `230c2f0b` (decided; see the decisions in Design): `arc errand merge` binds `approvedTarget.headSha` exactly and `DEV-RULES.ARC`
+- `230c2f0b` (withdrawn; see Non-goals): `arc errand merge` binds `approvedTarget.headSha` exactly and `DEV-RULES.ARC`
   § Review-Increment Invariant allows no merge authority over a head that does not yet exist, so an approval given
   ahead is asked again after a conflict-free base merge. The ask: an explicit prior approval covers a later head
   inside a witnessed envelope: the only movement is a conflict-free base merge, the change's own diff against the
@@ -571,6 +550,16 @@ From the inbound entries:
   bound on a work unit (`decomposition-doctrine`).
 - How slimmer workflow text is authored (`composable-workflows`) and the CLI-wide output contract
   (`cli-output-contract`); this draft states what the review commands' results must carry.
+- A merge approval that carries to a later head (`230c2f0b`). Agreed and then withdrawn by the Owner on 2026-12-08. An
+  approval already binds the head and the target ref, not a base object, and disjoint base movement needs no reconcile
+  commit (`strategy-integration` § Terminal Integration Authority); this repository's ruleset does not require a
+  current base. The carry would help only where a base update makes a new head, it would amend `DEV-RULES.ARC` §
+  Review-Increment Invariant, and its witness does not exist: an accepted contribution proof (`tree-equality`,
+  `mechanical-reapply` in `git-contribution-proof.ts`) shows the change's own diff is unchanged, but nothing shows that
+  only a clean base move happened. `applicability-by-head-movement` reproduced a session commit resolved to base's side
+  that still reports `mechanical-reapply`, and two clean base merges that report `contribution-diverged`. That needs
+  facts about the range, and the nearest shipped proof, `proveReviewDeltaRange`, proves the opposite shape. Reopen when
+  a project's host requires a current base, or re-asks after base merges recur.
 
 ## Boundary (decided by the Owner, 2026-12-08)
 
