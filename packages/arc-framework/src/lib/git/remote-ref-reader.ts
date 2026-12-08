@@ -59,8 +59,6 @@ export const DEFAULT_NETWORK_TIMEOUT_MS = 5000;
 interface BoundedResult {
   ok: boolean;
   stdout: string;
-  /** A failed read ran out its own deadline rather than failing otherwise. */
-  timedOut?: boolean;
 }
 
 /**
@@ -87,7 +85,7 @@ async function runBounded(
     });
     return { ok: true, stdout };
   } catch {
-    return { ok: false, stdout: "", timedOut: controller.signal.aborted };
+    return { ok: false, stdout: "" };
   } finally {
     clearTimeout(timer);
   }
@@ -222,48 +220,6 @@ export async function readRemoteHeadSnapshot(
   } finally {
     clearTimeout(timer);
   }
-}
-
-/** Outcome of reading one exact live remote branch tip. */
-export interface LiveRemoteBranchTipResult {
-  /** False when the bounded remote query failed or timed out. */
-  reachable: boolean;
-  /** Exact tip when the remote returned one well-formed record for the requested branch. */
-  tip: string | null;
-  /** Why an unreachable read failed: its own deadline, or any other error. */
-  failureReason?: "timeout" | "error";
-}
-
-/** Inputs for {@link readLiveRemoteBranchTip}. */
-export interface ReadLiveRemoteBranchTipOptions extends ReadLiveRemoteHeadsOptions {
-  /** Short branch name without the `refs/heads/` prefix. */
-  branch: string;
-}
-
-/** Read one remote branch through a bounded, exact-ref query. */
-export async function readLiveRemoteBranchTip(
-  options: ReadLiveRemoteBranchTipOptions,
-): Promise<LiveRemoteBranchTipResult> {
-  const {
-    exec,
-    branch,
-    remote = DEFAULT_REMOTE,
-    timeoutMs = DEFAULT_NETWORK_TIMEOUT_MS,
-  } = options;
-  const ref = `refs/heads/${branch}`;
-  const result = await runBounded(exec, ["ls-remote", "--heads", remote, ref], timeoutMs);
-  if (!result.ok) return { reachable: false, tip: null, failureReason: result.timedOut === true ? "timeout" : "error" };
-  const records = result.stdout.split("\n").filter((line) => line.trim() !== "");
-  if (records.length !== 1) return { reachable: true, tip: null };
-  const [record] = records;
-  const tab = record?.indexOf("\t") ?? -1;
-  if (tab === -1) return { reachable: true, tip: null };
-  const oid = record?.slice(0, tab).trim() ?? "";
-  const returnedRef = record?.slice(tab + 1).trim() ?? "";
-  return {
-    reachable: true,
-    tip: isGitObjectId(oid) && returnedRef === ref ? oid : null,
-  };
 }
 
 /** Read a bounded, proof-aware snapshot of live remote branch heads. */

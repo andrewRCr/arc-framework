@@ -1,19 +1,4 @@
-/** Pure work-unit slug normalization for branches and completed artifact paths. */
-
-import { identifyWorkUnitArtifactPath } from "../layout/index.js";
-
-/**
- * Identify an exact completed metadata path as an external-target slug.
- *
- * @param path - Repository-relative path from an already-read tree.
- * @returns The completed work-unit slug, or `null` when the path is ineligible.
- */
-export function completedWorkUnitMetaSlug(path: string): string | null {
-  const identified = identifyWorkUnitArtifactPath(path);
-  return identified?.placement.kind === "completed" && identified.artifact === "meta"
-    ? identified.slug
-    : null;
-}
+/** Pure work-unit slug normalization for branches. */
 
 /**
  * Strip a branch's type-prefix to its WU-name slug. A WU branch is

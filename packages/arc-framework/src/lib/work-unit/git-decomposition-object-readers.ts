@@ -1,9 +1,7 @@
 /** Exact, byte-preserving Git object readers shared by decomposition authorities. */
 
-import { digestBytes } from "../kernel/canonical/canonical-json.js";
 import type { GitExec } from "../git/exec.js";
 import { normalizeGitRejection } from "../git/process-error.js";
-import type { V3PlanCanonicalPathState } from "./decompose-v3-plan.js";
 
 export interface GitCommit {
   head: string;
@@ -15,11 +13,6 @@ export interface GitTreeEntry {
   mode: string;
   type: string;
   oid: string;
-}
-
-export interface GitDecompositionObjectReaderDependencies {
-  exec: GitExec;
-  readBlob(oid: string): Promise<Uint8Array>;
 }
 
 export type GitAncestryResult = "ancestor" | "not-ancestor" | "unresolvable";
@@ -81,43 +74,6 @@ export async function readTreeEntry(
     return { mode: match[1], type: match[2], oid: match[3] };
   } catch {
     return false;
-  }
-}
-
-/** Test one exact path against a canonical absent-or-regular-file state. */
-export async function stateMatches(
-  deps: GitDecompositionObjectReaderDependencies,
-  ref: string,
-  path: string,
-  expected: V3PlanCanonicalPathState,
-): Promise<boolean | null> {
-  const entry = await readTreeEntry(deps.exec, ref, path);
-  if (entry === false) return null;
-  if (expected.kind === "absent") return entry === null;
-  if (entry === null || entry.type !== "blob" || entry.mode !== expected.mode) return false;
-  try {
-    return digestBytes(await deps.readBlob(entry.oid)) === expected.contentDigest;
-  } catch {
-    return null;
-  }
-}
-
-/** Read the byte-sorted path set changed between two exact commits. */
-export async function changedPaths(exec: GitExec, before: string, after: string): Promise<string[] | null> {
-  try {
-    const { stdout } = await exec("git", [
-      "diff-tree",
-      "--no-commit-id",
-      "--name-only",
-      "-r",
-      "-z",
-      before,
-      after,
-    ]);
-    return stdout.split("\0").filter(Boolean).sort((left, right) =>
-      Buffer.compare(Buffer.from(left), Buffer.from(right)));
-  } catch {
-    return null;
   }
 }
 

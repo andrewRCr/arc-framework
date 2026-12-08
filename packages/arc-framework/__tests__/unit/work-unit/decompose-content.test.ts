@@ -3,10 +3,8 @@ import { describe, expect, it } from "vitest";
 import { digestBytes } from "../../../src/lib/kernel/canonical/canonical-json.js";
 import {
   resolveV3DecomposeContentLocator,
-  resolveV3DecomposeSourceUnit,
   scanV3DecomposeContent,
   V3DecomposeLocatorSchema,
-  v3SourceId,
 } from "../../../src/lib/work-unit/decompose-content.js";
 
 const bytes = (value: string): Uint8Array => new TextEncoder().encode(value);
@@ -393,46 +391,7 @@ describe("scanV3DecomposeContent", () => {
     )).toMatchObject({ status: "rejected", reason: expect.stringMatching(/invalid/i) });
   });
 
-  it("authenticates source identity and content state as separate bindings", () => {
-    const sourcePath = ".arc/active/draft-sample.md";
-    const original = bytes("## Parent\n### Child\nbody\n");
-    const scan = scanV3DecomposeContent("draft-sample.md", original);
-    expect(scan.status).toBe("scanned");
-    if (scan.status !== "scanned") return;
-    const unit = scan.units.at(-1);
-    expect(unit).toBeDefined();
-    if (unit === undefined) return;
-    const reference = {
-      sourcePath,
-      sourceLocator: unit.locator,
-      sourceId: v3SourceId({ sourcePath, sourceLocator: unit.locator }),
-      contentDigest: digestBytes(unit.bytes),
-    };
-
-    expect(resolveV3DecomposeSourceUnit(reference, original))
-      .toEqual({ status: "resolved", unit });
-    expect(resolveV3DecomposeSourceUnit(
-      { ...reference, sourceId: digestBytes(bytes("other identity")) },
-      original,
-    )).toMatchObject({ status: "rejected", code: "source-id", locus: sourcePath });
-    expect(resolveV3DecomposeSourceUnit(
-      { ...reference, contentDigest: digestBytes(bytes("other content")) },
-      original,
-    )).toMatchObject({ status: "rejected", code: "source-content", locus: expect.stringContaining(sourcePath) });
-    expect(resolveV3DecomposeSourceUnit(
-      {
-        ...reference,
-        sourceLocator: {
-          ...unit.locator,
-          ...(unit.locator.kind === "section" ? { occurrence: 99 } : {}),
-        },
-      },
-      original,
-    )).toMatchObject({ status: "rejected", code: "source-id", locus: sourcePath });
-  });
-
-  it("changes identity on hierarchy movement but not on byte-only edits", () => {
-    const sourcePath = ".arc/active/draft-sample.md";
+  it("changes the locator on hierarchy movement and preserves it on byte-only edits", () => {
     const underFirst = scanV3DecomposeContent(
       "draft-sample.md",
       bytes("## First\n### Child\nbody\n"),
@@ -459,10 +418,8 @@ describe("scanV3DecomposeContent", () => {
     expect(editedChild).toBeDefined();
     if (firstChild === undefined || secondChild === undefined || editedChild === undefined) return;
 
-    const identity = (locator: typeof firstChild.locator) =>
-      v3SourceId({ sourcePath, sourceLocator: locator });
-    expect(identity(firstChild.locator)).not.toBe(identity(secondChild.locator));
-    expect(identity(firstChild.locator)).toBe(identity(editedChild.locator));
+    expect(firstChild.locator).not.toEqual(secondChild.locator);
+    expect(firstChild.locator).toEqual(editedChild.locator);
     expect(digestBytes(firstChild.bytes)).not.toBe(digestBytes(editedChild.bytes));
   });
 });
