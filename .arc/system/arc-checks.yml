@@ -225,6 +225,25 @@ checks:
     inputs:
       - packages/arc-framework/src/**/*.ts
       - packages/arc-framework/__tests__/**/*.ts
+  lint:arc:read-budget:
+    command:
+      - npm
+      - run
+      - -s
+      - lint:arc:read-budget
+    gate: commit
+    reads_index: true
+    inputs:
+      - .arc/system/workflows/**
+      - .arc/system/methods/**
+      - .arc/reference/briefs/**
+      - .arc/system/rules/**
+      - .arc/reference/strategies/STRATEGY-INDEX.md
+      - packages/arc-framework/read-budget.json
+      - packages/arc-framework/src/scripts/audit-read-budget.ts
+      - packages/arc-framework/src/scripts/repo-root.ts
+      - packages/arc-framework/src/lib/load-set/**
+      - packages/arc-framework/src/lib/layout/**
   lint:arc:links:
     command:
       - npm

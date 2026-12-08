@@ -34,6 +34,7 @@ vi.mock("../../../src/lib/recover/audit.js", async (importOriginal) => ({
 }));
 vi.mock("../../../src/lib/recover/report.js", () => ({
     assertRecoverAuditReport: vi.fn(),
+    narrowRecoverAuditReport: (report: unknown) => report,
 }));
 vi.mock("../../../src/lib/git/index.js", () => ({
     gitConfigGet: mocks.gitConfigGet,

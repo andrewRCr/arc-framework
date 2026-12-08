@@ -40,8 +40,10 @@ import { createStore } from "../lib/store/create.js";
 import { createDefaultStorePorts } from "../lib/store/default-ports.js";
 import type { Store } from "../lib/store/contract.js";
 import type { StoreSyncPort } from "../lib/store/operational-sync.js";
+import { renderRecoverAuditPage } from "../lib/recover/page.js";
 import {
   assertRecoverAuditReport,
+  narrowRecoverAuditReport,
   type RecoverAuditReport,
 } from "../lib/recover/report.js";
 import { readIdentityPointers } from "./identity-pointers.js";
@@ -51,18 +53,20 @@ import { requireArcProjectRoot } from "./shared.js";
 export interface RecoverAuditOptions {
   json?: boolean;
   seedPath?: string;
+  roster?: boolean;
 }
 
 /** Syntax-owned input for recovery-audit locus selection. */
 export const RecoverAuditCommandInputSchema = z.strictObject({
   seedPath: z.string().trim().min(1).optional(),
+  roster: z.boolean().optional(),
 });
 
 /** Registry contribution owned by recovery audit. */
 export const recoverCommandInputRegistration = {
   commandPath: "recover audit",
   schema: RecoverAuditCommandInputSchema,
-  schemaFields: { "option.seed-path": "seedPath" },
+  schemaFields: { "option.seed-path": "seedPath", "option.roster": "roster" },
 } satisfies CommandInputRegistration;
 
 /** Machine-output policy owned by the recovery-audit adapter. */
@@ -76,6 +80,11 @@ export const recoverCommandInputPolicyDeclarations = [{
         acceptedSyntax: ["--seed-path <path>"],
       },
       mutationBoundary: "recovery locus validation", subprocess: "none",
+    }),
+    declareCliOptionSite("roster", {
+      acquisition: "optional", schemaOwnership: "owned", schemaField: "roster", cancellation: "not-applicable",
+      automation: { noInput: "preserve-absent", flags: ["--roster"], acceptedSyntax: [] },
+      mutationBoundary: "output selection", subprocess: "none",
     }),
     declareCliOptionSite("json", {
       acquisition: "machine-mode", schemaOwnership: "none", cancellation: "not-applicable",
@@ -100,7 +109,7 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
         kind: "identity-missing",
         message: "No identity resolved from `arc.identity` or Git `user.name`; set one with `git config arc.identity <name>` to resolve the compaction seed path.",
       },
-    }), Boolean(opts.json));
+    }), opts);
     return;
   }
   const parsedIdentity = SlugSchema.parse(identity);
@@ -119,7 +128,7 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
         message: seedPathResolution.message,
         detail: seedPathResolution.detail,
       },
-    }), Boolean(opts.json));
+    }), opts);
     return;
   }
   const seedPath = seedPathResolution.path;
@@ -130,7 +139,7 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
     writeReport(stopReport({
       seedPath,
       reason: seedReadReason(err),
-    }), Boolean(opts.json));
+    }), opts);
     return;
   }
 
@@ -139,7 +148,7 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
     writeReport(stopReport({
       seedPath,
       reason: seedParseReason(parsedSeed.error),
-    }), Boolean(opts.json));
+    }), opts);
     return;
   }
 
@@ -157,7 +166,7 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
         message: checkoutResolution.message,
         detail: checkoutResolution.detail,
       },
-    }), Boolean(opts.json));
+    }), opts);
     return;
   }
   const cwd = checkoutResolution.checkoutPath;
@@ -207,7 +216,7 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
         kind: "git-status-failed",
         message: errorMessage(err),
       }),
-    }, Boolean(opts.json));
+    }, opts);
     return;
   }
 
@@ -225,7 +234,7 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
       ...(selected.sync === undefined ? {} : { sync: selected.sync }) });
   } catch (error) {
     writeReport({ mode: "recover-audit", seedPath, seed: seedSummary(parsedSeed.seed), recover,
-      verdict: stopVerdict({ kind: "integration-correction-unresolved", message: errorMessage(error) }) }, Boolean(opts.json));
+      verdict: stopVerdict({ kind: "integration-correction-unresolved", message: errorMessage(error) }) }, opts);
     return;
   }
   const verdict = await auditRecoveryState({
@@ -260,7 +269,7 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
     recover,
     verdict,
     ...(store.capabilities.stateOffBranch ? { stateBasis: { rebuilt: stateBasis.rebuilt, stateVersion: stateBasis.seed.stateVersion } } : {}),
-  }, Boolean(opts.json));
+  }, opts);
 }
 
 function requireGitExecInput(execInput: GitExecInput | undefined): GitExecInput {
@@ -300,16 +309,12 @@ function dirtyStateFromUncommittedFiles(files: readonly string[]): DirtyStateRes
   };
 }
 
-function writeReport(report: RecoverAuditReport, json: boolean): void {
+function writeReport(report: RecoverAuditReport, opts: RecoverAuditOptions): void {
   assertRecoverAuditReport(report);
-  if (json) {
-    process.stdout.write(`${JSON.stringify(report)}\n`);
-    return;
-  }
-  process.stdout.write(`recover-audit: ${report.verdict.status}\n`);
-  for (const reason of report.verdict.stopReasons) {
-    process.stdout.write(`- ${reason.kind}: ${reason.message}\n`);
-  }
+  const roster = opts.roster === true;
+  process.stdout.write(opts.json === true
+    ? `${JSON.stringify(narrowRecoverAuditReport(report, { roster }))}\n`
+    : renderRecoverAuditPage(report, { seedPath: opts.seedPath, roster }));
 }
 
 function stopReport(input: {

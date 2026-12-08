@@ -1,12 +1,10 @@
 /** Literal compatibility outputs for every in-repository status render consumer. */
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
 import { composeProjectReadinessViewResult, mergeProjectReadinessRecords } from "../../../src/lib/status/project-view.js";
 import { renderRoadmapFromIndexViewResult } from "../../../src/lib/status/roadmap-regeneration-assert.js";
 import { renderTrackedProjectReadinessViewResult } from "../../../src/lib/status/project-roadmap-render.js";
-import { createGitV3RepositoryTreeProjectViewFs, renderGitV3RepositoryTreeRoadmap } from "../../../src/lib/work-unit/git-decompose-v3-repository-plan.js";
-import type { V3RepositoryPlanTree } from "../../../src/lib/work-unit/decompose-v3-repository-plan.js";
 import type { GitExec } from "../../../src/lib/git/exec.js";
 import { runStatusUserView } from "../../../src/lib/status/user-view.js";
 import { makeGitProcessError } from "../../helpers/git-exec-fake.js";
@@ -20,8 +18,6 @@ const stagedFiles = {
   ".arc/backlog/planned/blocked-two/meta-blocked-two.md": meta("blocked-two", "Planning", { dependsOn: "`blocked-one`" }),
   ".arc/backlog/planned/parked/meta-parked.md": meta("parked", "Active"),
 };
-const tree: V3RepositoryPlanTree = Object.fromEntries(Object.entries(stagedFiles).map(([path, content]) =>
-  [path, { kind: "object", objectKind: "blob", mode: "100644", bytes: new TextEncoder().encode(content) }]));
 
 function absentRef(command: string, args: readonly string[]): never {
   throw makeGitProcessError({ command, args, exitCode: 2, stderr: "reference does not exist" });
@@ -58,10 +54,32 @@ async function renders() {
   });
   const options = { cwd, exec: indexExec(), currentBranch: null };
   const stagedView = await renderRoadmapFromIndexViewResult(options);
-  const tracked = await renderTrackedProjectReadinessViewResult({ cwd, exec: indexExec(), fs: createGitV3RepositoryTreeProjectViewFs(cwd, tree) });
-  const decomposition = new TextDecoder().decode(await renderGitV3RepositoryTreeRoadmap({
-    cwd, exec: indexExec(), readBlob: async () => null, readObject: async () => new Uint8Array(), cohortTemplate: new Uint8Array(),
-  }, "main", tree, "a".repeat(40), undefined, "abcdef0"));
+  const tracked = await renderTrackedProjectReadinessViewResult({
+    cwd,
+    exec: indexExec(),
+    fs: {
+      async readdir(path) {
+        const prefix = relative(cwd, path).split(sep).join("/") + "/";
+        const entries = new Map<string, boolean>();
+        for (const file of Object.keys(stagedFiles)) {
+          if (!file.startsWith(prefix)) continue;
+          const [name, child] = file.slice(prefix.length).split("/", 2);
+          if (name !== undefined) entries.set(name, child !== undefined);
+        }
+        return Array.from(entries, ([name, directory]) => ({
+          name,
+          isDirectory: () => directory,
+          isFile: () => !directory,
+        }));
+      },
+      async readFile(path) {
+        const key = relative(cwd, path).split(sep).join("/") as keyof typeof stagedFiles;
+        const content = stagedFiles[key];
+        if (content === undefined) throw new Error(`Missing staged file ${key}`);
+        return content;
+      },
+    },
+  });
   const remote = makeExec({
     lsRemote: `${"a".repeat(40)}\trefs/heads/feat/flight`, forEachRef: "origin/feat/flight",
     metas: { "origin/feat/flight:.arc/active/meta-flight.md": metaContent({ class: "Heavy", priority: "P1", cohort: "parent/cohort" }) },
@@ -73,7 +91,7 @@ async function renders() {
     readLastRendered: async () => null,
     readReadyMine: async () => [{ workUnit: "ready", state: "Planning", class: "Light", priority: "P2", cohort: "parent/cohort" }],
   });
-  return { composer, stagedView, tracked, decomposition, user };
+  return { composer, stagedView, tracked, user };
 }
 
 it("preserves the exact project facts and every in-repository rendered body", async () => {

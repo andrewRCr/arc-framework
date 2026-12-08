@@ -423,6 +423,8 @@ jobs:
       run: node --import tsx scripts/run-ci-checks.mjs run lint-typecheck arc-domain-rules
     - id: arc-section-refs
       run: node --import tsx scripts/run-ci-checks.mjs run lint-typecheck arc-section-refs
+    - id: arc-read-budget
+      run: node --import tsx scripts/run-ci-checks.mjs run lint-typecheck arc-read-budget
     - id: arc-links
       run: node --import tsx scripts/run-ci-checks.mjs run lint-typecheck arc-links
     - id: markdown

@@ -97,11 +97,13 @@ describe("locus methodology contracts", () => {
       expect(handoff).toMatch(softWrappedProse("If the composite call itself fails, surface the failure and stop."));
       expect(handoff).not.toContain("Probe failure fallback");
 
-      expect(recovery).toMatch(softWrappedProse("required `recover.derivedLocusState` is the sole topology/frame read"));
-      expect(recovery).toMatch(softWrappedProse("checkout path and optional marker-parent path"));
-      expect(recovery).toContain("emits a return-to-base diagnostic");
+      expect(recovery).toMatch(softWrappedProse(
+        "the audit's page names the checkout, the files to read in order and the workflow to resume",
+      ));
+      expect(recovery).toMatch(softWrappedProse(
+        "Do not choose another checkout row or repair the checkout graph in workflow prose",
+      ));
       expect(recovery).not.toMatch(/recordId|leaseId|sessionHomePath|activeLocusPath/u);
-      expect(recovery).toContain("dispatching only on `report.recover.recoveryFrame.value`");
     }
   });
 

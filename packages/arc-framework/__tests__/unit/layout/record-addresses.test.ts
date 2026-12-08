@@ -56,7 +56,7 @@ describe("editor-document addresses", () => {
     expect(resolveArcPath({ kind: "editor-document-root" })).toBe(".arc/system/.internal/schemas");
   });
 
-  it.each(["slug", "review-resolve-request", "decompose-cut-map"])("resolves the document for %s", (name) => {
+  it.each(["slug", "review-resolve-request"])("resolves the document for %s", (name) => {
     expect(resolveArcPath({ kind: "editor-document", schema: slug(name) }))
       .toBe(`.arc/system/.internal/schemas/${name}.schema.json`);
   });

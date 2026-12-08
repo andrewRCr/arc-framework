@@ -27,6 +27,10 @@ describe("decomposition v3 authority boundary", () => {
     );
 
     expect(shippedMethodForm(projectMethod, "assess-boundary-fit")).toBe(packageMethod);
+    const multiMemberPlacement =
+      /Every decomposition with more than one new\s+member must select `cohort`, `subcohort`, or `at-cap`/u;
+    expect(packageMethod).toMatch(multiMemberPlacement);
+    expect(projectMethod).toMatch(multiMemberPlacement);
     expect(projectPark).toBe(packagePark);
   });
 });

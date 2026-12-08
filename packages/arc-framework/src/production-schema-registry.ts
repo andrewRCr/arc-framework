@@ -6,7 +6,6 @@ import { registerDeliveryAuthoringSchemas } from "./lib/delivery/design-inventor
 import { registerDeliveryDomainSchemas } from "./lib/delivery/schema.js";
 import { createKernelRegistry, type KernelRegistry } from "./lib/kernel/index.js";
 import { registerCutMapSchemas } from "./lib/decompose/cut-map-schema.js";
-import { registerDecomposeSchemas } from "./lib/work-unit/decompose-v3-schema.js";
 import { registerSchemaCommandSchemas } from "./lib/schema-command/envelope.js";
 import { registerSessionEnvelopeSchemas } from "./lib/session-envelope/registry.js";
 import { registerReviewDomainSchemas } from "./scripts/review-gate/core/register-review-schemas.js";
@@ -20,9 +19,9 @@ import { registerInstallClaimsSchemas } from "./lib/template/claims-schema.js";
  * @returns A fresh registry containing the complete production schema surface.
  */
 export function createProductionSchemaRegistry(): KernelRegistry {
-  const registry = registerCheckDeclarationSchemas(registerSchemaCommandSchemas(registerCutMapSchemas(registerDecomposeSchemas(registerSessionEnvelopeSchemas(registerDeliveryAuthoringSchemas(
+  const registry = registerCheckDeclarationSchemas(registerSchemaCommandSchemas(registerCutMapSchemas(registerSessionEnvelopeSchemas(registerDeliveryAuthoringSchemas(
     registerDeliveryDomainSchemas(registerReviewDomainSchemas(createKernelRegistry())),
-  ))))));
+  )))));
   return registerInstallClaimsSchemas(
     registerReviewRootRepairSchemas(registerInboxSchemas(registerHandoffWriteSchemas(registry))),
   );

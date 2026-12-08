@@ -687,7 +687,8 @@ export const SessionRecoverWorktreeValueSchema = withRemoteEvidence({
   }
 });
 
-const SessionRecoverEnvelopeObjectSchema = z.strictObject({
+/** Field shape of the lean recovery envelope, before its cross-field rules. */
+export const SessionRecoverEnvelopeObjectSchema = z.strictObject({
   mode: z.literal("recover"),
   identity: StatusIdentitySchema,
   derivedLocusState: probe(DerivedLocusFrameWireSchema),

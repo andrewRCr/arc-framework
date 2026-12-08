@@ -1632,7 +1632,6 @@ export async function handleTeardown(
       {
         branch: branchArg,
         base: baseBranch,
-        protection: settings["branch.protection"] === "full" ? "full" : "partial",
       },
     );
     if (result.status === "rejected") {

@@ -148,7 +148,9 @@ describe("Claude Code compaction recovery hook recipe", () => {
       hookEventName: "SessionStart",
     });
     expect(output.hookSpecificOutput?.additionalContext).toContain("session-recover.md");
-    expect(output.hookSpecificOutput?.additionalContext).toContain("arc recover audit --json");
+    expect(output.hookSpecificOutput?.additionalContext).toContain("Recovery audit command: arc recover audit.");
+    expect(output.hookSpecificOutput?.additionalContext).toContain("Follow the page it prints: on ready it lists");
+    expect(output.hookSpecificOutput?.additionalContext).not.toContain("--json");
     // Single boundary marker (no PENDING/COMPLETE bracket) — Claude injects immediately.
     expect(output.hookSpecificOutput?.additionalContext).toContain("=== ARC post-compaction recovery ===");
     // Recovery is mandatory even when residual context feels sufficient — compaction loss is silent.
@@ -189,7 +191,7 @@ describe("Claude Code compaction recovery hook recipe", () => {
     const output = runHookScript(compactScriptPath, { ARC_HOOK_ARC_COMMAND: "npx arc" });
 
     expect(output.hookSpecificOutput?.additionalContext).toContain(
-      "Recovery audit command: npx arc recover audit --json.",
+      "Recovery audit command: npx arc recover audit.",
     );
   });
 
