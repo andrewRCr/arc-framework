@@ -217,18 +217,21 @@ named code and constraints the specs need. The throughline above is what they se
   publication ask, so a hosted run can only come after it, and the pull request's run on the published head is the
   witness, read at the merge checkpoint as required checks are today. No hosted run precedes the publication ask. For
   this repository, `DEV-RULES.PROJECT` § Hosted CI before verification attests moves its deadline from before
-  verification attests to before the merge, since the pull request starts CI (`ci.yml` runs on `pull_request`) and the
-  dispatch by hand goes; its condition that a run with a diagnostic input attests nothing stays as written, applied by
-  the session as now. Integration and E2E results then arrive after publication, and a project may run them locally
-  first where a late failure would cost more. Which head was verified (the Owner, 2:06 pm CT, after the design review's
-  findings 3 and 4): one binding point and no new record. The CLI, which launches both reads, binds the head and the
-  design parts it hands out at that launch, and each read's record takes both from the launch; nothing reads `HEAD`
-  afterwards. It also records the head with the author's criteria marks when they are written, in the code-head field a
-  store write already carries (`Arc-Code-Head`, `commit-provenance.ts`); the session never types a head. Every path
-  then has a witness, the one with no criteria read included. Turned down: no witness where no criteria read ran, with
-  the report saying the marks are the author's alone, which puts an exception into "verification binds to an exact
-  head". The paths with no criteria read today are the declined offer and the skip where no subagent can run; a setting
-  that turns the read off is `review-activity-contracts`'.
+  verification attests to before the merge, since the pull request starts CI (`ci.yml` runs on `pull_request`, with its
+  integration and E2E jobs at heavy weight). Whether the dispatch by hand can go is for the spec: a pull request runs
+  the store suites in their per-change form where a dispatch runs them in full. Its condition that a run with a
+  diagnostic input attests nothing stays as written, applied by the session as now. Integration and E2E results then
+  arrive after publication, and a project may run them locally first where a late failure would cost more. Which head
+  was verified (the Owner, 2:06 pm CT, after the design review's findings 3 and 4): one binding point and no new
+  record. The CLI, which launches both reads, binds the head and the design parts it hands out at that launch, and each
+  read's record takes both from the launch; nothing reads `HEAD` afterwards. It also records the head with the author's
+  criteria marks when they are written, in the code-head field a store write can carry (`Arc-Code-Head`,
+  `commit-provenance.ts`); the session never types a head. The pass record's and the handoff's writes set that field
+  today and a save of the task list does not, so the spec names the verb that writes the marks with it and how the
+  checkpoint reads it back. Every path then has a witness, the one with no criteria read included. Turned down: no
+  witness where no criteria read ran, with the report saying the marks are the author's alone, which puts an exception
+  into "verification binds to an exact head". The paths with no criteria read today are the declined offer and the skip
+  where no subagent can run; a setting that turns the read off is `review-activity-contracts`'.
 
 - **A partial-protection Errand is reviewed before its push to base** (the Owner, 2026-12-08, 12:45 pm CT; `c968060e`).
   The fresh read runs locally on the unpushed commit, and the push to base is the landing: there is no pull request, no
