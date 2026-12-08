@@ -305,7 +305,7 @@ one § 2.1 keeps or holds code § 4 holds.
   CAS-guarded and lock-free disciplines, the temp-ref rules, the operating boundaries, and the other residuals are gone,
   and the index entry fires on adding or changing a holder of the lock.
 
-### `[ ]` **5.3 The references to the removed surfaces — § 2.11**
+### `[x]` **5.3 The references to the removed surfaces — § 2.11**
 
 - _Goal:_ No tracked file outside `docs/` names a removed command, option, key, slot, or module, except where § 1
   exempts it, § 4 holds it, or § Non-Goals leaves it to the tracked-state removal, and the link audit passes.
