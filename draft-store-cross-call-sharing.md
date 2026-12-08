@@ -12,7 +12,7 @@
   (landed); designed on `spec-git-read-reuse.md`.
 - **Readiness:** maturing. Scope, the bar, the direction, the read session and the reads sized by need, what a unit's
   session start reports, the check and its fixture, the go/no-go and the boundary are decided (§ Decided, items
-  1–30), and three prototype levels are in. What remains is the draft's own review (§ Open).
+  1–31), and three prototype levels are in. What remains is the draft's own review (§ Open).
 
 ---
 
@@ -407,7 +407,8 @@ third's level 6 (§ Evidence from the prototypes). Decisions 20 to 22, 24, 26 an
   content once and still built two record answers a unit, a full one and a validation of the same content.
 - **One parse a metadata blob a command, by object ID (decision 22).** It serves the listings, the point read's
   registry parse and the change window (§ The change window).
-- **The freshness note asks about one unit (decision 24).** `compileStateFreshness` passes the entering unit's
+- **The freshness note asks about one unit (decision 24; built by Errand `39a1bb42`, decision 31).**
+  `compileStateFreshness` passes the entering unit's
   records as `store.changes`' `references`, so the store narrows its windows to that unit's ref
   (`restrictedChangeWindow`) before walking them. At 2:57 pm the note held 244 lines: 11 on this unit, 48 on
   personal records and 185 on 19 other units and cohorts. Its use is to show an interrupted session
@@ -1048,6 +1049,11 @@ Decided 2026-12-08, 3:16 pm CT ("yes, agreed; go ahead"), on the choices put at 
 30. **The check measures `arc agenda session-init`** with a handoff baseline 250 store writes behind, other units'
     writes among them.
 
+Decided 2026-12-08, 3:23 pm CT ("yes", to `project-manager.ARC`, which relayed it):
+
+31. **Decision 24 is built now, as Errand `39a1bb42`.** It is first on `primary.ARC`'s queue and no longer waits for
+    this unit's build. This unit's check measures its result.
+
 ### ADR dispositions (decision 18)
 
 - **The latency bar and its check** (decisions 1, 2, 6, 7, 11, 13, 14 and 21): a new ADR this unit delivers. It
@@ -1071,8 +1077,8 @@ Decided 2026-12-08, 3:16 pm CT ("yes, agreed; go ahead"), on the choices put at 
   moved to the primary.
 - **What the check measures at session start** (decision 30): covered by the latency-bar ADR.
 - **Where what is kept lives** (decision 29): covered by the read-session ADR.
-- **The seam with `store-replay-linear`, and no fourth prototype with its fallback** (decisions 26 and 27):
-  `none`, temporary planning choices.
+- **The seam with `store-replay-linear`, no fourth prototype with its fallback, and the note's Errand** (decisions
+  26, 27 and 31): `none`, temporary planning choices.
 - **The store-suite tail:** set when the re-measure decides it. If the ref-update session is built, its rule for a
   retained process's configuration is a decision of the kind an ADR records.
 
@@ -1141,6 +1147,7 @@ its one store read (`readEmissionStateVersion`) already takes the command's stor
 
 - Nothing `git-read-reuse` builds: the batched point reads and the two reconcile loops, the Markdown fix's directory
   resolution, the push-URL read, the follow and copy fixtures.
+- The freshness note's narrowed window (decision 24): Errand `39a1bb42` builds it, and this unit's check holds it.
 - Nothing personal inbox `7f8cad9b` holds: the change window's linear replay (the Errand `store-replay-linear`),
   a projection rebuild past a threshold or on request, and the lease's renewal through a long replay.
 - No sharing on the review and Candidate paths: `arc review local prepare`, `attest`, the Candidate readers and
