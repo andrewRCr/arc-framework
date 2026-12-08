@@ -14,10 +14,10 @@
 
 - **Current Workflow:** `process-task-loop`
 - **Last Completed:** [none]
-- **Next Task:** [none]
+- **Next Task:** 1.1 - `tasks-git-read-reuse.md`
 - **Blockers:** [none]
 
-- **Next Action:** activate-work-unit Step 4 — Publish the work branch
+- **Next Action:** process-task-loop — Task 1.1.a, the file baselines at the work branch's base
 
 - **State at Handoff:** `88d220a71c4cd38bf639a0a27d9ca24668880cd1`
 - **Commit at Handoff:** `00c64171c004a79b2418f2aff49d3708f7fcfe61`
