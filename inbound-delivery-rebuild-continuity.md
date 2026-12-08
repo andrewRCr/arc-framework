@@ -304,3 +304,24 @@
 
 - _Captured during:_ `local-review-default` draft-design, design review (fresh loop, pass 1), 2026-12-08.
 
+### `[ ]` **Hold a stack member's review open on an Owner-directed additional pass**
+- _Shapes:_ `the review closure a moved stack member reads, in the re-scope from review-orchestration-right-sizing's delivery boundary`
+- _Created:_ `2026-12-08`
+- _Id:_ `c0af2980`
+
+- _Observation:_ `review-orchestration-right-sizing` holds an Errand's and a singleton's review open while an Owner
+  decision for an additional complete pass is unconsumed, wherever closure is read: the publication ask, publication,
+  and where the merge is decided (its draft, Design, After the head moves; from `review-evaluator-isolation`'s entries
+  `9021e687` and `5d49a058`). A stack member keeps its Candidate until this unit moves the stack. There
+  `readReviewReadinessBinding` reads decisions for a `candidate` subject owner, while a private delivery member's
+  decision carries a `delivery-member` lineage (`review-evaluator-isolation`'s third design review, read at
+  fc3d5274b3), so a member's decision does not hold that member's publication.
+
+- _Approach:_ When the stack moves onto the head-bound model, a member's unconsumed decision holds that member's
+  review open at the same points.
+
+- _Scope:_ Stack members only. The Errand and the singleton are `review-orchestration-right-sizing`'s.
+
+- _Captured during:_ `review-orchestration-right-sizing`'s draft design, 2026-12-08; route approved by the Owner at
+  4:49 pm CT.
+
