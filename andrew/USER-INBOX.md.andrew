@@ -4306,6 +4306,22 @@
 - _Captured during:_ `project-manager.ARC`, 2026-12-07, from the Owner's ask to stop working around a red `main` in
   every unrelated session.
 
+### `[ ]` **Skip a fan-out sibling's tracked-state check while its HEAD has not moved**
+- _Created:_ `2026-12-08`
+- _Id:_ `66d98e09`
+
+- _Observation:_ every fan-out visit to a current sibling runs a tracked-state `git` check in that checkout before its
+  refresh, 7–13 ms of the 18–33 ms each sibling costs, on every write. The cost grows linearly with current checkouts:
+  at about 25 ms a sibling, a write passes the 750 ms fan-out bound at roughly 25 current checkouts.
+
+- _Approach:_ record the HEAD each sibling's last check passed at, and repeat the check only when the sibling's HEAD
+  has moved since; a switched branch still gets checked.
+
+- _Files:_ `lib/store/projection/fan-out.ts`, `lib/store/projection/index-schema.ts`.
+
+- _Captured during:_ the `write-fan-out-attribution` Errand (`199f0f58`); probe evidence in
+  `runs/write-fan-out-attribution/FINDINGS.md`, cause 3.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
