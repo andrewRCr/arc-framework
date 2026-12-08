@@ -303,5 +303,7 @@ From the inbound entries:
 - `review-guidance-cut` also changes `code-review-frontline` and `code-review-standard`; whichever lands second
   re-reads its list against the other's change.
 - `review-source-authority` and `host-policy-evidence` design hosted review, which becomes an opt-in here.
+- `review-orchestration-right-sizing` holds review for an Errand under partial protection as its inbound entry
+  `c968060e`, routed from this unit's walk on 2026-12-08.
 
 ---
