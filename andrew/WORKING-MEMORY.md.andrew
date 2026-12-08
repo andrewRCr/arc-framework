@@ -22,8 +22,8 @@ rows; `archive.cadence` now reads `with-integration`, so read `RELEASE-GATES` §
 
 **An Owner-accepted review terminus does not yet bind — it is dropped when the Candidate advances and cannot cover
 frontline at all, so compose the Owner's "review is done" decision by hand and never let the gate re-ask:**
-_Remove when: `review-source-authority` lands the durable terminus (routed to its draft, "Make an Owner-accepted
-review terminus bind thereafter, across every lane and every later subject")._
+_Remove when: `review-orchestration-right-sizing` lands an Owner-accepted stop that binds through later movement
+(its draft, Carried From Inbound, entries `923cc4e6` and `885a69d7`)._
 _Id:_ `438cc21a`
 
 The three defects are recorded in `review-source-authority`'s draft. Until it lands, express
@@ -155,8 +155,8 @@ CT, after #1433 needed a second decision at the ceiling once its last pass's min
 
 **When a findings ask approves fixes that will advance the Candidate, put the applicability choice for after them in the
 same ask:**
-_Remove when: `review-orchestration-right-sizing` lands an applicability default that needs no Owner stop (its inbound
-entry `0c9a1d94`), or the Owner withdraws it._
+_Remove when: `applicability-by-head-movement` lands an applicability rule that needs no Owner stop after approved
+fixes, or the Owner withdraws it._
 _Id:_ `a5444d78`
 
 The findings round's ask also carries the session's applicability recommendation for after the fixes, with its reason:
