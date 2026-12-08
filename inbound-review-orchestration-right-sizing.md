@@ -69,30 +69,6 @@
   only the latest stale review (ID `5188891084`) cleared the host block; ARC had already proved no landing and
   cleared the failed reservation. The pre-native readiness gap costs a failed effect and a second attended interlock.
 
-### `[ ]` **Require delivery evidence beyond review-surface separation**
-- _WU_Target:_ `decomposition-doctrine`
-- _Shapes:_ `Where stacked delivery ends and decomposition begins: what warrants a delivery-plan candidate`
-- _Created:_ `2026-09-16`
-- _Id:_ `5796e031`
-
-- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-09-16).
-
-
-- _Observation:_ `assess-boundary-fit` permits an independently reviewable surface to trigger a delivery-plan
-  candidate, while integration doctrine defines delivery members as independently landable merge boundaries. In
-  `plan-segmentation`, two coherent review surfaces became two members, improving reviewer attention but doubling
-  per-member review and landing overhead even though one hosted change request could carry the combined diff.
-
-- _Approach:_ make review-only separation prefer review chunks within one merge boundary. Require a delivery-plan
-  candidate to establish a coherent intermediate landing plus a material merge-topology benefit such as dependency
-  ordering, rollback value, distinct ownership, or a review-carrier limitation. Decide whether canonicalization
-  should revalidate that stronger evidence when planning records only independent reviewability.
-
-- _Files:_ `assess-boundary-fit.md`, `review-chunking.md`, `strategy-integration.md`, and delivery-plan authoring and
-  canonicalization surfaces as the resulting policy requires.
-
-- _Captured during:_ `plan-segmentation` pre-publication review, 2026-09-08.
-
 ### `[ ]` **Carry explicit whole-target review scope through delivery-member admission**
 - _WU_Target:_ `review-orchestration-right-sizing`
 - _Created:_ `2026-09-16`
