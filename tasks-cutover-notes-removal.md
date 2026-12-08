@@ -317,7 +317,9 @@ one § 2.1 keeps or holds code § 4 holds.
   named passages were already rewritten to the store. What remains is tests asserting absence, held code, the dormant
   in-repo materialize arm and user-surface migration, point-in-time records, and data a classifier or the agenda schema
   reads: the test-cost classifier keeps `branch-bounded-notes-export.test.ts`, which retained reports still list, and
-  the agenda suites keep `arc user pull` as sample argv.
+  the agenda suites keep `arc user pull` as sample argv. Task 5.1's sweep shifted a line in `save-load.ts`, so the
+  documented-command check's dormant list follows it; the integration content tier caught it, which 5.1's own feedback
+  does not reach.
 
 ### `[x]` **5.4 The changelog notice — D5**
 
