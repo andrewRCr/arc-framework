@@ -23,14 +23,21 @@ the Errand and the singleton onto one head-bound model. No member records a depe
 - **The review posture** (the Owner, 2026-12-08). Fresh-context review is on in the shipped default for all three
   activities: planning audits, the independent verification read, and code review. Each activity has its own setting
   and its own off value; there is no master switch. `Class` sets how many passes. Each pass runs at a point that
-  already exists, so the posture adds no stop, and where no subagent can run the pass is skipped with a note. `arc
-  init` states the posture and how to turn it down, as information. The reason: "a reviewer is never the author" is in
-  what must hold, and with empty defaults a new install has no non-author review until someone configures one. Owners:
-  `local-review-default` for code review's default; `review-activity-contracts` for the two audit settings. Not
-  measured: what the posture costs a typical project in tokens.
+  already exists, so the posture adds no stop, and where no subagent can run, a planning audit or the verification read
+  is skipped with a note. Code review has no such skip (the Owner, 12:00 pm CT, in `local-review-default`'s planning):
+  skipping it would have the session judge whether a check applies to its own commits. Its off value
+  (`review.standard_sources: []`) and the Owner-accepted stop cover that case. `arc init` states the posture and how to
+  turn it down, as information. The reason: "a reviewer is never the author" is in what must hold, and with empty
+  defaults a new install has no non-author review until someone configures one. Owners: `local-review-default` for code
+  review's default; `review-activity-contracts` for the two audit settings. Not measured: what the posture costs a
+  typical project in tokens.
 
 ### Soft coordination
 
+- `local-review-default` stays one unit, reviewed in chunks (the Owner, 2026-12-08, 12:00 pm CT: "much of that is pure
+  deletion. we can chunk review"); it deletes about 13,400 lines whole. Nothing replaces the frontline lane now: that
+  is a non-goal with a trigger in its draft. It carries no migration and no notice, since ARC has no users beyond its
+  own projects.
 - `review-guidance-cut` and `local-review-default` both change `code-review-frontline` and `code-review-standard`.
   Whichever lands second re-reads its list against the other's change.
 - `review-guidance-cut` removes only text a command or another passage already states. Text that waits on CLI work
@@ -83,7 +90,9 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
 - `host-policy-evidence` precedes `review-orchestration-right-sizing`, which consumes its host-read shape (`f56a55af`).
   No relation to the other members.
 - `review-evaluator-isolation` gains weight, since local evaluators become the default reviewers. It precedes
-  `local-review-default`'s change of the shipped default, or lands with it.
+  `local-review-default`'s change of the shipped default, or lands with it. That order binds the shipped default only,
+  not the lane's removal or this repository's setting, and `local-review-default` does not absorb it (the Owner, 12:00
+  pm CT).
 - `review-operation-state-isolation` shrinks under `review-orchestration-right-sizing`. Review records leaving at
   teardown removes landed units' residue (`0151bc32`, `914da12d`), and `03aa4c68` goes with the Candidate for the
   Errand and the singleton. What remains is skew among live units' records and a stack member's status, which stays
