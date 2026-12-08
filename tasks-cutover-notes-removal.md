@@ -347,7 +347,7 @@ one § 2.1 keeps or holds code § 4 holds.
     - Run `lint:arc:links` and the integration content tier (`arc check run test:integration:content --range`), since
       this task edits shipped ARC Markdown the integration tests read.
 
-### `[ ]` **5.4 The changelog notice — D5**
+### `[x]` **5.4 The changelog notice — D5**
 
 - _Goal:_ `arc update` shows a breaking-change notice for this removal to a project moving past it, with no
   compatibility alias.
