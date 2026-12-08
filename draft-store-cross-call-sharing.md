@@ -1180,6 +1180,14 @@ Decided 2026-12-08, 3:57 pm CT ("yes"), on two items this draft left with no rec
     the entry (`f0f5c973`). Until that design lands, `project-manager.ARC` reads the live-unit count at each inbox
     drain and brings `query-cache` forward once it passes half the measured crossing, about 250–300 live units.
 
+Decided 2026-12-08, 4:56 pm CT ("A, agreed"), in the second return to shaping, on former names:
+
+46. **The registry is the record of an ended unit's former names** (amending decisions 9 and 34).
+    `lineageFormerSlugs` serves reports and applies alike, and no path walks history for them, so the two cannot
+    disagree. A transition record's version (`refRecordVersion`) is extended to cover its owner's entry, so the
+    guard an apply already runs catches a change to it. A rename made before the registry kept former names
+    (2026-10-19) is not seen; no real project's store predates the 2026-11-30 import.
+
 ### ADR dispositions (decision 18)
 
 - **The latency bar and its check** (decisions 1, 2, 6, 7, 11, 13, 14 and 21): a new ADR this unit delivers. It
@@ -1228,8 +1236,20 @@ review of this draft is where they are accepted or changed:
 Shaping, reopened 2026-12-08, 4:51 pm CT ("cutting doesn't solve anything … return to shaping, and let's sort
 this out"; the boundary stays one unit, decision 4). The second review loop's findings, by place:
 
-- **Former names:** the registry and the primary's history disagree both ways, and both apply commands read alias
-  history before taking their lock (decision 34).
+- **Former names:** settled by decision 46, traced first. A unit's former names are kept in three places: its own
+  metadata (`formerSlugs`, in the primary's record version, gone once the unit ends: all 19 ended units' history
+  refs here end in an empty tree); the registry's `lineageFormerSlugs` (written at every rename since 2026-10-19,
+  by the import and at sync; outlives the unit; in no record version); and the unit's history, which
+  `readTerminalReferenceAliases` walks and which holds nothing for an imported unit. `lineageCandidates` and
+  `decodeRecord`'s owner check already read the registry's entry.
+    - `arc user reconcile-references --apply` re-reads its acquired records under its lock
+      (`revalidateLifecycleRecords`), transition records among them, so the extended version binds it.
+    - `arc wu reconcile --apply` guards only the unit's own records (`acquired.result`); it reads transition
+      records and former names outside that set, so nothing binds them today. Open: whether its batch observes the
+      transition records its plan relied on (`observations`).
+    - For the spec: a sync between two sides whose transition record is the same blob with different former names
+      must still merge without a conflict (`sync-records.ts` compares versions), ending with the union
+      `mergeLineageAliases` gives.
 - **The read session:** delivery's fetch can write a replacement ref (decision 32); a refused version read falls
   back to live reads today (decision 32); no rule for a store directory replaced mid-command; who holds the view
   through the agenda, and how lists at the handoff version resolve (decisions 33 and 35); the parse count's key
