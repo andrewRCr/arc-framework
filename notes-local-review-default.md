@@ -96,6 +96,18 @@ reviewed versions.
 - **Grounding corrections after the pass:** the Problem's claim that a review started with review off cannot continue
   is limited to before a pull request exists; the Errand status case is a claim, not a head; D4 names the delivery
   GitHub host's `gh pr create`; the Cost line counts changed `full`-protection Errands.
-- Fix check round 1: prompt `9991c7b7…`, settled spec `c46bce3b…`.
+- Fix check round 1: prompt `9991c7b7…`, report `790b1087…`, settled spec `c46bce3b…`. 9 findings, all major, all
+  gaps in pass 1's repairs; all 9 fixed as local corrections (the Owner, 5:14 pm CT, "yes, agreed"). The fixes:
+    - the lookup remedy applies to `host-failure` only;
+    - the frontline sentence leaves the shipped texts;
+    - delivery admission needs a status action tied to an open pull request;
+    - pre-publication's refusal stops the work-unit workflow only;
+    - the delivery remedy has three settings, each reviewed whole-target;
+    - a stored reservation counts as recorded review, and history is read before retry filtering;
+    - the walk records non-author runs and no pull request;
+    - D7 covers the reports an aggregate consumes.
+- `arc delivery publish` reads no review outcome for any source list. That is existing behavior and went to
+  `delivery-rebuild-continuity`'s inbound list (`3437fad3`).
+- Fix check round 2: prompt `add1a615…`, settled spec `78de3d3c…`.
 
 ---
