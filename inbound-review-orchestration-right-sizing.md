@@ -131,7 +131,8 @@
 - _Captured during:_ `planning-grooming-review-exemption` Errand routing follow-up, 2026-09-07.
 
 ### `[ ]` **Model provider-aware required-check attempt authority**
-- _WU_Target:_ `review-orchestration-right-sizing`
+- _WU_Target:_ `host-policy-evidence`
+- _Shapes:_ `Direction: the required-check read, which gains provider identity and attempt ordering`
 - _Created:_ `2026-09-16`
 - _Id:_ `1d2e3836`
 
