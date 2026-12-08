@@ -264,4 +264,48 @@ Dispositions, each `fix`:
   brief's content" with the runner rule's own cut between what the caller carried and what the evaluator found; F6
   replaces per-command checks with one required field where every load set is built.
 
+##### Fix check, round 1 since pass 1 (2026-12-08)
+
+- **Span:** the draft as the pass read it (`be1af440288323076f09d998bc3b12ba0e8d253737ed002df6fe3588a0027a8a`) to the
+  draft with the pass's fixes (`e56b1d9b04f478ea7629bca77e7d63c45e86d9732d2674043e170e136507280e`); the notes at that
+  launch were `583618d5dce3d7090cdca22aad9a8515a78e19be417d87673aa3d394abed3aa8`.
+- **Look:** one fresh reviewer, headless Codex on the registry's review route, on a rebuilt disposable clone at
+  fc3d5274b3, given both draft versions, the cohort record and the account. Runner: independent, no author-side session
+  files loaded. 612 s. Look files: prompt `84800166b98626bfe8f51a8f1e877b9a3431a8aae4cfdbfcfe716caaa509936d.md`; report
+  `d129f643df3ffa9ceb19f60c0ce0ccab03771730b73b51543a53f168a89ce316.md`.
+- **Result:** 12 findings, verified at source as 1 critical, 10 major and 1 minor.
+- **Approval:** the complete set, approved on 2026-12-08 at 4:49 pm CT ("ok, agreed"): six fixes and six cuts of text
+  the build does not need, with location-only pointers, the four-command recovery guarantee, a third entry routed to
+  `review-orchestration-right-sizing`, and a second fix-check round.
+
+Dispositions, by verified grade and then the report's order:
+
+- **F1** (critical; `fix`). The audit returns before any root check. `handleRecoverAudit` resolves identity and the seed
+  first and returns on a missing seed. Fix: the root question is the first step of each of the four commands.
+- **F2** (major (reported critical); `fix`). ARC prints author-written titles. `projectFixedFindingPointers` copies the
+  disposition title and `localReviewerInstructions` prints it. Graded major: the title is capped at 160 characters and
+  designed as a defect label. Fix: the pointers carry the location only (the Owner, 4:49 pm CT).
+- **F3** (major; `fix`). No note for a caller-directed report. Fix: each caller-directed name carries one line saying
+  what the evaluator read there, kept with the acceptance.
+- **F4** (major; `fix`). A seam's assigned child reports. Fix: a fourth origin, assigned by the review procedure, for
+  the aggregate's reports and a seam's child summaries.
+- **F5** (major; `fix`). Findings routed before the choice is known. Fix: an accepted run's findings go from its
+  receipt; a discarded run's, a replaced chunk's included, go to the Owner as a standalone report.
+- **F6** (major; `cut and route`). A void asked at the findings ask is not stored. The sentence describing a delayed
+  recording is cut; the limit is routed to `review-orchestration-right-sizing` as `8a9f78da`.
+- **F7** (major; `cut`). A voided findings run with no fixes. Cut with F6's sentence.
+- **F8** (major; `cut`). A decision before the mark can be met by a hosted reservation or an accepted stop. The
+  sentences on where the existing pass holds are cut.
+- **F9** (major; `cut`). The new-head-only instruction overstates the limit. The instruction and its scenario are cut.
+- **F10** (major; `fix`). `arc locus --json` and the handoff status print author paths. Fix: the guarantee covers the
+  four commands ARC's recovery text and session entry name; the others are named as outside it, and the design that
+  asked the question where a load set is built is withdrawn (the Owner, 4:49 pm CT).
+- **F11** (major; `cut`). Attest's `expired` reads pins as well as the checkout. The expiry sentences are cut to: if the
+  review has expired, it is prepared again.
+- **F12** (minor; `cut`). Session-init's seed write is conditional. The sentence describing today's behaviour is cut.
+
+- **Author grounding of the repairs:** `handleRecoverAudit`'s order of reads; `projectFixedFindingPointers` and
+  `DispositionTitleSchema`; `review-chunking.md` on a higher seam's child summaries; `arc locus --json` and
+  `composeHandoffPathSet` as the two outputs named outside the guarantee.
+
 ---
