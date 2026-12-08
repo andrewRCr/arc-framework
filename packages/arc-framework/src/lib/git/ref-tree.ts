@@ -1,7 +1,7 @@
 /**
  * Generic git plumbing for an ARC orphan state-ref stored as a tree of
- * content-addressed blobs keyed by an arbitrary name — the shared mechanism
- * behind the errand record ref and the sibling sync-state ref.
+ * content-addressed blobs keyed by an arbitrary name — the mechanism behind
+ * the errand record ref.
  *
  * A state-ref under `refs/arc/` carries no working-tree projection: entries are
  * read and written straight through git plumbing (`ls-tree`, `hash-object`,

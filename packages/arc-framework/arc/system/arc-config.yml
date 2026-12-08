@@ -257,9 +257,7 @@ team.mode: false
 # --- Session Initialization ---
 
 # Automatic remote reads during session initialization. Where operational state
-# is kept off the branch, session start pulls it from the remote. Where it is kept
-# on the branch, session-init may fetch/probe remote note state, and notes reach
-# local files only through `arc user pull` or `arc user load`.
+# is kept off the branch, session start pulls it from the remote.
 #   enabled  - Session-init may read remote state automatically. (default)
 #   disabled - Skip those reads during session-init.
 session.remote_sync: enabled

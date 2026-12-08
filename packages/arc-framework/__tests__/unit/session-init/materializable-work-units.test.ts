@@ -1,7 +1,7 @@
 /**
  * Unit tests for materializable-WU detection — filtering the oracle's in-flight
  * entries to the operator's remote-only work units, the discovery surface
- * session-init offers to materialize (git worktree add → arc user pull → orient).
+ * session-init offers to materialize.
  */
 
 import { assertSchemaRefuses, assertSchemaAccepts } from "../../helpers/schema-assertion.js";
