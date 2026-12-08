@@ -29,8 +29,9 @@ Four failures from that one integration:
    contract ever reaches the provider.
 3. **Failure destroys its own evidence.** Two CodeRabbit CLI attempts on a 10,867-line target returned typed
    `execution-timeout` with no findings and no partial result; the saved provider prompts lived only inside the
-   ephemeral detached worktree that cleanup removed. _(The fix belongs to `review-checkout-lifecycle`; the failure is
-   recorded here as a third of the evidence establishing the root shape.)_
+   ephemeral detached worktree that cleanup removed. _(Keeping such diagnostics is not carried forward:
+   `local-review-default` removes the CodeRabbit CLI frontline path they served. The failure is recorded here as a
+   third of the evidence establishing the root shape.)_
 4. **The operator has no typed way to choose.** After the CLI timeouts, hosted Codex was chosen deliberately because it
    handles large diffs better. The driver still selects `coderabbit-pr` first and exposes no one-run source override, so
    a legitimate preference had to be expressed by going around the driver.
@@ -93,7 +94,9 @@ proposals that add governing machinery answer a question that was already answer
   disclosed belong to `judgment-authority-model`. This cohort does not re-derive that model, but it must preserve the
   workflow's existing judgment leaves and must not turn defaults into invariants while that model is pending.
 - **Bounding spawn context.** Bounding what a spawned worker receives belongs to `execution-delegation-doctrine`.
-- **Preserving ephemeral-checkout diagnostics.** `review-checkout-lifecycle` owns that.
+- **Preserving ephemeral-checkout diagnostics.** Not carried forward: `local-review-default` removes the CodeRabbit CLI
+  frontline path whose failed runs they served. Where a review checkout sits and how an abandoned one is removed belong
+  to `review-root-placement`.
 - **Rebuilding a review-budget ledger.** Rejected with reasoning under Alternatives.
 - **Codifying "hosted providers are selected only by the driver."** Not a code-enforceable property; asserting it would
   create the unbacked authority claim this work unit exists to remove.
@@ -253,7 +256,8 @@ dispatch and the hosted findings arm, and `D7.1`'s statement at the review-appli
 `integration-boundary-accuracy` rewrites the final merge step. Different regions, so neither blocks the other; if both
 run concurrently, sequence the edits rather than merging blind. `chunk-scope-binding` receives `D2.3`'s handoff, now
 including the frontline-obligation question. `judgment-authority-model`, `execution-delegation-doctrine`,
-`review-checkout-lifecycle`, and `review-adapter-extensibility` are coordination-only, with no dependency edge recorded.
+`review-root-placement`, and `review-adapter-extensibility` are coordination-only, with no dependency edge recorded.
+`review-root-placement` and `review-evaluator-isolation`, which it depends on, are in the `review-right-sizing` cohort.
 
 ## Closeout Criteria
 
