@@ -89,7 +89,8 @@ Its other half, keeping a failed provider run's diagnostics, served the CodeRabb
   `review-evaluator-isolation`'s recognition of a review root working once the placement changes.
 - **Not here:** the disclosure, the run's label, the void and recovery's recognition itself
   (`review-evaluator-isolation`). Chunk identity, the chunk-series driver, where a chunked pass keeps its reports,
-  and the cap on concurrent review checkouts (`chunk-scope-binding`). Launching or sandboxing an evaluator.
+  and the cap on concurrent review checkouts (`chunk-scope-binding`). Launching an evaluator
+  (`review-evaluator-launch`). Sandboxing one, decided out there.
 
 ## Coordination
 
