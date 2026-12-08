@@ -216,6 +216,11 @@ baseline above was taken at `a6cb1bece0`:
   177-ref snapshot, about 130 ms apiece and serialized on the batch reader, before 115–190 ms of listing each.
 - `6721746c`'s "1.48 s median" is the advisory's recorded nine-sample median (`projectionTripwires`) from writes made
   with more checkouts registered, not a measured write.
+- **Under concurrent sessions the fan-out is far over its budget.** With sixteen sessions live on 2026-12-08, the
+  same advisory reported medians of 959 ms and 1,006 ms in two unit checkouts at about 3:16 pm CT and 2,714 ms in
+  the primary at 3:28 pm, where one record's fan-out had measured 254–309 ms at noon. The cause is not separated:
+  processor contention, other sessions' rounds visiting the same checkouts, or both. Session start showed the same
+  sensitivity, about 2.5 times slower at load 18–20 than at load 3.
 
 ### Store-suite cost (this unit's first charter)
 
@@ -1098,7 +1103,9 @@ review of this draft is where they are accepted or changed:
 - The long-idle checkout in the check is left 250 store commits behind, the freshness note's figure.
 - The entering unit's session context stays in the user-reference report in a unit's checkout (§ What a unit's
   session start reports).
-- The ADR dispositions of decisions 24 to 30.
+- The ADR dispositions of decisions 24 to 31.
+- The bar is stated for one command on an otherwise idle machine; it makes no claim under concurrent sessions
+  (§ Write fan-out, § Unmeasured).
 
 For the spec's grounding:
 
@@ -1111,6 +1118,10 @@ For the spec's grounding:
 
 - Every figure above is Linux. Hosted Windows and macOS are unmeasured for commands.
 - What remains after `git-read-reuse` lands is an estimate from one traced run.
+- Any command while other sessions run. Every figure here is one command on a machine otherwise near idle, at the
+  load stated beside it, and the check's fixture is one command at a time. The bar is stated for that case. The
+  two counts do not move with load, which is why they block; time under concurrent sessions is reported only by
+  the projection advisory (`projectionTripwires`).
 - `arc agenda session-init` under any prototype level, and the pull, the fan-out and command start at 2,000 units:
   the fixtures have one checkout, no remote and no handoff baseline.
 - How the costs grow with checkouts and with the store: `spec-git-read-reuse.md` § 5.5's fixture varies work units
