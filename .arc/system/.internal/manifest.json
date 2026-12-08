@@ -70,7 +70,7 @@
     },
     "reference/strategies/arc/strategy-file-classification.md": {
       "classification": "Framework",
-      "pristine_hash": "4677f73945b38b6f131f54b20e1d7f854bd22494205164660ce1fc254f11d88a"
+      "pristine_hash": "182ff46c52e7465021b4216b9f8830e6a7fefc8a4209bee9ab5d6dc2445ee39d"
     },
     "reference/strategies/arc/strategy-integration.md": {
       "classification": "Framework",
@@ -106,7 +106,7 @@
     },
     "reference/strategies/arc/strategy-work-organization.md": {
       "classification": "Framework",
-      "pristine_hash": "200c1ee9b2d93639cb185fb56b3735e89fe1fae85ea69a72e988ffda6dc256ca"
+      "pristine_hash": "58e35252ea5bbf9609c699aeb1018b8b56faf2baa4db95f24531cfd508c55c41"
     },
     "reference/strategies/arc/strategy-work-planning.md": {
       "classification": "Framework",
@@ -134,7 +134,7 @@
     },
     "reference/templates/arc/README.md": {
       "classification": "Framework",
-      "pristine_hash": "32ac853b547be8a1a119697e5ca2218e0d34c676bc648185f174ec618702003d"
+      "pristine_hash": "b1a841d087edcbf1011c1d141f09a0d1af9db603c69c27f225d604d83632a39b"
     },
     "reference/templates/arc/template-adr.md": {
       "classification": "Framework",
@@ -602,7 +602,7 @@
     },
     "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "3871478f5722b00ebbd4f74b6277ddb6139815fa8afb467b7c81ad8bc2a8e840"
+      "pristine_hash": "5921c81e73736c0c7e04eb98b20a5be4e7b8958435dbd9e8bf06461ad89d498f"
     },
     "system/workflows/arc/work-unit-lifecycle/park-work-unit.md": {
       "classification": "Framework",
@@ -614,7 +614,7 @@
     },
     "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "2ef7891e10b13f8850e4e9c79c79cdd0d1f7ad8b642ec6222292710aaec189c2"
+      "pristine_hash": "60ebf1695b4e2c77498e3a409accbf632afdea4132def175b1476b4a59e08e2a"
     },
     "system/workflows/arc/work-unit-lifecycle/promote-work-unit.md": {
       "classification": "Framework",
