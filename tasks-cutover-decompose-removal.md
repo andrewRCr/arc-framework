@@ -131,7 +131,7 @@ first, with each result recorded in `notes-cutover-decompose-removal.md`; each r
 the readiness check reads, with its per-criterion evidence and corrected closeout owner, and the subcohort's follow-up
 lists F16, F17 and F23 as routed to capture `384df645`.
 
-### `[ ]` **4.1 Close `decompose-core-hardening`**
+### `[x]` **4.1 Close `decompose-core-hardening`**
 
 - _Goal:_ The subcohort's record shows each closeout criterion met by recorded evidence, names this change as its
   closeout owner, and is closed.
