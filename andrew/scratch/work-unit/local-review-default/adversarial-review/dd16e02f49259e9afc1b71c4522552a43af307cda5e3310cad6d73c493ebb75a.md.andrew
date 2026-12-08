@@ -1,0 +1,92 @@
+findings:
+  - title: A failed evaluator submission has the same durable signature as a cancellation
+    severity: critical
+    locus: “A review in flight,” lines 98–107, especially “a local failure with no receipt”
+    evidence: In `packages/arc-framework/src/scripts/review-gate/runtime/`, both `local-cancel-command.ts` and the `result.status === "failed"` branch of `local-attest-command.ts` write `terminal-failure`, `consumedPass: false`, and `localOutcome: { state }`. The latter returns before creating a receipt. The native test “keeps a receipt-less failed attempt terminal” in `local-attest-command-native.test.ts` explicitly checks both facts.
+    rationale: Applying the proposed predicate would let a submitted failure disappear from routing and permit a stop that the draft requires it to block. Both store arms need positive evidence of cancellation and a defined treatment for indistinguishable older failures.
+    fails: Source-grounding, behavior-grade. Design-audit, efficacy. Design-proportionality, adequacy-regression.
+  - title: The accepted stop is unavailable on a full-protection Errand’s first unrun pass
+    severity: critical
+    locus: “The default,” lines 64–72, and the Errand cancellation walk, lines 283–288
+    evidence: `packages/arc-framework/arc/system/methods/code-review.md` § Errand stop requires an open PR and either a completed same-claim pass or a verified provider completion receipt for the requested head. It forbids inventing a terminus. The hand-built `walk-errand/e-resolve-3-terminus.json` supplies two completed passes and a null PR. The upstream orchestration draft assigns a zero-pass stop for recommended review to later work under `bda801cf`.
+    rationale: A first local evaluator that cannot run supplies neither basis, even after PR creation. Clearing a cancelled attempt fixes policy ordering but cannot authorize this stop. The draft must distinguish the project-wide off switch from the per-Errand exit it can actually promise at launch.
+    fails: Draft-readiness criterion 1, design-audit efficacy, and source-grounding against the governing method.
+  - title: Removing frontline removes the selector for a private delivery plan’s standard-review target
+    severity: major
+    locus: “The lane’s removal,” lines 109–128, and the work-unit success signal
+    evidence: In `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts`, `selectDeliveryReviewMember` walks frontline progress and retains the terminal member if all are skipped or complete. The caller composes standard review for that one member and lineage. `pre-publication-request.test.ts` asserts the terminal target in a two-member plan. `hosts/local/review-authority.ts` requires exact admission to address the terminal head as a member. ADR-034 preserves independent exact-head member review.
+    rationale: Keeping the current terminal-member behavior, walking every member through standard review, and reviewing the root Candidate select different diffs and credit different records. Specify which pre-publication target satisfies the default on a private plan and how it relates to later member review.
+    fails: Draft-readiness criterion 1 and source-grounding, propagation of the removed selector.
+  - title: The changed-source-list rule stops short of response, fallback, and publication
+    severity: major
+    locus: “A changed source list never strands a review in flight,” lines 93–97 and 191–196
+    evidence: Under `packages/arc-framework/src/scripts/review-gate/`, `status-errand.ts` binds one settled terminal attempt. Work-unit `policyAttempts` retains every attempt in the latest logical pass, and `validateConfiguredAttempts` requires an ordered unique subsequence. `runtime/respond-composition.ts` uses historical sources only when the configured list is empty. `applyCarriedStandardReviewReservation` in `policy/pre-publication-request.ts` restores the saved list, and `policy/hosted-reservation-admission.ts` uses it for new selection.
+    rationale: Removing a hosted source after it returned findings can strand its response. Reordering a fallback chain cannot be handled by prepending its last source. A reservation can also request a newly disabled provider. Specify which order validates all prior attempts and when current configuration takes over from an outstanding reservation.
+    fails: Draft-readiness criterion 1, design-audit efficacy, and source-grounding across callers.
+  - title: Turning review off leaves the Errand status of explicitly requested work unsettled
+    severity: major
+    locus: “The off value turns code review off for an Errand,” lines 68–72
+    evidence: `packages/arc-framework/src/scripts/review-gate/status-errand.ts` reads failures before unrecorded progress, reports unsettled attempts as review-required, and projects only `pass-complete` as settled on its terminal path. Work-unit `policy/pre-publication-procedure.ts` honors `pendingResponse.standard` ahead of a standard no-op. The off-value walk ends at `walk-errand/25-prepare-off.json`, before any result or status read.
+    rationale: An early empty-list return can conceal findings from a review someone explicitly requested. Changing only the unrecorded branch can leave that same Errand review-required after it finishes. Define the status and response obligation while an explicit review is pending, has findings, and has settled.
+    fails: Draft-readiness criterion 1 and design-audit, failure behavior of the off value.
+  - title: Cancellation does not release an approval for use by a different source
+    severity: major
+    locus: “A review in flight,” lines 98–105, specifically “blocks neither another source nor an Owner-accepted stop”
+    evidence: `runtime/local-prepare.ts` attaches conditional approval when it records a pending extra pass. In `packages/arc-framework/src/scripts/review-gate/`, `runtime/native-conditional-admission.ts` finds the ended outcome by `admittedBy`, and `core/conditional-retry-contract.ts` requires a replacement to retain the original source, scope, coverage, and next retry generation. Upstream entry `982cfcf5` explicitly separates cancellation from the fate of spent permission.
+    rationale: Hiding the attempt from policy does not make the original approval transferable. Dropping it from retry history can also remove the evidence needed for an authorized same-source retry. Define the limit of this unit’s cancellation rule for approval-gated passes and the continuation when a different source is requested.
+    fails: Draft-readiness criterion 1 and source-grounding, propagation to admission and retry.
+  - title: Branch ordering does not isolate the old and new review stores
+    severity: critical
+    locus: The landing rule, lines 131–143, and “Stored records in this repository,” lines 206–214
+    evidence: `prepareLocalReview` in `runtime/local-prepare.ts` calls the source sweep. Under `packages/arc-framework/src/scripts/review-gate/`, `runtime/local-source-sweep-composition.ts` enumerates repository-wide pins and `hosts/local/source-sweep-records.ts` parses matching in-flight records across owners. A pending old local record embeds its typed requirement, including the removed routing reason. On the repository arm, `hosts/local/operation-state-store.ts` and `hosts/local/receipt-store.ts` still read the shared directories slated for deletion.
+    rationale: One old pinned standard review can block a new unit’s prepare without either branch merging the other. Deleting repository-arm directories at landing can also erase another live unit’s receipts. A procedural cutover can work, but it needs a condition covering shared pins and active readers and writers on each arm.
+    fails: Source-grounding, a false premise of the landing decision. Design-proportionality, adequacy-regression.
+  - title: A publication reservation alone can make a work unit incompatible at cutover
+    severity: major
+    locus: The list of records subject to the landing rule, lines 131–139 and 215–226
+    evidence: `policy/pre-publication-procedure.ts` builds a reservation from the full standard obligation for `awaiting-change-request`, before a hosted attempt. `persistPrePublicationBoundary` in `packages/arc-framework/src/handlers/review.ts` writes it without requiring a decision. `src/lib/store/kinds/review/integration-boundary/parser.ts` decodes both boundary versions. Their reservation validates reasons through `StandardReviewObligationProjectionSchema`, including the old `frontline-inactive` value.
+    rationale: A unit can be publish-ready with an incompatible `review/integration-boundary` and none of the four listed record classes. The landing inventory must include this holder before allowing it to cross the schema change.
+    fails: Source-grounding, propagation of a removed enum value and completeness of the cutover list.
+  - title: The overlap-only landing rule is narrower than the checkpoint it relies on
+    severity: major
+    locus: “Most units in review … land on the base [they were] reviewed against,” lines 133–138, and Coordination
+    evidence: `packages/arc-framework/src/scripts/integration/checkpoint.ts` can return blocked for unrelated histories, unavailable movement evidence, or inconsistent coordinates. It can require reconciliation for host-required currentness or a regenerable conflict. The draft itself lists ambiguous merge bases and host currentness before narrowing the rule to path overlap. The supplied walk contains no host ruleset snapshot for the claim about this repository’s `main`.
+    rationale: A disjoint unit on a host requiring a current branch can have to merge the removal while it holds old records. State the cutover condition in terms of the actual checkpoint outcome and distinguish the measured repository posture from the rule for other projects.
+    fails: Source-grounding, behavior-grade and reach of the landing rule.
+  - title: An existing config with no standard-source key has two possible upgrade behaviors
+    severity: major
+    locus: “The shipped default” and “No migration and no notice,” lines 59–63 and 82–86
+    evidence: The template in `packages/arc-framework/arc/system/arc-config.yml` and the runtime field in `packages/arc-framework/src/lib/config/schema.ts` independently specify `[]`. `readConfigSettings` in `src/lib/config/status-reader.ts` fills an absent key from the catalog. `resolveConfiguredLanePolicy` consumes that effective value without waiting for a manifest update.
+    rationale: Changing only the template leaves an omitted key off. Changing the catalog too enables review as soon as the new CLI runs, even before `arc update`. Specify when a missing key takes the new default and distinguish it from an explicit empty list.
+    fails: Draft-readiness criterion 1 and source-grounding, propagation of the default.
+  - title: The removal inventory misses the published configuration and method references
+    severity: major
+    locus: “What goes,” lines 111–118, and Scope
+    evidence: `mkdocs.yml` publishes `docs/customization/configuration.md`, whose Review table documents only `review.frontline_sources` and instructs users to set `arc.frontlineSources`. It also publishes `docs/customization/methods.md`, which advertises the frontline activity in two tables. These are separate from the 19 packaged files counted in Size.
+    rationale: Following the published customization instructions after removal would configure a dead key and leave readers without the supported control. Include both pages in the removal and default change.
+    fails: Source-grounding, propagation to user-facing instructions.
+  - title: Some of the whole-file deletion estimate is surviving standard-review behavior
+    severity: major
+    locus: “Boundary fit,” lines 20–24, and “Size,” lines 159–172
+    evidence: `policy/lane-policy-config.ts` imports the standard-source parser from `hosts/local/frontline-source-preferences.ts`. `runtime/native-saved-grants.ts` reads conditional pass authority through `runtime/native-frontline-window.ts` for the selected lane, including standard. In `packages/arc-framework/src/handlers/review.ts`, the two CodeRabbit provider paths register subprocess interaction sites through `declareInteractionSite`; that list does not compute a source digest.
+    rationale: Deleting the named paths is possible, but portions have to move or be recomposed and still need behavioral review. Distinguish gross lines in disappearing files from pure deletion when justifying the size exception, and identify the actual consumer of the provider paths.
+    fails: Source-grounding, behavior-grade and propagation to surviving importers.
+  - title: Several decisions lack a qualifying ADR disposition
+    severity: major
+    locus: “A review in flight,” lines 93–107, and “Planning boundaries,” lines 150–153
+    evidence: The isolation boundary says only “ADR: none.” The changed-list and cancellation decisions cite parity with another path and a defect correction. `.arc/system/methods/assess-draft-readiness.md` criterion 4 requires a qualifying ADR, a named exclusion category, or a statement that none of the five ADR criteria applies.
+    rationale: A spec author would have to supply the missing judgments, especially for a change to the durable meaning of failure. Record the qualifying basis beside each decision. This does not require a separate ADR for each.
+    fails: Draft-readiness criterion 4, every settled decision carries an ADR disposition.
+  - title: The walk overstates when pre-publication prints the frontline advisory
+    severity: major
+    locus: “What the removal must reach, seen in the walk,” lines 293–298
+    evidence: `policy/pre-publication-request.ts` adds `unrecordedLaneAdvisory` only for unrecorded progress, and `packages/arc-framework/src/handlers/review.ts` prints advisories from a completed composition. In `review-input/walk-evidence/walk-work-unit/`, `25.err` contains the message and `08.err`, `08b.err`, `13.err`, and `26.err` are empty for pre-publication calls.
+    rationale: “On every call” contradicts the supplied command results. Describe the unrecorded-progress branch so removal preserves unrelated refusal and advisory behavior.
+    fails: Source-grounding, behavior-grade against the shipped producer and raw walk.
+
+withstood:
+  - The singleton success signal satisfies draft-readiness criterion 2. The two evaluator reports, approved responses, focused convergence attestation, and `walk-work-unit/25-prepub.json` demonstrate a concrete route to `candidate-publish-ready` with a null PR after configuring `delegated-agent`. The full-protection Errand walk separately reaches `pass-complete` in `walk-errand/17-resolve.json`.
+  - Deferring a mandatory second reviewer is proportionate. ADR-029 assigns one source per pass with safe availability fallback, and the existing local review record does not bind a model family. The draft identifies a concrete trigger for revisiting that decision.
+  - The partial-protection Errand boundary fits the upstream split. The shipped `run-errand.md` takes partial Errands through the primary checkout without a claim and ships them by push and close. The cohort assigns the missing review binding to the orchestration unit.
+
+verdict: Not ready for spec formalization. Scope `artifact`, full local-review-default draft at `a6cb1bece0`. Runner `independent`. Session files loaded: none. Criterion 3 was unassessable because the clone lacks the inbound store.
