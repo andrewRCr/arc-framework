@@ -689,8 +689,8 @@ async function runJson(fixture: LandingFixture, args: readonly string[]): Promis
   return JSON.parse(run.stdout) as Record<string, unknown>;
 }
 
-function argvOf(result: Record<string, unknown>, field: "attestArgv"): readonly string[] {
-  const argv = (result["payload"] as Record<string, readonly string[] | undefined> | undefined)?.[field];
+function attestArgvOf(result: Record<string, unknown>): readonly string[] {
+  const argv = (result["payload"] as { attestArgv?: readonly string[] } | undefined)?.attestArgv;
   expect(argv, JSON.stringify(result)).toBeDefined();
   return (argv ?? []).slice(1);
 }
@@ -699,7 +699,7 @@ describe("a shipped singleton whose publication an overlapping base merge left s
   it("keeps publication through attesting the same Candidate, then merges", async () => {
     const { fixture, stale } = await shippedAfterOverlappingMerge();
 
-    const refreshed = await runJson(fixture, argvOf(stale, "attestArgv"));
+    const refreshed = await runJson(fixture, attestArgvOf(stale));
 
     expect(refreshed, JSON.stringify(refreshed)).toMatchObject({
       status: "unchanged", locus: { locus: "publication-pending" },
@@ -714,7 +714,7 @@ describe("a shipped singleton whose publication an overlapping base merge left s
       await writeFile(join(fixture.repository, "src", "unrelated.ts"), "export const unrelated = true;\n");
       await git(fixture.repository, ["add", "src/unrelated.ts"]);
 
-      const blocked = await runJson(fixture, argvOf(stale, "attestArgv"));
+      const blocked = await runJson(fixture, attestArgvOf(stale));
 
       expect(blocked, JSON.stringify(blocked)).toMatchObject({ status: "blocked", nextAction: "establish-new-root" });
       const reRoot = (blocked["continuation"] as { argv: readonly string[] }).argv;

@@ -129,7 +129,7 @@ async function inspectPublication(ctx: ExecuteTransitionContext & { store: Store
   const parsed = readLifecycleMetaFields(read.result);
   if (parsed.status === "refused") return reject(parsed.refusal.condition, parsed.refusal);
   const meta = parsed.result, metaPath = await workUnitMetaPath(ctx.cwd, read.result);
-  if (meta.state !== "Active" && meta.state !== "Integrating" && meta.state !== "Shipped") return reject("Publication requires an Active work unit.");
+  if (meta.state !== "Active" && meta.state !== "Integrating" && meta.state !== "Shipped") return reject("Publication requires an Active, Integrating, or Shipped work unit.");
   const pause = await checkAdvancingPause(ctx.store, params.name, read.result);
   if (pause.status === "rejected") return reject(pause.reason, pause.refusal, pause.remedy);
   const branch = await linkedWorkBranch(ctx, read.result);
