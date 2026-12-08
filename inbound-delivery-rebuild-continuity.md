@@ -207,3 +207,17 @@
 
 - _Captured during:_ `test-suite-right-sizing` member 5 correction, PR #609, 2026-09-12.
 
+### `[ ]` **Treat stacked review correction as one resumable control loop**
+- _Shapes:_ `The correction continuation: one resumable loop across the stack`
+- _Created:_ `2026-12-08`
+- _Id:_ `efacf5ba`
+- _Routed from:_ 92fd41c5-b9d9-48ae-95d1-395b6aeb93e2 § Inbound
+
+  (2026-09-07); captured during `delivery-native-stack-composition` dogfooding.
+- _Concern:_ review correction across a delivery stack repeatedly re-enters member selection, reviewability,
+  response, verification, and progression as separate ceremonies, losing the active correction position and
+  multiplying manual reconstruction.
+- _Fold-in:_ compose one resumable correction loop with an explicit member-reviewability checkpoint and typed
+  continuation. The `tier1Reuse` vocabulary cleanup is extracted as an Errand; local-coverage truthfulness remains
+  with `review-signal-convergence`.
+
