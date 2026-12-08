@@ -243,3 +243,23 @@
 
 - _Captured during:_ `review-coverage-cadence` draft-design, 2026-10-16.
 
+### `[ ]` **Decide whether a review fix may land before the Owner's choice at a bound applicability stop**
+- _Shapes:_ `The applicability obligations, traced: a fix landing before the choice at a bound stop`
+- _Created:_ `2026-12-08`
+- _Id:_ `1042abaa`
+- _Routed from:_ 92fd41c5-b9d9-48ae-95d1-395b6aeb93e2 § Inbound
+
+- _Observation:_ under `review-coverage-cadence` D6, outside a bound delivery a fix that the base-merge check prompts
+  lands first, and the Owner chooses once over the fixed head. While a delivery is bound, the fix takes the delivery's
+  correction route, so the Owner chooses first, and that choice governs only until the fix lands. The correction's
+  commit then raises a fresh stop over the fixed head, because a stored applicability selection binds its projection and
+  residual (`projectionDigest`, `residualDigest`, `review-applicability-resolution.ts`) and an earlier one is found by
+  the current head (`earlier-review-applicability.ts`), so the Owner is asked twice. Letting the first choice govern
+  past the fix would need a stored link from it to the fix.
+
+- _Approach:_ if the continuation can author and land an approved fix before the applicability choice, a bound stop asks
+  once, as outside a delivery. Check it against the correction route's ordering and what the continuation admits while
+  an applicability selection is pending.
+
+- _Captured during:_ `review-coverage-cadence` draft-design, 2026-10-16.
+
