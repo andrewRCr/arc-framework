@@ -562,7 +562,7 @@ _Exit criterion:_ With `main` merged in after the tracked-state removal landed, 
 write of a `refs/notes/` ref or the sync-state ref, `UserIOContext` has no note writer or reader, the census finds no
 caller outside § 1's classes, and no clone of the owner's or `origin` holds a notes-era ref, file, or setting.
 
-### `[ ]` **6.1 `main` merged with the tracked-state removal, and the census re-run — § 6, § 7**
+### `[x]` **6.1 `main` merged with the tracked-state removal, and the census re-run — § 6, § 7**
 
 - _Goal:_ The work branch carries the tracked-state removal from `main`, and the census at the merged head shows which
   of § 4's held pieces have lost their last caller outside the deletion set.
