@@ -11,9 +11,9 @@
   holds on shared runners, are design to author, composed from shipped parts. Depends on `store-operation-git-access`
   (landed); designed on `spec-git-read-reuse.md`.
 - **Readiness:** maturing. Scope, the bar, the direction, the read session and the reads sized by need, what a unit's
-  session start reports, the check and its fixture, the go/no-go and the boundary are decided (§ Decided, items
-  1–45), and three prototype levels are in. The first review loop ended in a return to shaping, folded here; what
-  remains is readiness and a fresh review loop (§ Open).
+  session start reports, the check and its fixture, the go/no-go and the boundary are decided (§ Decided, items 1–45),
+  and three prototype levels are in. Two review loops have each ended in a return to shaping. The second found that
+  parts of decisions 32 to 43 do not hold, and those are open again (§ Open, Shaping).
 
 ---
 
@@ -324,10 +324,12 @@ live.
 - Only an event that can move `refs/arc/` or `refs/replace/` ends the session: the command's own store write, or a
   fetch from the store's remote. Session start makes neither after the pull, so the session lasts to the command's
   end and is never reopened.
-- `deliveryPosition`'s fetch (`observeGitDeliveryLandingResult`: `git fetch --no-write-fetch-head` of one commit
-  ID) is not such an event. Probed on Git 2.55 against a remote with tags and a replacement ref, with refspecs
-  configured to map branches and replacement refs into `refs/replace/` and tags into `refs/arc/`: it wrote no ref.
-  The spec repeats the probe on Git for Windows at ARC's floor.
+- `deliveryPosition`'s fetch (`observeGitDeliveryLandingResult`: `git fetch --no-write-fetch-head` of one commit ID) is
+  not such an event. Probed on Git 2.55 against a remote with tags and a replacement ref, with refspecs configured to
+  map branches and replacement refs into `refs/replace/` and tags into `refs/arc/`: it wrote no ref. That probe missed a
+  case the second review loop found: a refspec whose source is that exact commit ID makes the fetch write
+  `refs/replace/<id>`, and `--refmap=` on the fetch prevents it. So this bullet's claim does not hold as written, and
+  decision 32 is open again (§ Open, Shaping).
 - Opening the session saves its version once (`saveCapturedManifest` updates `refs/arc/tmp/version`, as every
   listing does today), so `store.changes` can resolve it. That write is part of opening, and its failure surfaces
   as it does today.
@@ -433,9 +435,11 @@ third's level 6 (§ Evidence from the prototypes). Decisions 20 to 22, 24, 26 an
   its owner's former names. Both reach the walk through builders their report paths share
   (`lib/store/user-reference-authority.ts`, `lib/work-unit/store-reconcile-context.ts`), so each builder takes its
   source from its caller. An absent entry reads as no former names, so the spec shows that no store this build admits
-  holds a rename without an entry: only `renameLineageOwner`, the sync merge and the withdraw paths write one, and the
-  2026-11-30 import wrote none. `StoreRecordSchema` refuses `aliases` on a lineage record today and is changed to admit
-  them.
+  holds a rename without an entry: `renameLineageOwner`, the sync merge and the withdraw paths write one. That argument
+  does not hold, as the second review loop found: the 2026-11-30 import (`import/groups.ts`, since removed) also wrote
+  entries, for units whose history is empty, and a rename before `8c4d6c7cf4` wrote none. The two sources can disagree
+  both ways, and decision 34 is open again (§ Open, Shaping). `StoreRecordSchema` refuses `aliases` on a lineage record
+  today and is changed to admit them.
 - **No re-read at session start (decision 20).** § The read session, what stays live.
 - **One decode a unit a command (decision 21).** A decoded record, a validated excluded record and a decoded
   archived folder are each kept for the command and served to every listing that asks for the same one. The second
@@ -1220,6 +1224,26 @@ review of this draft is where they are accepted or changed:
 - The entering unit's session context stays in the user-reference report in a unit's checkout (§ What a unit's
   session start reports).
 - The ADR dispositions of decisions 24 to 45 (44 and 45: `none`, scope calls).
+
+Shaping, reopened 2026-12-08, 4:51 pm CT ("cutting doesn't solve anything … return to shaping, and let's sort
+this out"; the boundary stays one unit, decision 4). The second review loop's findings, by place:
+
+- **Former names:** the registry and the primary's history disagree both ways, and both apply commands read alias
+  history before taking their lock (decision 34).
+- **The read session:** delivery's fetch can write a replacement ref (decision 32); a refused version read falls
+  back to live reads today (decision 32); no rule for a store directory replaced mid-command; who holds the view
+  through the agenda, and how lists at the handoff version resolve (decisions 33 and 35); the parse count's key
+  against the kept parse's key (decisions 37 and 38); the user-reference slot still carries every unit's
+  transitions (decision 36).
+- **The check:** no rule when start equality fails and the build is not triggered (decision 42); the larger
+  fixture is 650 or 2,000 units (decisions 5 and 11); the fixture's workload must make the measured loops run.
+- **The pull's skip:** it leaves a divergent replacement to the next pull and reaches push's pull (decisions 28
+  and 40).
+- **The tail's trigger:** which transactions a per-repository process can remove, and what one Windows file
+  decides (decisions 16 and 43).
+- **Corrections approved and not yet folded:** the live-unit crossing is an estimate; all three inbox selectors
+  are measured; the two upstream texts that still state earlier limits; both inventories become examples; the
+  ADR reasons for decisions 44 and 45; the checkout-scan estimate and the projection-skip figure are cut.
 
 For the spec's grounding:
 
