@@ -17,6 +17,17 @@ async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "arc-raw-files-")); roots.push(root);
   await createExecaGitExec()("git", ["init", "-q"], { cwd: root }); return root;
 }
+it("forwards byte input to standalone spawn", async () => {
+  const root = await fixture();
+  const bytes = new TextEncoder().encode("raw Git boundary input\n");
+  const input = join(root, "input.txt");
+  await writeFile(input, bytes);
+  const { stdout: expected } = await createExecaGitExec()("git", ["hash-object", input], { cwd: root });
+
+  const { stdout } = await createSpawnRawGitExec(root)(["hash-object", "--stdin"], { input: bytes });
+
+  expect(new TextDecoder().decode(stdout).trim()).toBe(expected.trim());
+});
 it.each(factories)("streams binary file stdin/stdout through $name", async ({ create }) => {
   const root = await fixture(), raw = create(root), bytes = Buffer.alloc(128 * 1024);
   for (let index = 0; index < bytes.length; index++) bytes[index] = index % 256;

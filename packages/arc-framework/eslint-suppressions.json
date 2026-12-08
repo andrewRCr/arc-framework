@@ -24,11 +24,6 @@
       "count": 1
     }
   },
-  "__tests__/integration/decompose-v3-repository-plan.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "__tests__/integration/review-fan-out-lifecycle.test.ts": {
     "max-lines": {
       "count": 1
@@ -1771,14 +1766,6 @@
       "count": 1
     }
   },
-  "src/lib/work-unit/decompose-v3-finish-operation.ts": {
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/work-unit/decompose-v3-finish-remedies.ts": {
     "arc/surface-names": {
       "count": 4
@@ -1935,49 +1922,6 @@
       "count": 1
     }
   },
-  "src/lib/work-unit/git-decompose-transition-base-advancement.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "src/lib/work-unit/git-decompose-v3-destination-validation.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/git-decompose-v3-finish.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/git-decompose-v3-operation.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    }
-  },
-  "src/lib/work-unit/git-decompose-v3-preflight.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
-    },
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/work-unit/git-graduation-transaction.ts": {
     "arc/surface-names": {
       "count": 1
@@ -1985,11 +1929,6 @@
     "max-lines-per-function": {
       "count": 1
     },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/git-owned-decompose-candidate-cleanup.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

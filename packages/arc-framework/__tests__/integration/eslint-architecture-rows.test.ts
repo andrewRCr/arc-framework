@@ -68,7 +68,6 @@ const cases = [
   ["src/lib/view-renderer.ts", 'module.require("node:fs");', "no-restricted-syntax"],
   ["src/lib/view-renderer.ts", 'void process.env;', "no-restricted-syntax"],
   ["src/lib/view-renderer.ts", 'import "../commands/view/types.js";', "no-restricted-imports"],
-  ["src/lib/work-unit/git-decompose-transition-base-advancement.ts", 'void import("./retirement-authority.js");', "no-restricted-syntax"],
   ["src/scripts/review-gate/core/ports.ts", 'import "../hosts/local/index.js";', "no-restricted-imports"],
   ["src/scripts/review-gate/core/ports.ts", 'canonicalizePlainJson({});', "no-restricted-syntax"],
   ["src/scripts/review-gate/core/ports.ts", 'canonicalizeReviewGateV1({});', "no-restricted-syntax"],
@@ -176,7 +175,6 @@ describe("actual architecture table enforcement", () => {
     ["src/lib/config/status-reader.ts", 'const DEFAULTS_REFERENCE = {}; void DEFAULTS_REFERENCE;'],
     ["src/lib/locus/role-derivation.ts", 'import "../git/worktree-roster.js";'],
     ["src/lib/view-renderer.ts", 'observe("node:fs"); const example = "process.env"; void example;'],
-    ["src/lib/work-unit/git-decompose-transition-base-advancement.ts", 'observe("retirement-authority");'],
     ["src/scripts/review-gate/core/identity.ts", 'function canonicalizePlainJson(value: unknown) { return value; }'],
     ["src/scripts/review-gate/core/request-key.ts", 'canonicalizeReviewGateV1({});'],
     ["src/scripts/review-gate/core/contracts.ts", 'import "./validation.js";'],
@@ -213,14 +211,6 @@ describe("actual architecture table enforcement", () => {
     const [result] = await eslint.lintText(text, { filePath: resolve(packageRoot, path) });
     expect(result?.fatalErrorCount).toBe(0);
     expect(result?.messages.filter(({ ruleId }) => ruleId === "no-restricted-syntax").length).toBeGreaterThan(0);
-  });
-
-  it("preserves the case-insensitive live retirement authority ban", async () => {
-    const [result] = await eslint.lintText('void import("./Retirement-Authority.js");', {
-      filePath: resolve(packageRoot, "src/lib/work-unit/git-decompose-transition-base-advancement.ts"),
-    });
-    expect(result?.fatalErrorCount).toBe(0);
-    expect(result?.messages.some(({ ruleId }) => ruleId === "no-restricted-syntax")).toBe(true);
   });
 
 });
