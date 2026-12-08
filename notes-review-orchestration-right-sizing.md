@@ -292,3 +292,15 @@ The draft holds each decision, by subject. Settled so far:
   and the fix check's: it settles F1, F3 and F10 and differs from the probe's expected outcome on `K1` and `chain`
   (content base held at the last read and later removed) and on the five cases of the stated limit. Dispositions go to
   the Owner with that question.
+- Fix check, round 1, dispositions (the Owner, 4:45 pm CT, "ok, agreed"): 13 fixes and 1 deferral. F1, F3 and F10 are
+  settled by the question under the rule, answered no: a review need not catch content base already held at the last
+  read and later removes. The kept reviewed change of 4:14 pm CT is dropped; each concluded read installs the diff base
+  and head it was admitted on, and the comparison at base's tip stays, at a moved or unmoved head. This declines the
+  fresh loop's finding 1 as a stated limit. F4: the pull request's run is read as today, on the head, and a base move
+  that merges cleanly does not rerun it. F12: state kept on the branch stays in scope and is carried to the spec. F2,
+  F5, F6, F8, F9, F11, F13 and F14 are local corrections; F7 updated the cohort record's rule line and criteria-read
+  line. Written and grounded by 4:48 pm CT: each new code claim traced to its source (`mergeIntegration` and
+  `readFinalPlan`; `composeErrandFinalPlan`; `confirmLocalReviewTarget`'s `stale-target`; `resolveLocalPolicyTarget`
+  and a null pull request; `settlePartialErrandAtRuntime`'s push remedy; `runArchive`'s store path; `ci.yml`'s
+  pull-request types; the package copy of `code-review`). The author told the Owner that the 4:23 pm statement
+  narrowing the limit was refuted by F6. Not approved yet: a second fix-check round, and the fold of `5d49a058`.
