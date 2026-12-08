@@ -1,0 +1,204 @@
+findings:
+  - title: Caller-supplied reasoning can still receive an independent label
+    severity: critical
+    locus: "Draft lines 198–224, especially the fourth statement and the neutral-pointer exception."
+    evidence: >-
+      `.arc/system/methods/source-grounding.md` lines 128–145 classifies reasoning carried by the caller's inputs as a
+      separation failure. Its incidental-exposure rule covers a file the evaluator loaded itself.
+      `.arc/system/methods/review-triage.md` lines 34–39 specifically withholds earlier rejection reasons and verdicts
+      from the evaluator. The draft classifies only the caller's brief, treats file pointers as neutral, and gives the
+      file and report lists no effect on standing.
+    rationale: >-
+      A caller can direct the evaluator to the author's recorded rationale, or supply the rationale in a follow-up
+      message after a neutral launch. An honest evaluator can name the file and report a neutral initial brief.
+      Attest then counts the run without asking the Owner. Define how the evaluator reports reasoning supplied by
+      reference or after launch, while preserving the incidental rule for a file it discovers itself.
+    fails: Design-audit mechanism validity and source-grounding of the runner rule.
+
+  - title: A void requested at the findings ask cannot survive a material fix under the proposed grant
+    severity: critical
+    locus: "Draft lines 294–304 and the findings scenario at lines 401–402."
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/policy/review-additional-pass.ts`, `invalidAdditionalPassReason`
+      checks the head, completed count, next ordinal, latest producer, and convergence. In
+      `runtime/native-extra-pass-reach.ts`, `reaches` selects an additional-pass decision only at its original head
+      and completed count. `.arc/system/methods/code-review.md` lines 98–115 allows a proved incremental check to
+      close the lane under the incremental policy.
+    rationale: >-
+      The Owner voids findings from pass two. Fixing a material defect changes the head, and the fix check becomes
+      pass three with a different producer. The original grant cannot authorize pass four. Under incremental policy
+      the lane can close there. Settle whether the original decision carries to the verified successor or a fresh
+      decision is required there, and specify what preserves the Owner's request across re-entry.
+    fails: Readiness divergence and design-audit efficacy for a stated first-run scenario.
+
+  - title: The documented pre-publication command cannot record the first void after readiness
+    severity: critical
+    locus: "Draft lines 305–315 and 399–400."
+    evidence: >-
+      `.arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md` lines 82–84 directs the session to pass
+      the authorization in `--lanes`. In `packages/arc-framework/src/handlers/review.ts`, the pre-publication handler
+      calls `readAdvancedPrePublicationReentry` before `dependencies.compose`. In
+      `handlers/review-pre-publication-progress.ts`, an unchanged ready boundary plus fresh judgment and no replay
+      returns `replay-refused`. The handler returns before the composition that calls `resolveExtraPassJudgment`.
+    rationale: >-
+      At the publication stop, the newly requested decision is still an input. The binding cannot change until
+      something records it. Adding stored decisions to the hash therefore does not make the documented invocation
+      work. Name the supported first command that records the decision at this boundary, or admit that exact input
+      on advanced re-entry. The discriminating case starts with a ready Candidate and no decision already stored.
+    fails: Design-audit mechanism validity and source-grounding across the normal command path.
+
+  - title: Recomputing readiness can authorize publication before the replacement pass runs
+    severity: critical
+    locus: "Draft lines 305–315 and the promise at lines 399–400."
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/policy/review-policy-driver.ts`, `resolveReviewPolicy`
+      can select a higher-ranked hosted source for the next whole-target pass and return `awaiting-change-request`
+      with `consumedPass: false`. In `policy/pre-publication-procedure.ts`, `projectPrePublicationReview` treats that
+      state as settled for publication, retains a reservation, and emits `candidate-publish-ready` once convergence
+      verification is settled. A stored Owner terminus is another path to settlement before source selection.
+    rationale: >-
+      Even when the void is successfully recorded, the changed digest invalidates the old mark only once.
+      Recomposition can write a fresh mark containing that decision and a reservation for a review that has yet to
+      run. Decide whether a void requires completed private coverage before publication, and how it interacts with
+      hosted rank and an earlier accepted stop. The current design promises completion while preserving routes that
+      permit publication sooner.
+    fails: Design-audit goal coverage and the readiness divergence test.
+
+  - title: A private delivery member's void is outside the Candidate's readiness digest
+    severity: critical
+    locus: "Draft lines 310–315, including the rule for units that retain the publication boundary."
+    evidence: >-
+      `composePrePublicationReviewRequest` in `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts`
+      passes the selected private member's `delivery-member` lineage to the standard lane. `prePublicationGrantContext`
+      preserves that lineage. `readReviewReadinessBinding` in `runtime/readiness-binding.ts` instead supplies a
+      `candidate` subject owner. `deriveReviewReadinessBinding` in `src/lib/store/kinds/review/integration-boundary/readiness.ts`
+      filters decisions by equality with that owner. The publication write check in the same directory supplies the
+      Candidate owner too.
+    rationale: >-
+      Adding the additional-pass kind to the existing filter still leaves a decision for the reviewed member
+      outside the hash. Publication can see the original digest after that decision is stored. Define which private
+      member decisions govern the Candidate and apply that selection both when reading readiness and when admitting
+      the publication write.
+    fails: Source-grounding propagation and design-audit mechanism validity across supported review vehicles.
+
+  - title: The session-init workflow and a public recovery command bypass the proposed root responses
+    severity: critical
+    locus: "Draft lines 321–354, particularly the inventory of commands that recognize a review root."
+    evidence: >-
+      `.arc/system/workflows/arc/session-lifecycle/session-init.md` invokes `arc agenda session-init`. Its
+      `handleAgenda` in `packages/arc-framework/src/commands/agenda/index.ts` calls `composeSessionInitStatus`
+      directly. For a detached unmanaged checkout, `resolveAgendaRow` selects orientation, and `compileUniversalReads`
+      in `commands/agenda/reads.ts` emits a read step for an existing working-memory file from that load set.
+      Separately, `handleRecoverStatus` in `src/handlers/status/session.ts` supplies the personal working-memory path
+      to `runRecoverStatus` and prints its load set for `arc status --recover --json`.
+    rationale: >-
+      A separate evaluator can follow ARC's shipped session-entry workflow in the prepared root and receive an
+      instruction to read the author's working memory. The recovery-status command can return that path directly.
+      Specify the root response at these entry points as well. Changing only the named audit and status modes leaves
+      both paths open.
+    fails: Source-grounding propagation and design-audit efficacy for ARC-supplied author context.
+
+  - title: The acceptance digest does not bind the preparation or necessarily the reviewed target
+    severity: major
+    locus: "Draft lines 253–264 and the acceptance scenario at lines 387–388."
+    evidence: >-
+      `LocalAttestRequestSchema` in `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts`
+      puts `operationId` outside `result`. In `core/local-review-result.ts`, `LocalReviewEvaluatorResultSchema`
+      permits all target, source, and guidance bindings to be omitted. `normalizeLocalReviewResult` fills them
+      from whichever operation the request selects. The draft says to digest the result in the request.
+    rationale: >-
+      If a retry carries the accepted evaluator JSON and the wrong pending operation of the same evaluator kind,
+      the submitted-result digest still matches. A clean report can omit every field that would reveal the target
+      mix-up. Bind acceptance to the preparation and its normalized result. Retrying the same report and acceptance
+      against a different operation is the missing case.
+    fails: Design-audit trust-boundary validity and readiness divergence over what the Owner accepted.
+
+  - title: A refused evaluator's valid findings have no disposition route
+    severity: major
+    locus: "Draft lines 239–242, 253–268, and 299–301."
+    evidence: >-
+      `.arc/system/rules/DEV-RULES.ARC.md` lines 282–287 requires source verification of every review finding
+      regardless of who reviewed or where it arrived. `resolveLocalSource` in
+      `packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts` requires an attested local
+      producer. The draft preserves findings from a voided receipt, but a refusal produces no receipt and its
+      rerun replaces the report. `.arc/system/methods/code-review.md` lines 54–64 already describes triage for
+      a standalone report without a producer.
+    rationale: >-
+      A refused evaluator can identify a real defect that its replacement misses. Discarding the first report
+      loses the finding, while attributing it to the replacement misstates who found it. State how the primary
+      verifies and presents such findings independently of whether the run earns coverage. The existing standalone
+      triage procedure offers a route without another lane record.
+    fails: Design-audit failure behavior and system coherence with the review finding mutation guard.
+
+  - title: The acceptance record identifies the kind of reasoning but cannot say what the evaluator was told
+    severity: major
+    locus: "Draft lines 148–152, 205–217, and 259–264."
+    evidence: >-
+      `.arc/system/methods/source-grounding.md` lines 140–145 requires an acceptance note naming what author
+      reasoning reached the reviewer so later readers can weigh it. The draft applies that rule to code review.
+      Its fourth statement records only closed categories, and its acceptance records an actor, time, and digest.
+    rationale: >-
+      Two briefs can steer reviewers toward different fixes at different loci and leave the same visible
+      disclosure, `preferred fixes`. The digest distinguishes submitted data but gives the Owner and later readers
+      no account of the steering. Specify the short description retained with an acceptance, or explicitly settle
+      that code review uses a weaker disclosure than the cited rule.
+    fails: Source-grounding of the governing method and readiness divergence over the durable disclosure.
+
+  - title: The publication transition and PR creation leave an unassigned interval for a void
+    severity: major
+    locus: "Draft lines 157–159, 310–319, and 505–509."
+    evidence: >-
+      `.arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md` ends with `arc publish`.
+      `integrate-work-unit.md` lines 38–49 and 75–84 treats `Integrating` with no PR as a resumable state. Its
+      continuation starts with the push and then opens the PR. These are separate events, and re-entry on that row
+      does not invoke `arc publish` again.
+    rationale: >-
+      The Owner can request a void after the lifecycle transition succeeds and before the PR exists. The proposed
+      publish check has already run, and the stated handoff starts when the PR is open. Specify which event ends
+      the right to void in this unit and what the session does in the no-PR interval.
+    fails: Readiness divergence over a reachable lifecycle boundary.
+
+  - title: The expiry behavior differs between resume and direct attest
+    severity: major
+    locus: "Draft lines 278–280."
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts`, the TTL is
+      `request.freshnessMs ?? DEFAULT_LOCAL_REVIEW_FRESHNESS_MS`, and `replayReadyLocalAdmission` can refresh it.
+      `resumeLocalReviewCommand` sweeps and compares `updatedAt + cleanupTtlMs`. `attestLocalReviewFromWorkingState`
+      instead returns `expired` when `inspectLocalReviewSourceMaterialization` reports absence. That inspection
+      checks the pins and checkout, without checking the clock. The attest handler does not run the resume sweep.
+    rationale: >-
+      A delayed acceptance can still record a receipt when its TTL has elapsed and the materialization remains.
+      Calling resume first can produce a different outcome. Settle whether an acceptance has a deadline or follows
+      existing materialization liveness, and describe the remedy using the configured TTL.
+    fails: Source-grounding at the named commands and design-audit failure behavior.
+
+  - title: The Codex compaction success scenario assumes the recovery hooks fire
+    severity: major
+    locus: "Draft lines 110–112, 340–350, and 383–384."
+    evidence: >-
+      `.arc/system/workflows/arc/initial-setup/01_verify-and-configure.md` lines 177–193 says Codex silently skips
+      untrusted hook definitions, including in noninteractive runs. The draft's own fresh-directory observation
+      reports that tracked hooks did not fire. In the shipped `common/pre-compact-seed.mjs`,
+      `post-tool-use-recover.mjs`, and `user-prompt-recover.mjs`, dispatch of those hooks is what writes the
+      fallback marker and delivers the audit instruction.
+    rationale: >-
+      An evaluator with inactive project hooks receives neither the marker nor the promised post-compaction
+      message. Specify what its launch instruction supplies in that case, or scope the message guarantee to active
+      hooks and state the observable behavior when hooks are silent.
+    fails: Readiness of the success signal and design-audit load-bearing assumptions.
+
+withstood:
+  - >-
+    Storing disclosure in the receipt composes with both backends. `localResultDigest` and `reviewOutcomeResultDigest`
+    hash the whole receipt, and publication replay compares it canonically. An absent optional member preserves the
+    old digest preimage.
+  - >-
+    Making disclosure optional at request parsing and requiring it only on first publication of a complete result
+    preserves the unavailable-evaluator cleanup path and exact replay of a recorded legacy receipt.
+  - >-
+    Manual contributor disclosure has a defined interim carrier. The current chunk procedure already retains
+    reports and coverage outside evaluator contexts. It can relay the five statements and replace reports that
+    consumed a refused contributor's conclusions without waiting for machine-assigned chunk identities.
+
+verdict: "Not formalization-ready. This independent whole-artifact review found open decisions about evaluator standing, recovery, and when an Owner-directed rerun holds publication. No author-side session files were loaded."
