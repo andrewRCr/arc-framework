@@ -186,13 +186,11 @@ ambient context (§ 1).
 - _Goal:_ `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every candidate
   against them, each path keeping its own containment check (`assertOutsideGitDirectories`) and its own refusal.
 
-    - Build `test-first` (one behavior at a time):
-        - A fix run over several candidate paths starts one `--absolute-git-dir` and one `--git-common-dir` read.
-        - A candidate inside a Git directory is still skipped with `markdown.git-administration`, and its neighbors
-          are still fixed.
-        - A failed resolution is not kept: after a failure on the first candidate, the next resolves again and is
-          fixed.
-        - A resolution that keeps failing skips each candidate with today's reason.
+- _Outcome:_ `prepareMarkdownFix` holds the resolved directories in its own call and passes a reader to each
+  candidate's `validateExplicitMarkdownPaths` (a new optional `readGitDirectories`; other callers resolve as before);
+  a rejected resolution is not assigned, so the next candidate resolves again. `fix-plan.test.ts` covers one read of
+  each directory per run, refusals inside both Git directories beside fixed neighbors, recovery after a first
+  failure, and a failure that persists keeping each path's reason. `markdown-fix.test.ts` is unchanged.
 
 ### `[ ]` **2.2 The push URL from one remembered read per operation scope and lock — § 3.2**
 
