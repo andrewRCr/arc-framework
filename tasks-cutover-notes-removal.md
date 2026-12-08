@@ -283,6 +283,9 @@ one § 2.1 keeps or holds code § 4 holds.
           duplicate, the publication-history reader and its parser, `isComparableSourceCommit`, and the sealing guard's
           `sync` and `compact` guidance. The barrels keep only survivors and held code; each module left in
           `lib/user-sync/` and `commands/user/` is a § 2.1 survivor, held code, or a helper a surviving suite keeps.
+          Task 6.4's export scan found one more outside those folders: `readTreeEntriesDiscriminating` in
+          `lib/git/ref-tree.ts`, with `TreeReadResult` and `isAbsentRefError`, which only `cas-retry.ts` and the
+          sync-state merge called; its own commit removed them with their three suite cases.
 
     - `[x]` **5.1.b Remove the suites whose subject went**
         - The publication, CAS-retry, relative-time, load-summary, and removed modules' suites are deleted (11 in all).
