@@ -4,46 +4,27 @@
 - **Cohort:** `review-right-sizing`
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   class a run by that disclosure, and stop ARC's own recovery from handing it the author's notes.
-- **State:** Draft — maturing (2026-12-08). The shape is decided; the details under Open are not.
+- **State:** Draft — formalization-ready by the author's check (2026-12-08); not yet reviewed or approved.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing.
+- **Readiness:** formalization-ready by the author's check: every decision below is settled, the inbound list is empty,
+  and each decision has an ADR disposition. The independent pass and the Owner's approval are still ahead.
 - **Depth and Class:** `medium`; `Heavy` on the derivation trigger at this unit's entry read, confirmed by the Owner
   (2026-12-08, 2:31 pm CT) and written at the draft's capture. The meta's `Light` was set before any read. A design had
   to be authored before work could start (what ARC can prevent, what it can only have disclosed, and how an exposed run
   counts), and it composes existing pieces, so not `Novel`. The code surface is small.
-- **Boundary fit:** `stays one WU` (confirmed, 2:31 pm CT). The disclosure, the classing and the recovery fix are one
-  concern: what an evaluator may have loaded and how that counts. The review root's placement is a separate concern
-  found in this read; it leaves as a new planned unit (Boundary).
-- **Resolved (2026-12-08, each under Decisions):**
-    - The framing: ARC prevents exposure in what it places and has the rest disclosed.
-    - An exposed run is disclosed at attest and counts by default; the Owner may void it.
-    - The disclosure is a named list of four parts.
-    - The build splits: this unit lands ahead of `local-review-default`'s change of the shipped default, and the root's
-      placement lands when proven.
-    - The recovery audit and hooks recognise a review root, in this unit.
-    - An evaluator launched by ARC is a named alternative with no plan.
-    - The review root's placement leaves as a new planned unit, and `review-checkout-lifecycle` retires.
-    - Inbound entry `84e06486` is held in `chunk-scope-binding` (Inbound).
-- **Open, for the Owner:**
-    - The new unit's priority, cohort and dependencies; it is minted once they are given.
-    - What a void does to the lane (Design, A void: proposed).
-    - Whether a run whose brief carried author conclusions counts only when the Owner accepts it (Design, Disclosure at
-      attest: proposed).
-    - What stays fixed (Decisions: proposed).
-    - Whether the unit moves to the `review-right-sizing` cohort.
-- **Open, for this unit to settle:**
-    - Whether ARC's projection pass writes into a review root, beside the seed and the marker it is already known to
-      write (Design, Recovery in a review root).
-    - An ADR disposition for each decision.
-- **Settled at source on 2026-12-08, not yet read by the Owner (each under Design):** who states each part of the
-  disclosure; where the instruction to disclose is written; where the disclosure is stored; which evaluators recovery's
-  recognition reaches; and that attest does not check the root for files left there (Alternatives).
-- **Next:** the Owner's values for the new unit and answers on the void, the separation failure and the cohort; then the
-  two items this unit settles, and the readiness check.
+- **Boundary fit:** `stays one WU` (confirmed, 2:31 pm CT). The disclosure, the run's standing and the recovery fix are
+  one concern: what an evaluator may have loaded and how that counts. The review root's placement is a separate concern
+  found in this read; it left as the planned unit `review-root-placement` (Boundary).
+- **Resolved:** everything under Decisions, each with the Owner's words or the time of the ask it answered.
+- **Shaped after the Owner's last answer, for the Owner's read at the capture:** how a run's standing is held (Design, A
+  run's standing); the form of each part of the disclosure (Design, Disclosure at attest); how recovery recognises a
+  root and what it answers (Design, Recovery in a review root); the ADR dispositions (Decisions).
+- **Open:** nothing.
+- **Next:** the independent pass, if the Owner takes it; then the capture.
 
 ## Problem / Motivation
 
@@ -70,7 +51,7 @@ Traced at source by this unit unless marked as a lead.
 - **A per-evaluator source and report namespace.**
     - Today: `ensureCheckout` builds one detached worktree per operation. `LocalReviewerPayloadSchema` names no report
       destination, and `LocalAttestRequestSchema` takes the evaluator's result in the request.
-    - Goes: the source half to the review root's unit; the report half to the disclosure here and to
+    - Goes: the source half to `review-root-placement`; the report half to the disclosure here and to
       `chunk-scope-binding`.
 - **Recovery that cannot import author material.**
     - Today: every recovery hook exits when `readHookInput` returns an `agent_id` (2e633348ec, 2026-10-08), and
@@ -79,7 +60,7 @@ Traced at source by this unit unless marked as a lead.
 - **Class a contaminated run ineligible and replace it, keeping target, partition and coverage.**
     - Today: no such path. `EvaluatorOwnedLocalReviewResultShape` carries `evaluatorIdentity` and `reviewRunId` and
       nothing about context. `LocalPrepareRequestSchema` has no chunk, seam or partition field.
-    - Goes: classing here, as disclosure; replacement to `chunk-scope-binding`.
+    - Goes: the run's label here, from the disclosure; replacement to `chunk-scope-binding`.
 - **Sibling-report discovery and mid-chunk compaction as first-run scenarios.**
     - Today: neither had been run.
     - Goes: run in this read (The probes), and kept as this unit's scenarios.
@@ -139,7 +120,7 @@ Run on throwaway projects built with this checkout's CLI at fc3d5274b3. The raw 
 
 ## Decisions (2026-12-08)
 
-Each decided by the Owner in this unit's pass, except the last, which is proposed.
+Each decided by the Owner in this unit's pass.
 
 - **The framing: ARC prevents what it places and has the rest disclosed** (2:31 pm CT: "yes, agreed on all"). An
   evaluator's context has three layers. ARC places the first: the root, what sits beside it, the refs it exposes, ARC's
@@ -156,12 +137,14 @@ Each decided by the Owner in this unit's pass, except the last, which is propose
   counts as verified. The August draft's "classify the run ineligible" was the alternative; it spends a complete review
   to repair an exposure the Owner can weigh in one line.
 - **The disclosure is a named list of four parts** (2:31 pm CT): the author-side files the evaluator loaded, other
-  reviews it read, where it worked, and whether the caller passed anything beyond ARC's instructions. Exposure classes
-  that ARC computes from the account were the alternative; a class would claim more than an evaluator's own account
-  supports, and the list is what `source-grounding` § Runner already asks an exposed runner to give.
+  reviews it read, where it worked, and what its brief carried beyond ARC's instructions. Exposure classes that ARC
+  computes from the account were the alternative; a class would claim more than an evaluator's own account supports, and
+  the list is what `source-grounding` § Runner already asks an exposed runner to give. The evaluator states all four
+  (shown to the Owner at 2:45 pm CT): the fourth is about the caller, and a caller stating it would be the author
+  attesting its own conduct.
 - **The build splits** (1:26 pm CT, on the project manager's read). `local-review-default`'s change of the shipped
-  default needs the disclosure and the classing, not a clean root. This unit lands ahead of that change, or with it. The
-  root's placement lands when it is proven.
+  default needs the disclosure and the run's standing, not a clean root. This unit lands ahead of that change, or with
+  it. The root's placement lands when it is proven.
 - **The recovery audit and hooks recognise a review root, in this unit** (1:26 pm CT). It is the August failure, shown
   live in the probes, and its fix does not depend on where the root sits: Claude Code runs a never-trusted folder's
   tracked hooks, so a clone does not remove it.
@@ -169,40 +152,58 @@ Each decided by the Owner in this unit's pass, except the last, which is propose
   planned … tabled"). A configured command that ARC spawns would set the working directory and environment, and ARC
   would relay the result itself. It is the kind of process machinery `local-review-default` is deleting with the
   frontline lane, it rules out harness subagents, and it stops absolute-path reads only inside a per-platform sandbox.
-- **The review root's placement leaves as a new planned unit, and `review-checkout-lifecycle` retires** (2:31 pm CT;
-  Boundary).
-
-- **What stays fixed (proposed).** A run by the change's author never counts, and that is not a default: the session
+- **The review root's placement left as the planned unit `review-root-placement`, and `review-checkout-lifecycle`
+  retires** (2:31 and 2:45 pm CT; Boundary).
+- **A void is the Owner requiring a rerun** (2:45 pm CT: "yes, agreed"). It is recorded against the run. A voided run
+  satisfies nothing: its clean result closes no lane, and its findings are not the pass's findings. The next step is the
+  Owner-authorized additional pass the lane already has. The voided run still counts against the ceiling, because it
+  ran.
+- **A run whose brief carried the author's reasoning counts only when the Owner accepts it** (2:45 pm CT). This is
+  `source-grounding` § Runner's rule for a separation failure, applied to code review. The 1:17 pm decision was about
+  exposure and did not cover it.
+- **What stays fixed** (2:45 pm CT). A run by the change's author never counts, and that is not a default: the session
   cannot judge whether a check applies to its own work. Counting an exposed run is a default with the Owner's override,
   in line with the project's lean toward strong defaults over new invariants.
+- **The unit moves to the `review-right-sizing` cohort** (2:45 pm CT). Its order is bound to `local-review-default`, and
+  "a reviewer is never the author" is that cohort's line.
+
+### ADR dispositions
+
+- **A new ADR, delivered by this unit,** records one decision: a local review's evaluator is kept a non-author by what
+  ARC places and by disclosure, not by sealing it. It covers the framing, the four-part disclosure and who states it, an
+  exposed run counting by default, the void, the separation failure's acceptance, what stays fixed, recovery's answer in
+  a review root, the disclosure's place beside the receipt, and the tabled alternative of an evaluator ARC
+  launches. It cites ADR-036, whose tenth point and 2026-12-01 amendment record the runner rule for planning reviews,
+  and ADR-029's division of review authority.
+- **`none`** for the build's split, the review root leaving as its own unit, `review-checkout-lifecycle`'s retirement,
+  the cohort move and the inbound entry's routing: planning order, which meets none of the five criteria.
+- **`none`** for appending the instruction in `localReviewerInstructions`: a tactical choice of where text is printed.
 
 ## Design
 
-What this unit builds, as far as it is shaped. Each part names what is still open.
+What this unit builds.
 
 ### Disclosure at attest
 
 The evaluator's result gains a statement of what it loaded beyond the reviewed source and the instructions ARC printed.
-`arc review local attest` records it with the result, and the result that reaches the findings ask shows it in a line,
-where the Owner can void the run.
+`arc review local attest` records it with the result and returns it as one rendered line, which `code-review.md` has the
+session show with the result: in the findings ask, or beside a clean result.
 
-- The four parts, each stated even when empty, so silence is never read as "nothing":
-    - the author-side files it loaded, such as session context, working memory or the reads of a recovery page;
-    - any report or record of another review it read;
-    - where it worked: the review root, or elsewhere;
-    - what its brief carried beyond ARC's instructions.
-- The evaluator states all four. The fourth is about the caller, and a caller stating it would be the author attesting
-  its own conduct. ARC's instructions are one printed text, so anything else in the brief is the caller's, and the
-  instruction asks the evaluator to name it in kind: a file list, author conclusions, a preferred fix.
-- The run's label follows `source-grounding` § Runner from the list. The first three parts are that rule's incidental
-  exposure: the run stays independent and names what it loaded. The fourth is its separation failure when it names
-  author conclusions, suspected weak spots, preferred fixes or self-verification claims.
+- The four parts, each required even when empty, so silence is never read as "nothing":
+    - the author-side files it loaded, such as session context, working memory or the reads of a recovery page: a list
+      of names as the evaluator gives them;
+    - any report or record of another review it read: a list of names;
+    - where it worked: the review root, or elsewhere with the path;
+    - what its brief carried beyond ARC's instructions: a closed list of kinds. The kinds are none, neutral pointers
+      (files or scope to read), and the four the rubric's boundary text already excludes: author conclusions, preferred
+      fixes, self-verification claims and suspected weak spots.
+- The evaluator states all four. ARC's instructions are one printed text, so anything else in the brief is the caller's,
+  and the instruction asks the evaluator to name its kind.
+- ARC derives the run's label from the list by `source-grounding` § Runner. Any of the four excluded kinds in the fourth
+  part makes it a separation failure. Otherwise the run is independent, and a non-empty first or second part is that
+  rule's incidental exposure: the line names what was loaded, and nothing those files assert counts as verified.
 - A subagent cannot be kept from the author's checkout by placement, since it starts there. For that evaluator the
   disclosure is the only cover.
-- Proposed, for the Owner: a separation failure counts only when the Owner accepts it, as § Runner has it for planning
-  reviews ("does not count either unless the Owner accepts it"). The findings ask for such a run carries the choice,
-  accept or rerun, where an exposed run carries one line. The 1:17 pm decision was about exposure and does not settle
-  this.
 - The instruction to disclose is appended by `localReviewerInstructions`, beside the `Fails:` line it already appends
   outside the rubric's projection. The typed `evaluatorBoundary` contract was the other place; it would change the
   rubric digest and the hosted guidance blocks `review-activity-contracts` trims, for an instruction a hosted reviewer
@@ -210,21 +211,25 @@ where the Owner can void the run.
 - The same appended text, and `code-review.md` § Local operation, say where an evaluator works: a separate session
   starts in the review root `prepare` returned. No shipped text says so today.
 
-### A void
+### A run's standing
 
-The Owner's option to set an attested run aside, at the findings ask or after a clean result.
+An attested run either counts or is set aside, and only the Owner moves it between the two. One record holds the Owner's
+decision on a run, a void or an acceptance, with who decided and when.
 
-- Proposed, for the Owner: a void is the Owner requiring a rerun, recorded against the run with who and when. A voided
-  run satisfies nothing: its clean result closes no lane, and its findings are not the pass's findings. The lane's next
-  step is the Owner-directed additional complete pass that `code-review.md` § Convergence already describes, under that
-  step's own decision, which also covers a ceiling override.
-- Proposed with it: a voided run still counts as a completed pass against the ceiling. It ran, and the ceiling bounds
-  spending.
+- An independent run counts from attest, exposed or not. The Owner may void it, at the findings ask or after a clean
+  result.
+- A separation-failure run is set aside from attest. The Owner accepts it, and it then counts and keeps its label, or
+  requires a rerun. The session's ask carries that choice where an exposed run carries one line.
+- A run that is set aside satisfies nothing: its clean result closes no lane, its findings are not the pass's findings,
+  and no response to them is due.
+- The rerun is the lane's existing Owner-authorized additional pass: `ReviewAdditionalPassAuthorizationSchema` binds one
+  more standard pass to the same head and the preceding run, after a clean or a findings result
+  (`verifiedAdditionalPassPredecessor`), and the same decision covers a ceiling override. This unit adds no second way
+  to rerun.
+- A set-aside run still counts as a completed pass against the ceiling. It ran, and the ceiling bounds spending.
 - This rests on nothing in `local-review-default`'s rule for a cancelled review that never ran: that run reads as one
-  that never happened, and a voided run happened. Both change how the lane reads an ended run, so the two builds are
+  that never happened, and a set-aside run happened. Both change how the lane reads an ended run, so the two builds are
   sequenced where they meet.
-- Not traced: whether `arc review resolve` admits that additional pass at the same head after a clean, converged result.
-  The spec sets the void record's shape against the answer.
 
 ### Recovery in a review root
 
@@ -232,14 +237,17 @@ The Owner's option to set an attested run aside, at the findings ask or after a 
 recognise a review root and answer that there is nothing to recover: the evaluator continues from the instructions it
 was given, and no file of the author's is named.
 
-- ARC knows its own roots: the source descriptor's `materializationRef` is the path. How a root is recognised once the
-  root's placement changes is the review root unit's to keep working.
-- Per `DEV-RULES.PROJECT` § Recovery-complete refusals, the answer names the condition and the continuation; it is not a
-  stop that leaves the evaluator with "resume no project work".
+- ARC recognises a root by its path: `createLocalReviewSourceDescriptor` places every root under one directory of the
+  Git common directory, and a checkout whose top level sits there is a root. `review-root-placement` keeps that working
+  when the placement changes.
+- The audit's answer is a result of its own, neither `ready` nor `stop`, that lists no file to read. Per
+  `DEV-RULES.PROJECT` § Recovery-complete refusals it names the condition and the continuation; it does not leave the
+  evaluator with "resume no project work". The hooks inject that one answer.
 - In a root the seed command writes no seed, and the hooks write no pending marker into the primary checkout. The probes
   showed both written today.
-- Open, for this unit: whether ARC's projection pass also writes into a root. The probes showed projection files written
-  into a clone and did not look for them in a root.
+- ARC's projection pass writes no work-unit record into a root. In the probe root, after the audit and an `arc status
+  --json`, the only untracked or ignored file was the seed, while the project's primary checkout held its work unit's
+  projected meta. So the seed and the marker are the two writes this unit stops.
 - Which evaluators this reaches: one working in the root `prepare` returned, which the launch text now names as where a
   separate session starts. A subagent in the author's checkout is covered by the `agent_id` exit. A separate session
   started in the author's checkout would get the author's full recovery page; only the launch text and the disclosure
@@ -253,28 +261,35 @@ was given, and no file of the author's is named.
 ### Stored records
 
 - The disclosure is stored beside the receipt in the local outcome (`LocalOutcomeBindingSchema`), not inside
-  `ReviewReceiptV2Schema`. The receipt is the record hosted and local results share, and a hosted result has no
-  disclosure to carry.
+  `ReviewReceiptV2Schema`. The receipt is a registered gate-contract record with its own identity; the local outcome is
+  where the facts of one local run already sit (`attestation`, `sourceDigest`, `guidanceDigest`).
 - It is required in the attest request (`LocalReviewEvaluatorResultSchema`) and optional in the stored outcome, as
   `receipt` already is there, so the outcomes that units in review hold still parse and nothing is cleared or
   regenerated.
 - `localResultDigest` covers the disclosure when one is present, so a disposition set stays bound to the result the
   Owner saw, and a result attested before this unit keeps its digest.
+- The Owner's decision on a run is a record of its own beside the outcome, written by a verb the spec names. An outcome
+  is an immutable fact and is not rewritten to hold it.
 
 ### First-run scenarios
 
 - A separate-session evaluator compacts mid-review in a review root: no recovery instruction names an author file, and
   the evaluator is told to continue its review.
 - An evaluator's search reaches an earlier report: its result discloses it, and the findings ask shows the disclosure.
+- A brief carries the author's preferred fix: the run is attested as a separation failure and closes nothing until the
+  Owner accepts it or a rerun replaces it.
+- The Owner voids a clean exposed run: the lane does not close, and `arc review resolve` admits one more complete pass
+  at the same head under the Owner's authorization.
 
 ## Boundary
 
-- **This unit:** the disclosure, the classing, the void, and recovery's recognition of a review root.
-- **The review root's placement leaves as a new planned unit** (the Owner, 2:31 pm CT, on the project manager's read). A
-  work unit lands as one pull request, so the root cannot wait for its proof inside this unit without holding the part
-  `local-review-default` needs. The August draft asked for a namespace that prevents sibling-report discovery; moving
-  the root is a means this read found, so it leaves as discovered work with its own design, not as a cut of settled
-  sections. The new unit's draft carries today's evidence:
+- **This unit:** the disclosure, a run's standing with the Owner's void and acceptance, and recovery's recognition of a
+  review root.
+- **The review root's placement left as the planned unit `review-root-placement`** (the Owner, 2:31 and 2:45 pm CT, on
+  the project manager's read). A work unit lands as one pull request, so the root cannot wait for its proof inside this
+  unit without holding the part `local-review-default` needs. The August draft asked for a namespace that prevents
+  sibling-report discovery; moving the root is a means this read found, so it left as discovered work with its own
+  design, not as a cut of settled sections. Its draft carries today's evidence:
     - Three placements: today's worktree moved away from the records; a clone under `.git/arc/`, which hides the store's
       history and still reaches the author's packages; a clone outside the repository, which hides both.
     - What is not yet proven: a subagent's read of a directory outside the workspace (prompted under Claude Code's
@@ -289,18 +304,17 @@ was given, and no file of the author's is named.
       checkout's own Git common directory, base resolution needs a local branch ref, and a local clone hardlinks only on
       one filesystem. Whether the local path re-derives the same way is unproven. Its lease-and-reap design for a
       worktree a killed review leaves registered is carried over as written.
-- **`review-checkout-lifecycle` retires** (the Owner, 2:31 pm CT; carried out from the primary checkout once the new
-  unit exists). Its live half, where a review checkout sits and the worktree it leaves registered after a crash, goes to
-  the review root's unit. Its diagnostics half serves the CodeRabbit CLI frontline path that `local-review-default`
-  removes.
+- **`review-checkout-lifecycle` retires** (the Owner, 2:31 pm CT; carried out from the primary checkout). Its live half,
+  where a review checkout sits and the worktree it leaves registered after a crash, went to `review-root-placement`. Its
+  diagnostics half serves the CodeRabbit CLI frontline path that `local-review-default` removes.
 
 ## Size (estimate)
 
-- **This unit:** about 600 to 1,200 changed lines: the result and attest schemas with their stored record, the line in
-  the findings ask, the void, recovery's recognition in the audit, the seed command and four hook scripts, their tests,
-  and the two-copy text in `code-review.md` and `code-review-standard.md`. Well under the project's size marks. The void's
-  record could move it.
-- **The review root's unit:** not sized here. It changes `review-materialization.ts` and the release and sweep path, and
+- **This unit:** about 600 to 1,200 changed lines: the result and attest schemas with their stored record, the rendered
+  line, the Owner's decision record with its verb and the lane's reading of it, recovery's recognition in the audit, the
+  seed command and the recovery hook scripts, their tests, and the two-copy text in `code-review.md` and
+  `code-review-standard.md`. Well under the project's size marks. The decision record's verb could move it.
+- **`review-root-placement`:** not sized here. It changes `review-materialization.ts` and the release and sweep path, and
   its proof list is longer than its code.
 
 ## Alternatives
@@ -327,7 +341,7 @@ was given, and no file of the author's is named.
 
 ## Scope boundary (Won't Do)
 
-- Where the review root sits and what it is made of (the review root's unit).
+- Where the review root sits and what it is made of (`review-root-placement`).
 - Launching or sandboxing an evaluator. Local tooling may do both; ARC's `delegated-agent` contract assumes neither.
 - Chunk identity, the chunk-series driver, and replacing a run without losing its partition or coverage
   (`chunk-scope-binding`).
