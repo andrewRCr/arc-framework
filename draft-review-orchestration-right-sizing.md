@@ -46,6 +46,17 @@
       could make itself move into the CLI. The records stay; the carrying does not.
     - Applicability (ADR-029's division, sorted by what moved the head) is decided in
       `applicability-by-head-movement`.
+    - Fixes may be approved in advance, once per unit (the Owner, 2026-12-08). Approval before a fix stays the rule
+      and the advance word is off unless given, at the gate where the review terms are shown. It covers fixes that
+      agree with the reviewer's grade and stay inside the design. A decline, deferral, regrade, new design or growth
+      in scope always reaches the Owner, and each ask lists what was fixed under that word. It needs one sentence in
+      `DEV-RULES.ARC` § Review finding mutation guard, which requires the complete disposition set before any fix;
+      `autonomy-levels` may later make it a property of a level. Basis: in the replayed landing no disposition or
+      severity differed between proposal and approval across 75 findings, and both checks run after approved fixes
+      found new problems, so the fresh read protects where the approval did not.
+    - Every approved fix gets a fresh read of its range by default, a minor-only fix included: the throughline's
+      sequence and the applicability rule already say so. The read is bound to the fix's range and reopens no
+      complete pass.
     - The independent criteria read always runs and stays its own lens. Across many work units it has nearly always
       found a gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind
       "met, but not under this condition or on this arm", seldom a core design that fails its criteria (the Owner).
@@ -180,9 +191,6 @@ add no stop. The clean row rests on the verification report arriving in the publ
 
 ## Throughline: Open Items
 
-- Whether the Owner may approve in advance, once per unit, fixes that agree with the reviewer's grade and stay inside
-  the design.
-- Whether a fix that is minor only gets a fresh read by default; today it is offered.
 - What the author's criteria walk is for, now that an independent criteria read always runs.
 - How a design reaches both reviewers (`cb1a25b2`), and how much detail the remaining text carries (`1cfca760`).
 - Whether a merge approval given ahead carries to a later head the tooling proves unchanged (`230c2f0b`). It would
@@ -615,7 +623,7 @@ The July capture's seam still holds and is kept as the test for what must surviv
   (`classify-review-risk`, `review.standard_max_passes`), and project routing may only raise it
   (`applyProjectPromotion`). Person and team preference follows the autonomy level once it exists.
 
-- **Findings and review terms (leaning, 2026-12-08; not settled).**
+- **Findings and review terms (2026-12-08; the advance approval is decided, the rest is a lean).**
     - Each look ends in one ask that carries its dispositions and what follows the fixes: applicability after them,
       the next look, and the choice at the ceiling (`0c9a1d94`). Large sets are shown grouped (`56906d2a`).
     - Review terms come from project policy and are shown at a gate that already exists before review: the last task
