@@ -66,7 +66,11 @@ Phase-close platform runs:
       legacy lookup, does less work than before. The whole suite passed on the desktop's Windows side at
       `6004ab6cc3` (arc-offload run `9ecbf718`). The cause is unestablished; Phase 4's run is the next hosted look.
 - **Phase 4** (`931443911b..6004ab6cc3`): run `48127661782`, dispatched as the full pair for the same reason: the
-  configuration and status readers it changed are imported across the suite.
+  configuration and status readers it changed are imported across the suite. macOS and the unit, integration, and E2E
+  tiers passed. Windows shard 7 failed only the same `save-relock.test.ts` case, timing out a third time (31.8 s).
+  Like for like, `main`'s weekly targeted-pair run `47780256833` (at `0c18201c28`) passed it on that shard in 29.7 s,
+  0.3 s under its limit, so the case runs at its limit on hosted Windows in this layout. Under the Owner's rule for a
+  time-limit case that fails twice, it is not rerun again and goes to the Owner at the batch report.
 
 ## Census at task generation
 
