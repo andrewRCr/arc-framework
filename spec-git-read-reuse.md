@@ -538,9 +538,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
       still exceeds its limit after this unit's re-measure; that is not this design.
 - **A command-wide merge-tree capability answer.** Declined. `supportsMergeTreeWriteTree`'s probe, a canary read and two
   `merge-tree --write-tree` executions, repeats once per executor; those executions write objects and are outside
-  § 5.3's list. The probe answers `false` alike for Git without
-  the form and for a failed execution, so a shared answer could carry a transient failure across a command.
-  `capabilityByExec` keeps its per-executor answer.
+  § 5.3's list. The probe answers `false` alike for Git without the form and for a failed execution, so a shared answer
+  could carry a transient failure across a command. `capabilityByExec` keeps its per-executor answer.
 - **Session start's other per-item reads.** Sharing the history walks and batching the personal alias lookups was
   declined. Each finished unit with a lineage transition costs up to one walk per probe that reads it, and the
   personal reconcile costs one lookup per former name and per distinct alias. § 5.5 counts both at two record
