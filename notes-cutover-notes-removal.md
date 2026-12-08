@@ -56,7 +56,17 @@ Phase-close platform runs:
 
 - **Phase 3** (`3fb788d2ff..931443911b`): run `48094205842`, dispatched as the full pair (`run_portability_pair`). The
   import graph selected 555 test files, nearly the whole suite. A `portability_files` dispatch runs its list in one
-  unsharded job per OS, while the full pair shards the same set seven ways.
+  unsharded job per OS, while the full pair shards the same set seven ways. Two jobs failed:
+    - Integration shard 1: `integration/command-surface-documentation.test.ts` › "registers emitted corrective
+      commands". Three remedies in held or dormant code named removed commands; Task 4.1 added them to its dormant list.
+    - Windows shard 7: `integration/store/projection/save-relock.test.ts` › "takes in saves between acceptance and
+      replacement or retains an unsettled guard (ongoing=true)" timed out at 30 s in both attempts (32.1 s, 31.6 s).
+      `main`'s nightly run `48028489830`, whose head is this branch's merge base, passed it on Windows in 16.5 s, so
+      the verdict rule makes it this unit's. The only branch change on its path, the machine-ID resolver dropping its
+      legacy lookup, does less work than before. The whole suite passed on the desktop's Windows side at
+      `6004ab6cc3` (arc-offload run `9ecbf718`). The cause is unestablished; Phase 4's run is the next hosted look.
+- **Phase 4** (`931443911b..6004ab6cc3`): run `48127661782`, dispatched as the full pair for the same reason: the
+  configuration and status readers it changed are imported across the suite.
 
 ## Census at task generation
 
