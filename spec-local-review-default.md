@@ -114,8 +114,8 @@ full`. Four limits are accepted as they stand:
   `git ls-remote` and lists pull requests with `gh pr list` (`resolveLocalPolicyTarget`, through
   `resolveChangeRequest`), and refuses if either fails: "Local review could not resolve exact change-request
   authority." Publication already creates pull requests through `gh` (the delivery GitHub host runs `gh pr create`), so
-  this moves an existing requirement earlier rather than adding one. The refusal gains a remedy. It names an authenticated `gh` and a reachable origin, or
-  turning standard review off with `[]`.
+  this moves an existing requirement earlier rather than adding one. The refusal gains a remedy. It names an
+  authenticated `gh` and a reachable origin, or turning standard review off with `[]`.
 - **Errand under `partial` protection (the shipped value).** It is not reviewed. `arc errand open` opens no branch and
   records no claim, so `arc review local prepare` refuses ("No single work unit or Errand is active at this checkout
   to review for."). `run-errand` § Ship — partial protection also has no review step. Nothing is reviewed by default
