@@ -333,7 +333,7 @@ one § 2.1 keeps or holds code § 4 holds.
   slots. If `package.json`'s version has moved by landing, these lines move to that version's entry
   (`filterChangelogRange`).
 
-### `[ ]` **5.5 The removal short of the held pieces** — validate exit criterion at segment scope
+### `[x]` **5.5 The removal short of the held pieces** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 5's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
