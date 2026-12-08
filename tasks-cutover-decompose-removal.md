@@ -66,7 +66,7 @@ the step that breaks it.
   `integration/raw-git-files.test.ts`, and the render-identity test reads its staged fixture through a test-local file
   system, its decomposition render gone with that implementation.
 
-### `[ ]` **2.2 Delete the repository planning layer**
+### `[x]` **2.2 Delete the repository planning layer**
 
 - _Goal:_ The repository plan, projection, tree, conservation, retirement-delta, thinning, sweep, plan-composer and
   preflight modules are gone, and nothing live imports them.
