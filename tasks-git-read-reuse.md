@@ -275,6 +275,11 @@ its baseline.
         - The file's first case calls `lateFollowFixture()` in its own body; the other 23 restore from a template a
           `beforeAll` builds under a 60-second limit (about 1.9 s on Linux).
 
+- _Outcome:_ On native Windows (`arc-offload` run `1479f21c`) the suite fails all 24 cases, its fresh first case
+  included, as on `main`'s nightly run `48028489830`: suspected cause its own pointer write (`JSON.stringify`, line
+  63), which doubles Windows backslashes as the fixture's did, plus case time limits. Unattributed, with no
+  same-runner baseline.
+
 ### `[x]` **3.3 The copy suite on the restored fixture — § 4**
 
 - _Goal:_ The cases of `store-ref-copy-journal-exits.test.ts` that use `lateFollowFixture()` with its defaults take
