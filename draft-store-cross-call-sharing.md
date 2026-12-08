@@ -11,7 +11,7 @@
   holds on shared runners, are design to author, composed from shipped parts. Depends on `store-operation-git-access`
   (landed); designed on `spec-git-read-reuse.md`.
 - **Readiness:** maturing. Scope, the bar, the direction, the read session and the reads sized by need, the check and
-  its fixture, the go/no-go and the boundary are decided (§ Decided, items 1–23). The third prototype level is in,
+  its fixture, the go/no-go and the boundary are decided (§ Decided, items 1–24). The third prototype level is in,
   and five items from it wait on agreement (§ Open).
 
 ---
@@ -402,6 +402,11 @@ the prototypes). Decisions 20 to 22 settle the last three.
   content once and still built two record answers a unit, a full one and a validation of the same content.
 - **One parse a metadata blob a command, by object ID (decision 22).** It serves the listings, the point read's
   registry parse and the change window (§ The change window).
+- **The freshness note asks about one unit (decision 24).** `compileStateFreshness` passes the entering unit's
+  records as `store.changes`' `references`, so the store narrows its windows to that unit's ref
+  (`restrictedChangeWindow`) before walking them. At 2:57 pm the note held 244 lines: 11 on this unit, 48 on
+  personal records and 185 on 19 other units and cohorts. Its use is to show an interrupted session
+  (`session-init.md` § 5). How a handover between identities is bounded (`boundedHandoverChanges`) is the spec's.
 - **Where what is kept lives (leaning; amends decisions 21 and 22 forward).** The session holds parsed content and
   parsed metadata for the reads made through it. A change window holds the parse of each metadata blob it captured
   (`CapturedChangeWindow`), for its one `store.changes` call. Nothing is kept in module state or served across the
@@ -975,6 +980,12 @@ Decided 2026-12-08, 2:33 pm CT ("yes - agreed, go ahead"), on the second prototy
 23. **A third prototype level before the spec** measures decode-once at 2,000 units, in the scratch clone, on
     fixture copies only.
 
+Decided 2026-12-08, 3:08 pm CT ("I'd agree"), on the freshness note:
+
+24. **Session start's freshness note asks only about the entering unit's records.** The resuming identity's
+    personal records leave it too. Before the cutover the note listed the unit's own branch commits
+    (`compileHandoffFreshness`); the store port (`08cc7cc793`) made it every change in the project.
+
 ### ADR dispositions (decision 18)
 
 - **The latency bar and its check** (decisions 1, 2, 6, 7, 11, 13, 14 and 21): a new ADR this unit delivers. It
@@ -993,6 +1004,7 @@ Decided 2026-12-08, 2:33 pm CT ("yes - agreed, go ahead"), on the second prototy
   choices obvious from the code.
 - **The go/no-go, the boundary, the prototypes, the tail's rule and the closing of cross-call sharing** (decisions
   3, 4, 8, 12, 15 to 17 and 23): `none`, temporary planning choices.
+- **The freshness note's scope** (decision 24): set with the rule on what a unit's session start reports (§ Open).
 - **The store-suite tail:** set when the re-measure decides it. If the ref-update session is built, its rule for a
   retained process's configuration is a decision of the kind an ADR records.
 
@@ -1008,8 +1020,11 @@ The third prototype level is in (§ Evidence from the prototypes, the third). Wa
   occupied 1.6 s of the traced run, and the bar counts its local work.
 - Where what is kept lives: the session and the change window, not the process (§ Reads sized by need). This
   amends decisions 21 and 22 forward.
-- The check measures `arc agenda session-init` with a handoff baseline 250 store writes behind (§ The latency
-  check).
+- The check measures `arc agenda session-init` with a handoff baseline 250 store writes behind, other units'
+  writes among them, so a note that widens again shows in the counts (§ The latency check).
+- Whether a unit's session start reports on anything but its own unit, with project-wide reporting left to the
+  primary checkout (raised 3:08 pm CT). Waiting on a table of session start's probes: what each reports on, and
+  what entering a unit needs from it.
 - A long catch-up's remaining cost is held in `query-cache`'s inbound list (§ Command start and fan-out).
 
 Parts of § Design recommended in this draft and not put as their own choice; the review of this draft is where they
