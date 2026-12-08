@@ -29,7 +29,8 @@ Recorded as the `draft-readiness` pass 1 record, which carries every finding's a
 
 ### Loop 2 — ended as re-entered (2026-12-08)
 
-Recorded as the `draft-readiness` pass 2 record (the fresh loop's pass 1 of 2).
+Recorded as the `draft-readiness` pass 2 record (the fresh loop's pass 1 of 2). Its `pass` field reads 2 of 2 where 1
+of 2 was meant; its report text is right, and the record cannot be rewritten.
 
 - **Pass 1.** 14 findings; 4 critical, 6 major, 4 minor after the author's read. Verification was partial: the record's
   accounts say which findings were read at source. Prompt `f7458c61…`, report `39c606b9…`, reviewed draft `7e43853f…`.
