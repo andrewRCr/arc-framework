@@ -21,3 +21,21 @@
   tip-validated local index needs no reversal of it. The index is never the authority.
 
 - _Captured during:_ `project-manager.ARC`, 2026-12-08.
+
+### `[ ]` **Set the measure for read cost that grows with live units**
+- _Shapes:_ `the tripwire "A read path exceeds its latency budget", and which reads the index answers without`
+- _Created:_ `2026-12-08`
+- _Id:_ `f0f5c973`
+
+- _Observation:_ `store-cross-call-sharing`'s latency check keeps live state equal at its two store sizes and grows
+  only ended units (its decision 11), so cost that grows with live units has no guard. Measured 2026-12-08:
+  `arc status --project` decodes each live unit at about 1 ms a unit and passes its 1 s bar at roughly 500–600 live
+  units. Nothing measures that slope until this unit's design does.
+
+  decoding every live unit.
+
+- _Decision:_ the Owner, 3:57 pm CT 2026-12-08 ("yes"), in `store-cross-call-sharing`'s draft-design: the slope is
+  this unit's to measure (that draft's decision 45).
+
+- _Captured during:_ `store-cross-call-sharing` draft-design.
+
