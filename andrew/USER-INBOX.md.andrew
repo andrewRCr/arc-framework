@@ -4721,6 +4721,30 @@
   - its proposed diff is a hypothesis to test, by its own Step 7, not a change to land.
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction.
 
+### `[ ]` **Write the store suites' backing pointers through the production writer**
+- _Created:_ `2026-12-08`
+- _Id:_ `6953616a`
+
+- _Observation:_ 18 store test files and helpers write `storage.backing_repository: ${JSON.stringify(path)}` into
+  `arc-config.yml`. ARC's reader strips one pair of quotes and unescapes nothing (`writeBackingRepository`,
+  `status-reader.ts`), so on Windows each such pointer keeps doubled backslashes: remote-URL, remedy and migrate
+  assertions fail, and push interceptions on the destination path miss. Native Windows run `arc-offload` `1479f21c`
+  fails `store-ref-follow-copy-handoff.test.ts` 24 of 24, its fresh first case included (pointer at line 63), and the
+  copy suite's `missingSourceFixture` case (`helpers/store/leave-source.ts`); `main`'s nightly Full portability run
+  `48028489830` fails the follow suite 24 of 24.
+
+- _Approach:_ write each pointer with `writeBackingRepository` and read it back where a test compares it, as the
+  late-follow fixture in `helpers/store/follow.ts` now does (`b596d423`), then re-run the affected suites with
+  `arc-offload --runner desktop-windows`. Some cases also reach the 30-second limit on Windows, which this may not
+  clear.
+
+- _Files:_ under `packages/arc-framework/__tests__/`: `helpers/store/follow.ts`, `follow-account.ts`,
+  `leave-source.ts` and `remote-move.ts`; `integration/store-ref-follow-*.test.ts`, `store-ref-leave-*.test.ts`,
+  `store-ref-backing-repoint.test.ts`, `store-ref-remote-delete.test.ts`, `store-remote-command.test.ts` and
+  `prepared-repository.test.ts`.
+
+- _Captured during:_ `git-read-reuse`, the Windows check of its late-follow fixture reuse.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
