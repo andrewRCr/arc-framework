@@ -522,7 +522,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
     - attestation confirms its target under the local review lock (`withLocalReviewLock`), before and after it appends
       the receipt.
 
-  These repeats count toward § 3.3's trigger, and a seam memo designed from it keeps both kinds of read fresh.
+  Those made outside a review lock or a movement check count toward § 3.3's trigger, and a seam memo designed from it
+  keeps the member check fresh too.
 - **A local check for a bare full-ID `rev-parse --verify`.** Declined. Those reads are 0.7% and 1.3% of the two
   trigger files' starts, and the repository's object format, which the check would need, costs one read per
   invocation.
@@ -572,7 +573,7 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
 
 - **Correctness and freshness.** Every reuse follows § 1. The freshness-bearing paths keep fresh reads:
     - revalidation reads after preparation;
-    - the ref, `HEAD`, index and worktree reads of endpoint observations;
+    - every read of a movement check (an endpoint observation);
     - reads under review locks;
     - ref captures that store decisions act on.
 
@@ -584,8 +585,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   bound its time. The nightly timeouts are hypotheses checked at the re-measure, not claims:
     - 48 store-suite timeouts (the import and cutover-window suites) leave with `cutover-tracked-state-removal`; this
       unit claims none.
-    - The handler files' review-status commands shed a quarter or more of their starts, and a fixture-dominated case
-      about half.
+    - The handler files' review and candidate commands shed about the share their targets set, and a
+      fixture-dominated case about a third.
     - `pre-publication-correction-proof`'s timeouts rest on phases 1 and 2.
     - `review-fan-out-lifecycle`'s and `session-init.e2e`'s timeouts are not this unit's; they go to
       `test-suite-contention-hardening`'s per-file limits.
