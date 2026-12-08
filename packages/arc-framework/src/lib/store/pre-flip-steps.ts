@@ -95,24 +95,6 @@ export function cohortRemoveStep(): string {
   return "Delete the empty cohort's tracked cohort-<name>.md and commit the deletion.";
 }
 
-const LEAVE_CUT = "Leave the rejected cut as decompose left it, staged on the base or on its ARC-owned candidate branch,"
-  + " and ask the Owner how to clean it up";
-
-/** Name the cleanup direction a rejected cut waits on, and the preflight that plans its revision.
- * @param origin - The decomposed work unit.
- * @returns The pre-flip step.
- */
-export function decomposeRevisionStep(origin: string): string {
-  return `${LEAVE_CUT}; after the cleanup, plan the revised cut with arc decompose ${origin} --preflight.`;
-}
-
-/** Name the cleanup direction a discarded cut waits on.
- * @returns The pre-flip step.
- */
-export function decomposeDiscardStep(): string {
-  return `${LEAVE_CUT}.`;
-}
-
 /** Name the record an approved adversarial pass is kept in by hand, and the entry it holds.
  * @param activity - The pass's activity.
  * @param workUnit - The work unit reviewed.

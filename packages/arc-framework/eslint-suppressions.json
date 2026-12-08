@@ -301,14 +301,6 @@
       "count": 1
     }
   },
-  "src/handlers/decompose.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/handlers/delivery-entry.ts": {
     "arc/store-raw-state": {
       "count": 1

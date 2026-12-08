@@ -1,9 +1,7 @@
-/** The installed CLI describes stored cuts and preserves in-repo refusals. */
+/** The installed CLI validates decomposition options and describes stored cuts. */
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cleanupTempDir, createTempRepo, runArc, runArcNoTty } from "./helpers.js";
-import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
-import { decomposeDiscardStep, decomposeRevisionStep } from "../../src/lib/store/pre-flip-steps.js";
 
 let root: string;
 useInRepoStoreForEach();
@@ -13,23 +11,6 @@ beforeEach(async () => {
 });
 afterEach(async () => { await cleanupTempDir(root); });
 const authority = `sha256:${"a".repeat(64)}`;
-it.each([
-  { args: ["--revise"], reason: "unsupported", remedy: decomposeRevisionStep("origin") },
-  { args: ["--revise", "cut.json"], reason: "unsupported", remedy: decomposeRevisionStep("origin") },
-  { args: ["--revise", "cut.json", "--apply", authority], reason: "unsupported", remedy: decomposeRevisionStep("origin") },
-  { args: ["--discard"], reason: "unsupported", remedy: decomposeDiscardStep() },
-  { args: ["--discard", "--apply", authority], reason: "unsupported", remedy: decomposeDiscardStep() },
-  { args: ["--finish"], reason: "unsupported", terminal: true, remedy: "Finishing a decomposition is unsupported on the in-repo storage backend." },
-  { args: ["--finish", "--apply", authority], reason: "unsupported", terminal: true, remedy: "Finishing a decomposition is unsupported on the in-repo storage backend." },
-])("refuses $args as clean canonical JSON", async ({ args, reason, remedy, terminal }) => {
-  const result = await runArcNoTty(["--no-input", "decompose", "origin", ...args], root);
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout.length).toBeGreaterThan(0);
-  const report = JSON.parse(result.stdout);
-  expect(report).toMatchObject({ status: "refused", reason, class: terminal ? "terminal" : "recoverable", remedy: { text: terminal ? remedy : expect.stringContaining(remedy) } });
-  expect(result.stdout).toBe(`${canonicalize(report)}\n`);
-  expect(result.stderr).toContain(`${reason}\n${report.remedy.text}\n`);
-});
 it.each([
   { args: ["--advance-base", "cut.json"], diagnostic: "unknown option '--advance-base'" },
   { args: ["--finish", "cut.json"], diagnostic: "too many arguments for 'decompose'" },
