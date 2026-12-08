@@ -1,5 +1,17 @@
 # Notes: Cutover Decompose Removal
 
+## Contents
+
+- **Basis:** [Prerequisite evidence pointers](#prerequisite-evidence-pointers)
+- **Deletion inventory:** [Inventory at the planning basis](#inventory-at-the-planning-basis) —
+  [callers removed first](#callers-removed-first), [deleted modules](#deleted-modules-by-batch),
+  [cut-downs](#cut-down-not-deleted), [shared residue](#shared-residue-that-stays), [tests](#tests),
+  [references outside the import graph](#references-outside-the-import-graph), [build order](#build-order)
+- **Cohort closeout:** [the section's form and the close procedure](#cohort-closeout), [close results](#close-results)
+- **Planning review:** [Task-list review](#task-list-review) — [pass 1](#pass-1-of-2-2026-12-04),
+  [pass 2](#pass-2-of-2-2026-12-07-limit-reached), [pass 3](#pass-3-over-the-cap-2026-12-07)
+- **Activation:** [Activation dispositions](#activation-dispositions)
+
 ## Prerequisite evidence pointers
 
 | Contract in the specification                                                       | Evidence location                                                               |
