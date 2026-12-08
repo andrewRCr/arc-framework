@@ -297,7 +297,7 @@ ARC derives one of three labels, taking the first that applies, as that rule ord
   counts against no ceiling. An acceptance has no deadline of its own. It is good while the review's root exists: attest
   answers `expired` only once `inspectMaterialization` finds the root gone, and it does not read the clock. `arc review
   local resume` does: it answers `expired` once the review's time limit has passed, 24 hours unless prepare was given
-  `freshnessMs`, restarted when prepare replays the review. Either way the remedy is to prepare again.
+  `freshnessMs`, which a replaying prepare can also supply. Either way the remedy is to prepare again.
 
 ### Where the line is shown
 
@@ -373,8 +373,9 @@ that prints one answers for a root.
       Both now give the root's answer, and the audit's page says to clear the marker.
 - **Where the hooks are not active**, nothing of ARC's fires after a compaction: no marker, no instruction, and no
   author file named. Codex skips an untrusted or modified hook definition silently, in non-interactive runs too
-  (`01_verify-and-configure.md`), which is the usual case for a root it has never seen. The evaluator then continues
-  from its harness's own summary, and if it runs ARC's session entry by itself, the answers above are what it gets.
+  (`01_verify-and-configure.md`), and in the probes a headless Codex run in a directory it had never seen fired none.
+  The evaluator then continues from its harness's own summary, and if it runs ARC's session entry by itself, the
+  answers above are what it gets.
 - **Which evaluators this reaches:** one working in the root `prepare` returned, which the launch text names as where a
   separate session starts. A subagent in the author's checkout is covered by the `agent_id` exit of the seeding and
   injection hooks. A separate session started in the author's checkout would get the author's full recovery page; the
