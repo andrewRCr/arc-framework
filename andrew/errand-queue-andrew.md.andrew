@@ -92,11 +92,6 @@
 - _Rank:_ `aK`
 - _Id:_ `c4d866c7`
 
-### **Attribute real checkouts' slow fan-outs and repeated multi-second command starts**
-- _Inbox:_ `personal`
-- _Rank:_ `aL`
-- _Id:_ `199f0f58`
-
 ### **Split `active/in-flight/` by kind and leave paused items out of the default view**
 - _Inbox:_ `personal`
 - _Rank:_ `aM`
