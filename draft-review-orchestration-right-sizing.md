@@ -24,7 +24,13 @@
     - Order of work: the one-page throughline first, then the inbound re-sorted against it, then the boundary.
     - Lighter for the person and the agent is the aim; the CLI growing to achieve it is expected.
     - The verification report is not a decision unless a criterion is unmet or findings need disposing, and those stop
-      anyway. Agreed in principle to fold it into the next gate; the mechanism is open (see Open).
+      anyway. It folds into the next gate (the Owner, 2026-12-08): the verification task widens to include the two
+      fresh reads and closes at the ask that ends the first look. On a clean landing the criteria report and both
+      reads' results arrive in the publication ask; with findings they arrive with the dispositions. The task still
+      closes at a structured approval before any commit, so `DEV-RULES.ARC` § Task interlock is not amended. One case
+      keeps today's stop: when verification itself changed tracked files, that commit needs its approval before the
+      reads can see a head. How often that happens is not measured; if it is common, verification's cleanup moves
+      into the last implementation task so that verification only reads.
     - Publication stays a stop: it is the last one before the work is public.
     - This unit decides which stops exist and what each asks; `autonomy-levels` decides which of the remaining stops a
       level releases. A stop that carries no decision at any level is removed here.
@@ -48,8 +54,6 @@
     - `delivery-rebuild-continuity` has been paused for some time and is likely stale; its re-scope starts from
       this draft's decision on the Candidate.
 - **Open:**
-    - The mechanism for folding the verification stop: `DEV-RULES.ARC` § Task interlock is an invariant whose widening
-      clause is per instance, and `autonomy-levels` routes the general change through an ADR that supersedes ADR-016.
     - How much detail the remaining text carries and who chooses it (`1cfca760`), now informed by the audit's finding
       that sessions filter 98% of command results.
     - How a design reaches its reviewers (`cb1a25b2`), which also decides whether the head moves after review. Both
@@ -172,16 +176,14 @@ cause drawing findings in three consecutive looks.
 |                         | and the ceiling as separate asks                                  |                     |
 
 The review terms are shown at the last task approval (the change gate, for an Errand), which already exists, so they
-add no stop. The clean row's proposal depends on folding the verification report into the next gate, which is open.
+add no stop. The clean row rests on the verification report arriving in the publication ask (decided 2026-12-08).
 
 ## Throughline: Open Items
 
-- Folding the verification report into the next gate: `DEV-RULES.ARC` § Task interlock is an invariant.
 - Whether the Owner may approve in advance, once per unit, fixes that agree with the reviewer's grade and stay inside
   the design.
 - Whether a fix that is minor only gets a fresh read by default; today it is offered.
 - What the author's criteria walk is for, now that an independent criteria read always runs.
-- Where the verification task closes when both reads share one ask.
 - How a design reaches both reviewers (`cb1a25b2`), and how much detail the remaining text carries (`1cfca760`).
 - Whether a merge approval given ahead carries to a later head the tooling proves unchanged (`230c2f0b`). It would
   amend "merge needs the Owner's approval of the exact head" in the throughline.
