@@ -26,6 +26,9 @@
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: whether `logicalPass` can leave the records.
+    - For the spec: whether the first chunk can build alongside `local-review-default` (Coordination).
+    - Who owns the stage verbs that `review-evaluator-isolation`'s `84e06486` and this unit's dispatch both describe
+      (Coordination).
 - **Next:** the two throughline lines, once `applicability-by-head-movement`'s rule is decided, then the stage's review
   offer. The size forecast grew with the covering test and the stops' removal; the boundary returns to the Owner at the
   spec, as agreed.
@@ -773,6 +776,15 @@ than forecast, the cut returns to the Owner with measured numbers.
       `store-cross-call-sharing`'s `65f7ae1d`.
     - Held captures waiting on the decision: `be7027cd`, `4628d99d`, `ca5d073e`, `4636ef33`, `4ec9e4a5`, `62d1ca52`,
       `7a115f64`, `440a242b`, `7080f5ce` with `8923de3e`, and `6da719f1` with `7d2ad8e4`.
+- Build timing (the Owner, 2026-12-08, 12:50 pm CT, to the project manager): "RORS's build timing is as soon as it's
+  ready and deps cleared". For the spec: whether the first chunk, the head-bound model, can build while
+  `local-review-default` builds, with only this unit's landing waiting for that one's. It depends on whether this
+  chunk's files collide with the frontline lane's removal, and it decides whether the applicability stops end near that
+  landing or well after it.
+- `review-evaluator-isolation` opens on 2026-12-08 and lands ahead of `local-review-default`'s default change, or with
+  it. Its inbound entry `84e06486` (stage verbs that replace per-round review scripts) overlaps this unit's CLI
+  dispatch (`b4c2a732`). One of the two units owns those verbs; that is settled between the two sessions before either
+  designs them.
 
 ## Inbound Sort (confirmed by the Owner, 2026-12-08)
 
