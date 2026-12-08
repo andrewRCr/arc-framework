@@ -16,8 +16,8 @@
 - **Class:** `Heavy`, seeded at the extraction on the scale trigger: the frontline lane is named in 37 source files
   (about 4,500 lines) and about 8,500 lines of tests, which a correct plan has to map. This unit's own planning
   confirms it.
-- **Resolved (2026-12-08):** local review by default and hosted review as an opt-in. Removing the frontline lane is the
-  working direction on the Owner's lean ("I lean towards going all the way, so far").
+- **Resolved (2026-12-08):** local review by default, hosted review as an opt-in, and the frontline lane's removal
+  (the Owner: "frontline removal = decided, not a lean any longer").
 - **Open:**
     - What takes the lane's place where a project wants a second reviewer: an ordered source, or a pass rule such as
       two model families for a sensitive class.
@@ -32,9 +32,9 @@ Decided (the Owner, 2026-12-08).
 - Agent review runs locally and before publication by default, through `delegated-agent`; a fresh context of
   the same model family is acceptable. Hosted review is opt-in and never assumed. The pull request is for people
   and CI. This repository's sources and the shipped default follow (`160d770a`).
-- The frontline lane no longer fits as a core-path concept. Leaning: remove it, since the pre-release posture
-  rules out compatibility aliases. Extra review layers are ordered sources and risk-routed rules on the one lane,
-  added when a project needs one.
+- The frontline lane no longer fits as a core-path concept and is removed; the pre-release posture rules out
+  compatibility aliases. Extra review layers are ordered sources and risk-routed rules on the one lane, added when a
+  project needs one.
 
 From the inbound entries:
 
