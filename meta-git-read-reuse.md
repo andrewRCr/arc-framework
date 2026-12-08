@@ -8,16 +8,16 @@
 - **Depends On:** [none]
 
 - **Origin:** [internal]
-- **Design:** `draft-git-read-reuse.md`
+- **Design:** `spec-git-read-reuse.md`
 - **Task List:** [none]
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** create-spec Step 1 — Resolve depth & Class, from the approved `draft-git-read-reuse.md`
+- **Next Action:** [begin current workflow]
 
 - **State at Handoff:** `8b60fcc1ac69769527886adcdd0108c50875bb99`
 - **Commit at Handoff:** `00c64171c004a79b2418f2aff49d3708f7fcfe61`
