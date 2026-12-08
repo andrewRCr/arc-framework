@@ -82,14 +82,15 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
 - `delivery-rebuild-continuity` moves the stack onto the head-bound model.
 - `autonomy-levels` decides which of the remaining stops a level releases.
 
-**For the order (a proposal; the order is the project's to set)**
+**The order (the Owner, 2026-12-08, 11:24 am CT, on the project manager's proposal: "ok - sure, that makes sense")**
 
-- `applicability-by-head-movement` has no relation to the chain and can build ahead of it.
-- `local-review-default` builds ahead of `review-source-authority`: the chain's first three units are designed against
-  a lane and a default it removes, so each is re-read after it lands.
-- `review-guidance-cut` is independent of the chain.
-- `review-orchestration-right-sizing` no longer reads as a closing pass over the finished chain: it takes parts of
-  three chain units, and those units shrink before they are built.
+- `review-orchestration-right-sizing` is no longer the protocol chain's closing pass.
+- `local-review-default` builds ahead of `review-source-authority`, and the chain's first three units are re-read after
+  it lands.
+- Planning order: `applicability-by-head-movement`, then `local-review-default` (with `review-evaluator-isolation`
+  ahead of its change of the shipped default, or with it), then `review-guidance-cut`.
+- `delivery-rebuild-continuity`'s re-scope waits for `review-orchestration-right-sizing`'s final draft.
+- Whether each build falls before or after the deadline is decided later, with its size.
 
 ### Closeout criteria
 
