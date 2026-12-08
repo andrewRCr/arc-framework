@@ -80,6 +80,8 @@ export interface ArchiveParams {
   name: string;
   /** The exact generation a UID operand selected; the store then reads it rather than resolving `name`. */
   owner?: OwnerIdentity;
+  /** The slug the command was given; when it is a former slug of `name`, admission requires it to select that unit still. */
+  operand?: string;
   /**
    * The integration PR URL → meta `PR URL`. Optional: absent writes a `[none]`
    * placeholder and surfaces a backfill warning (offline / resume / pre-PR), so

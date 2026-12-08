@@ -1,6 +1,7 @@
 /** Metadata lifecycle consistency is judged against the resulting record placement. */
 import { posix } from "node:path";
 import { resolveArcPath } from "../../../layout/index.js";
+import { SlugSchema } from "../../../kernel/index.js";
 import { recordReferences, type RecordReference } from "../../identity.js";
 import { resolveTaskListCursor } from "../../../task-list/cursor.js";
 import { checkCurrentWorkflowConsistency } from "../../../active/current-workflow-consistency.js";
@@ -10,8 +11,9 @@ import { brokenRule, observeRecord } from "../rule-support.js";
 import { metaFieldChanged, metaFieldVersions } from "./check-support.js";
 import type { BrokenRule, WriteCheckInput } from "../../write-check.js";
 
-/** Require the lifecycle inventory that authorized archive to be complete at write admission, and the subject's slug to
- * select the prepared generation still: a second one arriving by pull changes no record the prepared batch observed. */
+/** Require the lifecycle inventory that authorized archive to be complete at write admission, and the subject's slug and
+ * any former slug the archive was given to select the prepared generation still: a generation arriving by pull changes no
+ * record the prepared batch observed. */
 export async function checkMetaArchiveInventory(input: WriteCheckInput): Promise<readonly BrokenRule[]> {
   if (input.writer.kind !== "verb" || input.writer.verb !== "archive" || input.next === undefined
     || input.purpose === "sync-observation" || !input.writer.archiveInventory) return [];
@@ -21,7 +23,8 @@ export async function checkMetaArchiveInventory(input: WriteCheckInput): Promise
   if (listing.status === "refused") return fail(listing.refusal.condition);
   try { requireCompleteInventory({ capabilities: { stateOffBranch: true } }, listing.result); }
   catch (error) { return fail(error instanceof Error ? error.message : String(error)); }
-  return checkArchiveSlugHolder(input);
+  const held = await checkArchiveSlugHolder(input), { archiveOperand } = input.writer;
+  return held.length > 0 || archiveOperand === undefined ? held : checkArchiveOperand(input, archiveOperand);
 }
 
 /** The retry that selects the prepared generation by its own slug, not an operand another generation may now hold, and
@@ -33,17 +36,31 @@ function archiveRetry(name: string): string {
 /** Refuse once the subject's slug selects anything but the prepared generation; the repair moves every other holder off it. */
 async function checkArchiveSlugHolder(input: WriteCheckInput): Promise<readonly BrokenRule[]> {
   const subject = input.reference, { name } = subject.owner, uid = holderUid(subject);
-  const isSubject = (reference: RecordReference): boolean => reference.owner.type === subject.owner.type && holderUid(reference) === uid;
   const keep = (others: readonly RecordReference[]): string => `Keep \`${name}\` on \`${uid}\`: ${others.map(holderRepair).join(", and ")}; then ${archiveRetry(name)}.`;
   const held = await input.before.lookup({ kind: "slug", slug: name });
-  if (held.status === "ok") return isSubject(held.result.reference) ? [] : [brokenRule("meta.archive-inventory",
+  if (held.status === "ok") return sameGeneration(subject, held.result.reference) ? [] : [brokenRule("meta.archive-inventory",
     `The slug \`${name}\` now selects \`${holderUid(held.result.reference) ?? held.result.reference.kind}\`, not \`${uid}\`, the generation this archive prepared.`,
     keep([held.result.reference]))];
   if (held.refusal.code !== "ambiguous-match") return [brokenRule("meta.archive-inventory", held.refusal.condition,
     `${held.refusal.remedy.text} Then ${archiveRetry(name)}.`)];
   return [brokenRule("meta.archive-inventory",
     `The slug \`${name}\` now selects more than one live generation, not only \`${uid}\`, the one this archive prepared.`,
-    keep(held.refusal.candidates.filter(reference => !isSubject(reference))))];
+    keep(held.refusal.candidates.filter(reference => !sameGeneration(subject, reference))))];
+}
+/** Refuse once the former slug the archive was given selects anything but the prepared generation, as a fresh run would. */
+async function checkArchiveOperand(input: WriteCheckInput, operand: string): Promise<readonly BrokenRule[]> {
+  const subject = input.reference, { name } = subject.owner, uid = holderUid(subject);
+  const refuse = (now: string): readonly BrokenRule[] => [brokenRule("meta.archive-inventory",
+    `The slug \`${operand}\` this archive was given now selects ${now}, not \`${uid}\`, the generation it prepared.`,
+    `To archive \`${uid}\` still, ${archiveRetry(name)}.`)];
+  const held = await input.before.lookup({ kind: "slug", slug: SlugSchema.parse(operand) });
+  if (held.status === "ok") return sameGeneration(subject, held.result.reference) ? []
+    : refuse(`\`${holderUid(held.result.reference) ?? held.result.reference.kind}\``);
+  if (held.refusal.code === "ambiguous-match") return refuse("more than one live generation");
+  return [brokenRule("meta.archive-inventory", held.refusal.condition, `${held.refusal.remedy.text} Then ${archiveRetry(name)}.`)];
+}
+function sameGeneration(subject: RecordReference, reference: RecordReference): boolean {
+  return reference.owner.type === subject.owner.type && holderUid(reference) === holderUid(subject);
 }
 /** The repair that moves one other holder off the slug, never the archive's own generation. */
 function holderRepair(reference: RecordReference): string {

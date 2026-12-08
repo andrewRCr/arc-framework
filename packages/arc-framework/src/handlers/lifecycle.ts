@@ -1462,12 +1462,12 @@ export async function handleArchive(
   reportOutcome("Archived", lines, result.outcome);
 }
 
-/** The work unit an archive names: a UID selects its exact generation, whichever unit now holds its slug. */
-async function resolveArchiveTarget(slug: string | undefined, base: VerbBase): Promise<{ name: string; owner?: OwnerIdentity } | null> {
+/** The work unit an archive names: a UID selects its exact generation, and a typed slug travels on as the operand. */
+async function resolveArchiveTarget(slug: string | undefined, base: VerbBase): Promise<{ name: string; owner?: OwnerIdentity; operand?: string } | null> {
   const uid = slug !== undefined && z.uuid().safeParse(slug).success ? slug.toLowerCase() : undefined;
   if (uid === undefined || base.store === undefined || !usesOffBranchState(base.store)) {
     const name = await resolveVerbTargetOrReport("archive", slug, base.cwd, false, base.store);
-    return name === null ? null : { name };
+    return name === null ? null : { name, operand: slug };
   }
   const selected = await selectArchiveUid(base.store, uid);
   if (selected.status === "selected") return { name: selected.name, owner: selected.owner };

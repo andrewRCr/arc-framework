@@ -15,6 +15,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 
 const production = createKindRegistry(PRODUCTION_REGISTRATIONS);
 const prUrl = ["--pr-url", "https://github.com/o/r/pull/1"];
+const cohortDocument = (name: string) => `# Cohort: \`${name}\`\n\n**Purpose:** Coordinate.\n`;
 
 async function fixture() {
   const cli = await repairCliFixture();
@@ -74,5 +75,29 @@ it("retries a failed archive publication by the archived unit's UID once a renam
   expect(settled.exitCode ?? 0, output(settled)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
   expect(success(await f.store.read({ reference: holder.reference })).placement).toEqual({ kind: "active" });
+}, 60_000);
+
+it("refuses an archive given a former slug that a cohort takes before admission, and archives by the unit's own slug", async () => {
+  const f = await fixture();
+  const subject = await rename(f.store, await f.unit("old"), "current");
+  let arrival: Awaited<ReturnType<typeof plantRefPrimary>> | undefined;
+  const refused = await f.invoke(["archive", "old", ...prUrl], store => {
+    const wrapped = Object.create(store) as Store;
+    wrapped.batch = async input => {
+      arrival ??= await plantRefPrimary(f, { kind: "cohort/document", uid: "abcdef13-2345-4678-9abc-def012345678", name: "old",
+        content: cohortDocument("old") });
+      return store.batch(input);
+    };
+    return wrapped;
+  });
+  expect(refused.exitCode, output(refused)).toBe(1);
+  expect(output(refused)).toMatch(/`old`[^\n]*now selects/u);
+  expect(output(refused)).toContain("retry `arc archive current`");
+  expect(success(await f.store.read({ reference: subject.reference })).placement).toEqual({ kind: "active" });
+  if (arrival === undefined) throw new Error("The cohort never arrived");
+  const archived = await f.invoke(["archive", "current", ...prUrl]);
+  expect(archived.exitCode ?? 0, output(archived)).toBe(0);
+  expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
+  expect(success(await f.store.read({ reference: arrival })).placement?.kind).not.toBe("completed");
 }, 60_000);
 

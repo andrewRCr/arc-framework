@@ -161,6 +161,17 @@ describe("archive admission", () => {
     expect(broken?.remedy.text).not.toContain(`arc rename ${uid}`);
     expect(broken?.remedy.text).toContain("retry `arc archive example` with the original command's other options");
   });
+  it.each([["another generation", other, 1], ["the prepared generation", uid, 0]] as const)(
+    "checks the former slug the archive was given while it selects %s", async (_, holder, refusals) => {
+      const input = admission([], new Map([["slug:old", { status: "ok", result: { reference: generation(holder).reference } }]]));
+      input.writer = { kind: "verb", verb: "archive", archiveInventory: true, archiveOperand: "old" };
+      const broken = await checkMetaArchiveInventory(input);
+      expect(broken).toHaveLength(refusals);
+      if (refusals === 0) return;
+      expect(broken[0]).toMatchObject({ rule: "meta.archive-inventory",
+        condition: expect.stringContaining(`\`old\` this archive was given now selects \`${other}\``) });
+      expect(broken[0]?.remedy.text).toContain("retry `arc archive example` with the original command's other options");
+    });
   it("refuses when the slug selects another generation outright", async () => {
     const lookups: RuleLookups = new Map([["slug:example", { status: "ok", result: { reference: generation(other).reference } }]]);
     const [broken] = await checkMetaArchiveInventory(admission([], lookups));

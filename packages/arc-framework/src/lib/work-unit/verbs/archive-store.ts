@@ -3,7 +3,7 @@ import { posix } from "node:path";
 import type { PushResult, SyncState } from "../../store/sync.js";
 import { projectPull } from "../../store/operational-sync-bindings.js";
 import type { Store } from "../../store/contract.js";
-import { ArchiveQuarterSchema } from "../../kernel/index.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../kernel/index.js";
 import { ParsedMetaRecordSchema } from "../../active/meta-schema.js";
 import type { OwnerIdentity, RecordReference } from "../../store/identity.js";
 import type { WritePlacement } from "../../store/placement.js";
@@ -66,7 +66,7 @@ export async function runStoreArchive(ctx: ArchiveContext & { executor: ArchiveC
   const content = writeMetaCompleted(writeMetaPrUrl(cleared, facts.prUrl), facts.completed);
   const outcome = await executeTransition(ctx.executor, { verb: "archive", slug: params.name, inputs: {
     suggestion: params.suggestion, storeTransition: { primary, content, placement: { kind: "completed", quarter }, additionalWrites: writes, preparedRecords: cohorts.records,
-      provenance: { ...archiveProvenance(primary, cohorts.completed), archiveInventory: true },
+      provenance: { ...archiveProvenance(primary, cohorts.completed), archiveInventory: true, ...formerOperand(params, primary) },
       observations: [...observeRecords(cohorts.completed), ...cohorts.holders] },
   } });
   if (outcome.status !== "ok") return { status: "rejected", reason: outcome.message,
@@ -137,6 +137,11 @@ async function publishCohortCloseout(store: Store, retry: string, cohorts: Prepa
   const closed = await batchLifecycleWrites(store, cohorts.writes, archiveProvenance(cohorts.primary, cohorts.completed),
     [...observeRecords([cohorts.primary, ...cohorts.completed]), ...cohorts.holders]);
   return closed.status === "refused" ? reportFailure(retry, closed.refusal) : publishArchive(store, retry, notices);
+}
+
+/** A former slug the archive was given, which admission requires to select the archived generation still. */
+function formerOperand(params: ArchiveParams, primary: StoreRecord): Pick<CallerProvenance, "archiveOperand"> {
+  return params.operand === undefined || params.operand === primary.reference.owner.name ? {} : { archiveOperand: SlugSchema.parse(params.operand) };
 }
 
 function archiveProvenance(primary: StoreRecord, completed: readonly StoreRecord[]): CallerProvenance {

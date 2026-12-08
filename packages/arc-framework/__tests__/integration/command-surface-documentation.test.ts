@@ -34,7 +34,7 @@ const REFERENCES = [
 const DORMANT_EMITTED_COMMANDS = [
   "handlers/lifecycle.ts:1460: arc user close",
   "lib/work-unit/lifecycle-executor.ts:777: arc user close",
-  "lib/work-unit/verbs/archive.ts:245: arc user close",
+  "lib/work-unit/verbs/archive.ts:247: arc user close",
 ];
 
 function referenceSection(content: string, heading: string): string {
