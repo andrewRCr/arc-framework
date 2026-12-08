@@ -1,0 +1,154 @@
+findings:
+  - title: "A delivery fetch by commit ID can still update a replacement ref"
+    severity: critical
+    locus: "Draft lines 325–331, decision 32"
+    evidence: "lib/delivery/git-landing-result.ts fetches an exact object ID from a named remote with --no-write-fetch-head. On Git 2.55.0, a fetch --dry-run --porcelain with the requested OID as the source of a configured fetch refspec reported creation of refs/replace/2318da76247a2b9a12270aff7cbff5927363b4cd. The probe ran on a read-only mount and changed no ref."
+    rationale: "The branch and tag patterns tested in the draft miss an exact-OID mapping. In the default store layout, delivery can change how later Git reads interpret an OID after the session has captured it. The design must constrain destination updates or define how the session stays valid across this fetch."
+    fails: "Source-grounding of a load-bearing Git behavior, readiness criterion 1, and design-audit mechanism validity."
+
+  - title: "The registry and primary history can disagree about former names in both directions"
+    severity: critical
+    locus: "Draft lines 425–439 and 1227–1230, decision 34"
+    evidence: "Before 8c4d6c7cf4, lib/store/ref/write-rename.ts recorded the old name in the primary’s formerSlugs without populating the registry alias map. Current metadata.ts still admits that version-1 format. Conversely, at 5b3c4c3fd6^, import/lineage.ts and import/groups.ts populated registry aliases for terminal owners. The historical store-ref-import-lineage.test.ts verifies lookup by a former name alongside an empty primary history tree. Current terminal-reference-aliases.ts skips not-found history."
+    rationale: "A registry-only report can omit a name that the apply command recognizes or offer a repair that apply cannot reproduce. It also loses existing refusals for unreadable history. The spec needs a settled evidence and fallback rule for these admitted stores."
+    fails: "Readiness criterion 1, design-audit mechanism validity, and source-grounding of the claimed equivalence."
+
+  - title: "The no-build branch has no rule for a failing mandatory scale check"
+    severity: critical
+    locus: "Draft lines 586–589 and 664–675, decisions 27, 38 and 42"
+    evidence: "Decision 42 gates the read-session build on six command times in one checkout. The unconditional check also requires equal Git starts at two fixture sizes. review-evidence/proto2-report.md and proto4-report.md show settled runs whose starts vary with ended-unit count. Decision 27 provides an amendment only for a large-store session time miss."
+    rationale: "All six local times can pass while the mandatory fixture fails count equality. One engineer could reopen the optimization and another could waive the check. The draft needs a rule for this reachable outcome."
+    fails: "Readiness criterion 1 and design-audit goal coverage."
+
+  - title: "The apply paths acquire alias history before their write guards"
+    severity: major
+    locus: "Draft lines 431–436, decision 34"
+    evidence: "handlers/user-reference-store.ts prepares transitions before acquiring the notes lock. lib/user-reference-reconcile.ts reuses them inside runPreparedUserReferenceReconcile. lib/work-unit/store-current-wu-reconcile.ts also prepares before submitting its guarded batch. lib/store/ref/record-version.ts excludes registry aliases and the primary history tip from a lineage record’s version."
+    rationale: "Passing the live store into the existing builder leaves the history walk outside the guard. Re-reading under an effective guard or binding the history evidence to the write would change the write contract. The draft promises that protection without choosing how to provide it."
+    fails: "Source-grounding of write-path lock coverage and readiness criterion 1."
+
+  - title: "The parse budget and the cache use different keys"
+    severity: major
+    locus: "Draft lines 445–448 and 600–605, decisions 37 and 38"
+    evidence: "lib/store/ref/content-read.ts selects parsing by kind and treats a failed parse differently for point reads and listings. history-snapshots.ts disables the parser for historical bytes of the same kind. Identical bytes share a Git blob ID. Decision 37 keys content by blob and kind, while decision 38 fails a second parse by blob alone."
+    rationale: "Two kinds can legitimately require different parses of one blob. Even within a kind, history, point reads and listings have different admission rules. Specify which decoding or parsing operation is counted and which checks remain per use."
+    fails: "Readiness criteria 1 and 2, and design-audit mechanism validity."
+
+  - title: "The session has no recovery rule when its physical store disappears"
+    severity: major
+    locus: "Draft lines 323–340, decisions 32 and 33"
+    evidence: "lib/store/ref/repository.ts restarts an unbound operation when its selected store directory disappears, including after the operation returned a value. It refreshes the operation scope before rebinding. A prebound repository bypasses that check. spec-git-read-reuse.md §2.1 promises the restart for the batch reads the session must expose."
+    rationale: "Rebinding after the frame has been read can mix two captures. Retaining the old binding can return retired state or lose the shipped retry. Specify whether the whole report restarts, continues on retained evidence, or returns a typed failure."
+    fails: "Readiness criterion 1 and design-audit failure behavior."
+
+  - title: "The agenda and its historical endpoint lack a defined session handoff"
+    severity: major
+    locus: "Draft lines 335–338, 397–401 and 449–452, decisions 33 and 35"
+    evidence: "commands/agenda/index.ts awaits composeSessionInitStatus, then passes the original context.store to compileSessionInitAgenda and binds its inbox callback to that store. commands/agenda/context.ts compares explicit versions. lib/store/ref/snapshot-read.ts resolves list(asOf) from the requested manifest."
+    rationale: "Opening the session inside status composition leaves later agenda reads live. Conversely, forcing every list through the opening tips loses companions present only at handoff. Define who owns the view through agenda completion and how explicit historical endpoints are resolved."
+    fails: "Source-grounding of propagation and design-audit mechanism validity."
+
+  - title: "The equal-tip skip changes outcomes beyond a held-lock refusal"
+    severity: major
+    locus: "Draft lines 517–537, decisions 28 and 40"
+    evidence: "lib/store/ref/sync-merge.ts restarts when the live tip differs from the capture. sync-pull-lifecycle.ts supplies this merge to pull and migrate-copy.ts. push.ts also invokes pull during publication. sync-deadline.ts can reject acquisition of a free lock when the deadline expires, and pull.ts distinguishes timeout from lock-held."
+    rationale: "The draft accepts treating the pull as having finished before a divergent replacement, but the locked path can restart and restore a deleted ref or merge a replacement. The skip leaves that work to a later pull. Define that observable difference and the deadline behavior for nested push and migration copy as well."
+    fails: "Source-grounding of the outcome and caller claims, and readiness criterion 1."
+
+  - title: "The live-unit escalation threshold was extrapolated from a mixed population"
+    severity: major
+    locus: "Draft lines 144–166 and 606–612, decision 45"
+    evidence: "spec-git-read-reuse.md §5.5 grows both live and ended units. review-evidence/proto2-report.md counts 149 backlog, one active and 50 lineage-only units at the 200-unit endpoint. The two project-status measurements used different machine loads. Later fixture comparisons held live state fixed."
+    rationale: "Those runs establish neither a marginal cost of 1 ms per live unit nor a measured crossing at 500–600 live units. Half that crossing triggers scheduling. Identify 250–300 as a chosen precautionary threshold or ground it in a live-only measurement."
+    fails: "Source-grounding of the operational threshold and design-audit load-bearing assumptions."
+
+  - title: "The two fixture-size rules produce different large stores"
+    severity: major
+    locus: "Draft lines 606–619, decisions 5, 11 and 27"
+    evidence: "Decision 5 calls for approximately 200 and 2,000 units. Decision 11 holds live state fixed and multiplies ended units by ten. The 200-unit baseline in review-evidence/proto2-report.md has 150 live and 50 ended units. Multiplying ended units by ten yields 650 total. The supplied 2,000-unit successor has 1,850 ended."
+    rationale: "The two interpretations enforce different time and decode budgets. State the live and ended counts at each size so the acceptance fixture is reproducible."
+    fails: "Readiness criteria 1 and 2, and design-audit goal coverage."
+
+  - title: "The latency fixture can bypass the expensive dependency and alias lookups"
+    severity: major
+    locus: "Draft lines 613–628 and 993–998"
+    evidence: "__tests__/helpers/store/ref-projection-timing.ts builds prototype metas without dependency edges. lib/status/store-project-dependencies.ts enters resolveName only while iterating dependsOn. lib/work-unit/store-reconcile-context.ts deduplicates alias candidates and skips indexed names. The proposed fixture specifies at least 22 KB of current-unit text, but no edges or distinct candidates."
+    rationale: "An edgeless project with repetitive text satisfies the fixture description while skipping the loops the draft says it will measure. Specify a representative workload and an observable result that proves each loop ran."
+    fails: "Readiness criterion 2 and design-audit mechanism validity."
+
+  - title: "Publishing a session version can widen a read failure"
+    severity: major
+    locus: "Draft lines 318–338, decision 32"
+    evidence: "handlers/status.ts calls readDerivedLocusStateSnapshot without a strict version reader. handlers/derived-locus-state-probe.ts falls back to the live store when version() refuses. lib/store/ref/backend.ts maps a native Git lock error from version() to a refusal. Point reads do not publish a keeper, and snapshot-read.ts lists an existing manifest without writing another one."
+    rationale: "Capturing tips can succeed while publishing their version fails. Making publication a condition of opening the session can disable reads that currently proceed. Specify the outcome for the frame, point-read probes and freshness note separately."
+    fails: "Source-grounding of failure propagation, readiness criterion 1, and design-audit failure modes."
+
+  - title: "The write-process trigger counts starts the proposed session must keep"
+    severity: major
+    locus: "Draft lines 695–712 and 733–757, decisions 16 and 43"
+    evidence: "lib/store/ref/backend.ts wraps migration in withRefOperation. migrate-layout-build.ts transacts in the code repository and then in a separately bound staging repository. migrate-layout.ts switches directories. The draft requires process closure at directory events and after transaction failure, but counts every transaction after the first in the operation as removable."
+    rationale: "One update-ref process serves one repository. Counting mandatory restarts toward the 10% threshold can authorize the machinery when its achievable saving falls below the threshold. Count reuse within one repository between required closures."
+    fails: "Source-grounding of the saving and assess-design-proportionality’s marginal-justification test."
+
+  - title: "The checkout-scan estimate includes callers outside the proposed observation"
+    severity: major
+    locus: "Draft lines 96–98, 543–546 and 978–983"
+    evidence: "handlers/status.ts calls resolveBaseCheckoutLocus, which calls scanRegisteredWorktrees directly in lib/git/base-branch-sync.ts. lib/locus/derived-evidence.ts supplies another direct scanner. lib/store/projection/fan-out.ts creates and scans its own CheckoutObservation before capturing the round’s version. Supplying holders with an observation reaches none of these sites."
+    rationale: "The estimate subtracts 22 of 23 scans. Specify which callers share a roster across the pull and fan-out, preserve the round’s ordering, and count any scans that remain."
+    fails: "Source-grounding of propagation and design-audit mechanism validity."
+
+  - title: "The unit-scoped user-reference slot still exposes project-wide authority"
+    severity: major
+    locus: "Draft lines 498–512, decision 36"
+    evidence: "handlers/status/store-session.ts passes the prepared authority to projectUserReferenceSessionResult. lib/store/user-reference-authority.ts builds that authority from all listed transitions and can refuse on any conflicted work item. lib/user-reference-reconcile.ts includes the authority even in a clean result, and user-reference-reconcile-schema.ts requires its transitions array."
+    rationale: "Scanning only the entering unit’s text restricts findings but can still publish another unit’s transition or fail on its conflict. Decide which transitions appear in the JSON and whether an unrelated defect makes the slot unavailable."
+    fails: "Readiness criterion 1, source-grounding of propagation, and design-audit goal coverage."
+
+  - title: "One Windows file cannot decide the stated two-file build threshold"
+    severity: major
+    locus: "Draft lines 750–760, decisions 16 and 43"
+    evidence: "The trigger requires a saving of at least 10% in two of three files. The procedure requests one Windows file and says the Windows figure decides. It provides no rule for a Windows timing that disagrees with the Linux counts or for aggregating the additional 5% capture threshold."
+    rationale: "An engineer could authorize the build from two Linux files and use Windows for compatibility, or withhold it pending two Windows results. Specify the decisive platform, files, numerator and denominator, and what the Windows timing changes."
+    fails: "Readiness criterion 1 and assess-design-proportionality’s marginal-justification test."
+
+  - title: "Neither selected inbox check exercises the project selector’s bound path"
+    severity: major
+    locus: "Draft lines 641–643, decisions 2, 6 and 41"
+    evidence: "lib/inbox/lists.ts routes project to projectList, which lists project-inbox/inbox and, when absent, also lists project-inbox/conflict-record. The personal and work-unit selectors read specific records. Only those two selectors are measured."
+    rationale: "A slowdown confined to project inbox listing leaves both selected cases green despite the explicit one-second bar. Exercise the project selector or record that enforcement on this path is outside the check’s coverage."
+    fails: "Design-audit goal coverage and readiness criterion 2."
+
+  - title: "The referenced plans still state the earlier cache boundary and dependency"
+    severity: major
+    locus: "Draft lines 289–292 and 1045–1049, decision 5"
+    evidence: "The supplied spec-git-read-reuse.md §7 says its ADR will prohibit reuse of Git answers across commands, with an exception for the shipped lookup cache. The supplied draft-query-cache.md still says P3, deferred, dependent on storage-cutover. The audited draft describes the first limit as already narrowed and the second unit as planned with this unit as its dependency."
+    rationale: "A spec author following the referenced texts inherits different constraints for the persistent index. Distinguish the reported approvals from what the governing artifacts currently say and identify the outstanding handoff."
+    fails: "Design-audit system coherence and forward compatibility, and source-grounding of propagation."
+
+  - title: "The stated inventories omit offered actions and name lookups"
+    severity: major
+    locus: "Draft lines 366–389, per-probe evidence and lookup callers"
+    evidence: "lib/session-init/paused-work.ts returns pause --open and abandon --yes. lifecycle-residue-sweep.ts returns worktree move and rename --settle-move. All are absent from the list described as each offered command. acquireSessionContext in lib/user-reference-reconcile-store.ts and waitingWorkDisposition in paused-work.ts call store.lookup by slug outside the four named callers."
+    rationale: "The additional actions are returned as data, supporting the advisory behavior on those paths. The inventories are nevertheless incomplete as inputs to the spec’s freshness and lookup review. Complete them or identify them as samples."
+    fails: "Source-grounding of complete-list claims and propagation."
+
+  - title: "Two scope decisions lack the required reason for omitting an ADR"
+    severity: minor
+    locus: "Draft lines 1173–1178 and 1223, decisions 44 and 45"
+    evidence: "The disposition for both is “none, scope calls”. assess-draft-readiness.md criterion 4 requires a named exception from strategy-adr-methodology.md or a statement that none of its five criteria apply. Scope calls are not a listed exception. Decision 45 establishes a recurring monitoring action and escalation threshold."
+    rationale: "Give the qualifying reason for each decision. The stated end of the monitoring rule, for example, may support classifying it as temporary."
+    fails: "Readiness criterion 4, needs-detail."
+
+  - title: "The supplied projection control differs by seven Git starts"
+    severity: minor
+    locus: "Draft lines 866–870, effect of skipping projection"
+    evidence: "review-evidence/proto4-report.md records 835 starts for the warmed, unswitched, projection-skipped 200-unit session and 842 for its projection-on control. The skipped median is 2.470 s and the control is 2.563 s. The draft gives six starts and 0.02–0.06 s."
+    rationale: "Identify the level and run that produced the quoted delta. The supplied unswitched comparison differs by seven starts and 0.093 s, which matters when process counts are treated as exact."
+    fails: "Source-grounding of the measured comparison."
+
+withstood:
+  - "The 2,000-unit unswitched control exited 0 after 1,335 s. A recursive comparison of the two supplied stdout JSON files found 13 differing strings, all explained by the fixture checkout prefix."
+  - "The proposed post-pull opening point for the locus frame exists. In handlers/status.ts, getDerivedLocusStateSnapshot awaits getStoreUser before reading the frame and leaves the user slot responsible for reporting pull failure."
+  - "The real-checkout baseline and afternoon slowdown agree with review-evidence/measure-2026-12-08.txt and agenda-vs-status.txt. The later agenda runs took 62.4 and 66.4 s against 29.1 and 34.2 s for status. Those logs establish the gap without attributing all of it to one caller."
+
+verdict: "Andrew, the complete draft is not formalization-ready at artifact scope. Runner independent. No session files loaded. The clone lacks the project state store, so readiness criterion 3’s zero pending inbox count remains unverified."
