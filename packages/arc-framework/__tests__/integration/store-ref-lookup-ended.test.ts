@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { seed, success, update, testProvenance } from "../helpers/store/suite-tools.js";
+import { lookupByRoute, pointReadRoutes } from "../helpers/store/point-read-routes.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createRefStore } from "../../src/lib/store/create.js";
@@ -11,7 +12,7 @@ import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4");
 
-describe("lookup across live and completed generations", () => {
+describe.each(pointReadRoutes)("lookup across live and completed generations (%s)", (route) => {
   it("finds a completed owner by its current and former names", async () => {
     const f = await createRefFixture();
     const record = await seed(f, f.reference("work-item/meta"));
@@ -20,7 +21,7 @@ describe("lookup across live and completed generations", () => {
     const live = success(await f.store.read({ reference: renamed }));
     success(await f.store.write({ ...update(f, live, live.content), placement: { kind: "completed", quarter } }));
     for (const slug of [record.reference.owner.name, renamed.owner.name])
-      expect(success(await f.store.lookup({ kind: "slug", slug }))).toEqual({ reference: renamed });
+      expect(success(await lookupByRoute(f, route, slug))).toEqual({ reference: renamed });
   });
   it("ranks live current, live former, completed current, and completed former names", async () => {
     const f = await createRefFixture();
@@ -31,18 +32,18 @@ describe("lookup across live and completed generations", () => {
     success(await f.store.write({ ...update(f, former, former.content), reference: renamed }));
     const renamedRecord = success(await f.store.read({ reference: renamed }));
     success(await f.store.write({ ...update(f, renamedRecord, renamedRecord.content), placement: { kind: "completed", quarter } }));
-    expect(success(await f.store.lookup({ kind: "slug", slug: target })).reference).toEqual(renamed);
+    expect(success(await lookupByRoute(f, route, target)).reference).toEqual(renamed);
     const completed = await seed(f, reference);
     success(await f.store.write({ ...update(f, completed, completed.content), placement: { kind: "completed", quarter } }));
-    expect(success(await f.store.lookup({ kind: "slug", slug: target })).reference).toEqual(completed.reference);
+    expect(success(await lookupByRoute(f, route, target)).reference).toEqual(completed.reference);
     const liveFormer = await seed(f, reference);
     const liveRenamed = RecordReferenceSchema.parse({ ...liveFormer.reference, owner: { ...liveFormer.reference.owner, name: "live-former" } });
     success(await f.store.write({ ...update(f, liveFormer, liveFormer.content), reference: liveRenamed }));
-    expect(success(await f.store.lookup({ kind: "slug", slug: target })).reference).toEqual(liveRenamed);
+    expect(success(await lookupByRoute(f, route, target)).reference).toEqual(liveRenamed);
     const next = await seed(f, f.reference("work-item/meta", "next"));
     const current = RecordReferenceSchema.parse({ ...next.reference, owner: { ...next.reference.owner, name: target } });
     success(await f.store.write({ ...update(f, next, next.content), reference: current }));
-    expect(success(await f.store.lookup({ kind: "slug", slug: target })).reference).toEqual(current);
+    expect(success(await lookupByRoute(f, route, target)).reference).toEqual(current);
   });
 
   it.each([
@@ -63,7 +64,7 @@ describe("lookup across live and completed generations", () => {
       } }));
       references.push(record.reference);
     }
-    expect(success(await f.store.lookup({ kind: "slug", slug: target })).reference)
+    expect(success(await lookupByRoute(f, route, target)).reference)
       .toEqual(references[generations === 2 ? 0 : 2]);
   });
 
@@ -73,7 +74,7 @@ describe("lookup across live and completed generations", () => {
     success(await f.store.write({ ...update(f, meta), placement: { kind: "completed", quarter } }));
     const errand = await seed(f, f.reference("work-item/record", "shared"));
     success(await f.store.write({ ...update(f, errand), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } }));
-    expect(success(await f.store.lookup({ kind: "slug", slug: meta.reference.owner.name })).reference).toEqual(meta.reference);
+    expect(success(await lookupByRoute(f, route, meta.reference.owner.name)).reference).toEqual(meta.reference);
   });
 
   it("uses the same latest completed folder as read when an older copy survives", async () => {
@@ -94,7 +95,7 @@ describe("lookup across live and completed generations", () => {
     success(await f.store.write({ ...update(f, live, live.content), placement: { kind: "completed", quarter } }));
     await git("git", ["update-ref", oldRef, oldTip]);
     const readable = success(await f.store.read({ reference: record.reference }));
-    expect(success(await f.store.lookup({ kind: "slug", slug: record.reference.owner.name })).reference).toEqual(readable.reference);
+    expect(success(await lookupByRoute(f, route, record.reference.owner.name)).reference).toEqual(readable.reference);
     expect(success(await f.store.lookup({ kind: "ref", repository: "repo", ref: "feat/latest" })).reference).toEqual(readable.reference);
     expect(await f.store.lookup({ kind: "ref", repository: "repo", ref: "feat/old" })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   });
@@ -108,25 +109,28 @@ describe("lookup across live and completed generations", () => {
       kind, successors: successor ? [{ name: successor.reference.owner.name, uid: "uid" in successor.reference.owner ? successor.reference.owner.uid : undefined }] : [], incoming: [], ...(kind === "decompose" ? { outgoing: [] } : {}) }));
     success(await f.store.batch({ writes: [{ action: "put", reference: lineage, expected: null, content },
       { action: "remove", reference: origin.reference, expected: origin.version }], provenance: testProvenance }));
-    expect(await f.store.lookup({ kind: "slug", slug: origin.reference.owner.name })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+    expect(await lookupByRoute(f, route, origin.reference.owner.name)).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     expect(success(await f.store.lookup({ kind: "lineage", origin: origin.reference.owner.name })).reference).toEqual(lineage);
   });
 
-  it("keeps mixed completed, Errand, and identity-claim lookup within four Git processes", async () => {
-    const f = await createRefFixture();
-    const record = await seed(f, f.reference("work-item/meta"));
-    success(await f.store.write({ ...update(f, record, record.content), placement: { kind: "completed", quarter } }));
-    const errand = await seed(f, f.reference("work-item/record", "errand"));
-    const claim = await seed(f, f.reference("claims/groom"));
-    let processes = 0;
-    const raw = createExecaRawGitExec(f.root, undefined, () => { processes += 1; });
-    const store = createRefStore({ ...f.ports, rawExec: raw });
-    expect(success(await store.lookup({ kind: "slug", slug: record.reference.owner.name })).reference).toEqual(record.reference);
-    expect(processes).toBe(2);
-    expect(success(await store.lookup({ kind: "claim", claim: { kind: "errand", slug: errand.reference.owner.name, claimId: "1".repeat(32) } })).reference).toEqual(errand.reference);
-    expect(processes).toBe(3);
-    expect(success(await store.lookup({ kind: "claim", claim: { kind: "groom", slug: SlugSchema.parse(String(claim.reference.key)), claimId: "1".repeat(32) } })).reference).toEqual(claim.reference);
-    expect(processes).toBe(4);
-  });
+});
 
+it("keeps mixed completed, Errand, and identity-claim lookup within four Git processes", async () => {
+  const f = await createRefFixture();
+  const record = await seed(f, f.reference("work-item/meta"));
+  success(await f.store.write({ ...update(f, record, record.content), placement: { kind: "completed", quarter } }));
+  const errand = await seed(f, f.reference("work-item/record", "errand"));
+  const claim = await seed(f, f.reference("claims/groom"));
+  let processes = 0;
+  const raw = createExecaRawGitExec(f.root, undefined, () => { processes += 1; });
+  const store = createRefStore({ ...f.ports, rawExec: raw });
+  const [single, ...batches] = pointReadRoutes;
+  const slug = record.reference.owner.name;
+  expect(success(await lookupByRoute({ store }, single, slug)).reference).toEqual(record.reference);
+  expect(processes).toBe(2);
+  expect(success(await store.lookup({ kind: "claim", claim: { kind: "errand", slug: errand.reference.owner.name, claimId: "1".repeat(32) } })).reference).toEqual(errand.reference);
+  expect(processes).toBe(3);
+  expect(success(await store.lookup({ kind: "claim", claim: { kind: "groom", slug: SlugSchema.parse(String(claim.reference.key)), claimId: "1".repeat(32) } })).reference).toEqual(claim.reference);
+  expect(processes).toBe(4);
+  for (const route of batches) expect(success(await lookupByRoute({ store }, route, slug)).reference).toEqual(record.reference);
 });

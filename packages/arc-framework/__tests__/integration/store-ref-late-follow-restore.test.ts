@@ -1,7 +1,7 @@
 /** The late-follow template restores a self-contained native working copy. */
 import { readdir, readFile, readlink, realpath, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { lateFollowFixture, prepareLateFollowFixture } from "../helpers/store/follow.js";
@@ -127,8 +127,19 @@ it("can land the saved late publication in the copy", async () => {
   expect((await h.remote("git", ["grep", "-F", "Prepared late publication.", lateRef])).stdout).toContain("Prepared late publication.");
 });
 
-it.each(["restored", "fresh"] as const)("refuses and retries an unlanded destination push on a %s copy", async fixture => {
-  const h = await (fixture === "restored" ? restore() : lateFollowFixture());
+const pushFixtureSetupTimeout = 60_000;
+
+describe.each(["restored", "fresh"] as const)("unlanded destination push on a %s copy", fixture => {
+  let h: Awaited<ReturnType<typeof lateFollowFixture>>;
+
+  beforeEach(async () => {
+    h = await (fixture === "restored" ? restore() : lateFollowFixture());
+  }, pushFixtureSetupTimeout);
+
+  it("refuses and retries the push", () => expectUnlandedPushRetry(h));
+});
+
+async function expectUnlandedPushRetry(h: Awaited<ReturnType<typeof lateFollowFixture>>): Promise<void> {
   const { ports, root } = h.follower;
   const pending = "refs/arc/tmp/migrate/pending-copy/";
   const destinationRefs = async () => (await h.a.exec("git", [
@@ -156,4 +167,4 @@ it.each(["restored", "fresh"] as const)("refuses and retries an unlanded destina
   expect(retried.result).toMatchObject({ status: "ok" });
   expect(await journal()).toBe("");
   expect(await destinationRefs()).toContain(lateRef);
-}, 60_000);
+}

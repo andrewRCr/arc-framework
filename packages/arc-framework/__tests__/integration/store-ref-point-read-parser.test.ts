@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { readByRoute, withPointReadRoutes } from "../helpers/store/point-read-routes.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { RecordReferenceSchema, type RecordReference } from "../../src/lib/store/index.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 
-describe.each(["default", "separate"] as const)("readable rejected content in %s", layout => {
+describe.each(withPointReadRoutes([["default"], ["separate"]] as const))("readable rejected content in %s (%s)", (layout, route) => {
   it.each((["work-item/companion", "review/evidence"] as const).flatMap(kind =>
     [false, true].map(archived => ({ kind, archived }))))("reads $kind without parsed fields, archived: $archived", async ({ kind, archived }) => {
     let target: RecordReference | undefined;
@@ -40,7 +41,7 @@ describe.each(["default", "separate"] as const)("readable rejected content in %s
     }
     const saved = await f.settle();
     for (const asOf of [undefined, saved]) {
-      const record = success(await f.store.read({ reference, asOf }));
+      const record = success(await readByRoute(f, route, { reference, asOf }));
       expect(record.content).toBe(rejected);
       expect(Object.hasOwn(record, "fields")).toBe(false);
       const listing = success(await f.store.list({ family: kind === "review/evidence" ? "review" : "work-item", asOf }));
@@ -50,13 +51,13 @@ describe.each(["default", "separate"] as const)("readable rejected content in %s
     target = reference;
     await seed(f, f.reference("personal/document"), "A check reads the captured target.\n");
     target = undefined;
-    const current = success(await f.store.read({ reference })), beforeInvalidWrite = await f.settle();
+    const current = success(await readByRoute(f, route, { reference })), beforeInvalidWrite = await f.settle();
     expect(await f.store.write({ action: "put", reference, expected: current.version, content: rejected,
       provenance: { verb: "save", lifecycleAction: "save" } })).toMatchObject({ status: "refused" });
     expect(await f.settle()).toBe(beforeInvalidWrite);
     success(await f.store.write({ action: "put", reference, expected: current.version, content: accepted,
       provenance: { verb: "save", lifecycleAction: "save" } }));
-    expect(success(await f.store.read({ reference })).fields).toEqual({ accepted: true });
+    expect(success(await readByRoute(f, route, { reference })).fields).toEqual({ accepted: true });
     expect(success(await f.store.read({ reference, asOf: saved })).content).toBe(rejected);
   }, 60_000);
 });
