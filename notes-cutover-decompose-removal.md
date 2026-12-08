@@ -301,7 +301,10 @@ closeout save. That gap is accepted (Owner, 2026-12-07). Each close's returned r
 
 ### Close results
 
-None yet.
+- `decompose-core-hardening`, 2026-12-08, 10:37 am CT: confirmed with `arc cohort close
+  097379ed-b219-4046-b21c-4f3566db076c --yes`, the ID its preview named. It returned `closed` for that ID, placed in
+  `completed` for `2026-q4` at sequence `41` with closeout `a`, and reported its parent `decompose-transform-integrity`
+  with no open holders.
 
 ## Task-list review
 
