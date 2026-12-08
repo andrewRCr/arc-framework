@@ -321,3 +321,14 @@ The draft holds each decision, by subject. Settled so far:
   own run of the rule on those histories was not given. Prompt look file
   `d978642afc5426ff372850f658afff518b9027867175df8c6de42d3a60c7f068.md`. The project manager was told of `c0af2980`,
   the rule's change and the fold of `28907845`.
+- Entry `be708447` arrived at 4:54 pm CT from the project manager (the Owner's word there: put the question to this
+  unit): is "a complete pass finds no critical or major finding" a reachable bar for a large draft. The Owner approved
+  the fold here at 4:57 pm CT ("yes") with this answer: the bar does not scale with size; what the bar is for, a stage
+  closing when the design holds, is stated where a session reads the counts (`review-model` § Successor passes); a
+  series is read by origin before it is called "the change itself" (a wrong decision or missing case in text an earlier
+  look also read; a defect in text added since; detail the next stage pins), and only the first staying high says the
+  design is unsettled; a draft is held to its decisions, with evidence and history in notes and detail in the spec, and
+  where a look's findings are mostly the second or third kind the recommendation is to consolidate text, never to
+  shrink scope. To be written after fix-check round 2 returns. Also binding from 4:54 pm CT (the project's in-force
+  list): every cut, split, narrowing or deferral states what the project loses and when it gets it back; to be applied
+  to this draft's eight deferrals, its first limit and its non-goals at readiness.
