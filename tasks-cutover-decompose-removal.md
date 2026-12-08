@@ -40,7 +40,7 @@ planning basis and § References outside the import graph.
   and cases went as `notes-cutover-decompose-removal.md` § Tests lists them; `decompose-dispatch.test.ts` now shows an
   in-repo store reaching the store implementation.
 
-### `[ ]` **1.3 Remove the decomposition-candidate callers from teardown and in-flight derivation**
+### `[x]` **1.3 Remove the decomposition-candidate callers from teardown and in-flight derivation**
 
 - _Goal:_ Teardown and in-flight derivation treat a `chore/decompose-*` branch as an ordinary branch, with no
   candidate cleanup or suppression left to reach.
