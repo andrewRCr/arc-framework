@@ -23,15 +23,14 @@ rows; `archive.cadence` now reads `with-integration`, so read `RELEASE-GATES` §
 **An Owner-accepted review terminus does not yet bind — it is dropped when the Candidate advances and cannot cover
 frontline at all, so compose the Owner's "review is done" decision by hand and never let the gate re-ask:**
 _Remove when: `review-orchestration-right-sizing` lands an Owner-accepted stop that binds through later movement
-(its draft, Carried From Inbound, entries `923cc4e6` and `885a69d7`)._
+(its draft, § Design, The Owner-accepted stop; entries `923cc4e6` and `885a69d7`)._
 _Id:_ `438cc21a`
 
-The three defects are recorded in `review-source-authority`'s draft. Until it lands, express
-the decision as `lanes.frontline.invocation: { mode: "skip" }` plus
-`lanes.standard.terminus: { mode: "owner-accepted" }`, re-supplied after every Candidate advance, and say where it
-matters that the record reads frontline skipped rather
-than accepted residual risk. The Owner's acceptance binds thereafter: report that the subject moved, but never revoke,
-re-ask or route another metered pass on that movement alone.
+The three defects are recorded in `review-orchestration-right-sizing`'s draft, § Design, The Owner-accepted stop. Until
+it lands, express the decision as `lanes.frontline.invocation: { mode: "skip" }` plus `lanes.standard.terminus: { mode:
+"owner-accepted" }`, re-supplied after every Candidate advance, and say where it matters that the record reads
+frontline skipped rather than accepted residual risk. The Owner's acceptance binds thereafter: report that the subject
+moved, but never revoke, re-ask or route another metered pass on that movement alone.
 
 **Do not route anything into the project `ATOMIC-INBOX`; hold homeless atomics in `USER-INBOX`:**
 _Remove when: the `shared-inbox-model` posture has explicitly re-enabled promotion — not merely when that WU
@@ -169,7 +168,7 @@ one ask carries the dispositions, the ceiling choice (`6f4872a6`) and this choic
 
 **When one cause has drawn a finding in three consecutive looks despite approved fixes, say so in the findings ask and
 recommend cutting back or settling the design question, not another repair:**
-_Remove when: `review-orchestration-right-sizing` lands its trend rule (its inbound entry `16043aec`), or the Owner
+_Remove when: `review-orchestration-right-sizing` lands its trend rule (its draft, § Design; entry `16043aec`), or the Owner
 withdraws it._
 _Id:_ `c61e28de`
 
@@ -182,7 +181,7 @@ looks.)
 
 **When disposing of findings from a review of a draft, spec or task list, fix only what changes the work, and cut the
 rest:**
-_Remove when: `review-orchestration-right-sizing` lands a disposition rule (its inbound entry `0f143119`), or the Owner
+_Remove when: `review-orchestration-right-sizing` lands a disposition rule (its draft, § Design; entry `0f143119`), or the Owner
 withdraws it._
 _Id:_ `d7a97cf9`
 
