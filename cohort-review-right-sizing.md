@@ -56,6 +56,15 @@ Errand.
 - `review-guidance-cut` removes only text a command or another passage already states. Text that waits on CLI work
   stays until `review-orchestration-right-sizing` ships that work.
 
+- `review-evaluator-isolation` joined the cohort on 2026-12-08 (the Owner, 2:45 pm CT, in that unit's planning), with
+  its first slice only, `Heavy`. It gains weight since local evaluators become the default reviewers, and it precedes
+  `local-review-default`'s change of the shipped default, or lands with it. That order binds the shipped default only,
+  not the lane's removal or this repository's setting, and `local-review-default` does not absorb it (the Owner, 12:00
+  pm CT).
+- `review-root-placement` is a new member (the Owner, 2:45 pm CT, in the same session): planned, `Heavy`, `P2`,
+  depending on `review-evaluator-isolation`. It carries the live half of the retiring `review-checkout-lifecycle`:
+  where a review checkout sits, and the worktree left registered after a crash.
+
 ### Cross-cohort
 
 How the members sit against the review protocol chain and the units beside it. Read on 2026-12-08 from each unit's
@@ -102,10 +111,6 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
 
 - `host-policy-evidence` precedes `review-orchestration-right-sizing`, which consumes its host-read shape (`f56a55af`).
   No relation to the other members.
-- `review-evaluator-isolation` gains weight, since local evaluators become the default reviewers. It precedes
-  `local-review-default`'s change of the shipped default, or lands with it. That order binds the shipped default only,
-  not the lane's removal or this repository's setting, and `local-review-default` does not absorb it (the Owner, 12:00
-  pm CT).
 - `review-operation-state-isolation` shrinks under `review-orchestration-right-sizing`. In-flight review state in the
   Git common directory leaving at teardown removes landed units' residue (`0151bc32`, `914da12d`), while stored review
   records archive as today (the Owner, 2:34 pm CT), and `03aa4c68` goes with the Candidate for the Errand and the
@@ -120,7 +125,7 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
 - `local-review-default` builds ahead of `review-source-authority`, and the chain's first three units are re-read after
   it lands.
 - Planning order: `local-review-default` (with `review-evaluator-isolation` ahead of its change of the shipped
-  default, or with it), then `review-guidance-cut`. `applicability-by-head-movement` was first in this order until it
+  default, or with it, and `review-root-placement` after that unit), then `review-guidance-cut`. `applicability-by-head-movement` was first in this order until it
   retired.
 - `delivery-rebuild-continuity`'s re-scope waits for `review-orchestration-right-sizing`'s final draft.
 - Whether each build falls before or after the deadline is decided later, with its size.
