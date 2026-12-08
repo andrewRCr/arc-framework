@@ -371,3 +371,13 @@ are in the work unit's scratch `adversarial-review/`, named by content hash, and
 - **Stop:** `owner-accepted`, with no fourth pass (Owner, 2026-12-07, 1:36 pm CT). Residual: round 1's cuts had no
   fix-check round; the post-settle re-read covered them.
 - **Kept looks:** pass prompt `6314a9c6…` and report `b94b3319…`; round 1 prompt `36c63a06…` and report `46545e9b…`.
+
+## Activation dispositions
+
+Settled at activation's planning pass (Owner, 2026-12-08, 7:10 am CT). Both entries came from this unit's inbound list
+and were already covered by the plan, so neither changed the spec or the task list.
+
+| Entry      | Version               | Outcome                          | Covered by                                                           |
+| ---------- | --------------------- | -------------------------------- | -------------------------------------------------------------------- |
+| `f45d4d7d` | `v1:472a5e4e87015c9a` | `fold cutover-decompose-removal` | Decision 7; Tasks 4.1 and 4.2; § Cohort closeout                     |
+| `eabd48da` | `v1:3b34534d96615663` | `fold cutover-decompose-removal` | Decision 7; Task 4.1 and Phase 4's exit criterion; § Cohort closeout |
