@@ -573,5 +573,11 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
   repositories names the root; five files do (both clones' `.git/config` and `.arc/system/arc-config.yml`, and
   `cloneA/.git/arc/store/config`), plus cloned reflogs, all rewritten by the copy step. The baseline being a sibling
   template, not state a case depends on, the fixture is built once rather than per case.
+- **Batch review of Phases 1–3** (Owner, 3:16 pm CT, "yes, to all incl the capture"): the late-follow containment
+  reading above is accepted; the relayed decision-record scope is confirmed as applied at Task 2.3; ADR-043's
+  review-lock finding is declined, keeping § 1's object-read form (store calls made under the local review lock
+  already reuse configuration answers within each call, so "every read" would contradict shipped behavior); the
+  suites' own Windows pointer writes are captured rather than fixed here; the branch push and one Phase 2–3
+  Windows/macOS dispatch are approved, and execution proceeds to Phase 4.
 
 ---
