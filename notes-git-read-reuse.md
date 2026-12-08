@@ -423,6 +423,19 @@ draft retired. The spec carries every binding decision.
       is one per command rather than per checkout, so a lock suspends every reader in the command; holds nest; and a
       read in flight when a hold begins is not shared.
     - Phase 2 rewritten: the context leads as Task 2.1, and items 1–3 read through it.
+- **Phase 3 grounding audit:** two findings that change which fixture variants are built once, confirmed by the Owner
+  (7:54 am CT) and folded into Tasks 3.1.c and 3.4.a:
+    - `copyPreparedRepository` rewrites a copied template's files that name its root (a `remote-bearing` template's
+      `.git/config`, or every non-object file a `multi-clone` scan finds) and refuses only a template whose Git objects
+      name it. A variant whose configuration names its root, such as `prepareMovedCandidate`'s
+      `url.<path>.insteadOf` rule naming a bare repository inside the fixture's own common directory, is therefore
+      restored with its configuration rewritten rather than built per case.
+    - A variant that has to stay per case stops for the Owner before the others are built, since § 4's per-case
+      targets assume every variant it names is built once.
+- **Final suite-coherence pass:** no drift across the task list, spec and notes. The command's Git context now reaches
+  every composition that the decline of sharing the local review target's `readGit` names, and the lock primitives
+  keep attestation's locked reads fresh. The decline still stands on the delivery member check (`verifyMemberCommits`),
+  and § 3.3's trigger counts those repeats.
 - **Cohort record:** § 2.1's entry in `cohort-state-storage.md` § Shared contracts is written at this stage's save, as
   planning work rather than a task.
 
