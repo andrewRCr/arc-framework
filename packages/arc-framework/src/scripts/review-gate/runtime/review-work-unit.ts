@@ -5,7 +5,6 @@ import { readWorkUnit } from "../../../lib/store/lifecycle-write.js";
 import { unwrapReviewRecordResult } from "../../../lib/store/kinds/review/access-shared.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationContext } from "./invocation.js";
-import type { StoreRecord } from "../../../lib/store/read.js";
 
 /** Keep repository occupancy selection before the flip and use reverse branch lookup on a native store. */
 export async function resolveReviewActiveWu(options: ReviewInvocationInput): Promise<WuResolution> {
@@ -19,10 +18,10 @@ export async function resolveReviewActiveWu(options: ReviewInvocationInput): Pro
 
 /**
  * Retain the named work unit's exact native primary, preserving absence and an already supplied selection of that work
- * unit. Carry metadata when selection reads it, including when a UID now holds the named work unit after a rename.
+ * unit, including when a UID now holds the named work unit after a rename.
  */
 export async function resolveNamedReviewWorkUnitInvocation(options: ReviewInvocationInput,
-  name: string): Promise<ReviewInvocationInput & ReviewInvocationContext & { readonly workUnitMeta?: StoreRecord }> {
+  name: string): Promise<ReviewInvocationInput & ReviewInvocationContext> {
   const input = { ...options, ...resolveReviewInvocation(options) };
   const selected = input.workItem;
   if (!input.store.capabilities.stateOffBranch || selected?.name === name) return input;
@@ -32,5 +31,5 @@ export async function resolveNamedReviewWorkUnitInvocation(options: ReviewInvoca
     throw new ReviewOwnerSelectionError("invalid-input", `The selected work item \`${selected.name}\` is not work unit \`${name}\`.`,
       { text: `Name work unit \`${selected.name}\`, or run the command from \`${name}\`'s checkout.` });
   }
-  return meta === undefined ? input : { ...input, workItem: meta.reference.owner, workUnitMeta: meta };
+  return meta === undefined ? input : { ...input, workItem: meta.reference.owner };
 }

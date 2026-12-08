@@ -15,7 +15,7 @@ it("refuses a retained selection for another work unit, and binds the named one'
     code: "invalid-input", condition: "The selected work item `other` is not work unit `example`.",
     remedy: { text: "Name work unit `other`, or run the command from `example`'s checkout." } });
   expect(await resolveNamedReviewWorkUnitInvocation(input, "example")).toMatchObject({
-    workItem: owner, workUnitMeta: { reference: { owner }, fields: { state: "Active" } },
+    workItem: owner,
   });
   expect((await resolveNamedReviewWorkUnitInvocation({ ...input, workItem: owner }, "example")).workItem).toEqual(owner);
 });
@@ -26,6 +26,6 @@ it("rebinds a retained selection carrying a work item's earlier name to its curr
   const earlier = OwnerIdentitySchema.parse({ ...owner, name: "earlier-example" });
   const input = { cwd: "/unavailable", exec, store: h.store, workItem: earlier };
   expect(await resolveNamedReviewWorkUnitInvocation(input, "example")).toMatchObject({
-    workItem: owner, workUnitMeta: { reference: { owner }, fields: { state: "Active" } },
+    workItem: owner,
   });
 });

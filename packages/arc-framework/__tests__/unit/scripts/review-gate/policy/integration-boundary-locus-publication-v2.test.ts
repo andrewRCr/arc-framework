@@ -51,6 +51,6 @@ it.each([false, true])("attests native singleton publication with repairCurrent=
   if (stored.candidateSubjectDigest === null) throw new Error("Expected a bound publication subject");
   const candidateSubjectDigest = repairCurrent ? canonicalDigest({ repaired: 1 }) : stored.candidateSubjectDigest;
   expect(recoverAttestedSingletonPublicationBoundary({ stored, workUnit: "example", candidateId: stored.candidateId,
-    candidateSubjectDigest, integrating: true, repairCurrent })).toMatchObject({ schemaVersion: 2, locus: "publication-pending",
+    candidateSubjectDigest, publicLifecycle: true, repairCurrent })).toMatchObject({ schemaVersion: 2, locus: "publication-pending",
     candidateSubjectDigest, readinessBinding: binding });
 });
