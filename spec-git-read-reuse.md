@@ -142,14 +142,21 @@ Every part of this design applies one rule.
 - **Review locks.** An object read made while a review lock (`withRepositoryReviewOperationLock`,
   `withRepositoryLocalReviewLock`) is held is never served from an earlier answer, whether that answer was read before
   the lock was taken or under it.
+    - The two review-lock primitives take the command's Git context (§ 3.1) and suspend its holder for the length of
+      their action: while either is held, the holder serves no answer, a read still in flight included, and keeps
+      none read meanwhile, for every reader in the command. Holds nest, so the holder resumes only once the command
+      holds no review lock.
+    - The suspension lives in the primitives, not at their call sites. A test enumerates every review-lock primitive
+      and fails for one that does not suspend the holder.
 - **Exact forms.** An immutable answer is keyed by repository, every argument (global options included) and every
   execution option that changes it. A diff never qualifies: its rename detection and path quoting follow later
   options and configuration.
 - **Where an answer lives.** An answer this design reuses is held by an object whose lifetime is one command or less.
-  Its holder is either the reader's own call or an object the command creates where it starts and passes down
-  explicitly, as § 3.1's shared publisher is. No such answer is held in module state, keyed by an executor instance, or
-  reached through an ambient context. The shipped holders stay as they are: the process-level lookup cache in
-  `readCapturedLookupTrees` and the per-executor capability answer (`capabilityByExec`).
+  Its holder is the command's Git context, one object per command that the command creates where it starts and passes
+  down explicitly, carrying § 3.1's shared publishers. A reader that never runs while a review lock is held may hold
+  its answers in its own call instead, as the Markdown fix does. No such answer is held in module state,
+  keyed by an executor instance, or reached through an ambient context. The shipped holders stay as they are: the
+  process-level lookup cache in `readCapturedLookupTrees` and the per-executor capability answer (`capabilityByExec`).
 
 ### 2. Phase 1 — store reads at one capture
 
@@ -251,22 +258,25 @@ The list takes the readers that make the most servable repeats (§ 5.3) in eithe
 1. **Contribution coordinates.**
     - `readContributionCoordinate` reads a commit and its tree in one Git process instead of two, refusing as today a
       commit Git resolves to anything else.
-    - `proveGitDeliveryContribution` accepts coordinates `readContributionCoordinate` already read in the same call
-      (`proveContributionFacts`) and does not verify them again.
+    - `proveGitDeliveryContribution` accepts the coordinates `proveContributionFacts` has just read through
+      `readContributionCoordinate`, held by the command's Git context, and does not verify them again. While a review
+      lock is held the holder serves nothing, so they are verified as today.
     - The two `verifyCoordinate` copies (`git-contribution-proof.ts`, `chain-containment.ts`) become one reader.
 2. **The Candidate subject.** `collectGitCandidateSubject`'s merge-base read (`resolveSoleMergeBase`'s
-   `merge-base --all` of two full IDs) and `readEntries`' `ls-tree` of a revision by full ID stop repeating for the
-   same subject revision. The subject's changed-path diff (`diff --name-only`, which rename detection changes) and a
-   staged subject's index reads (`ls-files --stage`, `diff --cached`) keep their forms and are read as today. When
-   publication refreshes the Candidate authorization under the review operation lock
-   (`refreshCandidateAuthorization`), the subject is read again (§ 1, review locks).
-3. **Merge bases.** `readMergeBases` answers each revision pair once per caller.
-4. **Common directory.**
-    - The review and delivery compositions share one `RepositoryGitCommonStatePublisher` per command and checkout,
-      created where the command starts and passed down, instead of building one per call. Where a publisher comes
-      from `createReviewCompositionContext`, the context is what is passed, so its binding is shared too.
-    - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` take the common directory from the
-      publisher instead of resolving it on every call.
+   `merge-base --all` of two full IDs) and `readEntries`' `ls-tree` of a revision by full ID are held by the command's
+   Git context, so they stop repeating for the same subject revision. The subject's changed-path diff
+   (`diff --name-only`, which rename detection changes) and a staged subject's index reads (`ls-files --stage`,
+   `diff --cached`) keep their forms and are read as today. When publication refreshes the Candidate authorization
+   under the review operation lock (`refreshCandidateAuthorization`), the subject is read again (§ 1, review locks).
+3. **Merge bases.** `readMergeBases` answers each revision pair once per command, through the command's Git context.
+4. **The command's Git context.**
+    - The review and delivery compositions share one command Git context, created where the command starts and passed
+      down, instead of building a `RepositoryGitCommonStatePublisher` per call. It carries one publisher for each
+      checkout the command touches and the holder of the answers items 1–3 share. Where a publisher comes from
+      `createReviewCompositionContext`, the context is what is passed, so its binding is shared too.
+    - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` take the command's Git context: they read
+      the common directory from the publisher for the checkout they lock instead of resolving it on every call, and
+      suspend the holder while they are held (§ 1).
 5. **Markdown fix.** `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every
    candidate against them. Each path keeps its own containment check (`assertOutsideGitDirectories`) and its own
    refusal.
@@ -524,6 +534,10 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
 
   Those made outside a review lock or a movement check count toward § 3.3's trigger, and a seam memo designed from it
   keeps the member check fresh too.
+- **Keeping shared answers out of review locks.** The review-lock primitives suspend the command's holder, chosen.
+  Keeping the holder out of every composition a lock action reaches was declined: about twenty lock sites bind their
+  compositions before the lock is taken, so each would need its own judgment. Dropping the sharing of items 1–3 was
+  declined too: the contribution coordinate reads alone make 48% and 76% of the two trigger files' servable repeats.
 - **A local check for a bare full-ID `rev-parse --verify`.** Declined. Those reads are 0.7% and 1.3% of the two
   trigger files' starts, and the repository's object format, which the check would need, costs one read per
   invocation.
@@ -609,8 +623,12 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
     - A batched read that throws after an earlier item's refusal still yields today's refusal from
       `recheckDecomposeAdditiveRefusal`; one that throws while today's loop then completes returns that loop's
       result.
-    - § 1's review-lock rule: publication's refresh of the Candidate authorization under the review operation lock
-      reads the subject's merge base again, counted by a test.
+    - § 1's review-lock rule:
+        - a test enumerates every review-lock primitive and fails for one that does not suspend the command's holder;
+        - under each primitive, a reader starts its read even when the holder has the answer, and an answer read there
+          is not kept;
+        - publication's refresh of the Candidate authorization under the review operation lock reads the subject's
+          merge base again, counted by a test.
     - § 3.1's markdown fix keeps its containment refusals with the directories resolved once.
     - § 3.2 has its value-change tests.
 - **Compatibility.** The `Store` contract gains two optional members. A store that lacks them reads item by item, as
