@@ -147,19 +147,12 @@ lists F16, F17 and F23 as routed to capture `384df645`.
 - _Goal:_ The parent's record shows each closeout criterion met by recorded evidence, including its interrupted-execute
   caveat, names this change as its closeout owner, and is closed.
 
-    - Evidence: every direct and subcohort member shipped or retired; reviewed decomposition as the ordinary default,
-      traced at the build head in the shipped `decompose-work-unit.md` (the specification review in step 4 and the
-      approval of the distribution in step 5) and its install through `init-recipe.json`; an origin-addressable anchor
-      for each completed cut without a scheduler or status record, traced in `lib/decompose/`; the representative cut's
-      execute time on run 14's copy for the interrupted-execute caveat (`notes-cutover-flip.md`, Run 14's step 7
-      replay).
-    - Add the `## Closeout` section and correct the closeout owner (`notes-cutover-decompose-removal.md` § Cohort
-      closeout).
-    - Save, confirm that `arc status --json` reports a ready projection with no `files` or `copies` entry for the cohort
-      document, then close it with `arc cohort close decompose-transform-integrity`, confirming by the ID its preview
-      names (the preview's `--json` result carries the exact command, which `confirmationRequired` builds and
-      `renderCohort` prints), and record the result once it names that ID.
-    - A criterion the evidence does not meet goes to the Owner instead of closing.
+- _Outcome:_ The record's `## Closeout` meets each criterion: every direct and subcohort member shipped or retired;
+  the shipped decomposition workflow reviews each member's specification and stops for the distribution's approval;
+  the store's lineage record, keyed by origin, anchors each completed retirement and the kept origin each extraction;
+  and the 8.4 to 8.9 s execute halves leave the interrupted-execute caveat without effect. The closeout owner reads
+  `cutover-decompose-removal`, and the close returned the previewed ID (`notes-cutover-decompose-removal.md` § Close
+  results).
 
 ## **Phase 5:** Verification
 
