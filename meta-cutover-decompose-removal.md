@@ -1,8 +1,8 @@
 # Metadata: Cutover Decompose Removal
 
-| **State**     | **Owner** | **Branch**                        | **Class** | **Priority** |
-| ------------- | --------- | --------------------------------- | --------- | ------------ |
-| `Integrating` | `andrew`  | `chore/cutover-decompose-removal` | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch** | **Class** | **Priority** |
+| --------- | --------- | ---------- | --------- | ------------ |
+| `Shipped` | `andrew`  | [none]     | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
 - **Depends On:** [none]
@@ -12,16 +12,14 @@
 - **Task List:** `tasks-cutover-decompose-removal.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `integrate-work-unit`
+- **Current Workflow:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
+- **Next Action:** [none]
 
-- **State at Handoff:** `662c51d8eb29390e253b69377054317849efe535`
-- **Commit at Handoff:** `57499d2bea4bc50dddf09a2ddddc376b5983824a`
 
-- **PR URL:** [none]
-- **Completed:** [none]
+- **PR URL:** <https://github.com/andrewRCr/arc-framework/pull/1478>
+- **Completed:** 2026-12-08
 
 ## Release Notes Entry
 
@@ -64,25 +62,5 @@ verification pass (headless Codex) found one minor, fixed as narrowed, and two n
 pass on PR #1478 at `1a3741cbd3` was clean. The subcohort's preserved-content criterion rests on coverage, one
 allocation per source unit with drops shown at preview and each destination locator resolved at finish, since
 `decompose-conservation-coverage` excluded a post-authoring byte proof.
-
-## Session Context
-
-### Uncommitted Work
-
-[none]
-
-### Remaining Work Before Returning to Task List
-
-[none]
-
-### Blockers
-
-- Activation waits for `cutover-tracked-state-removal` to land: it was integrating at this handoff, its publication
-  still pending. The task list builds on it (notes § Build order).
-
-### Additional Context
-
-- The task-list review is finished: passes 1 to 3 are recorded under `task-generation`, the third run over the cap and
-  ended `owner-accepted` with no further pass approved (notes § Task-list review).
 
 ---
