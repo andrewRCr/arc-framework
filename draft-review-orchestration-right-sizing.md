@@ -97,6 +97,20 @@
       a project has one; without it the gate asked at the head is. Which head was verified is named by the criteria
       read's pass record (`codeHead`), which always exists now that the read always runs. Since the verification task
       closes after both reads, the verified head is the one both reads read.
+    - A design reaches its reviewers through the brief (the Owner, 2026-12-08; `cb1a25b2`, `995cf79a`). No copy of
+      the spec is committed by default: the CLI gives both fresh reads the stored design, both halves of a layered
+      design included, so the head does not move between review and merge on a clean landing. For people, the pull
+      request's reviewer notes carry the decisions, as `pull-request-format` already rules when no design is in the
+      diff. `storage.track_design_docs` defaults to `none`; `specs` stays as an opt-in, and the CLI proves its
+      removal commit touches only the copy, so that commit needs no read.
+    - The author's criteria walk stays, slimmer (the Owner, 2026-12-08): a mark and one evidence pointer per
+      criterion, made before the reads, with an unmet criterion still stopping there. Its prose report goes; the ask
+      after the reads shows the marks beside what the reads found. How often the walk alone catches something is
+      not measured: this rests on its two remaining jobs, the marks and the early stop.
+    - The remaining text is one text (the Owner, 2026-12-08; `1cfca760`): a little fuller than the strongest models
+      need, with no per-model setting, since a model's own judgment of whether it needs detail is unreliable.
+      Detail that applies only in some cases arrives from the CLI at the step or refusal that needs it.
+      `workflow-eval-harness` judges a stripped version on more than one model tier.
     - The independent criteria read always runs and stays its own lens. Across many work units it has nearly always
       found a gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind
       "met, but not under this condition or on this arm", seldom a core design that fails its criteria (the Owner).
@@ -105,10 +119,6 @@
     - `delivery-rebuild-continuity` has been paused for some time and is likely stale; its re-scope starts from
       this draft's decision on the Candidate.
 - **Open:**
-    - How much detail the remaining text carries and who chooses it (`1cfca760`), now informed by the audit's finding
-      that sessions filter 98% of command results.
-    - How a design reaches its reviewers (`cb1a25b2`), which also decides whether the head moves after review. Both
-      fresh reads need the stored design in their brief, so one answer serves the criteria read and the code pass.
     - **The Candidate cut includes stacks** (the Owner, 2026-12-08: "include stacks - confirm feasibility first"). The
       target is one head-bound model for an Errand, a singleton and a stack member, with the Candidate record
       deleted. Feasibility as read so far:
@@ -162,18 +172,18 @@
     - Three counters for one lane: complete passes, fix-check rounds, and the logical pass number.
     - Phase 2's alignment checks and the always-present completion notes: who reads them.
     - The author check's findings taking a full approval round.
-- **Next:** the open items under Throughline: Open Items and Open above, then a second boundary read: what stays
+- **Next:** the candidates under examination below, then consolidation and a second boundary read: what stays
   here is still large (the Candidate record alone is about 5,600 lines referenced from 110 files).
 
 ---
 
 ## Throughline
 
-One page, stated without mechanism, so it reads the same whichever records carry it. Agreed as written by the
-Owner on 2026-12-08; its open items follow under Throughline: Open Items. Two lines changed the same day, after
-`applicability-by-head-movement` read the code (the Owner, 11:42 and 11:49 am CT, recorded in that unit's draft):
-the contribution proof subtracts base movement, so no overlap is left for the agent to judge, and a base conflict
-resolved by hand stops for the Owner only when it is a design question.
+One page, stated without mechanism, so it reads the same whichever records carry it. Agreed as written by the Owner on
+2026-12-08; the open items it left were settled the same day and are under Grooming Status. Two lines changed the same
+day, after `applicability-by-head-movement` read the code (the Owner, 11:42 and 11:49 am CT, recorded in that unit's
+draft): the contribution proof subtracts base movement, so no overlap is left for the agent to judge, and a base
+conflict resolved by hand stops for the Owner only when it is a design question.
 
 **What must hold**
 
@@ -220,11 +230,6 @@ consecutive looks. A base conflict stops only when its resolution is a design qu
 
 The review terms are shown at the last task approval (the change gate, for an Errand), which already exists, so they
 add no stop. The clean row rests on the verification report arriving in the publication ask (decided 2026-12-08).
-
-## Throughline: Open Items
-
-- What the author's criteria walk is for, now that an independent criteria read always runs.
-- How a design reaches both reviewers (`cb1a25b2`), and how much detail the remaining text carries (`1cfca760`).
 
 ---
 
@@ -565,16 +570,18 @@ Grouped by subject.
   wrote an approved record with `errand: null`; no verb rebinds or withdraws an approved record.
 - `5d1d57d6`, `35e0a2b8`: callers cannot compose the review-exempt route or the `standardReview` projection without
   reading source. Working-memory `27687548` holds the interim recipe; `review-request-contracts` `D4.4` is the fix.
-- `cb1a25b2`, `995cf79a` (open): no code reads the exported `.arc/specs/<slug>/spec-<slug>.md`, but reviewers do. A
-  local pass reviews a detached worktree with no ARC projection (`review-materialization.ts`); `exportWorkUnitSpec`
-  writes the copy at attest and after a performed response and exports nothing for a layered design.
-  `storage.track_design_docs: none` and the verb held as `d4111194` wait on this answer.
+- `cb1a25b2`, `995cf79a` (decided; see Grooming Status, Resolved): no code reads the exported
+  `.arc/specs/<slug>/spec-<slug>.md`, but reviewers do. A local pass reviews a detached worktree with no ARC projection
+  (`review-materialization.ts`); `exportWorkUnitSpec` writes the copy at attest and after a performed response and
+  exports nothing for a layered design. `storage.track_design_docs: none` and the verb held as `d4111194` wait on this
+  answer.
 - `982cfcf5`: `bindConditionalPendingAdmission` consumes a next-pass authorization when it publishes the pending
   admission, before the run starts, so cancelling an unrun admission leaves spent permission. Decide whether it stays
   spent, authorizes a replacement, or needs renewed approval. Working-memory `fc589155` is the interim.
-- `1cfca760`, the detail question: one text a little fuller than the strongest models need (the Owner's lean), detail
-  that arrives from the CLI at the step or refusal that needs it, or a setting. A model's own judgment of whether it
-  needs detail is unreliable. `workflow-eval-harness` judges a stripped version on more than one model tier.
+- `1cfca760`, the detail question (decided; see Grooming Status, Resolved): one text a little fuller than the strongest
+  models need (the Owner's lean), detail that arrives from the CLI at the step or refusal that needs it, or a setting.
+  A model's own judgment of whether it needs detail is unreliable. `workflow-eval-harness` judges a stripped version on
+  more than one model tier.
 
 ### Pass records
 
