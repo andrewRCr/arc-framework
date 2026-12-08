@@ -25,12 +25,10 @@
 - **Resolved:** every decision not listed under Open is under Design, by subject.
 - **Open:**
     - Reopened by the review, each the Owner's to settle (labels are pass 1's, in the unit's notes):
-        - The rule for a moved head: which base and head the proof measures from (F1); what a read on a refusal is
-          given, so that a loss through base is seen (F2); where an accepted stop is measured from once its approved
-          fixes are made (F5); and a proof that could not run (F14).
+        - The accepted stop given with fixes: where it is measured from once they are made (F5), and what it covers for
+          verification (F7).
         - What witnesses verification at a head: when the criteria read is off (F3); a pass record bound to the head
-          and the design its evaluator read (F4); what an accepted stop given with a fix covers for verification (F7);
-          and which hosted run qualifies, with where its push sits (F11).
+          and the design its evaluator read (F4); and which hosted run qualifies, with where its push sits (F11).
         - The sequence's variants: what approves a partial Errand's landing (F6); hosted-only sources and code review
           turned off (F8); and the archive under each cadence (F12).
         - From `local-review-default`'s design review (the project manager's relay, 1:43 pm CT): a routed review that
@@ -313,18 +311,29 @@ stops then stand until this unit lands (12:37 pm CT, "ok, agreed - option 1"), a
 rule is binding design here, and its amendment to ADR-029 is delivered by this unit's build. Working-memory `a5444d78`
 stands until then.
 
-**The rule** (the Owner, 12:54 pm CT, to its wording by exact content):
+**The rule** (the Owner, 12:54 pm CT, by exact content; restated at 1:45 pm CT, "yes, agreed", after the design
+review's findings 1, 2 and 14):
 
-- It is measured from the latest head whose content has been read: a look's head, or the end of a concluded read whose
-  range starts at such a head. A head that only passed a proof is never that head.
-- A review carries when the current head is exactly that head's change on the current base: an accepted contribution
-  proof, taken end to end. Who moved the head does not matter.
-- On any refusal nobody, session or Owner, judges the head covered. The range from that head to the current one gets a
-  read: its commits, and for a base merge only where its resolution departs from Git's automatic merge. A concluded
-  read makes the current head the next starting point. The reader is given the range, so no path list is needed: the
-  classifier's 200-path bound does not apply, and a conflict needs no residual from the proof.
-- Where the proof refuses and the range holds nothing to read, reviewed content was lost through base. The look no
-  longer describes the head, and the head takes a new look.
+- It is measured from the latest read, as recorded: the diff base and the head that read was given. A look's target
+  already stores both (`diffBaseSha`, `headSha`), and a concluded read leaves both. Neither is recomputed, and a head
+  that only passed a proof is never a starting point.
+- One comparison decides. The CLI re-applies the reviewed change, from that base to that head, onto the base the
+  current head contains (its merge base with the base branch, never that branch's tip), and compares the result with
+  the current head. A clean re-application that equals the current head carries the review. Who moved the head does not
+  matter.
+- Otherwise nobody, session or Owner, judges the head covered, and a fresh read is given exactly what differs between
+  the re-applied change and the current head. Any path that conflicted in the re-application is named to the reader as
+  well, since a conflict resolved to what Git kept shows no difference. The commits since the last read are context. A
+  concluded read makes the current head, on the base it contains, the next starting point. The reader is given a
+  difference between two trees, so no path list is needed and the classifier's 200-path bound does not apply.
+- Reviewed content lost through base shows in that difference like any deletion, and the read takes it: the reader has
+  the whole head and raises the loss as a finding if the change no longer stands. No new look is owed for it. The 12:54
+  pm wording gave a refusal with nothing to read a new look; that needed to know whether base or a commit removed the
+  content, which the comparison cannot say.
+- A proof that could not run is neither a carry nor a difference: unverified endpoints, a missing or ambiguous merge
+  base, a Git failure, an unsupported `merge-tree`, or endpoints that moved during the read. The command stops with a
+  retry or a repair and keeps the normal path reachable. Where the reviewed commits cannot be recovered, the look no
+  longer describes the head, and the ask offers a new look or an accepted stop.
 - At an unchanged head the proof is not consulted. Base movement alone is settled by overlap, as `mergeErrand` does
   today: disjoint or a clean merge carries, and anything else makes a new head. Nothing is built for this case.
 - It has two consumers: a review pass, and an Owner-accepted stop (The Owner-accepted stop, below).
@@ -354,6 +363,20 @@ stands until then.
   33 Owner asks were applicability stops: 69 minutes, 4 hours 3 minutes, 1 minute, and 7 plus 3 minutes; the three long
   ones all followed approved fixes, and both movement checks run after such fixes returned findings.
 
+- The restatement (1:45 pm CT), after two independent reviews had each broken the rule as worded. It was run on twelve
+  scratch histories with the proof's own Git arguments (`git merge-tree --write-tree --merge-base`). With only fix
+  commits the difference is exactly the fix's range, so a fix, a base merge and a hand resolution are one computation.
+  A fix made while base advanced unmerged shows the fix alone; measured against the base branch's tip it would show
+  base's changes inverted, which is why the current side is the base the head contains. Base absorbing part of the
+  series and keeping it carries. Base absorbing part and then reverting or editing it shows the lost or edited file,
+  alone or beside an unrelated commit. A hand-resolved conflict followed by a fix shows the resolution and the fix. A
+  modify/delete conflict resolved to the side Git kept shows nothing, which is why conflicted paths are named. The
+  shipped proof departs from the rule in one place: `comparisonBase` returns the recorded `priorBase` only at an
+  unchanged head and otherwise takes the merge base of the reviewed head and the current base, so the first of the
+  reverting histories reads accepted today, on an Errand (`readCarriedErrandReview`) and on a work unit. The commit
+  that shaped it (`a0886ff5dc`) does not say why it recomputes; the spec finds the case it served before removing it.
+  Captured as a deferred Errand so it can be closed ahead of this unit.
+
 What this unit decides on that basis:
 
 - The stored `covered`, `review-required`, `targeted-check` and `changed` selections go for an Errand and a singleton,
@@ -366,10 +389,10 @@ What this unit decides on that basis:
 - Closure reads one chain: the latest complete pass, then every concluded read from its head to the current head, each
   with all findings disposed and their responses performed. A retained earlier attempt does not settle a lane by
   itself, as `projectHostedReservationDischarge` allows today.
-- A material fix that a base merge follows before its read: the range read covers both, and the look that drew the fix
-  did not meet the bar, so the lane rule already asks for another complete pass or an accepted stop. Today that case
-  owes a complete pass (`confirmPerformedResponse` rejects a changed diff base and `proveReviewDeltaRange` needs a
-  converged predecessor).
+- A material fix that a base merge follows before its read: one read covers both, and the look that drew the fix did
+  not meet the bar, so the lane rule already asks for another complete pass or an accepted stop. Today that case owes a
+  complete pass (`confirmPerformedResponse` rejects a changed diff base and `proveReviewDeltaRange` needs a converged
+  predecessor).
 - A fix's read runs by default, authorized by the review terms shown once; an accepted stop given with the fix approval
   declines it. `review-model` § Convergence and permission says the opposite today ("Every fix-check round runs only
   with approval"; minor-only fixes end fix checking), `review-triage` separates successor authorization from
@@ -386,8 +409,8 @@ What this unit decides on that basis:
   nothing stops. The Candidate-level stop that can fire there today (`candidate-unexplained-delta` from
   `composePrePublicationReviewRequest`) goes with the record.
 - The Errand already follows the carry half: `readCarriedErrandReview` carries only on an accepted proof with
-  `reviewCoversCurrentBase`, and otherwise returns `null`. Its refusal half becomes a range read in place of a whole
-  new look.
+  `reviewCoversCurrentBase`, and otherwise returns `null`. Its refusal half becomes a read of the difference in place
+  of a whole new look.
 
 - What carries verification across a fix (the Owner, 12:48 pm CT). The fix's fresh read is given the success criteria
   with the fix's range and names any criterion the fix could affect. The author re-marks each named criterion with
@@ -396,12 +419,12 @@ What this unit decides on that basis:
   changes there. Today `decisionPresentation` in `candidate-applicability.ts` recommends `covered` only when review and
   verification both cover the residual; that pairing is what this replaces.
 - Where a hand-resolved base merge is read (the Owner, 12:48 pm CT): locally, before the push. The session commits the
-  merge, a fresh read covers only where the resolution departs from Git's automatic merge, and then it pushes; an
-  unpushed merge is still reversible, and a head-bound read does not need the pull request to name that head. The
-  Owner's test (11:42 am CT) decides when it stops: only when the resolution is a design question. Today `run-errand`
-  and `integrate-work-unit` Step 10 push the merged head before review re-enters, `resolveReviewStatus` rejects a stale
-  target, and an awaiting-merge Errand's `matchingOrdinaryErrand` requires the recorded pull-request head, so all three
-  change.
+  merge, a fresh read covers only where the resolution departs from Git's automatic merge (the rule's difference, with
+  the conflicted paths named), and then it pushes; an unpushed merge is still reversible, and a head-bound read does
+  not need the pull request to name that head. The Owner's test (11:42 am CT) decides when it stops: only when the
+  resolution is a design question. Today `run-errand` and `integrate-work-unit` Step 10 push the merged head before
+  review re-enters, `resolveReviewStatus` rejects a stale target, and an awaiting-merge Errand's
+  `matchingOrdinaryErrand` requires the recorded pull-request head, so all three change.
 
 **The hand-resolved merge rule lands ahead, as an Errand** through `guidance.ARC` (the Owner, 12:54 pm CT):
 
