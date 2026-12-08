@@ -274,7 +274,7 @@ The draft holds each decision, by subject. Settled so far:
 - Fix check, round 1, returned at 4:32 pm CT after 569 seconds: 3 critical, 9 major and 2 minor findings, gate not met,
   runner independent with no session files loaded. Report look file
   `cd77b4a355d96c8ec1ab9be0e6531c43a4b6ebefdfe543b0c2e1fbf452bd0d5f.md`; its history script and results are kept with
-  it. Verified by the author, 4:33 to 4:45 pm CT: all 14 supported. Its eight Git histories reproduce. Labels,
+  it. Verified by the author, 4:33 to 4:39 pm CT: all 14 supported. Its eight Git histories reproduce. Labels,
   canonical: F1 a clean read of a retained conflict cannot settle the comparison; F2 the merge command recomputes its
   final plan and can bypass the comparison and closure (`readFinalPlan` in `mergeIntegration`); F3 an accepted
   difference that restores a path to its first-base value vanishes from the kept change (critical); F4 an earlier
