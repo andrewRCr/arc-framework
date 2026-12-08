@@ -263,3 +263,34 @@
 - _Owner:_ 2026-12-01 2:29 pm CT: "these reconcile notices should not be present in an unrelated design unit's
   orientation".
 
+### `[ ]` **Sessions read 4% of command output as written: what the output contract could change (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `8b566a3b`
+
+- _Observation:_ In 56 Claude Code transcripts of this repository's checkouts (10-20 to 12-08), sessions ran `arc`
+  23,674 times from the shell. 4% of those runs sent their output to the session as written; 64% piped it through
+  another program (`grep` 5,409 times, Python 3,025, `tail` 2,755, `head` 2,298, `sed` 830, `node` 599, `jq` 258), 31%
+  redirected it to a file, and 1% captured it in a variable. The repository builds the CLI, so the counts include
+  development probes. A pipe to `tail` still shows most of a short result, so "piped" means reshaped, not unread.
+  - The one command read as written is `arc agenda session-init`: 49 of 63 runs. Its result is a list of steps.
+  - `arc review status` returns `nextAction` as a bare name such as `review-hosted-request`, with a payload; only the
+    workflow says which command takes it, so sessions write one script to pull the payload out and another to feed it
+    on. Results that name a runnable continuation are the checkpoint's and the merge's remedies,
+    `arc delivery entry inspect`, `arc attest`, `arc publish` and refusals.
+  - Two session commands return a roster of every registered checkout. One whole `arc recover audit --json` result is
+    33.8 KB: 31.3 KB lists all 15 checkouts, each with its own load set, and the verdict, load set and recovery frame
+    are 2.5 KB. `arc status --session-handoff --json` is 29.8 KB, 29.7 KB of it the roster; the field that selects the
+    handoff path is 130 bytes. Both are over the size the harness shows whole, so a session that runs the command as
+    the workflow writes it gets a 2 KB preview that ends inside the roster, before the verdict.
+  - 2,875 commands strip lines beginning `projection:` from the output.
+  - The workflow prose that maps an action name to its command is 22.3 KB in the review workflows, and `run-errand`
+    § Ship carries a further 26.6 KB of the same kind.
+
+- _Approach:_ print a short reading first (the state, what to do next, the exact command, any approval text) and keep
+  the JSON behind a flag; have every result carry its continuation as a command line with its input; return the
+  entering checkout's row and give the roster on request; summarize evidence lists; keep progress lines such as
+  `projection:` out of the streams a session reads.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file. Its review
+  slice went to `review-orchestration-right-sizing` as entry `d5bc5ad7`.
+
