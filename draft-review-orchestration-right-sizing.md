@@ -5,19 +5,19 @@
 - **Purpose:** Make the path from verification to merge lighter for the person and the agent while keeping a specific,
   repeatable structure: state the few approvals and checks that must hold and the decisions only the agent can make,
   move everything else into the CLI or into detail that arrives when it is needed, and cut what is left.
-- **State:** Draft — maturing. Returned to shaping on 2026-12-08 after the stage's first independent review. The
-  throughline, the inbound sort and the boundary are agreed; what the review reopened is listed under Grooming Status.
+- **State:** Draft — formalization-ready by the author's assessment, pending a fresh independent review (2026-12-08).
+  The first review loop returned the draft to shaping; what it reopened is settled and under Design.
 - **Created:** 2026-07-27
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing. The stage's independent review (pass 1, 2026-12-08) returned 6 critical, 14 major and 3
-  minor findings, all confirmed at source. The Owner approved all 23 as fixes and accepted a return to shaping (1:18 pm
-  CT), which ended that loop as re-entered; the unit's notes hold the pass. Shaping settled every reopened item with
-  the Owner between 1:45 and 2:45 pm CT. Readiness is assessed again next, and a fresh loop follows with a fresh cap
-  and those findings as context.
+- **Readiness:** formalization-ready by the author's assessment (2026-12-08, 2:57 pm CT), pending the fresh independent
+  review. All four criteria clear: no open design decision, the success signal under Measures and the throughline's
+  decisions table, an empty inbound list, and an ADR disposition for each decision. The stage's first review loop (pass
+  1: 6 critical, 14 major, 3 minor, all confirmed) ended as re-entered at 1:18 pm CT; shaping settled every reopened
+  item with the Owner between 1:45 and 2:57 pm CT, and the unit's notes hold both.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
 - **Boundary fit:** `cut-map`, an extraction, decided by the Owner on 2026-12-08: three decided, independently
@@ -29,9 +29,8 @@
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
     - For the spec: whether the first chunk can build alongside `local-review-default` (Coordination).
-- **Next:** the author's re-check of three claims made in shaping (that the criteria marks' write carries the code
-  head, what the pull request's CI run covers, and the cross-owner readers), then readiness, a fresh review loop and
-  `create-spec`. The boundary returns to the Owner at the spec, as agreed.
+- **Next:** pass 1 of a fresh review loop, its dispositions, then `create-spec`. The boundary returns to the Owner at
+  the spec, as agreed.
 
 ---
 
@@ -343,8 +342,8 @@ From the inbound entries:
   block no other unit. Only the in-flight state in the Git common directory gets a terminal owner and goes at teardown,
   which is the residue that blocked an unrelated unit. Turned down: deleting stored review records at archive, which
   needs new delete paths and reverses a store rule.
-- `7facc33a` (open): a typed reconcile between fix rounds, through the same planner, placed so the next complete pass
-  reads the resolution. No early base mutation is authorized; measure how often overlapping drift arrives first.
+- `7facc33a` (left out; see Non-goals): a typed reconcile between fix rounds, through the same planner, placed so the
+  next complete pass reads the resolution.
 
 ### After the head moves
 
@@ -938,8 +937,8 @@ One list for the decisions above. Each ADR file is written with the build, in th
   the archive's place under each cadence.
 - **`none`, meets no criterion:** the scope, the aim, the vocabulary, no new configuration axis, publication staying a
   stop, the composition with `autonomy-levels`, both boundary decisions, and the non-goals: the withdrawn
-  merge-approval carry, hosted CI in place of the local new-head check, the owner-review record, and dropping the
-  frontline shapes.
+  merge-approval carry, hosted CI in place of the local new-head check, the owner-review record, dropping the frontline
+  shapes, and a base reconcile between fix rounds.
 - **Decided in another unit, which carries the disposition:** the review posture and local review by default.
 
 ### Pass records
@@ -1017,6 +1016,9 @@ From the inbound entries:
   `frontlineActive`, the `frontline-inactive` reason and `lane-skip`, and every standard-lane record still carries
   `frontlineActive: false`. They stay as schema with no behavior. Captured for the one reset of development state
   before the first public release, when a removal is trivial.
+- A typed base reconcile between fix rounds (`7facc33a`; the Owner, 2:57 pm CT). It would merge base between rounds,
+  through the same planner, so the next complete pass reads the resolution. No early base mutation is authorized today,
+  and how often overlapping drift arrives between rounds is not measured. Reopen when it proves common.
 
 ## Boundary (decided by the Owner, 2026-12-08)
 
@@ -1169,7 +1171,7 @@ now holds the entry's substance; it was rewritten after shaping on 2026-12-08, a
 | `2093f48b` | fold    | The head-bound model                                                                       |
 | `30b7936f` | fold    | The head-bound model                                                                       |
 | `cd677b05` | fold    | The head-bound model                                                                       |
-| `7facc33a` | fold    | The head-bound model                                                                       |
+| `7facc33a` | fold    | Non-goals                                                                                  |
 | `7d37c13d` | fold    | Non-goals                                                                                  |
 | `0151bc32` | fold    | The head-bound model                                                                       |
 | `914da12d` | fold    | The head-bound model                                                                       |
