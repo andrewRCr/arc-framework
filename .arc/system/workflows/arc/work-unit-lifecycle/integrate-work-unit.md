@@ -103,11 +103,22 @@ when the archive has not run. Under `manual`, the archive awaits its own invocat
 merged `with-integration` resume enters the Step 10 tail, use Step 8's archive recovery route if completion of archive
 publication or cohort Closeout is unconfirmed.
 
+The push action starts with the review copy. In the checkout that has `{branch}` checked out, check for a staged
+modification of the review copy that local HEAD already tracks:
+
+```bash
+git diff --cached --name-only --diff-filter=M HEAD -- .arc/specs/{name}/spec-{name}.md
+```
+
+When it lists the copy, commit only that path as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when no
+attestation reported `designExport`, and take `{head-sha}` from the resulting branch head.
+
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `-u origin {branch}`.
 
-**Push the WU branch upstream.** Re-entry from the no-PR resume row starts here; pushing an unchanged branch is
-idempotent, so both transitioned-but-unpushed and pushed-but-uncreated interruptions use this same resume action.
+**Push the WU branch upstream.** Re-entry from the no-PR resume row starts at the review-copy check above; pushing an
+unchanged branch is idempotent, so both transitioned-but-unpushed and pushed-but-uncreated interruptions use this same
+resume action.
 
 Invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. `none /
 create-change-request` continues below; `open / reuse-change-request` proceeds to Step 2; `closed-unmerged /
