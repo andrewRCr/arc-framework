@@ -1,0 +1,289 @@
+You are performing one fresh adversarial-review pass: a fix check of the folds made after review pass 1.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Advisor: none. Do the work yourself; don't delegate.
+
+Working directory: a disposable clone of the repository at `main` commit `bab79775`. All paths below are relative to
+it. You may write only under `review-probes/`; the code, its Git configuration and every repository stay read-only.
+Running tests is not required. If you run one, route it as `arc-offload npm run -s test:file -- <repository-relative
+file>` from the clone's root.
+
+Rubric — four axes, over what the folds changed:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `source-grounding` at `fold` scope, probe-backed. Read `.arc/system/methods/source-grounding.md`
+  before forming any finding; map findings into `critical` / `major` / `minor` by its severity interpretation and,
+  for task-planning defects, by `.arc/system/methods/task-audit.md`'s.
+- propagation and completeness: `source-grounding`'s sweep.
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/tasks-git-read-reuse.md` — the task list, settled after the folds.
+- `review-input/reviewed/tasks-git-read-reuse.md` — the task list as review pass 1 read it.
+- `.arc/active/current/spec-git-read-reuse.md` — the spec, the task list's design, settled after the folds.
+- `review-input/reviewed/spec-git-read-reuse.md` — the spec as review pass 1 read it.
+
+The spec's measurements name `00c64171`, an earlier `main` commit in this clone's history. The measurement counter
+the spec's § 5 defines is local tooling kept outside this repository and is not supplied.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+Review pass 1's findings, as reported (numbered F1–F15 in order):
+
+```yaml
+findings:
+  - title: Review port binding can occur before the command has selected its work item
+    severity: major
+    locus: "Task 2.1.c, sharing the command-created composition and its binding"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/runtime/family-ports.ts:36, bindReviewFamilyPorts requires an exact owner for the ref backend.
+      In src/handlers/review.ts:3246–3259, readHostedRequestContext resolves the indexed owner before building those ports and can resolve the live owner again before proceeding.
+    rationale: >-
+      Creating the bound composition at command entry can refuse a valid hosted request before owner selection. Reusing an earlier binding can also bypass the live-owner check.
+      Specify that the Git holder and publisher exist from command entry, while family ports are bound after owner selection and reused only for that same authority. Cover indexed replay and fresh selection.
+    fails: "Interface contracts and ordering dependencies. The Git context and the owner-bound ports have different prerequisites."
+
+  - title: The command holder has no task for invalidation after the command's own writes
+    severity: major
+    locus: "Tasks 2.1.a–d, 2.3 and 2.4 against spec §1"
+    evidence: >-
+      Spec §1 requires the command's own fetch, ref, configuration and replace-ref writes to drop answers they can change.
+      Task 2.1.a covers keys, failures and suspension. The only write-invalidation test is Task 2.6's store URL test.
+      packages/arc-framework/src/scripts/review-gate/status-composition.ts:159 and :271 perform fetches, as do several delivery paths in src/handlers/delivery-execution.ts.
+    rationale: >-
+      A holder can pass every listed test while returning a pre-fetch ancestry answer when the fetch changes the history visible for the same two IDs.
+      Assign the affected write boundaries and test a same-key read on both sides of a relevant write, including an older read still in flight.
+    fails: "Propagation and test strategy. A freshness rule in the spec reaches the store scope but has no implementation or verification task for the new command scope."
+
+  - title: The common-directory counting test uses two commands and misses direct directory readers
+    severity: major
+    locus: "Tasks 2.1.b–e, especially the command that “prepares and attests”"
+    evidence: >-
+      packages/arc-framework/src/cli.ts:2309 and :2325 dispatch local prepare and local attest separately.
+      On prepare, createLocalReviewSourceDescriptor calls resolveGitCommonDir directly in src/scripts/review-gate/hosts/local/review-materialization.ts:66.
+      On release, releaseWithinLock does the same in hosts/local/source-sweep.ts:57, even though its caller already holds the review lock.
+    rationale: >-
+      Sharing publishers and changing the two lock primitives leaves both direct resolutions in place. Counting once across prepare and attest would reward a holder that survives a command boundary.
+      Count each real invocation separately and cover the descriptor and release paths in the once-per-checkout work.
+    fails: "Source grounding and test strategy. The proposed test boundary differs from the CLI boundary, and the implementation list omits reads that affect its count."
+
+  - title: The subject-context wiring list omits production collectors
+    severity: major
+    locus: "Task 2.3.c, “Each caller the note names”"
+    evidence: >-
+      Beyond the note's list, packages/arc-framework/src/scripts/review-gate/runtime/respond-composition.ts:754, :774, :782 and :824 construct inputs for projection or collection.
+      src/lib/delivery/public-review-continuation-git.ts:49–65 collects prior and current subjects, and src/scripts/review-gate/runtime/native-policy-grants.ts:51 projects a target while resolving an extra-pass judgment.
+    rationale: >-
+      Wiring only the named callers leaves production reads outside the command holder. A nested caller that creates its own holder can also miss a suspension already in effect.
+      Derive the wiring list from the actual callers and distinguish calls that share an answer from calls that must see the command's active suspension.
+    fails: "Source-grounding propagation. The task treats a list of measured repeat producers as the full set of collecting callers."
+
+  - title: Per-reader tests do not establish that readers share the same Git answer
+    severity: major
+    locus: "Tasks 2.2.b, 2.3.a and 2.4 against spec §3.1's opening requirement"
+    evidence: >-
+      packages/arc-framework/src/lib/work-unit/git-candidate-effective-target.ts:146 and :222 connect subject collection to applicability.
+      collectGitCandidateSubject calls resolveSoleMergeBase through GitExec. On the applicable path, git-candidate-applicability.ts:168 requests the same head/base pair through readMergeBases and RawGitExec.
+      proveContributionFacts also launches four coordinate reads together in src/lib/evidence-applicability/git-contribution-facts.ts:94–99.
+    rationale: >-
+      Separate caches for the two merge-base readers pass both repeat tests but still launch Git twice for identical arguments.
+      Likewise, skipping endpoint verification within one proof does not establish reuse across two proofs. If Task 2.2.a uses stdin-fed batch-check, §5.2 excludes those starts from repeat attribution.
+      Add counts across the reader boundary and across proofs sharing a coordinate, while preserving each reader's handling of Git failures.
+    fails: "Interface contracts and test strategy. The tasks verify reuse within individual readers and leave the required cross-reader behavior untested."
+
+  - title: A subject revision does not identify one ls-tree request
+    severity: major
+    locus: "Task 2.3.a, one ls-tree between two committed subject collections"
+    evidence: >-
+      packages/arc-framework/src/lib/work-unit/git-candidate-subject.ts passes the paths from the fresh diff into readGitBlobEntries.
+      In src/lib/io-context.ts:84, :272 and :307, an empty selection starts no metadata read and large path selections are partitioned into bounded ls-tree calls with different pathspec arguments.
+      Lines 315–319 then read the selected blobs separately.
+    rationale: >-
+      The same head can have different selected paths against another base. A revision-only entry cache can omit paths, while a literal one-process assertion fails for a valid multi-batch subject.
+      Count one start per distinct ls-tree argument vector and exercise a changed selection and a multi-batch selection. Keep the later blob-content read's failure behavior.
+    fails: "Source grounding and test strategy. The acceptance criterion overlooks the shipped path-selection and batching contract."
+
+  - title: Skipping every Markdown candidate after one resolution failure changes observable behavior
+    severity: major
+    locus: "Task 2.5, final test-first bullet"
+    evidence: >-
+      packages/arc-framework/src/lib/markdown/fix-plan.ts:50–57 catches validation errors inside the candidate loop.
+      src/lib/markdown/selection.ts:176 and :212 resolve the Git directories on each call. A failure on the first candidate therefore permits a successful resolution on the second.
+      Spec §1 says a failed read is retried.
+    rationale: >-
+      A single rejected promise reused for the run would skip files the current fixer processes. Specify one successful resolution per run and test both a transient first failure and a persistent failure, checking the skipped paths and reasons.
+    fails: "Source-grounding behavior check. The task describes a persistent failure as the outcome of any failed read."
+
+  - title: The candidate fixture's URL and the template helper's object check are both misidentified
+    severity: major
+    locus: "Tasks 3.1.c and 3.4.a, template selection and path rewriting"
+    evidence: >-
+      packages/arc-framework/__tests__/integration/pre-publication-delta.test.ts:127–130 joins fixture-origin.git to the unqualified output of git rev-parse --git-common-dir.
+      The fixture uses a normal git init checkout. A read-only probe from this clone's root returned .git, making that URL relative.
+      In __tests__/helpers/prepared-repository.ts:50–60, only prepareRepositoryTemplate's multi-clone branch checks objects reachable from refs.
+      The remote-bearing branch of copyPreparedRepository instead requires an absolute template path in .git/config at lines 99–104 and 143–149.
+    rationale: >-
+      Selecting remote-bearing on the stated URL premise can fail a valid restore, and successful copying does not prove that objects were checked.
+      Select the shape from the files actually present, including the absolute materializationRef written by createLocalReviewSourceDescriptor, and verify the restored copy resolves its own review state and remote.
+    fails: "Source-grounding behavior check. The task attributes a conditional construction-time check to copying and expects a configuration rewrite the named URL does not require."
+
+  - title: Per-test cleanup would delete candidate templates after the first case
+    severity: major
+    locus: "Tasks 3.4.a–c, building all seven variants in a file setup hook"
+    evidence: >-
+      In packages/arc-framework/__tests__/integration/pre-publication-delta.test.ts:53–54, afterEach removes every directory in roots.
+      prepareMovedCandidate unconditionally pushes its newly created checkout into that array at lines 76–79.
+    rationale: >-
+      Calling the existing builder seven times from file setup registers all seven templates for deletion after the first case. Give templates file-level cleanup and keep restored copies and the end-to-end case under per-test cleanup.
+      Verify that a later case can restore after the first teardown.
+    fails: "Unexposed assumption and ordering dependency. The setup hook changes the required lifetime without changing who owns teardown."
+
+  - title: Task 3.1.b replaces the baseline fixed by the spec
+    severity: major
+    locus: "Tasks 1.1.a, 3.1.b and 3.6, per-case comparison revision"
+    evidence: >-
+      Spec §5.4 fixes each baseline at the work branch's base before Phase 1 changes anything. Task 3.1.b substitutes the later main commit for a changed test file, and Task 3.6 scores against that substitute.
+      Its filename condition also misses shared setup changes. For example, both store suites import __tests__/helpers/store/follow.ts, which itself calls preparedRefSync.
+    rationale: >-
+      A main change can move the reported percentage without any change to this unit's work. Keep the committed base comparison and label a same-workload comparison as supplemental, or settle a revised baseline rule in the spec that accounts for shared helpers too.
+    fails: "Missing acceptance criteria and masked design decision. The revision supplying the denominator can change the pass/fail result."
+
+  - title: Phase 1 never captures the specified before counts for the two loops
+    severity: major
+    locus: "Tasks 1.1.a–b, 1.4.b and 1.5.b"
+    evidence: >-
+      The spec's Success Criteria table requires the two loops at two item counts, with the baseline taken before §2.
+      Task 1.1.a counts whole test files. Task 1.1.b varies total work units and reports history walks and personal lookups.
+      In packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts:115–145, alias-loop cardinality comes from tokens in the current unit's records, so changing the number of work units need not vary it.
+    rationale: >-
+      The later regression tests can establish flat counts at the new head without recording what the same loops cost at the base.
+      Capture the loop-scoped starts at both controlled cardinalities on the base, including publication, and reuse those workloads for the after counts.
+    fails: "Missing acceptance criteria. The session-growth experiment does not supply the separate loop baseline."
+
+  - title: The flat-count claim extends beyond the alias loop being changed
+    severity: major
+    locus: "Task 1.5 goal and Task 1.5.b's reconcile-wide count"
+    evidence: >-
+      packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts:40–44 calls readPairedReferenceOwners after artifactAliasTransitions.
+      In src/lib/work-unit/paired-reference-owners.ts:14–24 and :51, each distinct paired spec filename can cause two additional individual slug lookups.
+      lookupRefRecord reaches readLookupTrees, which lists tips before consulting its cache.
+    rationale: >-
+      Adding paired spec filenames to the current unit can still increase Git starts after Task 1.5 is correctly implemented.
+      Attribute the comparative count to artifactAliasTransitions through the actual command-composed store, as the spec requires. A complete-reconcile count needs a workload that controls the other lookups.
+    fails: "Source grounding and scope ambiguity. The loop's process bound is stated as a property of the enclosing reconcile."
+
+  - title: Ordered batch results do not guarantee the required item execution order
+    severity: major
+    locus: "Task 1.2.b, ordered results and whole-call failure tests"
+    evidence: >-
+      Spec §2.1 explicitly requires items to be read in input order. Task 1.2 checks returned order and rejection, but does not check when later items begin.
+      In packages/arc-framework/src/lib/store/ref/operation-scope.ts:105–114, the operation closes its batch reader as soon as its callback rejects.
+    rationale: >-
+      Promise.all preserves result order and rejects without exposing partial results, so it can satisfy the listed assertions while later item work is still using the closing reader.
+      Add a delayed first item and an observed later item to pin execution order and failure cleanup.
+    fails: "Test strategy gap on a shared operation. The tests distinguish returned values but cannot detect speculative later reads."
+
+  - title: The suggested counting port cannot observe a tip listing
+    severity: minor
+    locus: "Task 1.2 note on wrapping createRefReadFixture's exec"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/batch-read.ts:27 calls context.rawExec for for-each-ref.
+      __tests__/helpers/store/ref-read.ts supplies rawExec separately from exec. Its aggregate observer counts starts but receives no arguments.
+    rationale: >-
+      An argument recorder on exec alone would see zero listings even when one ran. Record listing arguments on rawExec and retain the existing aggregate counter for total starts.
+    fails: "Source-grounding locus. The fixture is appropriate, but the named observation port is wrong."
+
+  - title: The local-prepare nesting example reverses the production lock order
+    severity: minor
+    locus: "Task 2.1.b, nested-holds test"
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:910 calls withLaneOperationLock first and enters withLocalReviewLock inside its action.
+      The task describes the lane-operation lock inside the local review lock.
+    rationale: >-
+      Use the production acquisition order so the test exercises release of the inner local lock while the outer lane lock still holds the suspension.
+    fails: "Source-grounding behavior check. Nested suspension is required, but the example names the locks in reverse."
+```
+
+Approved actions: every finding, `fix`.
+- F1–F6 (one shared cause: the rules of the command's Git context were unstated): spec § 3.1 item 4 restated as the
+  context's rules (one per command run; carries the publishers and the holder, nothing bound to a work item; holds
+  only full-ID reads keyed by exact arguments and options; every reader making the same read shares one answer; a
+  caller without it reads as today; the two review-lock primitives, `createLocalReviewSourceDescriptor` and
+  `releaseWithinLock` read the common directory from the publisher). Spec § 1 "Where an answer lives" points to item 4.
+  Spec § 3.1 items 1–3 restated: the coordinate held and shared across proofs; `ls-tree` once per distinct pathspec
+  batch; `readMergeBases` sharing the subject's merge base. Spec § Cross-cutting Considerations › Testing adds the
+  context's tests. Task list: Phase 2's design decisions; Task 2.1's goal and subtasks 2.1.a–2.1.e; Task 2.2's goal
+  and 2.2.a; Task 2.3's title, goal, note, 2.3.a and 2.3.c; Task 2.4's goal and tests; a success criterion for the
+  context.
+- F7: Task 2.5's tests; the spec's Testing entry for the Markdown fix; the Markdown success criterion.
+- F8: Task 3.1.c's template-shape selection and restore test; Task 3.1's goal.
+- F9: Task 3.4.a's template cleanup lifetime and its test.
+- F10: Task 3.1.b, Task 3.1's goal, and Task 3.6.
+- F11: Tasks 1.4.b and 1.5.b record their counts before the change.
+- F12: Task 1.5.b varies only the alias candidates.
+- F13: Tasks 1.2.b and 1.2.c add item-order tests.
+- F14: Task 1.2's note.
+- F15: Task 2.1.b's nesting example.
+
+Corrections made while carrying out those actions:
+- Spec § 3.1 item 1 and Task 2.2.a name the coordinate read's form, `rev-parse <oid>^{commit} <oid>^{tree} --`. The
+  paragraph after spec § 3.1 item 5 replaces the permitted `cat-file --batch-check` with one process whose arguments
+  name each object, never a standard-input batch.
+- Spec § 3.1 item 4 and Task 2.1.d: delivery's direct common-directory resolutions stay as they are.
+- The notes of Tasks 2.1 and 2.3 no longer point to the work unit's notes file, which this check is not given.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as your final message:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fix check: do the folds hold? Name the runner (author | separation-failure |
+                #   independent) by source-grounding's rule, any session files you loaded, and any part you could not
+                #   complete
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
