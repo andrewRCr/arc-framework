@@ -21,17 +21,16 @@
   read of what remained: stays one work unit, by the Owner's decision (12:27 pm CT), with its reason under Boundary.
 - **Resolved:** every decision is under Design, by subject.
 - **Open:**
-    - Two throughline lines wait on `applicability-by-head-movement`'s rule being decided: who judges an overlap with
-      base movement, and when a hand-resolved base conflict stops.
+    - Two throughline lines are with the Owner for rewording, now that the rule under After the head moves is decided:
+      who judges an overlap with base movement, and when a hand-resolved base conflict stops.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: whether `logicalPass` can leave the records.
     - For the spec: whether the first chunk can build alongside `local-review-default` (Coordination).
     - Who owns the stage verbs that `review-evaluator-isolation`'s `84e06486` and this unit's dispatch both describe
       (Coordination).
-- **Next:** the two throughline lines, once `applicability-by-head-movement`'s rule is decided, then the stage's review
-  offer. The size forecast grew with the covering test and the stops' removal; the boundary returns to the Owner at the
-  spec, as agreed.
+- **Next:** the two throughline lines, then the stage's review offer. The size forecast grew with the covering test and
+  the stops' removal; the boundary returns to the Owner at the spec, as agreed.
 
 ---
 
@@ -78,12 +77,9 @@ The July capture's seam still holds and is kept as the test for what must surviv
 ## Throughline
 
 One page, stated without mechanism, so it reads the same whichever records carry it. Agreed as written by the Owner on
-2026-12-08; the open items it left were settled the same day and are under Design. Two lines are in question in
-`applicability-by-head-movement`'s planning: who judges an overlap with base movement, and when a base conflict
-resolved by hand stops for the Owner. A restatement of both (the Owner, 11:49 am CT) rested on the contribution proof
-subtracting base movement, which that unit's draft review then showed it does not always do. Both lines read here as
-first agreed until that unit settles them. The Owner's test for a hand resolution (11:42 am CT: it stops only when it
-is a design question) is recorded in that unit's draft.
+2026-12-08; the open items it left were settled the same day and are under Design. Two of its lines are with the Owner
+for rewording (Grooming Status, Open): the rule for a moved head and the test for a hand-resolved merge, both under
+After the head moves, were decided after the page was agreed.
 
 **What must hold**
 
@@ -163,10 +159,8 @@ named code and constraints the specs need. The throughline above is what they se
   this unit: the criteria read runs unless a project sets its audit to `none`, and then the author's criteria
   walk is the only verification and the report says so.
 - Local review by default, hosted review as an opt-in and the frontline lane's removal are decided in
-  `local-review-default`. This unit lands after it and after `applicability-by-head-movement` (the Owner,
-  2026-12-08), since its model assumes one lane and the restored applicability rule.
-- Applicability (ADR-029's division, sorted by what moved the head) is decided in
-  `applicability-by-head-movement`.
+  `local-review-default`. This unit lands after it (the Owner, 2026-12-08), since its model assumes one lane.
+- What carries a review across a moved head is decided under After the head moves.
 
 ### The head-bound model
 
@@ -194,9 +188,10 @@ named code and constraints the specs need. The throughline above is what they se
       `pendingReviewFixVerification` and is the nearest one. The replay guards protect the record and go with it.
     - _Not read:_ `review-fix-continuation.ts` and `suffix-rematerialization.ts`. No blocker is found in what
       was read; the stack's move stays unproven until `delivery-rebuild-continuity` designs it.
-    - _Order (the Owner, 2026-12-08):_ restore ADR-029's division first; this unit then moves the Errand and
-      the singleton onto the one model; the stack moves when `delivery-rebuild-continuity` rebuilds it, and the
-      record is deleted then. Two models exist only between those two landings.
+    - _Order (the Owner, 2026-12-08):_ this unit moves the Errand and the singleton onto the one model and removes both
+      applicability stops with it; the stack moves when `delivery-rebuild-continuity` rebuilds it, and the record is
+      deleted then. Two models exist only between those two landings. An earlier order, with the applicability rule
+      built first on today's machinery, ended when that unit retired (After the head moves).
 - **What binds verification to a head without a Candidate.** The Errand has no verification stage, so its model
   shows only that review can bind to a head. Today `runAttest` is given the unit's name, records a pointer to the
   task list's verification section (`verificationEvidenceRef`) and checks that the pointer was not used before; it
@@ -229,7 +224,7 @@ Read from the code; these decide nothing:
   the Errand's merge lacks, and what each becomes without the record: `candidate-missing`, `candidate-record-moved`,
   `candidate-publication-stale` and `candidate-publication-boundary-staged` exist for the record and go with it;
   `candidate-unexplained-delta` (a change no recorded response explains) and `bounded-review-residual` become head
-  movement since the last look, which `applicability-by-head-movement` routes; `candidate-convergence-pending`
+  movement since the last look, which the rule under After the head moves routes; `candidate-convergence-pending`
   (verification owed after a fix) becomes the fix's fresh read and its checks; `hosted-reservation-pending` stays for a
   project that opts into hosted review; `lifecycle-incomplete` stays. The arms at merge time match: checks pending,
   failed, head moved, merge method moved. The reason names are read from source; the spec grounds each arm's behavior.
@@ -291,25 +286,52 @@ From the inbound entries:
 
 ### After the head moves
 
-`applicability-by-head-movement` states the rule and this unit builds it. Decided by the Owner in that unit's planning
-on 2026-12-08: it narrows to what this unit consumes and drops its interim removal of the applicability ask (12:30 pm
-CT, "yes, agreed"); it builds no covering test and removes no ask (12:37 pm CT, "ok, agreed - option 1"). So both
-applicability stops, the review-level one and the Candidate-level one, and working-memory `a5444d78` stand until this
-unit lands. That unit ships as an amendment to ADR-029 alone.
+This unit states the rule for a moved head and builds it. The rule was cut out on 2026-12-08 as its own unit,
+`applicability-by-head-movement`, and came back the same day. The Owner narrowed that unit to the rule alone and
+dropped its interim removal of the applicability ask (12:30 pm CT, "yes, agreed"), accepted that both applicability
+stops then stand until this unit lands (12:37 pm CT, "ok, agreed - option 1"), and retired it (12:54 pm CT, "yes"): the
+rule is binding design here, and its amendment to ADR-029 is delivered by this unit's build. Working-memory `a5444d78`
+stands until then.
 
-The rule as that unit is putting it to the Owner (its lean when this was written; this unit consumes what is decided):
+**The rule** (the Owner, 12:54 pm CT, to its wording by exact content):
 
-- The measure starts at the latest head whose content has been read: a look's head, or the end of a concluded read
-  whose range starts at such a head. It never starts at a head that only passed a proof.
+- It is measured from the latest head whose content has been read: a look's head, or the end of a concluded read whose
+  range starts at such a head. A head that only passed a proof is never that head.
 - A review carries when the current head is exactly that head's change on the current base: an accepted contribution
-  proof, end to end. Who moved the head does not matter.
-- On any refusal nobody judges the head covered. The range from that head to the current one gets a read: its commits,
-  and for a base merge only where its resolution departs from Git's automatic merge. A concluded read makes the current
-  head the next starting point. No path list is involved, so the classifier's 200-path bound and a conflict's
-  incomplete residual do not apply.
-- Where the proof refuses and the range holds nothing to read, reviewed content was lost through base, and the head
-  takes a new look.
-- At an unchanged head the proof is not consulted; base movement is settled by overlap.
+  proof, taken end to end. Who moved the head does not matter.
+- On any refusal nobody, session or Owner, judges the head covered. The range from that head to the current one gets a
+  read: its commits, and for a base merge only where its resolution departs from Git's automatic merge. A concluded
+  read makes the current head the next starting point. The reader is given the range, so no path list is needed: the
+  classifier's 200-path bound does not apply, and a conflict needs no residual from the proof.
+- Where the proof refuses and the range holds nothing to read, reviewed content was lost through base. The look no
+  longer describes the head, and the head takes a new look.
+- At an unchanged head the proof is not consulted. Base movement alone is settled by overlap, as `mergeErrand` does
+  today: disjoint or a clean merge carries, and anything else makes a new head. Nothing is built for this case.
+- It has two consumers: a review pass, and an Owner-accepted stop (The Owner-accepted stop, below).
+
+**The decisions behind it** (the Owner, 2026-12-08):
+
+- Content no review has read gets a fresh read, whoever put it there. Nobody, session or Owner, is asked to judge it
+  covered. Where nothing is unread, the review carries (12:30 pm CT). Starting again at a new head, another complete
+  pass and accepting less stay the Owner's. This replaced a sort by who moved the head, which a design review
+  falsified: the proof cannot say who moved a head, and can say what is unread. A restatement at 11:49 am CT, that
+  every residual is the session's own work, rested on that reading and is withdrawn.
+- For the session's own commits after a look (12:28 pm CT, "agree with your leans on both"): the read always runs;
+  under `incremental` nothing is asked; under `full-final` the choice between the earlier complete pass standing and
+  another complete pass stays the Owner's, carried in the findings ask (What ends a review lane).
+- When a hand-resolved base merge stops for the Owner (11:42 am CT: "what matters is if's the equivalent of a design
+  fork ... these things could combine in more than one way, with behavior consequences that are nontrivial"). It stops
+  only when it is a design question: more than one defensible resolution, differing in something a user, a test or
+  another unit would see. Whether the resolution combines both sides or lets one yield does not decide it. The session
+  names the alternatives it set aside and why each is strictly worse, as `DEV-RULES.ARC` § Rule Authority ("A stop with
+  one answer") already asks; where it cannot, that is the design question.
+- The Owner's explicit `covered` selection was a recorded decision, not an accident. The delivery spec's D8.6, in the
+  tree at `38f4bba21c` (2026-08-21), required that a residual "may become applicable only through an explicit `covered`
+  Owner selection", with its reason: "no agent is asked to claim that arbitrary changes are semantically equivalent."
+  `2825c67c04` (2026-08-22) added the prompt text and the workflow's stop. ADR-029 had not weighed that reason. What
+  was not intended was the stop's cost: asked late, alone and once per stop. On `cutover-documentation` (#1433) four of
+  33 Owner asks were applicability stops: 69 minutes, 4 hours 3 minutes, 1 minute, and 7 plus 3 minutes; the three long
+  ones all followed approved fixes, and both movement checks run after such fixes returned findings.
 
 What this unit decides on that basis:
 
@@ -350,8 +372,96 @@ What this unit decides on that basis:
   target, and an awaiting-merge Errand's `matchingOrdinaryErrand` requires the recorded pull-request head, so all three
   change.
 
-The findings are from that unit's first design-review pass (its findings 3, 4, 6, 7, 8, 9 and 10) and its code read;
-the symbols are named from that report and this unit's spec grounds each.
+**The hand-resolved merge rule lands ahead, as an Errand** through `guidance.ARC` (the Owner, 12:54 pm CT):
+
+- A hand-resolved base merge commits without the Owner unless it is a design question, by the test above.
+  `DEV-RULES.ARC` § Review-Increment Invariant's third excepted operation gains the hand-resolved reconcile on the
+  typed reconcile's terms, and `integrate-work-unit` Step 10 gains the arm. The resolution and the alternatives set
+  aside are disclosed at the stop that follows.
+- Until this unit lands, that stop is today's applicability ask after the push, so a hand merge costs one ask where it
+  costs two today. This unit then moves the read before the push, as decided above. Working-memory `3edf4733`'s stop
+  before the commit is replaced by that Errand; its by-hand steps stand until a typed continuation ships
+  (`history-policy`'s inbound entry `90907993`).
+
+Read from the code by the retired unit's session on 2026-12-08, with four histories rebuilt in a scratch repository
+using the proof's own Git arguments. These decide nothing, and this unit's spec grounds each again:
+
+- **The proof compares content.** `proveGitDeliveryContribution` re-applies the reviewed contribution onto the current
+  base (`readMergeTreeComposition`) and compares the result with the current tree. An equal tree returns
+  `mechanical-reapply`. A conflict returns `contribution-conflicted` with the conflicted paths, before any tree
+  comparison. Any other difference returns `contribution-diverged` with the paths that differ.
+- **What each result shows.** An accepted result shows the head's tree is the reviewed change on the current base; it
+  does not show that only a clean base merge happened, since a session commit that conflicted with base and was
+  resolved to base's side also reads `mechanical-reapply`. A divergence lists exactly what differs from the mechanical
+  result and not who caused it: two clean base merges, where base adopts and then reverts the reviewed edit, read
+  `contribution-diverged` with no branch commit. A conflict lists only the conflicted paths, so a file a later commit
+  added is not among them. A fixed head whose diff base moved into the branch's own history reads
+  `contribution-conflicted` with no commit in the range; `comparisonBase` uses the prior base when heads are equal.
+- **Taken hop by hop, the proof accepts what it refuses end to end.** In the two-merge history each hop reads accepted,
+  because after the first merge the branch's own contribution is empty; from the reviewed head to the final one it
+  reads `contribution-diverged`. That is why the rule never starts at a head that only passed a proof.
+- **Where the proof starts today.** From an attempt's head (`priorHead: attempt.headSha` in
+  `earlier-review-attempts.ts`; `input.prior.headSha` in `readCarriedErrandReview`), from a recorded fix response's new
+  head (`fixResponse?.newTarget.headSha` in `earlier-review-applicability.ts`), or from the head an Owner selection
+  bound (`priorHead: selected.currentHead` in `mechanical-review-applicability-carry.ts`). None starts from a head that
+  only passed a proof. The second is a head no read has concluded at unless the fix was checked.
+- **Both work-unit stops fire on either refusal.** `classifyReviewContributionApplicability` and
+  `classifyCandidateApplicability` each return `decision-required / request-authority` for a bounded residual.
+  `composeReviewDischargeIntervention` turns the first into the `covered | review-required` offer that `arc review
+  status` returns as `resolve-review-applicability`; the second is the `covered | targeted-check | changed` ask at the
+  integration checkpoint and at pre-publication's `candidate-unexplained-delta`. Both selections are Candidate
+  transitions (`review-applicability-selection`, `applicability-selection`).
+- **The Candidate-level ask does not read the review terms.** `classifyCandidateApplicability`,
+  `candidate-applicability-resolution.ts`, `checkpoint-composition.ts` and `pre-publication-composition.ts` never read
+  `retrigger`. It fires for a commit no recorded fix response explains, and its choice attests verification as well as
+  review. After a plain commit on a published singleton only `full-final` raises the review-level ask, while the
+  Candidate-level one fires under both terms ("keeps the published singleton's plain-commit cadence" in
+  `pre-publication-correction-proof.test.ts`, passing at `a6cb1bece0`). Not established: approved fixes under
+  `incremental` on a published singleton, and a range holding a base merge under `incremental`.
+- **The two classifiers disagree on generated paths.** `classifyCandidateApplicability` filters a divergence only: it
+  drops paths its subject marks as not reviewable, keeps any path the subject does not know, and never filters a
+  conflict's paths. `classifyReviewContributionApplicability` has no filter. The Candidate's filter reads the
+  Candidate's subject, which goes with the record; `classifyPathTreatment` gives a treatment from the path alone.
+- **An Errand is never offered `covered`.** At a new head it carries or takes a new look (`readUnreviewedErrandHead`).
+  At a fixed head whose base moved, `mergeErrand` reduces the movement with `reduceEvidenceApplicability`: disjoint or
+  a clean merge carries, a reconcile hands the question to the reconciled head, and a bounded overlap returns
+  `applicability-judgment-required / assess-applicability`, where the session chooses `supplemental` or `fresh`. Not
+  traced: which inputs reach that last arm, since an overlapping movement plans a reconcile first
+  (`composeCheckpointMovementPlan`).
+- **A moved stack member stops with no delta check** ("keeps a moved delivery member at its applicability stop without
+  a delta check", same test file). It keeps that stop until `delivery-rebuild-continuity`.
+- **The movement check is text, not code.** `assess-evidence-applicability` describes it, offers it as the Owner's
+  choice, and says it stores nothing.
+- **A hand-resolved merge has no path today.** `integrate-work-unit` Step 10 stops at `conflict / stop`, and
+  `DEV-RULES.ARC` § Review-Increment Invariant excepts only "a typed base reconcile". `resolveReviewStatus` rejects a
+  head that differs from the observed one as `stale-target`, and the status composition reads the remote ref first.
+
+Turned down:
+
+- Sorting by who moved the head, read from the proof's result. Falsified: the proof does not show who moved a head.
+- Walking the moved range's commits to classify each. It would show who moved the head, which the rule does not need.
+- Removing the ask on today's stored selections first. A larger build on selections this unit deletes.
+- Sorting hand resolutions by combining against choosing. Dropped by the Owner for the design-question test; it
+  misfires both ways.
+
+From the inbound entries:
+
+- `62d67220`: applicability is computed for every vehicle (`reduceEvidenceApplicability`: `carries`, `supplemental`,
+  `fresh`). A work unit gets an attended selection (`ReviewApplicabilitySelectionOffer`, `resolveReviewApplicability`);
+  an Errand gets none. Prior art asks no person: Gerrit copies a vote by `copyCondition` over computed change kinds
+  (`NO_CHANGE`, `NO_CODE_CHANGE`, `TRIVIAL_REBASE`, `MERGE_FIRST_PARENT_UPDATE`, `REWORK`); GitLab compares pushes by
+  `git patch-id`. A rule's verdict is derived, so it needs no stored record.
+- `0ec3c87a`: the disjoint test exists (`arc base drift`, `movement: disjoint`).
+- `ac017017`: when the bounded residual lies inside a settled clean correction review's range at the current head,
+  recorded state determines the answer and the CLI should not ask.
+- `cb00f1db`: `projectEarlierReviewApplicability` projects every retained producer and
+  `projectHostedReservationDischarge` selects the first stopped applicability among historical attempts, so one clean
+  complete pass cost two attended choices (#790). A later qualifying complete review supersedes earlier coverage
+  authority by proved coverage, not by order. A residual of only generated paths with `judgmentRequired: false` was
+  still offered as a choice.
+- `2d185d57`: the movement check reads the conflict resolution (`git log --remerge-diff`), the residual's files and
+  dependencies across both sides, and stores nothing; a stored selection reads `covered` without naming the check.
+- `b9194562`: a fix for findings no look recorded is the same case as an approved fix: content no review has read.
 
 ### The sequence up to publication
 
@@ -444,7 +554,7 @@ Read from the code; this decides nothing:
   is asked or stored. When it is not met, the look's ask offers another complete pass or an accepted stop, and that is
   the choice. `deriveVerifiedTerminalSignal` accepts only complete coverage at the current head today, and
   `projectHostedReservationDischarge` discharges through a retained clean attempt, so both change; the covering test is
-  `applicability-by-head-movement`'s rule.
+  the rule under After the head moves.
 
 From the inbound entries:
 
@@ -614,12 +724,15 @@ One list for the decisions above. Each ADR file is written with the build, in th
   an Errand or a singleton, and no verification record; the verification report arrives in the publication ask; the
   criteria read always runs; one ask per look, with the review terms shown once; every approved fix gets a fresh read;
   what ends a review lane; and what an Owner-accepted stop survives. It is also the throughline's shipped rationale,
-  which the cohort's closeout asks for. It also records what this unit decides under After the head moves, on the rule
-  that `applicability-by-head-movement`'s amendment to ADR-029 states; that amendment lands first.
+  which the cohort's closeout asks for. It also records what this unit decides under After the head moves.
 - **An amendment to ADR-029** (the CLI, agent and human division). Its third item keeps finding-driven fixes and
   pass-ceiling overrides with the human. Three decisions change how that authority is exercised without moving it:
   fixes may be approved in advance, once per unit; the author check's findings take the in-scope path; and a lane that
-  meets the bar ends with no ceiling ask, while the last allowed pass carries the choice in its own ask.
+  meets the bar ends with no ceiling ask, while the last allowed pass carries the choice in its own ask. The same dated
+  amendment records the rule for a moved head, D8.6's decision and its reason, and the hand-resolved merge's terms.
+  ADR-029's second item stands as written: it has the agent "select targeted verification, focused supplementation, or
+  complete review", which is how much is read, and never offered `covered`; that choice came with D8.6. So the rule
+  alters no decision of ADR-029, and an amendment, not a superseding ADR, is its form.
 - **An amendment to ADR-034.** Its 2026-09-10 amendment has the disposition approval authorize a verification scope per
   fix, bound by a lineage attestation. No scope is approved per fix, and the attestation goes with the Candidate for an
   Errand and a singleton; the amendment notes that the new ADR displaces it there.
@@ -713,6 +826,10 @@ and the throughline is the contract the cohort's members share. Its text stays i
 names it and who consumes it, since a cohort record carries coordination and points at design. One work unit with a
 Delivery Plan was the alternative; no single review can hold the whole change.
 
+`applicability-by-head-movement` did not stay cut out. The Owner narrowed and retired it the same day (12:54 pm CT),
+after its design review showed that its first design misread the contribution proof and that this unit deletes the
+records its interim build would have changed. Its rule is under After the head moves.
+
 Names (agreed by the Owner, 2026-12-08): cohort `review-right-sizing`; members `review-guidance-cut`,
 `applicability-by-head-movement` and `local-review-default`; this unit keeps its slug. The cohort cannot take this
 unit's slug: the cut refuses a cohort named for its origin (`checkDecomposeNames`, `cohort-origin-name`), and a
@@ -754,11 +871,14 @@ than forecast, the cut returns to the Owner with measured numbers.
 
 - `review-request-contracts` sequenced its `D4` last as the part most exposed if request contracts collapse here;
   `35e0a2b8` is another instance of its `D4.4`.
-- `applicability-by-head-movement` also decides who commits a hand-resolved base merge and the read that follows it
-  (the Owner, 2026-12-08). Its outcome settles the two throughline lines named in the throughline's opening paragraph.
-  From its code read: a prior attempt retained across a head move (`applicability: "retain-prior-attempt"`) can
-  discharge a review lane today (`projectHostedReservationDischarge`), so removing the applicability ask changes how a
-  lane closes under `full-final`, which this unit owns under What ends a review lane.
+- `applicability-by-head-movement` retired on 2026-12-08 (the Owner, 12:54 pm CT); its rule, its code read and its
+  inbound entries are under After the head moves, and nothing here cites its draft. The hand-resolved merge rule lands
+  as an Errand through `guidance.ARC`, which owns edits to `DEV-RULES.ARC` until `naming-conventions` activates.
+  `review-activity-contracts`' statement that head movement does not by itself void prior coverage (the integration
+  part of its `D7.4`) and the fourth item of its regression (`D7.6`) land here.
+- A prior attempt retained across a head move (`applicability: "retain-prior-attempt"`) can discharge a review lane
+  today (`projectHostedReservationDischarge`), so removing the applicability ask changes how a lane closes under
+  `full-final` (What ends a review lane).
 - `review-source-authority` keeps the host's native-review blockers (`a1ad620a`, `6b2e3859`, `3338762c`); the
   Owner-accepted stop itself is designed here.
 - `git-read-reuse` re-checks its third phase against this draft: name any read whose freshness the design depends on.
