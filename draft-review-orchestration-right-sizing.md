@@ -180,10 +180,11 @@ named code and constraints the specs need. The throughline above is what they se
       the evidence-applicability reducer, which the Errand path already uses; review progress bound to a head
       (lineage `head-bound`); and the approved disposition record of each response, which is what explains a
       head's movement.
-    - _The stack's use of the record is narrow._ Seven files import it. They read an identity to thread through
-      publication and the terminal claim, the recognized head (`recognizedRevision`, `durableBaselineTarget`),
-      and the transition a review fix appends (`review-fix.ts`). `composeDeliveryTerminalClaim` proves its
-      residual over Git coordinates (`proveResidual`), so it needs a recognized head, not the record.
+    - _The stack's use of the record is narrow._ Eight delivery files import a Candidate module: five in `lib/delivery`
+      and three delivery handlers. They read an identity to thread through publication and the terminal claim, the
+      recognized head (`recognizedRevision`, `durableBaselineTarget`), and the transition a review fix appends
+      (`review-fix.ts`). `composeDeliveryTerminalClaim` proves its residual over Git coordinates (`proveResidual`), so
+      it needs a recognized head, not the record.
     - _A member's review fix_ appends a `verification-response` transition once its scoped verification is
       acknowledged (`review-fix.ts`), and most of the surrounding code guards that append: one transition per
       authority, replay against the committed record, a verified baseline (`proveVerificationPredecessor`).
@@ -596,12 +597,12 @@ From the inbound entries:
   approval already binds the head and the target ref, not a base object, and disjoint base movement needs no reconcile
   commit (`strategy-integration` § Terminal Integration Authority); this repository's ruleset does not require a
   current base. The carry would help only where a base update makes a new head, it would amend `DEV-RULES.ARC` §
-  Review-Increment Invariant, and its witness does not exist: an accepted contribution proof (`tree-equality`,
-  `mechanical-reapply` in `git-contribution-proof.ts`) shows the change's own diff is unchanged, but nothing shows that
-  only a clean base move happened. `applicability-by-head-movement` reproduced a session commit resolved to base's side
-  that still reports `mechanical-reapply`, and two clean base merges that report `contribution-diverged`. That needs
-  facts about the range, and the nearest shipped proof, `proveReviewDeltaRange`, proves the opposite shape. Reopen when
-  a project's host requires a current base, or re-asks after base merges recur.
+  Review-Increment Invariant, and its witness does not exist: an accepted contribution proof (`tree-equality` or
+  `mechanical-reapply` from `proveGitDeliveryContribution`) shows the change's own diff is unchanged, but nothing shows
+  that only a clean base move happened. `applicability-by-head-movement` reproduced a session commit resolved to base's
+  side that still reports `mechanical-reapply`, and two clean base merges that report `contribution-diverged`. That
+  needs facts about the range, and the nearest shipped proof, `proveReviewDeltaRange`, proves the opposite shape.
+  Reopen when a project's host requires a current base, or re-asks after base merges recur.
 
 ## Boundary (decided by the Owner, 2026-12-08)
 
