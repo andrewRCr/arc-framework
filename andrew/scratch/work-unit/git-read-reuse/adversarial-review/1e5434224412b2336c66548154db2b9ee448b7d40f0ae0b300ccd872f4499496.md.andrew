@@ -1,0 +1,130 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Goal: this is a fix check, round 1 since pass 2. It covers the changes to a specification since pass 2 that answer
+four of that pass's findings: § 1's new "Review locks" rule and the sentence before it, the sentence added to § 3.1
+item 2, § 2.1's "One operation" sentence on missing conflict evidence, § 2.1's "Who offers them" bullets, and the
+review-lock test under Cross-cutting Considerations › Testing. Answer: does each change close the finding it answers,
+is it grounded in the source at this checkout, does it reach everything it governs, and does it introduce a new
+defect? Every other change listed below is context only; do not review it.
+
+Rubric (four axes):
+- closure: does the change resolve its finding?
+- behavioral grounding: .arc/system/methods/source-grounding.md at `fold` scope, probe-backed. Every claim the changed
+  text makes about what shipped code does must hold at source; trace the named path or probe it.
+- propagation and completeness: source-grounding's sweep. Search everything the change governs in the spec, its
+  upstream chain and the source: every store wrapper and composition between the two reconcile loops and the backend,
+  and every place a § 3.1 reader runs before and under a review lock.
+- new failure: did the change introduce a defect, such as a contradiction with § 1's other rules or with unchanged
+  text, a freshness check it weakens, or a behavior a store or wrapper cannot provide?
+The spec's standing rubric, for context: .arc/system/methods/spec-review.md at the `detailed` form. Standing rules:
+.arc/system/rules/DEV-RULES.ARC.md and .arc/system/rules/DEV-RULES.PROJECT.md.
+
+Artifacts (paths relative to this clone — read them directly before forming any finding):
+- The specification, both kept versions (copied in; not tracked in Git here):
+  - pass 2's version: review-versions/spec-pass2.md
+  - current: .arc/active/current/spec-git-read-reuse.md
+- Upstream chain: .arc/active/current/draft-git-read-reuse.md, the approved design draft.
+- A record the spec cites: .arc/completed/2026-q4/25_store-operation-git-access/spec-store-operation-git-access.md.
+- Pass 2's report: review-evidence/pass2-report.md.
+- Measurement evidence, if useful: the raw runs are at
+  /home/andrew/dev/agents/arc-framework/runs/git-read-reuse/counter/runs/<run>/ (rows/*.jsonl carry each Git start's
+  arguments, stack and invocation scope); read them there without writing. Run names: ppd-base
+  (pre-publication-delta.test.ts), rsbm-base (review-status-base-movement.test.ts), ppcp-base
+  (pre-publication-correction-proof.test.ts), session-init-here (one `arc status --session-init`).
+- Source: packages/arc-framework/src and packages/arc-framework/__tests__ at this checkout (main 00c64171). The spec
+  names symbols in backticks; locate them with grep.
+
+Orientation (paths — read them directly before forming any finding):
+- .arc/reference/briefs/AGENT-BRIEF.ARC.md
+- .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+Pass 2's findings as reported (review-evidence/pass2-report.md), each with its approved action:
+
+1. [major] "The follow-on trigger no longer implements the approved decision". No change. Context only.
+2. [major] "A live UID with a readable commit can still need a tip listing". Fix: § 2.1 "One operation" — an item
+   refused because its conflict evidence is missing names its history refs from the attempt's listing when one was
+   taken, and otherwise lists the tips as today (`missingHistoryRefs`).
+3. [major] "The optional batch methods lack a complete route through the default store". Fix: § 2.1 "Who offers
+   them" — the refusing store offers the members and refuses each item; `lazyStore` and `lazyReadStore` fix the
+   capability when composed (the in-repository override does not offer them; the ref path, `createRefStore` and
+   `createReadSourceStore` do); an empty batch builds no backend; `withFanOut` forwards them.
+4. [major] "Forwarding a nested store read has reader-lifetime and freshness obligations". Fix: § 2.1 "Who offers
+   them" — `RefOperationScope.wrapStore` runs both members through `nested`.
+5. [major] "Candidate publication repeats a full-ID read specifically to refresh authority under a lock". Fix: § 1
+   "Review locks" — an object answer read before a review lock is taken never serves a read made while it is held;
+   § 3.1 item 2 names publication's refresh; Testing gains a counting test for it.
+6. [major] "A Git configuration override splits one repository into different write stretches". Fix: § 5.1
+   "Repository"; the counter; figures in the Introduction, § 3.3, Alternatives and Success Criteria. Context only.
+7. [major] "The closed servable list accepts reads whose answers demonstrably change". Fix: § 5.3, `log` and `show`
+   formats; the prune half was not changed. Context only.
+8. [major] "The repeat key drops answer-changing Git environment". Fix: § 5.2 "Identity". Context only.
+9. [major] "Counted Git processes can lose their invocation or be discarded as failed launches". Fix: § 5.1 "What
+   counts" and "Attribution". Context only.
+10. [major] "The correction-proof target still credits repeats from readers expressly left unchanged". Fix: § 4's
+    clause cut. Context only.
+11. [minor] "The counter merges distinct Vitest cases with the same display name". Fix: Success Criteria "Per case".
+    Context only.
+12. [minor] "The session-start introduction reports listings as the loops' total process cost". Fix: the
+    Introduction's session-start line. Context only.
+
+Other changes since pass 2's version: lines rewrapped around the changed text. The work unit's notes also changed;
+they are outside this round and not supplied.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: you may write only under review-probes/ in this clone and the report file; change no file under review and
+no repository. Probes that would mutate a repository run against a disposable copy under review-probes/. Do the work
+yourself; don't delegate.
+
+Return exactly this report shape, then a short list of what you could not check:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner (author | separation-failure | independent)
+                #   by source-grounding's rule, and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
