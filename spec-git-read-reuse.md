@@ -220,8 +220,9 @@ exactly as today.
       records, never the store as a whole.
     - Its parameter takes a store with `read` and the optional `readMany`, so every current argument, the rename plan
       view among them, still fits.
-    - After a thrown `readMany`, a refusal before the failing item therefore still surfaces with its recovery. `runStoreDecomposeAdditive`, for one, sends a refusal to
-      `recheckDecomposeAdditiveRefusal`, which prepares again and, for a version conflict, offers a retry command.
+    - After a thrown `readMany`, a refusal before the failing item therefore still surfaces with its recovery.
+      `runStoreDecomposeAdditive`, for one, sends a refusal to `recheckDecomposeAdditiveRefusal`, which prepares again
+      and, for a version conflict, offers a retry command.
     - Its twelve call sites keep calling it unchanged: the user-reference reconcile and its store preparation, the
       four decompose paths, rename, the lifecycle store executor, the current-unit reconcile,
       `applyPreparedLifecycleWrite`, materialize and archive.
@@ -566,7 +567,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
       `retryEndedItemHistory`, runs today's loops, which stop at the first refusal.
     - Each command path § 5's measures take that calls either loop of § 2.2 has a counting test: the loop starts no
       more Git processes at the larger of two item counts. A wrapper that falls back to per-item reads on a measured
-      path fails its test, and so does a batched read that throws there and falls back. The tests stay in the suite as regression guards.
+      path fails its test, and so does a batched read that throws there and falls back. The tests stay in the suite as
+      regression guards.
     - A batched read that throws after an earlier item's refusal still yields today's refusal from
       `recheckDecomposeAdditiveRefusal`; one that throws while today's loop then completes returns that loop's
       result.
