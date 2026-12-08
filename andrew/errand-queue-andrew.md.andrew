@@ -2,11 +2,6 @@
 
 ## Queue
 
-### **Refuse a prepared archive when its typed former slug changes holders before admission**
-- _Inbox:_ `personal`
-- _Rank:_ `a3`
-- _Id:_ `88b4e48d`
-
 ### **Make archive's retry after a publication failure select the archived generation, not the slug**
 - _Inbox:_ `personal`
 - _Rank:_ `a4`
