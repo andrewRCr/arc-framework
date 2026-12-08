@@ -178,9 +178,11 @@ _Id:_ `c61e28de`
 `review-model.md` § Trend restarts the count of looks on a cause at each Owner decision, so `adversarial-review.md`'s
 "the loop is stuck" signal never fires while each fix is approved. Count a cause's looks across approved local
 corrections instead. From the third, the findings round's ask names the recurrence and recommends one of two moves: cut
-the over-specified text back to what the code does, or put the underlying design question to the Owner. (Owner,
-2026-12-03, 7:14 pm CT, after `naming-conventions`' task-list loop drew a finding on one cause in six consecutive
-looks.)
+the over-specified text back to what the code does, or put the underlying design question to the Owner. This cuts
+specification text, never capability: dropping behavior the unit's purpose names is a scope decision for the Owner,
+put as one, naming where the behavior goes (`3e54ee3d`). (Owner, 2026-12-03, 7:14 pm CT, after `naming-conventions`'
+task-list loop drew a finding on one cause in six consecutive looks; the scope sentence, Owner, 2026-12-08, 4:48 pm
+CT.)
 
 **When disposing of findings from a review of a draft, spec or task list, fix only what changes the work, and cut the
 rest:**
@@ -191,13 +193,15 @@ _Id:_ `d7a97cf9`
 Recommend a fix only for a finding that changes the kind of work, its correctness, or what the build would otherwise
 miss: what gets deleted or kept, behavior a user or another unit sees, what a durable record says, whether a required
 check runs. Fix an error the step's own commit gate would catch only when the fix is a line or two. Cut a bookkeeping or
-trivia claim (counts, wording, descriptions of current behavior that change nothing built) rather than correct it. Run
-a fix-check round only when a fix under the first rule changes a step of the plan. The reviewer's brief and rubric stay
+trivia claim (counts, wording, descriptions of current behavior that change nothing built) rather than correct it. Run a
+fix-check round only when a fix under the first rule changes a step of the plan. The reviewer's brief and rubric stay
 unchanged: the rule governs dispositions only, every finding still goes to the Owner, and dismissing one stays the
 Owner's call. If a pass again finds many first-rule findings in new places, recommend cutting the plan back to its rules
-instead of another pass (`c61e28de`). (Owner, 2026-12-07, 1:15 pm CT, in `cutover-decompose-removal`'s task-list
-review: "anything that is implementation detail that doesn't actually impact anything during said impl - would be a
-minor local correction - isn't worth spending time on. anything that changes the kind of work (or correctness of it, or
-prevents it from missing things it would otherwise in impl itself), etc, is". Pass 3 then closed in about an hour.)
+instead of another pass (`c61e28de`). This cuts specification text, never capability: dropping behavior the unit's
+purpose names is a scope decision for the Owner, put as one, naming where the behavior goes (`3e54ee3d`). (Owner,
+2026-12-07, 1:15 pm CT, in `cutover-decompose-removal`'s task-list review: "anything that is implementation detail that
+doesn't actually impact anything during said impl - would be a minor local correction - isn't worth spending time on.
+anything that changes the kind of work (or correctness of it, or prevents it from missing things it would otherwise in
+impl itself), etc, is". Pass 3 then closed in about an hour. The scope sentence: Owner, 2026-12-08, 4:48 pm CT.)
 
 ---
