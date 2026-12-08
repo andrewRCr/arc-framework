@@ -332,3 +332,8 @@ The draft holds each decision, by subject. Settled so far:
   shrink scope. To be written after fix-check round 2 returns. Also binding from 4:54 pm CT (the project's in-force
   list): every cut, split, narrowing or deferral states what the project loses and when it gets it back; to be applied
   to this draft's eight deferrals, its first limit and its non-goals at readiness.
+- `review-evaluator-isolation` corrected two of its entries at 4:59 pm CT, after its own fix check: a requested
+  additional-pass decision is recorded at the ask (`resolveNativeExtraPassJudgment`) and only stops applying once a fix
+  moves the head or the count; and it is the unchanged pre-publication continuation that refuses a fresh judgment,
+  while `arc review local prepare` can record one. Both traced at source by the author and corrected in the two folded
+  bullets at 5:01 pm CT. Fix-check round 2 was launched before the correction, so it reads the earlier wording.
