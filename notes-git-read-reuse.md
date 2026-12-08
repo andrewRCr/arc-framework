@@ -439,4 +439,41 @@ draft retired. The spec carries every binding decision.
 - **Cohort record:** § 2.1's entry in `cohort-state-storage.md` § Shared contracts is written at this stage's save, as
   planning work rather than a task.
 
+## Task-list review (2026-12-08)
+
+Independent review at the task-generation gate, recommended at `Heavy` and approved by the Owner (7:54 am CT), cap 2.
+Rubric: task-audit at full depth with its source-grounding floor at artifact scope. Prompts and reports are kept in
+`.arc/user/andrew/scratch/work-unit/git-read-reuse/adversarial-review/` by content hash, with run copies in
+`~/dev/agents/arc-framework/runs/git-read-reuse/task-list-review/`.
+
+- **Pass 1 of 2.** Headless Codex `gpt-6.2-astra`, xhigh, on a disposable clone of `main` `bab79775`, given the spec,
+  the task list and these notes. Prompt `bc84736c`, report `1e1b0c4c`. Reviewed versions: spec `43cbaa48`, tasks
+  `5839e9dc`, notes `a0841a39`.
+    - Runner `separation-failure`: these notes carried the author's task-generation conclusions (the lock-path and
+      subject-caller lists, the spec review's finding that no lock path bypasses the primitives, the Phase 3 fold's
+      reasoning). The Owner accepted the pass as counting with that note (8:11 am CT). Later looks run without the
+      notes, and the task list no longer cites them.
+    - 15 findings (13 major, 2 minor), all verified at source, all `fix`, approved 8:11 am CT:
+        - F1–F6, one cause, new design (proportionate): the rules of the command's Git context were never stated. F1
+          the shared review context bound work-item ports before a hosted request selects its item; F2 no own-write
+          rule for the holder; F3 the common-directory count spanned two commands and missed two direct readers; F4
+          Task 2.3.c named only the repeating callers; F5 readers making one read, and proofs naming one coordinate, did
+          not share; F6 one `ls-tree` per revision ignored pathspec batches. Fixed by spec § 3.1 item 4's rules and
+          their propagation through items 1–3, § 1, Testing, and Tasks 2.1–2.4.
+        - F7 the Markdown fix kept a failed resolution (Task 2.5); F8 the Phase 3 fold misread the candidate fixture's
+          relative URL and placed the object check in the copy step (Task 3.1.c); F9 per-case cleanup would delete the
+          templates (Task 3.4.a); F10 Task 3.1.b replaced § 5.4's baseline (Tasks 3.1.b, 3.6); F11 no before counts
+          for the loops (Tasks 1.4.b, 1.5.b); F12 the reconcile count also covers paired-reference lookups (Task
+          1.5.b); F13 no item-order test (Tasks 1.2.b, 1.2.c); F14 tip listings run through `rawExec` (Task 1.2's
+          note); F15 the nesting example reversed the lock order (Task 2.1.b). All local corrections.
+    - Corrections made while carrying them out: the coordinate read's form, `rev-parse <oid>^{commit} <oid>^{tree} --`
+      (probed: the `--` keeps a failed revision from being read as a path, and a failure stays a Git process failure),
+      replacing the spec's permitted `cat-file --batch-check`, which § 5.2's counter cannot attribute; delivery's
+      direct common-directory resolutions left as they are; the task list's pointers to these notes removed.
+    - Spec review over the changed contract (author): clean. Grounded: `bindReviewFamilyPorts`' work-item binding,
+      `readGitBlobEntries`' pathspec batches, the two direct readers, no replace-ref or shallow-moving write in `src`,
+      both merge-base readers asking head then base, and `contributionReadFailure` classifying by error type.
+    - Fix check round 1: headless Codex `gpt-6.2-sol`, xhigh, without the notes, over spec `43cbaa48` → `6f712c40`
+      and tasks `5839e9dc` → `c08e4a54`. Prompt `98a1bfd9`.
+
 ---
