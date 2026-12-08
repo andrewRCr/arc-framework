@@ -4,15 +4,15 @@
   decision recorded in that unit's draft.
 - **Purpose:** Make local review through `delegated-agent` the shipped default, make hosted review an opt-in, and remove
   the frontline lane.
-- **State:** Draft — every decision settled (2026-12-08); in the stage's review, after design review pass 1.
+- **State:** Draft — reshaped on 2026-12-08 after a design review's first loop; a fresh review follows.
 - **Created:** 2026-12-08
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** every decision under Design is settled and the inbound entry is disposed; the stage's independent
-  review is running.
+- **Readiness:** maturing. Four decisions were reshaped after design review pass 1 and its fix check (Design); one
+  inbound concern waits on its new home (Inbound dispositions).
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers at this unit's entry read (2026-12-08). A design is
   owed before work can start (the switch, stored records, the withdrawal, the posture's skip), and the lane's surface
   needs a substantial map (Size). It composes and cuts existing pieces, so not `Novel`.
@@ -22,8 +22,8 @@
   default does not need the removal, since with no frontline source `resolveReviewPolicy` returns `skipped` for the
   lane. The cost accepted: the default, a small change, lands with the removal and not ahead of it.
 - **Resolved (2026-12-08):** every item under Design, each decided by the Owner in this unit's pass.
-- **Open:** none.
-- **Next:** the independent review's findings, then capture.
+- **Open:** where the cancel rule (`2b684c4c`) goes, asked of the project manager.
+- **Next:** that answer, then readiness and a fresh review loop.
 
 ## Problem
 
@@ -67,15 +67,17 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   the throughline rules out. Where no evaluator can run, the setting's off value (`review.standard_sources: []`) covers
   the project, and the Owner-accepted stop covers a review that has a completed pass. An Errand's first pass that cannot
   run has neither: `code-review` § Errand stop needs an open pull request and a completed pass or a provider's
-  completion receipt. That case waits on the zero-pass stop `review-orchestration-right-sizing` designs (`bda801cf`),
-  and `arc init` says so. ADR: covered by the new ADR.
-- **The off value removes the obligation to start a review, for an Errand as for a work unit.** With an empty list
-  `resolveReviewPolicy` returns `no-op`, and `readErrandRoutedObligation` still reports `review-required` for an Errand
-  head with no recorded review; that one case is brought into line. An explicit `arc review local prepare` keeps working
-  with an empty list (`createLocalPolicyRequest` forces `delegated-agent` there): off means no review is owed, and an
-  explicit prepare is an explicit ask. A review started that way is carried to its end by the rules any review follows,
-  on both paths: its findings still need their response, its failure still blocks, and its settled result reads as
-  settled. Having prepare refuse on an empty list was the alternative. ADR: covered by the new ADR.
+  completion receipt. The zero-pass stop `review-orchestration-right-sizing` designs (`bda801cf`) covers that case for a
+  `recommended` review only; a `required` review whose first pass cannot run has no planned exit but the off value. `arc
+  init` says what exists at launch and promises nothing further. ADR: covered by the new ADR.
+- **The off value turns code review off, for an Errand as for a work unit.** With an empty list `resolveReviewPolicy`
+  returns `no-op`, and `readErrandRoutedObligation` still reports `review-required` for an Errand head with no recorded
+  review; the Errand status path is brought into line. `arc review local prepare` refuses on an empty list, with a
+  remedy that names the setting. Today `createLocalPolicyRequest` forces `delegated-agent` there, and the review it
+  starts cannot finish: on a throwaway Errand, prepare, attest and reduce succeeded and `arc review resolve` then failed
+  with "attempts must be an ordered unique subsequence of configured sources" (`validateConfiguredAttempts`). Keeping
+  explicit prepare working was the alternative; it needs a continuation designed through response and successor passes
+  on both vehicles. ADR: covered by the new ADR.
 - **The default's reach is stated as it is.** Code review is on by default for a work unit and for an Errand under
   `full` protection. Under the shipped `branch.protection: partial` an Errand is not reviewed, and what `arc init` says
   states that. The gap is not intended: partial protection relaxes branches and pull requests, and a local review needs
@@ -93,26 +95,10 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   ADR: none; temporary, under the pre-release posture.
 - **This repository's setting changes in a change of its own,** apart from the build: `review.standard_sources` goes
   from `[codex-pr,delegated-agent]` to `[delegated-agent]`. Its `arc-config.yml` is tracked, so a branch gets the new
-  list only when it merges base, and a unit in review keeps the list its review began with (the landing rule below keeps
-  it off that base). ADR: none; a project's own configuration value meets none of the five criteria.
-
-### A cancelled review
-
-- **A cancelled local review that never ran reads as a run that never happened** (`2b684c4c`, the second of its two
-  shapes). `cancelLocalReviewCommand` keeps its ended record, which is how the store ends an execution, and writes a
-  mark on it that says the attempt was cancelled. Every reader that asks whether an ended attempt blocks treats a marked
-  attempt as one that never ran, so it blocks neither another source nor an Owner-accepted stop. The mark is needed
-  because the record alone cannot tell the two apart: an attested `failed` result and a cancel both write
-  `terminal-failure` with `consumedPass: false` and no receipt. An attested `failed` run still blocks, and so does a
-  cancel recorded before the mark existed. The mark is a field on the ended attempt, on both store arms; a new outcome
-  value was the alternative, and it would change the retry and release behavior that rests on the ended record. A
-  refused hosted request names the holding operation and its exit. One case stays as it is today: a cancelled attempt
-  that had consumed a conditional next-pass approval. A retry there must keep the original source, scope and coverage
-  (`conditional-retry-contract.ts`), and what becomes of that approval is `review-orchestration-right-sizing`'s
-  (`982cfcf5`). This is on the main path for the posture above: a prepared review whose evaluator cannot run is
-  cancelled, and today that cancel blocks the accepted stop at that head. Withdrawing the attempt and its execution
-  record was the other alternative; it changes how the store ends an execution. ADR: none; it corrects how one recorded
-  outcome is read and adds one field, which meets none of the five criteria.
+  list when it merges base, and a unit whose current pass holds a `codex-pr` attempt is then refused (Traced, A changed
+  source list). So the switch is made when no live unit's current pass holds a hosted attempt, which the project manager
+  checks at the switch. A unit caught keeps the old list on its own branch until its pass settles. ADR: none; a
+  project's own configuration value meets none of the five criteria.
 
 ### The lane's removal
 
@@ -124,13 +110,17 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   `frontline-inactive`, the policy request's `frontlineActive`, and the advisory `unrecordedLaneAdvisory` writes for
   unrecorded frontline progress; the `code-review-frontline` method and the lane's passages in the 18 other shipped
   content files (Size). The standard lane's hosted sources `coderabbit-pr` and `codex-pr` stay.
-- **What stays under a lane-named file moves.** `parseReviewSourceIds` (in `frontline-source-preferences.ts`) parses the
-  standard list too, and `readNativeApprovedFixPassJudgment` (in `native-frontline-window.ts`) reads conditional pass
-  authority for the standard lane. Both keep their behavior under another name. ADR: none; code organization.
+- **What a surviving file uses from a lane-named file moves.** A lane-named file is not deleted whole by its name.
+  Surviving files import 63 exports from 27 lane-named modules (counted from every import of a lane-named module at
+  `a6cb1bece0`); each either goes with the frontline code that uses it or moves under another name, and the spec
+  classifies all 63. Known to move: `parseReviewSourceIds`, which parses the standard list too;
+  `readNativeApprovedFixPassJudgment`, which reads conditional pass authority for the standard lane; and the response
+  binding (`FrontlineResponseBindingSchema` and its bound form), which carries a delivery plan's root Candidate head
+  beside the selected member for requests the standard lane shares. ADR: none; code organization.
 - **A private delivery plan's review target is unchanged.** `selectDeliveryReviewMember` picks the member standard
   review targets by walking each member's frontline state, and keeps the last member when every one is skipped or
   complete, which is every case with no frontline source. With the lane gone the selection is that result: the plan's
-  terminal member. ADR: none; existing behavior kept.
+  terminal member, with its root Candidate head carried as today. ADR: none; existing behavior kept.
 - **Nothing takes the lane's place now.** Where a project wants a second reviewer, the choice was an ordered source or a
   pass rule such as two model families for a sensitive class. Either is new mechanism: no setting asks for complete
   passes from two sources, and no local review record names a model (Traced, Sources). No project asks for it: this
@@ -143,29 +133,28 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   none; temporary.
 - **Stored frontline records are deleted, with no reader kept for them,** under the pre-release posture
   (`DEV-RULES.PROJECT` § Engineering Standards). ADR: none; temporary, under the pre-release posture.
-- **A review in progress crosses the removal by a landing rule, with no mechanism.** The rule: a review record written
-  before the removal is never read by a CLI that has it. Records have two readers. A unit reads its own (Traced, What a
-  stored record holds), so a unit that holds any review record, stored or in flight, does not merge a base that contains
-  the removal; if its landing checkpoint returns `reconcile-base` or `reconcile-regenerable`
-  (`composeCheckpointMovementPlan`), it goes to the Owner and does not merge. And `prepareLocalReview`'s source sweep
-  parses the in-flight record of every pending local review in the repository, whoever owns it
-  (`createNativeLocalSourceSweepRecords`), so no unit on the new CLI can prepare a review while a pending one holds a
-  record the new schemas refuse.
-- **The landing check is a parse, not a list of kinds.** At landing, every live work unit's and Errand's review records
-  and every pending local review's in-flight record are parsed with the new schemas; each failure names a unit that
-  finishes first. A unit that starts review after merging the removal writes the new shapes. Measured here on
-  2026-12-08: no live unit's record carries a frontline value (Traced, Counted), and `main`'s ruleset does not require a
-  current branch, so a unit in review lands on the base it was reviewed against unless its changed paths overlap the
-  base's. Every findings response written before the removal will fail the parse, so the check is run at landing and not
-  taken from this count.
-- **Other projects and other arms.** A project with one installed CLI takes the removal while no review is in progress,
-  since every unit there changes CLI at once. On the stored arm the directories nothing reads (operations, outcomes,
-  evidence, and landed units' in-flight records) are deleted by hand after landing; on the repository arm those
-  directories are live and stay. A unit caught holding old records on the new schemas has no path of its own, since its
-  records cannot be removed and hand edits are barred; it goes to the Owner. Alternatives: schemas that keep accepting
-  the old keys, which is a reader kept; and a verb that removes a unit's review records, which is new mechanism for a
-  one-time event (`review-orchestration-right-sizing` has review records leave at teardown, `914da12d`). ADR: none;
-  temporary, a one-time landing rule.
+- **The removal lands as a quiet cutover, with no mechanism.** The property: once the removal has landed in a
+  repository, no CLI without it writes or reads review state there, and no CLI with it reads review state written before
+  it. Two conditions give that here. At landing no review is in progress: no live work unit or Errand holds a review
+  record, stored or in flight, and no local review's source is pinned. After landing, every checkout takes the removal
+  before its next review command, by merging base or by starting its branch from it. The check at landing is a parse of
+  every live review record with the new schemas, and an empty pin list. ADR: none; temporary, a one-time cutover.
+- **What the cutover costs, and what it accepts.** The project manager holds reviews around the landing: on 2026-12-08
+  that is 14 live units in 19 checkouts, 3 of them active. A unit that reviews on the old CLI after landing, or still
+  holds old records when it must merge, has no recovery of its own, since its records cannot be removed and hand edits
+  are barred; it goes to the Owner. That dead end is accepted for a one-time event among this repository's own units.
+- **Other projects.** One installed CLI serves every unit there, so the upgrade is taken while no review is in progress,
+  and review-gate state written before it is cleared at that moment: on the repository arm
+  `LocalReviewOperationStateStore.readOperationSnapshot` reads one shared operations directory, where an ended frontline
+  record would otherwise stay. In this repository, on the stored arm, the directories nothing reads (operations,
+  outcomes, evidence, and landed units' in-flight records) are deleted by hand after landing.
+- **Alternatives to the cutover.** A rule keyed to which unit merges what: two review looks showed its readers and
+  writers have no closed list (the repository arm's shared directory, the cross-owner sweep in
+  `createNativeLocalSourceSweepRecords`, ended pins, old checkouts that keep writing). Schemas that keep accepting the
+  old keys: a reader kept, with the frontline outcome and decision schemas kept beside it. A schema-version bump, with
+  readers skipping older records so a unit that crosses mid-review reviews again: new mechanism for a one-time event,
+  and `sweepLocalReviewSources` releases the source of any pin it finds no record for. A verb that removes a unit's
+  review records: the same (`review-orchestration-right-sizing` has review records leave at teardown, `914da12d`).
 - **Frontline defects that go with the lane.** `executeFrontlineRun` refuses replay (`uncertain-provider-execution`) and
   `assertFreshRetryAdmission` leaves no reachable retry (`70ed5312`); stale private frontline dispositions were selected
   as pending corrections (`review-fix-response-invalid`, `review-fix-response-ambiguous`; `0811a49e`). Both are folded
@@ -178,10 +167,18 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   this repository's setting or the lane's removal (Coordination). ADR: none; a planning boundary meets none of the five
   criteria.
 - **A changed source list is not this unit's.** A review whose source leaves the list mid-review can be stranded
-  (Traced, A changed source list). This repository's switch does not need the fix, since the landing rule keeps a unit
-  in review on its own list, and the rule that would fix it has three readers and belongs with the source-order design
-  in `review-source-authority`, which holds it as an inbound entry (Coordination). Building the rule here for the
-  work-unit path alone was the alternative; a design review showed it incomplete. ADR: none; a planning boundary.
+  (Traced, A changed source list). The rule that would fix it has three readers and belongs with the source-order design
+  in `review-source-authority`, which holds it as an inbound entry (Coordination); until it lands, this repository's
+  switch is timed by hand (The default). Building the rule here for the work-unit path alone was the alternative; a
+  design review showed it incomplete. ADR: none; a planning boundary.
+- **The cancel rule is not this unit's.** A cancelled local review that never ran blocks another source and an
+  Owner-accepted stop at its head (`2b684c4c`). The fix needs a mark the record does not have, since an attested
+  `failed` result and a cancel write the same record (Traced, A cancelled review); it must reach an Errand's
+  hand-composed `arc review resolve` request, which carries no stored mark; and it rests on the accepted stop's basis
+  and the fate of a consumed conditional approval, which `review-orchestration-right-sizing` designs (`bda801cf`,
+  `982cfcf5`). Local review ships as the default with that trap known: a prepared review is run and attested, or
+  cancelled only to be run again, or left behind by a new head. Building the mark here was the alternative; two review
+  looks showed it incomplete on the Errand path. ADR: none; a planning boundary.
 
 ## Size
 
@@ -196,8 +193,8 @@ Measured at `a6cb1bece0`.
 | Shipped methods, workflows, strategies and config     | 19    | not sized            |
 
 - The extraction's figure is the first two rows: gross lines in files named for the lane, about 13,400. Matching lines
-  under-count an edit, so the total is unknown above that floor, and not all of the floor is deletion: two of those
-  files hold behavior the standard lane keeps (Design, What stays under a lane-named file moves).
+  under-count an edit, so the total is unknown above that floor, and not all of the floor is deletion (Design, What a
+  surviving file uses from a lane-named file moves).
 - That floor includes `providers/coderabbit/executable.ts` and `process.ts` (249 lines), which only
   `frontline-run-composition.ts` imports.
 - 34 of the 117 shared source files import a lane-named module, and 16 name the lane more than 15 times
@@ -326,16 +323,18 @@ Three things the Errand half showed:
   (`source-outcome-terminal-failure`), and the same request carrying an Owner-accepted terminus returned the same
   (`2b684c4c`). The request was composed by hand, so this shows the policy's order and not the cancel carried end to
   end.
-- **The off value is not off for `arc review local prepare`.** With `review.standard_sources: []`, `arc review resolve`
-  returned `no-op / none`, and `arc review local prepare` returned `ready / launch-review`.
+- **The off value is not off for `arc review local prepare`, and the review it starts cannot finish.** With
+  `review.standard_sources: []`, `arc review resolve` returned `no-op / none`, and `arc review local prepare` returned
+  `ready / launch-review`. Attesting a clean result and reducing it succeeded; `arc review resolve` naming that attempt
+  then failed (`unexpected-failure`, "attempts must be an ordered unique subsequence of configured sources").
 
 **What the removal must reach, seen in the walk.**
 
 - Every standard review's requirement carries the routing reason `frontline-inactive` (`applyAssuranceAndActivity` adds
   it whenever the frontline activity is off), and the response's policy request carries `frontlineActive: false`. Both
   are stored with the review.
-- `arc review pre-publication` wrote "The frontline lane has no durable progress at this head…" to stderr on the call
-  that found frontline progress unrecorded (`unrecordedLaneAdvisory`), one of its five calls.
+- `arc review pre-publication` writes "The frontline lane has no durable progress at this head…" to stderr on each call
+  that finds frontline progress unrecorded (`unrecordedLaneAdvisory`).
 
 **Seen in the walk, not this unit's.**
 
@@ -350,21 +349,19 @@ Three things the Errand half showed:
 
 ## Inbound dispositions
 
-| Entry      | Outcome | Fold location                | Reason                                              |
-| ---------- | ------- | ---------------------------- | --------------------------------------------------- |
-| `2b684c4c` | fold    | Design, A cancelled review   | This unit's own change covers it, in its 2nd shape. |
+| Entry      | Outcome        | Location                                   | Reason                                         |
+| ---------- | -------------- | ------------------------------------------ | ---------------------------------------------- |
+| `2b684c4c` | hold elsewhere | asked of the project manager, 2026-12-08   | Design, The cancel rule is not this unit's.    |
 
 ## Scope
 
 - The shipped default for `review.standard_sources` in the packaged config and the catalog, and what `arc init`, the
   config file and the setup workflow say about it.
-- The off value on the Errand status path.
-- The cancel mark, and its reading wherever an ended attempt is asked whether it blocks.
-- The frontline lane's code, tests, settings, methods and workflow text (Design, What goes), with the two behaviors that
-  move.
+- The off value: the Errand status path, and `arc review local prepare`'s refusal on an empty list.
+- The frontline lane's code, tests, settings, methods and workflow text (Design, What goes), with what surviving files
+  use from it moved.
 - The new ADR.
-- The landing check, run once at landing.
-- This repository's setting, as a change of its own.
+- The cutover's landing check, run once.
 
 ## Non-goals
 
@@ -374,10 +371,11 @@ Three things the Errand half showed:
   project asks for one.
 - Config migration, and notices for removed keys or the changed default.
 - Review for an Errand under partial protection (`review-orchestration-right-sizing`, `c968060e`).
-- An accepted stop for a review with no completed pass, and the fate of a conditional approval a cancelled pass consumed
-  (`review-orchestration-right-sizing`, `bda801cf` and `982cfcf5`).
-- A rule for a source list that changes while a review is in flight (`review-source-authority`).
-- A reader, a migration or a removal verb for review records written before the removal.
+- A cancelled, unrun review that still blocks its head (`2b684c4c`), an accepted stop for a review with no completed
+  pass (`bda801cf`), and the fate of a conditional approval a cancelled pass consumed (`982cfcf5`).
+- A rule for a source list that changes while a review is in flight (`review-source-authority`, `a5a53f8e`).
+- A reader, a version skip, a migration or a removal verb for review records written before the removal.
+- This repository's own source list, which changes in a change of its own.
 - The evaluator's isolation (`review-evaluator-isolation`).
 - The pages under `docs/`, which the documentation sweep rewrites as a whole (`docs-content-sweep`).
 
@@ -388,8 +386,8 @@ Three things the Errand half showed:
 - `review-evaluator-isolation` splits off the slice the default's change needs (the non-author boundary across chunking,
   report storage and compaction recovery). That slice lands before this unit or with it; which is settled with that unit
   once the slice is sized.
-- The landing rule (Design, The lane's removal) binds the order of any unit whose change overlaps the review gate; the
-  project manager holds it for this repository and for other projects' CLI upgrades.
+- The project manager holds the quiet cutover (Design, The lane's removal) for this repository and passes it to other
+  projects' CLI upgrades, and checks this repository's source-list switch when it is made.
 - `review-guidance-cut` also changes `code-review-frontline` and `code-review-standard`; whichever lands second re-reads
   its list against the other's change.
 - `review-source-authority` and `host-policy-evidence` design hosted review, which becomes an opt-in here.
@@ -399,6 +397,6 @@ Three things the Errand half showed:
 - The rule files' owner changes `AGENT-BRIEF.ARC`'s review-authority paragraph, which names `code-review-frontline`.
 - `review-orchestration-right-sizing` holds review for an Errand under partial protection as its inbound entry
   `c968060e`, routed from this unit's walk on 2026-12-08. It also owns the zero-pass accepted stop (`bda801cf`) and the
-  fate of a consumed conditional approval (`982cfcf5`), which bound this unit's cancel rule.
+  fate of a consumed conditional approval (`982cfcf5`).
 
 ---
