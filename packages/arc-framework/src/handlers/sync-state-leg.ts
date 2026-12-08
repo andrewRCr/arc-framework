@@ -13,7 +13,7 @@ import { syncStoreDesignationSite } from "../prompts/sync-store-designation.js";
 import { offerStoreDesignation, type StoreDesignationPorts } from "./store-designation.js";
 import type { LegOutcomeRecord } from "./sync.js";
 
-/** The state leg's pull and push, reported in place of the notes leg. */
+/** The state leg's pull and push. */
 export interface StateLegOutcome { readonly pull: LegOutcomeRecord; readonly push: LegOutcomeRecord }
 
 /** The leg's records, whether it failed, and the push's figures over their bounds, when any are. */

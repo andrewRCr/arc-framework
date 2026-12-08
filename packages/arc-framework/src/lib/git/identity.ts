@@ -2,7 +2,7 @@
  * Identity resolution for ARC user directories.
  *
  * Resolves the developer's identity for `user/{identity}/` directory naming,
- * git notes refs, and session state paths. Lookup sequence:
+ * the store's per-identity refs, and session state paths. Lookup sequence:
  * 1. `git config arc.identity` (set during init)
  * 2. Slugified `git config user.name` (available in any git repo)
  * 3. Interactive prompt (if a prompt function is provided)

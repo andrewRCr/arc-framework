@@ -66,7 +66,6 @@ test out of unit; executing native tools or composing real modules across those 
 - Update flow: three-way merge results across file sets
 - Status/diff accuracy against real file state
 - Manifest read/write round-trips
-- Session save/load with real git notes
 - Skill generation from canonical definitions
 
 ### E2E (`__tests__/e2e/`)
@@ -84,7 +83,6 @@ Full CLI invocation in temporary git repos. Exercises the complete user-facing p
 - `arc init` in a fresh repo → verify complete installed state
 - Init → modify → `arc update` → verify customizations preserved
 - Init → `arc health` / `arc diff` → verify output accuracy
-- `arc session save/load/push/pull` round-trips
 - Round-trip: init → customize → update → verify
 
 ## Test-First Decisions in This Codebase
