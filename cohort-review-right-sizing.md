@@ -30,7 +30,12 @@ the Errand and the singleton onto one head-bound model. No member records a depe
   turn it down, as information. The reason: "a reviewer is never the author" is in what must hold, and with empty
   defaults a new install has no non-author review until someone configures one. Owners: `local-review-default` for code
   review's default; `review-activity-contracts` for the two audit settings. Not measured: what the posture costs a
-  typical project in tokens.
+  typical project in tokens. Its reach today is narrower than "on by default" reads: under the shipped
+  `branch.protection: partial` an Errand commits directly to base with no review step (`run-errand` § Ship — partial
+  protection) and has no stored record for a review to bind to, so the default reaches work units and full-protection
+  Errands only. That is not intended (the Owner, 2026-12-08, 12:37 pm CT, in `local-review-default`'s planning).
+  `local-review-default` states the limit in its draft and in `arc init`'s text; `review-orchestration-right-sizing`
+  holds the inbound entry (`c968060e`) for the partial Errand's review.
 
 ### Soft coordination
 
