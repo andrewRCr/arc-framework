@@ -75,7 +75,11 @@ Phase-close platform runs:
   (`48135430759`) had finished, so neither cancelled the other. It queued for about 50 minutes and was cancelled just
   after it started by Phase 6's dispatch, whose full pair at the later head covers both phases.
 - **Phases 5–6** (`6004ab6cc3..cd081f0043`): run `48148962340`, the full pair at Phase 6's head, which is also Task
-  6.4's hosted run.
+  6.4's hosted run. It passed on its second attempt. The first attempt's only failure, Windows shard 5's
+  `integration/git-executor-cancellation.test.ts` › "ends the plain HTTP transport with its hung fetch", timed out at
+  103 s; the rerun passed it in 3.4 s, and `main`'s nightly `48028489830`, at this branch's merge base, in 2.4 s. The
+  branch changes nothing on its path but two `change-facts.ts` list entries. The `save-relock` case passed on Windows
+  shard 7 in both attempts.
 - **The `save-relock` timeout's disposition** (Owner, 2026-12-08, 1:39 pm CT): a case running at its limit on hosted
   Windows, not a regression of this unit's; its evidence was added to `test-suite-contention-hardening`'s inbound
   `6bd28353`, and the limit stays unchanged.
