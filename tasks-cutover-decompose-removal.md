@@ -56,7 +56,7 @@ _Purpose:_ Delete the 31 old-machine modules in three batches. A batch deletes a
 it is already gone or goes in the same batch, so both type checks stay green at every commit; each test edit goes with
 the step that breaks it.
 
-### `[ ]` **2.1 Delete the repository command layer**
+### `[x]` **2.1 Delete the repository command layer**
 
 - _Goal:_ The repository-backed command, finish, preflight and base-advancement modules are gone, and nothing live
   imports them.
