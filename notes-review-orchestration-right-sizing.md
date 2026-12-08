@@ -188,3 +188,23 @@ The draft holds each decision, by subject. Settled so far:
   refusal, so the cancel mark is not involved. A void of a run that counted is the lane's existing additional-pass
   decision. So this unit's ask carries one new stop and one new line, and the two units share no seam in the policy
   driver.
+- Returned at 3:19 pm CT: 5 critical, 20 major and 3 minor findings, verdict not formalization-ready. Report look file
+  `3c0ff19be3c02c80dd67c74f8965345a02510de60b1113866c66a6d081201d25.md`. The reviewer could not read the store, so the
+  inbound-empty claim, stored approvals and other units' drafts are ungraded.
+- Verified by the author, 3:20 to 3:35 pm CT: all 28 supported. The four Git probes reproduce in scratch repositories
+  (a fix read that moves the starting point past content base absorbed and later reverts; a fixed head whose base takes
+  the branch's first commit and reverts it; a partial Errand's branch push landing a later unread commit; a partial
+  Errand's merge base with its own local base branch being `HEAD`). Each source claim was checked at `5f84d50571`.
+- Origins of the 25 critical and major findings: 15 sit in text written in the shaping that answered the first loop
+  (the restated rule's chain step, the marks' witness, the hosted witness, the design parts bound at launch, the record
+  rule, the hosted-only arm, one record per look, the cancel mark, the zero-pass stop, the archive's place); 10 sit in
+  text the first loop also read (the unchanged-head exemption, the partial Errand's push and base, reopening, the fix
+  read confirming criteria, the advance word and the manual commit stop, one ask per look, the design reaching a hosted
+  reader, the throughline's shipped home, the hosted-request owner index). Reading: sustained non-convergence, since
+  most originate in new design the last look drew and need new design again.
+- Two statements the author made to the Owner at 2:45 pm CT are refuted by this pass: that no open unit re-runs a look
+  under the record rule (findings 11 and 12), and that merging base is the remedy for an older checkout (finding 13,
+  before this unit lands).
+- At 3:23 pm CT `local-review-default` split: `frontline-lane-removal` (planned, in the cohort) starts with a version
+  boundary for stored review state. The Owner approved repointing this unit's `Depends On` to it (3:15 pm CT, relayed
+  by that session and the project manager); the move and the reopened record rule go to the Owner here.
