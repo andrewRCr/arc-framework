@@ -53,6 +53,33 @@ describe("terminal presentation", () => {
     }
   });
 
+  it("cancels progress and leaves the command running its cleanup after SIGINT", () => {
+    const streams = captureStandardStreams();
+    const onInterrupt = vi.fn();
+    const spinner = p.spinner({ onInterrupt, cancelMessage: "Interrupted." });
+    const listeners = new Set(process.listeners("SIGINT"));
+    const previousExitCode = process.exitCode;
+    spinner.start("Running");
+    const interrupt = process.listeners("SIGINT").find((listener) => !listeners.has(listener));
+    try {
+      expect(interrupt).toBeDefined();
+      interrupt?.("SIGINT");
+      interrupt?.("SIGINT");
+
+      expect(spinner.isCancelled).toBe(true);
+      expect(onInterrupt).toHaveBeenCalledOnce();
+      expect(process.exitCode).toBe(130);
+      expect(streams.stdout.join("")).toContain("Interrupted.");
+      expect(process.listeners("SIGINT")).toContain(interrupt);
+
+      spinner.stop();
+      expect(process.listeners("SIGINT")).not.toContain(interrupt);
+    } finally {
+      spinner.clear();
+      process.exitCode = previousExitCode;
+    }
+  });
+
   it("keeps an output the caller names inside a machine-output scope", () => {
     const named: string[] = [];
     const sink = new Writable({
