@@ -35,7 +35,8 @@ opt-in. The lane's removal was planned there as mostly deletion. Four design rev
   unit's review state.
 
 Any change that takes something away from the review model meets both. `review-orchestration-right-sizing` chose "stored
-review shapes only gain" for that reason.
+review shapes only gain" for that reason, and withdrew it once this unit's boundary existed to build behind (the Owner,
+2026-12-08, 3:49 pm CT).
 
 **Success signal.** `arc review frontline` and the frontline settings no longer exist, and source, tests and shipped
 content no longer name the lane. A unit that crosses the boundary in the middle of its review reaches
@@ -94,6 +95,12 @@ A bounded read by this session with two partial source inventories. Treat it as 
 - **Configs that still name the removed keys.** Today `validateConfigFile` warns on an unknown key and
   `readConfigSettings` ignores it. Whether that is enough under the pre-release posture, or `config-migration-registry`
   takes the keys' removal, is undecided.
+- **An older checkout that has no newer build to merge.** Before a format-raising unit lands, base holds no build that
+  reads its records, so the decoder's remedy ("Return to the merge base or rebuild…") leads nowhere. An older checkout
+  can still meet those records: its cleanup sweep for a shared review source parses another owner's pinned in-flight
+  record and reads that owner's outcome (`createNativeLocalSourceSweepRecords`). This unit's own build has the same
+  exposure while it is unlanded. Reported from `review-orchestration-right-sizing`'s second design review (its finding
+  13); not re-read here.
 - **The storage contract.** The boundary changes how the store reads records; its register row in the `state-storage`
   cohort is to be found before design.
 
@@ -200,10 +207,12 @@ Measured at `a6cb1bece0`.
 
 ## Coordination
 
-- `review-orchestration-right-sizing`'s model assumes one lane, so it lands after this unit. Its `Depends On` still
-  names `local-review-default`; the Owner approved repointing it here (2026-12-08, 3:15 pm CT), and the move is that
-  unit's owner's to make. A boundary would also let that unit change stored shapes and not only add to them, which
-  reopens its "shapes only gain" decision; that is the Owner's.
+- `review-orchestration-right-sizing` lands after this unit, and its `Depends On` names it. Its model assumes one lane,
+  and its record changes go behind this unit's boundary: its "stored review shapes only gain" rule is withdrawn (the
+  Owner, 2026-12-08, 3:49 pm CT, as that unit's session reports). It designs no crossing of its own, raises the format
+  of each kind it changes, and accepts that a unit in the middle of a review at its landing redoes that review. So the
+  boundary has a second consumer, and its design covers a later unit raising a kind's format, not only this unit's one
+  crossing.
 - `review-source-authority` builds after this unit: its three design sections are written against the frontline lane,
   and its inbound entries on frontline targets and outcomes (`c7d9455d`, `26b6845e`) go moot with it.
 - `review-guidance-cut` also changes `code-review-frontline` and `code-review-standard`; whichever lands second re-reads
