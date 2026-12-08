@@ -63,51 +63,33 @@ compares the same tests on both revisions.
 - _Goal:_ The ref backend's `readMany` and `lookupSlugs` return, in input order, each item's single-call result from one
   tip listing per attempt, and fail the whole call, with no results, on any thrown failure.
 
-- _Context:_ Per-item equivalence is the contract. Item `i`'s result is what one `read({ reference: references[i] })` or
-  `lookup({ kind: "slug", slug: slugs[i] })` would return against the same captured state: the same record or match,
-  and the same refusal.
-
-- _Note:_ `createRefReadFixture` (`__tests__/helpers/store/ref-read.ts`) already counts a ref store's Git processes.
-  Recording the arguments its `rawExec` receives, which runs `readRefTips`' `for-each-ref`, shows how many tip listings
-  a call takes.
-
     - `[ ]` **1.2.a The optional members on the contract**
-        - `Store` and `ReadOnlyStore` (`lib/store/contract.ts`) gain optional
-          `readMany(input: { references: readonly RecordReference[] })` and
-          `lookupSlugs(input: { slugs: readonly Slug[] })`, each resolving to one `StoreResult` per item in input order.
+        - `Store` and `ReadOnlyStore` carry optional `readMany` and `lookupSlugs`, each resolving to one `StoreResult`
+          per item in input order and rejecting on a thrown failure.
 
     - `[ ]` **1.2.b `readMany` in `refReadOperations`**
-        - One public operation: one `createRefReadCoordinator().read`, one `withRefOperation` scope, identity resolved
-          once (`withOperationIdentity`), and objects read through that operation's `GitBatchReadScope`.
-        - One `readRefTips` per attempt, shared by every item that needs a listing and listed again within the attempt
-          only when `retryTornRefListing` retries a torn listing. A work-item or cohort UID read whose live ref
-          resolves to a commit takes none (`readUidRefRecord`).
-        - Build `test-first` (one behavior at a time):
-            - The existing single-read suites pass through `readMany`, with one item and with several.
-            - A batch mixing a present record with a missing, an unreadable, an archived (`readArchivedRecord`) and a
-              person-owned one returns each item's single-call result, its `version` and `conflicts` included.
-            - A batch of name-resolved items takes one tip listing, and a UID item whose live ref resolves to a commit
-              takes none.
-            - An item refused for missing conflict evidence is refused exactly as its single read refuses it, with
-              the listing that read takes to name history refs (`missingHistoryRefs`).
-            - A failure thrown by the listing, the batch reader or any item fails the call with no results, including
-              after an earlier item's refusal.
-            - Items are read one at a time in input order: a later item's read starts only after the earlier one
-              settles, and none starts after a thrown failure, so no read uses the operation's closing batch reader.
-            - An empty batch returns `[]` and starts no Git process.
-            - A store directory that vanishes mid-call re-runs the whole batch (`restartOnVanishedStore`), with one
-              listing per attempt.
+        - `readManyRefRecords` admits and reads each reference in turn inside one `restartOnVanishedStore` attempt,
+          sharing one lazily taken tip capture with the single read's own path (`readBoundRecord` takes a capture
+          callback; `admitPointReference` holds the key and personal-identity checks both share). The read-source
+          view carries it too.
+        - `store-ref-read-many.test.ts` covers the shared listing, identity and reader, no listing for live UIDs, a
+          torn listing, the empty batch, listing, reader and item throws, strict order, and a full restart;
+          `store-ref-archive.test.ts` a mixed batch against single reads; `store-ref-conflict-history-missing.test.ts`
+          the missing-evidence refusal with its history listing. `store-ref-read.test.ts` runs its point reads
+          through the single call, a batch of one and a batch of several (`point-read-routes.ts`), whose surrounding
+          items must equal their own single reads; process-count assertions stay on the single route.
 
     - `[ ]` **1.2.c `lookupSlugs` in `refReadOperations`**
-        - One lookup capture (`readLookupTrees`) per attempt, each slug matched against it through
-          `lookupCapturedRefTrees`.
-        - Build `test-first` (one behavior at a time):
-            - The existing slug-lookup suites pass through `lookupSlugs`, with one slug and with several.
-            - Per-slug refusals survive the batch: an unreadable holder (`lookupSkippedRefusal`), `ambiguous-match`
-              with its tie and remedy, and `not-found`.
-            - Several slugs take one tip listing and one tree capture.
-            - An empty input starts no Git process, and a thrown failure fails the call with no results.
-            - Slugs are matched one at a time in input order, and none after a thrown failure.
+        - `lookupRefSlugs` matches every slug against one `readLookupTrees` capture per attempt through the single
+          lookup's own capture and match (`withLookupCapture`, `matchLookupCapture`).
+        - `store-ref-lookup-slugs.test.ts` covers one capture and listing, per-slug refusals, the empty input, capture
+          and match throws, order, and replay after the store vanishes; `store-ref-lookup.test.ts` and
+          `store-ref-lookup-ties.test.ts` run their slug cases through the three routes.
+
+- _Outcome:_ The lazy compositions' forwarding, listed under Task 1.3.a, landed here: tests may reach the ref backend
+  only through `createRefStore`, so `lazyStore` and `lazyReadStore` fix at composition whether they offer the batched
+  reads (an empty batch builds no backend), `createRefStore` and `createReadSourceStore` offer them, and `selectStore`
+  offers neither until Task 1.3.
 
 ### `[ ]` **1.3 The stores that offer the batched reads, and the views that do not — § 2.1**
 
