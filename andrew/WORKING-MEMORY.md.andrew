@@ -76,9 +76,9 @@ capture, stop as now. The known cases and their captures are listed in `PM-NOTES
 
 **Don't run `arc review local prepare` as a probe, and cancel a prepared local review only to re-run it locally — a
 cancelled dispatch blocks another source and an Owner-accepted stop at that head:**
-_Remove when: the work unit that takes "Let a prepared, unlaunched local review be withdrawn or superseded"
-(`review-source-authority`'s inbound entry `2b684c4c`) lands, so a cancelled dispatch that never ran no longer blocks
-its head._
+_Remove when: the work that takes "Let a prepared, unlaunched local review be withdrawn or superseded"
+(`review-orchestration-right-sizing`'s inbound entry `2b684c4c`) lands, so a cancelled dispatch that never ran no
+longer blocks its head._
 _Id:_ `fc589155`
 
 `prepare` admits a pending local pass, and while it is pending `arc review hosted request` refuses "Hosted review
