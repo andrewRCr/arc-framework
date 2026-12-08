@@ -785,30 +785,6 @@
 - _Routing update (2026-10-19):_ Future optional reconcile design must preserve typed planner, disclosed overlap, new-
   head checks, applicability and exact-head authority. No early base mutation is authorized.
 
-### `[ ]` **Mark a held review correction on the delivery continuation's stops**
-- _WU_Target:_ `delivery-rebuild-continuity`
-- _Shapes:_ `The correction continuation: a typed mark for a held correction on its stops`
-- _Created:_ `2026-10-19`
-- _Id:_ `34b2d81e`
-
-- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-19).
-
-- _Observation:_ under `review-coverage-cadence` D6, while a delivery is bound, a fix that the base-merge check prompts
-  lands as a correction task in the owning member's section, under a plan revision, through
-  `arc delivery review-fix continue -`. It is authored only when the continuation holds no other correction: no
-  unsettled approved review response and no pending verification (`inspectDeliveryEntry`,
-  `lib/delivery/entry-inspection.ts`). Until it lands, the member takes no pass request (`request-review`) and no
-  landing preparation (`member-discharged` or `settled` with `continue-reconcile`). Today's `review-status-required`
-  result (`handlers/delivery-execution.ts`) carries no mark of the correction the continuation holds, nor of an approved
-  fix not yet authored, and `arc delivery position` reads neither a pending response nor a pending verification, so only
-  the agent holds the member out.
-
-- _Approach:_ a typed mark on the continuation's stops naming a held correction, and a way for the continuation to learn
-  of an approved fix the check produced, since the check itself stores nothing; then status and position can refuse the
-  pass request and landing preparation themselves.
-
-- _Captured during:_ `review-coverage-cadence` draft-design, 2026-10-16.
-
 ### `[ ]` **Decide whether a review fix may land before the Owner's choice at a bound applicability stop**
 - _WU_Target:_ `delivery-rebuild-continuity`
 - _Shapes:_ `The applicability obligations, traced: a fix landing before the choice at a bound stop`
