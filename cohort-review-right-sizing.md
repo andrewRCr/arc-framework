@@ -20,6 +20,15 @@ the Errand and the singleton onto one head-bound model. No member records a depe
   `review-orchestration-right-sizing`, in `draft-review-orchestration-right-sizing.md` § Throughline. Consumers: every
   member.
 
+- **The review posture** (the Owner, 2026-12-08). Fresh-context review is on in the shipped default for all three
+  activities: planning audits, the independent verification read, and code review. Each activity has its own setting
+  and its own off value; there is no master switch. `Class` sets how many passes. Each pass runs at a point that
+  already exists, so the posture adds no stop, and where no subagent can run the pass is skipped with a note. `arc
+  init` states the posture and how to turn it down, as information. The reason: "a reviewer is never the author" is in
+  what must hold, and with empty defaults a new install has no non-author review until someone configures one. Owners:
+  `local-review-default` for code review's default; `review-activity-contracts` for the two audit settings. Not
+  measured: what the posture costs a typical project in tokens.
+
 ### Soft coordination
 
 - `review-guidance-cut` and `local-review-default` both change `code-review-frontline` and `code-review-standard`.
