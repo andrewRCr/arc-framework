@@ -14,15 +14,4 @@ export {
   type MergeResult,
 } from "./merge.js";
 
-export {
-  acquireAdvisoryLock,
-  releaseAdvisoryLock,
-  AdvisoryLockTimeoutError,
-  type AdvisoryLockHandle,
-  type AdvisoryLockOptions,
-  type IsProcessAliveFn,
-} from "../advisory-lock.js";
-
-export { getNotesLockPath } from "./notes-lock.js";
-
 export type { CrossWuShape } from "./types.js";

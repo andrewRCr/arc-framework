@@ -216,8 +216,6 @@ export {
   type RunHeadHashStatusOptions,
 } from "./head-hash.js";
 
-export { shortHash } from "./short-hash.js";
-
 export {
   resolveWorktreeLocation,
   type WorktreeLocationParams,

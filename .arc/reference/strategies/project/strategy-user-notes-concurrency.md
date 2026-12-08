@@ -3,8 +3,9 @@
 The per-identity notes lock serializes a read-modify-write of an identity's personal state that cannot carry a native
 expected-version check, or whose plan must not change between its read and its write. **Every holder takes the lock
 through `getNotesLockPath` and `lib/advisory-lock.ts`, and holds it from the read that decides a write through that
-write, unless the write checks its own expected version: then the hold ends before the write, and a version conflict
-replans under a fresh hold** · `[invariant]`.
+write** · `[invariant]`. The one exception is a holder whose write goes through a writer that takes the lock itself:
+it releases its hold before that write, the writer checks the expected version inside its own hold, and a version
+conflict replans under a fresh hold.
 
 Consult this strategy before adding or changing a holder of the notes lock.
 
@@ -49,11 +50,11 @@ drops a same-process sibling's acquisition.
 
 When reviewing a holder of the notes lock, ask:
 
-- Does the read that decides the write run inside the same hold as the write? Where the write checks its own
-  expected version instead, does the hold end before the write, so a writer that takes the lock never waits on it?
+- Does the read that decides the write run inside the same hold as the write? Only where the write goes through a
+  writer that takes the lock itself does the hold end before it, with that writer checking the expected version.
 - Does it take the lock through `getNotesLockPath` and `lib/advisory-lock.ts`, never through a lockfile of its own?
-- Where a backend write also checks an expected version, does a conflict re-read and replan rather than write a stale
-  plan?
+- Where a backend write also checks an expected version, does a conflict refuse, or re-read and replan, rather than
+  write a stale plan?
 - Does it release the lock on every path, failure included?
 
 ---

@@ -322,7 +322,7 @@
     },
     "system/arc-config.yml": {
       "classification": "Configurable",
-      "pristine_hash": "2ef64ac8d8eb1471bd72abaf2eb04f7f7a515120b9eb797332cd4ec88e2ff288"
+      "pristine_hash": "50e95f70767dbf5127afc15c851ab5655269af940be0d35dcb5f7bb8ad73cf90"
     },
     "system/methods/README.md": {
       "classification": "Framework",

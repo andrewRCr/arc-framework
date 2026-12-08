@@ -39,7 +39,7 @@ export interface MissingBaselineResolution {
  * @param plan - The change plan over the stored baselines
  * @param manifest - The committed manifest, whose `pristine_hash` records each file's installed content
  * @param arcDir - Absolute path to the `.arc/` directory
- * @param reads - Raw and merge-view reads
+ * @param reads - File reads
  * @param renderCtx - Template rendering context
  * @returns The recovered baselines and the customized files with none
  */
@@ -71,7 +71,7 @@ export async function resolveMissingBaselines(
       : [current, updated].find((side) => hashContent(side) === installedHash);
     if (baseline !== undefined) {
       resolution.recovered[entry.outputPath] = baseline;
-    } else if (await reads.readFile(path) !== updated) {
+    } else if (current !== updated) {
       resolution.edits.push(entry.outputPath);
     }
   }

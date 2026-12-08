@@ -1005,11 +1005,6 @@
       "count": 1
     }
   },
-  "src/lib/git/short-hash.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    }
-  },
   "src/lib/git/worktree-roster.ts": {
     "arc/store-raw-state": {
       "count": 1

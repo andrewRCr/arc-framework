@@ -167,7 +167,7 @@ describe("errand-ref cross-clone sync regression", () => {
       process.chdir(harness.cloneA);
       try {
         await handleSync({ json: true }, undefined,
-          makeInteractionContext({ noInput: true, yes: "authority", machineReadable: true }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
+          makeInteractionContext({ noInput: true, machineReadable: true }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
       } finally {
         const written = stdoutWrite.mock.calls.map((call) => String(call[0])).join("");
         stdoutWrite.mockRestore();
@@ -233,7 +233,7 @@ describe("errand-ref cross-clone sync regression", () => {
       process.chdir(harness.cloneA);
       try {
         await handleSync({ json: true }, undefined,
-          makeInteractionContext({ noInput: true, yes: "authority", machineReadable: true }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
+          makeInteractionContext({ noInput: true, machineReadable: true }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
       } finally {
         const written = stdoutWrite.mock.calls.map((call) => String(call[0])).join("");
         stdoutWrite.mockRestore();
@@ -310,7 +310,7 @@ describe("errand-ref cross-clone sync regression", () => {
         const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
         try {
           await handleSync({ json }, { ...capture.output, jsonMode: json },
-            makeInteractionContext({ noInput: true, yes: "authority", machineReadable: json }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
+            makeInteractionContext({ noInput: true, machineReadable: json }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
           return { text: stdoutWrite.mock.calls.map((call) => String(call[0])).join(""), warnings: capture.stderr };
         } finally {
           stdoutWrite.mockRestore();
@@ -371,7 +371,7 @@ describe("errand-ref cross-clone sync regression", () => {
       process.chdir(harness.cloneA);
       try {
         await handleSync({ json: true }, undefined,
-          makeInteractionContext({ noInput: true, yes: "authority", machineReadable: true }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
+          makeInteractionContext({ noInput: true, machineReadable: true }), createStore(createDefaultStorePorts({ checkoutRoot: harness.cloneA })));
       } finally {
         const written = stdoutWrite.mock.calls.map((call) => String(call[0])).join("");
         stdoutWrite.mockRestore();

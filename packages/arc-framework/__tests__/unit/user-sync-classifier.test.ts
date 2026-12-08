@@ -33,6 +33,6 @@ describe("classifyUserSyncPath", () => {
   });
 
   it("classifies a root-level dotfile as never-synced", () => {
-    expect(classifyUserSyncPath(".sync-state.json")).toBe("never-synced");
+    expect(classifyUserSyncPath(".hidden-state.json")).toBe("never-synced");
   });
 });
