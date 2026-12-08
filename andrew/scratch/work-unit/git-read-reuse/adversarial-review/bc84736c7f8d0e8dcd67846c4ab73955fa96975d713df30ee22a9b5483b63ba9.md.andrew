@@ -1,0 +1,96 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Advisor: none. Do the work yourself; don't delegate.
+
+Working directory: a disposable clone of the repository at `main` commit `bab79775`. All paths below are relative to
+it. You may write only under `review-probes/`; the code, its Git configuration and every repository stay read-only.
+Running tests is not required. If you run one, route it as `arc-offload npm run -s test:file -- <repository-relative
+file>` from the clone's root.
+
+Rubric:
+- `task-audit` at `full` depth, scope: the full task list. Read `.arc/system/methods/task-audit.md` and its grounding
+  floor, `.arc/system/methods/source-grounding.md`, at `artifact` scope, before forming any finding. Map findings into
+  `critical` / `major` / `minor` by task-audit's severity interpretation; grounding findings keep source-grounding's.
+- Gate question: is this task list ready to execute against its spec and this codebase? That is: does it cover the
+  spec's enumerable design and success criteria; do its claims about the code hold at this commit; and can each task
+  be executed as written without a decision the spec does not settle?
+- Standing rules, read on demand: `.arc/system/rules/DEV-RULES.ARC.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`,
+  and for task-list structure `.arc/reference/strategies/arc/strategy-task-list-formatting.md`.
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/tasks-git-read-reuse.md` — the task list under audit.
+- `.arc/active/current/spec-git-read-reuse.md` — its design, the authority the task list derives from.
+- `.arc/active/current/notes-git-read-reuse.md` — the work unit's companion notes, which the task list cites for
+  implementation context.
+
+These three files were copied into the clone; they are not tracked at this commit. The spec's measurements name
+`00c64171`, an earlier `main` commit in this clone's history. The measurement counter the spec's § 5 defines is local
+tooling kept outside this repository and is not supplied.
+
+Key files, not necessarily complete (under `packages/arc-framework/`):
+- `src/lib/store/contract.ts`, `src/lib/store/create.ts`, `src/lib/store/ref/backend.ts`, `src/lib/store/ref/read.ts`,
+  `src/lib/store/ref/lookup.ts`
+- `src/lib/work-unit/prepared-lifecycle-write.ts`, `src/lib/work-unit/store-reconcile-context.ts`
+- `src/lib/evidence-applicability/git-contribution-facts.ts`, `src/lib/delivery/git-contribution-proof.ts`,
+  `src/lib/delivery/chain-containment.ts`
+- `src/lib/work-unit/git-candidate-subject.ts`, `src/lib/work-unit/git-candidate-effective-target.ts`,
+  `src/lib/work-unit/git-candidate-applicability.ts`
+- `src/lib/git-common-state.ts`, `src/scripts/review-gate/hosts/local/git-common-state.ts`
+- `src/lib/store/ref/effective-transport.ts`, `src/lib/markdown/fix-plan.ts`
+- `__tests__/helpers/prepared-repository.ts`, `__tests__/helpers/store/follow.ts`, `__tests__/helpers/store/ref-sync.ts`,
+  `__tests__/integration/pre-publication-delta.test.ts`
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as your final message:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name any part of the rubric you could not complete
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
