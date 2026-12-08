@@ -25,7 +25,7 @@ compares the same tests on both revisions.
 - _Goal:_ Every target, and § 5.5's session-start measurement, compares against a count taken with § 5's counter at
   the work branch's base, before any change, and recorded with that head.
 
-    - `[ ]` **1.1.a The file baselines**
+    - `[x]` **1.1.a The file baselines**
         - Counted at `a6cb1bec`, each run passing and complete on a clean checkout. `markdown-fix.test.ts`'s five
           large-corpus cases (the two bounded-literal-batch cases and the three large-corpus preflights) start 1,188
           Git processes, 1,124 of them the per-path directory reads. `store-ref-follow-copy-handoff.test.ts` starts
@@ -35,7 +35,7 @@ compares the same tests on both revisions.
         - Every target still sits under its basis: the directory reads are 94.6% of the five cases against an 80%
           target, and the fixture built once saves about 31% and 15.5% against 15% and 12%.
 
-    - `[ ]` **1.1.b The session-start fixture and its first counts — § 5.5**
+    - `[x]` **1.1.b The session-start fixture and its first counts — § 5.5**
         - Built through the CLI as measurement tooling beside the counter, snapshotted for the recount after phase 1:
           stores of 20 and 200 work units, 5 and 50 renamed, 5 and 50 abandoned or decomposed (3 + 2, 25 + 25), the
           current unit claimed, and the person's inbox and working memory citing live and terminal former names.
