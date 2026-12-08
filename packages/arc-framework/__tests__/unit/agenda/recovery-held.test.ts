@@ -6,7 +6,7 @@ import type { AgendaCompileInput } from "../../../src/commands/agenda/compile-in
 import { missingRegistrationActions } from "../../../src/lib/session-init/missing-worktree-folders.js";
 import { baseFrame, frameWithRow, selectedRow, workUnitRow } from "../../helpers/agenda-fixtures.js";
 import { createRecoveryAgendaFixture } from "../../helpers/agenda-recovery-fixtures.js";
-import { configSessionInit, worktreeSync, rosterResult } from "../../helpers/session-init-fixtures.js";
+import { worktreeSync, rosterResult } from "../../helpers/session-init-fixtures.js";
 
 async function compile(input: AgendaCompileInput): Promise<SessionInitAgenda> {
   const result = await compileSessionInitAgenda(input);
@@ -20,7 +20,6 @@ describe("held recovery context", () => {
   it("reads the selected work unit's manifest and stops without scheduling any synchronization", async () => {
     const input = await createRecoveryAgendaFixture({ kind: "main-fallback", remoteEvidence: "exact", baseBranch: "main" }, false, {
       user: async () => null,
-      config: async () => configSessionInit({ settings: { ...configSessionInit().settings, "session.init_load.notes": "always" } }),
     });
     input.answers.answered["branch-gone:main-fallback"] = "decline";
     const agenda = await compile(input);

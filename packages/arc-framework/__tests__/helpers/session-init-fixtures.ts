@@ -161,10 +161,7 @@ export function configSessionInit(
     settings: {
       "session.remote_sync": "enabled",
       "session.init_pull.worktree": "prompt",
-      "session.init_pull.notes": "prompt",
       "session.init_pull.base": "prompt",
-      "session.init_load.notes": "prompt",
-      "user.notes_push": "on-sync",
       "branch.protection": "partial",
       "pm.mode": "none",
       "commit.format": "conventional",

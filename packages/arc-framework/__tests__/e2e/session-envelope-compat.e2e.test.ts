@@ -106,6 +106,31 @@ describe("session envelope wire compatibility", () => {
     fixture = undefined;
   });
 
+  it("omits the retired notes keys from config status text", async () => {
+    fixture = await prepareSessionEnvelopeFixture("orient");
+    const result = await runArcNoTty(["config", "status"], fixture.cwd);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stdout).toContain("session.remote_sync:");
+    for (const key of ["user.notes_push", "session.init_pull.notes", "session.init_load.notes"]) {
+      expect(result.stdout).not.toContain(key);
+    }
+  });
+
+  it.each([
+    { args: ["config", "status", "--session-init"], configPath: [] },
+    { args: ["status", "--session-init"], configPath: ["config", "value"] },
+    { args: ["status", "--recover"], configPath: ["config", "value"] },
+    { args: ["agenda", "session-init"], configPath: ["residual", "config", "value"] },
+  ])("omits the retired notes keys from $args JSON config", async ({ args, configPath }) => {
+    fixture = await prepareSessionEnvelopeFixture("active-resume");
+    const normalized = await capture(fixture, [...args, "--json"]);
+    expect(normalized).toHaveProperty([...configPath, "settings", "session.remote_sync"]);
+    for (const key of ["user.notes_push", "session.init_pull.notes", "session.init_load.notes"]) {
+      expect(normalized).not.toHaveProperty([...configPath, "settings", key]);
+      expect(normalized).toHaveProperty([...configPath, "defaultsApplied"], expect.not.arrayContaining([key]));
+    }
+  });
+
   it("locks the primary Orient/materialization assembly arm", async () => {
     fixture = await prepareSessionEnvelopeFixture("orient");
     const normalized = await capture(

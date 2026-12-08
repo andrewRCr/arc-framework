@@ -156,27 +156,22 @@ const { handleSync } = await import("../../src/handlers/sync.js");
 interface ResolvedSettingsState {
   pushInterlock: "manual" | "on-sync";
   syncInterlock: "manual" | "on-handoff";
-  notesPush: "on-sync" | "prompt" | "manual";
   autoPull: boolean;
   pushSource: "git-config" | "yaml" | "default";
   syncSource: "git-config" | "yaml" | "default";
-  notesSource: "git-config" | "yaml" | "default";
 }
 
 const resolvedState: ResolvedSettingsState = {
   pushInterlock: "manual",
   syncInterlock: "on-handoff",
-  notesPush: "on-sync",
   autoPull: false,
   pushSource: "default",
   syncSource: "default",
-  notesSource: "default",
 };
 
 function syncResolvedSettingsMock(): void {
   mockResolveAllSettings.mockResolvedValue({
     settings: {
-      "user.notes_push": resolvedState.notesPush,
       "session.remote_sync": "enabled",
       "sync.auto_pull": resolvedState.autoPull ? "true" : "false",
     },
@@ -184,7 +179,6 @@ function syncResolvedSettingsMock(): void {
       commitInterlock: { value: "manual", source: "default" },
       pushInterlock: { value: resolvedState.pushInterlock, source: resolvedState.pushSource },
       syncInterlock: { value: resolvedState.syncInterlock, source: resolvedState.syncSource },
-      notesPush: { value: resolvedState.notesPush, source: resolvedState.notesSource },
     },
     defaultsApplied: [],
     warnings: [],

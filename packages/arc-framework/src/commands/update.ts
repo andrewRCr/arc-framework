@@ -85,8 +85,6 @@ export type PristineStoreError = "not-found" | "invalid-json" | null;
 export interface UpdateResult {
   /** Files cleanly updated with new framework content. */
   updated: number;
-  /** Files changed by one-shot migrations before merge. */
-  migrated: string[];
   /** Conflicted file paths requiring manual resolution (have conflict markers). */
   conflicts: string[];
   /** Customized files with no merge baseline, kept local without this update's upstream changes. */
@@ -111,8 +109,6 @@ export interface UpdateResult {
   currentVersion: string;
   /** Warnings from skill regeneration (e.g., modified skill files overwritten). */
   skillWarnings: string[];
-  /** Warnings from one-shot migrations. */
-  migrationWarnings: string[];
   /** Cause of whole-store pristine failure, if any (for UX messaging). */
   pristineStoreError: PristineStoreError;
   /** Rewritten manager configurations and unresolved hook upgrade notices. */
@@ -121,111 +117,25 @@ export interface UpdateResult {
   checkBootstrap: CheckBootstrapReport | null;
 }
 
-interface ConfigMigrationResult {
-  content: string;
-  changed: boolean;
-  warnings: string[];
-}
-
 interface ParsedConfigLine {
-  indent: string;
   key: string;
-  separator: string;
-  value: string;
-  comment: string;
 }
 
 function parseConfigLine(line: string): ParsedConfigLine | null {
   const match = line.match(/^(\s*)([\w.]+)(\s*:\s*)([^#\r\n]*?)(\s*(?:#.*)?)$/);
   if (!match) return null;
   return {
-    indent: match[1] ?? "",
     key: match[2] ?? "",
-    separator: match[3] ?? ": ",
-    value: match[4] ?? "",
-    comment: match[5] ?? "",
   };
 }
 
-function formatConfigLine(
-  parsed: ParsedConfigLine,
-  key: string,
-  value: string,
-): string {
-  return `${parsed.indent}${key}${parsed.separator}${value}${parsed.comment}`;
-}
-
-function translateLegacyNotesPushValue(value: string): string {
-  return value === "always" ? "on-sync" : value;
-}
-
-function migrateUserSyncPush(yamlContent: string): ConfigMigrationResult {
-  const legacyKey = "user.sync_push";
-  const newKey = "user.notes_push";
-
-  const lines = yamlContent.split("\n");
-  const hasNewKey = lines.some((line) => parseConfigLine(line)?.key === newKey);
-
-  // YAML last-key-wins: when duplicates exist, the last occurrence is the effective value.
-  // Migrate that one and drop the earlier shadows.
-  let lastLegacyIndex = -1;
-  for (let i = 0; i < lines.length; i++) {
-    if (parseConfigLine(lines[i] ?? "")?.key === legacyKey) {
-      lastLegacyIndex = i;
-    }
-  }
-
-  const migratedLines: string[] = [];
-  const warnings: string[] = [];
-  let changed = false;
-  let removedLegacyBecauseNewKeyExists = false;
-  let droppedDuplicateLegacy = false;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-    const parsed = parseConfigLine(line);
-    if (parsed?.key !== legacyKey) {
-      migratedLines.push(line);
-      continue;
-    }
-
-    changed = true;
-    if (hasNewKey) {
-      removedLegacyBecauseNewKeyExists = true;
-      continue;
-    }
-    if (i !== lastLegacyIndex) {
-      droppedDuplicateLegacy = true;
-      continue;
-    }
-    migratedLines.push(formatConfigLine(parsed, newKey, translateLegacyNotesPushValue(parsed.value.trim())));
-  }
-
-  if (removedLegacyBecauseNewKeyExists) {
-    warnings.push(
-      "arc-config.yml contains both user.sync_push and user.notes_push; "
-        + "preserving user.notes_push and removing legacy user.sync_push.",
-    );
-  }
-
-  if (droppedDuplicateLegacy) {
-    warnings.push(
-      "arc-config.yml had multiple user.sync_push entries; "
-        + "migrated the last (effective) value to user.notes_push and dropped earlier duplicates.",
-    );
-  }
-
-  const content = migratedLines.join("\n");
-  return { content, changed: changed || content !== yamlContent, warnings };
-}
-
-function ensureChangesetAdvisoryThresholds(yamlContent: string): ConfigMigrationResult {
+function ensureChangesetAdvisoryThresholds(yamlContent: string): string {
   const linesKey = "changeset.advisory_threshold_lines";
   const filesKey = "changeset.advisory_threshold_files";
   const lines = yamlContent.split("\n");
   const keys = new Set(lines.map((line) => parseConfigLine(line)?.key).filter(Boolean));
   if (keys.has(linesKey) && keys.has(filesKey)) {
-    return { content: yamlContent, changed: false, warnings: [] };
+    return yamlContent;
   }
 
   const insertAfter = lines.findIndex(
@@ -250,7 +160,7 @@ function ensureChangesetAdvisoryThresholds(yamlContent: string): ConfigMigration
       ? lines.length - 1
       : lines.length;
   lines.splice(insertAt, 0, ...additions);
-  return { content: lines.join("\n"), changed: true, warnings: [] };
+  return lines.join("\n");
 }
 
 // --- Temp file merge wrapper ---
@@ -325,7 +235,6 @@ export async function runUpdate(
     cwd, arcDir, manifestPath, pristineStorePath, io, manifest, installed, renderCtx,
     keepLocalWithoutBaseline: options.keepLocalWithoutBaseline === true,
   });
-  const arcConfigPath = join(arcDir, ARC_CONFIG_TEMPLATE_PATH);
 
   await preflightIgnoreFiles(cwd, io.readFile, io);
 
@@ -333,8 +242,6 @@ export async function runUpdate(
 
   // Apply change plan (I/O)
   const mergeFn = createContentMergeFn(io.exec);
-  const migrated = new Set<string>();
-  const migrationWarnings: string[] = [];
   const applyResult = await applyChangePlan(
     plan,
     arcDir,
@@ -344,16 +251,6 @@ export async function runUpdate(
       readFile: io.readFile,
       writeFile: io.writeFile,
       mkdir: io.mkdir,
-      migrate: (path, content) => {
-        if (path !== arcConfigPath) return content;
-
-        const notesPushMigration = migrateUserSyncPush(content);
-        if (notesPushMigration.changed) {
-          migrated.add(ARC_CONFIG_TEMPLATE_PATH);
-        }
-        migrationWarnings.push(...notesPushMigration.warnings);
-        return notesPushMigration.content;
-      },
     },
     renderCtx,
   );
@@ -400,13 +297,11 @@ export async function runUpdate(
   return {
     ...fileChanges,
     checkBootstrap,
-    migrated: [...migrated],
     reclassified: plan.reclassified,
     held: plan.held,
     previousVersion: manifest.framework_version,
     currentVersion,
     skillWarnings: skillResult.warnings,
-    migrationWarnings,
     pristineStoreError,
     hookUpgrade,
   };
@@ -468,22 +363,17 @@ async function planUpdate(options: {
   } catch {
     pristineStoreError = "not-found";
   }
-  const arcConfigPath = join(arcDir, ARC_CONFIG_TEMPLATE_PATH);
 
   // Refuse before any write over a symbolic link on a path it writes, over uncommitted changes to the files the update
   // writes, or over files already at the paths it adds, then recover the baselines the manifest proves and refuse
   // where merging a customized file with no baseline would drop its upstream changes
-  const readAsMerged = async (path: string): Promise<string> => {
-    const content = await io.readFile(path);
-    return path === arcConfigPath ? migrateUserSyncPush(content).content : content;
-  };
   const currentCopies = await readRaisedCopies(arcDir, manifest, installed, io.readFile);
   const initialPlan = buildChangePlan(manifest, installed, pristineStore, currentCopies);
   await refuseUnsafePlanWrites({
     plan: initialPlan, cwd, arcDir, manifestPath, renderCtx, exec: io.exec, readFile: io.readFile, command: "update",
   });
   const missing = await resolveMissingBaselines(
-    initialPlan, manifest, arcDir, { readFile: io.readFile, readAsMerged }, renderCtx,
+    initialPlan, manifest, arcDir, { readFile: io.readFile }, renderCtx,
   );
   if (missing.edits.length > 0 && !keepLocalWithoutBaseline) {
     throw missingBaselineError(missing.edits, "update");
@@ -501,7 +391,7 @@ async function planUpdate(options: {
   if (templateHasReviewChunkingThresholds) {
     const pristineConfig = pristineStore[ARC_CONFIG_TEMPLATE_PATH];
     if (pristineConfig !== undefined) {
-      pristineStore[ARC_CONFIG_TEMPLATE_PATH] = ensureChangesetAdvisoryThresholds(pristineConfig).content;
+      pristineStore[ARC_CONFIG_TEMPLATE_PATH] = ensureChangesetAdvisoryThresholds(pristineConfig);
     }
   }
 
@@ -533,7 +423,6 @@ export function buildUpdateSummary(result: UpdateResult): string {
     : `v${result.previousVersion} → v${result.currentVersion}`;
   const counts = [
     [result.updated, "updated"],
-    [result.migrated.length, "migrated"],
     [result.conflicts.length, "conflicts"],
     [result.pristineRebuilt.length, "kept local"],
     [result.added.length, "new"],
@@ -565,7 +454,6 @@ export function buildUpdateSummary(result: UpdateResult): string {
   }
 
   details("Skill warnings:", result.skillWarnings);
-  details("Migration warnings:", result.migrationWarnings);
   details("Hook configurations upgraded (YAML comments are not preserved):", result.hookUpgrade.files);
   details("Hook upgrade warnings:", result.hookUpgrade.warnings);
   lines.push(...result.hookUpgrade.instructions);

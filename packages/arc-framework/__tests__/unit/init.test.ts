@@ -121,22 +121,14 @@ describe("buildConfigMap", () => {
 // --- buildConfigKeyOverrides ---
 
 describe("buildConfigKeyOverrides", () => {
-  it("maps pm_mode, team_mode, and user.notes_push", () => {
+  it("maps pm_mode and team_mode", () => {
     const overrides = buildConfigKeyOverrides({ pm_mode: "arc-in-git", team_mode: true });
-    expect(overrides["pm.mode"]).toBe("arc-in-git");
-    expect(overrides["team.mode"]).toBe("true");
-    expect(overrides["user.notes_push"]).toBe("prompt");
+    expect(overrides).toEqual({ "pm.mode": "arc-in-git", "team.mode": "true" });
   });
 
-  it("defaults team_mode to false and notes_push to on-sync", () => {
+  it("defaults team_mode to false", () => {
     const overrides = buildConfigKeyOverrides({ pm_mode: "none" });
-    expect(overrides["team.mode"]).toBe("false");
-    expect(overrides["user.notes_push"]).toBe("on-sync");
-  });
-
-  it("sets notes_push to on-sync when team_mode is false", () => {
-    const overrides = buildConfigKeyOverrides({ pm_mode: "none", team_mode: false });
-    expect(overrides["user.notes_push"]).toBe("on-sync");
+    expect(overrides).toEqual({ "pm.mode": "none", "team.mode": "false" });
   });
 });
 

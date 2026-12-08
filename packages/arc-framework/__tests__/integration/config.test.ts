@@ -22,24 +22,11 @@ import { ConfigSessionInitResultSchema } from "../../src/commands/config/status.
 import { resolveAllSettings } from "../../src/lib/config/resolved-settings.js";
 import type { ConfigSessionInitSettings } from "../../src/commands/config.js";
 
-/**
- * Build a mock GitExec returning the given map of git-config values.
- * Mirrors the helper in `unit/config/resolved-settings.test.ts` so
- * session-init tests can exercise tier-1 overrides without a real repo.
- */
-function buildExec(overrides: Record<string, string | undefined>) {
-  return scriptGitExec([{
-    match: { prefix: ["config", "--get"] },
-    responses: [({ args }) => {
-      const key = args[2];
-      const value = key === undefined ? undefined : overrides[key];
-      return value === undefined ? { failure: { exitCode: 1 } } : { stdout: `${value}\n` };
-    }],
-  }]).exec;
-}
-
 const realReadFile = (path: string): Promise<string> => nodeReadFile(path, "utf-8");
-const noGitConfigExec = buildExec({});
+const noGitConfigExec = scriptGitExec([{
+  match: { prefix: ["config", "--get"] },
+  responses: [{ failure: { exitCode: 1 } }],
+}]).exec;
 const SESSION_INIT_SCOPED_KEYS = [
   "branch.protection",
   "commit.context_footer",
@@ -47,12 +34,9 @@ const SESSION_INIT_SCOPED_KEYS = [
   "commit.interlock",
   "pm.mode",
   "push.interlock",
-  "session.init_load.notes",
   "session.init_pull.base",
-  "session.init_pull.notes",
   "session.init_pull.worktree",
   "session.remote_sync",
-  "user.notes_push",
 ] as const satisfies ReadonlyArray<keyof ConfigSessionInitSettings>;
 
 interface Fixture {
@@ -93,9 +77,7 @@ describe("runConfigStatus — full mode", () => {
       "team.mode: false",
       "session.remote_sync: enabled",
       "session.init_pull.worktree: prompt",
-      "session.init_pull.notes: prompt",
       "archive.cadence: manual",
-      "user.notes_push: on-sync",
     ].join("\n");
     await writeFile(fixture.configPath, content);
 
@@ -107,7 +89,6 @@ describe("runConfigStatus — full mode", () => {
     expect(result.settings["changeset.advisory_threshold_lines"]).toBe("5000");
     expect(result.settings["changeset.advisory_threshold_files"]).toBe("150");
     expect(result.settings["session.init_pull.worktree"]).toBe("prompt");
-    expect(result.settings["session.init_pull.notes"]).toBe("prompt");
     expect(result.settings["archive.cadence"]).toBe("manual");
     expect(result.warnings).toHaveLength(0);
     // Empty values in the file fall through to defaults per shell-aligned parser behavior.
@@ -168,9 +149,6 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
         "commit.context_footer: required",
         "session.remote_sync: disabled",
         "session.init_pull.worktree: manual",
-        "session.init_pull.notes: always",
-        "session.init_load.notes: manual",
-        "user.notes_push: prompt",
       ].join("\n"),
     );
     const result = await runConfigSessionInitStatus({
@@ -181,36 +159,9 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
     expect(result.mode).toBe("session-init");
     const keys = Object.keys(result.settings).sort();
     expect(keys).toEqual([...SESSION_INIT_SCOPED_KEYS].sort());
-    // Non-`user.notes_push` keys are pass-through from readConfigSettings (yaml-only).
     expect(result.settings["session.remote_sync"]).toBe("disabled");
     expect(result.settings["pm.mode"]).toBe("arc-in-git");
     expect(result.settings["session.init_pull.worktree"]).toBe("manual");
-    expect(result.settings["session.init_pull.notes"]).toBe("always");
-    expect(result.settings["session.init_load.notes"]).toBe("manual");
-    // user.notes_push reflects yaml when no git-config override is set.
-    expect(result.settings["user.notes_push"]).toBe("prompt");
-    assertSchemaAccepts(ConfigSessionInitResultSchema, result);
-  });
-
-  it("git-config override wins over yaml for the dual-scope notesPush key", async () => {
-    await writeFile(
-      fixture.configPath,
-      [
-        "pm.mode: arc-in-git",
-        "user.notes_push: on-sync",
-      ].join("\n"),
-    );
-    const exec = buildExec({
-      "arc.notesPush": "prompt",
-    });
-    const result = await runConfigSessionInitStatus({
-      cwd: fixture.root,
-      exec,
-      readFile: realReadFile,
-    });
-    expect(result.settings["user.notes_push"]).toBe("prompt");
-    // Non-release-mode keys remain yaml-only — no git-config probe.
-    expect(result.settings["pm.mode"]).toBe("arc-in-git");
     assertSchemaAccepts(ConfigSessionInitResultSchema, result);
   });
 
@@ -222,16 +173,10 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
     });
     expect(result.settings["session.remote_sync"]).toBe("enabled");
     expect(result.settings["session.init_pull.worktree"]).toBe("prompt");
-    expect(result.settings["session.init_pull.notes"]).toBe("prompt");
-    expect(result.settings["session.init_load.notes"]).toBe("prompt");
-    expect(result.settings["user.notes_push"]).toBe("on-sync");
     expect(result.settings["pm.mode"]).toBe("none");
     expect(result.settings["branch.protection"]).toBe("partial");
     expect(result.defaultsApplied).toContain("session.remote_sync");
     expect(result.defaultsApplied).toContain("session.init_pull.worktree");
-    expect(result.defaultsApplied).toContain("session.init_pull.notes");
-    expect(result.defaultsApplied).toContain("session.init_load.notes");
-    expect(result.defaultsApplied).toContain("user.notes_push");
     expect(result.warnings).toHaveLength(1);
     assertSchemaAccepts(ConfigSessionInitResultSchema, result);
   });
@@ -246,10 +191,7 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
         "commit.context_footer: required",
         "session.remote_sync: enabled",
         "session.init_pull.worktree: prompt",
-        "session.init_pull.notes: prompt",
         "session.init_pull.base: prompt",
-        "session.init_load.notes: prompt",
-        "user.notes_push: on-sync",
       ].join("\n"),
     );
     const result = await runConfigSessionInitStatus({
@@ -321,10 +263,7 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
   it.each([
     ["session.remote_sync", "sometimes"],
     ["session.init_pull.worktree", "always"],
-    ["session.init_pull.notes", "invalid"],
     ["session.init_pull.base", "invalid"],
-    ["session.init_load.notes", "invalid"],
-    ["user.notes_push", "always"],
     ["branch.protection", "none"],
     ["pm.mode", "builtin"],
     ["commit.format", "unknown"],

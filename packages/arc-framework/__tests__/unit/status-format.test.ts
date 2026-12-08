@@ -60,14 +60,11 @@ function okConfig(): Probe<ConfigStatusResult> {
         "team.mode": "false",
         "session.remote_sync": "enabled",
         "session.init_pull.worktree": "prompt",
-        "session.init_pull.notes": "prompt",
         "session.init_pull.base": "prompt",
-        "session.init_load.notes": "prompt",
         "sync.auto_pull": "false",
         "archive.cadence": "with-integration",
         "storage.track_design_docs": "specs",
         "layout.active": "nested",
-        "user.notes_push": "on-sync",
         "inbox.remind_after_days": "1",
         "inbound.retriage_after_entries": "10",
         "inbound.retriage_after_days": "30",
@@ -179,10 +176,7 @@ function makeSessionInitResult(
         settings: {
           "session.remote_sync": "enabled",
           "session.init_pull.worktree": "prompt",
-          "session.init_pull.notes": "prompt",
           "session.init_pull.base": "prompt",
-          "session.init_load.notes": "prompt",
-          "user.notes_push": "on-sync",
           "branch.protection": "partial",
           "pm.mode": "none",
           "commit.format": "conventional",
@@ -287,7 +281,7 @@ describe("buildStatusSummary — full mode", () => {
   it("delegates each slot to its probe's formatter", () => {
     const summary = buildStatusSummary(makeFullResult());
     // Config formatter: "N agent-consumable settings"
-    expect(summary).toContain("41 agent-consumable settings");
+    expect(summary).toContain("38 agent-consumable settings");
     // Active formatter: "0 active work units"
     expect(summary).toContain("0 active work units");
   });
@@ -353,7 +347,6 @@ describe("buildSessionInitStatusSummary — scoped mode", () => {
     expect(summary).toContain("clean (in sync with origin)");
     expect(summary).toContain("Init-gating settings");
     expect(summary).toContain("session.remote_sync: enabled");
-    expect(summary).toContain("user.notes_push: on-sync");
     expect(summary).toContain("taskCommit: raw");
     expect(summary).toContain("workflowCommit: raw");
     expect(summary).toContain("workflowPush: raw");

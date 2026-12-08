@@ -68,7 +68,6 @@ function authorizingSettings(): ResolvedSettingsResult {
       commitInterlock: { value: "on-task-approval", source: "default" },
       pushInterlock: { value: "manual", source: "default" },
       syncInterlock: { value: "on-handoff", source: "default" },
-      notesPush: { value: "on-sync", source: "default" },
       releaseOptedIn: { value: "true", source: "default" },
     },
     defaultsApplied: [],

@@ -2,15 +2,9 @@
  * Unit tests for `resolveAllSettings` — the resolver wrapper composing
  * `readConfigSettings` with per-key `resolveGitConfigOverride` calls.
  *
- * Covers two key categories:
- *
- * - Per-developer-only keys (`commitInterlock`, `pushInterlock`,
- *   `syncInterlock`, `releaseOptedIn`): `git config arc.* → default`. The
- *   yaml tier is not consulted — arbitrary yaml entries must not influence
- *   resolution.
- * - Dual-scope keys (`notesPush`): `git config arc.* → yaml → default`.
- *   The yaml tier carries the project-side default; git-config overrides
- *   personally.
+ * Covers per-developer keys (`commitInterlock`, `pushInterlock`,
+ * `syncInterlock`, `releaseOptedIn`) with git-config and default values.
+ * YAML entries do not influence their resolution.
  *
  * Plus composite behavior — settings pass-through, warning surfacing, and
  * yaml-read failure tolerance.
@@ -30,9 +24,6 @@ import {
   DEFAULT_PUSH_INTERLOCK,
   SYNC_INTERLOCK_GIT_CONFIG_KEY,
   DEFAULT_SYNC_INTERLOCK,
-  NOTES_PUSH_GIT_CONFIG_KEY,
-  NOTES_PUSH_YAML_KEY,
-  DEFAULT_NOTES_PUSH_POLICY,
   RELEASE_OPTED_IN_GIT_CONFIG_KEY,
   DEFAULT_RELEASE_OPTED_IN,
 } from "../../../src/lib/config/resolved-settings.js";
@@ -117,28 +108,6 @@ const PER_DEV_KEYS: PerDevDescriptor[] = [
   },
 ];
 
-interface DualScopeDescriptor {
-  name: "notesPush";
-  gitConfigKey: string;
-  yamlKey: string;
-  settingsKey: "user.notes_push";
-  defaultValue: string;
-  overrideValue: string;
-  yamlValue: string;
-}
-
-const DUAL_SCOPE_KEYS: DualScopeDescriptor[] = [
-  {
-    name: "notesPush",
-    gitConfigKey: NOTES_PUSH_GIT_CONFIG_KEY,
-    yamlKey: NOTES_PUSH_YAML_KEY,
-    settingsKey: "user.notes_push",
-    defaultValue: DEFAULT_NOTES_PUSH_POLICY,
-    overrideValue: "manual",
-    yamlValue: "prompt",
-  },
-];
-
 describe("resolveAllSettings — git-config override per key", () => {
   let fixture: Fixture;
   beforeEach(async () => { fixture = await createFixture(); });
@@ -157,23 +126,6 @@ describe("resolveAllSettings — git-config override per key", () => {
 
       expect(result.resolved[key.name].value).toBe(key.overrideValue);
       expect(result.resolved[key.name].source).toBe("git-config");
-    });
-  }
-
-  for (const key of DUAL_SCOPE_KEYS) {
-    it(`${key.name}: git-config set → resolved value, source "git-config"`, async () => {
-      await writeFile(fixture.configPath, "pm.mode: arc-in-git\n");
-      const exec = buildExec({ [key.gitConfigKey]: key.overrideValue });
-
-      const result = await resolveAllSettings({
-        cwd: fixture.root,
-        exec,
-        readFile: realReadFile,
-      });
-
-      expect(result.resolved[key.name].value).toBe(key.overrideValue);
-      expect(result.resolved[key.name].source).toBe("git-config");
-      expect(result.settings[key.settingsKey]).toBe(key.overrideValue);
     });
   }
 });
@@ -231,86 +183,6 @@ describe("resolveAllSettings — per-developer-only keys: yaml is not consulted"
       expect(result.resolved[key.name].source).toBe("default");
       const matchingWarning = result.warnings.find(
         (m) => m.includes("garbage-value") && m.includes(key.gitConfigKey),
-      );
-      expect(matchingWarning).toBeDefined();
-      expect(warn).toHaveBeenCalledWith(matchingWarning);
-    });
-  }
-});
-
-describe("resolveAllSettings — dual-scope keys: yaml fallback applies", () => {
-  let fixture: Fixture;
-  beforeEach(async () => { fixture = await createFixture(); });
-  afterEach(async () => { await rm(fixture.root, { recursive: true, force: true }); });
-
-  for (const key of DUAL_SCOPE_KEYS) {
-    it(`${key.name}: git-config absent + yaml present → yaml, source "yaml"`, async () => {
-      await writeFile(fixture.configPath, `${key.yamlKey}: ${key.yamlValue}\n`);
-      const exec = buildExec({});
-
-      const result = await resolveAllSettings({
-        cwd: fixture.root,
-        exec,
-        readFile: realReadFile,
-      });
-
-      expect(result.resolved[key.name].value).toBe(key.yamlValue);
-      expect(result.resolved[key.name].source).toBe("yaml");
-      expect(result.settings[key.settingsKey]).toBe(key.yamlValue);
-    });
-
-    it(`${key.name}: git-config absent + yaml absent → default, source "default"`, async () => {
-      await writeFile(fixture.configPath, "pm.mode: arc-in-git\n");
-      const exec = buildExec({});
-
-      const result = await resolveAllSettings({
-        cwd: fixture.root,
-        exec,
-        readFile: realReadFile,
-      });
-
-      expect(result.resolved[key.name].value).toBe(key.defaultValue);
-      expect(result.resolved[key.name].source).toBe("default");
-      expect(result.settings[key.settingsKey]).toBe(key.defaultValue);
-    });
-
-    it(`${key.name}: invalid git-config → warns, falls through to yaml`, async () => {
-      await writeFile(fixture.configPath, `${key.yamlKey}: ${key.yamlValue}\n`);
-      const exec = buildExec({ [key.gitConfigKey]: "garbage-value" });
-      const warn = vi.fn();
-
-      const result = await resolveAllSettings({
-        cwd: fixture.root,
-        exec,
-        readFile: realReadFile,
-        warn,
-      });
-
-      expect(result.resolved[key.name].value).toBe(key.yamlValue);
-      expect(result.resolved[key.name].source).toBe("yaml");
-      const matchingWarning = result.warnings.find(
-        (m) => m.includes("garbage-value") && m.includes(key.gitConfigKey),
-      );
-      expect(matchingWarning).toBeDefined();
-      expect(warn).toHaveBeenCalledWith(matchingWarning);
-    });
-
-    it(`${key.name}: invalid yaml → warns, falls through to default`, async () => {
-      await writeFile(fixture.configPath, `${key.yamlKey}: bogus-yaml\n`);
-      const exec = buildExec({});
-      const warn = vi.fn();
-
-      const result = await resolveAllSettings({
-        cwd: fixture.root,
-        exec,
-        readFile: realReadFile,
-        warn,
-      });
-
-      expect(result.resolved[key.name].value).toBe(key.defaultValue);
-      expect(result.resolved[key.name].source).toBe("default");
-      const matchingWarning = result.warnings.find(
-        (m) => m.includes("bogus-yaml") && m.includes(key.yamlKey),
       );
       expect(matchingWarning).toBeDefined();
       expect(warn).toHaveBeenCalledWith(matchingWarning);

@@ -27,7 +27,7 @@ async function fixture() {
   const deps: ReleaseCommitDeps = { cwd, identity: "test-user", currentBranch: "feat/demo", argv: [], stateOffBranch: true,
     settings: { settings: Object.fromEntries(ARC_CONFIG_FIELDS.map((field) => [field.key, field.defaultValue])) as ConfigSettings,
       resolved: { commitInterlock: { value: "on-task-approval", source: "git-config" }, pushInterlock: { value: "manual", source: "default" },
-        syncInterlock: { value: "on-handoff", source: "default" }, notesPush: { value: "on-sync", source: "default" }, releaseOptedIn: { value: "true", source: "git-config" } },
+        syncInterlock: { value: "on-handoff", source: "default" }, releaseOptedIn: { value: "true", source: "git-config" } },
       defaultsApplied: [], warnings: [] },
     spawnGit: createSpawnGit(resolveProcessInteractionContext({ noInput: true, machineReadable: false, yes: "absent" }), false),
     resolveHead: async () => (await exec("git", ["rev-parse", "HEAD"])).stdout.trim(), listRemoteRefsContainingHead: createRemoteRefsContainingHead(exec),

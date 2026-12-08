@@ -6,14 +6,6 @@
  * without maintaining bespoke one-key readers. `hooks.*` keys are excluded —
  * shell-consumed by git hooks, not by agents.
  *
- * **Layering boundary.** `user.notes_push` is deliberately omitted from
- * `ENUM_VALIDATORS`. Its yaml value flows through this reader as a raw
- * string; validation belongs to `resolveAllSettings` (the wrapper that
- * composes this reader with `resolveGitConfigOverride`). Single source of
- * truth — no double-validation across yaml and git-config tiers. Callers
- * needing the resolved value use the wrapper; callers consuming raw yaml
- * (`arc config status`) stay on this reader.
- *
  * @module
  */
 
@@ -35,14 +27,11 @@ import {
 /**
  * Per-key allowed value sets for keys validated at parse time. Keys absent
  * from this map are passed through verbatim — shell-side `validate-config.sh`
- * remains the broader enum gate. `user.notes_push` is intentionally absent —
- * see the module-level layering-boundary note.
+ * remains the broader enum gate.
  */
 const TOLERANT_POLICY_KEYS = [
   "session.init_pull.worktree",
-  "session.init_pull.notes",
   "session.init_pull.base",
-  "session.init_load.notes",
   "sync.auto_pull",
   "archive.cadence",
 ] as const satisfies readonly AgentConsumableConfigKey[];

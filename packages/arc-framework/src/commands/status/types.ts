@@ -452,8 +452,8 @@ export type SessionHandoffWorktreeValue = WorktreeSnapshotAnalysisResult & {
  * sync vs origin, the sync-interlock gate, the resolved
  * active status file, current HEAD short-hash for the `Commit at Handoff`
  * anchor, inbox state for the between-WUs housekeep offer, and pushability
- * pre-checks gating the worktree push. Push-interlock and notes-push policy
- * are owned by `arc sync` internally; the handoff workflow doesn't read them.
+ * pre-checks gating the worktree push. Push-interlock policy is owned by
+ * `arc sync` internally; the handoff workflow doesn't read it.
  *
  * `branch` is sourced from the worktree probe slot (where it's already
  * resolved internally) so the Confirm Handoff header and the pre-computed

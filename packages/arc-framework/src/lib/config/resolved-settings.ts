@@ -16,21 +16,11 @@
  * - `arc.syncInterlock`
  * - `arc.releaseOptedIn`
  *
- * Plus one dual-scope key with `git config arc.* → arc-config.yml → default`
- * precedence — yaml carries the project default, git-config carries the
- * per-developer override:
+ * Each per-key resolver passes its git-config validator to
+ * {@link resolveGitConfigOverride}. The YAML reader supplies the
+ * separate agent-consumable settings.
  *
- * - `arc.notesPush` / `user.notes_push`
- *
- * **Validator source-of-truth.** Per-key validators live here (passed once
- * into the generic helper). `status-reader.ts` deliberately omits the
- * release-mode keys from its `ENUM_VALIDATORS` map — yaml values flow
- * through the reader as raw strings, and validation lands once in this
- * wrapper. Callers that bypass the wrapper (`arc config status` reads the
- * reader directly) see raw yaml values without warnings; the operational
- * read paths (handlers, orchestrator) validate via the wrapper.
- *
- * **Spawn cost.** Five `git config --get` calls fire concurrently via
+ * **Spawn cost.** Four `git config --get` calls fire concurrently via
  * `Promise.all`, alongside the yaml read — roughly one round-trip latency.
  * Add caching only if profiling shows it.
  *
@@ -48,7 +38,6 @@ import {
   type ResolvedConfigOverride,
 } from "./resolve-override.js";
 import { readConfigSettings } from "./status-reader.js";
-import { getArcConfigField } from "./schema.js";
 import type { ConfigSettings } from "./schema.js";
 import type { GitExec } from "../git/index.js";
 
@@ -114,20 +103,6 @@ const SYNC_INTERLOCK_VALUES: readonly SyncInterlock[] = [
 
 function isSyncInterlock(value: string): value is SyncInterlock {
   return (SYNC_INTERLOCK_VALUES as readonly string[]).includes(value);
-}
-
-const NOTES_PUSH_FIELD = getArcConfigField("user.notes_push");
-const NOTES_PUSH_VALUES = NOTES_PUSH_FIELD.policy.values;
-
-/** Valid notes-push policy values. */
-export type NotesPushPolicy = (typeof NOTES_PUSH_VALUES)[number];
-
-export const NOTES_PUSH_GIT_CONFIG_KEY = "arc.notesPush";
-export const NOTES_PUSH_YAML_KEY = NOTES_PUSH_FIELD.key;
-export const DEFAULT_NOTES_PUSH_POLICY: NotesPushPolicy = NOTES_PUSH_FIELD.defaultValue;
-
-function isNotesPushPolicy(value: string): value is NotesPushPolicy {
-  return (NOTES_PUSH_VALUES as readonly string[]).includes(value);
 }
 
 /**
@@ -197,20 +172,6 @@ export async function resolveSyncInterlock(
   });
 }
 
-/** Resolve `arc.notesPush` → `user.notes_push` → default. */
-export async function resolveNotesPushPolicy(
-  opts: ResolveSingleKeyOptions,
-): Promise<ResolvedConfigOverride<NotesPushPolicy>> {
-  return resolveGitConfigOverride<NotesPushPolicy>({
-    ...opts,
-    gitConfigKey: NOTES_PUSH_GIT_CONFIG_KEY,
-    yamlKey: NOTES_PUSH_YAML_KEY,
-    defaultValue: DEFAULT_NOTES_PUSH_POLICY,
-    isValidValue: isNotesPushPolicy,
-    validValues: NOTES_PUSH_VALUES,
-  });
-}
-
 /** Resolve `arc.releaseOptedIn` → default. */
 export async function resolveReleaseOptedIn(
   opts: ResolveSingleKeyOptions,
@@ -231,33 +192,25 @@ export interface ResolvedReleaseModeSettings {
   commitInterlock: ResolvedConfigOverride<CommitInterlock>;
   pushInterlock: ResolvedConfigOverride<PushInterlock>;
   syncInterlock: ResolvedConfigOverride<SyncInterlock>;
-  notesPush: ResolvedConfigOverride<NotesPushPolicy>;
   releaseOptedIn: ResolvedConfigOverride<ReleaseOptedIn>;
 }
 
 export interface ResolvedSettingsResult {
   /**
-   * Full agent-consumable settings — `user.notes_push` reflects the resolved
-   * value (git-config override → yaml → default); other keys carry raw yaml
-   * values per `readConfigSettings`. The four per-developer-only release-mode
-   * keys are not surfaced here — callers needing their resolved values read
-   * `resolved.{commitInterlock,pushInterlock,syncInterlock,releaseOptedIn}`.
+   * Full agent-consumable settings from `readConfigSettings`. The
+   * per-developer release-mode values are available in `resolved`.
    */
   settings: ConfigSettings;
   /** Per-key `{value, source}` provenance for the release-mode keys. */
   resolved: ResolvedReleaseModeSettings;
   /**
    * Keys absent from `arc-config.yml` that received documented defaults.
-   * Matches `readConfigSettings` semantics (yaml absence, not override-tier
-   * fallback) — `user.notes_push` may appear here while
-   * `resolved.notesPush.source === "git-config"`.
    */
   defaultsApplied: string[];
   /**
    * Combined non-fatal diagnostics: yaml-read failures from
    * `readConfigSettings` plus invalid-value warnings from each per-key
-   * resolver. Per-developer-only keys warn only at the git-config tier;
-   * `notesPush` warns at git-config and yaml tiers.
+   * git-config resolver.
    */
   warnings: string[];
 }
@@ -278,11 +231,8 @@ export interface ResolveAllSettingsOptions {
  * Resolve the full release-mode key surface plus other agent-consumable
  * settings.
  *
- * Yaml read and five git-config-override resolutions fire concurrently. The
- * returned `settings` map mirrors `readConfigSettings`, with `user.notes_push`
- * substituted by its resolved value (the sole remaining dual-scope release-mode
- * key in yaml); `resolved` carries the typed `{value, source}` pairs for all
- * five release-mode keys.
+ * The yaml read and four git-config lookups run concurrently. `resolved`
+ * carries the typed `{value, source}` pair for each release-mode key.
  */
 export async function resolveAllSettings(
   opts: ResolveAllSettingsOptions,
@@ -299,12 +249,11 @@ export async function resolveAllSettings(
     warn: collectOverrideWarning,
   };
 
-  const [base, commit, push, sync, notes, releaseOptedIn] = await Promise.all([
+  const [base, commit, push, sync, releaseOptedIn] = await Promise.all([
     readConfigSettings(opts.cwd),
     resolveCommitInterlock(sharedOpts),
     resolvePushInterlock(sharedOpts),
     resolveSyncInterlock(sharedOpts),
-    resolveNotesPushPolicy(sharedOpts),
     resolveReleaseOptedIn(sharedOpts),
   ]);
 
@@ -315,18 +264,12 @@ export async function resolveAllSettings(
     }
   }
 
-  const settings: ConfigSettings = {
-    ...base.settings,
-    "user.notes_push": notes.value,
-  };
-
   return {
-    settings,
+    settings: base.settings,
     resolved: {
       commitInterlock: commit,
       pushInterlock: push,
       syncInterlock: sync,
-      notesPush: notes,
       releaseOptedIn,
     },
     defaultsApplied: base.defaultsApplied,

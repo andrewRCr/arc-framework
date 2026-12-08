@@ -49,14 +49,13 @@ describe("readConfigSettings — AGENT_CONSUMABLE_KEYS", () => {
       "review.hosted_await_attention_after_minutes": "15",
       "review.checks_await_timeout_seconds": "300",
       "review.checks_await_initial_poll_interval_seconds": "5",
-      "user.notes_push": "on-sync",
     });
   });
 
   // Keep this expected count hand-maintained: a catalog addition or omission must not
   // change both sides of the completeness check.
-  it("enumerates the 41 agent-consumable keys", () => {
-    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(41);
+  it("enumerates the 38 agent-consumable keys", () => {
+    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(38);
   });
 
   it("excludes all hooks.* keys", () => {
@@ -67,12 +66,7 @@ describe("readConfigSettings — AGENT_CONSUMABLE_KEYS", () => {
 
   it("includes the session.init_pull.* channel keys", () => {
     expect(AGENT_CONSUMABLE_KEYS).toContain("session.init_pull.worktree");
-    expect(AGENT_CONSUMABLE_KEYS).toContain("session.init_pull.notes");
     expect(AGENT_CONSUMABLE_KEYS).toContain("session.init_pull.base");
-  });
-
-  it("includes session.init_load.notes", () => {
-    expect(AGENT_CONSUMABLE_KEYS).toContain("session.init_load.notes");
   });
 
   it("excludes the per-developer-only keys (interlocks + release flag)", () => {
@@ -132,7 +126,6 @@ describe("readConfigSettings — default fallback", () => {
     expect(result.settings["team.mode"]).toBe("false");
     expect(result.settings["session.remote_sync"]).toBe("enabled");
     expect(result.settings["archive.cadence"]).toBe("with-integration");
-    expect(result.settings["user.notes_push"]).toBe("on-sync");
     expect(result.settings["inbox.remind_after_days"]).toBe("1");
   });
 
@@ -190,14 +183,11 @@ describe("readConfigSettings — user-supplied values", () => {
       "team.mode: true",
       "session.remote_sync: disabled",
       "session.init_pull.worktree: manual",
-      "session.init_pull.notes: always",
       "session.init_pull.base: always",
-      "session.init_load.notes: always",
       "sync.auto_pull: true",
       "archive.cadence: manual",
       "storage.track_design_docs: none",
       "layout.active: flat",
-      "user.notes_push: manual",
       "inbox.remind_after_days: 7",
       "inbound.retriage_after_entries: 8",
       "inbound.retriage_after_days: 20",
@@ -225,11 +215,8 @@ describe("readConfigSettings — user-supplied values", () => {
     expect(result.settings["changeset.advisory_threshold_lines"]).toBe("5000");
     expect(result.settings["changeset.advisory_threshold_files"]).toBe("150");
     expect(result.settings["pm.mode"]).toBe("arc-in-git");
-    expect(result.settings["user.notes_push"]).toBe("manual");
     expect(result.settings["session.init_pull.worktree"]).toBe("manual");
-    expect(result.settings["session.init_pull.notes"]).toBe("always");
     expect(result.settings["session.init_pull.base"]).toBe("always");
-    expect(result.settings["session.init_load.notes"]).toBe("always");
     expect(result.settings["sync.auto_pull"]).toBe("true");
     expect(result.settings["archive.cadence"]).toBe("manual");
     expect(result.settings["storage.track_design_docs"]).toBe("none");
@@ -295,23 +282,12 @@ describe("readConfigSettings — session.init_pull channels", () => {
     await rm(fixture.root, { recursive: true, force: true });
   });
 
-  it("applies 'prompt' default for both keys when both are absent (file present)", async () => {
+  it("applies 'prompt' default for worktree when absent", async () => {
     await writeFile(fixture.configPath, "pm.mode: arc-in-git\n");
     const result = await readConfigSettings(fixture.root);
     expect(result.settings["session.init_pull.worktree"]).toBe("prompt");
-    expect(result.settings["session.init_pull.notes"]).toBe("prompt");
     expect(result.defaultsApplied).toContain("session.init_pull.worktree");
-    expect(result.defaultsApplied).toContain("session.init_pull.notes");
     expect(result.warnings).toHaveLength(0);
-  });
-
-  it("accepts manual | prompt | always for notes", async () => {
-    for (const value of ["manual", "prompt", "always"]) {
-      await writeFile(fixture.configPath, `session.init_pull.notes: ${value}\n`);
-      const result = await readConfigSettings(fixture.root);
-      expect(result.settings["session.init_pull.notes"]).toBe(value);
-      expect(result.warnings).toHaveLength(0);
-    }
   });
 
   it("applies 'prompt' default for base when absent", async () => {
@@ -401,26 +377,13 @@ describe("readConfigSettings — session.init_pull channels", () => {
     expect(message).not.toContain("always");
   });
 
-  it("rejects unknown values for notes with an error naming the valid set", async () => {
-    await writeFile(fixture.configPath, "session.init_pull.notes: bogus\n");
-    const result = await readConfigSettings(fixture.root);
-    expect(result.settings["session.init_pull.notes"]).toBe("prompt");
-    expect(result.warnings).toHaveLength(1);
-    const message = result.warnings[0] ?? "";
-    expect(message).toContain("session.init_pull.notes");
-    expect(message).toContain("'bogus'");
-    expect(message).toContain("manual");
-    expect(message).toContain("prompt");
-    expect(message).toContain("always");
-  });
-
   it("fills only the missing key with 'prompt' on partial config", async () => {
     await writeFile(fixture.configPath, "session.init_pull.worktree: manual\n");
     const result = await readConfigSettings(fixture.root);
     expect(result.settings["session.init_pull.worktree"]).toBe("manual");
-    expect(result.settings["session.init_pull.notes"]).toBe("prompt");
+    expect(result.settings["session.init_pull.base"]).toBe("prompt");
     expect(result.defaultsApplied).not.toContain("session.init_pull.worktree");
-    expect(result.defaultsApplied).toContain("session.init_pull.notes");
+    expect(result.defaultsApplied).toContain("session.init_pull.base");
     expect(result.warnings).toHaveLength(0);
   });
 
@@ -435,80 +398,15 @@ describe("readConfigSettings — session.init_pull channels", () => {
       "pm.mode: arc-in-git",
       "team.mode: false",
       "session.remote_sync: enabled",
-      "user.notes_push: on-sync",
     ].join("\n");
     await writeFile(fixture.configPath, legacyContent);
     const result = await readConfigSettings(fixture.root);
     expect(result.warnings).toHaveLength(0);
     expect(result.settings["session.init_pull.worktree"]).toBe("prompt");
-    expect(result.settings["session.init_pull.notes"]).toBe("prompt");
+    expect(result.settings["session.init_pull.base"]).toBe("prompt");
     expect(result.defaultsApplied).toContain("session.init_pull.worktree");
-    expect(result.defaultsApplied).toContain("session.init_pull.notes");
+    expect(result.defaultsApplied).toContain("session.init_pull.base");
     expect(result.defaultsApplied).not.toContain("pm.mode");
-  });
-});
-
-describe("readConfigSettings — session.init_load.notes", () => {
-  let fixture: Fixture;
-  beforeEach(async () => {
-    fixture = await createFixture();
-  });
-  afterEach(async () => {
-    await rm(fixture.root, { recursive: true, force: true });
-  });
-
-  it("applies 'prompt' default when absent", async () => {
-    await writeFile(fixture.configPath, "pm.mode: arc-in-git\n");
-    const result = await readConfigSettings(fixture.root);
-    expect(result.settings["session.init_load.notes"]).toBe("prompt");
-    expect(result.defaultsApplied).toContain("session.init_load.notes");
-    expect(result.warnings).toHaveLength(0);
-  });
-
-  it("accepts manual | prompt | always", async () => {
-    for (const value of ["manual", "prompt", "always"]) {
-      await writeFile(fixture.configPath, `session.init_load.notes: ${value}\n`);
-      const result = await readConfigSettings(fixture.root);
-      expect(result.settings["session.init_load.notes"]).toBe(value);
-      expect(result.warnings).toHaveLength(0);
-    }
-  });
-
-  it("rejects unknown values with an error naming the valid set", async () => {
-    await writeFile(fixture.configPath, "session.init_load.notes: bogus\n");
-    const result = await readConfigSettings(fixture.root);
-    expect(result.settings["session.init_load.notes"]).toBe("prompt");
-    expect(result.warnings).toHaveLength(1);
-    const message = result.warnings[0] ?? "";
-    expect(message).toContain("session.init_load.notes");
-    expect(message).toContain("'bogus'");
-    expect(message).toContain("manual");
-    expect(message).toContain("prompt");
-    expect(message).toContain("always");
-  });
-});
-
-describe("readConfigSettings — user.notes_push", () => {
-  let fixture: Fixture;
-  beforeEach(async () => {
-    fixture = await createFixture();
-  });
-  afterEach(async () => {
-    await rm(fixture.root, { recursive: true, force: true });
-  });
-
-  it("includes user.notes_push and excludes the legacy user.sync_push key", () => {
-    expect(AGENT_CONSUMABLE_KEYS).toContain("user.notes_push");
-    expect(AGENT_CONSUMABLE_KEYS).not.toContain("user.sync_push");
-  });
-
-  it("accepts manual | prompt | on-sync", async () => {
-    for (const value of ["manual", "prompt", "on-sync"]) {
-      await writeFile(fixture.configPath, `user.notes_push: ${value}\n`);
-      const result = await readConfigSettings(fixture.root);
-      expect(result.settings["user.notes_push"]).toBe(value);
-      expect(result.warnings).toHaveLength(0);
-    }
   });
 });
 

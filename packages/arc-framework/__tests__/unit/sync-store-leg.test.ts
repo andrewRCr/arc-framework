@@ -44,12 +44,11 @@ vi.mock("../../src/lib/paths.js", async (importOriginal) => ({
 
 vi.mock("../../src/lib/config/resolved-settings.js", () => ({
   resolveAllSettings: () => Promise.resolve({
-    settings: { "user.notes_push": "on-sync", "session.remote_sync": "enabled", "sync.auto_pull": "false" },
+    settings: { "session.remote_sync": "enabled", "sync.auto_pull": "false" },
     resolved: {
       commitInterlock: { value: "manual", source: "default" },
       pushInterlock: { value: "on-sync", source: "yaml" },
       syncInterlock: { value: "on-handoff", source: "default" },
-      notesPush: { value: "on-sync", source: "default" },
     },
     defaultsApplied: [],
     warnings: [],

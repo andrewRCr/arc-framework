@@ -1241,7 +1241,6 @@ describe("runSessionInitStatus — release-mode key resolution at envelope path"
         "commit.format: conventional",
         "commit.context_footer: required",
         "session.remote_sync: enabled",
-        "user.notes_push: on-sync",
       ].join("\n"),
     );
   });
@@ -1250,14 +1249,12 @@ describe("runSessionInitStatus — release-mode key resolution at envelope path"
   });
 
   it(
-    "orchestrated envelope surfaces resolved per-developer values at releaseRouting.rationale.* "
-    + "and dual-scope notesPush at config.value.settings.user.notes_push",
+    "orchestrated envelope surfaces resolved per-developer values at releaseRouting.rationale.*",
     async () => {
       const overrides: Record<string, string> = {
         "arc.commitInterlock": "on-task-approval",
         "arc.pushInterlock": "on-sync",
         "arc.syncInterlock": "on-handoff",
-        "arc.notesPush": "prompt",
         "arc.releaseOptedIn": "true",
       };
       const exec = vi.fn(scriptGitExec([{
@@ -1276,9 +1273,6 @@ describe("runSessionInitStatus — release-mode key resolution at envelope path"
         probes,
       });
       expect(result.config.ok).toBe(true);
-      if (result.config.ok) {
-        expect(result.config.value.settings["user.notes_push"]).toBe("prompt");
-      }
       expect(result.releaseRouting.ok).toBe(true);
       if (result.releaseRouting.ok) {
         expect(result.releaseRouting.value).toEqual({
@@ -1369,7 +1363,6 @@ describe("runSessionHandoffStatus — releaseRouting envelope path", () => {
         "commit.format: conventional",
         "commit.context_footer: required",
         "session.remote_sync: enabled",
-        "user.notes_push: on-sync",
       ].join("\n"),
     );
   });

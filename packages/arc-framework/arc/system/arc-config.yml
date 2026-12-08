@@ -248,8 +248,6 @@ pm.mode: arc-in-git
 # Team mode. Controls behavioral defaults for multi-developer collaboration.
 # Behavioral, not structural — the user/{identity}/ directory layout is
 # identical in solo and team modes. Team mode affects:
-#   - user.notes_push default (solo: on-sync, team: prompt), where operational
-#     state is kept on the branch
 #   - Team coordination guidance (task ownership, handoff conventions)
 #   false - Solo mode. Single developer. (default)
 #   true  - Team mode. Multiple developers.
@@ -274,14 +272,6 @@ session.remote_sync: enabled
 # Accepted sync actions are followed by a fresh session-entry compile.
 session.init_pull.worktree: prompt
 
-# Notes pull policy: the recommendation `arc status` reports when the remote notes
-# ref is ahead. Session start takes no notes action; pull with `arc user pull`.
-#   manual - Report the drift only.
-#   prompt - Recommend a prompted pull. (default)
-#   always - Recommend pulling without a prompt (notes are gitignored personal context only).
-# No effect where operational state is kept off the branch.
-session.init_pull.notes: prompt
-
 # Base-branch pull policy at session init when the local base ref (`branch.base`)
 # is behind its remote counterpart — a silently-stale local base on a returning
 # clone. Fast-forward-only; never resolves a diverged base.
@@ -290,29 +280,6 @@ session.init_pull.notes: prompt
 #   always - Fast-forward automatically when fast-forwardable.
 # Accepted base sync recompiles session entry from fresh state.
 session.init_pull.base: prompt
-
-# Notes load policy: the recommendation `arc status` reports when the local notes ref is current but the
-# user-directory working files are stale relative to the latest local note (the
-# cross-machine resume gap — fetch advanced the ref while disk stayed behind).
-# Session start takes no notes action; load with `arc user load`.
-#   manual - Report the load action only.
-#   prompt - Recommend a prompted load. (default)
-#   always - Recommend loading without a prompt (the pre-load backup snapshot is the safety net).
-# Retired-directory edits retain the CLI prompt recommendation even under always.
-# Loading takes the backup snapshot first.
-# No effect where operational state is kept off the branch.
-session.init_load.notes: prompt
-
-# --- User Directory ---
-
-# Automatic push of user/{identity}/ directory via git notes.
-# Controls whether `arc sync` pushes user notes after saving them.
-#   manual  - Never auto-push; user runs `arc user push` explicitly.
-#   prompt  - Ask whether to push user notes when `arc sync` runs.
-#   on-sync - Push user notes whenever `arc sync` runs. (default)
-# Per-developer override: `git config arc.notesPush <value>`
-# No effect where operational state is kept off the branch.
-user.notes_push: on-sync
 
 # --- Sync ---
 

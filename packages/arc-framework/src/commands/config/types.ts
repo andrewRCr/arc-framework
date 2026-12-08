@@ -19,8 +19,7 @@ import type { ConfigSessionInitResultSchema, ConfigSessionInitSettingsSchema } f
  * full protection, capture routing, commit format for first commit,
  * commit/push interlock modes for prompt-prefix composition).
  *
- * `user.notes_push` carries a three-tier-resolved value (git-config → yaml
- * → default); `commit.interlock` / `push.interlock` carry git-config-resolved
+ * `commit.interlock` / `push.interlock` carry git-config-resolved
  * values from `arc.commitInterlock` / `arc.pushInterlock` (with documented
  * defaults when unset); other keys carry raw yaml values per
  * `readConfigSettings`.

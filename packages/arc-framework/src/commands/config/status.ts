@@ -7,11 +7,9 @@
  * - {@link runConfigSessionInitStatus} — init-gating subset consumed by
  *   the session-init harness.
  *
- * The full view reads through {@link readConfigSettings} (yaml-only); the
- * session-init variant reads through {@link resolveAllSettings} so
- * `user.notes_push` reflects any git-config override without requiring a
- * downstream re-probe. Both then filter to the narrow key set documented
- * in the types module.
+ * The full view reads through {@link readConfigSettings}. The session-init
+ * variant narrows settings and includes resolved commit and push interlocks
+ * from {@link resolveAllSettings}.
  *
  * @module
  */
@@ -36,10 +34,7 @@ import type {
 export const ConfigSessionInitSettingsSchema = z.strictObject({
   "session.remote_sync": z.enum(getArcConfigField("session.remote_sync").policy.values),
   "session.init_pull.worktree": z.enum(getArcConfigField("session.init_pull.worktree").policy.values),
-  "session.init_pull.notes": z.enum(getArcConfigField("session.init_pull.notes").policy.values),
   "session.init_pull.base": z.enum(getArcConfigField("session.init_pull.base").policy.values),
-  "session.init_load.notes": z.enum(getArcConfigField("session.init_load.notes").policy.values),
-  "user.notes_push": z.enum(getArcConfigField("user.notes_push").policy.values),
   "branch.protection": z.enum(getArcConfigField("branch.protection").policy.values),
   "pm.mode": z.enum(getArcConfigField("pm.mode").policy.values),
   "commit.format": z.enum(getArcConfigField("commit.format").policy.values),
@@ -59,10 +54,7 @@ export const ConfigSessionInitResultSchema = z.strictObject({
 const SESSION_INIT_KEYS = [
   "session.remote_sync",
   "session.init_pull.worktree",
-  "session.init_pull.notes",
   "session.init_pull.base",
-  "session.init_load.notes",
-  "user.notes_push",
   "branch.protection",
   "pm.mode",
   "commit.format",
@@ -95,12 +87,7 @@ export async function runConfigStatus(
  * Narrow slice of settings that gate session-init decisions before a
  * dedicated workflow or method loads: sync probe gate, planning-branch
  * routing under full protection, capture routing, first-commit format,
- * and `user.notes_push`.
- *
- * `user.notes_push` is three-tier-resolved (git-config → yaml → default) so
- * downstream consumers read its final value without re-probing.
- * `defaultsApplied` retains its yaml-absence semantics — `user.notes_push`
- * may appear there while its resolved source is `"git-config"`.
+ * and commit and push interlocks.
  */
 export async function runConfigSessionInitStatus(
   options: ConfigSessionInitOptions,

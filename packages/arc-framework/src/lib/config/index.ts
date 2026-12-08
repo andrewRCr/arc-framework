@@ -16,7 +16,6 @@ import {
 
 const PM_MODE_FIELD = getArcConfigField("pm.mode");
 const TEAM_MODE_FIELD = getArcConfigField("team.mode");
-const NOTES_PUSH_FIELD = getArcConfigField("user.notes_push");
 
 // --- Config Key Overrides ---
 
@@ -37,9 +36,6 @@ export function buildConfigKeyOverrides(
   return {
     [PM_MODE_FIELD.key]: source.pm_mode,
     [TEAM_MODE_FIELD.key]: String(teamMode),
-    [NOTES_PUSH_FIELD.key]: NOTES_PUSH_FIELD.schema.parse(
-      teamMode ? "prompt" : NOTES_PUSH_FIELD.defaultValue,
-    ),
   };
 }
 

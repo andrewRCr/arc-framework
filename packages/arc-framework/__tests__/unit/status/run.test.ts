@@ -85,14 +85,11 @@ function configResult(overrides: Partial<ConfigStatusResult> = {}): ConfigStatus
       "team.mode": "false",
       "session.remote_sync": "enabled",
       "session.init_pull.worktree": "prompt",
-      "session.init_pull.notes": "prompt",
       "session.init_pull.base": "prompt",
-      "session.init_load.notes": "prompt",
       "sync.auto_pull": "false",
       "archive.cadence": "with-integration",
       "storage.track_design_docs": "specs",
       "layout.active": "nested",
-      "user.notes_push": "on-sync",
       "inbox.remind_after_days": "1",
       "inbound.retriage_after_entries": "10",
       "inbound.retriage_after_days": "30",
@@ -819,12 +816,9 @@ describe("runSessionInitStatus — orchestration", () => {
         "commit.interlock",
         "pm.mode",
         "push.interlock",
-        "session.init_load.notes",
         "session.init_pull.base",
-        "session.init_pull.notes",
         "session.init_pull.worktree",
         "session.remote_sync",
-        "user.notes_push",
       ]);
     }
   });

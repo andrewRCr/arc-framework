@@ -93,14 +93,11 @@ function buildSettings(pushInterlock: PushInterlock): ResolvedSettingsResult {
     "team.mode": "false",
     "session.remote_sync": "enabled",
     "session.init_pull.worktree": "prompt",
-    "session.init_pull.notes": "prompt",
     "session.init_pull.base": "prompt",
-    "session.init_load.notes": "prompt",
     "sync.auto_pull": "false",
     "archive.cadence": "with-integration",
     "storage.track_design_docs": "specs",
     "layout.active": "nested",
-    "user.notes_push": "on-sync",
   };
   return {
     settings,
@@ -108,7 +105,6 @@ function buildSettings(pushInterlock: PushInterlock): ResolvedSettingsResult {
       commitInterlock: { value: "manual" satisfies CommitInterlock, source: "default" },
       pushInterlock: { value: pushInterlock, source: "default" },
       syncInterlock: { value: "on-handoff", source: "default" },
-      notesPush: { value: "on-sync", source: "default" },
       releaseOptedIn: { value: "true", source: "default" },
     },
     defaultsApplied: [],

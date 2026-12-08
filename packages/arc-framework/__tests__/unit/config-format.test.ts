@@ -54,23 +54,17 @@ const FULL_SETTINGS: ConfigSettings = {
   "team.mode": "false",
   "session.remote_sync": "enabled",
   "session.init_pull.worktree": "prompt",
-  "session.init_pull.notes": "prompt",
   "session.init_pull.base": "prompt",
-  "session.init_load.notes": "prompt",
   "sync.auto_pull": "false",
   "archive.cadence": "with-integration",
   "storage.track_design_docs": "specs",
   "layout.active": "nested",
-  "user.notes_push": "on-sync",
 };
 
 const SESSION_INIT_SETTINGS: ConfigSessionInitSettings = {
   "session.remote_sync": "enabled",
   "session.init_pull.worktree": "prompt",
-  "session.init_pull.notes": "prompt",
   "session.init_pull.base": "prompt",
-  "session.init_load.notes": "prompt",
-  "user.notes_push": "on-sync",
   "branch.protection": "full",
   "pm.mode": "arc-in-git",
   "commit.format": "conventional",
@@ -113,7 +107,6 @@ describe("buildConfigStatusSummary — counts + keys", () => {
     expect(summary).toContain("pm.mode: arc-in-git");
     expect(summary).toContain("branch.protection: full");
     expect(summary).toContain("archive.cadence: with-integration");
-    expect(summary).toContain("user.notes_push: on-sync");
   });
 
   it("marks defaulted keys with a (default) suffix", () => {
@@ -122,8 +115,8 @@ describe("buildConfigStatusSummary — counts + keys", () => {
     );
     expect(summary).toContain("pm.mode: arc-in-git (default)");
     expect(summary).toContain("branch.protection: full (default)");
-    expect(summary).toContain("user.notes_push: on-sync");
-    expect(summary).not.toContain("user.notes_push: on-sync (default)");
+    expect(summary).toContain("session.remote_sync: enabled");
+    expect(summary).not.toContain("session.remote_sync: enabled (default)");
   });
 
   it("does not include a (default) suffix when no defaults were applied", () => {
@@ -206,7 +199,6 @@ describe("JSON round-trip — typed result shape is stable", () => {
     expect(roundTripped.mode).toBe("session-init");
     expect(roundTripped.settings["pm.mode"]).toBe("arc-in-git");
     expect(roundTripped.settings["session.remote_sync"]).toBe("enabled");
-    expect(roundTripped.settings["user.notes_push"]).toBe("on-sync");
     expect(roundTripped.defaultsApplied).toEqual(["pm.mode"]);
   });
 });
