@@ -4,15 +4,15 @@
  * It measures the fixed session-start files read whole and every tracked workflow and method. The record holds the
  * budget, a setting because harness read limits differ, and each file already over it with the size it may not
  * exceed. The default of 39,000 bytes follows Codex, which returns about 10,000 tokens of one command's output, at
- * the 3.9 bytes a token the rule files measure. Paths and sizes come from the index Git is pointed at, which the
- * check runner sets to the exact tree it checks. The audit reports and never trims; `--prune` only lowers or drops
+ * the 3.9 bytes a token the rule files measure. The record, paths and sizes all come from the index Git is pointed at,
+ * which the check runner sets to the exact tree it checks. The audit reports and never trims; `--prune` only lowers or drops
  * recorded entries, so the record never admits a file or a growth.
  *
  * @module
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
 import { resolveArcPath } from "../lib/layout/index.js";
@@ -123,6 +123,20 @@ export function measureIndexedSizes(root: string, env: NodeJS.ProcessEnv = proce
   return new Map(paths.map((path, index) => [path, Number(sizes[index])]));
 }
 
+/** Read the record from the index `env` points Git at, or explain why it cannot be used. */
+export function readIndexedRecord(root: string, env: NodeJS.ProcessEnv = process.env): ReadBudgetRecord | string {
+  const listed = execFileSync("git", ["ls-files", "-s", "-z", "--", READ_BUDGET_RECORD], { cwd: root, env, encoding: "utf8" });
+  const object = listed.split("\0")[0]?.split(" ")[1];
+  if (object === undefined) return "not in the index";
+  return parseReadBudgetRecord(execFileSync("git", ["cat-file", "blob", object], { cwd: root, env, encoding: "utf8" }));
+}
+
+/** Audit the checked tree: the record and every measured file read from the same index. */
+export function auditCheckedTree(root: string, env: NodeJS.ProcessEnv = process.env): ReadBudgetResult | string {
+  const record = readIndexedRecord(root, env);
+  return typeof record === "string" ? record : auditReadBudget(measureIndexedSizes(root, env), record);
+}
+
 function serialize(record: ReadBudgetRecord): string {
   const overBudget = Object.fromEntries(Object.entries(record.overBudget).sort(([left], [right]) => left.localeCompare(right)));
   return `${JSON.stringify({ budgetBytes: record.budgetBytes, overBudget }, null, 2)}\n`;
@@ -130,18 +144,18 @@ function serialize(record: ReadBudgetRecord): string {
 
 function main(): void {
   const root = resolveRepoRoot();
-  const recordPath = join(root, READ_BUDGET_RECORD);
-  const parsed = existsSync(recordPath) ? parseReadBudgetRecord(readFileSync(recordPath, "utf8")) : "missing";
+  const parsed = readIndexedRecord(root);
   if (typeof parsed === "string") {
     process.stderr.write(`audit-read-budget: ${READ_BUDGET_RECORD} is unusable: ${parsed}. Restore it from the base`
-      + " branch and rerun.\n");
+      + " branch, stage it and rerun.\n");
     process.exit(1);
   }
   const sizes = measureIndexedSizes(root);
   let record = parsed;
   if (process.argv.includes("--prune")) {
     record = auditReadBudget(sizes, parsed).pruned;
-    writeFileSync(recordPath, serialize(record));
+    writeFileSync(join(root, READ_BUDGET_RECORD), serialize(record));
+    process.stdout.write(`audit-read-budget: wrote the pruned record; stage ${READ_BUDGET_RECORD}.\n`);
   }
   const result = auditReadBudget(sizes, record);
   if (!result.pass) {
