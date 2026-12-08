@@ -1,0 +1,175 @@
+findings:
+  - title: "A missing former-name entry cannot establish that a unit never had another name"
+    severity: critical
+    locus: "Reads sized by need, Former names. Decisions 9 and 21."
+    evidence: "packages/arc-framework/src/lib/work-unit/terminal-reference-aliases.ts:12 reads primary history by UID and propagates every refusal except not-found. In lib/store/ref/metadata.ts:20 the registry map is optional. In ref/codec.ts:67 an absent UID entry becomes an empty array. The draft’s Open section identifies older renames outside its comparison."
+    rationale: "A renamed legacy unit and a never-renamed unit can have the same registry entry. Replacing the walk can lose a valid match, miss ambiguity, or turn unreadable evidence into a clean report. Decide when metadata is authoritative and what callers do otherwise."
+    fails: "Readiness criterion 1, needs-design. Source-grounding and design-audit mechanism validity. The equivalence required to remove the walks does not hold for all admitted stores."
+
+  - title: "Alias changes can escape the apply path’s version check"
+    severity: major
+    locus: "The read session, What stays live. Former names on listed lineage records. Decisions 9 and 20."
+    evidence: "packages/arc-framework/src/lib/store/read.ts:41 rejects aliases on non-primary records. In ref/record-version.ts:8 a lineage version uses the blob and format version. In ref/sync-metadata.ts the alias map merges separately. runPreparedUserReferenceReconcile reuses prepared transitions and revalidates under lock. lib/work-unit/prepared-lifecycle-write.ts:55 compares record versions."
+    rationale: "A sync can change the alias evidence without changing the transition blob or its version. Adding aliases in the common decoder and retaining both rechecks would still admit stale evidence. Set the field’s read/list contract and either bind the new evidence at apply or confine the shortcut to advisory callers."
+    fails: "Readiness criterion 1, needs-design. Design-audit failure behavior and source-grounding of write authority."
+
+  - title: "Exact record references do not express the entering unit’s complete handoff history"
+    severity: critical
+    locus: "Reads sized by need, The freshness note asks about one unit. Decisions 24, 26 and 30."
+    evidence: "packages/arc-framework/src/commands/agenda/context.ts:170 receives the meta reference. lib/store/ref/changes-scope.ts:119 restricts to literal record paths. lib/store/catalog.ts defines keyed companions and review evidence. In ref/changes.ts:34 lifecycle planning precedes that restriction. ref/changes-ends.ts:83 reads each moved registry or archive-quarter window before filtering by owner."
+    rationale: "A companion created and deleted in separate writes between the endpoints belongs to the unit’s history but appears in neither endpoint inventory. Passing current references can omit it and still walk unrelated quarters. Define interval membership by UID, or name a narrower set of promised records, and establish what unrelated history the reader must traverse."
+    fails: "Readiness criterion 1, needs-design. Design-audit efficacy and source-grounding. The proposed restriction supplies neither the stated membership nor the claimed pruning."
+
+  - title: "An eager base-distance probe reads the store before the eager group finishes"
+    severity: critical
+    locus: "The read session, When the snapshot is taken. Decision 9."
+    evidence: "packages/arc-framework/src/commands/status/run.ts:146 starts baseDistance in the eager group. On an attached branch with remote prerequisites, handlers/status.ts:494 awaits getOptionalDerivedFrame. Its snapshot reader waits for getStoreUser and then reads the store. The eager group is still waiting for baseDistance."
+    rationale: "Opening the session after the group leaves that frame outside it. Making the probe wait for a session opened by group completion introduces a circular wait. Choose a post-pull acquisition point shared by the eager reader and later consumers."
+    fails: "Source-grounding and readiness criterion 1, needs-design. The decision depends on a false ordering claim."
+
+  - title: "A later delivery fetch splits the proposed command snapshot"
+    severity: critical
+    locus: "The read session, When the snapshot is taken and What stays live. Decisions 9, 10 and 29."
+    evidence: "packages/arc-framework/src/commands/status/run.ts:187 reads derived locus before deliveryPosition and runs currentWuReconcile later. handlers/status.ts:618 can call lib/delivery/git-landing-result.ts:29, which fetches. commands/agenda/index.ts:37 then compiles the agenda using the original context store, including the freshness read in commands/agenda/context.ts:120."
+    rationale: "The draft closes the session on any later fetch. Continuing with the first view violates that rule. Reopening can mix two captures in one report. Decide sequencing or recapture behavior, which facts remain valid, and which view reaches the agenda after status composition returns."
+    fails: "Readiness criterion 1, needs-design. Design-audit ordering and source-grounding of the session boundary."
+
+  - title: "Nested Candidate readers cross the declared session boundary"
+    severity: major
+    locus: "The read session, probe opt-in. Scope boundary, No sharing on the review and Candidate paths."
+    evidence: "packages/arc-framework/src/handlers/derived-locus-state-probe.ts:108 passes the selected store into the frame and sibling review readers. lib/locus/subject-meta.ts:198 reads a Candidate for integrating or prepare-work-unit subjects and can consult review-fix authority at line 253. lib/locus/subject-meta-candidate.ts reads review/candidate through that store."
+    rationale: "Opting the whole derived-locus probe into the session also opts these readers in. The draft depends only on git-read-reuse. Specify the boundary within this call chain or make removal of the readers an explicit prerequisite."
+    fails: "Source-grounding propagation and design-audit goal coverage. The stated exclusion does not reach the governed readers."
+
+  - title: "A tip listing does not make every batched answer part of one committed state"
+    severity: major
+    locus: "Reads within one command, A. The read session, comparisons that pass by construction."
+    evidence: "The supplied spec-git-read-reuse.md §2.1 permits a files-backend listing to see a multi-ref transaction half-applied. It also gives a live UID read a direct path without a listing. In packages/arc-framework/src/handlers/derived-locus-state-probe.ts, storeAtVersion forwards lookup and history without pinning."
+    rationale: "A fixed set of observed tips and a committed project-wide snapshot give different guarantees during concurrent archive or reopen. Forwarding a live batch operation can also return a newer UID record than the listing. State which guarantee callers get and bind fast paths and retries to it. Preserve the ability to report contradictory evidence."
+    fails: "Readiness criterion 1, needs-design. Source-grounding against the upstream contract and design-audit failure behavior."
+
+  - title: "Closing the session does not invalidate the existing lookup cache"
+    severity: major
+    locus: "Reads within one command, A. Third prototype and decision 29."
+    evidence: "packages/arc-framework/src/lib/store/ref/lookup-trees.ts:23 holds a module-level map by checkout. readCapturedLookupTrees can reuse an entry by identity, saved mode and selected ARC tips. readLookupTrees uses the default revalidate=false. Replacement refs are outside the signature. The upstream git-read-reuse spec explicitly leaves this cache unchanged."
+    rationale: "A new session opened after a fetch can receive the old decoded capture from that map. The draft mentions eviction between identities, but does not say how readers bypass, scope or revalidate the existing cache at the promised boundary."
+    fails: "Source-grounding propagation and design-audit mechanism validity. Closing the proposed holder alone cannot enforce decision 29."
+
+  - title: "Obtaining the version can itself publish a ref"
+    severity: major
+    locus: "The read session, Evidence and its limit. Decision 29’s write invalidation rule."
+    evidence: "packages/arc-framework/src/lib/store/ref/read.ts:183 and ref/manifest.ts call saveCapturedManifest. When the retained token differs, it writes Git trees and updates refs/arc/tmp/version by expected value. commands/agenda/context.ts:174 needs a version that store.changes can resolve."
+    rationale: "A settled trace misses this path. Treating every physical write as invalidation can close the view on its own acquisition. Returning only an in-memory digest can leave its version unusable for changes. Define how the capture is retained and how publication failures reach its consumers."
+    fails: "Source-grounding and design-audit mechanism validity. A read-only Store call crosses a physical write boundary material to the design."
+
+  - title: "The primary-only reporting rule conflicts with the status envelope"
+    severity: major
+    locus: "What a unit’s session start reports. Decision 25 and its probe table."
+    evidence: "packages/arc-framework/src/commands/status/schema.ts:595–627 requires orphanBranchSweep and pausedWork for a known identity and userReferenceReconcile for a known identity with a single active subject. handlers/status.ts:208 validates the result. commands/status/run.ts:212 falls back to primary on failed checkout identification, opens roster on branch-gone at line 390, and returns the derived frame. lib/locus/derived-reader.ts:129 includes the full roster in that frame."
+    rationale: "Moving only the probe gates makes linked-unit JSON fail validation. A valid envelope can also still report other units. Define the public slots for primary with and without a unit, linked unit, failed checkout identification and branch-gone recovery, including how the retained session-context report is represented."
+    fails: "Readiness criterion 1, needs-design. Source-grounding propagation and design-audit coverage of the reporting boundary."
+
+  - title: "Blob identity alone cannot key a parsed record answer"
+    severity: major
+    locus: "Third prototype, What a real design has to answer. Decisions 21, 22 and 29."
+    evidence: "packages/arc-framework/src/lib/store/ref/content-read.ts selects size, BOM handling, JSON conversion and a parser by kind, and handles parser failure differently for a point read. ref/metadata.ts:28 applies a namespace-specific slug requirement. review-evidence/proto4-report.md describes the prototype’s separate byte, parser and admission steps."
+    rationale: "The same bytes may be valid for one use and malformed for another. Sharing a final parsed answer by OID changes content or diagnostics depending on which caller ran first. Specify which work can be shared by OID and which rules remain per use."
+    fails: "Readiness criterion 1, needs-design. Source-grounding and design-audit correctness."
+
+  - title: "The proposed counters cannot establish the one-parse bound"
+    severity: major
+    locus: "The latency check, What records decoded counts and How the check drives a command. Decisions 11, 13, 21 and 26."
+    evidence: "packages/arc-framework/src/lib/store/ref/codec.ts:56 builds a record answer. ref/history-snapshots.ts:98 calls readRefContent directly. review-evidence/proto2-report.md:34 documents excluded-record parsing outside decodeRecord. lib/store/catalog.ts permits multiple contents per unit, and one registry metadata blob can describe many units."
+    rationale: "Counting decodeRecord misses real parses and can count two answers assembled from one parse. An aggregate per-unit ceiling also lets repeated parsing of one input hide behind other inputs. Define the counted events, identities and scopes for validation, session reads and replay before setting the bounds."
+    fails: "Readiness criterion 2, needs-detail. Design-audit efficacy. The signal cannot distinguish success from the regression it is intended to catch."
+
+  - title: "The warm-up consumes the long-idle checkout’s catch-up"
+    severity: major
+    locus: "The latency check, fixture and command driver. Decision 26."
+    evidence: "packages/arc-framework/src/lib/store/projection/refresh.ts:49 compares index state with the current version, walks changes when they differ and commits the advanced index on a complete refresh. The draft reports 113 s for the first level-6 catch-up and 0.74 s for the next command."
+    rationale: "Running the warm-up and measured invocation on the same lagged checkout measures the already-current case. Preserve or recreate the lag for each measured catch-up and assert the old and new projection states so the counters cover that transition."
+    fails: "Readiness criterion 2, needs-detail. Design-audit efficacy. The specified driver can pass with the replay regression intact."
+
+  - title: "A faster degraded agenda can pass the command check"
+    severity: major
+    locus: "The latency check, exact counts and the 250-write handoff fixture. Decision 30."
+    evidence: "packages/arc-framework/src/commands/agenda/resume.ts:12 returns a valid work-state agenda before compiling freshness if the sync prefix offers an exec action. lib/session-init/store-user-pull.ts:60 can omit the pull. commands/agenda/context.ts:170 can return an unavailable note."
+    rationale: "Upper bounds and equal starts at two sizes reward skipped work. Require the measured result to show that the intended unit resumed, the configured pull ran, and a known in-unit change appeared while a known unrelated change did not. A zero exit or work-state shape alone cannot establish that."
+    fails: "Readiness criterion 2, needs-detail. Design-audit efficacy and verification of the success signal."
+
+  - title: "Adding Linux to the timing jobs does not enforce the fan-out budget"
+    severity: major
+    locus: "The latency check, Time cases compose the timing suites, Linux time, and Bounds."
+    evidence: "packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts:254–271 serializes bounds and medians, then checks only that raw medians are finite and nonnegative. store-ref-timing.test.ts:178 enforces its operation budgets only on Windows. In src/lib/store/projection/timings.ts:56 the nine-sample tripwire produces a notice."
+    rationale: "A 751 ms Linux median can pass with a 750 ms fan-out budget. Specify blocking comparisons for the declared budgets, including the existing write case, and distinguish them from measured baselines and the larger-store amendment."
+    fails: "Source-grounding of the existing timing mechanism and readiness criterion 2. The claimed failing signal does not exist in the reused suite."
+
+  - title: "An equal source and target ref does not identify an unrouted pull"
+    severity: major
+    locus: "The pull at session start and the ADR rationale for decision 28."
+    evidence: "packages/arc-framework/src/lib/store/ref/sync-merge.ts:66 derives both ref and source from the route. ref/sync-pull-lifecycle.ts:171 constructs explicit routes with both set to the same history or live ref. ref/sync-deadline.ts bounds lock waits, and ref/pull.ts maps acquisition failures into pull outcomes."
+    rationale: "Testing source === ref and testing absence of a lifecycle route admit different cases. Skipping the lock can also turn a contended equal-tip pull into success. Define the admitted routes and intended busy/deadline behavior before relying on the claim that results never change."
+    fails: "Readiness criterion 1, needs-design. Source-grounding and design-audit failure behavior. The stated predicate and its claimed consequence disagree with the implementation."
+
+  - title: "An unchanged sibling HEAD does not prove the tracked-state guard still passes"
+    severity: major
+    locus: "Command start and fan-out, personal capture 66d98e09. Estimates relying on that saving."
+    evidence: "packages/arc-framework/src/lib/store/projection/fan-out.ts:151 guards a sibling before refresh. lib/store/selection.ts:42 resolves HEAD^{tree} and runs ls-tree with local-only object access. Neither invocation disables replacement objects. lib/git/repository-environment.mjs removes inherited GIT_NO_REPLACE_OBJECTS."
+    rationale: "A replacement can change the tree Git reads while the recorded sibling commit remains unchanged. The proposed reuse could admit projection into a checkout the live guard would refuse. Keep the live guard in the estimate until an equivalent validity rule is established."
+    fails: "Source-grounding and design-audit safety of the dependency. The claim that the saved fact cannot go stale is false."
+
+  - title: "The compaction seed belongs to a separate opt-in invocation"
+    severity: major
+    locus: "Scope boundary and the claimed fold of inbound 83ab318b."
+    evidence: "The shipped session-init.md workflow invokes agenda. packages/arc-framework/src/commands/agenda/index.ts:37 calls composeSessionInitStatus without requesting a seed. .arc/system/.internal/harness-hooks/common/pre-compact-seed.mjs:59 launches status --session-init --write-compaction-seed at compaction. handlers/status.ts:959 supplies a captured version or null off-branch, so lib/compaction-seed/emitter.ts:251 skips readEmissionStateVersion on that path."
+    rationale: "Ordinary session entry emits no seed. The later invocation can use its own anchor but cannot reuse the entering command’s in-memory capture. Name the invocation whose result must agree with the seed and verify that boundary."
+    fails: "Source-grounding propagation and design-audit goal coverage. The stated reason the fold is satisfied traces the wrong entry point and store read."
+
+  - title: "The inbox latency target has no agreed selector"
+    severity: major
+    locus: "Decision 2, The questions the probes ask, and Where the 1 s commands would land."
+    evidence: "packages/arc-framework/src/cli.ts:1695 registers inbox <list>. In lib/inbox/lists.ts:32 personal reads a personal record, project lists project-inbox records, and a work-item selector resolves its primary before reading inbound data. The baseline and estimate cover inbox personal. The draft explicitly leaves inbox reads unmapped."
+    rationale: "A test can satisfy the example while a work-unit inbox exceeds one second. Decide which selectors the bar binds and include a representative invocation of each promised path."
+    fails: "Readiness criteria 1 and 2. The command scope and passing observations differ materially by selector."
+
+  - title: "The go/no-go can discard the regression check before scale is measured"
+    severity: major
+    locus: "The latency build’s go/no-go. Decisions 5, 15, 27 and 30."
+    evidence: "Decision 15 tests six reads in one existing checkout. The charter also binds ten-file fan-out, two store sizes and ongoing regression detection. The supplied spec-git-read-reuse.md §5.5 measures status --session-init on 20 and 200 units, with no pass mark. It does not supply the six-command, twenty-checkout decision or a 2,000-unit result."
+    rationale: "If the reads already meet the bar there, one engineer can drop the whole latency build and another can ship the check and still discover a large-store or write failure. Separate the optimization trigger from the check deliverable and identify who obtains the missing measurements."
+    fails: "Readiness criterion 1, needs-design. Design-audit coverage of the charter and source-grounding of the upstream dependency."
+
+  - title: "The process-retention trigger counts transactions that cannot be saved"
+    severity: major
+    locus: "The conditional tail, The rule as numbers. Decision 16."
+    evidence: "packages/arc-framework/src/lib/git/ref-transaction.ts starts a process per transaction. The proposed design retains one process per eligible operation and closes it at directory events and on failure. Its 10% test uses all transaction starts in two files, including the first in every eligible span."
+    rationale: "If each operation issues one transaction, those starts could exceed 10% and retention would remove none. Use the measured avoidable starts within eligible spans and their Windows cost to decide whether the retained process earns its six lifecycle obligations."
+    fails: "Design proportionality, unsupported-machinery. Keeping the current transaction runner is a credible alternative when avoidable work falls below the threshold."
+
+  - title: "The 2,000-unit control comparison and cache-hit attribution exceed the supplied evidence"
+    severity: major
+    locus: "Second prototype, At 2,000 units. Third prototype, What still grows."
+    evidence: "review-evidence/proto2-report.md:22–28 records an incomplete unswitched session with empty output. review-evidence/proto4-report.md:91–101 compares level 6 with level 5 at 2,000 units. Its counter definition at line 15 combines full-record, excluded-validation, folder and historical-state hits, including empty and diagnostic results."
+    rationale: "These records establish the optimized comparison. They do not establish output equality to an unswitched 2,000-unit run or twenty repeated full-record answers per archived unit. Identify the separate completed control and disaggregated counters, or narrow those claims before using them to justify whole-list reuse."
+    fails: "Source-grounding at artifact scope. The supplied measurements do not identify the claimed control or the kind of work represented by the aggregate."
+
+  - title: "The offered-command inventory omits the pause path"
+    severity: major
+    locus: "The read session, Evidence and its limit, which lists each offered command."
+    evidence: "packages/arc-framework/src/handlers/status.ts:575 invokes lib/session-init/paused-current-wu-actions.ts:6. With a paused current unit and pending reconciliation it returns an arc resume action. lib/session-init/paused-work.ts also offers arc resume."
+    rationale: "These actions are returned as data, so the omitted branch supports the read-only conclusion. The inventory offered as evidence of complete coverage nevertheless misses it. Include the path or qualify the inventory as examples."
+    fails: "Source-grounding at artifact scope, complete-list claims."
+
+  - title: "The E2E job’s light-change exception is misstated"
+    severity: minor
+    locus: "The latency check, Where the counts block."
+    evidence: "The e2e condition in .github/workflows/ci.yml:709 also admits a light pull request when integration_target is true, subject to setup and build success."
+    rationale: "State the actual trigger when describing which pull requests get count enforcement. The current wording puts every light change outside the job."
+    fails: "Source-grounding of shipped configuration. The distinction affects the documented coverage of decision 6."
+
+withstood:
+  - "The recorded command gap is real. review-evidence/measure-2026-12-08.txt gives 1,995 starts for work-unit status and 1,998 for agenda. review-evidence/agenda-vs-status.txt also supports the later 29–34 s versus 62–66 s comparison."
+  - "The draft correctly limits the 1.742 s level-6 median to warmed, projection-skipped status on the prototype fixture. review-evidence/proto4-report.md records three 40-start runs and does not claim a production agenda, pull or fan-out result."
+  - "The decision to keep the read session command-local and leave a persistent index to query-cache is consistent with the supplied git-read-reuse spec and query-cache draft."
+
+verdict: "Andrew, the complete draft is not formalization-ready at artifact scope. Runner independent. No session files loaded. The clone has no work-unit state store, so the readiness criterion requiring a zero pending inbox count could not be verified."
