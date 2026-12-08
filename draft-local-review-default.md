@@ -4,7 +4,7 @@
   decision recorded in that unit's draft.
 - **Purpose:** Make local review through `delegated-agent` the shipped default, make hosted review an opt-in, and remove
   the frontline lane.
-- **State:** Draft — every decision settled (2026-12-08); in the stage's review.
+- **State:** Draft — every decision settled (2026-12-08); in the stage's review, after design review pass 1.
 - **Created:** 2026-12-08
 
 ---
@@ -154,10 +154,10 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
 - **The landing check is a parse, not a list of kinds.** At landing, every live work unit's and Errand's review records
   and every pending local review's in-flight record are parsed with the new schemas; each failure names a unit that
   finishes first. A unit that starts review after merging the removal writes the new shapes. Measured here on
-  2026-12-08: no live record fails that parse, this repository's pending local reviews carry no reason the removal takes
-  out, and `main`'s ruleset does not require a current branch, so a unit in review lands on the base it was reviewed
-  against unless its changed paths overlap the base's. Every findings response written before the removal will fail it,
-  so the check is run at landing, not taken from this count.
+  2026-12-08: no live unit's record carries a frontline value (Traced, Counted), and `main`'s ruleset does not require a
+  current branch, so a unit in review lands on the base it was reviewed against unless its changed paths overlap the
+  base's. Every findings response written before the removal will fail the parse, so the check is run at landing and not
+  taken from this count.
 - **Other projects and other arms.** A project with one installed CLI takes the removal while no review is in progress,
   since every unit there changes CLI at once. On the stored arm the directories nothing reads (operations, outcomes,
   evidence, and landed units' in-flight records) are deleted by hand after landing; on the repository arm those
@@ -394,9 +394,11 @@ Three things the Errand half showed:
   its list against the other's change.
 - `review-source-authority` and `host-policy-evidence` design hosted review, which becomes an opt-in here.
   `review-source-authority`'s inbound entries on frontline targets and outcomes (`c7d9455d`, `26b6845e`) go moot with
-  the lane.
+  the lane, and it holds the changed-source-list rule as its inbound entry `a5a53f8e`, routed from this unit's design
+  review on 2026-12-08.
 - The rule files' owner changes `AGENT-BRIEF.ARC`'s review-authority paragraph, which names `code-review-frontline`.
 - `review-orchestration-right-sizing` holds review for an Errand under partial protection as its inbound entry
-  `c968060e`, routed from this unit's walk on 2026-12-08.
+  `c968060e`, routed from this unit's walk on 2026-12-08. It also owns the zero-pass accepted stop (`bda801cf`) and the
+  fate of a consumed conditional approval (`982cfcf5`), which bound this unit's cancel rule.
 
 ---
