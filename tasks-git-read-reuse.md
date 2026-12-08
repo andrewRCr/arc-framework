@@ -20,7 +20,7 @@ existing single-read and slug-lookup suites pass through the batched reads; and 
 _Design decisions:_ Until Task 2.4 has counted, new tests go in files other than `markdown-fix.test.ts`, so its count
 compares the same tests on both revisions.
 
-### `[ ]` **1.1 The baselines at the work branch's base — § 5.4, § 5.5**
+### `[x]` **1.1 The baselines at the work branch's base — § 5.4, § 5.5**
 
 - _Goal:_ Every target, and § 5.5's session-start measurement, compares against a count taken with § 5's counter at
   the work branch's base, before any change, and recorded with that head.
@@ -45,7 +45,7 @@ compares the same tests on both revisions.
           `artifactAliasTransitions` starts 16 at both sizes (it grows with the current unit's text, not the store),
           and `revalidateLifecycleRecords` 7 and 52, without its batch readers' starts, which carry no caller frames.
 
-    - `[ ]` **1.1.c The two loops' counts at two item counts**
+    - `[x]` **1.1.c The two loops' counts at two item counts**
         - `__tests__/helpers/store/reconcile-loop-workload.ts` builds a ref-store repository through the store the
           commands compose (`createStore` over the default ports), sized by other work units, distinct words in the
           current unit's notes and its companions, with the person's inbox and working memory and the checkout's claim.
