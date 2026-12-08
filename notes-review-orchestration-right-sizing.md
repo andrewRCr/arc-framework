@@ -304,3 +304,12 @@ The draft holds each decision, by subject. Settled so far:
   and a null pull request; `settlePartialErrandAtRuntime`'s push remedy; `runArchive`'s store path; `ci.yml`'s
   pull-request types; the package copy of `code-review`). The author told the Owner that the 4:23 pm statement
   narrowing the limit was refuted by F6. Not approved yet: a second fix-check round, and the fold of `5d49a058`.
+- The Owner, 4:49 pm CT, "yes": fold `5d49a058` beside `9021e687` (an additional pass the Owner directs holds the
+  review open at the publication ask, at publication and wherever the merge is decided), route its stack-member part to
+  `delivery-rebuild-continuity` (entry `c0af2980`, routed at 4:52 pm CT), correct the cohort record's stale sentence on
+  the accepted stop, and run round 2 of the fix check. Two more entries arrived while that was written, each routed to
+  this unit on the Owner's word in another session: `28907845` (4:48 pm CT, project manager: a cut-back recommendation
+  cuts specification text, never capability) and `8a9f78da` (4:49 pm CT, `review-evaluator-isolation`: the Owner's
+  choice of another complete pass is stored at the ask). Both are folded under Looks, findings and the ask without a
+  separate ask here, on the fact that the Owner approved each route naming this unit and the fold is reversible in one
+  turn; disclosed to the Owner in the next report. The inbound list is empty.
