@@ -576,9 +576,9 @@ This reuses ordinary delivery reconciliation and adds no new operation.
 operand in `action.attestArgv`, invoke that exact argv, then restart this step. Never
 invoke the placeholder-bearing argv unchanged or substitute the Candidate root verification reference.
 
-`blocked / stop` renders its supplied reason, detail, and structured remedy, then stops, except reason `conflict`,
-resolved by hand below. The delivery-native `queue-not-atomic` refusal remains a stop and follows its supplied action.
-`ready / request-approval` continues at the ready checkpoint below.
+`blocked / stop` renders its supplied reason, detail, and structured remedy, then stops. The delivery-native
+`queue-not-atomic` refusal remains a stop and follows its supplied action. `ready / request-approval` continues at the
+ready checkpoint below.
 
 `blocked` with `retarget` or `reopen-and-retarget` renders the returned reason and remedy, then stops for explicit
 direction to apply that exact remedy. On direction, invoke `remedy.argv` with `remedy.stdin` unchanged.
