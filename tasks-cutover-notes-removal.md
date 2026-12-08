@@ -310,18 +310,14 @@ one § 2.1 keeps or holds code § 4 holds.
 - _Goal:_ No tracked file outside `docs/` names a removed command, option, key, slot, or module, except where § 1
   exempts it, § 4 holds it, or § Non-Goals leaves it to the tracked-state removal, and the link audit passes.
 
-    - The census's reference sweep at this head, over source, tests, the shipped `arc/` tree, the package's
-      configuration, this repository's `.arc/` and `.github/`, and the root `scripts/`: remedy and log text naming
-      `arc user push` and its siblings, help, prose mentions, examples, and links.
-    - `.arc/reference/TECHNICAL-OVERVIEW.md`: § Customization Surfaces' "user-notes push behavior" and the sentence in
-      § Cross-Machine User State that has the `arc user` group handle push, pull, and load and `arc sync` orchestrate
-      user-notes sync. The rest of that section is the documentation rewrite's.
-    - Exempt: point-in-time records, tests asserting a surface is absent, the dormant code § Non-Goals keeps, what
-      § Non-Goals leaves to the tracked-state removal, such as the one-time import and the window's tooling, the pieces
-      held until Task 6.2 (`notes-cutover-notes-removal.md` § Held until Task 6.2), and doctrine the documentation
-      rewrite owns, where only the reference goes.
-    - Run `lint:arc:links` and the integration content tier (`arc check run test:integration:content --range`), since
-      this task edits shipped ARC Markdown the integration tests read.
+- _Outcome:_ Both `arc-config.yml` copies drop the `session.remote_sync` comment's sentence on `arc user pull` and
+  `arc user load`, and both copies of the configurability strategy no longer have reconfiguration set `user.notes_push`.
+  Four comments drop a removed caller, command, ref, or module: the push helper, which now names its current callers,
+  the tree-ref plumbing, the worktree sync probe, and the materializable-work-unit suite. `TECHNICAL-OVERVIEW.md`'s two
+  named passages were already rewritten to the store. What remains is tests asserting absence, held code, the dormant
+  in-repo materialize arm and user-surface migration, point-in-time records, and data a classifier or the agenda schema
+  reads: the test-cost classifier keeps `branch-bounded-notes-export.test.ts`, which retained reports still list, and
+  the agenda suites keep `arc user pull` as sample argv.
 
 ### `[x]` **5.4 The changelog notice — D5**
 
