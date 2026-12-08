@@ -100,3 +100,29 @@
 
 - _Captured during:_ `retire-extension-points` draft close, 2026-10-13.
 
+### `[ ]` **Move always-loaded rules that restate a check into that check's output (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `cad37fe0`
+
+- _Observation:_ Classed line by line at `3803f2b580`, the always-loaded rules hold 12.0 KB that restates what a check,
+  lint rule, hook or command already does, and 1.6 KB of lookups a command could make itself. They load at every
+  session start and again after every compaction (2,554 reads of the set in 56 sessions).
+  - `DEV-RULES.PROJECT`, 8.4 KB: what each check certifies (§ Quality Gates), the size baseline's four behaviors,
+    § Test execution, the TypeScript rules that lint and the compiler enforce, Markdown quality, and § Package-Project
+    Sync, which ends "Pre-commit hooks catch the two mechanical failures of that rule".
+  - `DEV-RULES.ARC`, 2.4 KB: task-list accuracy and meta persistence (L197–208), which `arc task close` and `arc save`
+    own, and § `.arc/` artifact references, which ends "A save refuses a record write that adds a link breaking these
+    rules".
+  - `DEV-RULES.ARC` § Commit control L159–178, 1.6 KB: the completion prompt's prefix read from a setting, and the
+    release-wrapper routing looked up by class tag.
+  - `AGENT-BRIEF.ARC` § Key Documents and § Directory Structure, 1.2 KB: session start already resolves these paths.
+  - `process-task-loop` L300–326, 2.2 KB: the pre-report checklist and the prompt's prefix and target. 262 turns in 27
+    sessions ended "Commit and proceed …?"; the prefix comes from a setting and the target from the task cursor.
+  - `process-task-loop` § Incidental Work Management, 1.4 KB, repeats `DEV-RULES.ARC` § Discovered Work Routing.
+
+- _Approach:_ say each trap where it trips: the explanation belongs in the check's failure text. The release command
+  chooses wrapper or raw itself, and the quality request prints the closing prompt. Cut the rest to what a refusal
+  cannot say.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
+
