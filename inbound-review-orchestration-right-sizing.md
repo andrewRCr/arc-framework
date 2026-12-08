@@ -70,7 +70,8 @@
   cleared the failed reservation. The pre-native readiness gap costs a failed effect and a second attended interlock.
 
 ### `[ ]` **Require delivery evidence beyond review-surface separation**
-- _WU_Target:_ `review-orchestration-right-sizing`
+- _WU_Target:_ `decomposition-doctrine`
+- _Shapes:_ `Where stacked delivery ends and decomposition begins: what warrants a delivery-plan candidate`
 - _Created:_ `2026-09-16`
 - _Id:_ `5796e031`
 
