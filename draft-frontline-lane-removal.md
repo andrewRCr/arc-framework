@@ -91,6 +91,9 @@ A bounded read by this session with two partial source inventories. Treat it as 
   stop (`fact-access.ts`, `readiness.ts`).
 - **The lane field.** With a boundary, `lane` can be flattened out of requests, results and records in the same change,
   or kept with one value. Undecided.
+- **Configs that still name the removed keys.** Today `validateConfigFile` warns on an unknown key and
+  `readConfigSettings` ignores it. Whether that is enough under the pre-release posture, or `config-migration-registry`
+  takes the keys' removal, is undecided.
 - **The storage contract.** The boundary changes how the store reads records; its register row in the `state-storage`
   cohort is to be found before design.
 
