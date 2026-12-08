@@ -26,10 +26,15 @@
     - An unvalidated assumption: what witnesses "only a clean base move happened, and the change's own diff is
       unchanged" once a base update has made a new head. The merge approval's carry and item 4 of What must hold rest
       on it, and so does the accepted stop wherever its base move makes a new head; where none is made, `arc base
-      drift`'s `movement: disjoint` already serves (`b6355673`). `applicability-by-head-movement`'s draft review
-      reproduced cases where the contribution proof (`proveGitDeliveryContribution`) cannot witness it: clean base
-      merges reporting `contribution-diverged`, and a resolution to base's side reporting `mechanical-reapply`. The
-      decisions stand as made; the witness is open.
+      drift`'s `movement: disjoint` already serves (`b6355673`). From `applicability-by-head-movement`'s read of
+      `git-contribution-proof.ts`, with four cases reproduced in a scratch repository: an accepted result
+      (`tree-equality`, `mechanical-reapply`) witnesses the second half, since the new head's tree is the reviewed
+      contribution re-applied on the new base. Nothing in the proof witnesses the first half: a session commit resolved
+      to base's side still reports `mechanical-reapply`, and two clean base merges with no branch commit can report
+      `contribution-diverged`. The first half needs facts about the range (every commit from the old head to the new
+      one is a base merge whose resolution equals Git's automatic merge), and no shipped code states that; the nearest,
+      `proveReviewDeltaRange`, proves the opposite shape. The decisions stand as made; the witness would be new
+      mechanism.
     - The trace of what the work-unit checkpoint guards that the Errand's merge does not is partial (The head-bound
       model).
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
