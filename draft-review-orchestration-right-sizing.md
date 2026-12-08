@@ -753,6 +753,14 @@ Read from the code; this decides nothing:
   reworking its design". Basis: three pieces of review guidance name only shrinking moves as the alternative to another
   pass, and sessions read them as leave to narrow scope; on 2026-12-08 `local-review-default`'s spec review cited
   `review-model` as pointing "to cutting back, not more passes".
+- The Owner's choice of another complete pass is stored at the ask that takes it (`8a9f78da`, from
+  `review-evaluator-isolation`; the Owner, 4:49 pm CT there). It is the same stored decision closure reads (After the
+  head moves), kept where a resumed session reads it too, and it holds across the fixes that ask approved: the pass
+  runs at the head those fixes leave. Where the ask approves no fix, it binds to that look's head. Today nothing stores
+  the request until the fixes land. As that unit read it, `reaches` selects an additional-pass decision only at its own
+  head and count of completed passes, which the fixes move, and `review-triage` keeps disposition approval apart from
+  authorizing the next activity. So a session that resumes after the response is recorded cannot tell the pass was
+  asked for, and under `incremental` a proved chain can then close the lane.
 - Fixes may be approved in advance, once per unit (the Owner, 2026-12-08). Approval before a fix stays the rule and the
   advance word is off unless given, at the gate where the review terms are shown. It covers fixes that agree with the
   reviewer's grade and stay inside the design. A decline, deferral, regrade, new design or growth in scope always
@@ -1498,9 +1506,10 @@ the sort (2026-12-08, from `local-review-default`) and is folded under The head-
 same day from `store-cross-call-sharing` and is folded there too. `dc02b5e4` arrived at 2:29 pm CT from
 `local-review-default` and is `frontline-lane-removal`'s (Non-goals). `9021e687` (3:58 pm CT) and `5d49a058` (4:13 pm
 CT) arrived from `review-evaluator-isolation` and are folded under After the head moves; the second's stack-member part
-went to `delivery-rebuild-continuity` as `c0af2980`. `28907845` arrived at 4:48 pm CT from the project manager and is
-folded under Looks, findings and the ask. `2b684c4c` arrived the same day from that unit (the Owner, 1:43 pm CT there,
-confirmed here at 2:06 pm CT) and is folded under The Owner-accepted stop.
+went to `delivery-rebuild-continuity` as `c0af2980`. `28907845` (4:48 pm CT, from the project manager) and `8a9f78da`
+(4:49 pm CT, from `review-evaluator-isolation`) are folded under Looks, findings and the ask. `2b684c4c` arrived the
+same day from that unit (the Owner, 1:43 pm CT there, confirmed here at 2:06 pm CT) and is folded under The
+Owner-accepted stop.
 
 The owner-review class in `160d770a` is left out as a non-goal (the Owner, 2:34 pm CT).
 
