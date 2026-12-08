@@ -4,14 +4,15 @@
  * It measures the fixed session-start files read whole and every tracked workflow and method. The record holds the
  * budget, a setting because harness read limits differ, and each file already over it with the size it may not
  * exceed. The default of 39,000 bytes follows Codex, which returns about 10,000 tokens of one command's output, at
- * the 3.9 bytes a token the rule files measure. The audit reports and never trims; `--prune` only lowers or drops
+ * the 3.9 bytes a token the rule files measure. Paths and sizes come from the index Git is pointed at, which the
+ * check runner sets to the exact tree it checks. The audit reports and never trims; `--prune` only lowers or drops
  * recorded entries, so the record never admits a file or a growth.
  *
  * @module
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
 import { resolveArcPath } from "../lib/layout/index.js";
@@ -98,19 +99,28 @@ export function parseReadBudgetRecord(text: string): ReadBudgetRecord | string {
   return { budgetBytes, overBudget: held };
 }
 
-function trackedProcedures(root: string): string[] {
+/**
+ * Measure the indexed content the audit covers: each path's blob size in the index `env` points Git at, so a check
+ * run measures exactly the tree it checks rather than the worktree or the repository's own index.
+ */
+export function measureIndexedSizes(root: string, env: NodeJS.ProcessEnv = process.env): Map<string, number> {
   const roots = (["workflows", "methods"] as const).map((family) => resolveArcPath({ kind: "procedure-root", family }));
-  const listed = execFileSync("git", ["ls-files", "-z", "--", ...roots], { cwd: root, encoding: "utf8" });
-  return listed.split("\0").filter((path) => path.endsWith(".md") && posix.basename(path) !== "README.md");
-}
-
-function measure(root: string, paths: readonly string[]): Map<string, number> {
-  const sizes = new Map<string, number>();
-  for (const path of paths) {
-    const absolute = join(root, path);
-    if (existsSync(absolute)) sizes.set(path, statSync(absolute).size);
+  const fixed = readBudgetPaths([]);
+  const listed = execFileSync("git", ["ls-files", "-s", "-z", "--", ...fixed, ...roots], { cwd: root, env, encoding: "utf8" });
+  const objects = new Map<string, string>();
+  for (const line of listed.split("\0")) {
+    const tab = line.indexOf("\t");
+    if (tab < 0) continue;
+    objects.set(line.slice(tab + 1), line.slice(0, tab).split(" ")[1] ?? "");
   }
-  return sizes;
+  const procedures = [...objects.keys()].filter((path) => !fixed.includes(path) && path.endsWith(".md")
+    && posix.basename(path) !== "README.md");
+  const paths = readBudgetPaths(procedures).filter((path) => objects.has(path));
+  if (paths.length === 0) return new Map();
+  const input = `${paths.map((path) => objects.get(path)).join("\n")}\n`;
+  const sizes = execFileSync("git", ["cat-file", "--batch-check=%(objectsize)"], { cwd: root, env, encoding: "utf8", input })
+    .trim().split("\n");
+  return new Map(paths.map((path, index) => [path, Number(sizes[index])]));
 }
 
 function serialize(record: ReadBudgetRecord): string {
@@ -127,7 +137,7 @@ function main(): void {
       + " branch and rerun.\n");
     process.exit(1);
   }
-  const sizes = measure(root, readBudgetPaths(trackedProcedures(root)));
+  const sizes = measureIndexedSizes(root);
   let record = parsed;
   if (process.argv.includes("--prune")) {
     record = auditReadBudget(sizes, parsed).pruned;

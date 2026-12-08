@@ -232,6 +232,7 @@ checks:
       - -s
       - lint:arc:read-budget
     gate: commit
+    reads_index: true
     inputs:
       - .arc/system/workflows/**
       - .arc/system/methods/**
