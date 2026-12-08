@@ -325,3 +325,14 @@
 - _Captured during:_ `review-orchestration-right-sizing`'s draft design, 2026-12-08; route approved by the Owner at
   4:49 pm CT.
 
+### `[ ]` **Have `arc delivery publish` honor the pre-publication review outcome**
+- _Shapes:_ `` the publication step, and local review of each private member before publication (inbound entry `7e76ab20`). ``
+- _Created:_ `2026-12-08`
+- _Id:_ `3437fad3`
+
+- _Observation:_ The publish arm of `executeDeliveryCommand` admits publication through `executeWithFreshDeliveryEligibility`, which checks the plan, exact refs, lifecycle paths and gate results but reads no review outcome, for any review source list. The work-unit workflow reaches publication only through `arc review pre-publication`, but the delivery verb itself does not require that review to have settled. `local-review-default` makes `delegated-agent` the shipped default and has pre-publication refuse a private delivery member whose standard lane would go local; that refusal stops the workflow, not this verb.
+
+- _Approach:_ Decide whether delivery publication requires a settled pre-publication review for the selected member, as part of reviewing each private member before publication.
+
+- _Captured during:_ `local-review-default` create-spec, spec review fix check round 1 (approved by the Owner, 2026-12-08, 5:14 pm CT).
+
