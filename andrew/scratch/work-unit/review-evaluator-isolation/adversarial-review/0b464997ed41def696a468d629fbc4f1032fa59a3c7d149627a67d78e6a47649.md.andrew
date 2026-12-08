@@ -1,0 +1,124 @@
+findings:
+  - title: The four-part disclosure can classify an author or an inherited author conversation as independent
+    severity: critical
+    locus: Draft lines 123–140, 160–169, and 193–211, especially “Otherwise the run is independent.”
+    evidence: >-
+      The draft identifies forked conversations and harness memory as exposure, but its four fields cover files, reports, working directory, and the caller's brief. None records prior authorship or reasoning inherited outside the brief. `.arc/system/methods/source-grounding.md` lines 125–137 tests actual authorship first. In `packages/arc-framework/src/scripts/review-gate/hosts/local/review-authority.ts`, `resolveLocalReviewVehicle` derives the author from live ownership and `resolveLocalReviewAuthority` accepts the evaluator identifier from prepare. The runtime identifier comes from `createLocalPrepareDependencies` in `runtime/local-prepare-composition.ts`. The three identities are therefore not all caller-supplied, as draft line 81 says, and distinct identifiers do not establish who worked on the change.
+    rationale: >-
+      An evaluator that inherited a preferred fix can truthfully report no extra brief text and no file reads. An agent that helped implement the change under the work-unit owner can give the same answers. The draft counts both automatically, although the first needs a decision about exposure and the second can never count. Settle how an honest evaluator reports both cases and which rule takes precedence.
+    fails: Design-audit mechanism validity and the readiness divergence test.
+
+  - title: A chunk evaluator's disclosure has no defined route to the attested result
+    severity: critical
+    locus: Draft lines 193–209, 283–289, and 336–339.
+    evidence: >-
+      `.arc/system/methods/code-review-standard.md` lines 46–60 requires fresh evaluators for each chunk and the seam, then requires the aggregate evaluator to read their reports. `.arc/system/methods/code-review.md` lines 196–201 attests only the aggregate. The draft requires the evaluator to state what it personally loaded and treats any other review report it read as incidental exposure.
+    rationale: >-
+      If one chunk's brief carries a preferred fix, the aggregate evaluator can truthfully report that its own brief carried none. Conversely, its required reading of the chunk reports looks like exposure on every successful aggregate. One specification would classify only the aggregate, another would carry each contributor's disclosure into the pass. Define the distinction between assigned and incidental reports and how a contributor's standing affects the aggregate. This decision applies to the shipped chunk procedure independently of future chunk identities.
+    fails: Design-audit goal coverage and the readiness divergence test.
+
+  - title: The proposed storage location exists on only one local-review backend
+    severity: critical
+    locus: Draft lines 270–281, particularly `LocalOutcomeBindingSchema` and `localResultDigest`.
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/runtime/family-ports.ts`, `bindReviewFamilyPorts` selects repository adapters when `stateOffBranch` is false. On that route `publishLocalReviewReceipt` in `runtime/local-outcome-receipts.ts` writes the receipt directly, with no `LocalOutcomeBindingSchema` record. `hosts/local/review-result-reader.ts` computes `localResultDigest` for that route. The stored route instead uses `reviewOutcomeResultDigest` in `packages/arc-framework/src/lib/store/kinds/review/outcome/result.ts`, including when validating a disposition set.
+    rationale: >-
+      Adding the disclosure to the named outcome and changing the named digest updates the writer on one backend and the reader on the other. Neither change alone binds the disclosure the Owner saw on both routes. Specify its durable location and the equivalent digest preimage on each, preserving the old preimage when the field is absent.
+    fails: Source-grounding propagation and design-audit mechanism validity.
+
+  - title: Receipt consumers can still complete a set-aside run or demand a response
+    severity: critical
+    locus: Draft lines 224–238 and the first-run scenarios at lines 288–292.
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/runtime/reduce-command.ts`, `reduceLocalReceipt` turns a clean receipt into `advisory-complete` and undispositioned findings into `respond`. `runtime/local-resume-command.ts` reconstructs those actions on re-entry. Separately, `composePrePublicationReviewRequest` in `policy/pre-publication-request.ts` obtains `pendingSource` before policy resolution and enables `allowUnapprovedFindings`. With that flag, `deriveVerifiedTerminalSignal` in `policy/review-policy-evidence.ts` returns a provisional signal before approval, contrary to the blanket claim at draft line 231.
+    rationale: >-
+      Extending additional-pass admission can let resolve offer a rerun while reduce, resume, or prepublication still tells the session to act on the original receipt. Specify where effective standing governs all three continuations, while the historical receipt remains readable. A direct resume or reduce after a void is a discriminating success case.
+    fails: Source-grounding propagation and design-audit efficacy.
+
+  - title: The proposed seedless ready response violates the current recovery report contract
+    severity: critical
+    locus: Draft lines 170–171 and 243–268.
+    evidence: >-
+      `handleRecoverAudit` in `packages/arc-framework/src/handlers/recover.ts` reads and parses a seed before constructing recovery state. `RecoverAuditReportSchema` in `src/lib/recover/report.ts` rejects `ready` without a seed, a recovery envelope, and a matching locus comparison. `readyPage` in `src/lib/recover/page.ts` prints a stop without a frame and load set. Its `resumeTarget` has no review case. `resolveRecoverySeedPath` in `src/lib/compaction-seed/recovery-path.ts` also permits an explicit seed to select a different registered checkout from the invocation directory.
+    rationale: >-
+      An empty file list cannot by itself produce the promised text and JSON results. A spec writer must decide how a review-root ready result is represented without weakening ordinary ready validation, and which checkout controls that exception when an explicit seed is supplied. The draft leaves both to a changing dependency.
+    fails: Design-audit mechanism validity and the readiness divergence test.
+
+  - title: Suppressing the Codex marker also suppresses the promised continuation message
+    severity: major
+    locus: Draft lines 245–256 and the mid-review compaction scenario at lines 285–286.
+    evidence: >-
+      In `packages/arc-framework/arc/system/.internal/harness-hooks/common/`, `pre-compact-seed.mjs` writes a fallback pending marker when the seed command does not report `written`. Both `post-tool-use-recover.mjs` and `user-prompt-recover.mjs` exit silently when they claim no marker. The shipped `codex-cli/hooks.json` registers `SessionStart` for `clear`; the Claude configuration separately registers `SessionStart` for `compact`.
+    rationale: >-
+      Suppressing only the seed still arms fallback recovery. Suppressing both writes leaves Codex with no existing post-compaction event that delivers the review instruction. Decide whether the launch brief supplies the continuation for a silent recovery or a hook delivers it, and state the observable behavior for each harness.
+    fails: Design-audit failure behavior and the readiness requirement for a stateable success signal that the mechanism can produce.
+
+  - title: Voiding an incremental review has conflicting spending consequences
+    severity: major
+    locus: Draft lines 228–235 and 290–292.
+    evidence: >-
+      `.arc/system/methods/code-review.md` lines 101–109 and 203–213 explicitly place incremental looks outside the standard ceiling. `ceilingPassCount` in `packages/arc-framework/src/scripts/review-gate/policy/review-policy-driver.ts` uses `completePasses`. `countHistory` in `src/lib/store/kinds/review/outcome/counts.ts` separately counts completed logical passes and passes with complete coverage. The draft says every set-aside run counts against the ceiling because it ran.
+    rationale: >-
+      Voiding a completed fix check could advance its logical ordinal alone or also consume a complete-pass budget slot that the same check would never consume if accepted. Those choices change when an override is due. State both counts for a voided incremental run and the coverage authorized for its replacement.
+    fails: Source-grounding of pass accounting and the readiness divergence test.
+
+  - title: The draft leaves open how late the Owner can void a run
+    severity: major
+    locus: Draft lines 221–239, particularly “after a clean result” and the same-head rerun.
+    evidence: >-
+      `invalidAdditionalPassReason` in `packages/arc-framework/src/scripts/review-gate/policy/review-additional-pass.ts` binds the grant to the current target, latest terminal producer, and next pass count. `resolveCoverageChain` in `policy/incremental-coverage-basis.ts` can later read that producer as an ancestor and use its complete coverage as the basis for a successor.
+    rationale: >-
+      A clean run can already support another review when the Owner voids it. Its original same-head rerun may then be inadmissible. Refusing a late void and revoking the dependent coverage are materially different decisions. Define the last permissible transition, or specify what happens to dependent coverage and which target may be reviewed next.
+    fails: Readiness divergence and design-audit failure modes.
+
+  - title: Attest replay does not establish which disclosure is authoritative
+    severity: major
+    locus: Draft lines 193–195 and 270–281.
+    evidence: >-
+      `replayEndedLocalAttestation` and `attestLocalReviewFromWorkingState` in `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts` compare the reconstructed receipt with the existing receipt. `publishLocalReviewReceipt` in `runtime/local-outcome-receipts.ts` does the same on publication replay. The draft deliberately leaves disclosure outside that comparison's receipt.
+    rationale: >-
+      Two attest requests can have identical receipts even when one discloses a preferred fix and the other reports none. Changing the result digest used by later dispositions does not settle whether replay refuses the conflict or returns the first stored disclosure. Define the replay rule so a retry cannot show different standing for the same durable run.
+    fails: Source-grounding propagation and design-audit failure behavior.
+
+  - title: Compatibility covers ended outcomes but leaves already-prepared evaluations stranded
+    severity: major
+    locus: Draft lines 212–217 and 275–279.
+    evidence: >-
+      `publishLocalReviewPreparation` in `packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts` persists the rendered reviewer instructions. `replayReadyLocalAdmission` in `runtime/local-prepare.ts` returns those stored instructions even when refreshing the runtime identity. `attestLocalReviewCommand` parses the request before it looks up the operation. The draft makes disclosure mandatory for attest and optional only on stored outcomes.
+    rationale: >-
+      After an upgrade, replaying prepare can hand out the old brief while attest demands four answers that brief never requested. An evaluator may already have returned and exited. Decide how such an admission finishes or restarts and how a legacy result with unknown exposure is displayed. Treating missing answers as empty would contradict the disclosure contract.
+    fails: Design-audit compatibility and the readiness divergence test.
+
+  - title: The draft describes a planned default as already shipped
+    severity: major
+    locus: Draft lines 34–38, compared with lines 141–143 and 365–366.
+    evidence: >-
+      At `fc3d5274b3`, `packages/arc-framework/arc/system/arc-config.yml` line 209 ships `review.standard_sources: []`, and `packages/arc-framework/src/lib/config/schema.ts` registers the same default. `.arc/system/methods/verification-review.md` offers the independent verification pass and permits declining it. The supplied cohort record at lines 60–64 orders this unit before or alongside the change of shipped default.
+    rationale: >-
+      The motivation gives the spec writer the wrong deployment baseline and contradicts the draft's own dependency order. Describe the December decision as the intended default and identify what an unconfigured installation does at the reviewed commit.
+    fails: Source-grounding of shipped code and shipped text.
+
+  - title: One installed recovery hook lacks the claimed subagent exit
+    severity: minor
+    locus: Draft lines 54–56 and 259–264.
+    evidence: >-
+      `packages/arc-framework/arc/system/.internal/harness-hooks/codex-cli/hooks.json` installs `clear-codex-recovery-pending.mjs` for `SessionStart(clear)`. In hook mode that script passes `readHookInput().sessionId` directly to `clearPendingMarkers` without inspecting `agentId`. The seed and injection hooks do check it.
+    rationale: >-
+      The source supports the claim for seeding and injection. It does not support “every recovery hook exits.” Qualify the inventory and ground any reliance on event delivery separately from a guard in the script.
+    fails: Source-grounding at the named hook entrypoints.
+
+  - title: The source descriptor names pins before any Git ref exists
+    severity: minor
+    locus: Draft lines 310–311, “`createLocalReviewSourceDescriptor` already pins the head”.
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/hosts/local/review-materialization.ts`, `createLocalReviewSourceDescriptor` constructs ref names. `ensureLocalReviewSourceMaterialized` later calls `ensurePins`, whose `ensureExactPin` checks or writes each Git ref. `publishLocalReviewPreparation` publishes the descriptor and operation before materialization.
+    rationale: >-
+      The distinction matters to the proposed clone consumer. A published descriptor alone does not establish that the named refs are fetchable.
+    fails: Source-grounding at the named symbol.
+
+withstood:
+  - The shared-root explanation for sibling-file exposure holds. `ensureCheckout` creates a detached linked worktree, `verifyCheckout` ignores untracked files, and the shipped chunk procedure directs all evaluators to the returned root.
+  - Keeping the local disclosure instruction outside hosted rubric rendering is supported by the existing `localReviewerInstructions` composition. The instruction itself needs no hosted projection change.
+  - The bundled ADR disposition has a concrete architectural subject and rejected alternatives. Deferring sandboxing and root placement is proportionate to the stated trust boundary of an evaluator result relayed by the authoring session.
+
+verdict: Not formalization-ready. Evaluator standing, durable replay, and seedless recovery still admit materially different specifications. Independent whole-artifact pass at fc3d5274b3, with no personal or session files loaded.
