@@ -129,7 +129,7 @@ async function inspectPublication(ctx: ExecuteTransitionContext & { store: Store
   const parsed = readLifecycleMetaFields(read.result);
   if (parsed.status === "refused") return reject(parsed.refusal.condition, parsed.refusal);
   const meta = parsed.result, metaPath = await workUnitMetaPath(ctx.cwd, read.result);
-  if (meta.state !== "Active" && meta.state !== "Integrating") return reject("Publication requires an Active work unit.");
+  if (meta.state !== "Active" && meta.state !== "Integrating" && meta.state !== "Shipped") return reject("Publication requires an Active work unit.");
   const pause = await checkAdvancingPause(ctx.store, params.name, read.result);
   if (pause.status === "rejected") return reject(pause.reason, pause.refusal, pause.remedy);
   const branch = await linkedWorkBranch(ctx, read.result);
@@ -140,7 +140,7 @@ async function inspectPublication(ctx: ExecuteTransitionContext & { store: Store
   if (params.candidateVersion !== undefined && params.candidateVersion !== candidate.result.observation.expected?.version) {
     return reject("The Candidate changed after its checked version was read. Recompute Candidate authorization, then retry.");
   }
-  if (meta.state === "Integrating" && meta.currentWorkflow === "integrate-work-unit") {
+  if (meta.state === "Shipped" || (meta.state === "Integrating" && meta.currentWorkflow === "integrate-work-unit")) {
     return resumeIntegratingPublication(params, branch, reject);
   }
   return { status: "ready", branch, metaPath, primary: read.result, candidateObservation: candidate.result.observation };

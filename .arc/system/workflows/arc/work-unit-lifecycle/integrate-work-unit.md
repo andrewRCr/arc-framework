@@ -542,7 +542,7 @@ resolution follows its typed next action without substituting a selection in pro
 `payload.recommendedActionText` verbatim and invokes `payload.attestArgv` unchanged. A returned
 `publication-pending` or `hosted-review-pending` locus keeps publication. For any other locus, invoke the returned
 `locus.nextAction.command` and follow that ordinary pre-publication procedure. At `candidate-publish-ready`, invoke
-`arc publish {name} --json`; require its idempotent Integrating result, then complete the already-open Step 2 review
+`arc publish {name} --json`; require its idempotent `unchanged` result, then complete the already-open Step 2 review
 for any carried reservation. After an attestation on this route, check for a staged change to the review copy as
 [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when `designExport` is absent, and commit and push it
 when one is staged:

@@ -26,7 +26,7 @@ import { reviewDecisionKey } from "../../../../src/lib/store/kinds/review/decisi
 import { recordLaneAttempt } from "../../../../src/scripts/review-gate/lane-progress.js";
 import { candidateRecordFixture } from "../../../fixtures/review-candidate.js";
 import { CandidateManagedRecordV1Schema, createCandidateSubjectSnapshot, createCandidateVerificationResponseEvidence } from "../../../../src/lib/work-unit/candidate-attestation.js";
-import { canonicalDigest } from "../../../../src/lib/kernel/index.js";
+import { ArchiveQuarterSchema, canonicalDigest } from "../../../../src/lib/kernel/index.js";
 import { readCandidateRecordVersioned, writeCandidateRecord } from "../../../../src/lib/store/kinds/review/candidate/access.js";
 import { runPublish } from "../../../../src/lib/work-unit/verbs/publish.js";
 import { buildStoreCurrentWuReconcile } from "../../../../src/lib/work-unit/store-current-wu-reconcile.js";
@@ -35,10 +35,12 @@ import { StoreRefusalError } from "../../../../src/lib/store/refusal-error.js";
 import { createMemoryRemote } from "../../../helpers/store/sync.js";
 import { ReferenceBackend } from "../../../helpers/store/reference-backend.js";
 
-async function fixture() {
+async function fixture(lifecycle: "Active" | "Shipped" = "Active") {
   const h = createReviewHarness(), repositoryId = "123e4567-e89b-42d3-a456-426614174099", candidate = candidateFixture();
   await h.seedProject(repositoryId);
-  const primary = await h.seedMeta("example", { candidateId: null }, { kind: "active" }, {
+  const shipped = lifecycle === "Shipped";
+  const primary = await h.seedMeta("example", shipped ? { candidateId: null, state: "Shipped", currentWorkflow: null }
+    : { candidateId: null }, shipped ? { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } : { kind: "active" }, {
     branches: [{ repository: repositoryId, ref: "feat/example", linkedAs: "created", excluded: [] }],
   });
   await h.seedCandidate(primary.reference.owner, candidate);
@@ -413,6 +415,20 @@ it.each([["readiness", "persistUnchanged"], ["readiness", "claimPublicationBound
     await renewed.access.persistUnchanged(retry.boundary);
     expect((await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).boundary)
       .toMatchObject({ locus: "publication-pending", candidateSubjectDigest: subject.subjectDigest });
+});
+it("resumes a Shipped unit's publication from its readiness boundary without moving its lifecycle", async () => {
+  const h = await fixture("Shipped");
+  const foreign = IntegrationBoundaryLocusV2Schema.parse({ ...h.params.boundary, candidateId: `sha256:${"c".repeat(64)}` });
+  expect(await runPublish(h.ctx, { ...h.params, boundary: foreign })).toMatchObject({ status: "rejected",
+    reason: "Publication boundary belongs to a different Candidate." });
+  const legacy = { ...boundaryV1Fixture("candidate-publish-ready"), candidateId: h.params.candidateId,
+    candidateSubjectDigest: h.params.candidateSubjectDigest };
+  expect(await runPublish(h.ctx, { ...h.params, boundary: legacy })).toMatchObject({ status: "rejected",
+    reason: expect.stringMatching(/version-two readiness boundary/u),
+    remedy: { argv: ["arc", "review", "pre-publication", "example"] } });
+  expect(await runPublish(h.ctx, h.params)).toMatchObject({ status: "unchanged", boundary: { locus: "publication-pending",
+    candidateId: h.params.candidateId, candidateSubjectDigest: h.params.candidateSubjectDigest } });
+  expect(lifecycleSuccess(await h.store.read({ reference: h.primary.reference })).fields).toMatchObject({ state: "Shipped" });
 });
 it("reports an unreadable readiness listing resuming an Integrating publication as the store's refusal, and resumes once readable",
   async () => {
