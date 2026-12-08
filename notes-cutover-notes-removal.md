@@ -72,7 +72,10 @@ Phase-close platform runs:
   0.3 s under its limit, so the case runs at its limit on hosted Windows in this layout. Under the Owner's rule for a
   time-limit case that fails twice, it is not rerun again and goes to the Owner at the batch report.
 - **Phase 5** (`6004ab6cc3..a0cc5e44d6`): run `48143726409`, dispatched as the full pair once Task 5.5's hosted run
-  (`48135430759`) had finished, so neither cancelled the other.
+  (`48135430759`) had finished, so neither cancelled the other. It queued for about 50 minutes and was cancelled just
+  after it started by Phase 6's dispatch, whose full pair at the later head covers both phases.
+- **Phases 5–6** (`6004ab6cc3..cd081f0043`): run `48148962340`, the full pair at Phase 6's head, which is also Task
+  6.4's hosted run.
 - **The `save-relock` timeout's disposition** (Owner, 2026-12-08, 1:39 pm CT): a case running at its limit on hosted
   Windows, not a regression of this unit's; its evidence was added to `test-suite-contention-hardening`'s inbound
   `6bd28353`, and the limit stays unchanged.
