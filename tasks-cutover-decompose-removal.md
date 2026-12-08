@@ -136,16 +136,11 @@ lists F16, F17 and F23 as routed to capture `384df645`.
 - _Goal:_ The subcohort's record shows each closeout criterion met by recorded evidence, names this change as its
   closeout owner, and is closed.
 
-    - Evidence: every member shipped or retired; the flip's Stage 2 cut (`operational-state-docs` into three members,
-      terminal batch applied after approval, no repair) for preserved content, actionable refusals and an expressive
-      cut map; bounded cost recorded out of scope with `decompose-scaling`'s retirement.
-    - Add the `## Closeout` section and correct the closeout owner (`notes-cutover-decompose-removal.md` § Cohort
-      closeout), with F16, F17 and F23 as the follow-up routed to capture `384df645`.
-    - Save, confirm that `arc status --json` reports a ready projection with no `files` or `copies` entry for the cohort
-      document, then close it with `arc cohort close decompose-core-hardening`, confirming by the ID its preview names
-      (the preview's `--json` result carries the exact command, which `confirmationRequired` builds and `renderCohort`
-      prints), and record the result once it names that ID.
-    - A criterion the evidence does not meet goes to the Owner instead of closing.
+- _Outcome:_ The record's `## Closeout` meets each criterion: every member shipped or retired; the Stage 2 cut shows
+  preserved content, an actionable refusal and an expressive map with no repair, the store implementation's checks
+  named; bounded cost is out of scope with `decompose-scaling`'s retirement; F16, F17 and F23 are recorded as routed to
+  `decompose-reporting`. The closeout owner reads `cutover-decompose-removal`, and the close returned the previewed ID
+  (`notes-cutover-decompose-removal.md` § Close results).
 
 ### `[ ]` **4.2 Close `decompose-transform-integrity`**
 
