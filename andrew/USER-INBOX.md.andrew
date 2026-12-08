@@ -4763,6 +4763,28 @@
 
 - _Captured during:_ `project-manager.ARC`, from `draft-design.SCCS`'s report, 2026-12-08.
 
+### `[ ]` **Say in `arc decompose` that `direct-member` placement means no cohort**
+- _Created:_ `2026-12-08`
+- _Id:_ `2f41eed5`
+
+- _Observation:_ a cut map's `placement: { kind: "direct-member" }` places the one new member outside any cohort
+  (`planDecomposeTopology` returns `memberCohort: null`), also when the origin is itself a member of a cohort. The
+  name reads as "a direct member of the origin's cohort". Placing a new member beside an origin in its existing
+  cohort takes `{ kind: "cohort", cohort: "<existing path>" }`, which neither the schema from `arc schema get
+  cut-map` nor `assess-boundary-fit`'s output section says.
+
+- _Observation:_ in `local-review-default`'s extraction on 2026-12-08 the stub was created with no cohort and
+  needed a revision round, with its own approval, to move it into `review-right-sizing`.
+
+- _Approach:_ describe each placement kind in the schema and in the method's output section, including which one
+  reuses an existing cohort; or have the additive batch report the member's resulting cohort so a wrong choice shows
+  before authoring.
+
+- _Files:_ `packages/arc-framework/src/lib/decompose/topology.ts`, `cut-map-authoring.ts`,
+  `arc/system/methods/assess-boundary-fit.md`, `arc/system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md`.
+
+- _Captured during:_ `local-review-default` draft-design, at handoff, 2026-12-08.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
