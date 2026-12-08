@@ -191,5 +191,34 @@ Planning review history for this work unit's draft, kept for continuity across s
           target stands.
     - The decompose recovery wording now says what `recheckDecomposeAdditiveRefusal` does: it prepares again, and
       offers a retry command for a version conflict.
+    - Fix check, round 1 (independent, headless Codex on `fix-check`'s route, on a disposable clone at
+      `00c64171`): kept versions `e5452cf0….md` → `70fe1100….md` (spec) and `ac0ee7c1….md` → `ab7a3e35….md`
+      (notes); prompt `d4e8885a….md`, report `0cea8777….md`.
+        - Runner `separation-failure`: the account listed the author's three grounding corrections, as the method
+          requires (locus and what changed). Accepted as counting (Owner, about 5:15 pm CT), with this note naming
+          what reached the reviewer; every finding was still verified at source.
+        - 7 major, 1 minor; all verified at source. One (concurrent duplicates in the numerator) re-raises the Owner's
+          4:45 pm decision.
+        - Trend: shipped store behavior and the counter's definitions drew findings again, a fourth look each; the ask
+          recommended cut-backs. `project-manager.ARC` agreed with C5–C7 and changed C5's after-throw rule.
+        - Approved (Owner, about 5:15 pm CT, with `project-manager.ARC`'s view):
+            - C5: no fallback helpers. A store without the batched reads runs today's loops, which stop at the first
+              refusal; after a batch throw, each loop returns what today's loop returns.
+            - C6: the counter's population is the spawn record's Node-spawned starts; Git's trace reports the starts
+              outside it for each file (non-Node: 1,172 in `review-status-base-movement`; nested: 216, 875 and 105 in
+              the three per-command files). `diff` and `merge-tree` leave the servable list, and a configuration
+              write ends a stretch. Kept as `count-v3.mjs`; summaries in `summaries-v3/`. Servable shares become
+              26.8%, 34.6% and 39.0%; `review-status-base-movement` is 30,189 starts and
+              `pre-publication-correction-proof` 12,646.
+            - C7: § 3.1's merge-tree capability item is dropped (82 starts in `pre-publication-delta`, 34 in
+              `review-status-base-movement`) and declined in Alternatives.
+            - Local fixes: a live UID read skips the listing only when its ref resolves to a commit; a torn listing
+              retries within an attempt; the counter's Vitest configuration is rendered from the measured checkout
+              (`grr-vitest.config.template.mts`); the follow and copy savings are about 31% and 15.5%.
+            - Concurrent duplicates: no change.
+        - Copy-suite target restated from 15% to 12% (Owner, about 5:15 pm CT; `project-manager.ARC`: "0.5 points of
+          margin on an estimate that just moved by a full point is the same exposure we fixed for
+          pre-publication-delta").
+        - Round 2: approved, scoped to C5–C7 and the copy restatement.
 
 ---
