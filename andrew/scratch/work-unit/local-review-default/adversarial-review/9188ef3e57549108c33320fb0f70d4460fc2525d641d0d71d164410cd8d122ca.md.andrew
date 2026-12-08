@@ -1,0 +1,58 @@
+findings:
+
+  - title: The ambiguous lookup has no reason or detail to carry
+    severity: major
+    locus: D4 host lookup and Success Criterion 8
+    evidence: `packages/arc-framework/src/scripts/review-gate/change-request.ts:172–201,223–264` gives `reason` and `detail` only to `blocked`. Both multiple matching requests and a single open request at a different head can return `ambiguous`, which carries candidates and sometimes an existing head remedy. `packages/arc-framework/src/scripts/review-gate/runtime/local-correction-context.ts:32–40` collapses both states to the same error.
+    rationale: The revised requirement and criterion ask local prepare to forward fields that do not exist on an ambiguous result. A literal implementation could drop the ambiguity evidence or invent a reason and detail that the lookup never returned.
+    fails: Closure of R1, behavioral grounding, and binding completeness of the refusal contract.
+
+  - title: The host-failure test also covers the intentional local fallback
+    severity: major
+    locus: D4 host lookup and Success Criterion 8
+    evidence: `packages/arc-framework/src/scripts/review-gate/change-request.ts:279–292,329–338` returns `blocked / host-failure` with `targetRef: null` if repository coordinate resolution fails. `hosts/github/change-request.ts:10–16,29–32` can fail when there is no origin or its coordinates are unsupported. `runtime/local-correction-context.ts:37–50` deliberately uses a local target in this case. `packages/arc-framework/__tests__/e2e/publication-spine.e2e.test.ts:152–171,614–622` exercises local prepare without an origin.
+    rationale: Criterion 8 promises a refusal for a `host-failure` without requiring the lookup to have bound a repository. A change that refuses every such result would satisfy that wording and break the local path. Bind the new remedy to an existing lookup refusal and retain the coordinate-free fallback.
+    fails: Behavioral grounding and new failure in the R1 criterion.
+
+  - title: The hosted-first criterion names an internal state instead of the public reservation
+    severity: major
+    locus: D4 private delivery remedy and Success Criterion 7
+    evidence: `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts:217–245,418–429,490–508` treats `awaiting-change-request` as settled for pre-publication, builds a reservation for the waiting source, and leaves the public envelope's `policy` null. `packages/arc-framework/src/handlers/review-pre-publication-persistence.ts:36–63` persists the resulting boundary.
+    rationale: An assertion on the public call cannot observe `awaiting-change-request`. An assertion on the internal policy can pass even if the command loses the reservation. For a Candidate with verification settled, the public check is a `candidate-publish-ready` boundary for the selected target and a reservation binding the expected hosted source and delivery plan, both in the envelope and in storage.
+    fails: Closure of R5, behavioral grounding, and binding completeness of the command-level criterion.
+
+  - title: The delivery off setting gains an unsupported whole-target requirement
+    severity: major
+    locus: D4 private delivery remedy, D5 point 5, and Consequences and Risks
+    evidence: `packages/arc-framework/src/scripts/review-gate/policy/review-policy-driver.ts:672–694,740–751,931–965` returns standard-lane `no-op` for an empty list with a valid scope binding, including `chunked`. The whole-target condition governs the hosted reservation path. `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts:217–245,455–459` counts `no-op` as settled. `packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md:55–65` carries the selected scope into the command.
+    rationale: A fresh private Candidate whose exact review scope has been set to chunked can use `[]` and proceed after its other prerequisites settle. The repaired guidance tells that project to select whole-target even though its standard lane is off. That can lead to unnecessary scope re-selection or a spurious enforcement check. Apply the whole-target condition to the hosted remedies.
+    fails: Behavioral grounding and new failure in the R5 remedy as propagated to its shipped text.
+
+  - title: Absence of a hosted reservation does not guarantee a work-unit no-op
+    severity: major
+    locus: D3 work-unit status bullets and Success Criterion 6
+    evidence: `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts:269–279,650–713` passes the retained Candidate attempts and live configured sources into evidence binding. `policy/review-policy-evidence.ts:440–489` parses that combination, and `policy/review-policy-driver.ts:286–304,346–358,740–751` rejects an attempt from a source missing from `[]` before reaching `no-op`. `packages/arc-framework/src/scripts/review-gate/status-unreserved-obligation.ts:15–30` bases `settled` on the boundary locus and still reports an unreserved `candidate-review-pending` as `review-required`.
+    rationale: A singleton Candidate has no hosted reservation after a local attempt. Emptying the list in that state can still fail pre-publication composition, and an unreserved pending boundary can still owe review. D3 preserves recorded reviews, but these bullets and the criterion describe absence of a reservation as sufficient. The command and status claims need the unrecorded-subject and settled-boundary conditions respectively.
+    fails: Closure of R6, behavioral grounding, and propagation of the recorded-history boundary.
+
+  - title: The recorded-review checks miss two Errand command paths
+    severity: major
+    locus: D3 and Success Criteria 5–6
+    evidence: `packages/arc-framework/src/scripts/review-gate/runtime/native-errand-grants.ts:17–35` reads progress for the claim-wide owner. `lane-progress.ts:383–405,981–1003` and `core/lane-admission.ts:27–40` preserve the claim's `recorded` state across heads even when there are zero completed passes and no current-head attempts. `packages/arc-framework/src/scripts/review-gate/status-errand.ts:800–809,895–899` returns `review-required` for recorded progress without a qualifying terminal result. The named post-fix test at `packages/arc-framework/__tests__/integration/review-status-errand-correction.test.ts:1106–1118` calls `validatePolicyAdmission` directly, supplying the predecessor and pass counts. It bypasses `prepareLocalReview` and the durable history reads in `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:486–541,739–778`.
+    rationale: After a failed local attempt and head movement, the claim still owes review. A status guard keyed to completed passes can wrongly settle it while passing criterion 6. A prepare guard keyed to current-head attempts can also preserve pending replay and same-head retry while refusing the moved-head pass after an approved fix. The cited helper test can stay green with that regression. Exercise recorded zero-pass history through status and the moved-head post-fix fallback through public prepare.
+    fails: Closure of R7 and binding completeness of the recorded-review checks.
+
+  - title: The isolation contract protects the aggregate handoff but leaves seam inputs exposed
+    severity: major
+    locus: D7 report handoff
+    evidence: `packages/arc-framework/arc/system/methods/review-chunking.md:74–84` has higher seams consume bounded child summaries. `methods/adversarial-review.md:600–611` describes a seam as a possible consumer of in-series reports. `methods/code-review.md:196–201` attests only the aggregate.
+    rationale: The author can alter a chunk report or supply its summary before a higher seam reads it. The seam can disclose the input's filename and write its own genuine report, and the aggregate can then consume reports written by their named evaluators. The added condition still permits that handoff even though it can carry author reasoning into the result. Apply the provenance requirement to reports and summaries passed to any contributing evaluator.
+    fails: Closure of R9, propagation through the report handoff, and binding completeness of the landing contract.
+
+withstood:
+
+  - The D5 notices and criterion 9 no longer require a frontline promise if the removal lands first. `resolveConfiguredLanePolicy` reads the standard and frontline lists independently, and `resolveReviewPolicy` still applies the frontline activity, invocation, and phase checks.
+  - A hosted reservation can be persisted before publication, and `validateLocalDeliveryAdmission` independently requires the action that `createReviewStatusPort` only composes after resolving an exact open request. The work-unit workflow returns from private gate preparation to pre-publication, while `executeWithFreshDeliveryEligibility` provides the delivery verb's separate eligibility path.
+  - Criterion 2 now describes the public no-action envelope after target composition and the author check succeed. Criterion 3 requires a new verification walk with fresh non-author evaluator runs, no pull request, and the publish-ready endpoint. The separate evaluator reports and `walk-work-unit/25-prepub.json` illustrate the historical endpoint under the explicitly configured local list.
+
+verdict: The repairs leave material closure, grounding, and propagation gaps in this second specification fix check at fold scope. Runner independent. No session files loaded. The delivery inbound entry could not be checked because the clone lacks ARC’s state store.
