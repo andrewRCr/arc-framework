@@ -84,6 +84,20 @@ A spawn record of the same command attributes its 1,993 starts by caller:
   lock and one capture per ref, 197 here. Its two remote round trips (`ls-remote` 0.27 s, `fetch` 0.28 s) are a fixed
   0.55 s of a 2 s bar.
 
+### Where the 1 s commands spend their starts
+
+Spawn records in this unit's checkout at `a6cb1bece0`:
+
+- **`arc status --project`:** 60 of its 87 starts are tip listings under `StoreDependencyResolver.resolveName`, one
+  lookup for each dependency name, and 20 are `findTrackedStateRoots` from the fan-out the command's start runs.
+- **`arc locus`:** 55 of its 112 starts are batch readers, one an operation; 14 are `readClaimedWorkUnit` lookups and
+  14 are the identity `config` reads (`readConfiguredIdentity`) those lookups make, one of each for every checkout
+  it reads.
+- **`arc status`:** 44 starts, 12 of them batch readers, with no loop.
+
+Each is the same shape as session start at a smaller size: one store operation an item, each with its own listing,
+reader and identity read.
+
 ### Growth with the store
 
 `git-read-reuse`'s session-start fixtures (its § 5.5: one checkout, no remote, 20 and 200 work units, a quarter renamed
@@ -247,6 +261,11 @@ estimate from one traced run; a prototype of the read session replaces them befo
   `store-ref-projection-timing.test.ts`) already measures medians over repeated samples against per-platform bounds
   from `projectionPerformanceBounds`, on a calibrated runner. Add per-command cases on a fixture with several checkouts
   and a realistic store, one of them holding a current work unit.
+- **The fixture exists in outline.** `createProjectionTimingTemplates` builds a store through `fast-import` from
+  `ProjectionTimingCounts` (140 backlog, 20 active and 480 archived units over 4 quarters by default), so a store ten
+  times the size is the same builder with larger counts, built in seconds, not one command a unit. The projection
+  timing test already links twenty real checkouts to it. What it lacks for this check is the history a long-lived
+  project has: renamed, abandoned and decomposed units, which drive the history walks.
 - **Exact measures block; time is bounded by median (leaning).** Two measures are exact on any runner: Git starts,
   and records decoded, which the read session can count because every read passes through it. The check fails a
   change that raises either past its bound, or that makes either differ between the two store sizes. Wall time needs
