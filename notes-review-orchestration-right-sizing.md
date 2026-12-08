@@ -237,3 +237,8 @@ The draft holds each decision, by subject. Settled so far:
   are in `delivery-rebuild-continuity`'s inbound list; the three "reopen when" non-goals name `project-manager.ARC`'s
   integration timings as measurer (agreed 3:50 pm CT); and a full-protection Errand's push moving behind its review is
   named under The sequence up to publication at the project manager's request.
+- Decided (the Owner, 3:56 pm CT, "yes, agreed"): a reopened singleton with no task resumes at the reads and
+  publication is asked again, with `prepare-work-unit` kept for a private delivery plan (F9); before publication, a
+  look whose findings were all fixed under the advance word, with the lane's bar met, does not stop and the publication
+  ask lists the fixes (F15); and the sixth step's wording for the manual cadence (F22). Remaining: the moved-head
+  decision (F1, F2), which waits on the probe, and the table of cases.
