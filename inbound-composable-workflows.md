@@ -571,3 +571,30 @@
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction. Entry `82f78cd9` in
   `handoff-optimization`'s inbound list carries the reload measurements.
 
+### `[ ]` **Sort workflow procedure by what each step is for before moving it to the CLI (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `b3b27247`
+
+- _Observation:_ The guidance audit classed 87.1 KB of the five most-run workflows' 138 KB (63%) as procedure a
+  command could own (entry `053c1963` in this list). That classing assumed every step is worth keeping in some form.
+  Two later inputs say the steps are not all one kind:
+  - Anthropic's post "Unhobbling agent harnesses" (2026-12-08, claude.dev/blog/unhobbling-agent-harnesses) and the
+    audit guide shipped with it say to prescribe steps only where their order or completeness matters, to keep exact
+    scripts for fragile operations, and otherwise to give the goal, the reasons and the completion criteria. Its
+    evidence is a toy benchmark on one Claude model, with accuracy near 100% in every arm, so it shows what added
+    structure costs and not that removing structure is safe. It does not cover other vendors' models.
+  - The Owner's position (2026-12-08): fixed steps also make the process repeatable, something a person can audit,
+    improve and hold as a mental map, and they pull different models toward the same behavior. The post's test
+    leaves all of that out, and ARC ships to more than one model and harness.
+- _Approach:_ before any step moves or goes, record which of these it is:
+  - **State or check integrity:** its order or completeness matters to ARC state, to Git, or to a check's result.
+    The CLI performs it or refuses when it is skipped.
+  - **Process map:** a phase boundary, an artifact the step produces, an approval stop, or a point a person audits.
+    It stays a named step, short, saying what it produces and why. This is the part a reader uses as the map.
+  - **Technique:** how to do the work inside a step. Replace it with the goal, the reason and the completion
+    criteria, and only on evidence from the evaluation harness.
+  The audit did not make this split, so the three sizes are unknown. Whether fixed steps narrow the difference
+  between models is a claim to measure (entry routed the same day to `workflow-eval-harness`), not to assume in
+  either direction.
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction.
+
