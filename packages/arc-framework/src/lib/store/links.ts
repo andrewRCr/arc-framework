@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { RecordReferenceSchema, StoredUidSchema } from "./identity.js";
+import { SlugSchema } from "../kernel/index.js";
 
 /** Git object identity used at repository lookup seams. */
 export const CommitShaSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
@@ -48,6 +49,8 @@ export const CallerProvenanceSchema = z.strictObject({
   codeHead: CommitShaSchema.optional(),
   /** The archive was prepared against complete lifecycle inventory. */
   archiveInventory: z.literal(true).optional(),
+  /** The former slug an archive was given, which must still select the archived generation at admission. */
+  archiveOperand: SlugSchema.optional(),
   cohortCloseout: z.strictObject({
     member: RecordReferenceSchema.refine(reference => reference.kind === "work-item/meta"),
     cohorts: z.array(RecordReferenceSchema.refine(reference => reference.kind === "cohort/document")).min(1),

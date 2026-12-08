@@ -33,7 +33,8 @@ observed condition, follow any reported remedy, and rerun `arc status {name} --j
 
 ### 2) Run the archive — `arc archive`
 
-For recovery, run `arc archive {name}` to settle the persisted archive and recover its cohort report.
+For recovery, run the archive retry a refusal named, or `arc archive {name}` when none was named, to settle the
+persisted archive and recover its cohort report.
 
 For an initial archive, use the command below. It computes the dated, numbered archive placement, moves the WU's records
 there, flips `**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets the orientation soft
@@ -59,8 +60,8 @@ Pass it only on the initial archive when recording a past ship date.
 `{dated}` follows `YYYY-q*` (e.g., `2026-q2`); `{NN}` is the next completion-order index in that quarter,
 reset per quarter — both computed by the command. The write is published by the command itself, with nothing to commit
 or push. The command reports the archived meta's path and each cohort document it closed — the final-member signal
-Step 3 consumes. On refusal, surface the reason and follow the supplied remedy. If it names an archive retry,
-re-enter Step 1 for the same work unit after repair. Require a successful archive report before Step 3.
+Step 3 consumes. On refusal, surface the reason and follow the supplied remedy. If it names an archive retry, run that
+retry after repair; it selects the archived work unit by UID. Require a successful archive report before Step 3.
 
 **No teardown.** `arc archive` does **not** delete the working branch or tear down the worktree: that physical
 teardown stays the integration tail's post-merge cleanup ([`integrate-work-unit.md`][integrate-work-unit] Step 11).

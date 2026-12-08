@@ -48,7 +48,7 @@ type BranchCoordinates = Pick<BranchRename, "prior" | "next" | "oldBranch" | "ne
  * @param params - Subject operand and proposed current name.
  * @returns A complete rename, latest refusal, or exact physical continuation.
  */
-export async function runStoreRename(ctx: StoreRenameContext, params: { operand: string; targetSlug: string }): Promise<RunRenameResult> {
+export async function runStoreRename(ctx: StoreRenameContext, params: { operand: string; targetSlug: string; cohort?: boolean }): Promise<RunRenameResult> {
   try {
     const pulled = new Set<HistoryRef>();
     const invocation: RenameInvocation = {};
@@ -64,9 +64,10 @@ export async function runStoreRename(ctx: StoreRenameContext, params: { operand:
   }
   catch (error) { return { status: "rejected", reason: error instanceof Error ? error.message : String(error) }; }
 }
-async function rename(ctx: StoreRenameContext, params: { operand: string; targetSlug: string }, invocation: RenameInvocation): Promise<RunRenameResult> {
+async function rename(ctx: StoreRenameContext, params: { operand: string; targetSlug: string; cohort?: boolean }, invocation: RenameInvocation): Promise<RunRenameResult> {
   if (!usesOffBranchState(ctx.store)) return { status: "rejected", reason: "Store rename is unsupported before the storage flip." };
-  const target = SlugSchema.parse(params.targetSlug), selection = await selectRenamePrimary(ctx.store, params.operand, invocation.selected);
+  const target = SlugSchema.parse(params.targetSlug);
+  const selection = await selectRenamePrimary(ctx.store, params.operand, invocation.selected, params.cohort === true);
   if (selection.status === "rejected") return selection;
   invocation.selected ??= selection.primary.reference;
   if (selection.primary.reference.kind === "cohort/document") return runCohortRename(ctx.store, selection.primary, params);
@@ -75,20 +76,29 @@ async function rename(ctx: StoreRenameContext, params: { operand: string; target
   return renameSelectedWorkUnit(ctx, params, selected.result, target);
 }
 
-async function selectRenamePrimary(store: Store, operand: string, selectedReference?: RecordReference): Promise<
+async function selectRenamePrimary(store: Store, operand: string, selectedReference?: RecordReference, cohort = false): Promise<
   { status: "selected"; primary: StoreRecord } | Extract<RunRenameResult, { status: "rejected" }>> {
-  if (selectedReference !== undefined) {
-    const refreshed = await store.read({ reference: selectedReference });
+  const read = async (reference: RecordReference): Promise<{ status: "selected"; primary: StoreRecord } | Extract<RunRenameResult, { status: "rejected" }>> => {
+    const refreshed = await store.read({ reference });
     return refreshed.status === "ok" ? { status: "selected", primary: refreshed.result }
       : { status: "rejected", reason: refreshed.refusal.condition, refusal: refreshed.refusal };
-  }
-  const selected = await resolveSubjectOperand(store, { operand, primaryKinds: ["work-item/meta", "work-item/record", "cohort/document"],
-    typeRule: "rename", resolveSlug: true });
+  };
+  if (selectedReference !== undefined) return read(selectedReference);
+  const selected = await resolveSubjectOperand(store, cohort ? { operand, primaryKinds: ["cohort/document"], typeRule: "cohort", resolveSlug: true }
+    : { operand, primaryKinds: ["work-item/meta", "work-item/record", "cohort/document"], typeRule: "rename", resolveSlug: true });
   if (selected.status === "selected") return selected;
-  if (selected.status === "refused") return { status: "rejected", reason: selected.refusal.condition, refusal: selected.refusal };
+  if (selected.status === "refused") {
+    const refusal = selected.refusal, cohorts = refusal.code === "ambiguous-match" ? refusal.candidates.filter(isCohort) : [];
+    const [only] = cohorts, single = cohorts.length === 1 ? only : undefined;
+    if (cohort && single !== undefined) return read(single);
+    return { status: "rejected", reason: refusal.condition, refusal: cohort || single === undefined ? refusal
+      : { ...refusal, remedy: { text: `Add \`--cohort\` to rename the cohort. ${refusal.remedy.text}` } } };
+  }
   return selected.status === "unselected" ? { status: "rejected", reason: selected.condition, remedy: selected.remedy }
     : { status: "rejected", reason: "The operand did not select a rename subject." };
 }
+
+function isCohort(reference: RecordReference): boolean { return reference.kind === "cohort/document"; }
 
 async function renameSelectedWorkUnit(ctx: StoreRenameContext, params: { operand: string; targetSlug: string },
   subject: StoreRenameSubject, target: string): Promise<RunRenameResult> {

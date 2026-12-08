@@ -31,6 +31,13 @@ it("keeps a cohort open while both clashed live members remain", async () => {
   for (const record of [first, second]) expect(lifecycleSuccess(await h.store.read({ reference: record.reference })))
     .toMatchObject({ placement: { kind: "active" }, fields: { state: "Active" } });
 });
+/** A persisted archive's retry names the archived unit by its UID. */
+async function retryArgv(store: Store, name: string): Promise<string[]> {
+  const { owner } = lifecycleSuccess(await store.lookup({ kind: "slug", slug: SlugSchema.parse(name) })).reference;
+  if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected a stored UID");
+  return ["arc", "archive", owner.uid];
+}
+
 function context(store: Store): ExecuteTransitionContext {
   const forbidden = async (): Promise<never> => { throw new Error("tracked artifact access"); };
   return { cwd: "/repo", store, indexFs: { readdir: forbidden, readFile: forbidden },
@@ -67,7 +74,7 @@ describe("store archive", () => {
       return typeof value === "function" ? value.bind(target) : value;
     } });
     const first = await runArchive({ executor: context(store), fs: { readdir: async () => [] }, clock: () => new Date() }, { name: "example" });
-    expect(first).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: ["arc", "archive", "example"] } });
+    expect(first).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: await retryArgv(h.store, "example") } });
     const completed = lifecycleSuccess(await h.store.read({ reference: meta.reference }));
     const retried = await runArchive({ executor: context(h.store), fs: { readdir: async () => [] }, clock: () => new Date() }, { name: "example" });
     expect(retried.status).toBe("archived");
@@ -248,7 +255,7 @@ it.each(stoppingPublicationStates)("retains archive completion until publication
     const value = Reflect.get(target, key, target); return typeof value === "function" ? value.bind(target) : value;
   } });
   const first = await archive(store, "example");
-  expect(first).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: ["arc", "archive", "example"] } });
+  expect(first).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: await retryArgv(h.store, "example") } });
   if (state.status === "designation-needed") {
     expect(first).toMatchObject({ reason: expect.stringContaining(publicationRepair.text) });
     if (first.status !== "rejected") throw new Error("Expected pending publication");
@@ -273,7 +280,7 @@ it.each(["candidate", "state"] as const)("retains failed %s guidance until its p
     const value = Reflect.get(target, key, target); return typeof value === "function" ? value.bind(target) : value;
   } });
   expect(await archive(store, "example")).toMatchObject({ status: "rejected", persisted: true,
-    reason: expect.stringContaining(failure.condition), remedy: { text: expect.stringContaining(publicationRepair.text), argv: ["arc", "archive", "example"] } });
+    reason: expect.stringContaining(failure.condition), remedy: { text: expect.stringContaining(publicationRepair.text), argv: await retryArgv(h.store, "example") } });
   const completed = lifecycleSuccess(await h.store.read({ reference: meta.reference }));
   expect(completed.placement?.kind).toBe("completed"); expect(remote.state.records.size).toBe(0);
   blocked = false;
@@ -447,7 +454,7 @@ it("publishes before reporting and closes a shared cohort after another client's
 it("retains a persisted archive through a failed publish and its completed-subject retry publishes the final report", async () => {
   const h = createLifecycleHarness(), remote = createMemoryRemote(); h.store.context.publication.remote = remote;
   const meta = await h.seedMeta("example"); remote.condition = "down";
-  expect(await archive(h.store, "example")).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: ["arc", "archive", "example"] } });
+  expect(await archive(h.store, "example")).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: await retryArgv(h.store, "example") } });
   const completed = lifecycleSuccess(await h.store.read({ reference: meta.reference }));
   expect(completed.placement).toMatchObject({ kind: "completed" });
   remote.condition = "available";
@@ -471,7 +478,7 @@ it("refuses standalone closeout when the shipped unit leaves its cohort and keep
   expect(lifecycleSuccess(await h.store.read({ reference: member.reference })).fields).toMatchObject({ cohort: null });
   expect.soft(lifecycleSuccess(await h.store.read({ reference: group.reference })).placement).toBeUndefined();
   expect.soft(result).toMatchObject({ status: "rejected", persisted: true, refusal: { code: "version-conflict" },
-    remedy: { argv: ["arc", "archive", "member"] } });
+    remedy: { argv: await retryArgv(h.store, "member") } });
   expect(await archive(h.store, "member")).toMatchObject({ status: "archived", cohortSwept: null });
   expect(lifecycleSuccess(await h.store.read({ reference: group.reference })).placement).toBeUndefined();
 });
@@ -495,7 +502,7 @@ it.each(["write", "publication"])("retries standalone closeout after interrupted
     const value = Reflect.get(target, key, target); return typeof value === "function" ? value.bind(target) : value;
   } });
   expect(await archive(store, "beta")).toMatchObject({ status: "rejected", persisted: true,
-    remedy: { argv: ["arc", "archive", "beta"] } });
+    remedy: { argv: await retryArgv(right.store, "beta") } });
   expect(interrupted).toBe(true);
   const member = lifecycleSuccess(await right.store.read({ reference: left.beta.reference }));
   expect(member.placement).toMatchObject({ kind: "completed", sequence: "02" });
@@ -558,7 +565,7 @@ it("settles both eligible cohorts together when the last parent holder leaves af
   const first = await archive(store, "alpha");
   expect(moved).toBe(true);
   if (first.status === "rejected") {
-    expect(first).toMatchObject({ persisted: true, remedy: { argv: ["arc", "archive", "alpha"] } });
+    expect(first).toMatchObject({ persisted: true, remedy: { argv: await retryArgv(h.store, "alpha") } });
     expect(closedBatches).toEqual([]);
     expect(await archive(store, "alpha")).toMatchObject({ status: "archived" });
   }
@@ -586,7 +593,7 @@ it.each(["none", "write", "publication"])("settles parent eligibility learned du
   } });
   const first = await archive(store, "beta");
   if (stage === "none") expect(first).toMatchObject({ status: "archived", nestedParentSwept: expect.stringContaining("05b_cohort-parent") });
-  else expect(first).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: ["arc", "archive", "beta"] } });
+  else expect(first).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: await retryArgv(h.right.store, "beta") } });
   const member = lifecycleSuccess(await h.right.store.read({ reference: h.beta.reference }));
   const history = lifecycleSuccess(await h.right.store.history({ reference: member.reference }));
   h.remote.condition = "available";

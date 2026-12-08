@@ -411,7 +411,7 @@ it("refuses an archive whose slug gains a second live generation before admissio
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
 }, 60_000);
 
-it("names the prepared unit's own slug when an archive submitted by a former slug is refused, so the retry archives that unit", async () => {
+it("names the prepared unit's UID when an archive submitted by a former slug is refused, so the retry archives that unit", async () => {
   const f = await createRefFixture(registry);
   await renameWorkUnit(f.store, await seed(f, workUnit("old"), makeMetaFixture("old", { owner: "test-user" })), "current");
   const subject = success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("current") })).reference;
@@ -431,7 +431,7 @@ it("names the prepared unit's own slug when an archive submitted by a former slu
     return f.store.batch(input);
   } });
   expect(await archiveWriter(plan, f.root).run(racing)).toMatchObject({ refusal: { rule: "meta.archive-inventory",
-    remedy: { text: expect.stringContaining("retry `arc archive current` with the original command's other options") } } });
+    remedy: { text: expect.stringContaining(`retry \`arc archive ${subject.owner.type === "person" ? "" : subject.owner.uid}\` with the original command's other options`) } } });
   if (clash === undefined || replacement === undefined) throw new Error("The competing generations never arrived");
   await renameWorkUnit(f.store, success(await f.store.read({ reference: clash })), "current-arrival");
   // The submitted operand now selects the replacement; the remedy's slug selects only the prepared unit.

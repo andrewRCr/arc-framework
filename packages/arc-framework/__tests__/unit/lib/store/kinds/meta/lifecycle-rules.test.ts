@@ -142,12 +142,12 @@ describe("archive admission", () => {
     expect(broken).toMatchObject({ rule: "meta.archive-inventory", condition: expect.stringContaining("more than one live generation") });
     expect(broken?.remedy.text).toContain(`arc rename ${other} <new-slug>`);
     expect(broken?.remedy.text).not.toContain(`arc rename ${uid}`);
-    expect(broken?.remedy.text).toContain("retry `arc archive example` with the original command's other options");
+    expect(broken?.remedy.text).toContain(`retry \`arc archive ${uid}\` with the original command's other options`);
   });
   it("relays the repair that closes a live Errand holding the subject's slug", async () => {
     const [broken] = await checkMetaArchiveInventory(admission([ruleRecord("work-item/record", "example", other)]));
     expect(broken?.remedy.text).toContain(`arc errand close ${other}`);
-    expect(broken?.remedy.text).toContain("retry `arc archive example` with the original command's other options");
+    expect(broken?.remedy.text).toContain(`retry \`arc archive ${uid}\` with the original command's other options`);
   });
   it("names every other holder's repair in a mixed clash, so no step renames the prepared generation", async () => {
     const cohortUid = "00000000-0000-4000-8000-0000000000bb";
@@ -157,10 +157,21 @@ describe("archive admission", () => {
       tie: { liveness: "live", name: "current" }, condition: "The lookup matches more than one record generation.", remedy: { text: "Rename the cohort holder." } } }]]);
     const [broken] = await checkMetaArchiveInventory(admission([], lookups));
     expect(broken?.remedy.text).toContain(`arc rename ${other} <new-slug>`);
-    expect(broken?.remedy.text).toContain(`arc rename ${cohortUid} <new-slug>`);
+    expect(broken?.remedy.text).toContain(`arc rename --cohort ${cohortUid} <new-slug>`);
     expect(broken?.remedy.text).not.toContain(`arc rename ${uid}`);
-    expect(broken?.remedy.text).toContain("retry `arc archive example` with the original command's other options");
+    expect(broken?.remedy.text).toContain(`retry \`arc archive ${uid}\` with the original command's other options`);
   });
+  it.each([["another generation", other, 1], ["the prepared generation", uid, 0]] as const)(
+    "checks the former slug the archive was given while it selects %s", async (_, holder, refusals) => {
+      const input = admission([], new Map([["slug:old", { status: "ok", result: { reference: generation(holder).reference } }]]));
+      input.writer = { kind: "verb", verb: "archive", archiveInventory: true, archiveOperand: "old" };
+      const broken = await checkMetaArchiveInventory(input);
+      expect(broken).toHaveLength(refusals);
+      if (refusals === 0) return;
+      expect(broken[0]).toMatchObject({ rule: "meta.archive-inventory",
+        condition: expect.stringContaining(`\`old\` this archive was given now selects \`${other}\``) });
+      expect(broken[0]?.remedy.text).toContain(`retry \`arc archive ${uid}\` with the original command's other options`);
+    });
   it("refuses when the slug selects another generation outright", async () => {
     const lookups: RuleLookups = new Map([["slug:example", { status: "ok", result: { reference: generation(other).reference } }]]);
     const [broken] = await checkMetaArchiveInventory(admission([], lookups));
@@ -174,7 +185,7 @@ describe("archive admission", () => {
       candidates: [generation(uid).reference, cohort], tie: { liveness: "live", name: "current" },
       condition: "The lookup matches more than one record generation.", remedy: { text: "Rename the cohort holder." } } }]]);
     const [broken] = await checkMetaArchiveInventory(admission([], lookups));
-    expect(broken?.remedy.text).toContain(`rename the cohort holder with \`arc rename ${uid} <new-slug>\``);
+    expect(broken?.remedy.text).toContain(`rename the cohort holder with \`arc rename --cohort ${uid} <new-slug>\``);
   });
   it("admits while the slug selects the subject alone, beside a completed generation", async () => {
     const completed: ReadPlacement = { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4"), sequence: ArchiveSequenceSchema.parse("01") };
