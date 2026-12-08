@@ -4220,6 +4220,10 @@
 
 - _Files:_ `lib/store/projection/fan-out.ts`, `lib/store/projection/index-schema.ts`.
 
+- _Constraint:_ an unmoved `HEAD` alone does not show the check would still pass: a replacement ref can change the
+  tree that commit reads as, and `findTrackedStateRoots` reads `HEAD^{tree}` without disabling replacement objects.
+  From `store-cross-call-sharing`'s design review, pass 1 (finding F20, deferred here; Owner, 3:51 pm CT 2026-12-08).
+
 - _Captured during:_ the `write-fan-out-attribution` Errand (`199f0f58`); probe evidence in
   `runs/write-fan-out-attribution/FINDINGS.md`, cause 3.
 
