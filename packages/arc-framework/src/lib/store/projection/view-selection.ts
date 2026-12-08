@@ -3,10 +3,10 @@ import type { Slug } from "../../kernel/index.js";
 import type { ProjectionSource } from "./record-source.js";
 import { sameOwner, type OwnerIdentity, type RecordReference, type StateVersion } from "../identity.js";
 import type { ProjectionIndex, RefusedMark } from "./index-schema.js";
-import { listLifecycleIndex } from "../lifecycle-index.js";
+import { indexLifecycleRecords, listLifecycleIndex, type LifecycleIndexOutcome } from "../lifecycle-index.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import { deserializeTransientIdentityRecord } from "../../errand/identity-record.js";
-import type { ListingDiagnostic } from "../read.js";
+import type { ListingDiagnostic, StoreRecord } from "../read.js";
 
 /** Desired view inputs, kept separately from the index's last-projected settings. */
 export interface ProjectionViewSelectionInput {
@@ -14,6 +14,12 @@ export interface ProjectionViewSelectionInput {
   readonly identity: Slug;
   readonly view: ProjectionIndex["projectedUnder"]["view"];
   readonly own: OwnerIdentity | null;
+  /**
+   * Primaries already read for the only units being placed. Outside the cohort view their membership is decided from
+   * these records alone, without reading the active inventory, so the selection names only these units and no pin
+   * outside them is reported missing.
+   */
+  readonly scope?: readonly StoreRecord[];
 }
 
 /** A complete selection, or evidence that prevents treating omitted records as absent. */
@@ -29,9 +35,11 @@ interface ViewCandidate {
 type ViewInventory = { readonly kind: "complete"; readonly items: readonly ViewCandidate[] }
   | { readonly kind: "unavailable"; readonly diagnostics: readonly RefusedMark[]; readonly items: readonly ViewCandidate[] };
 
-/** Read the active inventory only when a status, refresh, or materialization consumer requests it. */
+/** Select a view's in-flight units from the whole active inventory, or outside the cohort view from a given scope. */
 export async function selectProjectionView(input: ProjectionViewSelectionInput): Promise<ProjectionViewSelection> {
-  const inventory = await readViewInventory(input.store);
+  // A cohort view needs other units' cohort fields, which only the whole inventory holds.
+  const scope = input.view.mode === "cohort" ? undefined : input.scope;
+  const inventory = scope === undefined ? await readViewInventory(input.store) : scopedViewInventory(scope);
   const own = input.own;
   const cohort = own === null ? null : inventory.items.find(item => sameOwner(item.reference.owner, own))?.cohort ?? null;
   const pins = new Set(input.view.pins);
@@ -39,6 +47,7 @@ export async function selectProjectionView(input: ProjectionViewSelectionInput):
     .filter(item => own === null || !sameOwner(item.reference.owner, own)).map(item => item.reference)
     .sort((left, right) => left.owner.name.localeCompare(right.owner.name));
   if (inventory.kind === "unavailable") return { kind: "unavailable", diagnostics: inventory.diagnostics, references };
+  if (scope !== undefined) return { kind: "selected", references, missingPins: [] };
   const names = new Set(inventory.items.map(item => item.reference.owner.name));
   return { kind: "selected", references, missingPins: input.view.pins.filter(pin => !names.has(pin)) };
 }
@@ -52,11 +61,24 @@ async function readViewInventory(store: Pick<ProjectionSource, "list" | "version
   const anchor = await store.version();
   if (anchor.status === "refused") return { kind: "unavailable", diagnostics: [markStoreRefusal(anchor.refusal)], items: [] };
   const reads = await Promise.allSettled([readActiveWorkUnits(store, anchor.result), readActiveErrands(store, anchor.result)]);
-  const items: ViewCandidate[] = [], diagnostics: RefusedMark[] = [];
+  const inventories: ViewInventory[] = [];
   for (const read of reads) {
     if (read.status === "rejected") throw read.reason;
-    if (read.value.kind === "unavailable") diagnostics.push(...read.value.diagnostics);
-    items.push(...read.value.items);
+    inventories.push(read.value);
+  }
+  return combinedInventory(inventories);
+}
+
+function scopedViewInventory(records: readonly StoreRecord[]): ViewInventory {
+  const active = records.filter(record => record.placement?.kind === "active");
+  return combinedInventory([unitInventory(indexLifecycleRecords(active)), errandInventory(active)]);
+}
+
+function combinedInventory(inventories: readonly ViewInventory[]): ViewInventory {
+  const items: ViewCandidate[] = [], diagnostics: RefusedMark[] = [];
+  for (const inventory of inventories) {
+    if (inventory.kind === "unavailable") diagnostics.push(...inventory.diagnostics);
+    items.push(...inventory.items);
   }
   return diagnostics.length > 0 ? { kind: "unavailable", diagnostics, items } : { kind: "complete", items };
 }
@@ -64,7 +86,10 @@ async function readViewInventory(store: Pick<ProjectionSource, "list" | "version
 async function readActiveWorkUnits(store: Pick<ProjectionSource, "list" | "version">, asOf: StateVersion): Promise<ViewInventory> {
   const listing = await listLifecycleIndex(store, { locations: ["active"], asOf });
   if (listing.status === "refused") return { kind: "unavailable", diagnostics: [markStoreRefusal(listing.refusal)], items: [] };
-  const result = listing.result;
+  return unitInventory(listing.result);
+}
+
+function unitInventory(result: LifecycleIndexOutcome): ViewInventory {
   if (result.status === "absent") return { kind: "complete", items: [] };
   if (result.status === "unreadable") return { kind: "unavailable", diagnostics: [{ reason: result.condition, remedy: result.remedy }], items: [] };
   const diagnostics = listingProblems(result);
@@ -78,8 +103,13 @@ async function readActiveErrands(store: Pick<ProjectionSource, "list" | "version
   const result = listing.result;
   if (result.status === "absent") return { kind: "complete", items: [] };
   if (result.status === "unreadable") return { kind: "unavailable", diagnostics: [{ reason: result.condition, remedy: result.remedy }], items: [] };
-  const diagnostics = listingProblems(result), items: ViewCandidate[] = [];
-  for (const record of result.records) {
+  return errandInventory(result.records, listingProblems(result));
+}
+
+function errandInventory(records: readonly StoreRecord[], problems: readonly RefusedMark[] = []): ViewInventory {
+  const diagnostics = [...problems], items: ViewCandidate[] = [];
+  for (const record of records) {
+    if (record.reference.kind !== "work-item/record") continue;
     const decoded = deserializeTransientIdentityRecord(record.content, record.reference.owner.name);
     if (decoded.kind !== "valid") {
       diagnostics.push({ reason: `Active work-item identity ${record.reference.owner.name} is ${decoded.kind}.`,
