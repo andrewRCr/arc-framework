@@ -220,5 +220,25 @@ Planning review history for this work unit's draft, kept for continuity across s
           margin on an estimate that just moved by a full point is the same exposure we fixed for
           pre-publication-delta").
         - Round 2: approved, scoped to C5–C7 and the copy restatement.
+    - Fix check, round 2 (independent, headless Codex, scoped to C5–C7 and the copy restatement): kept versions
+      `70fe1100….md` → `37e535f9….md` (spec) and `ab7a3e35….md` → `56ddcd4c….md` (notes); prompt `6fd92638….md`,
+      report `94ac02fb….md`.
+        - C5, C7 and the copy-suite restatement held. 6 major and 1 minor findings remained, all on the counter (C6)
+          and the reader-coverage statements; all verified at source. The counter's definitions drew findings a fifth
+          time.
+        - Approved (Owner, about 6:20 pm CT; no direction or scope change, so no `project-manager.ARC` view):
+            - Counting from one record: Git's trace and its process ancestry (`cmd_ancestry`) decide what counts; the
+              spawn record only attributes. Its launches that ran match the trace's count in every file measured,
+              the partial fan-out run included. A launch refused with `ENOENT` is no start (29 in
+              `pre-publication-delta`, 24 in `pre-publication-correction-proof`).
+            - Closed rules: any configuration write ends every stretch in the invocation; options that select refs
+              exclude a read with or without a value; `merge-tree --write-tree` is a write.
+            - Coverage: § 3.1's fixes cover about 88% and 94% of the two trigger files' servable repeats (85% in
+              `pre-publication-correction-proof`); `readCommit` (186) stays fresh.
+            - The merge-tree decline drops its counts.
+        - Kept as `count-v4.mjs`, summaries in `summaries-v4/`. `pre-publication-delta` is 12,164 starts (507 per
+          case) and `pre-publication-correction-proof` 12,622; servable shares 26.9%, 34.6% and 39.1%; non-servable
+          17.7% and 20.9%; fixtures 46.2% (body 39.7%) and 32.4%. Every target still sits under its basis.
+        - Round 3: approved, scoped to § 5 and the coverage statements.
 
 ---
