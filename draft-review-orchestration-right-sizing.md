@@ -76,6 +76,27 @@
       each with its own off setting (the Owner, 2026-12-08); `cohort-review-right-sizing.md` holds the posture. For
       this unit: the criteria read runs unless a project sets its audit to `none`, and then the author's criteria
       walk is the only verification and the report says so.
+    - A merge approval carries through a clean base update (the Owner, 2026-12-08; `230c2f0b`). It carries only when
+      the CLI proves all of: the only movement is a base merge with no conflict and no overlap with the change's
+      paths; the change's own diff is unchanged; checks are green at the new head; no new finding has arrived. An
+      overlap, a conflict or any commit by the session asks again. The merge ask says the approval holds through
+      such a move and the merge report says when it was used. This amends `DEV-RULES.ARC` § Review-Increment
+      Invariant ("never prospective merge authority over a head that does not yet exist") and needs a typed scope on
+      the merge verbs. One landing waited 96 minutes 50 seconds between a clean pass and merge with unchanged sources
+      (`dc028077`).
+    - **What binds verification to a head without a Candidate.** The Errand has no verification stage, so its model
+      shows only that review can bind to a head. Today `runAttest` is given the unit's name, records a pointer to
+      the task list's verification section (`verificationEvidenceRef`) and checks that the pointer was not used
+      before; it reads no check result. What the record adds is which tree was verified, by whom and when. Decided (the Owner, 2026-12-08),
+      after a proportionality read: add no verification record. The checkpoint reads what already exists at the
+      head: `arc check`'s merge-gate evidence for that tree, the hosted run whose `headSha` is the head
+      (`2ee5a63e`), and the closed verification task. An approved fix carries by its approved scope and a base merge
+      by `arc check new-head`, as now. `arc check`'s pass records are disposable, local to a checkout and keyed by
+      the content a check reads (`checkContentKey`), so they are not durable evidence: the checkpoint asks for the
+      merge gate at the head, which reuses a pass for identical content or runs. The hosted run is the durable
+      witness where a project has one; without it the gate asked at the head is. Which head was verified is named by
+      the criteria read's pass record (`codeHead`), which always exists now that the read always runs. Since the
+      verification task closes after both reads, the verified head is the one both reads read.
     - The independent criteria read always runs and stays its own lens. Across many work units it has nearly always
       found a gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind
       "met, but not under this condition or on this arm", seldom a core design that fails its criteria (the Owner).
@@ -114,18 +135,6 @@
         - _Order (the Owner, 2026-12-08):_ restore ADR-029's division first; this unit then moves the Errand and
           the singleton onto the one model; the stack moves when `delivery-rebuild-continuity` rebuilds it, and the
           record is deleted then. Two models exist only between those two landings.
-    - **What binds verification to a head without a Candidate.** The Errand has no verification stage, so its model
-      shows only that review can bind to a head. Today `runAttest` is given the unit's name, records a pointer to
-      the task list's verification section (`verificationEvidenceRef`) and checks that the pointer was not used
-      before; it reads no check result. What the record adds is which tree was verified, by whom and when. Leaning,
-      after a proportionality read: add no verification record. The checkpoint reads what already exists at the
-      head: `arc check`'s merge-gate evidence for that tree, the hosted run whose `headSha` is the head
-      (`2ee5a63e`), and the closed verification task. An approved fix carries by its approved scope and a base merge
-      by `arc check new-head`, as now. `arc check`'s pass records are disposable, local to a checkout and keyed by
-      the content a check reads (`checkContentKey`), so they are not durable evidence: the checkpoint asks for the
-      merge gate at the head, which reuses a pass for identical content or runs. The hosted run is the durable
-      witness where a project has one; without it the gate asked at the head is. Which head was verified is named by
-      the criteria read's pass record (`codeHead`), which always exists now that the read always runs.
 - **Candidates under examination (2026-12-08):**
     - **What the work-unit checkpoint guards that the Errand's merge does not** (a partial trace): a missing
       Candidate; a change no recorded response explains (`candidate-unexplained-delta`); verification owed after a
@@ -168,7 +177,8 @@ Owner on 2026-12-08; its open items follow under Throughline: Open Items.
 1. Review, verification and merge each bind to an exact head.
 2. A reviewer is never the author, and the session verifies every finding against source.
 3. Declining, deferring or regrading a finding, and stopping short of convergence, are the Owner's.
-4. Merge needs the Owner's approval of that exact head.
+4. Merge needs the Owner's approval of that exact head, which carries only through a base update the CLI proves
+   clean (amended 2026-12-08).
 5. A red gate is never reported green.
 6. The session never judges whether a check applies to its own commits.
 
@@ -212,8 +222,6 @@ add no stop. The clean row rests on the verification report arriving in the publ
 
 - What the author's criteria walk is for, now that an independent criteria read always runs.
 - How a design reaches both reviewers (`cb1a25b2`), and how much detail the remaining text carries (`1cfca760`).
-- Whether a merge approval given ahead carries to a later head the tooling proves unchanged (`230c2f0b`). It would
-  amend "merge needs the Owner's approval of the exact head" in the throughline.
 
 ---
 
@@ -440,7 +448,7 @@ Grouped by subject.
   may discharge a pending re-verification, never the first attestation, bound to the exact subject it accepts, and
   without reusing the review stop's record, which carries lanes and a pass count. It is no remedy for a
   re-verification demanded over a wrong subject.
-- `230c2f0b` (open): `arc errand merge` binds `approvedTarget.headSha` exactly and `DEV-RULES.ARC`
+- `230c2f0b` (decided; see Grooming Status, Resolved): `arc errand merge` binds `approvedTarget.headSha` exactly and `DEV-RULES.ARC`
   § Review-Increment Invariant allows no merge authority over a head that does not yet exist, so an approval given
   ahead is asked again after a conflict-free base merge. The ask: an explicit prior approval covers a later head
   inside a witnessed envelope: the only movement is a conflict-free base merge, the change's own diff against the
