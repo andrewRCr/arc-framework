@@ -293,13 +293,6 @@ in-scope test is an in-scope fix: make it, note it on the task it serves, and na
 other finding goes to the increment's approval gate with its proposed disposition, and declining or dismissing a
 finding from any review is never yours to decide · `[invariant]`.
 
-### Task granularity
-
-Break down a task into subtasks if it requires:
-
-- Multiple interdependent changes
-- Complex debugging or investigation
-
 ### Quality gate failure
 
 If quality gates fail after task completion:
@@ -544,10 +537,8 @@ artifact references (`meta-*`, `draft-*`, `spec-*`) are fine, insider vocabulary
 the `Context:` footer; the prose carries the change. Illustrative, not exhaustive.
 
 Before composing or editing a pull-request title or body, inside or outside a workflow, load
-[pull-request-format][pull-request-format]. By default, titles and bodies carry no ARC process vocabulary, artifact
-references, or process, provenance, or review metadata, except the method's pinned design link. A project's domain
-vocabulary belongs when it is the change's subject; target-project prescriptions and method overrides govern as the
-method specifies.
+[pull-request-format][pull-request-format]. A project's domain vocabulary belongs when it is the change's subject;
+target-project prescriptions and method overrides govern as the method specifies.
 
 ---
 

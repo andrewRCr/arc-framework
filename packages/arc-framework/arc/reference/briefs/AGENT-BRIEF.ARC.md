@@ -75,17 +75,7 @@ Precise meanings — assume the technical sense.
   (cross-session) decomposition. _Typically_ one review increment, but pass- and commit-count are incidental:
   a _determinate_ concern may run a bounded few _in-session_ passes (an _extended errand_) and stay atomic. A
   descriptor, not a wrapper; inboxes route by _fate_ (Errand vs WU), not character. Not the concurrency sense.
-- **Default:** A rule the agent may set aside in the moment by naming the fact that discharges it and disclosing
-  that fact where the developer is already reading. Every rule ARC states is one unless marked `[invariant]`; see
-  DEV-RULES.ARC § Rule Authority for the reading that classifies an unmarked rule and the discharge protocol. Not
-  "optional" — silent divergence is a violation, not a discharge.
-- **Invariant:** A rule the agent may not set aside on its own authority, marked `[invariant]` where the classifying
-  reading does not settle it. It withholds the authority to _decide_, never the capability to act: every invariant
-  has a **holder**, and that holder making the reserved decision is the rule working rather than a waiver.
-  Orthogonal to `[configurable]`, which governs whether the _project_ may set a rule's shape — the two axes compose.
-- **Dischargeable:** Said of the doubt a rule guards — whether the fact that would settle it is the agent's own
-  to establish, or already supplied (dischargeable, so a default), or lives with someone else and has not been
-  said (undischargeable, so an invariant — obtain the missing input rather than proceed with a note).
+- **Default, Invariant, Dischargeable:** defined in DEV-RULES.ARC § Rule Authority, which every session loads.
 - **Quality gate:** A deadline named by the event a check must pass before: the commit gate, push gate, or merge
   quality gate. A request labels a result's kind `enforcement` when its deadline gate includes the check, and
   `feedback` otherwise. Enforcement failures hold the gate and are never the agent's to set aside. Feedback failures
@@ -97,26 +87,5 @@ Precise meanings — assume the technical sense.
 - **Review increment:** One bounded unit of execution; closes with a structured approval gate that precedes any
   commit invocation, wrapped or raw. Applies
   universally — task list work, off-task / incidental, workflow stages.
-
-## Key Documents
-
-| Document               | Purpose                                       | Location            |
-| ---------------------- | --------------------------------------------- | ------------------- |
-| AGENT-BRIEF.PROJECT.md | Project overview, tech stack, friction points | `reference/briefs/` |
-| DEV-RULES.ARC.md       | ARC methodology rules                         | `system/rules/`     |
-| DEV-RULES.PROJECT.md   | Project quality standards                     | `system/rules/`     |
-| QUICK-REFERENCE.md     | Commands and environment context              | `reference/`        |
-| arc-config.yml         | Project settings                              | `system/`           |
-| meta-{name}.md         | Current task, blockers, next action           | `active/`           |
-
-## Directory Structure
-
-```text
-├── active/      — Current work (meta files, task lists)
-├── backlog/     — Future work pipeline (arc-in-git PM only)
-├── reference/   — Briefs, strategies, ADRs, templates
-├── system/      — Rules, workflows, methods, settings
-└── user/        — Per-developer working memory, inbox, and scratch
-```
 
 ---
