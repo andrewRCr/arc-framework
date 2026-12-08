@@ -207,3 +207,26 @@
   reading the whole inventory on owner re-plans; probe evidence in `runs/write-fan-out-attribution/FINDINGS.md`,
   cause 2.
 
+### `[ ]` **Decide a command-scoped memo for repeated immutable Git reads**
+- _Shapes:_ `` § Decision point — the call made at `git-read-reuse`'s landing re-measure. ``
+- _Created:_ `2026-12-08`
+- _Id:_ `ebece4b5`
+
+- _Observation:_ `git-read-reuse` dropped its seam-memo trigger with the Candidate readers it was measured on (Owner,
+  2026-12-08, 9:03 am CT). The trigger read: after the reader fixes, if servable repeats (identical successful reads a
+  command-scoped memo could serve) exceed 10% of starts in `pre-publication-delta.test.ts` or
+  `review-status-base-movement.test.ts`, design a memo scoped to one invocation that admits calls only through an
+  allowlist of execution options. At `00c64171`, before any fix, they were 24.8% and 26.7%; repeats no memo could
+  serve were 19.7% and 28.4%, and concurrent duplicates 1.1% and 0.2%. `review-orchestration-right-sizing` deletes the
+  Candidate code those suites exercise, so a measure belongs on what replaces them.
+
+- _Approach:_ A constraint any memo must meet, reproduced in `git-read-reuse`'s task-list review: exact object IDs
+  alone do not make an answer stable within a command. A configured refspec that maps a fetched ref into
+  `refs/replace/` lets the command's own fetch change the same commit ID's `^{tree}`, so a memo drops object answers
+  at the command's own fetches, reads with replace refs disabled, or accepts that staleness explicitly. While a review
+  lock is held, no answer read before it is served and none read under it is kept. A read fed on standard input was
+  never counted as a repeat.
+
+
+- _Captured during:_ `git-read-reuse`'s task-list review.
+
