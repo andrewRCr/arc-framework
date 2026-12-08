@@ -195,7 +195,7 @@ _Purpose:_ Resolve the Markdown fix's Git directories once per run, derive both 
 read, and record the reuse rule as an ADR.
 
 _Mode:_ `replication` — closes on every reader § 3.1 and § 3.2 name reading its repository constant or remembered value
-once per fix run or operation scope, each keeping its own refusals.
+once per fix run or operation scope, read again under a newer held lock, each keeping its own refusals.
 
 _Exit criterion:_ At the phase's head, with `markdown-fix.test.ts`'s tests unchanged since Task 1.1.a, § 5's counter
 records its five large-corpus cases against their baseline.
@@ -217,7 +217,7 @@ ambient context (§ 1).
           fixed.
         - A resolution that keeps failing skips each candidate with today's reason.
 
-### `[ ]` **2.2 The push URL from one remembered read per operation scope — § 3.2**
+### `[ ]` **2.2 The push URL from one remembered read per operation scope and lock — § 3.2**
 
 - _Goal:_ Within one store operation scope, `readRemoteTransports` and `readNamedTransport` derive their URLs from one
   remembered `remote get-url` read for each remote and form, each keeping its own `validateNamedTransport` call. The
@@ -275,9 +275,9 @@ its baseline.
       not name the root, and a `multi-clone` copy's non-object files that `prepareRepositoryTemplate`'s scan found
       naming it; that scan refuses a template whose reachable Git objects name the root.
     - A test restores the template and shows the copy resolving its own remotes and store state, not the template's.
-      The push operand the suites intercept (`args.includes(h.destinationDirectory)`) matches the one the restored
-      pointer produces, with Windows path spelling included, and one unlanded fault branch runs on the restored
-      fixture.
+      The restored pointer, the push operand the suites intercept (`args.includes(h.destinationDirectory)`) and the
+      explicit migration target (`h.to`, which `resolveLeaveSource` compares with the pointer exactly) agree, with
+      Windows path spelling included, and one unlanded fault branch runs on the restored fixture.
     - If the fixture has to stay per case, stop for the Owner: the follow and copy targets assume it is built once.
 
 ### `[ ]` **3.2 The follow suite's late-follow fixture built once — § 4**
@@ -303,6 +303,8 @@ its baseline.
 - _Goal:_ The cases of `store-ref-copy-journal-exits.test.ts` that use `lateFollowFixture()` with its defaults take
   the restored fixture, relying on the follow suite's first case for the end-to-end build.
 
+    - The recorded-follow exit (`store migrate --leave-source --to h.to`) passes on the restored fixture.
+
 ### `[ ]` **3.4 The withdraw suite's cross-call configuration repeats — § Success Criteria**
 
 - _Goal:_ The cross-call configuration repeats of `store-ref-withdraw-entry-inverse.test.ts` are counted at the
@@ -310,7 +312,8 @@ its baseline.
 
     - Extend the counter to mark public store call boundaries and lock holds, and count the file's cross-call repeats
       as § 5.2 defines them, split by whether a lock was taken between, apart from its per-invocation repeats.
-    - Pin the count first with one pair of known calls that make a known repeat.
+    - Pin the count first with § 5.2's two known pairs: a serial pair with a lock taken between, and an
+      overlapping pair.
 
 ### `[ ]` **3.5 The per-case counts** — validate exit criterion at segment scope
 
