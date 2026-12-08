@@ -54,3 +54,27 @@ The planning and review history of this work unit.
       realigned tables.
     - Kept files: the reviewed draft as `7364e7fd….md` under the identity's `reviewed-versions/store-cross-call-sharing/`;
       the prompt `ac84d92e….md` and report `08d5d905….md` under the work unit's scratch `adversarial-review/`.
+
+## Draft review, loop 2
+
+- **Pass 1 of 2** (2026-12-08): independent, headless Codex as in loop 1, given loop 1's findings as context and no
+  account of the folds. Rubric as loop 1.
+    - 21 findings, each verified against source: 1 critical, 17 major, 3 minor by verified grade (the reviewer
+      graded 3, 16 and 2). 18 confirmed whole; F8 and F13 in part, their unread halves marked unverified. Recorded
+      with `arc review adversarial record` (`draft-readiness`, record 2).
+    - Signal, apart from the stop reason: sustained non-convergence. About 12 of the 18 material findings land on
+      decisions 32 to 45, the answers folded after loop 1. The pass contradicts decisions 32, 34, 36, 41 and 43 and
+      finds 37 and 38 inconsistent. Seven causes drew findings in both loops: former names, the session's lifetime,
+      parse keys, the pull skip, the tail's trigger, inbox selectors and the inventories.
+    - Two statements made to the Owner at 3:51 pm were wrong and were corrected in this pass's report: the import
+      did write former-name entries, and delivery's fetch can write a replacement ref.
+    - Offered: reassess the boundary (recommended), return to shaping, the `Novel` ratchet. Owner, 4:51 pm CT:
+      "cutting doesn't solve anything. that kicks the problem down the road; that isn't an answer here. return to
+      shaping, and let's sort this out". The boundary stays one unit; all 21 findings are fixes, 12 through shaping
+      and 9 corrections folded with it. Fix check and the loop's second pass not run.
+    - Stop reason: `re-entered`. The draft's § Open, Shaping lists the reopened places.
+    - Kept files: the reviewed draft as `3b9fd36b….md` and notes as `b25196b4….md` under the identity's
+      `reviewed-versions/store-cross-call-sharing/`; the prompt `f9d3638d….md` and report `b795637e….md` under the
+      work unit's scratch `adversarial-review/`.
+- **Shaping rule for this return:** each call path is traced in source before an answer is proposed, and questions
+  go to the Owner one place at a time.
