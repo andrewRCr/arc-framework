@@ -305,6 +305,9 @@ closeout save. That gap is accepted (Owner, 2026-12-07). Each close's returned r
   097379ed-b219-4046-b21c-4f3566db076c --yes`, the ID its preview named. It returned `closed` for that ID, placed in
   `completed` for `2026-q4` at sequence `41` with closeout `a`, and reported its parent `decompose-transform-integrity`
   with no open holders.
+- `decompose-transform-integrity`, 2026-12-08, 10:38 am CT: confirmed with `arc cohort close
+  fd481d31-1046-4a11-ac6f-d1456b92595c --yes`, the ID its preview named. It returned `closed` for that ID, placed in
+  `completed` for `2026-q4` at sequence `42` with closeout `b`, with no parent and no notices.
 
 ## Task-list review
 
