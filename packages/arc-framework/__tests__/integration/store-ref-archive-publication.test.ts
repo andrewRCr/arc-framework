@@ -75,7 +75,7 @@ it.each(["project-check", "automatic-timeout"] as const)("keeps completion pendi
     return h.b.ports.exec(...args);
   } };
   const store = createRefStore(ports), first = await archive(store, h.b.root);
-  expect.soft(first).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: ["arc", "archive", "example"] } });
+  expect.soft(first).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: ["arc", "archive", "uid" in made.reference.owner ? made.reference.owner.uid : undefined] } });
   const completed = success(await store.read({ reference: made.reference }));
   expect(completed.placement?.kind).toBe("completed");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/archive/"])).stdout).toBe("");
@@ -135,7 +135,7 @@ it("keeps a persisted archive pending at one rendered designation question and f
   await h.a.git(["config", "--unset", "remote.origin.arc-state"]);
   const first = await archive(h.a.store, h.a.root);
   expect(first).toMatchObject({ status: "rejected", persisted: true,
-    reason: expect.stringContaining("Remote origin needs a store designation."), remedy: { argv: ["arc", "archive", "example"] } });
+    reason: expect.stringContaining("Remote origin needs a store designation."), remedy: { argv: ["arc", "archive", "uid" in made.reference.owner ? made.reference.owner.uid : undefined] } });
   if (first.status !== "rejected") throw new Error("Expected pending archive publication");
   expect(`${first.reason} ${first.remedy?.text ?? ""}`.split("arc store remote origin push")).toHaveLength(2);
   const completed = success(await h.a.store.read({ reference: made.reference }));

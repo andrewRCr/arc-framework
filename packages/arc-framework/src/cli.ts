@@ -636,7 +636,7 @@ program
 
 program
   .command("archive [slug]")
-  .description("Sweep a shipped work unit to completed/ (defaults to the current WU); computes the dated path")
+  .description("Sweep a shipped work unit to completed/ by slug or UID (defaults to the current WU); computes the dated path")
   .option("--pr-url <url>", "Integration PR URL → meta `PR URL` (absent writes a placeholder + warns)")
   .option("--completed <date>", "Completion date YYYY-MM-DD → meta `Completed` (defaults to today)")
   .action(withInteractionContext(

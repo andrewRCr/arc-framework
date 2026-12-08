@@ -85,6 +85,7 @@ import {
   type InRepoDirectRetirementDeps,
 } from "../lib/work-unit/direct-retirement-driver.js";
 import { runRenameCommand } from "../commands/rename.js";
+import { selectArchiveUid } from "./archive-operand.js";
 import { reportRenameResult } from "./lifecycle-rename-report.js";
 import { runUserClose } from "../commands/user/close.js";
 import { createInRepoTerminalTransitionRecordWriter } from "../lib/work-unit/terminal-transition-record-writer.js";
@@ -340,7 +341,7 @@ export const ReopenCommandInputSchema = OptionalLifecycleTargetSchema.extend({
   task: z.string().trim().min(1).optional(),
 });
 export const ArchiveCommandInputSchema = z.object({
-  slug: SlugSchema.optional(),
+  slug: z.union([SlugSchema, z.uuid()]).optional(),
   prUrl: z.string().trim().min(1).optional(),
   completed: z.iso.date().optional(),
 }).strict();
@@ -1435,13 +1436,14 @@ export async function handleArchive(
   const base = await resolveVerbBase(context);
   if (base === null) return;
 
-  const target = await resolveVerbTargetOrReport("archive", input.slug, base.cwd, false, base.store);
-  if (target === null) return;
+  const selected = await resolveArchiveTarget(input.slug, base);
+  if (selected === null) return;
+  const target = selected.name;
 
   const { executor } = await buildExecutor(base);
   const result = await runArchive(
     { executor, fs: { readdir: (path) => readdir(path) }, clock: () => new Date() },
-    { name: target, prUrl: input.prUrl, completed: input.completed },
+    { ...selected, prUrl: input.prUrl, completed: input.completed },
   );
   if (result.status === "rejected") {
     if (result.remedy !== undefined) refuseWithRemedy(result.reason, result.remedy);
@@ -1458,6 +1460,19 @@ export async function handleArchive(
     p.log.warn(`Workspace close failed (${result.continuation.reason}); run \`arc user close ${target}\`.`);
   }
   reportOutcome("Archived", lines, result.outcome);
+}
+
+/** The work unit an archive names: a UID selects its exact generation, whichever unit now holds its slug. */
+async function resolveArchiveTarget(slug: string | undefined, base: VerbBase): Promise<{ name: string; owner?: OwnerIdentity } | null> {
+  const uid = slug !== undefined && z.uuid().safeParse(slug).success ? slug.toLowerCase() : undefined;
+  if (uid === undefined || base.store === undefined || !usesOffBranchState(base.store)) {
+    const name = await resolveVerbTargetOrReport("archive", slug, base.cwd, false, base.store);
+    return name === null ? null : { name };
+  }
+  const selected = await selectArchiveUid(base.store, uid);
+  if (selected.status === "selected") return { name: selected.name, owner: selected.owner };
+  refuseWithRemedy(selected.condition, selected.remedy, false, selected.refusal);
+  return null;
 }
 
 /** Options for `arc teardown`. */

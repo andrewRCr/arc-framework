@@ -399,7 +399,7 @@ arc decompose <origin> --discard [--apply <authority>]
 arc abandon <slug> --yes
 
 # Archive a shipped WU's records to their dated completed/ placement (archive-work-unit.md)
-arc archive [slug] [--pr-url <url>] [--completed <date>]
+arc archive [slug|uid] [--pr-url <url>] [--completed <date>]
 # Post-merge cleanup — reap branch, remove worktree, prune refs — no ceremony (invoked from integrate-work-unit.md Step 11)
 arc teardown <name> [--husk <absolute-path>]
 

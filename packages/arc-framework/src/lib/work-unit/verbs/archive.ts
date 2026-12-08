@@ -36,6 +36,7 @@ import { usesOffBranchState } from "../../store/lifecycle-write.js";
 import { runStoreArchive } from "./archive-store.js";
 import { archivePrUrlWarnings, PR_URL_PLACEHOLDER, resolveArchiveFinalizeFacts } from "./archive-finalize.js";
 import type { StoreRefusal, Remedy } from "../../store/refusal.js";
+import type { OwnerIdentity } from "../../store/identity.js";
 import type { SpineRemedy } from "../../../scripts/integration/spine-refusal.js";
 import { join, posix } from "node:path";
 
@@ -77,6 +78,8 @@ export interface ArchiveContext {
 export interface ArchiveParams {
   /** Target WU name (the CLI defaults this to the current worktree's WU). */
   name: string;
+  /** The exact generation a UID operand selected; the store then reads it rather than resolving `name`. */
+  owner?: OwnerIdentity;
   /**
    * The integration PR URL → meta `PR URL`. Optional: absent writes a `[none]`
    * placeholder and surfaces a backfill warning (offline / resume / pre-PR), so

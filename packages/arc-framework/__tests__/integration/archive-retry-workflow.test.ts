@@ -21,7 +21,7 @@ it("routes a Shipped final member back to archive when publication still needs a
   }, { name: "example" });
 
   remote.condition = "down";
-  expect(await archive()).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: ["arc", "archive", "example"] } });
+  expect(await archive()).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: ["arc", "archive", "uid" in member.reference.owner ? member.reference.owner.uid : undefined] } });
   const persisted = lifecycleSuccess(await store.read({ reference: member.reference }));
   expect(persisted).toMatchObject({ fields: { state: "Shipped", currentWorkflow: null }, placement: { kind: "completed" } });
   remote.condition = "available";

@@ -5,7 +5,7 @@ import { projectPull } from "../../store/operational-sync-bindings.js";
 import type { Store } from "../../store/contract.js";
 import { ArchiveQuarterSchema } from "../../kernel/index.js";
 import { ParsedMetaRecordSchema } from "../../active/meta-schema.js";
-import type { RecordReference } from "../../store/identity.js";
+import type { OwnerIdentity, RecordReference } from "../../store/identity.js";
 import type { WritePlacement } from "../../store/placement.js";
 import { OwnerIdentitySchema, recordReferences, sameReference } from "../../store/identity.js";
 import { identityKey, type LifecycleEntry } from "../../store/lifecycle-index.js";
@@ -36,7 +36,7 @@ const SAVE_PR_URL = "run `arc save`";
 /** Close session context and every newly completed cohort in the transition's single batch. */
 export async function runStoreArchive(ctx: ArchiveContext & { executor: ArchiveContext["executor"] & { store: Store } }, params: ArchiveParams): Promise<ArchiveResult> {
   const { store } = ctx.executor;
-  const read = await readWorkUnit(store, params.name);
+  const read = await readWorkUnit(store, params.name, params.owner);
   if (read.status === "refused") return { status: "rejected", reason: read.refusal.condition, refusal: read.refusal };
   const primary = read.result, parsed = ParsedMetaRecordSchema.safeParse(primary.fields);
   if (!parsed.success) {
@@ -87,33 +87,33 @@ async function settleStoredArchive(checkoutRoot: string, store: Store, primary: 
 
 async function settleStoredArchiveSteps(checkoutRoot: string, store: Store, primary: StoreRecord, outcome: Extract<TransitionOutcome, { status: "ok" }>,
   notices: string[]): Promise<ArchiveResult> {
-  const name = primary.reference.owner.name;
+  const retry = retryOperand(primary.reference.owner);
   try {
-    const publication = await publishArchive(store, name, notices);
+    const publication = await publishArchive(store, retry, notices);
     if (publication !== undefined) return publication;
     for (;;) {
       const plan = await prepareStoredCloseout(checkoutRoot, store, primary);
       if (plan.status === "rejected") return plan;
       if (plan.writes.length === 0) return await reportStoredArchive(checkoutRoot, store, plan.primary, outcome,
         cohortReferencesFor(plan.cohort), [...archivePrUrlWarnings(plan.prUrl, SAVE_PR_URL, EDIT_PR_URL), ...notices, ...plan.notices]);
-      const closeout = await publishCohortCloseout(store, name, plan, notices);
+      const closeout = await publishCohortCloseout(store, retry, plan, notices);
       if (closeout !== undefined) return closeout;
     }
-  } catch (error) { return persistedFailure(name, error instanceof Error ? error.message : String(error)); }
+  } catch (error) { return persistedFailure(retry, error instanceof Error ? error.message : String(error)); }
 }
 
 async function prepareStoredCloseout(checkoutRoot: string, store: Store, primary: StoreRecord): Promise<
   { status: "ready"; primary: StoreRecord; cohort: string | null; prUrl: string | null } & PreparedArchiveCohorts | Extract<ArchiveResult, { status: "rejected" }>> {
-  const name = primary.reference.owner.name;
+  const retry = retryOperand(primary.reference.owner);
   const current = await store.read({ reference: primary.reference });
-  if (current.status === "refused") return reportFailure(name, current.refusal);
+  if (current.status === "refused") return reportFailure(retry, current.refusal);
   const meta = ParsedMetaRecordSchema.parse(current.result.fields), placement = current.result.placement;
   if (placement?.kind !== "completed") throw new Error("The persisted archive no longer has completed placement.");
   const view = await readLifecycleView(checkoutRoot, store);
-  if (view.status === "refused") return reportFailure(name, view.refusal);
+  if (view.status === "refused") return reportFailure(retry, view.refusal);
   requireCompleteInventory(store, view.result.listing);
   const cohorts = await prepareArchiveCohorts(store, current.result, archiveMemberCandidates(view.result.entries), placement.quarter, false);
-  return cohorts.status === "rejected" ? persistedFailure(name, cohorts.reason, cohorts.remedy, cohorts.refusal)
+  return cohorts.status === "rejected" ? persistedFailure(retry, cohorts.reason, cohorts.remedy, cohorts.refusal)
     : { ...cohorts, primary: current.result, cohort: meta.cohort, prUrl: meta.prUrl };
 }
 
@@ -129,14 +129,14 @@ function archiveMemberCandidates(entries: readonly LifecycleEntry[], completing?
   return candidates;
 }
 
-async function publishCohortCloseout(store: Store, name: string, cohorts: PreparedArchiveCohorts & { primary: StoreRecord },
+async function publishCohortCloseout(store: Store, retry: string, cohorts: PreparedArchiveCohorts & { primary: StoreRecord },
   notices: string[]): Promise<Extract<ArchiveResult, { status: "rejected" }> | undefined> {
   if (cohorts.writes.length === 0) return undefined;
   const valid = await revalidateLifecycleRecords(store, cohorts.records);
-  if (valid.status === "refused") return reportFailure(name, valid.refusal);
+  if (valid.status === "refused") return reportFailure(retry, valid.refusal);
   const closed = await batchLifecycleWrites(store, cohorts.writes, archiveProvenance(cohorts.primary, cohorts.completed),
     [...observeRecords([cohorts.primary, ...cohorts.completed]), ...cohorts.holders]);
-  return closed.status === "refused" ? reportFailure(name, closed.refusal) : publishArchive(store, name, notices);
+  return closed.status === "refused" ? reportFailure(retry, closed.refusal) : publishArchive(store, retry, notices);
 }
 
 function archiveProvenance(primary: StoreRecord, completed: readonly StoreRecord[]): CallerProvenance {
@@ -145,45 +145,45 @@ function archiveProvenance(primary: StoreRecord, completed: readonly StoreRecord
   }) };
 }
 
-async function publishArchive(store: Store, name: string, notices: string[]): Promise<Extract<ArchiveResult, { status: "rejected" }> | undefined> {
+async function publishArchive(store: Store, retry: string, notices: string[]): Promise<Extract<ArchiveResult, { status: "rejected" }> | undefined> {
   const synced = await store.push();
-  if (synced.status === "refused") return reportFailure(name, synced.refusal);
+  if (synced.status === "refused") return reportFailure(retry, synced.refusal);
   notices.push(...pullOutcomeNotices(synced.result.pulls));
-  const held = archivePublicationHold(name, synced.result) ?? archivePublicationFailure(name, synced.result);
+  const held = archivePublicationHold(retry, synced.result) ?? archivePublicationFailure(retry, synced.result);
   if (held) return held;
   notices.push(...synced.result.states.flatMap(state => state.status === "move-unfinished" ? [renderExplained([state.condition], state.remedy)] : []));
   return undefined;
 }
 
-function archivePublicationFailure(name: string, result: PushResult): Extract<ArchiveResult, { status: "rejected" }> | undefined {
+function archivePublicationFailure(retry: string, result: PushResult): Extract<ArchiveResult, { status: "rejected" }> | undefined {
   for (const publication of result.publishes) {
     if (!archiveFamilies(publication.families)) continue;
-    if (publication.status === "failed") return persistedFailure(name, publication.failure.condition, publication.failure.remedy);
-    if ("condition" in publication) return persistedFailure(name, publication.condition, publication.remedy);
+    if (publication.status === "failed") return persistedFailure(retry, publication.failure.condition, publication.failure.remedy);
+    if ("condition" in publication) return persistedFailure(retry, publication.condition, publication.remedy);
   }
   return undefined;
 }
 
 function archiveFamilies(families: readonly string[]): boolean { return families.includes("work-item") || families.includes("cohort"); }
 
-function archivePublicationHold(name: string, result: PushResult): Extract<ArchiveResult, { status: "rejected" }> | undefined {
+function archivePublicationHold(retry: string, result: PushResult): Extract<ArchiveResult, { status: "rejected" }> | undefined {
   for (const pull of result.pulls) {
-    if (pull.status === "failed" && pull.role !== "read") return persistedFailure(name, pull.failure.condition, pull.failure.remedy);
+    if (pull.status === "failed" && pull.role !== "read") return persistedFailure(retry, pull.failure.condition, pull.failure.remedy);
   }
   const state = result.states.find((entry) => entry.status === "no-identity" && archiveFamilies(entry.families));
-  if (state?.status === "no-identity") return persistedFailure(name, "Archive publication lacks its required identity.", state.remedy);
+  if (state?.status === "no-identity") return persistedFailure(retry, "Archive publication lacks its required identity.", state.remedy);
   for (const stopped of result.states) {
     if (stopped.status === "no-remote" || stopped.status === "no-identity") continue;
     if (stopped.status === "move-unfinished" && allowsArchiveCleanupAdvisory(result)) continue;
-    return archiveStateFailure(name, stopped, result);
+    return archiveStateFailure(retry, stopped, result);
   }
   return undefined;
 }
 
-function archiveStateFailure(name: string, stopped: Exclude<SyncState, { status: "no-remote" }>,
+function archiveStateFailure(retry: string, stopped: Exclude<SyncState, { status: "no-remote" }>,
   result: PushResult): Extract<ArchiveResult, { status: "rejected" }> {
   const question = stopped.status === "designation-needed" ? consumePull(projectPull(result)).designationNotice : undefined;
-  return question ? persistedFailure(name, question) : persistedFailure(name, "condition" in stopped ? stopped.condition
+  return question ? persistedFailure(retry, question) : persistedFailure(retry, "condition" in stopped ? stopped.condition
     : "Archive publication requires the reported remote setting to be repaired.", stopped.remedy);
 }
 
@@ -193,10 +193,15 @@ function allowsArchiveCleanupAdvisory(result: PushResult): boolean {
     || result.publishes.some(publication => archiveFamilies(publication.families));
 }
 
-function persistedFailure(name: string, reason: string, remedy?: Remedy, refusal?: StoreRefusal): Extract<ArchiveResult, { status: "rejected" }> {
+/** The retry selects the archived generation by its UID, since a live unit that formerly held its slug outranks it there. */
+function retryOperand(owner: OwnerIdentity): string {
+  return owner.type !== "person" && owner.uid !== undefined ? owner.uid : owner.name;
+}
+
+function persistedFailure(retry: string, reason: string, remedy?: Remedy, refusal?: StoreRefusal): Extract<ArchiveResult, { status: "rejected" }> {
   return { status: "rejected", persisted: true, reason: `Archive persisted; completion is pending: ${reason}`,
     ...(refusal === undefined ? {} : { refusal }),
-    remedy: { text: `${remedy?.text ?? "Repair the reported condition."} Retry archive to settle publication and closeout.`, argv: ["arc", "archive", name] } };
+    remedy: { text: `${remedy?.text ?? "Repair the reported condition."} Retry archive to settle publication and closeout.`, argv: ["arc", "archive", retry] } };
 }
 
 async function reportStoredArchive(checkoutRoot: string, store: Store, primary: StoreRecord, outcome: Extract<TransitionOutcome, { status: "ok" }>,
@@ -206,7 +211,7 @@ async function reportStoredArchive(checkoutRoot: string, store: Store, primary: 
   const paths: (string | null)[] = [];
   for (const reference of cohortReferences) {
     const cohort = await attributedCloseout(store, primary.reference, reference);
-    if (cohort.status === "refused") return reportFailure(primary.reference.owner.name, cohort.refusal);
+    if (cohort.status === "refused") return reportFailure(retryOperand(primary.reference.owner), cohort.refusal);
     paths.push(cohort.result);
   }
   const metaPath = await workUnitMetaPath(checkoutRoot, primary);
@@ -321,8 +326,8 @@ function cohortReferencesFor(cohort: string | null): RecordReference[] {
   return paths.map((path) => recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: path.split("/").at(-1) })));
 }
 
-function reportFailure(slug: string, refusal: StoreRefusal): Extract<ArchiveResult, { status: "rejected" }> {
-  return persistedFailure(slug, refusal.condition, refusal.remedy, refusal);
+function reportFailure(retry: string, refusal: StoreRefusal): Extract<ArchiveResult, { status: "rejected" }> {
+  return persistedFailure(retry, refusal.condition, refusal.remedy, refusal);
 }
 
 function completedOutcome(): Extract<TransitionOutcome, { status: "ok" }> {
