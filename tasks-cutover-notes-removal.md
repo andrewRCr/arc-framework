@@ -143,7 +143,7 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
   `handlers/lifecycle.ts`, which still names `arc user pull` until Task 5.3. The size-gate record dropped six unused
   entries.
 
-### `[ ]` **3.2 `arc user status` and `arc status`'s user section — § 2.2, § 2.6, D9**
+### `[x]` **3.2 `arc user status` and `arc status`'s user section — § 2.2, § 2.6, D9**
 
 - _Goal:_ Neither `arc user status` nor the plain `arc status` reports notes state: `arc user` registers no `status`,
   and `arc status` and `arc status --json` carry no user section, while the identity, configuration, active-work, and
