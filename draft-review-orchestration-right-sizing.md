@@ -29,8 +29,6 @@
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
     - For the spec: whether the first chunk can build alongside `local-review-default` (Coordination).
-    - Who owns the stage verbs that `review-evaluator-isolation`'s `84e06486` and this unit's dispatch both describe
-      (Coordination).
 - **Next:** the author's re-check of three claims made in shaping (that the criteria marks' write carries the code
   head, what the pull request's CI run covers, and the cross-owner readers), then readiness, a fresh review loop and
   `create-spec`. The boundary returns to the Owner at the spec, as agreed.
@@ -1124,10 +1122,14 @@ than forecast, the cut returns to the Owner with measured numbers.
   `local-review-default` builds, with only this unit's landing waiting for that one's. It depends on whether this
   chunk's files collide with the frontline lane's removal, and it decides whether the applicability stops end near that
   landing or well after it.
-- `review-evaluator-isolation` opens on 2026-12-08 and lands ahead of `local-review-default`'s default change, or with
-  it. Its inbound entry `84e06486` (stage verbs that replace per-round review scripts) overlaps this unit's CLI
-  dispatch (`b4c2a732`). One of the two units owns those verbs; that is settled between the two sessions before either
-  designs them.
+- `review-evaluator-isolation` lands ahead of `local-review-default`'s default change, or with it. It builds none of
+  the stage verbs that replace per-round review scripts: its entry `84e06486` went to `chunk-scope-binding`'s inbound
+  list as a hold (the Owner, 2:31 pm CT, in that unit's session), to sit beside `f5b2bdc9` as one chunk-series driver
+  built to this unit's continuation shape. This unit's dispatch stops at the lane's own steps and takes none of those
+  verbs. Where this draft says the CLI launches both reads, it means the lane's admission step, where the head and the
+  design parts are bound, and not a verb that runs an evaluator. That unit also adds to a local review's result a
+  disclosure line and a run's standing, which this unit's findings ask shows; the standing is still a proposal with the
+  Owner there.
 
 ## Inbound Sort (confirmed by the Owner, 2026-12-08)
 
