@@ -4549,6 +4549,22 @@
 - _Captured during:_ `applicability-by-head-movement`'s draft-design, 2026-12-08; capture approved by the Owner at
   12:56 pm CT.
 
+### `[ ]` **Let `arc rename` select a work unit that shares its UID with a cohort**
+- _Created:_ `2026-12-08`
+- _Id:_ `d154efa4`
+
+- _Observation:_ `arc rename <uid>` refuses as ambiguous when a work unit and a cohort share a UID, and `--cohort`
+  selects only the cohort side. A work-unit holder whose slug is shared too, such as one archive's slug-clash refusal
+  tells you to move with `arc rename <uid> <new-slug>`, stays unselectable, so that repair dead-ends.
+
+- _Approach:_ add a work-unit counterpart to `--cohort` (or one owner-kind option), have archive's work-unit holder
+  repair name it, and cover following the refusal through to a successful archive.
+
+- _Files:_ `src/lib/work-unit/verbs/rename-store.ts` (`selectRenamePrimary`),
+  `src/lib/store/kinds/meta/lifecycle-rules.ts` (`holderRepair`).
+
+- _Captured during:_ Errand `archive-generation-operands`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
