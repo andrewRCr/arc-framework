@@ -107,10 +107,9 @@ review's findings on the sequence's variants (The sequence up to publication): i
 **The sequence for one change, work unit or Errand**
 
 1. The gates and the author's own check at the finished head.
-2. Two fresh reads of that head, locally and before publication: the criteria read, which runs by default and stays
-   its own lens (a work unit only; an Errand has no criteria; Ground rules names its two exceptions), and the code
-   pass. Both read the same head. A project
-   with only hosted sources gets its code pass after publication.
+2. Two fresh reads of that head, locally and before publication: the criteria read, which runs by default and stays its
+   own lens (a work unit only; an Errand has no criteria; Ground rules names its two exceptions), and the code pass.
+   Both read the same head. A project with only hosted sources gets its code pass after publication.
 3. One ask for the findings of both, then the approved fixes, then a fresh read of each fix's range.
 4. Publication. The pull request is for people and CI. For a partial Errand the push to base is the landing, and
    the sequence ends there.
