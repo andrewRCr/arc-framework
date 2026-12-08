@@ -91,12 +91,12 @@ compares the same tests on both revisions.
   reads (an empty batch builds no backend), `createRefStore` and `createReadSourceStore` offer them, and `selectStore`
   offers neither until Task 1.3.
 
-### `[ ]` **1.3 The stores that offer the batched reads, and the views that do not — § 2.1**
+### `[x]` **1.3 The stores that offer the batched reads, and the views that do not — § 2.1**
 
 - _Goal:_ Every store a measured command path composes over the ref backend carries both batched reads, and every view
   that changes, pins, observes or retries a read leaves them out, so its callers read item by item as today.
 
-    - `[ ]` **1.3.a The forwarding compositions**
+    - `[x]` **1.3.a The forwarding compositions**
         - `selectStore`'s ref path now offers both (its in-repository override neither); `refusingStore` answers each
           item with its refusal; `withFanOut` forwards each member its inner store offers, bound to it;
           `RefOperationScope.wrapStore` runs each through `nested`, an empty batch skipping it. The lazy compositions'
@@ -105,7 +105,7 @@ compares the same tests on both revisions.
           `with-fan-out.test.ts` and `store-ref-operation-batches.test.ts` (reset before, refresh after, on success,
           refusal and throw).
 
-    - `[ ]` **1.3.b The views that leave them out**
+    - `[x]` **1.3.b The views that leave them out**
         - `decomposeReadCache` masks both members (`get`, `has`, own keys and descriptors), and the admission
           planner's checked view deletes the members its spread inherits. The other named views and the
           in-repository backend already list their members explicitly; `decomposeSurvivingStore`, which changes only
