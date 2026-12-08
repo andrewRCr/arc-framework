@@ -10,8 +10,8 @@
 - **Commitment:** planned, P2, Heavy: a command-wide read session with its freshness rules, and a latency check that
   holds on shared runners, are design to author, composed from shipped parts. Depends on `store-operation-git-access`
   (landed); designed on `spec-git-read-reuse.md`.
-- **Readiness:** rough. The evidence is taken and the directions are leanings. Four decisions are open (§ Open
-  decisions), and no mechanism is elaborated until they are answered.
+- **Readiness:** rough. The evidence is taken and the directions are leanings. The bar's coverage, the go/no-go and
+  the boundary are decided (§ Decided); how far this unit goes on scale is open (§ Open decision).
 
 ---
 
@@ -84,19 +84,43 @@ A spawn record of the same command attributes its 1,993 starts by caller:
   lock and one capture per ref, 197 here. Its two remote round trips (`ls-remote` 0.27 s, `fetch` 0.28 s) are a fixed
   0.55 s of a 2 s bar.
 
+### Growth with the store
+
+`git-read-reuse`'s session-start fixtures (its § 5.5: one checkout, no remote, 20 and 200 work units, a quarter renamed
+and a quarter abandoned or decomposed) timed at `a6cb1bece0`, three runs each:
+
+| Command                            | 20 units          | 200 units             |
+| ---------------------------------- | ----------------- | --------------------- |
+| `arc status --session-init --json` | 1.1 s, 212 starts | 3.7–5.2 s, 842 starts |
+| `arc status --project --json`      | 0.43 s, 25        | 0.62–0.66 s, 25       |
+| `arc status --json`                | 0.50 s, 44        | 0.60–0.67 s, 44       |
+| `arc locus`                        | 0.50 s, 34        | 0.57–0.61 s, 34       |
+
+- **Session start grows with every unit the project has ever had:** about 3.5 Git starts and 15 ms a unit. Most of
+  the starts are `readTerminalReferenceAliases`' history walks, one per unit with a rename, abandon or decompose
+  transition, in each of two probes; `git-read-reuse` counts them and leaves them.
+- **Reads grow even where their starts do not.** `arc status --project` takes the same 25 starts at both sizes and
+  0.2 s longer: about 1 ms a unit of decoding. At that slope it passes 1 s at roughly 500–600 units.
+- So a bar stated at one store size hides the slope. A project that keeps its history needs a command's cost to
+  follow what is active (the current unit, open checkouts, the person's own references), not everything recorded.
+- The fixture's units are small planned stubs; real units carry larger records, so the real slope is at least this.
+
 ### Write fan-out
 
-From the `write-fan-out-attribution` Errand's measurements (its fix is commit `5e1de017f7`, not on `main` at
-`a6cb1bece0`):
+From the `write-fan-out-attribution` Errand, whose fix (`5e1de017f7`) landed in #1475 (`248d82c6d2`), after the
+baseline above was taken at `a6cb1bece0`:
 
 - A one-record save's fan-out measured 649–696 ms, about 450 ms of it the claiming checkout re-planning from a
-  whole-inventory read. With the fix it measured 254–309 ms.
-- A meta write in an 18-checkout replica measured 661–717 ms with the fix. Each current sibling costs 20–33 ms, so
-  fan-out grows with the number of current checkouts and passes 750 ms as they increase.
+  whole-inventory read. With the fix it measured 254–309 ms, inside the 750 ms bar.
+- A meta write in an 18-checkout replica measured 1,033–1,095 ms before and 661–717 ms with the fix.
+- What is left grows with checkouts: each current sibling costs 20–33 ms, 7–13 ms of it a tracked-state check
+  (`findTrackedStateRoots`) that runs on every visit. The write side of the bar is therefore keeping fan-out under
+  750 ms as current checkouts increase, which the latency check measures. The personal inbox capture `66d98e09`
+  proposes skipping that check while a sibling's `HEAD` has not moved.
 - View selection's two listings at one version each capture the same snapshot, about 130 ms apiece (inbound
   `915f593c`).
-- `6721746c`'s "1.48 s median" is the advisory's recorded nine-sample median (`projectionTripwires`), not a measured
-  write.
+- `6721746c`'s "1.48 s median" is the advisory's recorded nine-sample median (`projectionTripwires`) from writes made
+  with more checkouts registered, not a measured write.
 
 ### Store-suite cost (this unit's first charter)
 
@@ -146,9 +170,16 @@ Leanings only. Each is elaborated after § Open decisions is answered.
 - **B. Fix each caller.** Batch or hoist each repeated read where it sits, as `git-read-reuse` does for its two
   loops. No new concept, but about 90 separate operations remain, each with its own listing, reader and decode, and
   nothing stops the next probe adding another.
-- **C. A cache that outlives the command.** This is `query-cache`'s deferred design (its tripwire: "A read path
-  exceeds its latency budget"), and `git-read-reuse`'s decision record says an answer is never reused across commands.
-  Named here as what would meet the bar if A cannot; not designed here.
+- **C. A cache that outlives the command.** This is `query-cache`'s deferred design: a local index keyed by ref tips
+  and checked on read. Its tripwire is "A read path exceeds its latency budget", and `git-read-reuse`'s decision
+  record says an answer is never reused across commands. Named here as what holds the bar past the size A and D
+  reach; not designed here.
+- **D. Reads sized by need (leaning, with A).** A makes a command's starts independent of the store's size but still
+  decodes every unit once. D keeps that decode off units the command does not need: resolve a name or select by
+  placement from the cheapest evidence (a tip listing, one batched read of metadata blobs, a parse of only the fields
+  the question asks), and decode in full only what is returned. The history walks become one batched read or a read
+  of the registry's lineage records instead of one walk a unit. D is what makes the bar hold at ten times today's
+  store; it does not make cost independent of size, which only C does.
 
 A's fixed floor is the CLI's own start (0.2 s) plus, at session start, the pull's two remote round trips (0.55 s).
 
@@ -204,18 +235,38 @@ A's fixed floor is the CLI's own start (0.2 s) plus, at session start, the pull'
 
 ## Unknowns and Assumptions
 
-### Open decisions
+### Decided
 
-1. **What the 2 s bar covers.** Whether session start's 2 s includes the remote pull; which platform it is stated for,
-   and how the others scale; and at what checkout count and store size it must hold.
-2. **Which commands the bar binds.** `arc agenda session-init` is what sessions run. `arc locus` (2.7–4.1 s) and
-   `arc status --project` (2.0–2.2 s) are reads over the 1 s bar that `6721746c`'s table does not list.
-3. **What the go/no-go gates.** The landing re-measure answers a Windows suite-timeout question. The latency part's
-   case does not rest on it: session start is over the bar before and after `git-read-reuse`.
-4. **The boundary.** The charter holds two concerns with separate evidence, risk and go/no-go: command latency (the
-   read session, the pull, fan-out, the check) and store-suite cost (the ref-update session, capture reuse,
-   configuration across calls, with `56c3c8fa`'s Windows probes unrun). Built together they forecast more than six
-   task-list phases, which is this project's mark for returning the boundary decision.
+Decided 2026-12-08, 12:08 pm CT ("agreed as recommended"), on this draft's first-pass recommendations:
+
+1. **What the 2 s bar covers.** It is stated for Linux, in a checkout holding a current work unit, at 20 checkouts
+   and about 200 live records, with the pull's local work included and real network time excluded. Windows and macOS
+   get their own measured bounds, as `projectionPerformanceBounds` already gives the fan-out budget.
+2. **Which commands the bar binds.** 2 s for `arc agenda session-init` and `arc status --session-init`; 1 s for
+   `arc status`, `arc status --project`, `arc locus` and `arc inbox`.
+3. **The go/no-go.** The latency build goes ahead once `git-read-reuse` lands, on session start's measured distance
+   from the bar. The store-suite part stays tied to that unit's landing re-measure (decided 2026-12-07).
+4. **The boundary: stays one work unit.** The Owner leans to stay whole where viable, and it is viable. The latency
+   part is this unit's design and build. The store-suite part is a conditional tail: the ref-update session and
+   sync-ref capture reuse, written into the spec or dropped at the re-measure, which arrives before this unit's build
+   starts. One review can hold it because the tail shares no file with the latency work (`updateRefTransaction` and
+   the sync captures against the read session and the session-start probes) and is reviewed as its own chunk; if the
+   re-measure says no, it is dropped and the unit is the latency work alone. A cut returns only if the re-measure
+   says build and `56c3c8fa`'s Windows probes show the session needs design beyond its six conditions.
+
+The same message adds a requirement: the bar must hold as a project grows. "A 2s target at 200 records is reasonable
+… but a real team with a long running project - we need scalability here."
+
+### Open decision
+
+**How far this unit goes on scale.** § Growth with the store shows cost growing with every unit recorded.
+
+- **Leaning:** this unit takes A and D and proves them with the check at two store sizes, today's and ten times it
+  (about 2,000 units), holding the same bar at both and failing a change whose starts differ between the sizes. Past
+  that size the lever is C, `query-cache`'s index, whose tripwire the check then reports with numbers.
+- **Alternative:** design the tip-keyed index here now. It makes cost follow what changed since the last command, at
+  the price of a persisted cache, its invalidation, and a revision of `git-read-reuse`'s never-across-commands
+  decision.
 
 ### Unmeasured
 
@@ -260,10 +311,12 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
 ## Continuity
 
 - **Resolved:** the measured baseline and its attribution; that session start stays over the bar after
-  `git-read-reuse`; that half its cost is in-process decoding; that the pull takes a lock and a capture per ref.
-- **Open:** the four decisions above; the read session's membership (which probes read through it); the check's
-  fixture, bounds and noise handling; the per-command table of expected savings.
-- **Next:** take the answers to the four decisions, then shape the read session against the session-start probes and
-  the check against the timing suites.
+  `git-read-reuse`; that half its cost is in-process decoding; that the pull takes a lock and a capture per ref; that
+  cost grows with every unit recorded; the bar's coverage, the go/no-go, and that the unit stays whole.
+- **Open:** how far this unit goes on scale; the read session's membership (which probes read through it); which
+  reads can be sized by need and what each costs a unit; the check's fixture, bounds and noise handling; the
+  per-command table of expected savings.
+- **Next:** take the scale decision; measure one capture and one decode a unit in isolation, to state the cost model;
+  then shape the read session against the session-start probes and the check against the timing suites.
 
 ---
