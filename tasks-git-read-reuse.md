@@ -157,8 +157,14 @@ compares the same tests on both revisions.
 
 - _Goal:_ Phase 1's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
-    - Request `arc check segment`, and run the counting tests and the single-read and slug-lookup suites.
-    - Count § 5.5's fixture at 20 and 200 work units and record the counts beside Task 1.1.b's.
+- _Outcome:_ Held at `1c75e69c`. `arc check segment` passed; the counting tests and the single-read and slug-lookup
+  suites passed, 266 cases in 14 files (`arc-offload` run `26170c06`), each loop starting no more Git processes at the
+  larger item count (revalidation 3 and 1, the alias loop 2, against 9–15, 3–6 and 18–54 at the base). § 5.5's
+  fixture, recounted on the rebuilt CLI: `arc status --session-init` starts 173 Git processes at 20 units (215 at the
+  base) and 578 at 200 (845). History walks (5 and 50 per probe, 3 starts each) and personal alias lookups (2 and 10
+  terminal former names, 3 and 40 live aliases) are unchanged, as § 2.2 leaves them; by stack, each loop starts 1.
+  Windows and macOS feedback dispatched at that head (CI run `48138611661`) over 73 files: the phase's changed tests
+  and the tests importing its changed modules, since the import graph selects 2,072 of the suite's files.
 
 ## **Phase 2:** Repository constants and the push URL
 
