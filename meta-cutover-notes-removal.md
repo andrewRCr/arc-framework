@@ -5,7 +5,7 @@
 | `Active`  | `andrew`  | `chore/cutover-notes-removal` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
-- **Depends On:** `cutover-tracked-state-removal`
+- **Depends On:** [none]
 
 - **Origin:** [internal] — the `storage-cutover` cut (2026-11-03)
 - **Design:** `spec-cutover-notes-removal.md`
