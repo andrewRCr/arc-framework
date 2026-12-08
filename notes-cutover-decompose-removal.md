@@ -166,7 +166,10 @@ again at the build head; before a file or case goes, its step reads it for an as
       which the in-repo removal deletes; `integration/schema-command/work-unit-provisioning.test.ts` covers the shared
       reconciler's provisioning of a spawned checkout.
     - Whole: `e2e/decompose-command-modes.e2e.test.ts` and
-      `integration/schema-command/decomposition-provisioning.test.ts`, which drive the arm through the CLI.
+      `integration/schema-command/decomposition-provisioning.test.ts`, which drive the arm through the CLI. The
+      extraction case's check that `arc teardown` refuses a kept origin with "retirement evidence is missing" is
+      asserted by three teardown cases in `e2e/lifecycle-exit.e2e.test.ts` and by
+      `unit/work-unit/retirement-authority.test.ts`, so it leaves with the file.
 - **Task 1.3:**
     - `integration/teardown.test.ts`: both candidate cases stay, retitled without the candidate and without the
       `protection` argument, on ordinary branch teardown: the staged-content case expects a refusal that keeps the
