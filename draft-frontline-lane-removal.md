@@ -145,8 +145,9 @@ Read at source on 2026-12-08 in `local-review-default`'s planning, at `a6cb1bece
   parses the in-flight record of every pinned local review, whoever owns it. `review/outcome` and `review/decision` are
   create-only in `KIND_MECHANISMS`, and no command removes a live unit's review records.
 - **The routing reason is not constant.** `bindReviewMethodActivity` reads the `code-review-frontline` method's `active`
-  flag, and `resolveReviewRouting` adds `frontline-inactive` only when that flag is off. The packaged method ships off;
-  this repository's copy is on, with `review.frontline_sources: []`, so its standard reviews do not carry the reason.
+  flag, and `applyAssuranceAndActivity` adds `frontline-inactive` only when that flag is off. The packaged method ships
+  off; this repository's copy is on, with `review.frontline_sources: []`, so its standard reviews do not carry the
+  reason.
 - **Seen in `local-review-default`'s walk.** On a default install every standard review's requirement carried
   `frontline-inactive` and its stored policy request `frontlineActive: false`; `arc review pre-publication` printed "The
   frontline lane has no durable progress at this head…" on calls that found frontline progress unrecorded and went on to
