@@ -192,7 +192,7 @@ ambient context (§ 1).
   each directory per run, refusals inside both Git directories beside fixed neighbors, recovery after a first
   failure, and a failure that persists keeping each path's reason. `markdown-fix.test.ts` is unchanged.
 
-### `[ ]` **2.2 The push URL from one remembered read per operation scope and lock — § 3.2**
+### `[x]` **2.2 The push URL from one remembered read per operation scope and lock — § 3.2**
 
 - _Goal:_ Within one store operation scope, `readRemoteTransports` and `readNamedTransport` derive their URLs from one
   remembered `remote get-url` read for each remote and form, each keeping its own `validateNamedTransport` call. The
