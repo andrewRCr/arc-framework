@@ -70,9 +70,12 @@ describe("terminal presentation", () => {
       expect(onInterrupt).toHaveBeenCalledOnce();
       expect(process.exitCode).toBe(130);
       expect(streams.stdout.join("")).toContain("Interrupted.");
-    } finally {
+      expect(process.listeners("SIGINT")).toContain(interrupt);
+
       spinner.stop();
-      if (interrupt) process.off("SIGINT", interrupt);
+      expect(process.listeners("SIGINT")).not.toContain(interrupt);
+    } finally {
+      spinner.clear();
       process.exitCode = previousExitCode;
     }
   });

@@ -123,6 +123,8 @@ export async function handleInit(
     spinner.stop("Setup failed.");
     if (isHandledError(err)) return;
     throw err;
+  } finally {
+    spinner.clear();
   }
 
   p.outro("Done.");

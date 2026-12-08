@@ -85,7 +85,6 @@ export function spinner(options?: SpinnerOptions): ReturnType<typeof clack.spinn
   }], 0));
 
   function detach(): void {
-    if (interrupted) return;
     active = false;
     process.off("SIGINT", interrupt);
   }
