@@ -4662,6 +4662,25 @@
 
 - _Captured during:_ Errand `archive-generation-operands`.
 
+### `[ ]` **Keep a work-unit slug from reading as another unit's UID**
+- _Created:_ `2026-12-08`
+- _Id:_ `809c71b5`
+
+- _Observation:_ the slug grammar admits any lowercase UUID, and `arc archive`, `arc rename` and `arc teardown` read a
+  UUID-shaped operand as a UID before a slug. A unit whose slug is another unit's UID is therefore checked by slug and
+  acted on as the other unit: the archive workflow runs `arc status {name}` (slug only), then `arc archive {name}`,
+  which archives the unit that holds that UID. The malformed-metadata archive refusal also retries by
+  `arc archive <current name>`, and, as before UID operands, its retry drops `--pr-url` and `--completed`.
+
+- _Approach:_ refuse UUID-shaped slugs where slugs are minted and renamed, or have every UID-accepting verb refuse when
+  an operand is both a slug holder and a different unit's UID; name the UID in the malformed-metadata retry and keep
+  the original options, as the archive admission retries do.
+
+- _Files:_ `src/lib/kernel/schema/slug.ts`, `src/handlers/archive-operand.ts`,
+  `src/lib/work-unit/verbs/archive-store.ts` (malformed-metadata refusal), `archive-work-unit.md` Steps 1–2.
+
+- _Captured during:_ Errand `archive-generation-operands`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
