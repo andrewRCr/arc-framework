@@ -4,13 +4,14 @@
 - **Cohort:** `review-right-sizing`
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   class a run by that disclosure, and stop ARC's own recovery from handing it the author's notes.
-- **State:** Draft — maturing (2026-12-08). The decisions are made; four details under Open are proposed.
+- **State:** Draft — formalization-ready by the author's check (2026-12-08); independent review and approval ahead.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing.
+- **Readiness:** formalization-ready by the author's check: every decision is settled, the inbound list is empty, each
+  decision has an ADR disposition, and the first-run scenarios state what success looks like.
 - **Depth and Class:** `medium`; `Heavy` on the derivation trigger at this unit's entry read, confirmed by the Owner
   (2026-12-08, 2:31 pm CT) and written at the draft's capture. The meta's `Light` was set before any read. A design had
   to be authored before work could start (what ARC can prevent, what it can only have disclosed, and how an exposed run
@@ -19,14 +20,8 @@
   one concern: what an evaluator may have loaded and how that counts. The review root's placement is a separate concern
   found in this read; it left as the planned unit `review-root-placement` (Boundary).
 - **Resolved:** everything under Decisions, each with the Owner's words or the time of the ask it answered.
-- **Open, each proposed with its lighter alternative, for the Owner:**
-    - Who states the fourth part of the disclosure (Design, Disclosure at attest).
-    - How a separation failure is held until the Owner accepts it, and with it the fourth part's form (Design, A run's
-      standing).
-    - What the audit answers in a review root (Design, Recovery in a review root).
-    - A new ADR, or an amendment to ADR-036 (Decisions, ADR dispositions).
-- **Next:** the Owner's answers on the four; then the readiness check, the independent pass if the Owner takes it, and
-  the capture.
+- **Open:** nothing.
+- **Next:** the independent pass the Owner took (2:57 pm CT), its findings, then the capture.
 
 ## Problem / Motivation
 
@@ -166,16 +161,24 @@ Each decided by the Owner in this unit's pass.
   in line with the project's lean toward strong defaults over new invariants.
 - **The unit moves to the `review-right-sizing` cohort** (2:45 pm CT). Its order is bound to `local-review-default`, and
   "a reviewer is never the author" is that cohort's line.
+- **The evaluator states the fourth part** (2:57 pm CT: "agreed as recommended"). This amends the list confirmed at 2:31
+  pm, where the caller stated it: a caller stating it would be the author attesting its own conduct.
+- **A separation-failure run is set aside from attest until the Owner's acceptance is recorded** (2:57 pm CT). The
+  fourth part is a closed list of kinds so ARC can derive the label. The lighter alternative left the rule to method
+  text and the session's ask; that session is the author whose brief carried the reasoning.
+- **In a review root the audit answers `ready` with nothing to read** (2:57 pm CT). A result kind of its own was the
+  alternative; it would add a case to the hooks and to a result `guidance.ARC` is changing.
+- **One new ADR records this unit's decision** (2:57 pm CT). An amendment to ADR-036 was the alternative.
 
-### ADR dispositions (proposed)
+### ADR dispositions
 
 - **A new ADR, delivered by this unit,** records one decision: a local review's evaluator is kept a non-author by what
-  ARC places and by disclosure, not by sealing it. It covers the framing, the four-part disclosure, an exposed run
-  counting by default, the void, the separation failure's acceptance, what stays fixed, recovery's answer in a review
-  root, the disclosure's place beside the receipt, and the tabled alternative of an evaluator ARC launches. It cites
-  ADR-036, whose tenth point and 2026-12-01 amendment record the runner rule for planning reviews, and ADR-029's
-  division of review authority. The alternative is an amendment to ADR-036; that record is about planning reviews, and
-  an amendment adds information where this is a decision with its own alternatives.
+  ARC places and by disclosure, not by sealing it. It covers the framing, the four-part disclosure and who states it, an
+  exposed run counting by default, the void, the separation failure's acceptance, what stays fixed, recovery's answer in
+  a review root, the disclosure's place beside the receipt, and the tabled alternative of an evaluator ARC launches. It
+  cites ADR-036, whose tenth point and 2026-12-01 amendment record the runner rule for planning reviews, and ADR-029's
+  division of review authority. ADR-036 is about planning reviews, and an amendment adds information where this is a
+  decision with its own alternatives.
 - **`none`** for the build's split, the review root leaving as its own unit, `review-checkout-lifecycle`'s retirement,
   the cohort move and the inbound entry's routing: planning order, which meets none of the five criteria.
 - **`none`** for appending the instruction in `localReviewerInstructions`: a tactical choice of where text is printed.
@@ -195,18 +198,14 @@ session show with the result: in the findings ask, or beside a clean result.
       of names as the evaluator gives them;
     - any report or record of another review it read: a list of names;
     - where it worked: the review root, or elsewhere with the path;
-    - what its brief carried beyond ARC's instructions. Proposed form: a closed list of kinds, which are none, neutral
-      pointers (files or scope to read), and the four the rubric's boundary text already excludes: author conclusions,
-      preferred fixes, self-verification claims and suspected weak spots.
-- Proposed: the evaluator states all four. The confirmed list had the caller state the fourth, and a caller stating it
-  would be the author attesting its own conduct. ARC's instructions are one printed text, so anything else in the brief
-  is the caller's, and the instruction asks the evaluator to name its kind. The alternative keeps the fourth part the
-  caller's statement at attest.
-- Proposed with that form: ARC derives the run's label from the list by `source-grounding` § Runner. Any of the four
-  excluded kinds in the fourth part makes it a separation failure. Otherwise the run is independent, and a non-empty
-  first or second part is that rule's incidental exposure: the line names what was loaded, and nothing those files
-  assert counts as verified. The alternative leaves the fourth part as free text, and the session reads the label from
-  it.
+    - what its brief carried beyond ARC's instructions: a closed list of kinds, which are none, neutral pointers (files
+      or scope to read), and the four the rubric's boundary text already excludes: author conclusions, preferred fixes,
+      self-verification claims and suspected weak spots.
+- The evaluator states all four. ARC's instructions are one printed text, so anything else in the brief is the caller's,
+  and the instruction asks the evaluator to name its kind.
+- ARC derives the run's label from the list by `source-grounding` § Runner. Any of the four excluded kinds in the fourth
+  part makes it a separation failure. Otherwise the run is independent, and a non-empty first or second part is that
+  rule's incidental exposure: the line names what was loaded, and nothing those files assert counts as verified.
 - A subagent cannot be kept from the author's checkout by placement, since it starts there. For that evaluator the
   disclosure is the only cover.
 - The instruction to disclose is appended by `localReviewerInstructions`, beside the `Fails:` line it already appends
@@ -232,13 +231,10 @@ decision on a run, with who decided and when.
   clean run is admitted as the code stands, and a voided findings run is not: this unit extends the admission to a run
   that is set aside, with no signal and no response.
 - A set-aside run still counts as a completed pass against the ceiling. It ran, and the ceiling bounds spending.
-- Proposed, for a separation failure: the run is set aside from attest, on the label ARC derives. The Owner's acceptance
-  is a second outcome of the same decision record; an accepted run counts and keeps its label. Until then the lane reads
-  it as it reads a voided run, so nothing closes on it without the Owner's recorded word.
-- The lighter alternative: a separation-failure run counts from attest like any other, `code-review.md` has the
-  session's ask carry accept-or-rerun, and a void is the only record. It needs no typed fourth part and no derived
-  label. It leaves "counts only when the Owner accepts it" to the session's conduct, and that session is the author
-  whose brief carried the reasoning.
+- A separation-failure run is set aside from attest, on the label ARC derives. The Owner's acceptance is a second
+  outcome of the same decision record; an accepted run counts and keeps its label. Until then the lane reads it as it
+  reads a voided run, so nothing closes on it without the Owner's recorded word. The session's ask carries the choice,
+  accept or rerun, where an exposed run carries one line.
 - This rests on nothing in `local-review-default`'s rule for a cancelled review that never ran: that run reads as one
   that never happened, and a set-aside run happened. Both change how the lane reads an ended run, so the two builds are
   sequenced where they meet.
@@ -252,10 +248,9 @@ was given, and no file of the author's is named.
 - ARC recognises a root by its path: `createLocalReviewSourceDescriptor` places every root under one directory of the
   Git common directory, and a checkout whose top level sits there is a root. `review-root-placement` keeps that working
   when the placement changes.
-- Proposed: the audit answers `ready` with no file to read and a resume line that names the review, so the hooks and
-  `session-recover.md` need no new case and the result `guidance.ARC` is changing gains no new kind. The alternative is
-  a result of its own kind, neither `ready` nor `stop`. Either way, per `DEV-RULES.PROJECT` § Recovery-complete
-  refusals, it names the condition and the continuation and does not leave the evaluator with "resume no project work".
+- The audit answers `ready` with no file to read and a resume line that names the review, so the hooks and
+  `session-recover.md` need no new case. Per `DEV-RULES.PROJECT` § Recovery-complete refusals it names the condition and
+  the continuation and does not leave the evaluator with "resume no project work".
 - In a root the seed command writes no seed, and the hooks write no pending marker into the primary checkout. The probes
   showed both written today.
 - ARC's projection pass writes no work-unit record into a root. In the probe root, after the audit and an `arc status
@@ -324,11 +319,10 @@ was given, and no file of the author's is named.
 
 ## Size (estimate)
 
-- **This unit:** about 800 to 1,500 changed lines with the standing held in the lane, and about 600 to 1,200 with the
-  lighter alternative: the result and attest schemas with their stored record, the rendered line, the Owner's decision
-  record with its verb, the lane's reading of a set-aside run and its admission of the rerun, recovery's recognition in
-  the audit, the seed command and the recovery hook scripts, their tests, and the two-copy text in `code-review.md` and
-  `code-review-standard.md`. Under the project's size marks either way.
+- **This unit:** about 800 to 1,500 changed lines: the result and attest schemas with their stored record, the rendered
+  line, the Owner's decision record with its verb, the lane's reading of a set-aside run and its admission of the rerun,
+  recovery's recognition in the audit, the seed command and the recovery hook scripts, their tests, and the two-copy
+  text in `code-review.md` and `code-review-standard.md`. Under the project's size marks.
 - **`review-root-placement`:** not sized here. It changes `review-materialization.ts` and the release and sweep path, and
   its proof list is longer than its code.
 
@@ -342,6 +336,8 @@ was given, and no file of the author's is named.
   aggregate against one root and ends in one attest, so a check at attest runs after every evaluator that could have
   read the file. Where a chunked pass keeps its reports is `chunk-scope-binding`'s driver to decide, and reading one is
   the disclosure's second part.
+- **Leave a separation failure to method text.** The run would count from attest and the session's ask would carry
+  accept-or-rerun, with a void the only record. Rejected under Decisions.
 - **Keep the chunk-series verbs here.** They need chunk scopes to have identities in ARC, which `chunk-scope-binding`
   adds. See Inbound.
 
