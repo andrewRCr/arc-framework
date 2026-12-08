@@ -4517,6 +4517,28 @@
 - _Captured during:_ `write-fan-out-attribution`, fix check round 1 (finding F3, rejected there as pre-existing and
   narrowed by that change).
 
+### `[ ]` **Hold a renamed cohort's former path while its listing is incomplete**
+- _Created:_ `2026-12-08`
+- _Id:_ `ad337d50`
+
+- _Observation:_ When a cohort is renamed (for example `group` to `root`) and its owner listing comes back without the
+  cohort document, the write fan-out keeps the write queued at the document's former path
+  (`.arc/backlog/planned/group/cohort-group.md`), and the incomplete listing skips that path's cleanup. A read by the
+  cohort's identity then supplies the renamed document, so its content lands under the former name until a later
+  refresh repairs it. The base behaves the same; the guard for an unreadable work-item primary does not reach cohorts,
+  whose document is their primary.
+
+- _Approach:_ In the owner re-plan, hold a cohort owner's indexed paths (no write, no removal) while its listing is
+  incomplete, as a work item listed without its primary already is. Test at the planner: rename a cohort with its
+  listing omitting the document; the former path is neither written nor removed, and the next refresh after repair
+  converges.
+
+- _Files:_ `packages/arc-framework/src/lib/store/projection/desired-paths.ts`, `refresh-owners.ts`, `refresh-plan.ts`;
+  tests in `__tests__/integration/store/projection/refresh-placement-availability.test.ts` or a planner unit test.
+
+- _Captured during:_ `write-fan-out-attribution`, review pass 2 (finding F2, rejected there as pre-existing and outside
+  that change).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
