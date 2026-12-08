@@ -4311,6 +4311,22 @@
 
 - _Captured during:_ the `shipped-publication-refresh` Errand (friction, Owner-approved capture).
 
+### `[ ]` **Keep the self-hosting manifest's pristine hashes current, and check them**
+- _Created:_ `2026-12-08`
+- _Id:_ `6069191c`
+
+- _Observation:_ In `.arc/system/.internal/manifest.json`, 78 of `main`'s 115 Framework entries at `173f876809` record a
+  `pristine_hash` that is not the SHA-256 of their installed copy, though each copy matches its package source.
+  Editing a package file and its `.arc/` mirror leaves its hash behind, and `framework-sync.test.ts` checks membership,
+  classification and copy contents but not the hash. In this repository, `arc health` then reports those files as
+  modified, and `arc diff` can report a missing baseline.
+
+- _Approach:_ Recompute every Framework entry's hash from its rendered package source, and add a check that fails when
+  one drifts, or have the sync step that renders the mirror write the hash with it.
+
+- _Captured during:_ `cutover-tracked-state-removal` integration, PR #1461, 2026-12-07: the base merge's movement check
+  found five hashes the merge left stale (fixed in `1f6187639c`). The Owner approved the capture at 10:02 pm CT.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
