@@ -11,7 +11,7 @@
   holds on shared runners, are design to author, composed from shipped parts. Depends on `store-operation-git-access`
   (landed); designed on `spec-git-read-reuse.md`.
 - **Readiness:** rough. The evidence is taken and the directions are leanings. The bar's coverage, the go/no-go and
-  the boundary are decided (§ Decided); how far this unit goes on scale is open (§ Open decision).
+  the boundary and the scale target are decided (§ Decided); the mechanisms are not yet shaped.
 
 ---
 
@@ -104,6 +104,14 @@ and a quarter abandoned or decomposed) timed at `a6cb1bece0`, three runs each:
 - So a bar stated at one store size hides the slope. A project that keeps its history needs a command's cost to
   follow what is active (the current unit, open checkouts, the person's own references), not everything recorded.
 - The fixture's units are small planned stubs; real units carry larger records, so the real slope is at least this.
+- **A first cost model,** from CPU profiles of those runs on a quiet machine (session start 2.6 s at 200 units,
+  `arc status --project` 0.41 s at 20 units and 0.51 s at 200):
+    - a fixed 0.2 s to load the CLI before any command work;
+    - 1 ms a Git start in Node's `spawn` on the fixture and 3 ms in this repository, where the process is larger;
+    - 0.25–0.5 ms a unit each time a listing is decoded in full (`listCapturedRecords`, `decodeCapturedRef`).
+
+  One full decode of 2,000 units is therefore 0.5–1 s, most of a 1 s bar. Holding the bar at that size needs the reads
+  sized by need (D), not only fewer starts.
 
 ### Write fan-out
 
@@ -254,19 +262,23 @@ Decided 2026-12-08, 12:08 pm CT ("agreed as recommended"), on this draft's first
    re-measure says no, it is dropped and the unit is the latency work alone. A cut returns only if the re-measure
    says build and `56c3c8fa`'s Windows probes show the session needs design beyond its six conditions.
 
-The same message adds a requirement: the bar must hold as a project grows. "A 2s target at 200 records is reasonable
-… but a real team with a long running project - we need scalability here."
+The 12:08 pm message adds a requirement: the bar must hold as a project grows. "A 2s target at 200 records is
+reasonable … but a real team with a long running project - we need scalability here."
 
-### Open decision
+5. **Scale** (12:14 pm CT: "1 with forward compat seams for 2 later, planned"). This unit takes A and D and proves
+   them with the check at two store sizes, today's and ten times it (about 2,000 units), holding the same bar at both
+   and failing a change whose starts differ between the sizes. The index (C) is planned later work, and this design
+   leaves three seams for it, none of them a mechanism of its own:
+    - _Question-shaped reads._ Probes ask the read session to resolve a name, select units by placement or return a
+      unit's former names, and never scan the store themselves, so the session may answer from a scan now and from an
+      index later.
+    - _Validity by tips._ What the session decodes is keyed by the tips it was decoded from, as
+      `readCapturedLookupTrees`' capture is, which is the validity rule `query-cache` settled.
+    - _The trigger._ The check's two sizes report when cost outgrows the bar, which is `query-cache`'s tripwire.
 
-**How far this unit goes on scale.** § Growth with the store shows cost growing with every unit recorded.
-
-- **Leaning:** this unit takes A and D and proves them with the check at two store sizes, today's and ten times it
-  (about 2,000 units), holding the same bar at both and failing a change whose starts differ between the sizes. Past
-  that size the lever is C, `query-cache`'s index, whose tripwire the check then reports with numbers.
-- **Alternative:** design the tip-keyed index here now. It makes cost follow what changed since the last command, at
-  the price of a persisted cache, its invalidation, and a revision of `git-read-reuse`'s never-across-commands
-  decision.
+   Not prepaid: no interface without an implementer, no persisted format, no configuration for the index. Two
+   proposals leave this unit for their owners: `query-cache` moves from deferred to planned behind this unit, and
+   `git-read-reuse`'s decision record scopes "never across commands" to answers a command holds in memory.
 
 ### Unmeasured
 
@@ -312,11 +324,11 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
 
 - **Resolved:** the measured baseline and its attribution; that session start stays over the bar after
   `git-read-reuse`; that half its cost is in-process decoding; that the pull takes a lock and a capture per ref; that
-  cost grows with every unit recorded; the bar's coverage, the go/no-go, and that the unit stays whole.
-- **Open:** how far this unit goes on scale; the read session's membership (which probes read through it); which
-  reads can be sized by need and what each costs a unit; the check's fixture, bounds and noise handling; the
-  per-command table of expected savings.
-- **Next:** take the scale decision; measure one capture and one decode a unit in isolation, to state the cost model;
-  then shape the read session against the session-start probes and the check against the timing suites.
+  cost grows with every unit recorded; the bar's coverage, the go/no-go, that the unit stays whole, and the scale
+  target with its seams for a later index.
+- **Open:** the read session's membership (which probes read through it); which reads can be sized by need and what
+  each costs a unit; the check's fixture, bounds and noise handling; the per-command table of expected savings.
+- **Next:** measure one capture and one decode a unit in isolation, to state the cost model; then shape the read
+  session against the session-start probes and the check against the timing suites.
 
 ---
