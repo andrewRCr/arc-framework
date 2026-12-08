@@ -1,8 +1,8 @@
 # Metadata: Cutover Decompose Removal
 
-| **State** | **Owner** | **Branch**                        | **Class** | **Priority** |
-| --------- | --------- | --------------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `chore/cutover-decompose-removal` | `Heavy`   | `P1`         |
+| **State**     | **Owner** | **Branch**                        | **Class** | **Priority** |
+| ------------- | --------- | --------------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `chore/cutover-decompose-removal` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
 - **Depends On:** [none]
@@ -12,10 +12,10 @@
 - **Task List:** `tasks-cutover-decompose-removal.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** Run or resume the typed pre-publication review procedure.
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `662c51d8eb29390e253b69377054317849efe535`
 - **Commit at Handoff:** `57499d2bea4bc50dddf09a2ddddc376b5983824a`
