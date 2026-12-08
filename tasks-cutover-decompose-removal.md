@@ -61,11 +61,10 @@ the step that breaks it.
 - _Goal:_ The repository-backed command, finish, preflight and base-advancement modules are gone, and nothing live
   imports them.
 
-    - Modules, suites and mixed-suite cases: `notes-cutover-decompose-removal.md` § Deleted modules and § Tests,
-      batch 2.1.
-    - `eslint.config.js`: the per-file rule for `git-decompose-transition-base-advancement.ts`, with its rows in the
-      two eslint architecture tests.
-    - Prune the suppression record.
+- _Outcome:_ The 13 batch 2.1 modules, their 14 suites and the archive fixture are gone, with the per-file import rule
+  for base advancement and its rows in the two architecture tests. The byte-input case now runs in
+  `integration/raw-git-files.test.ts`, and the render-identity test reads its staged fixture through a test-local file
+  system, its decomposition render gone with that implementation.
 
 ### `[ ]` **2.2 Delete the repository planning layer**
 
