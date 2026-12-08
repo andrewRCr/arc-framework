@@ -26,6 +26,16 @@
 Commands, options, hook checks, and the merge-gate recipe that acted only on state tracked in the branch are removed.
 ARC state lives in the store, so none of them had anything left to act on.
 
+### Changed
+
+- Where a branch still tracks ARC state, commands refuse with the hand migration in prose: move the personal files out,
+  install with `arc init`, commit the install, carry the state the project still needs into the store, then publish the
+  base and the store. Any other branch must hold the migrated base.
+- A personal key with a `.internal` folder at any depth is refused rather than published; ARC reserves
+  `.arc/user/<identity>/.internal/` for its own use.
+- Successful `arc store migrate --json` and `arc store remote --json` reports omit `refused`, `brokenChains`,
+  `reviewMapping`, and `differingNotes`.
+
 ### Removed
 
 - Commands: `arc park` (use `arc pause` and `arc resume`), `arc user open`, `arc user close`,
@@ -46,16 +56,6 @@ ARC state lives in the store, so none of them had anything left to act on.
   the staging and contributor-path advisories.
 - The merge-gate recipe (`templates/arc/merge-gate/` and its setup workflow), the planning-lane CI classification, and
   the `arc-lane` status.
-
-### Changed
-
-- Where a branch still tracks ARC state, commands refuse with the hand migration in prose: move the personal files out,
-  install with `arc init`, commit the install, carry the state the project still needs into the store, then publish the
-  base and the store. Any other branch must hold the migrated base.
-- A personal key with a `.internal` folder at any depth is refused rather than published; ARC reserves
-  `.arc/user/<identity>/.internal/` for its own use.
-- Successful `arc store migrate --json` and `arc store remote --json` reports omit `refused`, `brokenChains`,
-  `reviewMapping`, and `differingNotes`.
 
 ### Breaking Changes
 
