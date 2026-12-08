@@ -226,7 +226,7 @@ Planning review history for this work unit's draft, kept for continuity across s
         - C5, C7 and the copy-suite restatement held. 6 major and 1 minor findings remained, all on the counter (C6)
           and the reader-coverage statements; all verified at source. The counter's definitions drew findings a fifth
           time.
-        - Approved (Owner, about 6:20 pm CT; no direction or scope change, so no `project-manager.ARC` view):
+        - Approved (Owner, about 6:20 pm CT). No direction or scope change, so no `project-manager.ARC` view.
             - Counting from one record: Git's trace and its process ancestry (`cmd_ancestry`) decide what counts; the
               spawn record only attributes. Its launches that ran match the trace's count in every file measured,
               the partial fan-out run included. A launch refused with `ENOENT` is no start (29 in
