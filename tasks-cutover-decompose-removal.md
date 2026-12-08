@@ -30,7 +30,7 @@ planning basis and § References outside the import graph.
   already gone, five more modules already unreachable, and `decompose-candidate.ts` going whole. All four prerequisites
   hold, and the Owner confirmed the renaming sweep had not started (§ Prerequisite evidence pointers).
 
-### `[ ]` **1.2 Route every `arc decompose` invocation to the store implementation**
+### `[x]` **1.2 Route every `arc decompose` invocation to the store implementation**
 
 - _Goal:_ `handleDecompose` passes every validated invocation inside an ARC project to `runStoreDecomposeCommand`,
   whichever store it composed, and nothing in the command reaches the repository-backed machine.
