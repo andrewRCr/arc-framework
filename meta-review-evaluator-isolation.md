@@ -4,7 +4,7 @@
 | ---------- | --------- | ---------- | --------- | ------------ |
 | `Planning` | `andrew`  | [none]     | `Light`   | `P1`         |
 
-- **Cohort:** `review-protocol-alignment`
+- **Cohort:** `review-right-sizing`
 - **Depends On:** [none]
 
 - **Origin:** [internal]
