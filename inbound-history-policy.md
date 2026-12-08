@@ -190,3 +190,26 @@
   lands, so the rule's change is `history-policy`'s own.
 - _Captured during:_ `cutover-documentation` draft planning review, fix check round 1.
 
+### `[ ]` **Constraints for `90907993`'s typed route: integration evidence, host admission, and the hand-merge commit rule**
+- _Created:_ `2026-12-08`
+- _Id:_ `6998e8af`
+
+- _Amends:_ `90907993` (give the integration checkpoint a typed continuation for a base merge with substantive
+  conflicts)
+
+- _Observation:_ #1480 (merge commit `2de9a195fd`, 2026-12-08) added a hand-resolve arm to `integrate-work-unit.md`
+  Step 10, entered only from the base-merge remedy's `conflict / stop`. Review cut it back from the checkpoint's own
+  result: `arc integrate checkpoint` returns `blocked / stop` with reason `conflict` before it checks integration
+  evidence and host admission, so routing that result into the arm skipped both. The Owner took the cutback at the third
+  look on the arm's entry. Working memory `3edf4733` now carries the checkpoint case by hand until this unit's typed
+  route lands.
+
+- _Constraints for the typed route:_
+  - It checks complete integration evidence before it proceeds, and host admission settled, or refused only as
+    `not-mergeable`.
+  - It carries #1480's commit rule (`DEV-RULES.ARC` § Review-Increment Invariant): a hand-resolved base reconcile
+    commits with no prior approval unless the resolution is a design question, and the commit body names each
+    alternative set aside.
+
+- _Captured during:_ `project-manager.ARC`, from `guidance.ARC`'s report on #1480, 2026-12-08.
+
