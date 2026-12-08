@@ -128,3 +128,23 @@
 
 - _Captured during:_ `cutover-flip`, Task 3.4.a.3, moving `session-init.e2e` onto the store.
 
+### `[ ]` **Carry a refreshed spec review copy into a delivery's prepared members**
+- _Created:_ `2026-12-08`
+- _Id:_ `be3bf08d`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ when a convergence attestation re-exports the spec review copy, a single-PR integration commits it
+  at integration's entry, but a stacked delivery never publishes it: its members are prepared before publication, and
+  with state off-branch `CurrentDeliveryLifecycleContributionPathSource` excludes no lifecycle paths, so committing the
+  copy on the work-unit branch afterwards makes `arc delivery publish` refuse `completeness-mismatched` (or `-dropped`
+  for a first copy). Deliveries therefore keep whatever copy the members were prepared with, and the refreshed copy
+  stays staged in the originating checkout, where integration Step 7's `git rm` of the copy then refuses ("changes
+  staged in the index"; reproduced). Found by review of the `prepare-review-copy` Errand (its pass 1, F4; its fix
+  check, F8).
+
+- _Approach:_ decide whether the review copy belongs in a delivery member at all; if it does, export it into the
+  final member and revalidate that member's target and gate evidence before publication, or treat the copy as a
+  lifecycle path in off-branch completeness.
+
+- _Captured during:_ the `prepare-review-copy` Errand's review, 2026-12-07.
+
