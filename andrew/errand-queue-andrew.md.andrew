@@ -22,11 +22,6 @@
 - _Rank:_ `a7`
 - _Id:_ `14ea0441`
 
-### **Let the recovery audit accept a task-cursor advance that its committed progress explains**
-- _Inbox:_ `personal`
-- _Rank:_ `a8`
-- _Id:_ `600914fa`
-
 ### **Widen `600914fa`'s explained-progression arm to every close since the seed**
 - _Inbox:_ `personal`
 - _Rank:_ `a9`
