@@ -155,3 +155,9 @@ The draft holds each decision, by subject. Settled so far:
   pull request's run is the hosted witness, read at the merge (The head-bound model); the archive keeps its place under
   each cadence (Merge and after). Five throughline lines were reworded with these. Entry `86c2932a` is folded under The
   head-bound model and left the inbound list.
+- **F10, F16, F17, F18** (the Owner, 2026-12-08, 2:34 pm CT, "yes - agreed as recommended"): each read counts its own
+  findings, and a cancelled local review that never ran blocks nothing and keeps its approval for one same-terms
+  replacement (Looks, findings and the ask); stored review records archive as today and only in-flight state goes at
+  teardown (The head-bound model); one planning record per look (Pass records); hosted CI in place of the local
+  new-head check and the owner-review record are non-goals. Added as open from this work: the record cutover, with
+  entry `dc02b5e4`.
