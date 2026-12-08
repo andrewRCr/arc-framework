@@ -132,3 +132,27 @@
 
 - _Approach:_ settle with `rule-overrides` whether an approved override is a kind of grant or a mechanism of its own.
 
+### `[ ]` **Re-read the `implementation` and `merge-ready` rows now that review and in-scope fixes precede publication**
+- _Shapes:_ `The level names where the agent next stops for the Owner (the two rows), and Staging: After the review chain`
+- _Created:_ `2026-12-08`
+- _Id:_ `7a040e87`
+
+- _Observation:_ `review-orchestration-right-sizing` decided on 2026-12-08 that agent review runs locally and before
+  publication (`local-review-default`), that the verification task widens to include the two fresh reads and closes
+  at the ask that ends the first look, and that the Owner may approve in advance, once per unit, fixes that agree
+  with the reviewer's grade and stay inside the design. The ladder here was drawn with review after publication:
+  `merge-ready` hands over "publication, review, in-scope fixes". Review and its fixes now fall before the change
+  request, inside what `implementation` describes as "built and verified, before the change request".
+
+- _Approach:_ decide which row hands over review and in-scope fixes; `merge-ready` may add little beyond publication
+  and hosted review spend where a project opts in. The advance word is the first use of the "policy-authorized arm in
+  the finding mutation guard" that Staging names: the arm states what authorizes it (the Owner's word for the unit
+  now, a grant later), and that unit mints no record or setting for the word, so the grant stays this unit's to
+  create. Until a level carries it, the word is a standing per-unit choice beside the ladder.
+
+- _Staging:_ the Owner-accepted stop that `merge-ready` waits on is designed in `review-orchestration-right-sizing`
+  now, not `review-source-authority`, and the guard's arm comes from there too, so "After the review chain" names the
+  wrong predecessor.
+
+- _Captured during:_ `review-orchestration-right-sizing` draft-design, 2026-12-08 (the Owner, 11:33 am CT: "yes").
+
