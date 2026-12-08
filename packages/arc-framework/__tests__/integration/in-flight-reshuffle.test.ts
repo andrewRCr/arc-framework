@@ -25,13 +25,8 @@ import {
 import { resolveWorktreePathsByBranchResult } from "../../src/lib/git/worktree-roster.js";
 import { findMaterializableWorkUnits } from "../../src/lib/session-init/materializable-work-units.js";
 import {
-  detectStagedForeignWrites,
-  resolveStagedOriginatingWorkUnit,
-} from "../../src/scripts/check-foreign-writes.js";
-import {
   gitArgsStartWith,
   setupInFlightReshuffleFixture,
-  type InFlightReshuffleFixture,
 } from "../helpers/in-flight-reshuffle.js";
 import { makeGitExec, makeGitExecInput } from "../helpers/integration.js";
 import { setupMultiClone } from "../helpers/multi-clone.js";
@@ -69,88 +64,7 @@ async function probeMaterializableCandidates(
   };
 }
 
-async function commitPaths(cwd: string, paths: Record<string, string>, message: string): Promise<void> {
-  for (const [path, content] of Object.entries(paths)) {
-    await mkdir(dirname(join(cwd, path)), { recursive: true });
-    await writeFile(join(cwd, path), content, "utf-8");
-  }
-  await execFileAsync("git", ["add", ...Object.keys(paths)], { cwd });
-  await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", "commit", "-m", message], { cwd });
-}
-
-async function createSiblingFromFreshBase(
-  fixture: InFlightReshuffleFixture,
-  basePaths: Record<string, string>,
-): Promise<string> {
-  await commitPaths(fixture.sibling, basePaths, "advance base with target paths");
-  await execFileAsync("git", ["push", "origin", "HEAD:refs/heads/main"], { cwd: fixture.sibling });
-  await execFileAsync(
-    "git",
-    ["fetch", "origin", "+refs/heads/main:refs/remotes/origin/main"],
-    { cwd: fixture.primary },
-  );
-
-  const branch = "feat/foreign-sibling";
-  await execFileAsync("git", ["switch", "-c", branch, "origin/main"], { cwd: fixture.sibling });
-  const metaPath = `.arc/active/meta-foreign-sibling.md`;
-  await commitPaths(
-    fixture.sibling,
-    {
-      [metaPath]: renderMetaProjectionFile("foreign-sibling", {
-        State: "Active",
-        Owner: "andrew",
-        Branch: branch,
-        Class: "Light",
-        Priority: "P3",
-      }),
-    },
-    "activate foreign sibling",
-  );
-  await execFileAsync("git", ["push", "origin", `HEAD:refs/heads/${branch}`], { cwd: fixture.sibling });
-  await execFileAsync(
-    "git",
-    ["fetch", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`],
-    { cwd: fixture.primary },
-  );
-  return branch;
-}
-
 describe("in-flight reshuffle fixture", () => {
-  it("resolves the originating work unit from staged meta instead of HEAD or the worktree", async () => {
-    const fixture = await setupInFlightReshuffleFixture();
-    try {
-      const metaPath = ".arc/active/meta-staged-origin.md";
-      const oldMeta = renderMetaProjectionFile("staged-origin", {
-        State: "Planning",
-        Owner: "andrew",
-        Branch: "plan/staged-origin",
-        Class: "Light",
-        Priority: "P3",
-      });
-      const stagedMeta = renderMetaProjectionFile("staged-origin", {
-        State: "Active",
-        Owner: "andrew",
-        Branch: "feat/staged-origin",
-        Class: "Light",
-        Priority: "P3",
-      });
-      await commitPaths(fixture.primary, { [metaPath]: oldMeta }, "seed pre-ceremony meta");
-      await writeFile(join(fixture.primary, metaPath), stagedMeta, "utf-8");
-      await execFileAsync("git", ["add", metaPath], { cwd: fixture.primary });
-      await writeFile(join(fixture.primary, metaPath), oldMeta, "utf-8");
-
-      await expect(
-        resolveStagedOriginatingWorkUnit(fixture.primaryExec, [metaPath]),
-      ).resolves.toEqual({
-        name: "staged-origin",
-        metaPath,
-        branch: "feat/staged-origin",
-      });
-    } finally {
-      await fixture.cleanup();
-    }
-  });
-
   it("runs scripted git reshuffle steps from a selected git call boundary", async () => {
     const fixture = await setupInFlightReshuffleFixture();
     try {
@@ -477,118 +391,6 @@ describe("in-flight reshuffle fixture", () => {
       expect(result.indeterminate).toBeUndefined();
       expect(result.skipped).toBeUndefined();
       expect(result.notes).toBeUndefined();
-    } finally {
-      await fixture.cleanup();
-    }
-  });
-
-  it("does not attribute a fresher base change to a sibling while local main is behind", async () => {
-    const fixture = await setupInFlightReshuffleFixture();
-    try {
-      const targetPath = ".arc/backlog/planned/meta-shared-target.md";
-      await createSiblingFromFreshBase(fixture, { [targetPath]: "fresh base content\n" });
-      const inFlight = await runActiveInFlight({
-        exec: fixture.primaryExec,
-        identity: "andrew",
-        teamMode: false,
-        localOnly: true,
-        baseBranch: "main",
-      });
-
-      const result = await detectStagedForeignWrites({
-        exec: fixture.primaryExec,
-        roster: projectInFlightToOverlapRoster(inFlight.entries),
-        paths: [targetPath],
-        baseBranch: "main",
-        snapshot: inFlight.snapshot,
-        originatingWorktreePath: fixture.primary,
-      });
-
-      expect(result.overlaps).toEqual([]);
-    } finally {
-      await fixture.cleanup();
-    }
-  });
-
-  it("does not report an originating work unit artifact as sibling-authored through a fresher base", async () => {
-    const fixture = await setupInFlightReshuffleFixture();
-    try {
-      const originatingBranch = "fix/originating";
-      const targetPath = ".arc/active/meta-originating.md";
-      const targetContent = renderMetaProjectionFile("originating", {
-        State: "Active",
-        Owner: "andrew",
-        Branch: originatingBranch,
-        Class: "Light",
-        Priority: "P3",
-      });
-      await execFileAsync("git", ["switch", "-c", originatingBranch], { cwd: fixture.primary });
-      await createSiblingFromFreshBase(fixture, { [targetPath]: targetContent });
-      await mkdir(dirname(join(fixture.primary, targetPath)), { recursive: true });
-      await writeFile(join(fixture.primary, targetPath), targetContent, "utf-8");
-      await execFileAsync("git", ["add", targetPath], { cwd: fixture.primary });
-
-      const inFlight = await runActiveInFlight({
-        exec: fixture.primaryExec,
-        identity: "andrew",
-        teamMode: false,
-        localOnly: true,
-        baseBranch: "main",
-      });
-      const result = await detectStagedForeignWrites({
-        exec: fixture.primaryExec,
-        roster: projectInFlightToOverlapRoster(inFlight.entries),
-        paths: [targetPath],
-        baseBranch: "main",
-        snapshot: inFlight.snapshot,
-        originatingWorktreePath: fixture.primary,
-        originatingMetaPath: targetPath,
-      });
-
-      expect(result.overlaps).toEqual([]);
-    } finally {
-      await fixture.cleanup();
-    }
-  });
-
-  it("still reports a target path genuinely authored on the sibling branch", async () => {
-    const fixture = await setupInFlightReshuffleFixture();
-    try {
-      const branch = await createSiblingFromFreshBase(fixture, {
-        ".arc/backlog/planned/meta-base-only.md": "fresh base content\n",
-      });
-      const targetPath = ".arc/backlog/planned/meta-genuine-overlap.md";
-      await commitPaths(fixture.sibling, { [targetPath]: "sibling-authored content\n" }, "author target on sibling");
-      await execFileAsync("git", ["push", "origin", `HEAD:refs/heads/${branch}`], { cwd: fixture.sibling });
-      await execFileAsync(
-        "git",
-        ["fetch", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`],
-        { cwd: fixture.primary },
-      );
-      const inFlight = await runActiveInFlight({
-        exec: fixture.primaryExec,
-        identity: "andrew",
-        teamMode: false,
-        localOnly: true,
-        baseBranch: "main",
-      });
-
-      const result = await detectStagedForeignWrites({
-        exec: fixture.primaryExec,
-        roster: projectInFlightToOverlapRoster(inFlight.entries),
-        paths: [targetPath],
-        baseBranch: "main",
-        snapshot: inFlight.snapshot,
-        originatingWorktreePath: fixture.primary,
-      });
-
-      expect(result.overlaps).toEqual([
-        {
-          branch,
-          worktreePath: fixture.sibling,
-          matchedPaths: [targetPath],
-        },
-      ]);
     } finally {
       await fixture.cleanup();
     }

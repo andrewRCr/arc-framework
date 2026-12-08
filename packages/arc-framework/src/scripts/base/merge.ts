@@ -9,7 +9,6 @@ const ObjectIdSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
 export const BaseMergeInputSchema = z.strictObject({
   expectedBase: ObjectIdSchema,
   expectedHead: ObjectIdSchema,
-  conflictRemedy: z.literal("regenerate-roadmap").optional(),
 });
 export type BaseMergeInput = z.infer<typeof BaseMergeInputSchema>;
 
@@ -110,16 +109,6 @@ export const BaseMergeResultSchema = z.discriminatedUnion("state", [
   }),
   z.strictObject({
     ...BaseMergeNonSuccessCommon,
-    state: z.literal("regenerable-refused"),
-    reason: z.literal("regenerable-remedy-refused"),
-    nextAction: z.literal("stop"),
-    expectedBase: ObjectIdSchema,
-    expectedHead: ObjectIdSchema,
-    actualBase: ObjectIdSchema,
-    actualHead: ObjectIdSchema,
-  }),
-  z.strictObject({
-    ...BaseMergeNonSuccessCommon,
     state: z.literal("blocked"),
     nextAction: z.literal("stop"),
     reason: z.enum(["invalid-input", "operational-failure"]),
@@ -136,10 +125,9 @@ export interface BaseMergePort {
   refreshBase(): Promise<string>;
   refreshHead(): Promise<string>;
   isAncestor(ancestorOid: string, descendantOid: string): Promise<boolean>;
-  mergeAppendOnly(baseOid: string, headOid: string, conflictRemedy?: "regenerate-roadmap"): Promise<
+  mergeAppendOnly(baseOid: string, headOid: string): Promise<
     | { status: "merged"; headOid: string }
     | { status: "conflict"; detail: string }
-    | { status: "remedy-refused"; detail: string }
     | { status: "head-moved"; actualHead: string }
   >;
   changedPaths(fromOid: string, toOid: string): Promise<string[]>;
@@ -289,7 +277,6 @@ export async function mergeExpectedBase(
     outcome = await port.mergeAppendOnly(
       request.expectedBase,
       request.expectedHead,
-      request.conflictRemedy,
     );
   } catch (error) {
     return blocked(request.expectedBase, request.expectedHead, error, observation);
@@ -328,25 +315,6 @@ export async function mergeExpectedBase(
       expectedHead: request.expectedHead,
       actualHead: actualHead.data,
       dependencyChange: await absorbedDependencyChange(port, request.expectedHead, actualHead.data),
-    };
-  }
-  if (outcome.status === "remedy-refused") {
-    return {
-      schemaVersion: 1,
-      mode: "base-merge",
-      state: "regenerable-refused",
-      reason: "regenerable-remedy-refused",
-      nextAction: "stop",
-      expectedBase: request.expectedBase,
-      expectedHead: request.expectedHead,
-      actualBase: observation.actualBase,
-      actualHead: observation.actualHead,
-      detail: sanitizeBaseMergeDetail(outcome.detail),
-      coordinates: coordinates(request, observation),
-      continuation: {
-        kind: "terminal-explanation",
-        terminalExplanation: "Resolve the reported regenerable conflict-remedy refusal, then recompose the owning checkpoint.",
-      },
     };
   }
   return {

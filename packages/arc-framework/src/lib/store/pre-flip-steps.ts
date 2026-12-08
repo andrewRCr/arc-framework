@@ -141,9 +141,9 @@ export function handoverStep(): string {
   return "Edit Owner in the work unit's meta and commit the edit.";
 }
 
-/** Name the title removal that serves an inbox entry's removal by ID.
+/** Explain the in-repo backend's inbox removal limitation.
  * @returns The pre-flip step.
  */
 export function inboxRemoveByIdStep(): string {
-  return "Remove the entry by its title with arc user inbox-remove --inbox-title-file <file>.";
+  return "Inbox removal is unsupported on the in-repo storage backend.";
 }

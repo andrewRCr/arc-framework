@@ -31,6 +31,10 @@ it.each([
   [".arc/system/.internal/pristine.json", true],
   [".arc/system/.internal/schemas/project.schema.json", true],
   [".arc/system/.internal/project-owned.md", false],
+  [".arc/user/andrew/.internal", true],
+  [".arc/user/andrew/.internal/state.json", true],
+  [".arc/user/andrew/scratch/.internal", false],
+  [".arc/user/andrew/scratch/.internal/note.md", false],
 ] as const)("classifies named machine-local state without excluding its neighbor: %s", (path, expected) => {
   expect(isMachineLocalProjectionPath(path)).toBe(expected);
   expect(isExcludedProjectionPath(path)).toBe(expected);

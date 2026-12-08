@@ -1,6 +1,6 @@
-/** Ordinary open input admits only the policy's optional nature-type vocabulary. */
+/** Errand open and link input validation. */
 import { expect, it } from "vitest";
-import { ErrandOpenInputSchema } from "../../../src/handlers/errand.js";
+import { ErrandLinkInputSchema, ErrandOpenInputSchema } from "../../../src/handlers/errand.js";
 
 it.each(["fix", "chore", "refactor", "hotfix"])("admits explicit ordinary branch type %s", (type) => {
   expect(ErrandOpenInputSchema.safeParse({ slug: "repair-output", type })).toMatchObject({ success: true, data: { type } });
@@ -8,4 +8,11 @@ it.each(["fix", "chore", "refactor", "hotfix"])("admits explicit ordinary branch
 
 it.each(["feat", "unknown", "fix/other", "", null])("refuses invalid ordinary branch type %s", (type) => {
   expect(ErrandOpenInputSchema.safeParse({ slug: "repair-output", type }).success).toBe(false);
+});
+
+it("tells the caller how to supply the required link selector", () => {
+  expect(ErrandLinkInputSchema.safeParse({ slug: "repair-output" })).toMatchObject({
+    success: false,
+    error: { issues: [expect.objectContaining({ message: "Provide --from-inbox <entry>." })] },
+  });
 });

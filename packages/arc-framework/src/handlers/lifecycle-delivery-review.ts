@@ -626,7 +626,7 @@ export async function publishCandidateWithReviewBoundary(
 
 async function publishCandidate(base: VerbBase, target: string, input: PublishOptions, primary?: StoreRecord,
   reference?: RecordReference): Promise<void> {
-  const { lastCompleted, action } = input;
+  const { action } = input;
 
   const { executor, settings } = await buildExecutor(base);
   if (!await permitUnpausedPublication(executor.store, target, input.json === true, primary)) return;
@@ -704,7 +704,6 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
       const outcome = await runPublish(executor, {
         name: target,
         reference,
-        ...(lastCompleted === undefined ? {} : { lastCompleted }),
         ...(action === undefined ? {} : { nextAction: action }),
         candidateId: candidate.candidateId,
         candidateSubjectDigest: candidate.candidateSubjectDigest,

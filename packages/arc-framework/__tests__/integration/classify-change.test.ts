@@ -93,140 +93,6 @@ describe("classify-change.sh harness", () => {
   });
 });
 
-describe("classify-change.sh planning-lane", () => {
-  const tempDirs: string[] = [];
-
-  afterEach(async () => {
-    await Promise.all(tempDirs.splice(0).map((dir) => cleanupTempDir(dir)));
-  });
-
-  async function fakeCli(
-    exitCode: number,
-    stdout: string,
-    stderr: string,
-    expectedArgs: readonly string[],
-  ): Promise<string> {
-    const directory = await createTempRepo();
-    tempDirs.push(directory);
-    const path = join(directory, "planning-cli.mjs");
-    await writeFile(path, [
-      `const expected = ${JSON.stringify(expectedArgs)};`,
-      "const actual = process.argv.slice(2);",
-      "if (JSON.stringify(actual) !== JSON.stringify(expected)) {",
-      "  process.stderr.write(`unexpected arguments: ${JSON.stringify(actual)}\\n`);",
-      "  process.exit(97);",
-      "}",
-      `process.stdout.write(${JSON.stringify(stdout)});`,
-      `process.stderr.write(${JSON.stringify(stderr)});`,
-      `process.exit(${exitCode});`,
-      "",
-    ].join("\n"));
-    return path;
-  }
-
-  async function fakeNpx(expected: readonly string[]): Promise<string> {
-    const directory = await createTempRepo();
-    tempDirs.push(directory);
-    const path = join(directory, "npx");
-    await writeFile(path, [
-      "#!/usr/bin/env bash",
-      "set -euo pipefail",
-      `expected=(${expected.map((value) => JSON.stringify(value)).join(" ")})`,
-      'actual=("$@")',
-      'test "$#" -eq "${#expected[@]}"',
-      'for index in "${!expected[@]}"; do test "${actual[$index]}" = "${expected[$index]}"; done',
-      "printf 'planning\\n'",
-      "",
-    ].join("\n"));
-    await chmod(path, 0o755);
-    return directory;
-  }
-
-  it("routes exact refs and the data repository through the built canonical command", async () => {
-    const base = "a".repeat(40);
-    const head = "b".repeat(40);
-    const cli = await fakeCli(0, "planning\n", "", [
-      "review", "planning-lane", base, head, "--repository", "/data/repository",
-    ]);
-
-    const result = await runScript(CLASSIFY_SCRIPT, ["planning-lane", base, head], {
-      env: { ARC_PLANNING_CLI: cli, CLASSIFY_REPOSITORY_DIR: "/data/repository" },
-    });
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout.trim()).toBe("planning");
-  });
-
-  it("propagates a canonical refusal without printing a reviewed fallback", async () => {
-    const base = "a".repeat(40);
-    const head = "b".repeat(40);
-    const cli = await fakeCli(1, "", "receipt/path.json\n", [
-      "review", "planning-lane", base, head, "--repository", "/data/repository",
-    ]);
-    const result = await runScript(CLASSIFY_SCRIPT, [
-      "planning-lane",
-      base,
-      head,
-    ], {
-      env: { ARC_PLANNING_CLI: cli, CLASSIFY_REPOSITORY_DIR: "/data/repository" },
-    });
-
-    expect(result.exitCode).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("receipt/path.json\n");
-  });
-
-  it("uses the repository npx arc command when the CLI override is unset", async () => {
-    const base = "a".repeat(40);
-    const head = "b".repeat(40);
-    const repository = "/data/repository";
-    const bin = await fakeNpx([
-      "arc", "review", "planning-lane", base, head, "--repository", repository,
-    ]);
-
-    const result = await runScript(CLASSIFY_SCRIPT, ["planning-lane", base, head], {
-      env: {
-        ARC_PLANNING_CLI: "",
-        CLASSIFY_REPOSITORY_DIR: repository,
-        PATH: `${bin}:${process.env.PATH ?? ""}`,
-      },
-    });
-
-    expect(result).toMatchObject({ exitCode: 0, stdout: "planning\n", stderr: "" });
-  });
-});
-
-describe("classify-change.sh lane", () => {
-  async function lane(files: string[]): Promise<string> {
-    const input = files.length === 0 ? Buffer.alloc(0) : Buffer.from(`${files.join("\0")}\0`);
-    const result = await runScript(CLASSIFY_SCRIPT, ["lane", "--stdin0"], { stdin: input });
-    expect(result.exitCode).toBe(0);
-    return result.stdout.trim();
-  }
-
-  it("preserves the legacy auto lane for planning artifacts", async () => {
-    expect(await lane([".arc/active/tasks-example.md", ".arc/backlog/planned/other/meta-other.md"])).toBe("auto");
-  });
-
-  it("admits exact transition records without admitting adjacent executable content", async () => {
-    expect(await lane([
-      ".arc/active/spec-origin.md",
-      ".arc/system/.internal/transitions/origin.json",
-    ])).toBe("auto");
-    expect(await lane([
-      ".arc/active/spec-origin.md",
-      ".arc/system/.internal/transitions/origin.json",
-      ".arc/system/.internal/scripts/check.sh",
-    ])).toBe("reviewed");
-  });
-
-  it("fails safe for empty, mixed, and arbitrary pathnames", async () => {
-    expect(await lane([])).toBe("reviewed");
-    expect(await lane([".arc/active/tasks-example.md", "README.md"])).toBe("reviewed");
-    expect(await lane([".arc/active/tasks-line\nbreak.md"])).toBe("reviewed");
-  });
-});
-
 describe("classify-change.sh portability", () => {
   async function portability(files: string[]): Promise<string> {
     const input = files.length === 0 ? Buffer.alloc(0) : Buffer.from(`${files.join("\0")}\0`);
@@ -295,14 +161,13 @@ describe("classify-change.sh integration", () => {
     expect(await integration(["packages/arc-framework/arc/system/methods/test-first.md"])).toBe("true");
     expect(await integration([".arc/system/workflows/arc/supplemental/run-errand.md"])).toBe("true");
     expect(await integration([".arc/system/arc-config.yml"])).toBe("true");
-    expect(await integration([".arc/active/tasks-example.md", ".arc/reference/QUICK-REFERENCE.md"])).toBe("true");
+    expect(await integration([".arc/completed/2026-q4/01_x/spec-x.md", ".arc/reference/QUICK-REFERENCE.md"])).toBe("true");
   });
 
   it("does not target code the weight covers or planning records", async () => {
     expect(await integration(["packages/arc-framework/src/lib/config.ts"])).toBe("false");
     expect(await integration(["packages/arc-framework/arc/reference/templates/template-tasks.md"])).toBe("false");
-    expect(await integration([".arc/active/tasks-example.md", ".arc/completed/2026-q4/01_x/spec-x.md"])).toBe("false");
-    expect(await integration([".arc/system/.internal/transitions/example.json"])).toBe("false");
+    expect(await integration([".arc/completed/2026-q4/01_x/spec-x.md"])).toBe("false");
   });
 
   it("fails safe for an empty path set and keeps unusual filenames intact", async () => {
@@ -1421,22 +1286,11 @@ describe("CI verified-tree record", () => {
     const heavyCondition = /needs\.classify\.outputs\.weight\s*!=\s*['"]light['"]/u;
     const durationPreparationCommand = "node --import tsx packages/arc-framework/__tests__/helpers/prepare-duration-input.ts "
       + "packages/arc-framework/.test-cost-runs/duration-input";
-    // The forecast keeps the in-repo store on the storage cutover's own branch while its tree still tracks state.
-    const cutoverStoreOverride = [
-      "# The storage cutover's own branch runs ARC on its in-repo store until a commit stops it tracking state.",
-      'if [ "${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-}}" = feat/cutover-flip ] \\',
-      '  && { [ "${GITHUB_EVENT_NAME:-}" != pull_request ] || [ "$PR_HEAD_REPOSITORY" = "$GITHUB_REPOSITORY" ]; } \\',
-      '  && [ -n "$(git ls-tree --name-only HEAD -- .arc/active/ .arc/backlog/ .arc/completed/ \\',
-      '    .arc/system/.internal/candidates/ .arc/system/.internal/transitions/)" ]; then',
-      "  export ARC_IN_REPO_STORE=1",
-      "fi",
-    ].join("\n");
     const preparationCommands = new Set([
       "npm ci", "npm run setup", durationPreparationCommand,
       "git show-ref --verify --quiet refs/heads/main || git branch main origin/main",
       "node --import tsx scripts/run-ci-checks.mjs validate",
-      `${cutoverStoreOverride}\n`
-        + 'node --import tsx packages/arc-framework/src/cli.ts check gate merge --ci --dry-run --json > "$RUNNER_TEMP/arc-check-forecast.json"\n'
+      'node --import tsx packages/arc-framework/src/cli.ts check gate merge --ci --dry-run --json > "$RUNNER_TEMP/arc-check-forecast.json"\n'
         + 'mv "$RUNNER_TEMP/arc-check-forecast.json" .arc-check-forecast.json',
     ]);
     const preparationAction = /^actions\/(?:checkout|setup-node|cache(?:\/restore)?|upload-artifact)@/u;

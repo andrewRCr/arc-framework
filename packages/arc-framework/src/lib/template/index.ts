@@ -26,7 +26,6 @@ export {
   copyWithRendering,
   writeArcManagedBlock,
   writeArcGitignoreBlock,
-  writeArcGitattributesBlock,
   writeArcIgnoreBlocks,
   type MkdirFn,
   type ReadFileFn,

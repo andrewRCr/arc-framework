@@ -333,7 +333,7 @@ const PORTABILITY_SUITES = [
   "repository-environment.test.ts",
   "ci-check-runner.test.ts",
   "check-execution.e2e.test.ts",
-  // Retirement, teardown, park and abandon, named by file: a suite joins once it passes on Windows and macOS.
+  // Retirement, teardown, resume and abandon, named by file: a suite joins once it passes on Windows and macOS.
   "unit/work-unit/verbs/teardown.test.ts",
   "unit/work-unit/verbs/park-resume.test.ts",
   "unit/work-unit/verbs/abandon.test.ts",

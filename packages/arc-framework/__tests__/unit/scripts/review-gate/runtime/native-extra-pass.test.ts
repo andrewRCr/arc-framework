@@ -7,10 +7,6 @@ import { createReviewDecisionPort } from "../../../../../src/lib/store/kinds/rev
 import { createReviewOutcomePort } from "../../../../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewEvidencePort } from "../../../../../src/lib/store/kinds/review/evidence/access.js";
 import { recordNativeFrontlineSkip } from "../../../../../src/scripts/review-gate/runtime/native-frontline-window.js";
-import { mapReviewBoundaryAction } from "../../../../../src/lib/store/kinds/review/mapping-boundary-actions.js";
-import { decodePrePublicationReplayV2, replayTokenFromAction } from "../../../../../src/scripts/review-gate/policy/pre-publication-replay.js";
-import { mapReviewReplayDecisions } from "../../../../../src/lib/store/kinds/review/mapping-replay-decisions.js";
-import { projectCandidateReviewBoundary, IntegrationBoundaryLocusSchema } from "../../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { scriptGitExec } from "../../../../helpers/git-exec-fake.js";
 import { resolveNativeExtraPassJudgment, resolveNativeInvocationExtraPassJudgment } from "../../../../../src/scripts/review-gate/runtime/native-extra-pass.js";
@@ -262,21 +258,13 @@ it.each(["ceiling", "additional"] as const)("refuses conflicting full and target
   expect(await h.store.version()).toEqual(before);
 });
 
-it.each(["ceiling", "additional"] as const)("binds an imported targetless %s grant at use without adding policy coordinates", async kind => {
-  const h = await fixture(), lineage = h.input.subject.lineage;
-  const lanes = kind === "ceiling" ? { standard: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } } }
-    : { standard: { additionalPassAuthorization: { headSha: h.input.subject.headSha,
-      precedingProducerId: "producer-1", completedPasses: 2, nextPass: 3 } } };
-  const token = Buffer.from(JSON.stringify({ lanes })).toString("base64url");
-  const boundary = IntegrationBoundaryLocusSchema.parse({ ...projectCandidateReviewBoundary({ workUnit: "example",
-    candidateId: lineage.candidateId, candidateSubjectDigest: h.input.subject.subjectDigest }), nextAction: {
-      kind: "continue-pre-publication-review", command: `arc review pre-publication example --resume ${token}`, interactionText: "Resume review." } });
-  const imported = mapReviewReplayDecisions(boundary, () => 0);
-  expect(imported).toEqual([]);
-  const action = mapReviewBoundaryAction(boundary.nextAction, "example", [], { repositoryId: h.input.repositoryId,
-    workItem: h.owner }) as { command: string };
-  const replay = decodePrePublicationReplayV2(replayTokenFromAction(action.command, "example"));
-  const first = await resolveNativeExtraPassJudgment({ ...h.input, judgment: replay.lanes?.standard });
+it.each(["ceiling", "additional"] as const)("binds a targetless %s grant at use without adding policy coordinates", async kind => {
+  const h = await fixture();
+  const judgment = kind === "ceiling" ? { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } }
+    : { additionalPassAuthorization: { headSha: h.input.subject.headSha,
+      precedingProducerId: "producer-1", completedPasses: 2, nextPass: 3 } };
+  expect(await h.input.facts.decisions.list()).toMatchObject({ status: "complete", records: [] });
+  const first = await resolveNativeExtraPassJudgment({ ...h.input, judgment });
   const before = await h.store.version();
   expect(first.judgment).toHaveProperty(kind === "ceiling" ? "ceilingOverride" : "additionalPassAuthorization");
   expect(await resolveNativeExtraPassJudgment({ ...h.input,
@@ -286,18 +274,13 @@ it.each(["ceiling", "additional"] as const)("binds an imported targetless %s gra
     choice: { precondition: { targetBinding: { kind: "call-target" } } }, decidedBy: h.input.actor, decidedAt: h.input.now } }] });
 });
 
-it.each(["ceiling", "frontline", "additional", "additional-new-head"] as const)("continues an imported completed %s grant without renewing it", async kind => {
+it.each(["ceiling", "frontline", "additional", "additional-new-head"] as const)("continues a completed %s grant without renewing it", async kind => {
   const h = await fixture();
   const lane: "frontline" | "standard" = kind === "frontline" ? "frontline" : "standard";
   const additional = kind.startsWith("additional");
   const judgment = additional ? { additionalPassAuthorization: { headSha: h.input.subject.headSha,
     precedingProducerId: "producer-1", completedPasses: 2, nextPass: 3 } } : { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } };
-  const token = Buffer.from(JSON.stringify({ lanes: { [lane]: judgment } })).toString("base64url");
-  const action = mapReviewBoundaryAction({ kind: "continue-pre-publication-review",
-    command: `arc review pre-publication example --resume ${token}`, interactionText: "Resume review." }, "example", [],
-  { repositoryId: h.input.repositoryId, workItem: h.owner }) as { command: string };
-  const replay = decodePrePublicationReplayV2(replayTokenFromAction(action.command, "example"));
-  const input = { ...h.input, lane, completedPasses: 3, judgment: replay.lanes?.[lane],
+  const input = { ...h.input, lane, completedPasses: 3, judgment,
     ...(kind === "additional-new-head" ? { subject: { ...h.input.subject, headSha: "b".repeat(40) },
       policyTarget: { ...h.input.policyTarget, headSha: "b".repeat(40) } } : {}) };
   const before = await h.store.version();

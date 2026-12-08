@@ -1,12 +1,12 @@
 /** A ref store composed over a checkout whose HEAD still tracks ARC state refuses at its first use. */
 
 import { execFile } from "node:child_process";
-import { lstat, mkdir, mkdtemp, rename, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createStore, selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-store-ports.js";
 import { bindProjectionFanOut, disposeProjectionFanOut } from "../../src/lib/store/projection/fan-out-binding.js";
@@ -17,6 +17,9 @@ import type { StoreResult } from "../../src/lib/store/refusal.js";
 import { cleanupTempDir, commitAll, createTempRepo, makeGitExec, makeGitExecInput } from "../helpers/integration.js";
 import { testStorePorts } from "../helpers/store/in-repo-ports.js";
 import { createReferenceFixture } from "../helpers/store/reference-fixture.js";
+
+import { setupMultiClone } from "../helpers/multi-clone.js";
+import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 
 const execFileAsync = promisify(execFile);
 const REGISTRY = "refs/arc/project/registry";
@@ -49,30 +52,6 @@ function refusalOf(result: StoreResult<unknown>) {
   return result.refusal;
 }
 
-function recoveryArgs(remedy: string, verb: string): string[] {
-  const command = remedy.split("`").find((part, index) => index % 2 === 1 && part.startsWith(`git ${verb} `));
-  if (command === undefined) throw new Error(`Missing git ${verb} command in ${remedy}`);
-  return command.slice("git ".length).split(" ");
-}
-
-function expectBranchComparisonBeforeRemoval(remedy: string): void {
-  const [beforeRemoval, afterRemoval] = remedy.split("git rm");
-  expect(beforeRemoval).toMatch(/compar\w*.*local.*(?:host|origin).*tips?.*record/isu);
-  expect(beforeRemoval).toMatch(/(?:merge|incorporate).*host.*commits/isu);
-  expect(afterRemoval).toMatch(/reappl\w*.*state.*store/isu);
-}
-
-function expectCheckoutRecovery(remedy: string): void {
-  const liveBranch = remedy.slice(remedy.indexOf("git rm"));
-  expect(liveBranch).toMatch(/cutover window.*checkout steps/isu);
-  const [beforeReplay, afterReplay] = liveBranch.split(/reappl\w*.*?state.*?store/isu);
-  expect(beforeReplay).toMatch(/personal digest/iu);
-  expect(beforeReplay).toMatch(/materializ/iu);
-  expect(beforeReplay).toMatch(/withheld personal files/iu);
-  expect(beforeReplay).toMatch(/marker bind|bind.*marker/iu);
-  expect(afterReplay).toMatch(/confirm.*range.*exact tip.*run the command again/isu);
-}
-
 /** Assert no store write reached the repository: no ref store directory, and no state refs. */
 async function expectNoStoreWrites(root: string): Promise<void> {
   const commonDir = await git(root, "rev-parse", "--path-format=absolute", "--git-common-dir");
@@ -95,7 +74,7 @@ describe("the tracked-state refusal", () => {
       await expectNoStoreWrites(root);
     });
 
-  it("uses the target checkout for the refusal and its remedy when Git defaults to another repository", async () => {
+  it("uses the target checkout for the refusal when Git defaults to another repository", async () => {
     const target = await repository();
     await track(target, ".arc/active/meta-one.md");
     await git(target, "update-ref", REGISTRY, "HEAD");
@@ -105,7 +84,6 @@ describe("the tracked-state refusal", () => {
     const ports = testStorePorts(target, makeGitExec(other), makeGitExecInput(other));
     const refusal = refusalOf(await selectStore(ports, {}).version());
     expect(refusal).toMatchObject({ code: "tracked-state", roots: [".arc/active/"] });
-    expect(refusal.remedy.text).not.toContain("arc store migrate --import");
     await git(target, "rm", "-r", ".arc/active/");
     await commitAll(target, "delete tracked state");
     expect(await selectStore(ports, {}).version()).toMatchObject({ status: "ok" });
@@ -134,80 +112,37 @@ describe("the tracked-state refusal", () => {
     }
   });
 
-  it("directs a live branch to compare before deletion where the store has been imported", async () => {
+  it("gives the same prose remedy with and without a store registry", async () => {
     const root = await repository();
     await track(root, ".arc/active/meta-one.md");
-    await git(root, "switch", "-c", "work");
-    await track(root, ".arc/system/.internal/transitions/one.json");
-    await git(root, "update-ref", REGISTRY, await git(root, "rev-parse", "HEAD"));
-    const refusal = refusalOf(await store(root).version());
-    expect(refusal.remedy.text).toMatch(/git rm\b[^`]*\.arc\/active\/[^`]*\.arc\/system\/\.internal\/transitions\//u);
-    expect(refusal.remedy.text).toMatch(/commit the deletion/iu);
-    expect(refusal.remedy.text).toMatch(/git merge origin\/main/u);
-    expect(refusal.remedy.text).not.toMatch(/store migrate --import/u);
-    expectBranchComparisonBeforeRemoval(refusal.remedy.text);
-    expectCheckoutRecovery(refusal.remedy.text);
-  });
-
-  it("names both routes and the fact that decides between them where no imported store is present", async () => {
-    const root = await repository();
-    await track(root, ".arc/backlog/stub.md");
-    await git(root, "switch", "-c", "work");
-    const refusal = refusalOf(await store(root).version());
-    expect(refusal.remedy.text).toMatch(/origin.*base branch|base branch.*origin/u);
-    expect(refusal.remedy.text).toMatch(/git rm\b[^`]*\.arc\/backlog\//u);
-    expect(refusal.remedy.text).toContain("arc store migrate --import");
-    expectBranchComparisonBeforeRemoval(refusal.remedy.text);
-    expectCheckoutRecovery(refusal.remedy.text);
-  });
-
-  it.each([true, false])("gives stale main a merge-only route (local registry: %s)", async (imported) => {
-    const root = await repository();
-    await track(root, ".arc/active/record.md");
-    await git(root, "switch", "-c", "cutover");
-    await git(root, "rm", "-r", ".arc/active/");
-    await commitAll(root, "delete tracked state");
-    await git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
-    if (imported) await git(root, "update-ref", REGISTRY, "HEAD");
-    await git(root, "switch", "main");
-
-    const { remedy } = refusalOf(await store(root).version());
-    const mainRoute = remedy.text.split("\n").find((line) => /(?:on|if.*on) `main`/iu.test(line)) ?? "";
-    expect(mainRoute).toMatch(/\bgit merge origin\/main\b/u);
-    expect(mainRoute).not.toMatch(/git rm|commit the deletion/u);
-    await git(root, ...recoveryArgs(mainRoute, "merge"));
-    expect(await store(root).version()).toMatchObject({ status: "ok" });
-  });
-
-  it("directs recovery from a subdirectory to the repository top level for both Git commands", async () => {
-    const root = await repository();
-    const record = ".arc/active/record.md";
-    await track(root, record);
-    await git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
-    await git(root, "switch", "-c", "work");
-    const nested = join(root, "packages");
-    await mkdir(nested);
-
-    const refusal = refusalOf(await store(nested).version());
-    expect(refusal).toMatchObject({ code: "tracked-state", roots: [".arc/active/"] });
-    expect(refusal.remedy.text).toMatch(/(?:top level|top-level).*git rev-parse --show-toplevel/iu);
-    const top = await git(nested, ...recoveryArgs(refusal.remedy.text, "rev-parse"));
-    const list = recoveryArgs(refusal.remedy.text, "ls-tree");
-    expect(await git(top, ...list)).toBe(record);
-    await git(top, ...recoveryArgs(refusal.remedy.text, "rm"));
-    expect(await git(root, "diff", "--cached", "--diff-filter=D", "--name-only")).toBe(record);
-    await commitAll(root, "delete tracked state");
-    expect(await findTrackedStateRoots(makeGitExec(nested))).toEqual([]);
-    expect(await store(root).version()).toMatchObject({ status: "ok" });
-  });
-
-  it("never names the in-repo override", async () => {
-    const root = await repository();
-    await track(root, ".arc/completed/archive.md");
     const absent = refusalOf(await store(root).version());
-    await git(root, "update-ref", REGISTRY, await git(root, "rev-parse", "HEAD"));
+    await git(root, "update-ref", REGISTRY, "HEAD");
     const present = refusalOf(await store(root).version());
-    for (const refusal of [absent, present]) expect(JSON.stringify(refusal)).not.toContain("ARC_IN_REPO_STORE");
+
+    const remedy = present.remedy.text;
+    expect.soft(remedy).toBe(absent.remedy.text);
+    expect.soft(remedy).toContain("Where the base branch still tracks files under any of ARC's state roots");
+    expect.soft(remedy).toContain("migrate it by hand on a checkout of the base");
+    expect.soft(remedy).toContain("Any other branch must hold the migrated base and track nothing under those roots, "
+      + "with any state it still needs carried into the store.");
+    for (const fragment of ["arc store migrate --import", "--import", "compare --branch", "refs/arc-window"]) {
+      expect.soft(remedy).not.toContain(fragment);
+    }
+    expect.soft(JSON.stringify(present)).not.toContain("ARC_IN_REPO_STORE");
+    expect.soft(remedy).not.toMatch(/```|~~~|\$\(|\|\||&&|\bfunction\s+\w+|\b\w+\s*\(\s*\)\s*\{/u);
+  });
+
+  it("names only the tracked root in the condition and all state roots in the base remedy", async () => {
+    const root = await repository();
+    await track(root, ".arc/active/meta-one.md");
+    const refusal = refusalOf(await store(root).version());
+    expect(refusal).toMatchObject({ code: "tracked-state", class: "recoverable", roots: [".arc/active/"],
+      condition: "This checkout's HEAD tracks ARC state under .arc/active/, which this build of ARC keeps in its store rather than on the branch." });
+    const listedRoots = STATE_ROOTS.map(stateRoot => `\`${stateRoot}\``).join(", ");
+    const base = refusal.remedy.text.split("\n\n")[0];
+    expect.soft(base).toContain(`(${listedRoots}; list its tree under them to check)`);
+    expect.soft(base).toContain("carry the state the project still needs from `.arc-legacy/` and the saved copy into the store; "
+      + "then publish the base with `git push`");
   });
 
   it("still refuses while the deletion is only staged, and opens once it is committed", async () => {
@@ -217,43 +152,6 @@ describe("the tracked-state refusal", () => {
     expect(refusalOf(await store(root).version())).toMatchObject({ code: "tracked-state" });
     await git(root, "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "delete tracked state");
     expect(await store(root).version()).toMatchObject({ status: "ok" });
-  });
-
-  it("finishes removing tracked state with literal pathspecs and one root's removal already staged", async () => {
-    const root = await repository();
-    await track(root, ".arc/active/meta-one.md");
-    await track(root, ".arc/backlog/stub.md");
-    await git(root, "update-ref", REGISTRY, "HEAD");
-    await git(root, "switch", "-c", "work");
-    await git(root, "rm", "-r", "--", ".arc/active/");
-
-    const refusal = refusalOf(await store(root).version());
-    await execFileAsync("git", recoveryArgs(refusal.remedy.text, "rm"), {
-      cwd: root, env: { ...process.env, GIT_LITERAL_PATHSPECS: "1" },
-    });
-    expect(await git(root, "ls-files", "--", ".arc/active/", ".arc/backlog/")).toBe("");
-    await expect(lstat(join(root, ".arc/backlog/stub.md"))).rejects.toMatchObject({ code: "ENOENT" });
-    expect(refusal.remedy.text).toMatch(/check.*(?:on disk|disk copies).*before committing/isu);
-    await commitAll(root, "delete tracked state");
-    expect(await store(root).version()).toMatchObject({ status: "ok" });
-  });
-
-  it("keeps case-insensitive pathspecs from including files outside the protected roots", async () => {
-    const root = await repository();
-    const record = ".arc/active/record.md";
-    await track(root, record);
-    await track(root, ".arc/Backlog/other.md");
-    await git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
-    const { remedy } = refusalOf(await store(root).version());
-    const env: NodeJS.ProcessEnv = { ...process.env, GIT_ICASE_PATHSPECS: "1" };
-    if (/`unset GIT_ICASE_PATHSPECS`/u.test(remedy.text)) delete env.GIT_ICASE_PATHSPECS;
-
-    const args = recoveryArgs(remedy.text, "rm");
-    args.splice(1, 0, "--dry-run");
-    const removal = await execFileAsync("git", args, { cwd: root, env });
-    expect.soft(removal.stdout.trim()).toBe(`rm '${record}'`);
-    const listing = await execFileAsync("git", recoveryArgs(remedy.text, "ls-tree"), { cwd: root, env });
-    expect(listing.stdout.trim()).toBe(record);
   });
 
   it("composes the ref backend over a tree that tracks no state", async () => {
@@ -312,3 +210,124 @@ describe("the tracked-state refusal", () => {
     expect(await findTrackedStateRoots(makeGitExec(outside))).toEqual([]);
   });
 });
+
+const IDENTITY = "test-user";
+const LEGACY_RECORD = ".arc/active/record.md";
+const TRACKED_IGNORED = ".arc/active/notes.local.md";
+const RECOVERY_TIMEOUT = 90_000;
+
+async function put(root: string, path: string, contents: string): Promise<void> {
+  await mkdir(dirname(join(root, path)), { recursive: true });
+  await writeFile(join(root, path), contents);
+}
+
+async function runArc(cwd: string, args: string[]) {
+  const exit = process.exitCode;
+  const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(cwd);
+  const out: string[] = [];
+  const err: string[] = [];
+  const stdout = vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
+    out.push(chunk.toString());
+    return true;
+  });
+  const stderr = vi.spyOn(process.stderr, "write").mockImplementation((chunk: string | Uint8Array) => {
+    err.push(chunk.toString());
+    return true;
+  });
+  try {
+    process.exitCode = 0;
+    const error = await dispatchRegisteredCli(args).catch((cause: unknown) => cause);
+    return { stdout: out.join(""), stderr: err.join(""), exitCode: Number(process.exitCode), error };
+  } finally {
+    process.exitCode = exit;
+    cwdSpy.mockRestore();
+    stdout.mockRestore();
+    stderr.mockRestore();
+  }
+}
+
+async function arcOk(root: string, args: string[]): Promise<string> {
+  const report = await runArc(root, args);
+  if (report.error !== undefined) throw report.error;
+  expect(report.exitCode, report.stdout + report.stderr).toBe(0);
+  return report.stdout;
+}
+
+async function refusedStatus(root: string): Promise<string> {
+  const result = await runArc(root, ["status"]);
+  expect(result.error).toMatchObject({ refusal: { code: "tracked-state" } });
+  const refusal = result.error as { refusal: { remedy: { text: string } } };
+  return refusal.refusal.remedy.text;
+}
+
+it("migrates a base that still tracks state by following the refusal", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "arc-hand-migration-"));
+  cleanup.push(parent);
+  const { origin, cloneA: base, cloneB: next, cleanup: cleanupClones } = await setupMultiClone({ parent,
+    cloneB: { config: { "arc.identity": IDENTITY, "remote.origin.arc-state": "push" } } });
+  onTestFinished(cleanupClones);
+  await put(base, ".gitignore", ".arc/user/\n.arc/active/*/temp-*\n*.local.md\n");
+  await put(base, LEGACY_RECORD, "tracked state\n");
+  await put(base, TRACKED_IGNORED, "tracked despite an ignore rule\n");
+  await git(base, "add", "-f", TRACKED_IGNORED);
+  await commitAll(base, "seed the legacy project");
+  await git(base, "push");
+  const personal = "user/owner/SESSION-NOTES.md";
+  const draft = "active/example/temp-draft.md";
+  const localFiles = [personal, draft].flatMap(path => [`.arc/${path}`, `.arc-legacy/${path}`]);
+  await put(base, `.arc/${personal}`, "personal notes\n");
+  await put(base, `.arc/${draft}`, "ignored draft\n");
+  expect(await git(base, "status", "--porcelain")).toBe("");
+
+  const remedy = await refusedStatus(base);
+  expect(remedy).toContain("list its tree under them to check");
+  expect(await git(origin, "ls-tree", "-r", "--name-only", "refs/heads/main", "--", ...STATE_ROOTS))
+    .toContain(LEGACY_RECORD);
+  expect(remedy).toContain("migrate it by hand on a checkout of the base");
+  expect(await git(base, "branch", "--show-current")).toBe("main");
+
+  const saved = join(parent, "saved ARC files");
+  expect(remedy).toContain("save `.arc/` outside the repository");
+  await cp(join(base, ".arc"), saved, { recursive: true });
+  expect(remedy).toContain("remove every file Git does not track under it, personal files under `.arc/user/` included");
+  await git(base, "clean", "-f", "-d", "-x", "-q", "--", ".arc");
+  expect(await git(base, "ls-files", "--others", "--", ".arc")).toBe("");
+  expect(remedy).toContain("move `.arc/` to `.arc-legacy/` and commit the move");
+  await git(base, "mv", ".arc", ".arc-legacy");
+  await commitAll(base, "archive tracked ARC state");
+  expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ".arc", ...localFiles)).toBe("");
+  expect(await git(base, "show", "HEAD:.arc-legacy/active/record.md")).toBe("tracked state");
+  expect(await git(base, "show", `HEAD:${TRACKED_IGNORED.replace(".arc/", ".arc-legacy/")}`))
+    .toBe("tracked despite an ignore rule");
+  expect(await readFile(join(saved, personal), "utf8")).toBe("personal notes\n");
+  expect(await readFile(join(saved, draft), "utf8")).toBe("ignored draft\n");
+
+  expect(remedy).toContain("install ARC with `arc init` and commit the install");
+  await arcOk(base, ["init", "--yes", "--identity", IDENTITY, "--pm-mode", "none"]);
+  expect(remedy).toContain("Then run the command again.");
+  await arcOk(base, ["status"]);
+  // Keep the fixture's install commit independent of the shipped hook checks.
+  const hooks = join(parent, "empty-hooks");
+  await mkdir(hooks);
+  await git(base, "config", "core.hooksPath", hooks);
+  expect(remedy).toContain("checking that the project's ignore rules left none of the installed files out of that commit");
+  expect(await git(base, "check-ignore", ".arc/user/README.md")).toBe(".arc/user/README.md");
+  await git(base, "add", "-f", "--", ".arc/user/README.md");
+  await commitAll(base, "install ARC");
+  const { files: installed }: { files: Record<string, unknown> } =
+    JSON.parse(await readFile(join(base, ".arc/system/.internal/manifest.json"), "utf8"));
+  const committed = (await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ".arc")).split("\n");
+  expect(committed).toEqual(expect.arrayContaining(Object.keys(installed).map(path => `.arc/${path}`)));
+  expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ...STATE_ROOTS, ...localFiles)).toBe("");
+
+  expect(remedy).toContain("publish the base with `git push` and the store with `arc sync`");
+  await git(base, "push");
+  await arcOk(base, ["sync"]);
+  await git(next, "pull", "--ff-only");
+  expect(await git(next, "show", "HEAD:.arc-legacy/active/record.md")).toBe("tracked state");
+  expect(await git(next, "ls-tree", "-r", "--name-only", "HEAD", "--", ...STATE_ROOTS)).toBe("");
+  expect(await git(next, "for-each-ref", REGISTRY)).toBe("");
+  await arcOk(next, ["status", "--fetch", "--skip-projection", "--json"]);
+  expect(await git(next, "rev-parse", REGISTRY)).toBe(await git(base, "rev-parse", REGISTRY));
+  expect(await git(next, "for-each-ref", "refs/arc/work/")).toBe("");
+}, RECOVERY_TIMEOUT);

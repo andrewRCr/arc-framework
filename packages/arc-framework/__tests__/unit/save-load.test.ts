@@ -13,7 +13,6 @@ import { hostname, tmpdir } from "node:os";
 import {
   findNearestUserNote,
   hashSyncManifest,
-  reconcileRetiredSubdirsStandalone,
   runUserLoad,
   runUserSave,
 } from "../../src/commands/user/save-load.js";
@@ -2204,49 +2203,5 @@ describe("LocalSyncState v4 schema", () => {
     const onDisk = JSON.parse(await readFile(syncStatePath, "utf-8")) as Record<string, unknown>;
     expect(onDisk.machineId).toBeUndefined();
     expect(onDisk.partialPush).toBeUndefined();
-  });
-});
-
-describe("reconcileRetiredSubdirsStandalone — same-machine roster failures", () => {
-  let cwd: string;
-  const identity = "andrew";
-
-  beforeEach(async () => {
-    cwd = await mkdtemp(join(tmpdir(), "arc-retired-subdir-test-"));
-    await mkdir(join(cwd, ".arc", "user", identity, "old-wu"), { recursive: true });
-    await writeFile(join(cwd, ".arc", "user", identity, "old-wu", "SESSION-NOTES.md"), "old notes", "utf-8");
-  });
-
-  afterEach(async () => {
-    await rm(cwd, { recursive: true, force: true });
-  });
-
-  it("fails closed when the worktree roster cannot be read", async () => {
-    const userDir = join(cwd, ".arc", "user", identity);
-    const io: UserIOContext = {
-      exec: vi.fn(async (cmd: string, args: string[]) => {
-        if (cmd === "git" && args[0] === "ls-tree") {
-          return { stdout: ".arc/completed/2026-q2/01_old-wu/SESSION-NOTES.md\n", stderr: "" };
-        }
-        if (cmd === "git" && args[0] === "worktree") {
-          throw new Error("worktree roster unavailable");
-        }
-        throw new Error(`unexpected git call: ${cmd} ${args.join(" ")}`);
-      }),
-      readFile: vi.fn(async (path: string) => readFile(path, "utf-8")),
-      writeFile: vi.fn(async (path: string, content: string) => writeFile(path, content, "utf-8")),
-      readDir: vi.fn(async (path: string) => {
-        if (path === userDir) return [{ name: "old-wu/SESSION-NOTES.md", size: 9 }];
-        return [];
-      }),
-      mkdir: vi.fn(async (path: string) => mkdir(path, { recursive: true })),
-      writeNote: vi.fn(async () => undefined),
-      readNote: vi.fn(async () => null),
-    };
-
-    const reconciled = await reconcileRetiredSubdirsStandalone({ cwd, io, identity });
-
-    expect(reconciled.size).toBe(0);
-    expect(await exists(join(cwd, ".arc", "user", identity, "old-wu", "SESSION-NOTES.md"))).toBe(true);
   });
 });

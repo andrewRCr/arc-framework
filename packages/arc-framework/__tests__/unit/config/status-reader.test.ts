@@ -273,7 +273,7 @@ describe("readConfigSettings — user-supplied values", () => {
       "pm.mode: arc-in-git",
       "hooks.pre_commit: disabled",
       "hooks.commit_msg: disabled",
-      "hooks.task_numbering: off",
+      "hooks.pre_push: disabled",
     ].join("\n");
     await writeFile(fixture.configPath, content);
 

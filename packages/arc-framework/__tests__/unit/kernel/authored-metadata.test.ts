@@ -51,7 +51,6 @@ describe("authored schema metadata", () => {
       "review-local-cancel-request",
       "review-local-prepare-request",
       "review-local-resume-request",
-      "review-planning-grooming-resolve-request",
       "review-readiness-request",
       "review-reduce-request",
       "review-resolve-request",

@@ -43,7 +43,7 @@ async function fixture(second: boolean, verb = "") {
   return { f, h, store, records };
 }
 const cases = [
-  { name: "activate", args: ["activate", "--type", "feat", "--task", "Work", "--action", "Continue"], json: false },
+  { name: "activate", args: ["activate", "--type", "feat", "--action", "Continue"], json: false },
   { name: "publish", args: ["publish"], json: false },
   { name: "publish JSON", args: ["publish", "--json"], json: true },
   { name: "reopen", args: ["reopen"], json: false },

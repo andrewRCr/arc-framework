@@ -110,8 +110,10 @@ function batchCollisionRows(ref: string, group: ReadonlyMap<string, BatchPath>, 
 /** Admit a key; defer owner-dependent companion aliases until the stored owner is resolved. */
 export function checkRefKey(reference: RecordReference, registry: RefBackendContext["registry"], ownerResolved = true): StoreRefusal | undefined {
   const malformed = malformedKeyProblem(reference, registry);
-  if (malformed) return { code: "record-malformed", class: "recoverable", reference, rule: "store.key", condition: malformed,
-    remedy: { text: "Choose a well-formed stored key without control characters or excluded machine-local or derived paths, using one segment for an ID or activity, then retry." } };
+  if (malformed) return { code: "record-malformed", class: "recoverable", reference, rule: "store.key", condition: malformed.condition,
+    remedy: { text: malformed.kind === "reserved-internal-path"
+      ? "Keep private files outside the repository. The identity root's .internal/ is reserved for ARC."
+      : "Choose a well-formed stored key without control characters or excluded machine-local or derived paths, using one segment for an ID or activity, then retry." } };
   if (!registry[reference.kind].ref) return unsupportedKey(reference, `No ref home is declared for ${reference.kind}`);
   const resolved = pathPrototype(reference);
   const home = expandStoredPath(resolved, { registry });
@@ -138,7 +140,7 @@ function unsupportedKey(reference: RecordReference, condition: string): StoreRef
 /** Explain a decoded key that cannot be written back at the captured tree path. */
 export function storedKeyProblem(context: KeyContext, reference: RecordReference, path: string, ownerResolved = true): string | null {
   const malformed = malformedKeyProblem(reference, context.registry);
-  if (malformed) return malformed;
+  if (malformed) return malformed.condition;
   const key = reference.key;
   const home = expandStoredPath(reference, { registry: context.registry });
   if (home.path !== path) return "The decoded key does not encode this stored path";
@@ -182,17 +184,23 @@ function personalProblem(person: string, key: string, home: StoredRecordHome): s
     ? `The personal key belongs to reserved storage at ${key}` : null;
 }
 
-function malformedKeyProblem(reference: RecordReference, registry: RefBackendContext["registry"]): string | null {
+type MalformedKeyProblem = { kind: "malformed" | "reserved-internal-path"; condition: string };
+
+function malformedKeyProblem(reference: RecordReference, registry: RefBackendContext["registry"]): MalformedKeyProblem | null {
   const key = reference.key;
+  if (reference.kind === "personal/document" && typeof key === "string") {
+    if (key.split("/").includes(".internal")) {
+      return { kind: "reserved-internal-path", condition: "The personal key contains a reserved .internal path segment." };
+    }
+    if (key === IDENTITY_STATUS_FILENAME) return { kind: "malformed", condition: "The personal key names derived state" };
+  }
   const value = typeof key === "object" ? key.activity : key;
   const shape = registry[reference.kind].key;
-  if (value && !isWellFormedUnicode(value)) return "The key holds a lone surrogate, which is not well-formed Unicode";
-  if (value && (hasControl(value) || (shape === "id" || shape === "pass") && value.includes("/"))) {
-    return "The key holds a control character or more than one path segment for an ID or activity";
+  if (value && !isWellFormedUnicode(value)) {
+    return { kind: "malformed", condition: "The key holds a lone surrogate, which is not well-formed Unicode" };
   }
-  if (reference.kind === "personal/document" && typeof key === "string"
-    && (key === IDENTITY_STATUS_FILENAME || key.split("/").slice(0, 2).includes(".internal"))) {
-    return "The personal key names derived or machine-local state";
+  if (value && (hasControl(value) || (shape === "id" || shape === "pass") && value.includes("/"))) {
+    return { kind: "malformed", condition: "The key holds a control character or more than one path segment for an ID or activity" };
   }
   return null;
 }

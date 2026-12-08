@@ -43,7 +43,7 @@ import { inRepoStore } from "../../helpers/store/in-repo-ports.js";
 
 interface ContinuationOverride { operationRef?: string; workItem?: OwnerIdentity; store?: Store }
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
-async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand", planningGrooming = false) {
+async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand") {
   const h = createReviewHarness();
   const projectRecord = project ? await h.seedProject(projectId) : null;
   const claimId = "1".repeat(32), branch = vehicle === "errand" ? "chore/repair" : "topic/opaque";
@@ -133,8 +133,8 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
   await checkout.occupy(branch, vehicle === "errand" ? { kind: "errand", slug: "repair", claimId }
     : { kind: "work-unit", name: "example" });
   const request = { schemaVersion: 1, evaluatorIdentity: "fresh-reviewer", routingFacts: {
-    contentKind: planningGrooming ? "documentation" : "code-bearing", reviewRisk: "routine", changeDeterminacy: "atomic",
-    ownership: "self", surfaceAuthority: planningGrooming ? "planning-grooming" : "ordinary",
+    contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "atomic",
+    ownership: "self", surfaceAuthority: "ordinary",
   } };
   const rawGit = scriptRawGitExec([[base, head], [base, advancedHead], [head, advancedHead]].map(([from, to]) => ({
     match: ["diff", "--numstat", "-z", "-M", "-C", "--find-copies-harder", `${from}..${to}`, "--"],
@@ -214,21 +214,34 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
     return result;
   } };
 }
-it.each(["work-unit", "errand"] as const)("refuses unclassified planning authority for a native %s and prepares corrected input", async vehicle => {
-  const h = await fixture(true, vehicle, true);
-  const before = lifecycleSuccess(await h.store.version());
-  const refused = await h.run();
-  expect(refused, JSON.stringify(refused)).toMatchObject({ error: {
-    code: "invalid-input", message: expect.stringContaining("arc review planning-grooming resolve"),
-  } });
-  expect(lifecycleSuccess(await h.store.version())).toEqual(before);
-  const repaired = { ...h.request, routingFacts: { ...h.request.routingFacts, surfaceAuthority: "ordinary" } };
-  expect(await h.run(repaired)).toMatchObject({ mode: "review-local-prepare", state: "ready", nextAction: "launch-review",
-    payload: { operationRef: expect.any(String) } });
+it.each([
+  ["work-unit", "unrecognized"],
+  ["work-unit", "planning-grooming"],
+  ["errand", "unrecognized"],
+  ["errand", "planning-grooming"],
+] as const)("routes native %s local preparation conservatively with %s authority", async (vehicle, surfaceAuthority) => {
+  const h = await fixture(true, vehicle);
+  const response = await h.run({
+    ...h.request,
+    routingFacts: { ...h.request.routingFacts, contentKind: "documentation", surfaceAuthority },
+  });
+  expect(response).toMatchObject({
+    mode: "review-local-prepare",
+    state: "ready",
+    nextAction: "launch-review",
+    diagnostics: expect.arrayContaining([{ code: "local-prepare", message: "surfaceAuthority" }]),
+  });
+  const prepared = LocalPrepareEnvelopeSchema.parse(response);
+  if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
+  expect(await h.operations.readOperation(prepared.payload.operationId)).toMatchObject({
+    state: { kind: "local-review", requirement: {
+      obligation: "required", retrigger: "full-final", reasons: expect.arrayContaining(["unknown-change-set"]),
+    } },
+  });
 });
 
 it.each(["work-unit", "errand"] as const)("refuses a foreign owner before local %s grants and retries the selected owner", async vehicle => {
-  const h = await fixture(true, vehicle, false), other = await h.seedMeta("elsewhere");
+  const h = await fixture(true, vehicle), other = await h.seedMeta("elsewhere");
   const before = lifecycleSuccess(await h.store.version());
   const request = { ...h.request, policyJudgment: { ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } };
   const result = await h.run(request, other.reference.owner);
@@ -242,7 +255,7 @@ it.each(["work-unit", "errand"] as const)("refuses a foreign owner before local 
 });
 
 it("checks a cached local subject before a dependency-builder grant write and retries the matching owner", async () => {
-  const h = await fixture(true, "errand", false), other = await h.seedMeta("elsewhere");
+  const h = await fixture(true, "errand"), other = await h.seedMeta("elsewhere");
   const selected = await resolveLocalReviewInvocation(h);
   if (selected.workItem === undefined) throw new Error("Expected the current Errand owner");
   const request = LocalPrepareRequestSchema.parse({ ...h.request, policyJudgment: { ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } });
@@ -278,14 +291,14 @@ it("retains project-identity recovery and completes preparation after repair", a
 });
 
 it.each(["work-unit", "errand"] as const)("prepares a native %s review without an injected owner", async vehicle => {
-  const h = await fixture(true, vehicle, false);
+  const h = await fixture(true, vehicle);
   const result = await h.run();
   expect(result, JSON.stringify(result)).toMatchObject({ state: "ready", nextAction: "launch-review",
     payload: { operationRef: expect.any(String) } });
 });
 
 async function completedFirstNativeLocalPass() {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const first = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (first.state !== "ready" || first.payload.operationRef === undefined) throw new Error(JSON.stringify(first));
   expect(await h.attest(first.payload.operationId, undefined, { status: "complete", result: "clean",
@@ -374,7 +387,7 @@ it("admits a stored additional pass after the local coverage choice without anot
 });
 
 it.each(["work-unit", "errand"] as const)("resumes the prepared native %s review while it awaits its reviewer", async vehicle => {
-  const h = await fixture(true, vehicle, false);
+  const h = await fixture(true, vehicle);
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const resumed = await h.resume(prepared.payload.operationId);
@@ -383,7 +396,7 @@ it.each(["work-unit", "errand"] as const)("resumes the prepared native %s review
 });
 
 it.each(["work-unit", "errand"] as const)("resumes the saved %s operation without current checkout occupancy", async vehicle => {
-  const h = await fixture(true, vehicle, false);
+  const h = await fixture(true, vehicle);
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   await unlink(resolveWorktreeMarkerPath(h.cwd));
@@ -394,7 +407,7 @@ it.each(["work-unit", "errand"] as const)("resumes the saved %s operation withou
 });
 
 it.each(["work-unit", "errand"] as const)("retains the selected %s generation with its saved operation", async vehicle => {
-  const h = await fixture(true, vehicle, false);
+  const h = await fixture(true, vehicle);
   const selected = lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse(vehicle === "errand" ? "repair" : "example") }));
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
@@ -404,7 +417,7 @@ it.each(["work-unit", "errand"] as const)("retains the selected %s generation wi
 });
 
 it.each(["resume", "attest", "reduce"] as const)("requires the producer reference for native %s and retries after repair", async command => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   h.advanceHead();
@@ -419,7 +432,7 @@ it.each(["resume", "attest", "reduce"] as const)("requires the producer referenc
 });
 
 it.each(["resume", "attest", "reduce"] as const)("refuses a foreign project reference for native %s and retries", async command => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   const reference = parseNativeReviewOperationReference(prepared.payload.operationRef);
@@ -435,7 +448,7 @@ it.each(["resume", "attest", "reduce"] as const)("refuses a foreign project refe
 });
 
 it.each(["resume", "attest", "reduce"] as const)("checks an already bound owner for native %s and retries", async command => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   const other = await h.seedMeta("other");
@@ -451,7 +464,7 @@ it.each(["resume", "attest", "reduce"] as const)("checks an already bound owner 
 });
 
 it("reports a missing saved owner and resumes after its working state is repaired", async () => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const saved = await h.operations.readOperation(prepared.payload.operationId);
@@ -469,7 +482,7 @@ it("reports a missing saved owner and resumes after its working state is repaire
 });
 
 it.each(["work-unit", "errand"] as const)("attests a partial saved %s result without current checkout occupancy", async vehicle => {
-  const h = await fixture(true, vehicle, false);
+  const h = await fixture(true, vehicle);
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   await unlink(resolveWorktreeMarkerPath(h.cwd));
@@ -480,7 +493,7 @@ it.each(["work-unit", "errand"] as const)("attests a partial saved %s result wit
 });
 
 it.each(["work-unit", "errand"] as const)("reduces the saved %s operation to a stale target without checkout occupancy", async vehicle => {
-  const h = await fixture(true, vehicle, false);
+  const h = await fixture(true, vehicle);
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   await unlink(resolveWorktreeMarkerPath(h.cwd));
@@ -494,7 +507,7 @@ it.each(["work-unit", "errand"] as const)("reduces the saved %s operation to a s
 });
 
 it("reports reduction's missing saved owner and reduces after its working state is repaired", async () => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const saved = await h.operations.readOperation(prepared.payload.operationId);
@@ -514,7 +527,7 @@ const malformedReferences = (reference: ReturnType<typeof parseNativeReviewOpera
   ["arc-review-operation:v1:broken", bindNativeReviewOperationReference({ ...reference, operationId: "another-operation" })];
 
 it.each(["resume", "attest", "reduce"] as const)("gives reference repair guidance for malformed native %s inputs", async command => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   const reference = parseNativeReviewOperationReference(prepared.payload.operationRef);
@@ -530,7 +543,7 @@ it.each(["resume", "attest", "reduce"] as const)("gives reference repair guidanc
 });
 
 it.each(["resume", "attest", "reduce"] as const)("retains project-identity recovery before native %s reference selection", async command => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   await h.removeProject();
@@ -546,7 +559,7 @@ it.each(["resume", "attest", "reduce"] as const)("retains project-identity recov
 });
 
 it.each(["resume", "attest", "reduce"] as const)("retains unavailable execution for a well-formed native %s locator selecting an absent owner", async command => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   const other = await h.seedMeta("other");
@@ -564,7 +577,7 @@ it.each(["resume", "attest", "reduce"] as const)("retains unavailable execution 
 });
 
 it.each(["resume", "attest", "reduce"] as const)("rejects native locators at repository roots for %s", async command => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const store = inRepoStore(createDefaultStorePorts({ checkoutRoot: h.cwd, exec: h.exec }));
@@ -573,7 +586,7 @@ it.each(["resume", "attest", "reduce"] as const)("rejects native locators at rep
 });
 
 it.each(["resume", "attest", "reduce"] as const)("retains an already bound internal owner for native %s", async command => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   const { workItem } = parseNativeReviewOperationReference(prepared.payload.operationRef);
@@ -585,7 +598,7 @@ it.each(["resume", "attest", "reduce"] as const)("retains an already bound inter
 });
 
 it.each(["attest", "resume", "reduce"] as const)("retains the native local source owner through %s", async command => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   const operationId = prepared.payload.operationId;
@@ -612,7 +625,7 @@ it.each(["attest", "resume", "reduce"] as const)("retains the native local sourc
 });
 
 it.each(["work-unit", "errand"] as const)("binds a %s response proposal from the default local source", async vehicle => {
-  const h = await fixture(true, vehicle, false);
+  const h = await fixture(true, vehicle);
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const attested = LocalAttestEnvelopeSchema.parse(await h.attest(prepared.payload.operationId, undefined, {
@@ -635,7 +648,7 @@ it.each(["work-unit", "errand"] as const)("binds a %s response proposal from the
 });
 
 it("retains the selected native result owner and refuses another owner before returning its evidence", async () => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   const owner = parseNativeReviewOperationReference(prepared.payload.operationRef).workItem;
@@ -650,7 +663,7 @@ it("retains the selected native result owner and refuses another owner before re
 });
 
 it.each(["resume", "attest", "reduce"] as const)("ignores leftover legacy execution when entering native %s", async command => {
-  const h = await fixture(true, "work-unit", false);
+  const h = await fixture(true, "work-unit");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const pending = await h.operations.readOperation(prepared.payload.operationId);
@@ -662,7 +675,7 @@ it.each(["resume", "attest", "reduce"] as const)("ignores leftover legacy execut
 });
 
 it("prepares a native Errand fix check only after its approved response is performed", async () => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   const owner = parseNativeReviewOperationReference(prepared.payload.operationRef).workItem;
@@ -713,7 +726,7 @@ it("prepares a native Errand fix check only after its approved response is perfo
 });
 
 it("cancels a native dispatch through its produced reference and replays the same reference", async () => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   const { operationId, operationRef } = prepared.payload;
@@ -726,7 +739,7 @@ it("cancels a native dispatch through its produced reference and replays the sam
 });
 
 it("refuses malformed and foreign native cancel references, then cancels with the produced one", async () => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   const reference = parseNativeReviewOperationReference(prepared.payload.operationRef);
@@ -749,7 +762,7 @@ const unreadableListing = { error: { code: "store-refused" },
   remedy: { text: expect.stringContaining("Restore the family index from a saved state.") } };
 
 it.each(["resume", "reduce"] as const)("reports an unreadable native review listing whole for %s and continues once readable", async command => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   if (command === "reduce") h.advanceHead();
@@ -761,7 +774,7 @@ it.each(["resume", "reduce"] as const)("reports an unreadable native review list
 });
 
 it("reports an unreadable native review listing whole for respond and records the response once readable", async () => {
-  const h = await fixture(true, "errand", false);
+  const h = await fixture(true, "errand");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.run());
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const attested = LocalAttestEnvelopeSchema.parse(await h.attest(prepared.payload.operationId, undefined, {

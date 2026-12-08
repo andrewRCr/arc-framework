@@ -317,7 +317,7 @@ file. The record's anatomy starts with the required fields below.
 truth — never a list the doc maintains. A per-member section is therefore a _subset_ of the membership: a WU gets
 one only when it has cross-cutting coordination to record, and a missing section means "nothing to coordinate."
 The doc never carries a roster or status table — those render from metas. An orphan section (its WU renamed or
-removed) is caught by the cohort-consistency invariant, not by manual upkeep.
+removed) is refused when the cohort record is edited, not left to manual upkeep.
 
 **No coordinator or owner.** A cohort needs neither. Membership is derived, per-member coordination is partitioned
 (each member edits only its own section), and cohort-level material is by definition ownerless — _the partition

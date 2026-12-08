@@ -60,40 +60,28 @@ function deriveExpectedMutators(
   const et = expectedEncoding(to);
   const spec: MutatorSpec = {};
 
-  // `parked` (Active phase physically under `backlog/planned/`) is reached
-  // without a git-mv relocate: park@Active renders a fresh pointer-record on the
-  // tracked branch and resume removes it, while the authoritative artifacts ride
-  // the preserved branch (never moved off `active/`). So an edge with a `parked`
-  // endpoint suppresses the artifact-relocate leg — mirroring the `completed/`
-  // ship, which likewise reaches its tier without firing every physical leg here.
-  const parkedEndpoint = isParked(from) || isParked(to);
+  // Resume removes the tracked-branch pointer record. The authoritative artifacts
+  // return with the preserved branch, so this transition needs no artifact relocation.
+  const parkedSource = isParked(from);
 
   // Artifact set.
   if (ef === null && et !== null) spec.artifacts = "scaffold";
   else if (ef !== null && et === null) spec.artifacts = "remove";
-  else if (!parkedEndpoint && ef !== null && et !== null && ef.dirTier !== et.dirTier) spec.artifacts = "relocate";
+  else if (!parkedSource && ef !== null && et !== null && ef.dirTier !== et.dirTier) spec.artifacts = "relocate";
 
   // A move into `completed/` is the merge-gated `archive` ship: its relocation
   // rides the PR, so the Branch *field* clears logically here (`clearBranchField`)
   // while physical branch/worktree teardown is deferred to post-merge cleanup,
-  // outside the transition table. The other out-of-band exits (`decompose`,
-  // `park@Planning`, the started-WU `abandon` cells) defer their teardown too —
-  // handled in the branch below; every remaining branchless target reconciles in place.
+  // outside the transition table. Decomposition and abandonment of started
+  // work units also defer teardown.
   if (et?.dirTier === "completed") {
     spec.clearBranchField = true;
   } else if (
     verb === "decompose" ||
-    (verb === "park" && from?.phase === "Planning") ||
     (verb === "abandon" && (ef?.dirTier === "active" || isParked(from)))
   ) {
-    // `decompose` (any position), `park@Planning`, and the started-WU `abandon` cells
-    // (Planning / Active, in `active/`) retire / remove the origin's artifacts in-verb
-    // but defer the branch + worktree teardown out-of-band (a post-action
-    // `arc teardown --force`), so their edges declare neither leg even where the
-    // position transition (active → gone / planned) would otherwise imply them.
-    // `abandon@parked` also preserves its branch until the base-side pointer
-    // removal and receipt land; `park@Active` preserves the branch while tearing
-    // down the worktree in-verb from the base checkout.
+    // The artifact change lands before branch and worktree teardown. For a parked
+    // unit, abandonment likewise leaves the branch while its pointer is removed.
   } else {
     // Branch — by category transition.
     const fromBranch = ef?.branch ?? "none";

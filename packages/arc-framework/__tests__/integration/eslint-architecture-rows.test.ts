@@ -168,7 +168,6 @@ describe("actual architecture table enforcement", () => {
     ["src/lib/kernel/canonical/canonical-json.ts", 'import "node:path";'],
     ["src/lib/active/meta-reader.ts", 'parseMetaProjectionRecord("record"); parseIdentifierList("names");'],
     ["src/lib/store/in-repo/write-admission.ts", 'parseMetaProjectionRecord("record");'],
-    ["src/scripts/validate-meta-spec.ts", 'parseIdentifierList("names");'],
     ["src/lib/active/meta-reader.ts", 'void import("../store/create.js");'],
     ["src/lib/active/meta-reader.ts", 'import type { Store } from "../store/create.js"; export type Example = Store;'],
     ["src/lib/active/meta-reader.ts", 'import "../store/kinds/meta/projection.js";'],

@@ -5,8 +5,6 @@ import { createRefStore, PullResultSchema, RecordReferenceSchema } from "../../s
 import { isCompletedGitFailure } from "../../src/lib/git/process-error.js";
 import { completenessFault } from "../helpers/store/completeness-configuration.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
-import { importFixture } from "../helpers/store/import-fixture.js";
-import { keptPrefix, ordinaryErrand, seedTransients, transientCommon, transientSourceRef } from "../helpers/store/import-transients.js";
 import { personal, provenance } from "../helpers/store/remote-move.js";
 import { success } from "../helpers/store/suite-tools.js";
 
@@ -46,50 +44,4 @@ it.each(["default", "separate"] as const)("returns a typed %s pull failure befor
   await h.remote("git", ["update-ref", ref, second, first]);
   expect(success(await store.pull()).pulls.find(row => row.remote === h.remoteName)?.notices).toEqual([]);
   expect(success(await store.read({ reference: personal })).content).toBe("New published.\n");
-}, 60_000);
-
-it.each((["default", "separate"] as const).flatMap(layout => (["native", "canceled", "signaled", "untyped"] as const)
-  .map(kind => ({ layout, kind }))))("preserves $layout import publication $kind failure and retries after repair", async ({ layout, kind }) => {
-  const h = await importFixture(layout);
-  if (layout === "separate") {
-    const scope = [`--git-dir=${join(h.root, ".git/arc/store")}`];
-    await h.git("git", ["init", "--bare", "--ref-format=reftable", "--object-format=sha1", join(h.root, ".git/arc/store")]);
-    await h.git("git", [...scope, "config", "remote.backing.url", h.origin]);
-    await h.git("git", [...scope, "config", "remote.backing.arc-state", "push"]);
-  }
-  const head = (await h.git("git", ["rev-parse", "HEAD"])).stdout.trim();
-  const tip = await seedTransients(h, [ordinaryErrand, { ...transientCommon, kind: "groom", slug: "groom-alpha",
-    anchorStub: "alpha", members: ["alpha"], openedBaseHead: head, protection: "partial", branch: null, state: "open", changeRequest: null }]);
-  await h.git("git", ["push", "origin", `${transientSourceRef}:${transientSourceRef}`]);
-  const journal = "refs/arc/tmp/migrate/import-required", prefix = "refs/arc/tmp/migrate/import-published/";
-  let keepers = "", required = "", landed = "";
-  const scope = layout === "default" ? [] : [`--git-dir=${join(h.root, ".git/arc/store")}`];
-  h.ports.migrateStep = async step => {
-    if (step !== "import.transient.remote-delete" || keepers) return;
-    keepers = (await h.git("git", ["for-each-ref", "--format=%(refname) %(objectname)", keptPrefix])).stdout;
-    required = (await h.git("git", ["for-each-ref", "--format=%(refname) %(objectname)", journal])).stdout;
-    landed = (await h.git("git", [...scope, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/work/"])).stdout;
-  };
-  const broken = completenessFault(h.ports, prefix, kind, true);
-  Object.assign(h.ports, broken.ports);
-  try {
-    const observed: unknown = await h.migrate().catch(error => error);
-    expect(broken.evidence(), JSON.stringify(observed)).toMatchObject({ fetched: true, injected: true, restored: false });
-    if (kind !== "native") expect(observed).toBe(broken.evidence().failure);
-    else {
-      expect(isCompletedGitFailure(broken.evidence().failure)).toBe(true);
-      expect(observed).toMatchObject({ status: "refused", refusal: { code: "move-unfinished", class: "recoverable",
-      remedy: { argv: ["arc", "store", "migrate", "--import"] } } });
-    }
-  } finally { await broken.repair(); }
-  const gathering = (await h.git("git", [...scope, "for-each-ref", "--format=%(refname)", prefix])).stdout;
-  if (kind === "native") expect(gathering).not.toBe(""); else expect(gathering).toBe("");
-  expect(keepers).toContain(tip); expect(required).not.toBe(""); expect(landed).not.toBe("");
-  expect((await h.git("git", ["for-each-ref", "--format=%(refname) %(objectname)", keptPrefix])).stdout).toBe(keepers);
-  expect((await h.git("git", ["for-each-ref", "--format=%(refname) %(objectname)", journal])).stdout).toBe(required);
-  expect((await h.remote("git", ["rev-parse", transientSourceRef])).stdout.trim()).toBe(tip);
-  expect(await h.migrate()).toMatchObject({ status: "ok" });
-  expect((await h.git("git", [...scope, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/work/"])).stdout).toBe(landed);
-  expect((await h.git("git", ["for-each-ref", "--format=%(refname)", keptPrefix, journal])).stdout).toBe("");
-  expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", transientSourceRef])).stdout).toBe("");
 }, 60_000);

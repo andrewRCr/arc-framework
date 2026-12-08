@@ -37,10 +37,6 @@ import {
   v3IncomingEdgeId,
   v3PreflightId,
 } from "../../src/lib/work-unit/decompose-v3-schema.js";
-import { runCli } from "../helpers/run-cli.js";
-import { CLI_PATH } from "../helpers/cli-spawn.js";
-import { CLASSIFY_SCRIPT, runScript } from "../helpers/run-script.js";
-import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 
 const execFileAsync = promisify(execFile);
 const roots: string[] = [];
@@ -108,25 +104,6 @@ async function repositoryDependencies(repo: string) {
     cohortTemplate,
     writeEditorDocuments: async () => ({ ok: true as const, documents: [] }),
   };
-}
-
-async function genericPlanningLaneRepository() {
-  const repo = await mkdtemp(join(tmpdir(), "arc-generic-planning-lane-"));
-  roots.push(repo);
-  await git(repo, ["init", "-b", "main"]);
-  await git(repo, ["config", "user.name", "ARC Test"]);
-  await git(repo, ["config", "user.email", "arc@example.test"]);
-  await git(repo, ["commit", "--allow-empty", "-m", "base"]);
-  const baseHead = (await git(repo, ["rev-parse", "HEAD"])).trim();
-
-  await write(repo, ".arc/active/spec-origin.md", "# Spec: origin\n");
-  await write(repo, ".arc/backlog/ROADMAP.md", "# Roadmap\n");
-  await write(repo, ".arc/system/.internal/transitions/origin.json", "{}\n");
-  await git(repo, ["add", "."]);
-  await git(repo, ["commit", "-m", "add planning transition"]);
-  const planningHead = (await git(repo, ["rev-parse", "HEAD"])).trim();
-
-  return { repo, baseHead, planningHead };
 }
 
 async function startedRepository(options: {
@@ -2399,8 +2376,8 @@ describe("Git v3 repository plan", () => {
 
   it("forwards byte input through the repository raw Git boundary", async () => {
     const { repo } = await startedRepository();
-    const sentinel = "planning-lane raw input\n";
-    const sentinelPath = ".arc/reference/planning-lane-raw-input.txt";
+    const sentinel = "raw Git boundary input\n";
+    const sentinelPath = "raw-git-input.txt";
     await write(repo, sentinelPath, sentinel);
     const expectedObjectId = (await git(repo, ["hash-object", sentinelPath])).trim();
 
@@ -2410,55 +2387,6 @@ describe("Git v3 repository plan", () => {
 
     expect(new TextDecoder().decode(result.stdout).trim()).toBe(expectedObjectId);
   });
-
-  it("keeps local and hosted exact-ref verdicts aligned for generic transition records", async () => {
-    useInRepoStore();
-    const { repo, baseHead, planningHead } = await genericPlanningLaneRepository();
-    const runHosted = async (head: string) => await runCli([
-      "review",
-      "planning-lane",
-      baseHead,
-      head,
-      "--repository",
-      repo,
-    ], { cwd: repo, timeout: 30_000 });
-    const runLocal = async (head: string) => await runScript(CLASSIFY_SCRIPT, [
-      "planning-lane",
-      baseHead,
-      head,
-    ], {
-      cwd: repo,
-      env: { ARC_PLANNING_CLI: CLI_PATH, CLASSIFY_REPOSITORY_DIR: repo },
-      timeout: 30_000,
-    });
-
-    await expect(runHosted(planningHead)).resolves.toMatchObject({
-      exitCode: 0,
-      stdout: "planning\n",
-      stderr: "",
-    });
-    await expect(runLocal(planningHead)).resolves.toMatchObject({
-      exitCode: 0,
-      stdout: "planning\n",
-      stderr: "",
-    });
-
-    await write(repo, ".arc/system/.internal/scripts/check.sh", "exit 0\n");
-    await git(repo, ["add", "."]);
-    await git(repo, ["commit", "-m", "add executable rider"]);
-    const reviewedHead = (await git(repo, ["rev-parse", "HEAD"])).trim();
-
-    await expect(runHosted(reviewedHead)).resolves.toMatchObject({
-      exitCode: 0,
-      stdout: "reviewed\n",
-      stderr: "",
-    });
-    await expect(runLocal(reviewedHead)).resolves.toMatchObject({
-      exitCode: 0,
-      stdout: "reviewed\n",
-      stderr: "",
-    });
-  }, 30_000);
 
   it("binds a real started source and distinct base predecessor without mutating either checkout", async () => {
     const { repo, baseHead, sourceHead, completedMap, dependencies } = await startedRepository();

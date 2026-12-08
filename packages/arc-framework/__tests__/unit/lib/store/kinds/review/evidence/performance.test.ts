@@ -25,7 +25,7 @@ describe("atomic performed responses", () => {
     await assertReviewMapping({ records: [
       { reference: recordReferences["review/outcome"](owner, reviewOutcomeKey(outcome)), contents: [JSON.stringify(outcome)] },
       { reference: recordReferences["review/evidence"](owner, value.dispositionSet.dispositionSetId), contents: [JSON.stringify(value)] },
-    ], listing: [] });
+    ] });
   });
 
   it.each(["candidate", "errand", "delivery-member"] as const)("parses the complete %s response", (kind) => {

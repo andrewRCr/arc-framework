@@ -69,7 +69,6 @@ export const V3DecomposeCoreRefusalSchema = z.strictObject({
   evidence: V3DecomposeRefusalEvidenceSchema.optional(),
   remedy: SpineRemedySchema,
 });
-export type V3DecomposeCoreRefusal = z.infer<typeof V3DecomposeCoreRefusalSchema>;
 
 /** The first strict operation refusal carried end to end through retirement execution. */
 export const V3UncoveredRetirementContentRefusalSchema = z.strictObject({

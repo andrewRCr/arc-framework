@@ -93,7 +93,7 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
   await writeFile(join(cwd, ".arc/active/meta-example.md"), makeMetaFixture("example", {
     owner: "andrew", branch: "feat/example", workClass: "Light", taskList: "tasks-example.md",
     lastCompleted: "verification" }));
-  await writeFile(join(cwd, ".arc/active/tasks-example.md"), "# Task List: Example\n\n- [x] Verification complete\n");
+  await writeFile(join(cwd, ".arc/active/tasks-example.md"), "# Task List: Example\n\n### `[x]` **1.1 Verification**\n");
   const reviewCopy = resolveWorkUnitSpecExportPath("example");
   if (publication === true && fullFinal) {
     await mkdir(dirname(join(cwd, reviewCopy)), { recursive: true });
@@ -143,7 +143,7 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
     if (publication === "interrupted") await writeInterruptedPublicationClaim(cwd);
     else {
       const published = await runHandlerAt(cwd, () => handlePublish("example", {
-        json: true, lastCompleted: "verification", action: "Open the pull request",
+        json: true, action: "Open the pull request",
       }));
       expect(published.exitCode, published.stderr || published.stdout).toBe(0);
     }
@@ -341,7 +341,7 @@ describe("pre-publication delta coverage", () => {
     const selectedClaim = await readSubmissionBoundaryVersioned(cwd, "example");
     const staged = await git("diff", "--cached", "--name-only");
     await commit("record covered selection");
-    const retry = await runHandlerAt(cwd, () => handlePublish("example", { json: true, lastCompleted: "verification" }));
+    const retry = await runHandlerAt(cwd, () => handlePublish("example", { json: true }));
     expect.soft(selectedClaim).toEqual(claim);
     expect.soft(staged).toBe(resolveCandidateRecordRelativePath("example"));
     expect(retry.exitCode, retry.stdout + retry.stderr).toBe(1);

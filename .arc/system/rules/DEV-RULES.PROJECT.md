@@ -155,19 +155,19 @@ package-local filters stay native and package-relative. Focused execution does n
 quality gate. Test preparation may reuse a qualifying build, but the full `npm run build` declaration gate and both
 type checks remain required.
 
-The Linux job `Portability (concurrency guards) (linux)` runs on pull requests in the reviewed lane with `heavy` CI
-weight. Each night the `Full portability` workflow runs the whole suite on Windows and macOS at `main`'s head, and `gh
-workflow run full-portability.yml` takes a run on demand; each completed run's conclusion records whether its commit
-passes. The weekly schedule and an explicit `run_portability_pair=true` dispatch run the targeted pair. For a
-platform-sensitive change outside a work unit's phase-close process, push the branch and run `gh workflow run ci.yml
---ref <branch> -f run_portability_pair=true`. Check both platforms' results on the pushed head before the integration
-interlock.
+The Linux job `Portability (concurrency guards) (linux)` runs after successful setup and build on pull requests
+with `heavy` CI weight and on workflow dispatches. Each night the `Full portability` workflow runs the whole suite on
+Windows and macOS at `main`'s head, and `gh workflow run full-portability.yml` takes a run on demand; each completed
+run's conclusion records whether its commit passes. The weekly schedule and an explicit `run_portability_pair=true`
+dispatch run the targeted pair. For a platform-sensitive change outside a work unit's phase-close process, push the
+branch and run `gh workflow run ci.yml --ref <branch> -f run_portability_pair=true`. Check both platforms' results on
+the pushed head before the integration interlock.
 
 The store suites, every `store-ref-*` integration file, run in the `test:store` merge-gate check, selected by each
 suite's reach into the change, instead of in the integration tier. This departs from the quality-gates strategy's
 complete suite at the merge gate: for the store suites the gate rests on that reach and on the full run CI makes on
-every push to `main`, so a miss shows on `main` after merge rather than before it. The integration tier, the lane, and
-the Linux pull-request portability job leave the store suites out, as does a dispatched portability run whose change
+every push to `main`, so a miss shows on `main` after merge rather than before it. The integration tier and the
+Linux pull-request portability job leave the store suites out, as does a dispatched portability run whose change
 reaches none of them. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every suite in its
 per-change form.
 

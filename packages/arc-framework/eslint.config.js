@@ -55,7 +55,7 @@ const architectureBans = [
     ignores: [src("lib/terminal.ts"), src("lib/command-input/prompt-renderer.ts")], paths: ["@clack/prompts"],
     syntax: referenceSyntax('/^@clack\\/prompts$/'), predicates: ["clack"] },
   { files: [`src/lib/kernel/${TYPESCRIPT_SCOPE}`], predicates: ["kernel"] },
-  { files: [`src/${TYPESCRIPT_SCOPE}`], ignores: [subtree("scripts/cutover-window")], predicates: ["store-production"] },
+  { files: [`src/${TYPESCRIPT_SCOPE}`], predicates: ["store-production"] },
   { files: [`src/${TYPESCRIPT_SCOPE}`], predicates: ["store-reference"] },
   { files: [`__tests__/${TYPESCRIPT_SCOPE}`], predicates: ["store-tests"] },
   { files: [`src/${TYPESCRIPT_SCOPE}`], ignores: [`src/lib/layout/${TYPESCRIPT_SCOPE}`], predicates: ["layout-private"] },
@@ -64,9 +64,9 @@ const architectureBans = [
   { files: [`src/lib/store/concurrency/${TYPESCRIPT_SCOPE}`], predicates: ["store-concurrency"] },
   { files: [`src/${TYPESCRIPT_SCOPE}`], ignores: ["src/lib/git/identity.ts"], predicates: ["configured-identity"] },
   // Ratchets: today's violations are recorded in eslint-suppressions.json as a floor, drained to zero by rerouting.
-  { files: [`src/${TYPESCRIPT_SCOPE}`], ignores: [subtree("scripts/cutover-window")], predicates: ["store-raw-state"] },
-  { files: [`src/${TYPESCRIPT_SCOPE}`], ignores: [`src/lib/layout/${TYPESCRIPT_SCOPE}`, src("lib/store/registry.ts"), subtree("scripts/cutover-window")], predicates: ["surface-names"] },
-  { files: [`src/${TYPESCRIPT_SCOPE}`], ignores: [`src/lib/layout/${TYPESCRIPT_SCOPE}`, subtree("scripts/cutover-window")], predicates: ["work-unit-paths"] },
+  { files: [`src/${TYPESCRIPT_SCOPE}`], predicates: ["store-raw-state"] },
+  { files: [`src/${TYPESCRIPT_SCOPE}`], ignores: [`src/lib/layout/${TYPESCRIPT_SCOPE}`, src("lib/store/registry.ts")], predicates: ["surface-names"] },
+  { files: [`src/${TYPESCRIPT_SCOPE}`], ignores: [`src/lib/layout/${TYPESCRIPT_SCOPE}`], predicates: ["work-unit-paths"] },
   {
     files: [src("lib/kernel/canonical/canonical-json.ts")],
     ...restrictedReference("^zod(?:/.*)?$"),
@@ -78,7 +78,7 @@ const architectureBans = [
   },
   {
     files: [`src/${TYPESCRIPT_SCOPE}`],
-    ignores: [src("lib/active/meta-reader.ts"), src("scripts/validate-meta-spec.ts"), subtree("lib/store/kinds/meta")],
+    ignores: [src("lib/active/meta-reader.ts"), subtree("lib/store/kinds/meta")],
     syntax: [{ selector: 'CallExpression[callee.name="parseIdentifierList"]', message: "Read identifier lists through their owner" }],
   },
   {
@@ -89,7 +89,7 @@ const architectureBans = [
     })),
   },
   {
-    files: ["lib/errand/promote.ts", "lib/git/worktree-scaffold.ts", "lib/work-unit/pointer-record.ts",
+    files: ["lib/errand/promote.ts", "lib/git/worktree-scaffold.ts",
       "lib/work-unit/verbs/park-resume.ts", "lib/work-unit/verbs/stub.ts"].map(src),
     syntax: symbolSyntax("/^(MetaProjectionOverrides|renderMetaProjectionFile)$/", "Produce complete semantic meta records"),
   },

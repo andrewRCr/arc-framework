@@ -124,7 +124,7 @@ export function refObjectReadFixture(options: {
     }, lstat: async path => {
       if (path === gitDir) return { mtimeMs: 0, isDirectory: () => true } as Awaited<ReturnType<RefStorePorts["fs"]["lstat"]>>;
       throw missing(path);
-    }, readBytes: unexpected, writeBytes: unexpected, readdir: unexpected, mkdir: unexpected,
+    }, writeBytes: unexpected, readdir: unexpected, mkdir: unexpected,
     writeFile: unexpected, exclusiveCreate: unexpected, unlink: unexpected, realpath: unexpected,
     rename: unexpected, removeDirectory: unexpected },
     identity: async () => options.identity === undefined ? null : SlugSchema.parse(options.identity),

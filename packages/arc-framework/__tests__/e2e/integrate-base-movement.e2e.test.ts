@@ -7,7 +7,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
@@ -64,7 +64,7 @@ const META = `${makeMetaFixture(WORK_UNIT, {
   taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
   nextAction: "verification complete",
 })}\n## Completion Notes\n\nAdded one surface and its verification.\n`;
-const TASKS = "# Task List: Example\n\n- [x] Verification complete\n";
+const TASKS = "# Task List: Example\n\n### `[x]` **1.1 Verification**\n";
 
 /** Whether the running case is on the store, which holds the work unit's records off the branch, rather than on the
  * in-repo store, which keeps them as tracked files a case commits. */
@@ -288,7 +288,7 @@ async function publishedAtLanding(
   );
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
   const published = await runArc(
-    ["publish", WORK_UNIT, "--last-completed", "verification", "--action", "open the PR", "--json"],
+    ["publish", WORK_UNIT, "--action", "open the PR", "--json"],
     repository,
     { env },
   );
@@ -588,7 +588,6 @@ describe("regenerable base movement over the in-repo store", () => {
     const fixture = await publishedAtLanding({ branchPaths: paths.branch });
     await advanceFor(fixture, "overlapping-regenerable-only");
     await writeFile(join(fixture.repository, ".arc-fixture", "mergeable"), "false");
-    const oldHead = await git(fixture.repository, ["rev-parse", "HEAD"]);
 
     const result = await runCheckpoint(fixture);
 
@@ -603,23 +602,6 @@ describe("regenerable base movement over the in-repo store", () => {
         },
       },
     });
-    const coordinates = result["coordinates"] as { observedBaseOid: string };
-    expect(await takeContinuation(fixture, result)).toMatchObject({ state: "merged", nextAction: "run-quality-gates" });
-    const repairedHead = await git(fixture.repository, ["rev-parse", "HEAD"]);
-    expect(await git(fixture.repository, ["rev-list", "--parents", "-n", "1", "HEAD"]))
-      .toBe(`${repairedHead} ${oldHead} ${coordinates.observedBaseOid}`);
-    expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
-    expect(await git(fixture.repository, ["ls-files", "--unmerged"])).toBe("");
-    expect(await readFile(join(fixture.repository, ".arc", "backlog", "ROADMAP.md"), "utf8"))
-      .not.toContain("<<<<<<<");
-    await git(fixture.repository, ["push", "origin", HEAD_REF]);
-    await writeFile(join(fixture.repository, ".arc-fixture", "head-sha"), repairedHead);
-    const stillRefused = await runCheckpoint(fixture);
-    expect(stillRefused).toMatchObject({ state: "blocked", reason: "host-refused" });
-    expect(stillRefused["payload"]).not.toHaveProperty("checkpointHandle");
-    await writeFile(join(fixture.repository, ".arc-fixture", "mergeable"), "true");
-    const refreshed = await runCheckpoint(fixture);
-    expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ state: "ready", nextAction: "request-approval" });
   });
 
   it("offers a reconcile for an advance over the regenerable projection alone under a bound delivery plan", async () => {

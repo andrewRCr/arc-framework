@@ -25,7 +25,7 @@ it.each([false, true])("activates while the dependency stays held at its written
   }
   const store = former ? h.store : createClashDouble(h.store, { slug: edge, holders: [first.reference, second.reference] });
   const before = await Promise.all([first, second].map(record => h.store.read({ reference: record.reference }).then(lifecycleSuccess)));
-  const result = await repairCli(f, ["activate", "dependent", "--type", "feat", "--task", "Implement", "--action", "Continue"], { store });
+  const result = await repairCli(f, ["activate", "dependent", "--type", "feat", "--action", "Continue"], { store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference })).fields).toMatchObject({ state: "Active", dependsOn: [edge] });
   expect(await Promise.all([first, second].map(record => h.store.read({ reference: record.reference }).then(lifecycleSuccess)))).toEqual(before);

@@ -26,7 +26,6 @@ import {
   errandMergeCommandInputPolicyDeclarations,
   errandMergeCommandInputRegistration,
 } from "./handlers/errand-merge.js";
-import { housekeepCommandInputPolicyDeclarations } from "./handlers/housekeep.js";
 import { installationCommandInputPolicyDeclarations } from "./handlers/installation.js";
 import {
   integrationCommandInputPolicyDeclarations,
@@ -42,7 +41,6 @@ import {
   attestCommandInputPolicyDeclarations,
 } from "./handlers/lifecycle-delivery-review.js";
 import { logStandaloneInputRegistration } from "./handlers/log.js";
-import { planCheckInputRegistration, planCommandInputPolicyDeclarations } from "./handlers/plan.js";
 import {
   deliveryCommandInputPolicyDeclarations,
   deliveryCommandInputRegistrations,
@@ -109,7 +107,6 @@ import {
 import { userSyncCommandInputPolicyDeclarations } from "./handlers/user-sync.js";
 import type { CommandInputDeclaration } from "./lib/command-input/declaration.js";
 import { viewCommandInputPolicyDeclarations, viewCommandInputRegistration } from "./handlers/view.js";
-import { remedyRoadmapConflictInputPolicyDeclarations } from "./scripts/remedy-roadmap-conflict.js";
 import {
   validateFrontmatterInputPolicyDeclarations,
   validateFrontmatterInputRegistration,
@@ -133,7 +130,6 @@ export const commandInputRegistrations = [
   ...errandCommandInputRegistrations,
   errandMergeCommandInputRegistration,
   ...locusCommandInputRegistrations,
-  planCheckInputRegistration,
   ...deliveryCommandInputRegistrations,
   ...deliveryExecutionCommandInputRegistrations,
   deliveryEntryCommandInputRegistration,
@@ -173,7 +169,6 @@ export const commandInputPolicyDeclarations = [
   ...configCommandInputPolicyDeclarations,
   ...errandCommandInputPolicyDeclarations,
   ...errandMergeCommandInputPolicyDeclarations,
-  ...housekeepCommandInputPolicyDeclarations,
   ...initCommandInputPolicyDeclarations,
   ...installationCommandInputPolicyDeclarations,
   ...integrationCommandInputPolicyDeclarations,
@@ -181,7 +176,6 @@ export const commandInputPolicyDeclarations = [
   ...lifecycleCommandInputPolicyDeclarations,
   ...attestCommandInputPolicyDeclarations,
   ...locusCommandInputPolicyDeclarations,
-  ...planCommandInputPolicyDeclarations,
   ...deliveryCommandInputPolicyDeclarations,
   ...deliveryExecutionCommandInputPolicyDeclarations,
   ...deliveryEntryCommandInputPolicyDeclarations,
@@ -209,7 +203,6 @@ export const commandInputPolicyDeclarations = [
   ...userInboxListCommandInputPolicyDeclarations,
   ...userSyncCommandInputPolicyDeclarations,
   ...viewCommandInputPolicyDeclarations,
-  ...remedyRoadmapConflictInputPolicyDeclarations,
   ...refStoreCommandInputPolicyDeclarations,
   ...validateFrontmatterInputPolicyDeclarations,
   ...infrastructureCommandInputPolicyDeclarations,

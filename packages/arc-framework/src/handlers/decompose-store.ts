@@ -20,12 +20,6 @@ import { runStoreDecomposeRevision } from "../lib/decompose/revision.js";
 /** Run one validated store-mode invocation without touching repository-backed decomposition. */
 export async function runStoreDecomposeCommand(input: DecomposeCommandInput,
   base: Omit<VerbBase, "identity" | "store"> & { store: Store }): Promise<DecomposeResult<unknown> | DecomposeDispatchRefusal> {
-  if (input.advanceBase !== undefined) return refusal("unsupported",
-    `No base is advanced for a stored cut. Preview it with arc decompose ${input.origin} --finish.`,
-    ["arc", "decompose", input.origin, "--finish"]);
-  if (typeof input.finish === "string") return refusal("finish-map-operand",
-    `The cut map is stored. Preview it with arc decompose ${input.origin} --finish.`,
-    ["arc", "decompose", input.origin, "--finish"]);
   let identity: string;
   try { identity = await resolveUserIdentity(base.io.exec); }
   catch (error) { return refusal("identity-required", `Resolve the configured ARC identity, then retry: ${detail(error)}`, ["arc", "init"]); }

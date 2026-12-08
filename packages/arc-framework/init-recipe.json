@@ -47,7 +47,6 @@
     { "target": "reference/supplemental/analysis/*", "class": "Framework" },
     { "target": "reference/supplemental/research/*", "class": "Framework" },
     { "target": "reference/templates/arc/*", "class": "Framework" },
-    { "target": "reference/templates/arc/merge-gate/*", "class": "Framework" },
     { "target": "reference/templates/arc/work-unit/*", "class": "Framework" },
     { "target": "reference/templates/arc/work-unit/spec/*", "class": "Framework" },
     { "target": "reference/templates/project/*", "class": "Framework" },

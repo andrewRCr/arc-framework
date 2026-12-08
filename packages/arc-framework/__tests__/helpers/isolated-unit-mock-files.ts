@@ -38,7 +38,6 @@ export const ISOLATED_UNIT_MOCK_FILES = [
   "__tests__/unit/handlers/lifecycle-verbs.test.ts",
   "__tests__/unit/handlers/lifecycle-prompt-refusals.test.ts",
   "__tests__/unit/handlers/lifecycle.test.ts",
-  "__tests__/unit/handlers/off-branch-write-context.test.ts",
   "__tests__/unit/handlers/recover-envelope-boundary.test.ts",
   "__tests__/unit/handlers/release/commit-close.test.ts",
   "__tests__/unit/handlers/release/commit.test.ts",

@@ -29,7 +29,7 @@ async function fixture(verb: Verb, former: boolean) {
 }
 function argv(verb: Verb): string[] {
   switch (verb) {
-    case "activate": return [verb, "example", "--type", "feat", "--task", "Implement", "--action", "Continue"];
+    case "activate": return [verb, "example", "--type", "feat", "--action", "Continue"];
     case "abandon": return [verb, "example", "--yes"];
     case "start": case "materialize": return [verb, "example", "--here"];
     case "pause": return [verb, "example", "--reason", "Waiting"];

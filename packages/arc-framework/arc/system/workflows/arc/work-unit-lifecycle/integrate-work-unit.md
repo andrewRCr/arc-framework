@@ -590,13 +590,12 @@ stops.
 `reconcile / reconcile-base` and `reconcile / reconcile-regenerable` enter the base-merge arm by invoking the
 checkpoint's supplied `remedy.argv` unchanged. The remedy binds the checkpoint's exact movement observation and
 Candidate head. `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and
-`head-contained-by-base / rerun-checkpoint` restart this step. `blocked / stop`, `conflict / stop`, and
-`regenerable-refused / stop` stop before every later fire point. Before stopping, render the supplied semantic
-reason, detail, decisive coordinates, and `continuation` remedy or terminal explanation.
-`skipped-clean / continue-reconcile` restarts this step without a push. On `merged / run-quality-gates`, request
-`arc check new-head --from <pre-merge head>`, using the returned `expectedHead`; when the result's `dependencyChange` is
-not null, reinstall the project's dependencies first. Make no applicability or review judgment before the checkpoint
-classifies the exact target.
+`head-contained-by-base / rerun-checkpoint` restart this step. `blocked / stop` and `conflict / stop` stop before every
+later fire point. Before stopping, render the supplied semantic reason, detail, decisive coordinates, and `continuation`
+remedy or terminal explanation. `skipped-clean / continue-reconcile` restarts this step without a push. On
+`merged / run-quality-gates`, request `arc check new-head --from <pre-merge head>`, using the returned `expectedHead`;
+when the result's `dependencyChange` is not null, reinstall the project's dependencies first. Make no applicability or
+review judgment before the checkpoint classifies the exact target.
 
 For `merged / run-quality-gates` only, push the reconciled head.
 
@@ -726,7 +725,7 @@ Interpret a self-teardown result explicitly:
 - **Cannot husk:** Dirty tree, unproven preservation, and blocked user-surface reconciliation are atomic refusals —
   the worktree remains branched and unchanged. Resolve a dirty tree or user-surface block and re-run. If preservation
   cannot be proven in place, inspect and dispose from outside the worktree. Stop at this step until the refusal is
-  resolved; there is no `--force` escape.
+  resolved.
 
 An outside re-run may physically remove only a clean stamped husk whose live `HEAD` still equals its stamp. A dirty
 or moved-`HEAD` husk is refused. The no-argument sweep refuses to run from inside a husk.

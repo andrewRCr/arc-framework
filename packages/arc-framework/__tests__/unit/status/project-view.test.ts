@@ -19,7 +19,6 @@ import type { ExecResult, GitExec } from "../../../src/lib/git/exec.js";
 import { canonicalDigest } from "../../../src/lib/kernel/canonical/canonical-json.js";
 import {
   createProspectiveTransitionOverlay,
-  createValidatedTransitionOverlay,
   transitionOverlayCompositionInput,
 } from "../../../src/lib/work-unit/transition-overlay.js";
 import { meta, oracleMeta, makeInFlightExec, record, inFlightRecord } from "../../helpers/status-view-fixtures.js";
@@ -401,21 +400,6 @@ describe("composeProjectReadinessView", () => {
     expect(input.records.some((record) => record.slug === oldSlug)).toBe(false);
     expect(input.records.some((record) => record.slug === newSlug)).toBe(true);
     expect(input.records.some((record) => record.slug === sibling)).toBe(true);
-
-    const validated = await resolveProjectReadinessViewInput({
-      cwd: root,
-      localRefs: { exec, baseBranch: "main" },
-      prospective: { currentBranch: newBranch },
-      transitionOverlays: [
-        transitionOverlayCompositionInput(createValidatedTransitionOverlay({
-          origin: oldSlug,
-          sourceBranch: oldBranch,
-        })),
-      ],
-    });
-    expect(validated).toEqual(input);
-    expect(composeProjectReadinessView({ ...validated, renderedRef: "abc1234" }))
-      .toBe(composeProjectReadinessView({ ...input, renderedRef: "abc1234" }));
 
     const mergeCarried = await resolveProjectReadinessViewInput({
       cwd: root,

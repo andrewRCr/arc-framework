@@ -1,24 +1,24 @@
-/** Portable mapped lanes retain repository source order and policy results. */
+/** Portable review lanes retain repository source order and policy results. */
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
 import { createReviewCheckout } from "../../../helpers/store/review-checkout.js";
-import { lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
+import { bindNativeReviewPorts } from "../../../helpers/store/native-review-ports.js";
 import { candidateFixture } from "../../../helpers/store/tracked-write-fixture.js";
-import { createLocalReviewPreparationFixture } from "../../../fixtures/local-review-preparation.js";
-import { createLocalMappingFixture, mappingOperation } from "../../../fixtures/review-mapping.js";
+import { storedLocalProducer } from "../../../fixtures/stored-local-producer.js";
 import { createHostedHandleFixture } from "../../../fixtures/hosted-review.js";
-import { serializeCandidateManagedRecord } from "../../../../src/lib/work-unit/candidate-attestation.js";
-import { mapReviewRecords } from "../../../../src/lib/store/kinds/review/mapping.js";
+import { writeCandidateRecord } from "../../../../src/lib/store/kinds/review/candidate/access.js";
+import { RepositoryGitCommonStatePublisher } from "../../../../src/lib/git-common-state.js";
 import { createReviewCompositionContext } from "../../../../src/scripts/review-gate/runtime/composition-context.js";
-import { LocalReviewResultReader } from "../../../../src/scripts/review-gate/hosts/local/review-result-reader.js";
+import { LocalReviewOperationStateStore } from "../../../../src/scripts/review-gate/hosts/local/operation-state-store.js";
+import { LocalForwardReviewReceiptStore } from "../../../../src/scripts/review-gate/hosts/local/receipt-store.js";
 import { LocalApprovedDispositionRecordStore } from "../../../../src/scripts/review-gate/hosts/local/disposition-record-store.js";
-import { createRepositoryReviewResultReader } from "../../../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
+import { createReadOnlyRepositoryReviewResultReader, createRepositoryReviewResultReader } from "../../../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { confirmLocalReviewTarget } from "../../../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { resolveEvidenceBoundReviewPolicy } from "../../../../src/scripts/review-gate/policy/review-policy-evidence.js";
 import { projectReviewPolicyAttempt } from "../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { recordHostedRequestAdmission, acknowledgeHostedRequest, recordHostedAwaitAttempt, readLaneProgress, laneProgressOperationId }
   from "../../../../src/scripts/review-gate/lane-progress.js";
-import type { ReviewResultReader } from "../../../../src/scripts/review-gate/core/ports.js";
+import type { ReviewOperationStateStore } from "../../../../src/scripts/review-gate/core/ports.js";
 import { createNativeReviewPerformanceFixture } from "../../../fixtures/native-review-performance.js";
 import { reviewEvidenceFixture } from "../../../fixtures/review-evidence.js";
 import { localOutcome } from "../../../fixtures/review-outcome.js";
@@ -30,56 +30,61 @@ import { publishNativeConditionalPass } from "../../../../src/scripts/review-gat
 import { createReviewTarget } from "../../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { readStandardPassCounts } from "../../../../src/scripts/review-gate/runtime/lane-pass-counts.js";
 
-it.each(["fallback", "retry"] as const)("preserves a mapped %s lane's terminal producer and source-order policy", async kind => {
+async function finishHostedFallback(store: ReviewOperationStateStore, projectId: string, lineage: {
+  kind: "candidate"; candidateId: ReturnType<typeof candidateFixture>["attestation"]["candidateId"];
+}) {
+  let tick = 0;
+  const now = () => new Date(Date.parse("2026-10-20T12:00:00Z") + tick++ * 1000).toISOString();
+  for (const provider of ["coderabbit-pr", "codex-pr"] as const) {
+    const handle = createHostedHandleFixture({ repositoryId: projectId, lineage, provider });
+    const admission = await recordHostedRequestAdmission(store, { repositoryId: projectId, lineage,
+      request: { schemaVersion: 1, target: handle.target, provider, coverage: "complete" },
+      reviewTarget: handle.admission.reviewTarget, requirement: handle.admission.requirement,
+      actorIdentity: handle.admission.actorIdentity, authorizeCapacity: async () => {}, now: now() });
+    if (admission.state !== "admitted") throw new Error(JSON.stringify(admission));
+    expect(admission.admission).toEqual(handle.admission);
+    await acknowledgeHostedRequest(store, { admission: admission.admission, handle, now: now() });
+    await recordHostedAwaitAttempt(store, { repositoryId: projectId, now: now(), result: provider === "coderabbit-pr"
+      ? { schemaVersion: 1, mode: "review-hosted-await", handle, state: "rate-limited", nextAction: "try-next-source" }
+      : { schemaVersion: 1, mode: "review-hosted-await", handle, state: "clean", nextAction: "complete",
+        reviewUrl: "https://example.invalid/review" } });
+  }
+}
+
+it.each(["fallback", "retry"] as const)("preserves a stored %s lane's terminal producer and source-order policy", async kind => {
   const h = createReviewHarness(), projectId = "123e4567-e89b-42d3-a456-426614174099";
   await h.seedProject(projectId);
   const primary = await h.seedMeta("example"), candidate = candidateFixture();
-  if (primary.reference.owner.type !== "work-item" || primary.reference.owner.uid === undefined) throw new Error("Expected the native generation");
+  const owner = primary.reference.owner;
   const lineage = { kind: "candidate" as const, candidateId: candidate.attestation.candidateId };
-  const imported = { workItems: [{ kind: "work-unit" as const, slug: "example", uid: primary.reference.owner.uid, live: true }],
-    candidates: [{ workItem: primary.reference.owner.uid, versions: [{ commit: "a".repeat(40),
-      content: serializeCandidateManagedRecord(candidate) }], current: serializeCandidateManagedRecord(candidate), boundary: null }] };
-  const fixture = await createLocalMappingFixture({ repositoryId: projectId, lineage,
-    vehicle: { kind: "work-unit", identity: "example" }, imported });
-  let store = fixture.dependencies.operationStore, resultReader: ReviewResultReader = fixture.resultReader;
-  let input: ReturnType<typeof fixture.input>;
   const handle = createHostedHandleFixture({ repositoryId: projectId, lineage });
+  const target = handle.admission.reviewTarget;
+  const coordinates = { lane: "standard" as const, repositoryId: projectId, headSha: target.headSha, lineage };
+  const producerCheckout = await createReviewCheckout(h);
+  onTestFinished(producerCheckout.cleanup);
+  await writeCandidateRecord(producerCheckout.cwd, "example", candidate, null, { store: h.store, owner });
+  const publisher = new RepositoryGitCommonStatePublisher(producerCheckout.exec, producerCheckout.cwd);
+  const store = new LocalReviewOperationStateStore(publisher);
+  const { inFlight } = bindNativeReviewPorts({ store: h.store, owner, publisher, projectId: h.projectId });
+  let requirement = handle.admission.requirement;
   if (kind === "retry") {
-    await fixture.conclude("failed");
-    const retry = await fixture.prepare();
-    await fixture.conclude("clean", retry);
-    input = fixture.input();
+    const subject = { repositoryId: projectId, lineage, vehicle: { kind: "work-unit" as const, identity: "example" }, publisher };
+    const repository = storedLocalProducer({ ...subject, operations: store });
+    const receipts = new LocalForwardReviewReceiptStore(publisher, projectId);
+    const state = await repository.prepare();
+    requirement = state.requirement;
+    const failed = await repository.conclude(state, "failed");
+    await receipts.appendReceipt(failed.receipt, 0);
+    const clean = await repository.conclude(await repository.prepare(), "clean");
+    await receipts.appendReceipt(clean.receipt, 1);
+    const native = storedLocalProducer({ ...subject, operations: inFlight });
+    await native.conclude(await native.prepare(), "failed");
+    await native.conclude(await native.prepare(), "clean");
   } else {
-    const hosted = createLocalReviewPreparationFixture({ repositoryId: projectId });
-    store = hosted.dependencies.operationStore;
-    let tick = 0;
-    const now = () => new Date(Date.parse("2026-10-20T12:00:00Z") + tick++ * 1000).toISOString();
-    for (const provider of ["coderabbit-pr", "codex-pr"] as const) {
-      const handle = createHostedHandleFixture({ repositoryId: projectId, lineage, provider });
-      const admission = await recordHostedRequestAdmission(store, { repositoryId: projectId, lineage,
-        request: { schemaVersion: 1, target: handle.target, provider, coverage: "complete" },
-        reviewTarget: handle.admission.reviewTarget, requirement: handle.admission.requirement,
-        actorIdentity: handle.admission.actorIdentity, authorizeCapacity: async () => {}, now: now() });
-      if (admission.state !== "admitted") throw new Error(JSON.stringify(admission));
-      expect(admission.admission).toEqual(handle.admission);
-      await acknowledgeHostedRequest(store, { admission: admission.admission, handle, now: now() });
-      await recordHostedAwaitAttempt(store, { repositoryId: projectId, now: now(), result: provider === "coderabbit-pr"
-        ? { schemaVersion: 1, mode: "review-hosted-await", handle, state: "rate-limited", nextAction: "try-next-source" }
-        : { schemaVersion: 1, mode: "review-hosted-await", handle, state: "clean", nextAction: "complete",
-          reviewUrl: "https://example.invalid/review" } });
-    }
-    input = { projectId, ...imported, gate: [...hosted.operations.values()].map(({ state, version }) => mappingOperation(state, version)) };
-    resultReader = new LocalReviewResultReader({ operationIndex: { readOperationSnapshot: async () => ({ status: "complete",
-      records: [...hosted.operations.values()] }) }, sourceStore: hosted.dependencies.sourceStore,
-      receiptIndex: { readReceiptEntries: async () => [], readReceiptReference: async () => null },
-      outcomeStore: { readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
-        appendOutcome: async () => { throw new Error("Unexpected frontline outcome"); } } });
+    await finishHostedFallback(store, projectId, lineage);
+    await finishHostedFallback(inFlight, projectId, lineage);
   }
-  const target = fixture.state.target, coordinates = { lane: "standard" as const, repositoryId: projectId,
-    headSha: target.headSha, lineage };
-  const mapped = mapReviewRecords(input);
-  lifecycleSuccess(await h.store.batch({ writes: mapped.records.map(record => ({ action: "put", reference: record.reference,
-    expected: null, content: record.contents[0]! })), provenance: { verb: "review", lifecycleAction: "create" } }));
+  const resultReader = createReadOnlyRepositoryReviewResultReader(publisher, projectId);
   const checkout = await createReviewCheckout(h, { script: [
     { match: ["check-ref-format", "refs/heads/main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: target.headSha }] },
@@ -98,8 +103,7 @@ it.each(["fallback", "retry"] as const)("preserves a mapped %s lane's terminal p
   const whole = await store.readOperation(laneProgressOperationId(coordinates));
   expect(await context.family.ports.inFlight.readOperation(laneProgressOperationId(coordinates)))
     .toMatchObject({ version: 0, state: { ...whole.state, workItem: primary.reference.owner } });
-  const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = kind === "retry"
-    ? fixture.state.requirement : handle.admission.requirement;
+  const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = requirement;
   const request = { schemaVersion: 1, lane: "standard", target: kind === "retry"
     ? { repository: "owner/repo", pullRequest: null, headSha: target.headSha } : handle.target,
     standardReview: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count },

@@ -3,7 +3,7 @@ import { chmod, mkdir, readFile, rename, symlink, writeFile } from "node:fs/prom
 import { lstatSync, readdirSync, rmdirSync, unlinkSync } from "node:fs";
 import { walkProjectionRoots } from "../../../../src/lib/store/projection/engine-walk.js";
 import { readRemovalProjectionRoots } from "../../../../src/lib/store/projection/removal-files.js";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startProjection } from "../../../../src/lib/store/projection/engine.js";
 import { renderStampedFile } from "../../../../src/lib/store/projection/stamp.js";
@@ -142,31 +142,35 @@ describe("the command's projected-root walk", () => {
     }
   });
 
-  it("retains an ownerless backlog file and adopts after it moves to an eligible path, without walking private roots", async () => {
+  it("walks nested personal folders and retains ownerless files until they move to eligible paths", async () => {
     const h = await createEngineFixture(directories);
-    const paths = [".arc/backlog/planned/new.md", ".arc/user/andrew/.internal/secret.md",
-      ".arc/user/andrew/work/.internal/secret.md", ".arc/completed/new.md"];
+    const identityInternal = join(h.checkout, ".arc/user/andrew/.internal");
+    const backlog = ".arc/backlog/planned/new.md", nested = ".arc/user/andrew/work/.internal/secret.md";
+    const paths = [backlog, ".arc/user/andrew/.internal/secret.md", nested, ".arc/completed/new.md"];
     for (const path of paths) {
       await mkdir(dirname(join(h.checkout, path)), { recursive: true });
       await writeFile(join(h.checkout, path), "new file\n");
     }
-    await symlink(join(h.checkout, ".arc/user/andrew/.internal"), join(h.checkout, ".arc/backlog/internal-link"), "dir");
+    await symlink(identityInternal, join(h.checkout, ".arc/backlog/internal-link"), "dir");
     const native = h.ports();
     const result = await startProjection({ store: h.store, checkout: h.checkout, ports: () => ({ ...native,
       walkFs: { readdir: path => {
-        if (path.split(sep).includes(".internal")) throw new Error("Private folders must not be probed by discovery");
+        if (path === identityInternal) throw new Error("The identity root's .internal folder must not be probed");
         return readdirSync(path, { withFileTypes: true });
       } },
     }) });
-    expect(result).toMatchObject({ kind: "ready", discovered: [paths[0]] });
-    expect((await h.disk()).entries[paths[0]!]).toMatchObject({ kind: "ownerless", refused: { remedy: { text: expect.any(String) } } });
-    expect(Object.keys((await h.disk()).entries).sort()).toEqual([h.path, paths[0]!].sort());
+    expect(result).toMatchObject({ kind: "ready", discovered: [backlog, nested] });
+    const entries = (await h.disk()).entries;
+    for (const path of [backlog, nested]) {
+      expect(entries[path]).toMatchObject({ kind: "ownerless", refused: { remedy: { text: expect.any(String) } } });
+    }
+    expect(Object.keys(entries).sort()).toEqual([h.path, backlog, nested].sort());
     const repaired = ".arc/user/andrew/scratch/new.md";
     await mkdir(dirname(join(h.checkout, repaired)), { recursive: true });
-    await rename(join(h.checkout, paths[0]!), join(h.checkout, repaired));
+    await rename(join(h.checkout, backlog), join(h.checkout, repaired));
     await startProjection({ store: h.store, checkout: h.checkout });
     const index = await h.disk(), adopted = index.entries[repaired];
-    expect(index.entries[paths[0]!]).toBeUndefined();
+    expect(index.entries[backlog]).toBeUndefined();
     if (adopted?.kind !== "record") throw new Error("The repaired personal path did not adopt");
     expect(success(await h.store.read({ reference: adopted.reference })).content).toBe("new file\n");
   });

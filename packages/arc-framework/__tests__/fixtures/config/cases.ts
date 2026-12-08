@@ -11,7 +11,6 @@ export const EMPTY_CONFIG_VALIDATION_PASS_LINES = [
   "PASS  hooks.pre_commit: [absent, default: enabled]",
   "PASS  hooks.commit_msg: [absent, default: enabled]",
   "PASS  hooks.pre_push: [absent, default: enabled]",
-  "PASS  hooks.task_numbering: [absent, default: error]",
   "PASS  hooks.subject_max_length: 72",
   "PASS  hooks.body_max_lines: 100",
   "PASS  hooks.body_max_line_length: 100",
