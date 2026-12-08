@@ -227,9 +227,10 @@ ambient context (§ 1).
 
 - _Goal:_ Phase 2's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
-    - Request `arc check segment`.
-    - Count `markdown-fix.test.ts`'s five large-corpus cases with § 5's counter, their tests unchanged since Task
-      1.1.a.
+- _Outcome:_ Held at `87a79b7d`. `arc check segment` passed. With `markdown-fix.test.ts` unchanged since `a6cb1bec`,
+  § 5's counter, complete on a clean checkout, records its five large-corpus cases at 72 Git starts against 1,188
+  (93.9% fewer, against at least 80%): 16 and 14 for the bounded-literal-batch cases, 14 for each preflight. The file
+  as a whole starts 256 against 1,400.
 
 ## **Phase 3:** Each slow fixture built once per file
 
