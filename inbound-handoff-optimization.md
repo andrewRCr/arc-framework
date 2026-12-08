@@ -210,3 +210,33 @@
 - _Captured during:_ `cutover-flip`'s review sweep, `5.h__working-memory-checkout` (Owner, 7:24 pm CT 2026-11-25);
   placed by `project-manager.ARC`.
 
+### `[ ]` **Stop re-reading the whole load set after every compaction (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `82f78cd9`
+
+- _Observation:_ The guidance audit mined 56 Claude Code transcripts of this repository's checkouts (10-20 to 12-08).
+  They hold 542 compactions: a median of 5 a session and 133 in the longest. After each one, recovery re-reads the
+  whole start-of-session set. The six files (`DEV-RULES.ARC`, `DEV-RULES.PROJECT`, the two briefs, `STRATEGY-INDEX`,
+  working memory; 97,098 bytes at `3803f2b580`) were read 2,554 times and returned 43.3 MB, which is 53% of all text
+  `Read` returned in those sessions: about 72 KB for each start or compaction, and 456 KB in the median session. With
+  the skill listing (19.5 KB), re-injected skills (12.5 KB) and instruction files (9.7 KB), each start or compaction
+  loads about 114 KB.
+  - `session-recover.md` (13.2 KB) was itself read 508 times in 48 sessions, about ten times a session. 11.9 KB of it
+    tells the session how to run `arc recover audit`, read its verdict, load the set and resume. One whole result of
+    that command is 33.8 KB of JSON: 31.3 KB is a roster of all 15 registered checkouts, and the verdict, the files to
+    read and the workflow to resume are 2.5 KB of data with no instruction. The result is too large for the harness to
+    show whole, so a session that runs the command as written gets a 2 KB preview that ends before the verdict.
+  - `session-handoff.md` is 35.2 KB, of which about 23 KB is steps a command could perform or print: the probe's
+    fields, the path dispatch, the update steps, the sync, and the spoken confirmation. `arc handoff write` ran 70
+    times in 15 sessions. The probe's result is 29.8 KB, 29.7 KB of it the same roster.
+
+- _Approach:_ three moves, in order of saving.
+  - Recovery restores what compaction lost, not the whole set: a short digest of the rules, or only the files the
+    summary no longer covers. Every byte cut from the set saves about six in the median session.
+  - `arc recover audit` prints its verdict, the files to read and the workflow to resume as text, so
+    `session-recover.md` loads only when the verdict is a stop.
+  - `arc handoff write` performs the path its probe selected and prints the confirmation.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file. Its entries
+  for `loadset-composition` and `cli-output-contract` carry the load figures and the result sizes.
+
