@@ -742,3 +742,30 @@
 - _Captured during:_ `cutover-flip`'s review sweep, `3.4b__frontline-sibling-refusal` (Owner, 7:24 pm CT
   2026-11-25); placed by `project-manager.ARC`.
 
+### `[ ]` **Read review-governing inputs from base, so a change cannot steer its own local review**
+- _Created:_ `2026-12-08`
+- _Id:_ `cf6a71da`
+
+- _Folds:_ personal § Work Unit `50d529f5` ("A change that edits its own review rubric can steer its own local review")
+
+- _Decision:_ the Owner, 5:01 pm CT 2026-12-08, in `draft-design.REI` ("yes - agreed"), to a scope call asking that
+  this be captured for `project-manager.ARC` to place. Placed here because this unit already extracts the
+  evaluator-independent seam that composes assurance from "the active meta, installed method files, and rubric
+  binding" (its draft, the routed obligation projection), which is where the source of those inputs is decided.
+
+- _Observation:_ local review reads the rubric from the preparing checkout (`createLocalReviewRubricBindingPort`) and
+  prints a project dimension's instruction text verbatim, so a change that edits its rubric can put its own conclusion
+  into ARC's printed instructions. The same class, stated as a limit in `review-evaluator-isolation`'s draft: inside a
+  review root the new setting `review.root_commands` (the commands an evaluator may run there) is read from the
+  reviewed head's `arc-config.yml`, so a change can widen its own list. The method files' activity flags are read the
+  same way. Each edit shows in the reviewed diff, but nothing stops it taking effect in that change's own review.
+
+- _Approach:_ decide which review-governing inputs bind from the base (or the last reviewed state) rather than from the
+  change under review, as a forge reads branch protection and CODEOWNERS from the target branch: at least the rubric,
+  `review.root_commands` and method activity. A change to them takes effect for the next change, and the review of
+  the change that edits them names the edit. State it as a strong default with an explicit override the user or code
+  owner approves (the ARC flexibility line), and agree the seam with `review-evaluator-isolation` and
+  `review-evaluator-launch`.
+
+- _Captured during:_ `project-manager.ARC`, placing `draft-design.REI`'s capture, 2026-12-08.
+
