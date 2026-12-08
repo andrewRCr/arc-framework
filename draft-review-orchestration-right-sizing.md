@@ -29,8 +29,6 @@
 - **Open:**
     - The fix check's round 1 repairs are written. A second round, given both sets of histories, waits for the Owner's
       word.
-    - Inbound entry `5d49a058` (from `review-evaluator-isolation`, 4:13 pm CT): what holds a review open on an
-      Owner-directed additional pass from the publish-ready mark up to publication. It waits for the Owner's pass.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
@@ -499,14 +497,23 @@ What this unit decides on that basis:
   with all findings disposed and their responses performed. A retained earlier attempt does not settle a lane by
   itself, as `projectHostedReservationDischarge` allows today. Closure is not the comparison: the chain says whether
   every look is finished, and the comparison says whether the last read still describes what would land.
-- An unconsumed Owner decision for an additional complete pass keeps a published head's review open (`9021e687`, from
-  `review-evaluator-isolation`; the Owner, 3:57 pm CT there and 4:14 pm CT here). Closure reads the stored decision
-  wherever the merge is decided, at the checkpoint and in the merge command's own plan, and the lane stays open until
-  that pass concludes at that head, by the route every vehicle has for another complete pass. Today, where the boundary
-  holds no hosted reservation, `readRoutedObligation` awaits `composeNativePublishedStatusGrants`, discards its result
-  and returns `readUnreservedObligation`, which reads `candidate-publish-ready` and `publication-pending` as settled
-  from the boundary's locus alone. The same decision from the publish-ready mark up to publication is inbound entry
-  `5d49a058`, open (Grooming Status).
+- An unconsumed Owner decision for an additional complete pass keeps the review open (`9021e687` and `5d49a058`, from
+  `review-evaluator-isolation`; the Owner, 3:57 and 4:13 pm CT there, 4:14 and 4:49 pm CT here). Closure reads the
+  stored decision wherever closure is read: at the publication ask, at publication, and wherever the merge is decided,
+  the checkpoint and the merge command's own plan. The lane stays open until that pass concludes at that head, by the
+  route every vehicle has for another complete pass, and the decision can be recorded after a lane has closed
+  (`code-review` § Convergence names what it carries; `ReviewAdditionalPassAuthorizationSchema`). After publication
+  today, where the boundary holds no hosted reservation, `readRoutedObligation` awaits
+  `composeNativePublishedStatusGrants`, discards its result and returns `readUnreservedObligation`, which reads
+  `candidate-publish-ready` and `publication-pending` as settled from the boundary's locus alone. Before publication
+  that unit read four more limits at `fc3d5274b3`. `readAdvancedPrePublicationReentry` refuses a new author judgment at
+  a settled Candidate boundary, so no command records the decision there. `isSettledStandard` counts
+  `awaiting-change-request` and `owner-accepted` as settled, so a re-marked Candidate can publish before the pass runs.
+  `integrate-work-unit` treats `Integrating` with no pull request as its own resumable state. And a stack member's
+  decision carries a `delivery-member` lineage that `readReviewReadinessBinding`, reading a `candidate` owner, does not
+  see. For an Errand and a singleton the first two are Candidate-boundary code that goes with the record, and reading
+  closure at publication covers the third. The fourth is the stack's: `delivery-rebuild-continuity` holds it as inbound
+  entry `c0af2980`, since a member keeps its Candidate until the rebuild.
 - A material fix that a base merge follows before its read: one read covers both, and the look that drew the fix did
   not meet the bar, so the lane rule already asks for another complete pass or an accepted stop. Today that case owes a
   complete pass (`confirmPerformedResponse` rejects a changed diff base and `proveReviewDeltaRange` needs a converged
@@ -738,6 +745,14 @@ Read from the code; this decides nothing:
   them.
 - The 2026-12-07 disposition rule (`0f143119`) splits by artifact: in a plan, cut trivia; in code, fix minor
   findings (`767b88d8`).
+- A cut-back recommendation cuts specification text, never capability (`28907845`; the Owner, 4:48 pm CT, in the
+  project manager's session). Where the trend rule (`16043aec`) or the disposition rule (`0f143119`) recommends cutting
+  back in place of another pass, it means removing over-specified text, and reworking a design is not narrowing it.
+  Dropping behavior the unit's purpose names is a separate scope decision for the Owner, put as one and naming where
+  the behavior goes. `review-model` § Successor passes gains the same sentence beside "splitting the change or
+  reworking its design". Basis: three pieces of review guidance name only shrinking moves as the alternative to another
+  pass, and sessions read them as leave to narrow scope; on 2026-12-08 `local-review-default`'s spec review cited
+  `review-model` as pointing "to cutting back, not more passes".
 - Fixes may be approved in advance, once per unit (the Owner, 2026-12-08). Approval before a fix stays the rule and the
   advance word is off unless given, at the gate where the review terms are shown. It covers fixes that agree with the
   reviewer's grade and stay inside the design. A decline, deferral, regrade, new design or growth in scope always
@@ -1296,7 +1311,8 @@ than forecast, the cut returns to the Owner with measured numbers.
   uses, `frontline-lane-removal`'s (The head-bound model).
 - Five inbound entries move to that unit with this boundary: `b082df4c`, `fc876e9d`, `efacf5ba`, `34b2d81e`,
   `1042abaa`. Its present scope text excludes review-fix authorization and review scope, so two of them need its
-  re-scope to admit them.
+  re-scope to admit them. A sixth was routed there on 2026-12-08 (the Owner, 4:49 pm CT): `c0af2980`, a stack member's
+  review held open on an Owner-directed additional pass (After the head moves).
 - How a design reaches a stack member's reviewers follows `cb1a25b2`'s answer here: through the brief, with no review
   copy on any member.
 
@@ -1345,8 +1361,8 @@ than forecast, the cut returns to the Owner with measured numbers.
   reasoning, as a typed stop the session takes to the Owner as accept or rerun. Nothing is written or cancelled on that
   refusal, so the cancel mark is not involved. A void of a run that counted is the lane's existing Owner-directed
   additional complete pass (`code-review` § Convergence); that unit builds nothing at the publication boundary, and
-  what holds a review open on that decision is designed here (`9021e687`; `5d49a058`, open). So this unit's ask carries
-  one new stop and one new line, and the two units share no seam in the policy driver.
+  what holds a review open on that decision is designed here (`9021e687`, `5d49a058`). So this unit's ask carries one
+  new stop and one new line, and the two units share no seam in the policy driver.
 - This unit's build rewrites `DEV-RULES.PROJECT` § Hosted CI before verification attests (The head-bound model). While
   `guidance.ARC` owns edits to the rule files, that edit goes through the project manager.
 
@@ -1480,9 +1496,11 @@ Five entries came from `review-source-authority`'s inbound list and are folded: 
 now a non-goal. The inbound list is empty; Design holds each entry's substance, by subject. `c968060e` arrived after
 the sort (2026-12-08, from `local-review-default`) and is folded under The head-bound model. `86c2932a` arrived the
 same day from `store-cross-call-sharing` and is folded there too. `dc02b5e4` arrived at 2:29 pm CT from
-`local-review-default` and is `frontline-lane-removal`'s (Non-goals). `9021e687` arrived at 3:58 pm CT from
-`review-evaluator-isolation` and is folded under After the head moves. `2b684c4c` arrived the same day from that unit
-(the Owner, 1:43 pm CT there, confirmed here at 2:06 pm CT) and is folded under The Owner-accepted stop.
+`local-review-default` and is `frontline-lane-removal`'s (Non-goals). `9021e687` (3:58 pm CT) and `5d49a058` (4:13 pm
+CT) arrived from `review-evaluator-isolation` and are folded under After the head moves; the second's stack-member part
+went to `delivery-rebuild-continuity` as `c0af2980`. `28907845` arrived at 4:48 pm CT from the project manager and is
+folded under Looks, findings and the ask. `2b684c4c` arrived the same day from that unit (the Owner, 1:43 pm CT there,
+confirmed here at 2:06 pm CT) and is folded under The Owner-accepted stop.
 
 The owner-review class in `160d770a` is left out as a non-goal (the Owner, 2:34 pm CT).
 
