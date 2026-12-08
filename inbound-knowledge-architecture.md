@@ -210,3 +210,23 @@
 
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
 
+### `[ ]` **Correction to `442269c5`, and a new finding: Codex cuts most reads of the rule files (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `038a6d2e`
+
+- _Observation:_ Entry `442269c5` says every headless brief points at `AGENTS.md` and none names a rules file. That
+  was a scan artifact: the scan read the harness's injected instruction file, not the brief. Of 802 headless Codex
+  briefs in this repository's checkouts (10-01 to 12-08), 419 name `DEV-RULES.PROJECT`, 339 `DEV-RULES.ARC` and 168 a
+  brief file; some also restate rules inline. The entry also has one line of 123 characters.
+  - **New.** Codex returns about 10,000 tokens of one command's output, keeping the head and the tail. Of 1,772 reads
+    of the rule files by headless runs, 965 (54%) came back cut, in 443 of the 519 sessions that read them. Of 435
+    whole-file `cat` reads, 322 (74%) were cut. `DEV-RULES.ARC` alone is about 9,300 tokens, and the two rule files
+    read together are about 16,000.
+  - How often a run then read the dropped part was not measured. In the audit's twelve pilot runs every run did, with
+    four to ten further commands.
+
+- _Approach:_ size what a delegated run must read so that one read returns it whole: smaller files, or a digest for
+  delegated work.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
+
