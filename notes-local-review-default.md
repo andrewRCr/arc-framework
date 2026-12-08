@@ -44,6 +44,19 @@ Recorded as the `draft-readiness` pass 2 record (the fresh loop's pass 1 of 2).
     - This repository's source-list switch is the project manager's to time.
 - **Withdrawn:** the landing rule and the quiet cutover; the project manager has dropped both from its notes.
 
+### Loop 3 — ended as re-entered (2026-12-08)
+
+Recorded as the `draft-readiness` pass 3 record (the third loop's pass 1 of 2).
+
+- **Pass 1.** 12 findings: 4 critical, 5 major, 3 minor. Verification was partial; the record's accounts say which
+  findings were read at source. Prompt `a592e5e8…`, report `f4f5dca7…`, reviewed draft `3cb9202a…`.
+- **Recurrence.** The fourth consecutive look with material findings on the lane's removal: 12, 7, 10, 9.
+- **Decision** (the Owner, 3:13 pm CT): split. This unit keeps the default; the removal was extracted to
+  `frontline-lane-removal`, which starts with a version boundary for stored review state. The cut landed at 3:23 pm
+  CT through the decomposition workflow.
+- **Carried forward:** the removal's findings from all three loops are evidence in that unit's draft. This unit took
+  two fixes of its own: the delivery-plan block with its remedy, and the narrowed off-value claim.
+
 ### Probes kept from the review
 
 - With `review.standard_sources: []` on a throwaway full-protection Errand: `arc review local prepare`, `attest` and
