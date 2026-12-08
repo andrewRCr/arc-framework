@@ -25,12 +25,6 @@
 - **Resolved:** every decision not listed under Open is under Design, by subject.
 - **Open:**
     - Reopened by the review, each the Owner's to settle (labels are pass 1's, in the unit's notes):
-        - The sequence's variants: what approves a partial Errand's landing (F6); hosted-only sources and code review
-          turned off (F8); which hosted run qualifies, and where its push sits (F11); and the archive under each
-          cadence (F12).
-        - With F8, from `local-review-default`'s design review: a routed review that cannot run has no exit today. An
-          accepted stop needs a completed pass, so an Errand whose first pass cannot run has none, and `bda801cf`'s
-          zero-pass stop covers only a `recommended` obligation.
         - Four separate choices: how each read's findings count toward closing the lane (F10); what happens to each
           kind of review record at teardown (F16); when a planning pass record becomes final (F17); and three items
           carried as open (F18): hosted CI standing in for the local new-head check (`7d37c13d`), the opt-in
@@ -93,14 +87,17 @@ One page, stated without mechanism, so it reads the same whichever records carry
 2026-12-08; the open items it left were settled the same day and are under Design. Three lines were reworded that day
 (the Owner, 1:01 pm CT), after the rule for a moved head and the test for a hand-resolved merge were decided (After the
 head moves): the CLI's and the agent's rows under Who decides, and the list of stops, which no longer names a base
-conflict resolved by hand because a design question covers it.
+conflict resolved by hand because a design question covers it. Five more were reworded at 2:29 pm CT, after the design
+review's findings on the sequence's variants (The sequence up to publication): item 4 of what must hold, steps 2, 4 and
+6 of the sequence, and the CLI's row.
 
 **What must hold**
 
 1. Review, verification and merge each bind to an exact head.
 2. A reviewer is never the author, and the session verifies every finding against source.
 3. Declining, deferring or regrading a finding, and stopping short of convergence, are the Owner's.
-4. Merge needs the Owner's approval of that exact head.
+4. Landing needs the Owner's approval: a merge, of that exact head; a partial Errand's push, by its change gate or
+   its last look's ask.
 5. A red gate is never reported green.
 6. The session never judges whether a check applies to its own commits.
 
@@ -108,18 +105,20 @@ conflict resolved by hand because a design question covers it.
 
 1. The gates and the author's own check at the finished head.
 2. Two fresh reads of that head, locally and before publication: the criteria read, which always runs and stays
-   its own lens (a work unit only; an Errand has no criteria), and the code pass. Both read the same head.
+   its own lens (a work unit only; an Errand has no criteria), and the code pass. Both read the same head. A project
+   with only hosted sources gets its code pass after publication.
 3. One ask for the findings of both, then the approved fixes, then a fresh read of each fix's range.
-4. Publication. The pull request is for people and CI.
+4. Publication. The pull request is for people and CI. For a partial Errand the push to base is the landing, and
+   the sequence ends there.
 5. Checks on the published head. Base movement is handled without the Owner unless it is costly.
-6. Merge of the exact head. The archive follows with no stop.
+6. The archive and the merge of the exact head, in the order the project's cadence sets, with no stop between.
 
 **Who decides**
 
 | Decided by | What                                                                                               |
 | ---------- | -------------------------------------------------------------------------------------------------- |
 | The CLI    | Which look comes next; what a recorded approval already covers; whether a review carries to a      |
-|            | moved head, and the range to read when it does not; the next command and the state it needs.       |
+|            | moved head, and what is read when it does not; the next command and the state it needs.            |
 |            | It carries results between steps.                                                                  |
 | The agent  | Verifying findings and proposing dispositions; authored text; resolving a base conflict that is    |
 |            | not a design question, disclosed at the merge ask.                                                 |
@@ -213,30 +212,45 @@ named code and constraints the specs need. The throughline above is what they se
   refuses a pointer used before (`verification-evidence-reused`); the first attestation makes no such check. What the
   record adds is which tree was verified, by whom and when. Decided (the Owner, 2026-12-08), after a proportionality
   read: add no verification record. The checkpoint reads what already exists at the head: `arc check`'s merge-gate
-  evidence for that tree, the hosted run whose `headSha` is the head (`2ee5a63e`), and the closed verification task. An
-  approved fix carries by its approved scope and a base merge by `arc check new-head`, as now. `arc check`'s pass
-  records are disposable, local to a checkout and keyed by the content a check reads (`checkContentKey`), so they are
-  not durable evidence: the checkpoint asks for the merge gate at the head, which reuses a pass for identical content
-  or runs. The hosted run is the durable witness where a project has one; without it the gate asked at the head is.
-  Which head was verified (the Owner, 2:06 pm CT, after the design review's findings 3 and 4): one binding point and no
-  new record. The CLI, which launches both reads, binds the head and the design parts it hands out at that launch, and
-  each read's record takes both from the launch; nothing reads `HEAD` afterwards. It also records the head with the
-  author's criteria marks when they are written, in the code-head field a store write already carries (`Arc-Code-Head`,
-  `commit-provenance.ts`); the session never types a head. Every path then has a witness, the one with no criteria read
-  included. Turned down: no witness where no criteria read ran, with the report saying the marks are the author's
-  alone, which puts an exception into "verification binds to an exact head". The paths with no criteria read today are
-  the declined offer and the skip where no subagent can run; a setting that turns the read off is
-  `review-activity-contracts`'.
+  evidence for that tree, the host's required checks at the published head (`2ee5a63e`), and the closed verification
+  task. An approved fix carries by its approved scope and a base merge by `arc check new-head`, as now. `arc check`'s
+  pass records are disposable, local to a checkout and keyed by the content a check reads (`checkContentKey`), so they
+  are not durable evidence: the checkpoint asks for the merge gate at the head, which reuses a pass for identical
+  content or runs. The hosted run is the durable witness where a project has one; without it the gate asked at the head
+  is. Which hosted run counts (the Owner, 2:29 pm CT, after the design review's finding 11): the push follows the
+  publication ask, so a hosted run can only come after it, and the pull request's run on the published head is the
+  witness, read at the merge checkpoint as required checks are today. No hosted run precedes the publication ask. For
+  this repository, `DEV-RULES.PROJECT` § Hosted CI before verification attests moves its deadline from before
+  verification attests to before the merge, since the pull request starts CI (`ci.yml` runs on `pull_request`) and the
+  dispatch by hand goes; its condition that a run with a diagnostic input attests nothing stays as written, applied by
+  the session as now. Integration and E2E results then arrive after publication, and a project may run them locally
+  first where a late failure would cost more. Which head was verified (the Owner, 2:06 pm CT, after the design review's
+  findings 3 and 4): one binding point and no new record. The CLI, which launches both reads, binds the head and the
+  design parts it hands out at that launch, and each read's record takes both from the launch; nothing reads `HEAD`
+  afterwards. It also records the head with the author's criteria marks when they are written, in the code-head field a
+  store write already carries (`Arc-Code-Head`, `commit-provenance.ts`); the session never types a head. Every path
+  then has a witness, the one with no criteria read included. Turned down: no witness where no criteria read ran, with
+  the report saying the marks are the author's alone, which puts an exception into "verification binds to an exact
+  head". The paths with no criteria read today are the declined offer and the skip where no subagent can run; a setting
+  that turns the read off is `review-activity-contracts`'.
 
 - **A partial-protection Errand is reviewed before its push to base** (the Owner, 2026-12-08, 12:45 pm CT; `c968060e`).
-  The throughline's sequence holds unchanged: the fresh read runs locally on the unpushed commit, and for a partial
-  Errand the push is the publication. Routing sets the obligation as for any Errand, and no branch or pull request is
-  added. The review's records are owned by the checkout's Errand marker (the `partial-errand` authority
-  `openOrdinaryErrand` writes) and are discarded at close, so ADR-042's sixth item stands: a partial Errand has no
-  stored work-item record. Turned down: a stored record for partial Errands, which reverses that item for a side
-  effect; and shipping `branch.protection: full` as the default (the project manager's input), which gives every Errand
-  a branch and a pull request, is a decision about protection modes, and leaves `partial` unreviewed for a project that
-  chooses it. Until this ships, `local-review-default` states the default's reach in `arc init`.
+  The fresh read runs locally on the unpushed commit, and the push to base is the landing: there is no pull request, no
+  later merge step and no check on a published head before it lands (`run-errand` § Ship — partial protection;
+  `settlePartialErrandAtRuntime` only compares the local head with the remote base afterwards). What approves that
+  landing (the Owner, 2:29 pm CT, after the design review's finding 6): no new stop. On a clean read the change gate
+  already given covers the push, as it does today; on a read with findings, that look's ask also covers landing the
+  fixed head once its fixes' reads conclude clean. The gates that precede the push are the project's commit and push
+  gates, as now. Where the push is refused because base moved, the session rebases the unpushed commit and the rule
+  under After the head moves decides: a clean, equal re-application pushes, and a difference gets a read and an ask.
+  Turned down: an exact-head ask before every partial push, which adds a stop no partial Errand has today. Routing sets
+  the obligation as for any Errand, and no branch or pull request is added. The review's records are owned by the
+  checkout's Errand marker (the `partial-errand` authority `openOrdinaryErrand` writes) and are discarded at close, so
+  ADR-042's sixth item stands: a partial Errand has no stored work-item record. Turned down: a stored record for
+  partial Errands, which reverses that item for a side effect; and shipping `branch.protection: full` as the default
+  (the project manager's input), which gives every Errand a branch and a pull request, is a decision about protection
+  modes, and leaves `partial` unreviewed for a project that chooses it. Until this ships, `local-review-default` states
+  the default's reach in `arc init`.
 - `delivery-rebuild-continuity` has been paused for some time and is likely stale; its re-scope starts from
   this draft's decision on the Candidate.
 
@@ -287,6 +301,13 @@ From the inbound entries:
   full object IDs and the exact argument list; serve nothing read before a review lock was taken and keep nothing read
   under it; a command's own fetch can change a commit's `^{tree}` through `refs/replace/`. Measured repeats on the
   code being deleted: 44.6% and 55.0% of starts in the two suites.
+- `86c2932a` (from `store-cross-call-sharing`; the Owner, 2:04 pm CT there, confirmed here at 2:29 pm CT): the review
+  response port lists review records on each call (`createReviewResponsePort`): 582 listings and 1,164 identity
+  `config` reads in `review-status-base-movement`, 5.6% of that suite's starts, measured on 2026-12-07 at `00c64171`.
+  Invalidating on writes through the ports misses records committed straight to the store (`native-review-successor`
+  and `native-terminus-persistence` use `store.batch` and `store.write`), and that unit turned down a write counter
+  kept across calls. So the same rule as for exact-head facts: whichever review listings the head-bound model keeps,
+  each is read once per command and passed down, fresh under a review lock.
 - `cd677b05`: `rev-parse --git-common-dir` repeats 557, 331 and 313 times in three review suites, from each
   `RepositoryGitCommonStatePublisher` a composition builds, `withRepositoryReviewOperationLock`,
   `withRepositoryLocalReviewLock` and `createLocalReviewSourceDescriptor`. When the head-bound commands are composed,
@@ -546,12 +567,12 @@ From the inbound entries:
   reads can see a head. How often that happens is not measured; if it is common, verification's cleanup moves
   into the last implementation task so that verification only reads.
 - Two workflows, split at publication (the Owner, 2026-12-08). One runs to the publication ask: gates, author check,
-  criteria walk, both reads, the ask, fixes. One runs after it: push, checks, merge, archive. `prepare-work-unit` goes.
-  Release notes and completion content are composed before publication, so on a clean landing nothing is authored after
-  review. A fix made after publication, to a finding from a hosted reviewer a project opted into, that changes a
-  shipped outcome or adds a deferral refreshes the release notes and the pull request's description with it, as
-  `code-review` § Hosted settlement already requires of the description, and counts as a deviation under Merge and
-  after.
+  criteria walk, both reads, the ask, fixes. One runs after it: push, checks, then the archive and the merge in the
+  cadence's order. `prepare-work-unit` goes. Release notes and completion content are composed before publication, so
+  on a clean landing nothing is authored after review. A fix made after publication, to a finding from a hosted
+  reviewer a project opted into, that changes a shipped outcome or adds a deferral refreshes the release notes and the
+  pull request's description with it, as `code-review` § Hosted settlement already requires of the description, and
+  counts as a deviation under Merge and after.
 - The independent criteria read always runs and stays its own lens. Across many work units it has nearly always
   found a gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind
   "met, but not under this condition or on this arm", seldom a core design that fails its criteria (the Owner).
@@ -576,6 +597,14 @@ From the inbound entries:
 - No verification scope is approved per fix (the Owner, 2026-12-08; `30d46b61`, `767b88d8`). `arc check` selects
   what a fix's content needs, and the merge gate runs once at the head that is published. This makes working-memory
   `51581735` the design and retires it.
+- Where the code pass cannot run before publication (the Owner, 2:29 pm CT, after the design review's finding 8). With
+  code review off (`review.standard_sources: []`) there is no code pass, `arc review local prepare` refuses with a
+  remedy that names the setting (decided in `local-review-default`), and the ask says review is off. With only hosted
+  sources, which need a pull request (`sourceDiagnostic` returns `source-awaits-change-request` without one), the code
+  pass runs on the pull request after publication and has its own findings ask there; the criteria read still runs
+  locally first, so that project has two asks where a local source has one. A routed review that cannot run at all, as
+  on a partial Errand with only hosted sources or where no local reviewer can run, is never skipped by the session: its
+  exit is an accepted stop at zero passes (The Owner-accepted stop).
 
 Read from the code; this decides nothing:
 
@@ -698,13 +727,20 @@ From the inbound entries:
   read, so content is what it needs witnessed, not who moved the head. What it covers for verification (2:06 pm CT,
   after finding 7): given with fixes, it accepts the criteria unconfirmed for those fixes as well as the fixes unread,
   in one stop with one record (After the head moves). Where no new head is made, `arc base drift`'s `movement:
-  disjoint` serves (`b6355673`).
+  disjoint` serves (`b6355673`). At zero passes (the Owner, 2:29 pm CT, after the design review's finding 8 and
+  `local-review-default`'s): a stop may be given before any pass, whatever the obligation level, a `required` review
+  included. It is always the Owner's explicit word at that head, recorded as accepted risk with no review run, and the
+  session never skips a review by itself. This is the exit for a routed review that cannot run, which is a dead end
+  today: a stop needs a completed pass, and `bda801cf` asked for zero passes only at a `recommended` obligation. It
+  differs from project routing, which may only raise an obligation (`applyProjectPromotion`): a setting lowers the
+  floor for every change, and this accepts a risk for one head. Turned down: no zero-pass stop at `required`, leaving a
+  reviewer made available as the only exit.
 
 From the inbound entries:
 
 - `df71b130`: an accepted stop bound to the exact vehicle, branch, base, head, review progress and rationale; only the
-  Owner's explicit judgment accepts it; accepted risk stays distinct from a clean result. `bda801cf` extends it to
-  zero passes for a `recommended` obligation.
+  Owner's explicit judgment accepts it; accepted risk stays distinct from a clean result. `bda801cf` extends it to zero
+  passes for a `recommended` obligation; decided above for every level.
 - `923cc4e6`, `885a69d7`: an accepted stop is the Owner's standing decision about a unit's review, and today it is
   built as direction bound to one subject and one lane. It is dropped when the Candidate advances
   (`consumeOwnerAcceptedTerminus`, replayed at `candidate-fix-pending`), so the fix it authorized destroys it; it is
@@ -754,6 +790,11 @@ From the inbound entries:
   completion notes "always present" today. Code requires the section too: `readiness-artifact-facts.ts` reports
   `missing-completion-notes`, and the checkpoint says they are verified before merge, so that fact changes with the
   text.
+- The archive's place (the Owner, 2:29 pm CT, after the design review's finding 12). Under `archive.cadence:
+  with-integration`, the default, the unit is archived before the merge and the checkpoint requires it
+  (`readLifecycleSummary` wants `Shipped` and completed); under `manual` it wants `Integrating` and active, and the
+  archive follows the merge. Both stand, `lifecycle-incomplete` keeps its meaning under each, and neither order adds a
+  stop. Archiving writes to the store, so it does not move the head.
 
 From the inbound entries:
 
@@ -1144,9 +1185,9 @@ after the sort was confirmed and is folded beside `30b7936f`.
 Five entries came from `review-source-authority`'s inbound list and are folded: the accepted stop this unit absorbs
 (`923cc4e6`, `885a69d7`, `20148486`, `f0e57a7a`) and, as an open item, a merge approval carried to a later head
 (`230c2f0b`). The inbound list is empty; Design holds each entry's substance, by subject. `c968060e` arrived after the
-sort (2026-12-08, from `local-review-default`) and is folded under The head-bound model. `2b684c4c` arrived
-the same day from that unit (the Owner, 1:43 pm CT there, confirmed here at 2:06 pm CT) and is folded under The
-Owner-accepted stop.
+sort (2026-12-08, from `local-review-default`) and is folded under The head-bound model. `86c2932a` arrived the same
+day from `store-cross-call-sharing` and is folded there too. `2b684c4c` arrived the same day from that unit (the Owner,
+1:43 pm CT there, confirmed here at 2:06 pm CT) and is folded under The Owner-accepted stop.
 
 The owner-review class in `160d770a` is folded as an open item.
 
