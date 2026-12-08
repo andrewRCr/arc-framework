@@ -141,18 +141,17 @@ compares the same tests on both revisions.
   inside `artifactAliasTransitions` no longer grow with the number of alias candidates.
 
     - `[ ]` **1.5.a The batched path, and today's loop after a throw**
-        - Build `test-first` (one behavior at a time):
-            - Each result is handled in candidate order: a work-item match under another name becomes a rename, an
-              `ambiguous-match` adds no transition, `not-found` yields the candidate's retired targets, and any other
-              refusal is returned first.
-            - Without `lookupSlugs`, or after it throws, today's loop runs, one lookup per candidate, and its result
-              is returned.
+        - `artifactAliasTransitions` collects the candidates that parse as slugs and are absent from the index, in
+          first-seen order, resolves them in one `lookupSlugs` when offered, and handles each result through one rule
+          (`artifactAliasLookupTransitions`) whichever way it was read; without it, or after it throws, it looks up
+          one candidate at a time and stops at the first other refusal.
+        - Tests: `store-reconcile-context-aliases.test.ts` (the ordered batch, mixed outcomes, the first other
+          refusal, both fallbacks, an earlier refusal kept when a later candidate throws).
 
     - `[ ]` **1.5.b The counting tests on the two reconciles that resolve aliases**
-        - Each test uses Task 1.1.c's workload and counts only the starts inside `artifactAliasTransitions`.
-        - Session start's current-unit reconcile probe and publication's reconcile (`runStorePublish` through
-          `reconcilePublication`) each start no more Git processes in that loop at the larger of two candidate counts,
-          through the stores their commands compose.
+        - `reconcile-alias-git-starts.test.ts`, through the command store at the workload's two sizes: the alias loop
+          starts 2 Git processes for 9 and for 27 candidates on both session start's current-unit probe and
+          publication's prepare (18 and 54 at the base).
 
 ### `[ ]` **1.6 Session start's loops at one listing** — validate exit criterion at segment scope
 
