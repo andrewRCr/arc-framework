@@ -11,11 +11,11 @@ change, and who decides), so a part can land alone without the parts drifting ap
 
 ## Coordination
 
-`applicability-by-head-movement` lands first (the Owner, 2026-12-08); `review-orchestration-right-sizing` then moves
-the Errand and the singleton onto one head-bound model. The first was narrowed that day (the Owner, 12:30 and 12:37 pm
-CT, in its planning): it states the rule for what carries a review across a moved head, as an amendment to ADR-029, and
-builds nothing. `review-orchestration-right-sizing` builds the covering test and removes both applicability stops, so
-those stops stand until it lands.
+`applicability-by-head-movement` retired on 2026-12-08 (the Owner, 12:54 pm CT), after being narrowed to its rule
+(12:30 and 12:37 pm CT). The rule for what carries a review across a moved head is binding design in
+`review-orchestration-right-sizing`'s draft (§ Design, After the head moves), which builds it, removes both
+applicability stops, and delivers the amendment to ADR-029. Those stops stand until it lands. The rule for a
+hand-resolved base merge lands ahead as an Errand.
 
 ### Shared contracts
 
@@ -69,12 +69,12 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
       `review-orchestration-right-sizing` designs.
     - `2b684c4c` (withdraw a prepared local review that never ran; working-memory `fc589155`) is on the main path once
       local review is the default, and is in `local-review-default`'s inbound list (the Owner, 2026-12-08).
-    - No relation to `applicability-by-head-movement` or `review-guidance-cut`.
+    - No relation to `review-guidance-cut`.
 - `review-activity-contracts`
     - `local-review-default` precedes it and changes two premises. The audit keys are "disabled by default" because
       both lanes ship with empty source lists. The hosted guidance trim and its parity check serve blocks this
       repository carries only while it uses a hosted reviewer.
-    - `applicability-by-head-movement` takes its statement that head movement does not by itself void prior coverage
+    - `review-orchestration-right-sizing` takes its statement that head movement does not by itself void prior coverage
       (the integration part of `D7.4`) and the fourth item of its regression (`D7.6`).
     - `review-orchestration-right-sizing` takes `D7.1`, since the throughline is the stop discipline stated where
       integration runs, and the regression's fifth item. Its decision that the independent criteria read always runs
@@ -90,7 +90,7 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
       none composed by hand. That is decided when the driver is designed, so it is built once.
 - `delivery-review-cardinality`
     - Optional and triggered by field evidence. Local review by default removes its first trigger, repeated provider
-      requests, for a project with no hosted source, and `applicability-by-head-movement` changes who decides the
+      requests, for a project with no hosted source, and `review-orchestration-right-sizing` changes who decides the
       applicability its baseline relies on. No member waits on it.
 
 **Beside the chain**
@@ -113,8 +113,9 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
 - `review-orchestration-right-sizing` is no longer the protocol chain's closing pass.
 - `local-review-default` builds ahead of `review-source-authority`, and the chain's first three units are re-read after
   it lands.
-- Planning order: `applicability-by-head-movement`, then `local-review-default` (with `review-evaluator-isolation`
-  ahead of its change of the shipped default, or with it), then `review-guidance-cut`.
+- Planning order: `local-review-default` (with `review-evaluator-isolation` ahead of its change of the shipped
+  default, or with it), then `review-guidance-cut`. `applicability-by-head-movement` was first in this order until it
+  retired.
 - `delivery-rebuild-continuity`'s re-scope waits for `review-orchestration-right-sizing`'s final draft.
 - Whether each build falls before or after the deadline is decided later, with its size.
 
