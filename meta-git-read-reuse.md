@@ -1,8 +1,8 @@
 # Metadata: git-read-reuse
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch**             | **Class** | **Priority** |
+| --------- | --------- | ---------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `chore/git-read-reuse` | `Heavy`   | `P1`         |
 
 - **Cohort:** [none]
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-git-read-reuse.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-work-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `88d220a71c4cd38bf639a0a27d9ca24668880cd1`
 - **Commit at Handoff:** `00c64171c004a79b2418f2aff49d3708f7fcfe61`
