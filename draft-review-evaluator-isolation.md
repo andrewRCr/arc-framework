@@ -58,12 +58,22 @@ Traced at source by this unit unless marked as a lead.
 
 ### The August direction against today's code
 
-| August bullet | Today | Where it goes |
-| --- | --- | --- |
-| A per-evaluator source and report namespace | `ensureCheckout` builds one detached worktree per operation. `LocalReviewerPayloadSchema` names no report destination; `LocalAttestRequestSchema` takes the result inline. | The source half to the review root's unit; the report half to the disclosure here and to `chunk-scope-binding` |
-| Recovery that cannot import author material | Every recovery hook exits when `readHookInput` returns an `agent_id` (2e633348ec, 2026-10-08), and `session-recover.md` says a delegated agent never runs recovery. A separate-session evaluator has no `agent_id`. | Here: the audit and hooks recognise a review root |
-| Class a contaminated run ineligible and replace it, keeping target, partition and coverage | No such path. `EvaluatorOwnedLocalReviewResultShape` carries `evaluatorIdentity` and `reviewRunId` and nothing about context. `LocalPrepareRequestSchema` has no chunk, seam or partition field. | Classing here, as disclosure; replacement to `chunk-scope-binding` |
-| Sibling-report discovery and mid-chunk compaction as first-run scenarios | Neither had been run. | Run in this read (The probes); kept as this unit's scenarios |
+- **A per-evaluator source and report namespace.**
+    - Today: `ensureCheckout` builds one detached worktree per operation. `LocalReviewerPayloadSchema` names no report
+      destination, and `LocalAttestRequestSchema` takes the result inline.
+    - Goes: the source half to the review root's unit; the report half to the disclosure here and to
+      `chunk-scope-binding`.
+- **Recovery that cannot import author material.**
+    - Today: every recovery hook exits when `readHookInput` returns an `agent_id` (2e633348ec, 2026-10-08), and
+      `session-recover.md` says a delegated agent never runs recovery. A separate-session evaluator has no `agent_id`.
+    - Goes: here. The audit and hooks recognise a review root.
+- **Class a contaminated run ineligible and replace it, keeping target, partition and coverage.**
+    - Today: no such path. `EvaluatorOwnedLocalReviewResultShape` carries `evaluatorIdentity` and `reviewRunId` and
+      nothing about context. `LocalPrepareRequestSchema` has no chunk, seam or partition field.
+    - Goes: classing here, as disclosure; replacement to `chunk-scope-binding`.
+- **Sibling-report discovery and mid-chunk compaction as first-run scenarios.**
+    - Today: neither had been run.
+    - Goes: run in this read (The probes), and kept as this unit's scenarios.
 
 ### What an evaluator can reach today
 
@@ -264,8 +274,13 @@ was given, and no file of the author's is named.
 
 Proposed for the Owner's pass.
 
-| Entry | Outcome | Where | Reason |
-| --- | --- | --- | --- |
-| `84e06486` Give a chunked local review's evaluator and report stages the verbs agents now script per round | `hold chunk-scope-binding` | Beside `f5b2bdc9`, as one chunk-series driver built to `review-orchestration-right-sizing`'s continuation shape, with run replacement | The verbs act on chunk scopes, which have no identity in ARC until that unit adds one. `review-orchestration-right-sizing` takes none of them. |
+| Entry      | Outcome                    |
+| ---------- | -------------------------- |
+| `84e06486` | `hold chunk-scope-binding` |
+
+- `84e06486`: give a chunked local review's evaluator and report stages the verbs agents now script per round. It sits
+  beside `f5b2bdc9` there, as one chunk-series driver built to `review-orchestration-right-sizing`'s continuation shape,
+  with run replacement. The verbs act on chunk scopes, which have no identity in ARC until that unit adds one, and
+  `review-orchestration-right-sizing` takes none of them.
 
 ---
