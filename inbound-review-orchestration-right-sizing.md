@@ -3,6 +3,7 @@
 ## Inbound
 
 ### `[ ]` **Give an Owner-directed additional pass a route from the publish-ready mark onward**
+
 - _Shapes:_ `§ Design, After the head moves`
 - _Created:_ `2026-12-08`
 - _Id:_ `5d49a058`
@@ -25,4 +26,3 @@
   new head.
 
 - _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; route confirmed by the Owner at 4:13 pm CT.
-
