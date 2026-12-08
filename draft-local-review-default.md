@@ -109,7 +109,8 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   decision's `lane-skip` choice, which `ReviewDecisionSchema` admits only for the frontline lane; the routing reason
   `frontline-inactive`, the policy request's `frontlineActive`, and the advisory `unrecordedLaneAdvisory` writes for
   unrecorded frontline progress; the `code-review-frontline` method and the lane's passages in the 18 other shipped
-  content files (Size). The standard lane's hosted sources `coderabbit-pr` and `codex-pr` stay.
+  content files (Size). The standard lane's hosted sources `coderabbit-pr` and `codex-pr` stay. ADR: covered by the new
+  ADR.
 - **What a surviving file uses from a lane-named file moves.** A lane-named file is not deleted whole by its name.
   Surviving files import 63 exports from 27 lane-named modules (counted from every import of a lane-named module at
   `a6cb1bece0`); each either goes with the frontline code that uses it or moves under another name, and the spec
