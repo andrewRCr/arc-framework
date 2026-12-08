@@ -4536,6 +4536,11 @@
 - _Approach:_ have the terminal result name the restoration checkout: the parent when it is still a live work-unit
   checkout, otherwise the primary or base checkout, matching the locus guidance's "return to base" note.
 
+- _Files:_ `packages/arc-framework/src/lib/errand/leave.ts`, whose "restored session home" message prints the
+  recorded parent without checking that it still exists, and `arc errand close`'s `nextOffer.parentCheckoutPath`,
+  which `run-errand` tells the session to enter for the next Errand. With a removed parent, both the status probe and
+  the queued open fail there.
+
 - _Captured during:_ the review of the `recover-audit-page` Errand (fix checks on its recovery page, 2026-12-08). The
   page now only directs the fresh status probe, leaving the destination to these commands.
 
