@@ -164,3 +164,29 @@
 
 - _Captured during:_ `project-manager.ARC`, from `create-spec.GRR`'s report, 2026-12-07.
 
+### `[ ]` **Own command speed: fold in `session-init-performance` and a command-latency gate, against the Owner's bar**
+- _Created:_ `2026-12-08`
+- _Id:_ `6721746c`
+
+- _Decision:_ the Owner, 7:16 am CT 2026-12-08 ("1 2 and 3) yes, agreed"), on `project-manager.ARC`'s proposal of
+  7:07 am. Fold `session-init-performance` (P1, planned since 2026-08: one invocation-scoped repository snapshot for
+  session-init) into this unit's draft, together with a command-latency gate, so that one design owns keeping ARC's
+  commands fast. The bar: session-init at most 2 s; other read commands at most 1 s; a write's projection fan-out
+  within its existing 750 ms budget (`tenFileFanOut` in `lib/store/projection/timings.ts`). This unit's draft still
+  starts once `git-read-reuse`'s task list is finalized (Owner, 2026-12-07).
+
+- _Observation:_ measured 2026-12-08 in the primary checkout (13 checkouts, no current unit): `arc --version`
+  0.2 s; `arc inbox personal` 0.6 s, 19 Git processes; `arc status` 1.0 s, 30; `arc status --project` 2.2 s, 88;
+  `arc status --session-init` 7.6–8.7 s, 448. Each write's fan-out median is 1.48 s. Session-init grows with the
+  store: its alias loop looks up every hyphenated word in the unit's records, and revalidation reads each lifecycle
+  record (`git-read-reuse`'s phase 1 batches both). Nothing fails when a command gets slower, so each landing can add
+  cost unnoticed.
+
+- _Approach:_ take `session-init-performance`'s draft and inbound (`83ab318b`) as inputs. Base the gate on
+  `git-read-reuse`'s spawn counter: Git starts and wall time per command on a fixture with several checkouts and a
+  realistic store, failing past the bar. Weigh `56c3c8fa`, `83957ea2` and `65f7ae1d` against what remains after
+  `git-read-reuse` lands. The write fan-out's attribution (`199f0f58`, `c4d866c7`) runs first as an Errand on
+  `primary.ARC`'s queue; take its findings as given.
+
+- _Captured during:_ `project-manager.ARC`, 2026-12-08.
+
