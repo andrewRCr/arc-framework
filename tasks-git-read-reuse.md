@@ -115,13 +115,13 @@ compares the same tests on both revisions.
           `store-in-repo-batch-capability.test.ts` (the in-repository backend and personal command view), and
           `derived-locus-state-probe.test.ts` (revalidation over a version-pinned view reading item by item).
 
-### `[ ]` **1.4 Acquired records revalidated in one read — § 2.2**
+### `[x]` **1.4 Acquired records revalidated in one read — § 2.2**
 
 - _Goal:_ `revalidateLifecycleRecords` reads every acquired record in one `readMany` when the store offers it and
   returns the same first refusal or version conflict today's loop returns, while its twelve call sites keep calling it
   unchanged.
 
-    - `[ ]` **1.4.a The batched path, and today's loop after a throw**
+    - `[x]` **1.4.a The batched path, and today's loop after a throw**
         - `revalidateLifecycleRecords` takes `read` and the optional `readMany`, reads every acquired record in one
           `readMany` when offered, and compares the results in item order through the same loop as the single reads;
           without it, or after it throws, it reads one record at a time and stops at the first refusal or conflict.
@@ -129,7 +129,7 @@ compares the same tests on both revisions.
           `additive-revalidation.test.ts` (a refusal before the thrown batch keeps its retry command; a thrown batch
           then a clean loop reaches the write).
 
-    - `[ ]` **1.4.b The counting tests on the two paths that revalidate**
+    - `[x]` **1.4.b The counting tests on the two paths that revalidate**
         - `reconcile-revalidation-git-starts.test.ts`, through the command store at the workload's two sizes:
           session start's user-reference revalidation starts 3 Git processes for 5 and for 11 records (9 and 15 at the
           base); publication's reconcile apply 1 for 3 and for 6 records (3 and 6).
