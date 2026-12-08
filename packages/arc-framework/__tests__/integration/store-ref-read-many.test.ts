@@ -106,6 +106,24 @@ it("returns an empty batch without building the backend or consulting Git or ide
   expect(identity).not.toHaveBeenCalled();
 });
 
+it("returns the missing identity refusal without binding the store repository", async () => {
+  const f = await createRefReadFixture();
+  const directory = join(f.root, ".git", "arc", "store");
+  const denied = Object.assign(new Error("Store directory access denied"), { code: "EACCES", path: directory });
+  const store = createRefStore({ ...f.ports, identity: async () => null, fs: { ...f.ports.fs,
+    lstat: async (path) => {
+      if (path === directory) throw denied;
+      return f.ports.fs.lstat(path);
+    },
+  } });
+  const single = await store.read({ reference: personal });
+  expect(single).toMatchObject({ status: "refused", refusal: { code: "not-found",
+    remedy: { argv: ["git", "config", "arc.identity", "andrew"] },
+  } });
+  await expect(readMany(store, [personal])).resolves.toEqual([single]);
+  expect(f.processes()).toBe(0);
+});
+
 it("rejects a listing failure without starting later items", async () => {
   const f = await createRefReadFixture();
   const error = new Error("Listing failed");

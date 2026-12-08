@@ -41,14 +41,26 @@ export async function readRefRecord(context: RefBackendContext, input: ReadInput
   return restartOnVanishedStore(context, (bound) => readBoundRecord(bound, admitted.result, () => readRefTips(bound)));
 }
 
-/** Read each current record in order, sharing the first tip capture needed by each attempt. */
+/** Read current records in order, binding the repository on first admission and sharing one tip capture per attempt. */
 export async function readManyRefRecords(context: RefBackendContext, references: readonly RecordReference[]): Promise<StoreResult<StoreRecord>[]> {
-  if (references.length === 0) return [];
+  const refusals: StoreResult<StoreRecord>[] = [];
+  for (const reference of references) {
+    const admitted = await admitPointReference(context, reference);
+    if (admitted.status === "ok") return readAdmittedBatch(context, references, refusals, admitted.result);
+    refusals.push(admitted);
+  }
+  return refusals;
+}
+
+function readAdmittedBatch(context: RefBackendContext, references: readonly RecordReference[],
+  refusals: readonly StoreResult<StoreRecord>[], first: RecordReference): Promise<StoreResult<StoreRecord>[]> {
   return restartOnVanishedStore(context, async (bound) => {
     let tips: ReadonlyMap<string, string> | undefined;
     const capture = async () => tips ??= await readRefTips(bound);
-    const results: StoreResult<StoreRecord>[] = [];
-    for (const reference of references) {
+    const results = [...refusals, await readBoundRecord(bound, first, capture)];
+    for (let index = results.length; index < references.length; index += 1) {
+      const reference = references[index];
+      if (reference === undefined) throw new TypeError("Expected a record reference");
       const admitted = await admitPointReference(bound, reference);
       results.push(admitted.status === "refused" ? admitted : await readBoundRecord(bound, admitted.result, capture));
     }
