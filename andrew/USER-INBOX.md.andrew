@@ -4780,6 +4780,19 @@
 
 - _Captured during:_ Errand `session-start-unit-scope`, 2026-12-08 (Owner, 4:19 pm, "agreed as recommended").
 
+### `[ ]` **Narrow `arc sync`'s rebase refusal to branch moves**
+- _Created:_ `2026-12-08`
+- _Id:_ `2d21784a`
+
+- _Observation:_ During a rebase, `arc sync` refuses with exit 1 even when it has nothing to push or pull (the
+  `noop` cell with manual push). The refusal guarded the notes save, which `cutover-notes-removal` removed; the
+  store arm already checks only branch moves. `detectRebaseSaveBlock` (`handlers/sync.ts`) still names the save.
+
+- _Approach:_ Refuse only when the branch leg would push or pull; rename the guard. A behavior change, so it stayed
+  out of the pure-deletion unit.
+
+- _Captured during:_ `cutover-notes-removal` verification, independent criteria review pass 1 (finding F9).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
