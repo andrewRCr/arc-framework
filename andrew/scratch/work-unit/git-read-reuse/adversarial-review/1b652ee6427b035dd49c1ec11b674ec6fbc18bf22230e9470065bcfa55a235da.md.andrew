@@ -1,0 +1,100 @@
+```yaml
+findings:
+  - title: A shared tip listing can drop the retained-history remedy
+    severity: major
+    locus: "§ 2.1, One operation, lines 181–185"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/read-uid.ts:28 resolves the live UID directly, independently of
+      any earlier listing. conflicts-read.ts:32 and :41 ask missingHistoryRefs for current liveness when
+      conflict evidence is missing. In review-probes/fix-check-1/probe.mjs, the owner retired between the
+      live read and the diagnostic listing. The shipped read returned its retained-history ref. Passing
+      the earlier capture to the same helper returned an empty array.
+    rationale: >-
+      The new sentence preserves the shipped diagnostic when the batch has no listing. In a mixed batch
+      it can combine a newer UID read with older liveness evidence and lose the recovery coordinate.
+      The same passage still promises zero listings for a readable live commit, although this refusal can
+      take one. Specify when recovery needs a fresh liveness check and how that check counts toward the bound.
+    fails: "Closure, behavioral grounding, and new failure."
+
+  - title: The missing-evidence rule changes archived point-read refusals
+    severity: major
+    locus: "§ 2.1, Per-item equivalence and One operation, lines 173–185"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/read.ts:341 routes an archived read through readArchivedFolder,
+      which returns the captured conflict refusal unchanged at :374–377. conflicts-read.ts:125–133 and
+      object-fault.ts:35–36 leave historyRefs empty on that path. The disposable archive probe removed a
+      conflict blob from a completed work item. The public read used one listing and returned
+      state-unresolvable with empty historyRefs, with the owner's retained-history ref present.
+    rationale: >-
+      The new sentence covers any item refused for missing conflict evidence. Applying it to this archive
+      read adds a history ref and violates per-item equivalence even on stable state. The rule needs to
+      identify the live point-read paths that already derive history refs and preserve the archived refusal.
+    fails: "Behavioral grounding, propagation and completeness, and new failure."
+
+  - title: An empty nested batch can fail while closing the outer reader
+    severity: minor
+    locus: "§ 2.1, Order and Who offers them, lines 178 and 203–210"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/operation-scope.ts:90–94 awaits the outer reset before
+      invoking the inner operation. packages/arc-framework/src/lib/git/batch-reader.ts:39–55 propagates a
+      reader's close failure. The nested-read probe completed an exchange, forced exit 73 at close, and
+      saw the wrapper reject before dispatching the inner read.
+    rationale: >-
+      Routing an empty request through nested can reject before the backend returns its empty array.
+      Give the wrapper an explicit empty-input path so the no-op promise and the reset requirement agree.
+    fails: "Propagation and completeness, and new failure."
+
+  - title: Same-hold reuse can suppress the final hosted movement check
+    severity: major
+    locus: "§ 1, Always fresh and Review locks, lines 136–149, and § 3.1 item 3"
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/policy/git-review-contribution-applicability.ts:100
+      and :117 use initial and final endpoint observations to detect movement. hosted-applicability-context.ts:85
+      gets the observed base from readGitCandidateTargetBase. handlers/review.ts:3817–3837 runs capacity
+      authorization under the lane lock. In review-probes/fix-check-1/same-hold.mjs, a replace ref changed
+      the answer to the same full-ID merge-base command between observations during one hold. Fresh reads
+      returned rerun-checkpoint with base-moved. Reuse returned applicable.
+    rationale: >-
+      The full-ID exception, same-hold permission, and item 3's promise to share a pair across callers
+      leave room to memoize the final movement check. Give movement and authority rechecks explicit
+      precedence over same-hold reuse. The publication counting test exercises lock entry and cannot
+      distinguish these outcomes within one hold.
+    fails: "Propagation and completeness, and new failure."
+
+  - title: The servable-read count omits the new review-lock boundary
+    severity: major
+    locus: "§ 1, Review locks, and its propagation to §§ 3.3 and 5.2–5.3"
+    evidence: >-
+      The specified counter compares reads within a write stretch, and § 5.3 admits full-ID merge-base
+      reads. It has no review-lock acquisition boundary. In ppd-base, starts 2867684:652 and 2867684:666
+      are identical successful reads in one invocation, before and inside publication's lock. In
+      rsbm-base, 2884431:8456 and 2884431:8615 repeat across the nested lane lock inside the hosted request
+      lock. The second stack reaches readGitCandidateTargetBase through authorizeCapacity.
+      packages/arc-framework/src/handlers/review.ts:3547 and :3817 establish the two acquisitions.
+    rationale: >-
+      The measurement can credit a repeat that § 1 forbids a command-scoped memo to serve, including
+      a read crossing an inner acquisition while the outer hold is unchanged. Propagate the acquisition
+      boundary to the definition and measurement of servable reads.
+    fails: "Propagation and completeness."
+
+withstood:
+  - >-
+    The default store route is specified through selectStore, lazyReadStore, and withFanOut. A disposable
+    probe confirmed that composition leaves selection lazy, a first tracked-state operation does the
+    selection work, and later operations return the same refusal without another Git start. The
+    in-repository override and read-source composition fix their capabilities at construction.
+  - >-
+    The nested forwarding rule matches the shipped lifetime for nonempty calls. The probe confirmed
+    configuration refresh after both an inner refusal and an inner throw.
+  - >-
+    The publication refresh and its lock-specific counting test are grounded on both backends. The raw
+    traces show the same subject merge-base and ls-tree requests on both sides of the lock in
+    runRepositoryPublish and runStorePublish. The in-repository trace also repeats the merge-base
+    before acquisition, so the test's lock-specific assertion matters.
+
+verdict: "Andrew, the fold closes the default-store forwarding gap and specifies publication's lock-entry refresh. The store recovery and review-lock rules still have material gaps. Runner: independent. Session files loaded: none."
+```
+
+Could not check:
+
+- End-to-end batch behavior and the new counting test. This checkout contains the shipped single-read paths and baseline traces. The probes exercised those paths and modeled the proposed reuse.
