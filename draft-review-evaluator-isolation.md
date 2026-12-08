@@ -4,14 +4,15 @@
 - **Cohort:** `review-right-sizing`
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   refuse a run the disclosure shows is the author's, and stop ARC's own recovery from handing it the author's notes.
-- **State:** Draft — maturing (2026-12-08): reshaped after its second design review; one route awaits the Owner.
+- **State:** Draft — formalization-ready by the author's check (2026-12-08), reshaped after its second design review.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing. Every design decision is settled and traced to the commands it touches. One route is open
-  (below), and the inbound list gains one entry to route at the Owner's pass.
+- **Readiness:** formalization-ready by the author's check: every decision is settled and traced to the commands it
+  touches, the inbound list is empty, each decision has an ADR disposition, each item that leaves names where it lands,
+  and the first-run scenarios state what success looks like.
 - **Depth and Class:** `high`, re-entered from `medium` at 3:12 pm CT and returned to shaping at 3:50 pm CT, when the
   second design review's findings came mostly from design written in the first review's fixes. `Heavy` on the derivation
   trigger at this unit's entry read, confirmed by the Owner (2:31 pm CT) and written at the draft's capture. The meta's
@@ -20,14 +21,10 @@
   recovery fix are one concern: what an evaluator may have loaded and how that counts. Two separate concerns left as
   planned units: `review-root-placement` and `review-evaluator-launch` (Boundary).
 - **Resolved:** everything under Decisions, each with the Owner's words or the time of the ask it answered.
-- **Open:** a void recorded after the pull request is open. This unit makes a void hold up to publication (Design, A
-  void). After publication the route for an Owner-directed pass is `review-orchestration-right-sizing`'s design, and
-  that unit's session will take the item as an inbound entry (2026-12-08, 3:53 pm CT). The route is the Owner's to
-  confirm.
+- **Open:** nothing.
 - **Review:** two loops have ended as re-entered, each after one pass of 13 findings; the notes keep both records. A
   fresh loop, with a fresh limit of two passes, is the Owner's call.
-- **Next:** the Owner's pass on the open route and the entry for `chunk-scope-binding`, then the fresh review loop, then
-  the capture.
+- **Next:** the fresh review loop, then the capture.
 
 ## Problem / Motivation
 
@@ -156,8 +153,9 @@ Alternatives names what was withdrawn.
   mechanism at 3:12 pm; "coverage, not findings" at 3:50 pm, changing the 2:45 pm wording that a voided run's findings
   are not the pass's). It is the lane's existing additional-pass decision. The findings of a voided run are
   dispositioned on their merits like any others.
-- **A void holds in this unit after the Candidate is marked ready to publish** (3:50 pm CT, in place of stating that as
-  the void's limit).
+- **A void holds after the Candidate is marked ready to publish: up to publication in this unit, and after the pull
+  request is open in `review-orchestration-right-sizing`** (3:50 pm CT, in place of stating the mark as the void's
+  limit; the split at 3:57 pm, on the trace under Design, A void).
 - **In a chunked pass the attested disclosure lists every contributing evaluator's, and the worst label governs** (3:12
   pm CT).
 - **The disclosure is a member of the receipt** (3:12 pm CT).
@@ -314,8 +312,10 @@ The Owner's option on a run that counted: at the findings ask, or on a clean res
       that binding. `prepareNativePublicationClaim` then refuses with its existing remedy, "run `arc review
       pre-publication`", and `readAdvancedPrePublicationReentry` recomposes because progress changed. The rule, for the
       units that reshape this boundary: an unconsumed Owner decision for an additional pass holds publication;
-    - after the pull request is open, not by this unit (Grooming Status, Open). There `readRoutedObligation` calls
-      `composeNativePublishedStatusGrants`, drops the judgment and reads the stored mark.
+    - after the pull request is open, not by this unit. There `readRoutedObligation` calls
+      `composeNativePublishedStatusGrants`, drops the judgment and reads the stored mark. The route for an
+      Owner-directed pass at a published head is `review-orchestration-right-sizing`'s design, which holds this case as
+      its inbound entry `9021e687` (the Owner, 3:57 pm CT, narrowing the 3:50 pm "in this unit" for this one case).
 
 ### Recovery in a review root
 
@@ -503,9 +503,9 @@ Each item names where it lands, or the decision that put it out.
 - Sandboxing an evaluator: decided out (the Owner, 3:50 pm CT; Decisions).
 - Chunk identity, the chunk-series driver, and replacing a run without losing its partition or coverage:
   `chunk-scope-binding`, in its inbound list as `84e06486`. Carrying each contributor's disclosure into the aggregate is
-  that driver's too, and is routed there at the Owner's pass (Inbound).
-- A void after the pull request is open: `review-orchestration-right-sizing`, once the Owner confirms the route
-  (Grooming Status, Open).
+  that driver's too: its inbound entry `6e3cb941` (the Owner, 3:57 pm CT).
+- A void after the pull request is open: `review-orchestration-right-sizing`, in its inbound list as `9021e687` (the
+  Owner, 3:57 pm CT).
 - The audit activity keys and the hosted guidance trim: `review-activity-contracts`, whose scope they are.
 - A second reviewer or a rule over model families: decided out in `local-review-default`'s planning (the Owner,
   2026-12-08: the same model family is acceptable), with that unit's own trigger for reopening it.
