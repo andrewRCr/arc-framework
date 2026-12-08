@@ -1,0 +1,123 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+This is a fix check of the changes made to a design draft after a review pass. Attack the change on four axes:
+- closure — does each fix resolve its finding?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at scope `fold`: every claim the change makes
+  about what shipped code does, traced at source;
+- propagation and completeness — that method's sweep: every rule, list or removed invariant the change states,
+  checked against everything it governs;
+- new failure — did a fix introduce a defect, a contradiction with the rest of the draft, or an unsettled decision?
+Gate question: do the fixes resolve their findings without introducing a new failure?
+
+Artifacts (paths — read them directly before forming any finding):
+- `review-input/before/draft-local-review-default.md` — the draft as the pass reviewed it.
+- `review-input/after/draft-local-review-default.md` — the draft after the fixes; the settled artifact.
+- `review-input/upstream/` — the upstream chain the draft cites: the cohort record and the draft that holds the
+  shared throughline. They define what this draft must fit; they are not under review.
+- `review-input/walk-evidence/` — the raw command results of the end-to-end runs the draft reports under "The Walk".
+- The repository at this checkout (`a6cb1bece0`) is the source the draft describes. Key files, not necessarily
+  complete: `packages/arc-framework/src/scripts/review-gate/` (policy, runtime, hosts), `packages/arc-framework/src/
+  lib/store/kinds/review/`, `packages/arc-framework/src/lib/store/registry.ts`, `packages/arc-framework/src/scripts/
+  integration/`, `packages/arc-framework/src/lib/config/`, `packages/arc-framework/src/commands/config/`,
+  `packages/arc-framework/arc/system/arc-config.yml`, `packages/arc-framework/arc/system/methods/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The pass's findings as reported are in `review-input/pass-1-report.md`, in its order. Their approved actions and what
+changed, by locus in the settled draft:
+1. Failed submission and cancel leave the same record — FIX. Design, "A cancelled review" (the section was "A review
+   in flight"): a cancel now writes a mark, a field on the ended attempt, on both store arms; only a marked attempt
+   reads as never ran; an attested `failed` run and an unmarked earlier cancel still block. Traced, "A cancelled
+   review": states that both commands write the same record.
+2. Accepted stop unavailable on an Errand's first unrun pass — FIX. Design, The default, "Code review gets no skip of
+   its own": the coverage claim is narrowed and the remaining case is named as another unit's (`bda801cf`).
+   Non-goals and Coordination: lines added for it.
+3. Removing frontline removes the delivery-plan selector — FIX. Design, The lane's removal, "A private delivery
+   plan's review target is unchanged": added.
+4. Changed-source-list rule incomplete — FIX by removal. The decision "A changed source list never strands a review
+   in flight" is deleted. Design, Planning boundaries, "A changed source list is not this unit's": added. Design, The
+   default, "This repository's setting…": says a unit in review keeps its list. Traced, "A changed source list": two
+   more readers named. Scope, Non-goals, Coordination: updated; the defect is held as inbound entry `a5a53f8e` by
+   `review-source-authority`.
+5. Off value and an explicitly requested Errand review — FIX. Design, The default, "The off value removes the
+   obligation to start a review…": retitled and extended with the rule for a review that was started.
+6. Cancel does not release an approval for another source — FIX. Design, "A cancelled review": one case excluded and
+   named as another unit's (`982cfcf5`).
+7. Branch ordering does not isolate the stores — FIX. Design, The lane's removal: the landing rule is restated as
+   three bullets ("A review in progress crosses the removal…", "The landing check is a parse…", "Other projects and
+   other arms"). Traced, "What a stored record holds, and who reads it": the cross-owner reader added.
+8. A publication reservation can be incompatible — FIX, by the same restated rule. Traced, same bullet: the
+   reservation named.
+9. Overlap-only landing rule narrower than the checkpoint — FIX, by the same restated rule.
+10. Config with no standard-source key — FIX. Design, The default, first bullet and "No migration and no notice…":
+    the catalog default and the missing-key behavior stated. Traced, "Configuration": the catalog default named.
+11. Published docs pages missing from the removal list — DEFER. Non-goals: a line for `docs/`; the two pages are
+    captured for the documentation unit outside this draft.
+12. Whole-file deletion estimate includes surviving behavior — FIX. Design, The lane's removal, "What stays under a
+    lane-named file moves": added. Size: the first two notes reworded; the claim about a source digest removed.
+13. ADR dispositions lack a qualifying basis — FIX. Each `ADR: none` now names its basis.
+14. Walk overstates the frontline advisory — FIX. The Walk, "What the removal must reach": the line corrected.
+    Design, "What goes": names the advisory by its producer.
+Other changes since the reviewed version: the State and Readiness lines; the inbound dispositions table's fold
+location renamed to the new section title; Traced, "Counted on 2026-12-08": a count of local-review records added;
+Scope rewritten to match the design.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Working conditions: this is a read-only review. Write only under `review-probes/`. The clone has no installed
+dependencies, so trace source instead of running it; run no build and no test suite. Do the work yourself; do not
+delegate.
+
+Return exactly this report shape, as Markdown, written to `review-probes/report.md` and also given as your final
+message:
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question; name the scope, the runner
+                #   (author | separation-failure | independent), and any session files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
