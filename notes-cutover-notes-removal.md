@@ -71,6 +71,8 @@ Phase-close platform runs:
   Like for like, `main`'s weekly targeted-pair run `47780256833` (at `0c18201c28`) passed it on that shard in 29.7 s,
   0.3 s under its limit, so the case runs at its limit on hosted Windows in this layout. Under the Owner's rule for a
   time-limit case that fails twice, it is not rerun again and goes to the Owner at the batch report.
+- **Phase 5** (`6004ab6cc3..a0cc5e44d6`): run `48143726409`, dispatched as the full pair once Task 5.5's hosted run
+  (`48135430759`) had finished, so neither cancelled the other.
 
 ## Census at task generation
 
