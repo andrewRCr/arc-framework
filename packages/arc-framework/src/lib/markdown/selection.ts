@@ -48,6 +48,8 @@ export interface ValidateExplicitMarkdownPathsOptions {
    * Only the invocation checkout's contained Git directories are excluded; embedded repositories stay eligible.
    */
   readonly allowIgnoredPaths?: ReadonlySet<string>;
+  /** Optional invocation-owned reader for repeated validations with allowIgnoredPaths. */
+  readonly readGitDirectories?: () => Promise<readonly string[]>;
   readonly exec: GitExec;
   readonly lstat: (path: string) => Promise<MarkdownPathStat>;
   readonly realpath: (path: string) => Promise<string>;
@@ -173,7 +175,10 @@ async function assertPendingMarkdownPathNotIgnored(
   });
 }
 
-async function resolveMarkdownGitDirectories(options: ValidateExplicitMarkdownPathsOptions): Promise<readonly string[]> {
+/** Resolve the physical Git administration directories contained in the checkout. */
+export async function resolveMarkdownGitDirectories(
+  options: Pick<ValidateExplicitMarkdownPathsOptions, "root" | "exec" | "realpath">,
+): Promise<readonly string[]> {
   try {
     const directories = await Promise.all([
       resolveCheckoutGitDir(options.exec, options.root),
@@ -209,7 +214,8 @@ export async function validateExplicitMarkdownPaths(
   }
 
   const paths = options.paths.map(validateMarkdownPath);
-  const gitDirectories = options.allowIgnoredPaths === undefined ? [] : await resolveMarkdownGitDirectories(options);
+  const gitDirectories = options.allowIgnoredPaths === undefined
+    ? [] : await (options.readGitDirectories?.() ?? resolveMarkdownGitDirectories(options));
   for (const path of paths) {
     if (!options.allowIgnoredPaths?.has(path)) await assertMarkdownPathSelected(options, path);
 
