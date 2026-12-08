@@ -1,0 +1,93 @@
+findings:
+
+  - title: The new default can strand a private delivery plan before publication
+    severity: critical
+    locus: The default, “The default’s reach is stated as it is” and “None is a regression.”
+    evidence: In `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts:770`, member selection supplies the exact target and lineage that the standard lane receives at line 824. For a required review, `resolveReviewPolicy` in `policy/review-policy-driver.ts:740` returns `no-op` with the old empty list. With `delegated-agent` alone it selects `local-prepare` before a PR exists. In `policy/pre-publication-procedure.ts:222`, that ready state stops publication, and only `awaiting-change-request` creates a reservation. In `runtime/local-prepare-delivery-admission.ts:13`, preparing the selected member requires that reservation and a matching status action. Omitting the member selector binds the operation to the root Candidate lineage in `runtime/local-review-subject.ts:34`.
+    rationale: A fresh delivery plan with an ordinary required code review gets an action it cannot perform. Reviewing the root leaves the selected member pending. The old default allowed the same plan to publish. The draft must settle how that plan reaches publication during the deferral, or explicitly accept the block and specify a usable remedy.
+    fails: Draft readiness criterion 1, design-audit mechanism validity, and design proportionality’s adequacy-regression check.
+
+  - title: Existing standard reviews can carry a different routing reason from the proposed constant
+    severity: critical
+    locus: Stored review schemas are untouched, and The Walk, “Every standard review’s requirement carries the routing reason `frontline-inactive`.”
+    evidence: This checkout enables the method in `.arc/system/methods/code-review-frontline.md:13` and sets an empty source list in `.arc/system/arc-config.yml:203`. Under `packages/arc-framework/src/scripts/review-gate/`, `policy/activity.ts:46` reads the method flag independently of source configuration. `policy/routing.ts:104` adds the reason only when that flag is false. `core/gate-contract-v2.ts:167` hashes the requirement, including its reasons. `policy/review-policy-evidence.ts:160` compares producer and current reasons and rejects a mismatch at line 284. `runtime/local-reserved-obligation.ts:69` also compares a reservation with freshly routed policy.
+    rationale: A project can have no frontline source and still have a standard receipt or reservation without this reason. Either CLI can decode the other’s record and then refuse the same review on re-entry when it recomputes the reasons. Settle how both versions can continue those records, or qualify the rollout guarantee. Rewriting a stored reason would also change the requirement identity.
+    fails: Source-grounding at artifact scope, design-audit’s load-bearing assumption check, and draft readiness criterion 1.
+
+  - title: Ignoring an outstanding frontline finding can bypass the Owner’s disposition
+    severity: critical
+    locus: The lane’s removal, “one a unit already holds is parsed and ignored.”
+    evidence: In `packages/arc-framework/src/scripts/review-gate/policy/review-policy-driver.ts:675`, unresolved findings prevent both the invocation-skip and inactive-lane shortcuts. In `policy/pre-publication-procedure.ts:207`, a pending frontline response takes precedence over standard review. The case in `packages/arc-framework/__tests__/unit/scripts/review-gate/policy/pre-publication-procedure.test.ts:713` requires `arc review respond -` even for a minor finding whose pass already reports complete. The shared throughline reserves declining, deferring and regrading findings to the Owner in `review-input/upstream/draft-review-orchestration-right-sizing.md:99`.
+    rationale: Ignoring that producer lets the Candidate advance without the response. Preserving the pending state while removing its accepted response source leaves the Owner unable to act. Specify how an existing finding gets its authorized disposition when new frontline runs cease.
+    fails: Draft readiness criterion 1, design-audit goal coverage, and design proportionality’s adequacy-regression check at the Owner authority boundary.
+
+  - title: An already-approved frontline fix can still be required at merge
+    severity: critical
+    locus: Stored review schemas are untouched, and Coordination, “The removal needs no landing rule.”
+    evidence: In `packages/arc-framework/src/scripts/integration/lineage-review-composition.ts:192`, `createLineageReviewComposer` collects the disposition IDs named by Candidate responses. It resolves each approved origin, requires confirmation for a private origin outside the root commit span, and rejects a missing ID at line 239. `checkpoint-composition.ts:528` uses this composer. The private frontline case in `packages/arc-framework/__tests__/integration/native-lineage-review.test.ts:168` binds the member outcome to its Candidate, and the case at line 191 requires that pinned response to be read again at merge.
+    rationale: This Candidate already has Owner approval and a verified fix. Ignoring its old producer loses the proof needed to checkpoint it. Omitting the disposition from the check would weaken the existing merge contract. Specify how merge confirms these historical responses for the lifetime of Candidates that reference them.
+    fails: Draft readiness criterion 1, design-audit system coherence, and source-grounding propagation into integration.
+
+  - title: A readable integration boundary can contain a continuation the new CLI cannot execute
+    severity: major
+    locus: What goes, Stored review schemas are untouched, and the removal of the frontline half of `--lanes`.
+    evidence: In `packages/arc-framework/src/handlers/review-pre-publication-replay.ts:129`, the replay builder preserves a frontline invocation. Under `src/scripts/review-gate/`, `policy/pre-publication-replay.ts:55` decodes the saved token through the live lane-judgment schema. Even plain pre-publication re-entry decodes the stored command in `src/handlers/review.ts:4469`. The fixture in `packages/arc-framework/__tests__/unit/handlers/review-pre-publication-store.test.ts:324` persists a token with an explicit frontline skip. A boundary can also store the literal `arc review frontline resolve -` action, which `policy/integration-boundary-locus-shared.ts:48` recognizes and `status-unreserved-obligation.ts:26` forwards.
+    rationale: An adopter who routinely sent a skip can lose a standard-review continuation without ever running a frontline source. A saved action can also direct the operator to a removed verb. Specify how re-entry consumes old tokens and how status derives an executable action while preserving the original subject and standard judgments.
+    fails: Source-grounding propagation across replay and status, design-audit failure handling, and draft readiness criterion 1.
+
+  - title: Standard settlement reuses the stored policy request as strict command input
+    severity: major
+    locus: Stored review schemas are untouched, and Scope’s split between stored and command requests.
+    evidence: In `packages/arc-framework/src/scripts/integration/lineage-review-composition.ts:128`, settlement copies `current.responsePolicyRequest` directly into its action. In `src/scripts/review-gate/core/response-plan-schema.ts:88`, the action request uses `ReviewPolicyCommandRequestSchema`. The hosted member replay in `src/lib/delivery/review-fix-continuation.ts:166` likewise copies the stored request into a response for `arc review respond`, whose input uses the command schema in `src/scripts/review-gate/runtime/respond-command.ts:217`.
+    rationale: The draft requires even newly written standard records to retain `frontlineActive` and the new public input to reject it. Splitting the schemas alone leaves the CLI emitting replay input it rejects for its own records. Specify the conversion at settlement and command replay, and exercise a newly written standard response through checkpointing.
+    fails: Source-grounding propagation and design-audit mechanism validity.
+
+  - title: A stored V1 boundary embeds the public resolve result as well as command requests
+    severity: major
+    locus: Traced, “What stored records embed,” and Scope’s two-schema split.
+    evidence: Under `packages/arc-framework/src/`, `lib/store/kinds/review/integration-boundary/parser.ts:18` dispatches V1 records to `parseIntegrationBoundaryLocus`. In `scripts/review-gate/policy/integration-boundary-locus.ts:182` and line 201, review-pending and fix-pending variants embed `ReviewResolveEnvelopeSchema`. That public result admits `skipped` and `ready / run-frontline` in `policy/review-policy-driver.ts:416` and line 567. The store still reads V1 boundaries.
+    rationale: Narrowing every command result as specified also narrows the V1 reader unless its embedded result is preserved separately. Include this result in the compatibility boundary and cover a historical pending V1 record carrying a frontline result.
+    fails: Source-grounding’s complete-list and removed-invariant checks, and design-audit goal coverage.
+
+  - title: Removing the live source registration changes what the stored schema accepts
+    severity: major
+    locus: What goes, and the requirement that stored schemas accept exactly the inputs accepted at `a6cb1bece0`.
+    evidence: Under `packages/arc-framework/src/`, `lib/store/kinds/review/evidence/schema.ts:34` embeds the policy request. In `scripts/review-gate/policy/review-policy-driver.ts:74`, `lastEligibleAttempt` uses `sourceDiagnostic`. The terminal-pass refinement at line 88 returns early if no attempt is eligible. Eligibility comes from the live registry in `policy/review-source-eligibility.ts:18`. Today a whole-target frontline request with an otherwise valid terminal `coderabbit-cli` findings attempt and zero completed passes fails the refinement at line 112.
+    rationale: Deleting the registry entry makes that attempt ineligible. A stored parser retaining the current refinement then accepts a request it previously rejected. All valid archive and walk records can still parse. Separate historical validation from live dispatch and check a formerly rejected record as well as a valid one.
+    fails: Source-grounding propagation and design-audit mechanism validity for the exact acceptance guarantee.
+
+  - title: The off-value walk establishes a resolve failure, while Errand status can settle the same clean pass
+    severity: major
+    locus: The default and The Walk, “the review it starts cannot finish.”
+    evidence: In `review-input/walk-evidence/walk-errand/`, `31-reduce-off.json` completes the clean result and `32-resolve-off-after.json` rejects the supplied attempt. For an open PR at the same covered head and base, `packages/arc-framework/src/scripts/review-gate/status-errand.ts:414` includes the recorded terminal source when binding evidence, even with an empty configured list. In `policy/review-policy-driver.ts:860`, an adequate clean pass completes before fresh source selection. Errand status maps that result to `settled` at `status-errand.ts:942`.
+    rationale: The pre-PR command failure supports the proposed prepare refusal. Extending that observation to every continuation misstates what happens to a completed Errand review and can lead the spec to discard usable evidence when implementing off.
+    fails: Source-grounding behavior-grade and propagation across continuation paths.
+
+  - title: A command already returns the standard-review projection in its recovery input
+    severity: minor
+    locus: The Walk, “No command returns the `standardReview` projection.”
+    evidence: In `packages/arc-framework/src/scripts/review-gate/policy/review-policy-evidence.ts:148`, `standardProjection` derives all six fields from the producer. `correctedTerminalRequest` places them in the corrected request at line 207. A producer-policy mismatch reaches `reviewResolveRemedy` in `runtime/review-policy-remedy.ts:247`, which returns that request as the retry input for `arc review resolve`.
+    rationale: The normal proposal path in the walk still leaves the approver to supply the projection. Qualify the claimed gap to that path and identify the existing producer projection for the unit that owns the request contract.
+    fails: Source-grounding behavior-grade for the claim about every command.
+
+  - title: The source-import count misses two multiline imports
+    severity: minor
+    locus: Size, “34 of the 117 shared source files import a lane-named module.”
+    evidence: A multiline import inventory under `packages/arc-framework/src/` yields 36 such importing files, 27 lane-named modules and 63 distinct module/export pairs. Both `scripts/review-gate/runtime/local-prepare-composition.ts:78` and `scripts/review-gate/runtime/respond-composition.ts:107` import `createLocalFrontlineSourcePreferenceReader` with the module specifier on the line after `from`.
+    rationale: Correct the importer count to 36 so the removal inventory covers both live composition paths. The module and export counts stand.
+    fails: Source-grounding of the measured removal surface.
+
+  - title: The unrecorded-progress advisory is collected on calls that return without printing it
+    severity: minor
+    locus: The Walk, “writes … to stderr on each call that finds frontline progress unrecorded.”
+    evidence: In `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts:629`, composition collects the advisory. A routing mismatch returns from `src/handlers/review.ts:4521` before warnings are printed at line 4654. In `review-input/walk-evidence/walk-work-unit/`, step 08 records that mismatch with empty `08.err`, and the succeeding step 09 prints the advisory at the same head.
+    rationale: The message is observable on the successful path. Its absence on the earlier refusal is already part of the supplied walk and changes which command output the removal should be expected to affect.
+    fails: Source-grounding behavior-grade for the stderr claim.
+
+withstood:
+
+  - The singleton success signal is observable. The two work-unit evaluator reports, approved response, fix check, focused attestation and `review-input/walk-evidence/walk-work-unit/25-prepub.json` support the path to `candidate-publish-ready`. The Errand evidence reaches `pass-complete` in `walk-errand/17-resolve.json`. The draft accurately identifies the hosted merge as outside that walk.
+  - The packaged default in `packages/arc-framework/arc/system/arc-config.yml:209` and the catalog default in `packages/arc-framework/src/lib/config/schema.ts:281` are separate. The distinction between an absent key and an explicit empty list follows from `readConfigSettings`, and the unchanged-baseline branch of `lib/manifest/merge.ts:45` supports the stated update behavior.
+  - The new ADR has a defined policy subject, and the draft gives the temporary retention and planning-boundary decisions explicit ADR dispositions. Deferring a mandatory second evaluator is proportionate. The existing source capabilities provide ordered alternatives, and the local receipt supplies no model identity on which to enforce a two-family requirement.
+
+verdict: Not ready to formalize. The singleton success signal holds, but private delivery can lose its publication path and cross-version continuation of existing review obligations is unsettled. Scope `artifact`. Runner `independent`. Session files loaded `none`. Readiness criterion 3 was outside this pass because the clone lacks the work-unit store.
