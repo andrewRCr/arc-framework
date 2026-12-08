@@ -855,3 +855,27 @@
 
 - _Captured during:_ `project-manager.ARC`, relayed from `dotfiles-ai-7e` with the Owner's approval, 2026-11-12.
 
+### `[ ]` **Flip the two audit settings to on by default, and re-read this draft against `review-right-sizing`**
+- _Shapes:_ `Audit Activity Control: D7.2's defaults and its "disabled by default for consent" reasoning; D7.4; D3's premise`
+- _Created:_ `2026-12-08`
+- _Id:_ `635d9a01`
+
+- _Observation:_ the Owner decided on 2026-12-08 (11:44 am CT, in `review-orchestration-right-sizing`'s planning) that
+  fresh-context review is on in the shipped default for all three activities: planning audits, the independent
+  verification read, and code review. Each activity keeps its own setting and off value, with no master switch;
+  `Class` sets how many passes; the posture adds no stop. `cohort-review-right-sizing.md` holds it. `D7.2` here
+  defaults `review.planning_audit` and `review.verification_audit` to `none` "for consent", resting on both lanes
+  shipping with empty source lists, which `local-review-default` changes.
+
+- _Approach:_ keep the two settings and their evaluator domain; default them to the fresh-context evaluator, with
+  `none` as a project's explicit choice; drop the consent reasoning. Under `none` for verification, the author's
+  criteria walk is the only verification and the report says so. `arc init` states the posture as information.
+
+- _Also from the same planning:_ `cohort-review-right-sizing.md` § Cross-cohort lists what else moves. The throughline
+  is the stop discipline `D7.1` wants stated where integration runs; `applicability-by-head-movement` takes the
+  integration part of `D7.4` and the fourth item of `D7.6`; the hosted guidance trim in `D3` serves blocks this
+  repository carries only while it uses a hosted reviewer. The Owner placed `local-review-default` ahead of this
+  chain, with its first three units re-read after it lands (11:24 am CT).
+
+- _Captured during:_ `review-orchestration-right-sizing` draft-design, 2026-12-08.
+
