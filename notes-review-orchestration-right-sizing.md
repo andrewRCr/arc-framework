@@ -225,3 +225,15 @@ The draft holds each decision, by subject. Settled so far:
 - Written at 3:50 pm CT: local corrections for F3, F4, F6, F10, F14, F23, F26, F27 and F28, and the seven deferrals.
   Still to write: F7, F20, F21, F22 and F24, and a table of the cases each core decision designs, leaves as today, or
   leaves to the spec.
+- Decided (the Owner, 3:49 pm CT, "ok, agreed"): the pull request's CI run counts as this repository's verification
+  run, as it is (F5, with F7's correction); and "stored review shapes only gain" is withdrawn, this unit's record
+  changes going behind `frontline-lane-removal`'s version boundary (F11, F13, F24). Written with the corrections for
+  F20 and F21. Grounding lookups returned at 3:50 pm CT (four reports in the run folder) and confirmed: overlap is
+  measured from the current merge base (`analyzeBaseOverlap`); a pull-request run tests GitHub's merge; a no-task
+  reopen returns to `prepare-work-unit` and resets the boundary; a standard-lane stop is honored at zero passes; the
+  store keeps a format version per kind.
+- Route-out check (the project's rule of 3:47 pm CT, through the project manager): `160d770a` points at
+  `autonomy-levels`' inbound `c2ed5f9f`; `dc02b5e4` is `frontline-lane-removal`'s; the Delivery Boundary's five entries
+  are in `delivery-rebuild-continuity`'s inbound list; the three "reopen when" non-goals name `project-manager.ARC`'s
+  integration timings as measurer (agreed 3:50 pm CT); and a full-protection Errand's push moving behind its review is
+  named under The sequence up to publication at the project manager's request.
