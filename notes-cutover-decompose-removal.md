@@ -30,6 +30,8 @@ pull's outcome (`handleStoreLifecycleStatus`), so no read here proves the sweep 
 started, this change waits until after the sweep's deadline and the Owner decides whether to drop that dependency. After
 that the Owner holds the order, when the sweep starts and when this change's merge is approved: store activation
 (`runStoreActivate`) does not refuse on an open dependency, so nothing in the code keeps the sweep from starting first.
+At the build head the status showed the sweep in planning, not activated, and the Owner confirmed it had not started
+(2026-12-08, 8:04 am CT).
 
 ## Inventory at the planning basis
 
