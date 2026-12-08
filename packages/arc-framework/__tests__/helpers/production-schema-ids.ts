@@ -18,7 +18,6 @@ export const PRODUCTION_SCHEMA_IDS = [
   "current-husk-advisory",
   "current-wu-reconcile",
   "cut-map",
-  "decompose-cut-map",
   "delivery-deliverable-id-preimage",
   "delivery-design-inventory-input",
   "delivery-plan",

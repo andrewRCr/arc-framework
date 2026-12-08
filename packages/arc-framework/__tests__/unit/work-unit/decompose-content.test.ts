@@ -5,10 +5,34 @@ import {
   resolveV3DecomposeContentLocator,
   resolveV3DecomposeSourceUnit,
   scanV3DecomposeContent,
+  V3DecomposeLocatorSchema,
+  v3SourceId,
 } from "../../../src/lib/work-unit/decompose-content.js";
-import { v3SourceId } from "../../../src/lib/work-unit/decompose-v3-schema.js";
 
 const bytes = (value: string): Uint8Array => new TextEncoder().encode(value);
+
+describe("V3DecomposeLocatorSchema", () => {
+  it("requires strictly increasing ancestry levels below the section level", () => {
+    const outer = { level: 2, headingSource: "Outer", occurrence: 0 };
+    const inner = { level: 4, headingSource: "Inner", occurrence: 0 };
+    const locator = {
+      artifact: "draft-origin.md",
+      kind: "section",
+      level: 5,
+      headingSource: "Child",
+      ancestry: [outer, inner],
+      occurrence: 0,
+    };
+
+    expect(V3DecomposeLocatorSchema.safeParse(locator).success).toBe(true);
+    expect(V3DecomposeLocatorSchema.safeParse({
+      ...locator, ancestry: [outer, { ...inner, level: locator.level }],
+    }).success).toBe(false);
+    expect(V3DecomposeLocatorSchema.safeParse({
+      ...locator, ancestry: [inner, outer],
+    }).success).toBe(false);
+  });
+});
 
 describe("scanV3DecomposeContent", () => {
   it("emits disjoint H2-H6 units with hierarchy-qualified locators", () => {
