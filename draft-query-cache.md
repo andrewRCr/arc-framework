@@ -4,7 +4,8 @@
   tripwire (C2 and C14 in `draft-storage-contract.md`).
 - **Purpose:** A local index of record fields built from the store, for queries across fields and live views — never
   the authority.
-- **Planning posture:** `P3`, deferred; promote when the tripwire fires. Depends on `storage-cutover`.
+- **Planning posture:** `P3`, `Heavy`, planned (2026-12-08). Depends on `cutover-flip` and `store-cross-call-sharing`,
+  whose latency check at scale is this unit's tripwire (inbound `ecd9c8ce`).
 
 ---
 
