@@ -323,14 +323,11 @@ one § 2.1 keeps or holds code § 4 holds.
 
 - **Additional Context:** `notes-cutover-notes-removal.md` § A1 — the notes-concurrency strategy cut.
 
-    - Keep the lock-serialized discipline as it applies to the lock's surviving holders (the reference reconcile's two
-      arms, `arc rename`'s in-repo workspace move, and the `locks.notes` port), the stale-lock break through
-      `lib/advisory-lock.ts`'s break-lock, the break-lock residual, and a review checklist for the lock.
-    - The CAS-guarded and lock-free disciplines, the temporary-ref rules, the operating boundaries, and the other
-      residuals go: every mutator they govern is gone, apart from the pieces held until Task 6.2
-      (`notes-cutover-notes-removal.md` § Held until Task 6.2). A head note the documentation rewrite added goes with
-      them.
-    - The `STRATEGY-INDEX.md` entry consults the strategy before adding or changing a holder of the notes lock.
+- _Outcome:_ The strategy covers only the notes lock: its lockfile and primitive, its four holders (the reference
+  reconcile's store and legacy arms, `arc rename`'s in-repo workspace move, and the `locks.notes` port), the stale-lock
+  break, the break-lock residual, and a review checklist for a holder. The head note, the shared-state inventory, the
+  CAS-guarded and lock-free disciplines, the temp-ref rules, the operating boundaries, and the other residuals are gone,
+  and the index entry fires on adding or changing a holder of the lock.
 
 ### `[ ]` **5.3 The references to the removed surfaces — § 2.11**
 
