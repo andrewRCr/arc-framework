@@ -80,11 +80,12 @@ The July capture's seam still holds and is kept as the test for what must surviv
 ## Throughline
 
 One page, stated without mechanism, so it reads the same whichever records carry it. Agreed as written by the Owner on
-2026-12-08; the open items it left were settled the same day and are under Design.  Two lines are in question in `applicability-by-head-movement`'s planning: who judges an overlap with base
-movement, and when a base conflict resolved by hand stops for the Owner. A restatement of both (the Owner, 11:49 am CT)
-rested on the contribution proof subtracting base movement, which that unit's draft review then showed it does not
-always do. Both lines read here as first agreed until that unit settles them. The Owner's test for a hand resolution
-(11:42 am CT: it stops only when it is a design question) is recorded in that unit's draft.
+2026-12-08; the open items it left were settled the same day and are under Design. Two lines are in question in
+`applicability-by-head-movement`'s planning: who judges an overlap with base movement, and when a base conflict
+resolved by hand stops for the Owner. A restatement of both (the Owner, 11:49 am CT) rested on the contribution proof
+subtracting base movement, which that unit's draft review then showed it does not always do. Both lines read here as
+first agreed until that unit settles them. The Owner's test for a hand resolution (11:42 am CT: it stops only when it
+is a design question) is recorded in that unit's draft.
 
 **What must hold**
 
