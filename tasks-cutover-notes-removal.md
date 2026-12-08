@@ -133,60 +133,14 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
 - _Goal:_ `arc user` registers none of these six subcommands, their help and input declarations are gone, and no
   handler of theirs remains, while `save`, `add`, `reconcile-references`, and `inbox-remove` behave as before.
 
-- _Note:_ Each command leaves with its registration, input declarations, and help in one commit, since the command-input
-  inventory (`repository-inventory.test.ts`) requires every registered command's input to be declared (§ 7). The notes
-  save/load core (`runUserSave`, `runUserLoad`) stays until Task 6.2, and `commands/user/push-fetch.ts` stays for
-  `arc sync`'s paired push and push recovery until Task 4.1.
-
-- _Note:_ `arc user save` stays registered until Task 6.2: the window's rehearsal runs it through the built CLI
-  (`saveRehearsalPersonalState`, `scripts/cutover-window/rehearse-window.ts`), and the tracked-state removal deletes
-  that rehearsal (§ 4).
-
-- _Note:_ This phase and the next edit files the tracked-state removal also edits: the command and help registrations,
-  the user and sync handlers, and the configuration. If `main` carries that removal by now, run `arc save`, merge
-  `main`, and re-run the census first, which is Task 6.1's merge done early. Otherwise go ahead, keep each edit to the
-  lines removed with no reformatting, and expect mechanical conflicts at Task 6.1's merge.
-
-    - Build `test-first` (one behavior at a time):
-        - `arc user --help` lists none of the six, and running each fails with `unknown command '<name>'`, as
-          `e2e/cli-help.e2e.test.ts` pins for a removed command.
-    - `cli.ts`: the six registrations and their handler imports, `UserSyncOptions` among them.
-    - `command-input-registrations.ts` and `handlers/user.ts`: their input registrations and policy declarations
-      (`userCommandInputRegistrations`, `userCommandInputPolicyDeclarations`, `userSyncCommandInputPolicyDeclarations`),
-      with the prompt sites only they use (`userPullOverwritePromptSite`).
-    - `handlers/user.ts`: `handleUserLoad`, `handleUserPush`, `handleUserFetch`, `handleUserPull`, `handleUserCompact`,
-      and their option types; `handlers/user-sync.ts` whole; `handlers/shared.ts`'s
-      `isUserFetchOutcome`, `isUserFetchSuccess`, and `reportUserFetchOutcome`, which only these handlers call.
-    - `lib/cli-help-summaries.ts` and `lib/cli-help-content.ts`: their entries.
-    - `commands/user/compact.ts` whole, since only `arc user compact` calls it, with the `commands/user.ts` barrel's
-      exports of what goes. The sealing guard's calls go with the modules that hold them (§ 2.2).
-    - Their suites: the handlers' cases in `unit/user-handlers.test.ts`, `e2e/user.e2e.test.ts`'s cases for them, and
-      the suites whose only subject is a command removed here.
-    - Among what else still reaches them, in the same commit:
-        - `integration/user-notes-compaction.test.ts`, whose subject is the notes compaction `arc user compact` drives
-          (`runUserCompact`), and `integration/notes-export-state-coherence.test.ts`, which drives `decideSyncAction`
-          (`handlers/user-sync.ts`), both whole; and `e2e/notes-writer-refusal.e2e.test.ts` whole, whose only cases
-          are `fetch` and `pull`.
-        - `unit/sync.test.ts` whole, since every case drives `handleUserSync` or `decideSyncAction`;
-          `integration/user.test.ts`'s `decideSyncAction` cases; and the `runUserCompact` cases in
-          `integration/notes-writer-refusal.test.ts` and `integration/store-imported-seal.test.ts`.
-        - `commands/user/format.ts`'s compact formatter, which imports `UserCompactResult`, with its cases in
-          `unit/user-format.test.ts`.
-        - The command-input inventory's expectation of the `user sync` conflict prompt
-          (`unit/command-input/repository-inventory.test.ts`), and the `user` help groups
-          `unit/lib/cli-help-coverage.test.ts` pins.
-        - The built-CLI runs of the removed commands in shared E2E suites: `e2e/materializing-fetch.e2e.test.ts`'s
-          `user sync` cases, whose `sync` and release cases stay, and the no-input matrix's `user pull` row
-          (`fixtures/command-input/no-input-matrix.ts`) with the `local-notes` setup it alone uses in
-          `e2e/command-input-no-input.e2e.test.ts`.
-        - `unit/handlers-shared.test.ts`'s remote fetch reporting cases, which call `reportUserFetchOutcome`; the CLI
-          loading boundary's two exact module inventories (`unit/cli-loading-boundary.test.ts`), which drop
-          `./handlers/user-sync.js`; and the isolated-tier list (`helpers/isolated-unit-mock-files.ts`), which
-          `unit/isolated-mock-files.guard.test.ts` compares exactly with the module-mocking unit files, and which drops
-          `unit/sync.test.ts`.
-    - Task 3.1's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
-    - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
-      removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
+- _Outcome:_ The six registrations, handlers, input declarations, and help entries are gone. `handlers/user-sync.ts` and
+  `commands/user/compact.ts` are deleted whole, along with the four suites whose only subject they were.
+  `handlers/shared.ts` lost the fetch reporting and the error helpers only it used. `unit/handlers-shared.test.ts` then
+  had no module mock left, so it left the isolated tier. `e2e/cli-help.e2e.test.ts` pins each command as unknown and
+  absent from `arc user --help`. The kept suites keep their save, status, and `arc sync` assertions. Every remaining
+  search hit belongs to a later task or a point-in-time record. One of them is the materialize remedy in
+  `handlers/lifecycle.ts`, which still names `arc user pull` until Task 5.3. The size-gate record dropped six unused
+  entries.
 
 ### `[ ]` **3.2 `arc user status` and `arc status`'s user section — § 2.2, § 2.6, D9**
 
