@@ -15,8 +15,9 @@
 
 - **Readiness:** maturing. The stage's independent review (pass 1, 2026-12-08) returned 6 critical, 14 major and 3
   minor findings, all confirmed at source. The Owner approved all 23 as fixes and accepted a return to shaping (1:18 pm
-  CT), which ended that loop as re-entered; the unit's notes hold the pass. Eight local corrections are applied.
-  Readiness is assessed again after shaping, and a fresh loop follows with a fresh cap and those findings as context.
+  CT), which ended that loop as re-entered; the unit's notes hold the pass. Shaping settled every reopened item with
+  the Owner between 1:45 and 2:45 pm CT. Readiness is assessed again next, and a fresh loop follows with a fresh cap
+  and those findings as context.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
 - **Boundary fit:** `cut-map`, an extraction, decided by the Owner on 2026-12-08: three decided, independently
@@ -24,20 +25,15 @@
   read of what remained: stays one work unit, by the Owner's decision (12:27 pm CT), with its reason under Boundary.
 - **Resolved:** every decision not listed under Open is under Design, by subject.
 - **Open:**
-    - Reopened by the review, each the Owner's to settle (labels are pass 1's, in the unit's notes):
-        - The record cutover: stored review schemas are strict, so a CLI built before a change rejects a record that
-          carries a new field, and this design changes several stored kinds. No rule here yet says what happens to
-          units in flight when it lands. Entry `dc02b5e4` (drop the frontline shapes from stored review schemas; from
-          `local-review-default`) is in the inbound list and is decided with it.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
-    - For the spec: whether `logicalPass` can leave the records.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
     - For the spec: whether the first chunk can build alongside `local-review-default` (Coordination).
     - Who owns the stage verbs that `review-evaluator-isolation`'s `84e06486` and this unit's dispatch both describe
       (Coordination).
-- **Next:** shaping with the Owner over the reopened items, one or two at a time; then readiness, a fresh review loop
-  and `create-spec`. The boundary returns to the Owner at the spec, as agreed.
+- **Next:** the author's re-check of three claims made in shaping (that the criteria marks' write carries the code
+  head, what the pull request's CI run covers, and the cross-owner readers), then readiness, a fresh review loop and
+  `create-spec`. The boundary returns to the Owner at the spec, as agreed.
 
 ---
 
@@ -89,15 +85,15 @@ One page, stated without mechanism, so it reads the same whichever records carry
 head moves): the CLI's and the agent's rows under Who decides, and the list of stops, which no longer names a base
 conflict resolved by hand because a design question covers it. Five more were reworded at 2:29 pm CT, after the design
 review's findings on the sequence's variants (The sequence up to publication): item 4 of what must hold, steps 2, 4 and
-6 of the sequence, and the CLI's row.
+6 of the sequence, and the CLI's row. Item 4 was corrected at 2:45 pm CT to name the push interlock.
 
 **What must hold**
 
 1. Review, verification and merge each bind to an exact head.
 2. A reviewer is never the author, and the session verifies every finding against source.
 3. Declining, deferring or regrading a finding, and stopping short of convergence, are the Owner's.
-4. Landing needs the Owner's approval: a merge, of that exact head; a partial Errand's push, by its change gate or
-   its last look's ask.
+4. Landing needs the Owner's approval: a merge, of that exact head; a partial Errand's push, under the project's
+   push interlock.
 5. A red gate is never reported green.
 6. The session never judges whether a check applies to its own commits.
 
@@ -238,9 +234,11 @@ named code and constraints the specs need. The throughline above is what they se
   The fresh read runs locally on the unpushed commit, and the push to base is the landing: there is no pull request, no
   later merge step and no check on a published head before it lands (`run-errand` § Ship — partial protection;
   `settlePartialErrandAtRuntime` only compares the local head with the remote base afterwards). What approves that
-  landing (the Owner, 2:29 pm CT, after the design review's finding 6): no new stop. On a clean read the change gate
-  already given covers the push, as it does today; on a read with findings, that look's ask also covers landing the
-  fixed head once its fixes' reads conclude clean. The gates that precede the push are the project's commit and push
+  landing (the Owner, 2:29 pm CT, after the design review's finding 6): no new stop, and the push keeps the project's
+  push interlock (corrected at 2:45 pm CT). Where that releases at the change gate (`arc.pushInterlock: on-workflow`),
+  a clean read lands under the gate already given; where it is `manual`, the shipped default, the push is the Owner's
+  explicit word, as now. On a read with findings, that look's ask also covers landing the fixed head once its fixes'
+  reads conclude clean, under the same interlock. The gates that precede the push are the project's commit and push
   gates, as now. Where the push is refused because base moved, the session rebases the unpushed commit and the rule
   under After the head moves decides: a clean, equal re-application pushes, and a difference gets a read and an ask.
   Turned down: an exact-head ask before every partial push, which adds a stop no partial Errand has today. Routing sets
@@ -251,6 +249,23 @@ named code and constraints the specs need. The throughline above is what they se
   (the project manager's input), which gives every Errand a branch and a pull request, is a decision about protection
   modes, and leaves `partial` unreviewed for a project that chooses it. Until this ships, `local-review-default` states
   the default's reach in `arc init`.
+- **Stored review shapes only gain** (the Owner, 2:45 pm CT). Every stored review schema is strict (`z.strictObject`,
+  `schemaVersion: 1`), so a CLI built before a change rejects a record that carries a new field, and one built after a
+  removal rejects an older record that still carries the removed value. This unit adds and never removes or narrows: a
+  binding for a singleton without a Candidate, beside `candidate`, `errand`, `delivery-member` and `candidate-member`
+  (`ReviewEvidenceBindingSchema`); a cancel mark; the accepted stop's starting head and what it covers; and a round on
+  a pass record. Each is optional, so a unit's earlier records still parse. There is no cutover, no window, and no look
+  is re-run. The cost is the one any addition has today: a checkout built before the change that reads another unit's
+  newer record stops with a malformed-record error until it merges base. Readers that cross owners, as
+  `local-review-default`'s design review named them: the cleanup sweep for a shared review source
+  (`createNativeLocalSourceSweepRecords`, which parses a pinned operation's in-flight record before it asks whether the
+  operation ended), a hosted request replayed through the saved request index (`readDurableHostedRequestReplay`), and
+  on the repository arm the operations snapshot (`readOperationSnapshot`). The spec lists them again and says which of
+  this unit's additions each can meet, counted from this unit's first review on its own branch and not only from its
+  landing. `logicalPass` therefore stays in the records and leaves only what the Owner sees. Turned down: changing
+  shapes in place, removals included, and clearing development state at landing, the plainest reading of
+  `DEV-RULES.PROJECT`'s pre-release posture. It needs a window, every unit in review re-runs a look, and a rule for
+  checkouts still writing the old shape, which `local-review-default` could not make hold in three review looks.
 - `delivery-rebuild-continuity` has been paused for some time and is likely stale; its re-scope starts from
   this draft's decision on the Candidate.
 
@@ -657,14 +672,14 @@ Read from the code; this decides nothing:
   count, and the session recommends another complete pass when the count warrants one; no threshold is added
   (`1b34b29e`). One counter is shown: complete passes against the ceiling. Fix reads are listed under their pass,
   uncounted and uncapped, bounded by the recurrence stop; the internal attempt number (`logicalPass`) leaves what the
-  Owner sees, and whether it can leave the records is checked at the spec. A cause's looks are counted across approved
-  fixes: only the Owner's explicit decision on the cause restarts the count, and approving a repair does not
-  (`16043aec`; retires working-memory `c61e28de`). Under `full-final` (the Owner, 12:38 pm CT, after answering in
-  `applicability-by-head-movement`'s session at 12:28 pm that the choice between the earlier complete pass standing and
-  another complete pass stays the Owner's, in the findings ask): when the bar is met, the earlier complete pass stands
-  for the moved head by rule, derived from review progress bound to a head and the concluded reads since, and nothing
-  is asked or stored. When it is not met, the look's ask offers another complete pass or an accepted stop, and that is
-  the choice. `deriveVerifiedTerminalSignal` accepts only complete coverage at the current head today, and
+  Owner sees and stays in the records (The head-bound model, stored review shapes only gain). A cause's looks are
+  counted across approved fixes: only the Owner's explicit decision on the cause restarts the count, and approving a
+  repair does not (`16043aec`; retires working-memory `c61e28de`). Under `full-final` (the Owner, 12:38 pm CT, after
+  answering in `applicability-by-head-movement`'s session at 12:28 pm that the choice between the earlier complete pass
+  standing and another complete pass stays the Owner's, in the findings ask): when the bar is met, the earlier complete
+  pass stands for the moved head by rule, derived from review progress bound to a head and the concluded reads since,
+  and nothing is asked or stored. When it is not met, the look's ask offers another complete pass or an accepted stop,
+  and that is the choice. `deriveVerifiedTerminalSignal` accepts only complete coverage at the current head today, and
   `projectHostedReservationDischarge` discharges through a retained clean attempt, so both change; the covering test is
   the rule under After the head moves.
 - Each read counts its own findings (the Owner, 2:34 pm CT, after the design review's finding 10). The lane's bar
@@ -988,6 +1003,12 @@ From the inbound entries:
   diff", lapsing when the head moves and separate from merge approval. Nothing in this unit's stated problem asks for
   it. Related and not absorbed: `c15b2509` in `autonomy-levels`. Reopen when a project wants a person's read required
   beside the fresh reads.
+- Dropping the frontline shapes from the stored review schemas (`dc02b5e4`, from `local-review-default`; the Owner,
+  2:28 pm CT there, "yes, agreed - *if* RORS can take it", and 2:45 pm CT here). It is a removal, which this unit does
+  not make (The head-bound model): seven lane-named schema modules of 943 lines, the `lane` enum's `frontline` value,
+  `frontlineActive`, the `frontline-inactive` reason and `lane-skip`, and every standard-lane record still carries
+  `frontlineActive: false`. They stay as schema with no behavior. Captured for the one reset of development state
+  before the first public release, when a removal is trivial.
 
 ## Boundary (decided by the Owner, 2026-12-08)
 
@@ -1051,6 +1072,8 @@ than forecast, the cut returns to the Owner with measured numbers.
   then. What the rebuild must replace is narrow: an identity threaded through publication and the terminal claim, the
   recognized head, and the acknowledgement a member's review fix appends. Whether a member's fix propagation needs
   more is unread (`review-fix-continuation.ts`, `suffix-rematerialization.ts`).
+- Deleting the Candidate record is a removal from a stored shape, which this unit's rule does not make (The head-bound
+  model, stored review shapes only gain). The rebuild decides how older records are treated when it deletes the record.
 - Five inbound entries move to that unit with this boundary: `b082df4c`, `fc876e9d`, `efacf5ba`, `34b2d81e`,
   `1042abaa`. Its present scope text excludes review-fix authorization and review scope, so two of them need its
   re-scope to admit them.
@@ -1224,8 +1247,9 @@ Five entries came from `review-source-authority`'s inbound list and are folded: 
 (`923cc4e6`, `885a69d7`, `20148486`, `f0e57a7a`) and, as an open item, a merge approval carried to a later head
 (`230c2f0b`). The inbound list is empty; Design holds each entry's substance, by subject. `c968060e` arrived after the
 sort (2026-12-08, from `local-review-default`) and is folded under The head-bound model. `86c2932a` arrived the same
-day from `store-cross-call-sharing` and is folded there too. `2b684c4c` arrived the same day from that unit (the Owner,
-1:43 pm CT there, confirmed here at 2:06 pm CT) and is folded under The Owner-accepted stop.
+day from `store-cross-call-sharing` and is folded there too. `dc02b5e4` arrived at 2:29 pm CT from
+`local-review-default` and left this unit for a personal capture (Non-goals). `2b684c4c` arrived the same day from that
+unit (the Owner, 1:43 pm CT there, confirmed here at 2:06 pm CT) and is folded under The Owner-accepted stop.
 
 The owner-review class in `160d770a` is left out as a non-goal (the Owner, 2:34 pm CT).
 
