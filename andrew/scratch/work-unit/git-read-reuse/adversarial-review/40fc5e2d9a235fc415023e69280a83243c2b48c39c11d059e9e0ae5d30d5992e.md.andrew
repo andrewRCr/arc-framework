@@ -1,0 +1,134 @@
+```yaml
+findings:
+  - title: The coverage figures credit reads that occur in separate target derivations
+    severity: major
+    locus: Introduction, Hot readers, § 3.1 opening and item 4, and Alternatives, Repeated immutable reads
+    evidence: >-
+      The three figures reproduce by summing reader buckets in the v4 replay:
+      2,865 of 3,269, 9,843 of 10,441, and 4,198 of 4,929. Those sums
+      credit all 252, 825, and 1,152 repeats attributed to repository-target.ts's
+      readGit. Item 4 promises reuse within one target derivation. In
+      ppd-base/rows/rows-2867684.jsonl, rows 24035 and 24061 repeat the same
+      cat-file read in invocation 2867684:2126. Rows 24031 and 24057 mark separate
+      derivations. The first comes from resolveLocalPreparationContext and the
+      second from confirmLocalReviewTarget, matching runtime/local-prepare.ts:886,980
+      and hosts/local/repository-target.ts:232–240,288–305. Grouping the raw
+      readGit rows by those derivation entry markers found no same-derivation
+      duplicates in ppd-base or ppcp-base and at most 20 in rsbm-base.
+    rationale: >-
+      Crediting every other row in the published tallies still leaves about
+      79.9%, 86.6%, and 61.8% of the respective servable repeats. The 252
+      uncovered readGit repeats in ppd-base also exceed the 186 readCommit
+      repeats named as the largest remainder. Section 4 still attributes
+      correction-proof's entire servable population to § 3.1's readers.
+    fails: Closure, behavioral grounding, and propagation
+
+  - title: Synchronous launch failures can become successful repeat candidates
+    severity: major
+    locus: Spec § 5.1, Attribution, § 5.2 opening, and spawn-hook.mjs recordSync
+    evidence: >-
+      spawn-hook.mjs:62–78 writes code 0 when spawnSync returns a null status
+      and drops the error field even when execFileSync throws. count-v4.mjs:29–31
+      filters only exit rows carrying that field, and line 157 seeds the repeat
+      table from code 0. In review-probes/round3-tYAwfI/sync-isolated, two
+      spawnSync calls with a nonexistent cwd returned ENOENT and PID 0. With
+      one successful Git launch added, v4 reported one trace start, three
+      attributed launches, zero launch failures, and one servable repeat.
+    rationale: >-
+      The Trace2 denominator drops the failed launches. The repeat numerator
+      can still include them and can use a launch that never ran as its earlier
+      successful read.
+    fails: Closure, behavioral grounding, and propagation
+
+  - title: Trace2 nesting can put Node-launched Git in the Git-child bucket
+    severity: major
+    locus: Spec § 5.1, What counts and Reported beside it, and count-v4.mjs:36–47
+    evidence: >-
+      The counter assigns every slash-delimited Trace2 session ID to
+      nestedGitChildren before reading cmd_ancestry. In
+      review-probes/round3-tYAwfI/nested, a disposable commit ran a Node
+      pre-commit hook that launched git --version. The child's ancestry began
+      with node-MainThread, then git, and its session ID inherited the commit's
+      prefix. V4 reported one Node start and two Git children. The second
+      child was maintenance, whose direct parent was Git.
+    rationale: >-
+      The hook's Git launch satisfies both of the spec's ancestry conditions.
+      Classifying it by session nesting changes both the denominator and the
+      reported count of Git-launched children.
+    fails: Closure and behavioral grounding
+
+  - title: A configuration write can bypass the invocation-wide stretch reset
+    severity: major
+    locus: Spec § 5.2, Stretches, and count-v4.mjs strip, kind, and repeats
+    evidence: >-
+      count-v4.mjs:54–64 recognizes --git-dir=<path> and leaves the
+      space-separated form as the apparent subcommand. The config-write
+      branch at lines 70–76 and the reset at line 141 are then unreachable.
+      In review-probes/round3-tYAwfI/config, git --git-dir <path> config
+      --unset-all core.quotePath changed the output of an identical full-ID
+      diff-tree read from a literal non-ASCII filename to a quoted one. V4
+      counted the second answer as servable. ARC also recognizes the
+      space-separated Git option in commands/user/push-fetch.ts:502–510.
+    rationale: >-
+      The broadened reset works after the counter recognizes the write. A
+      valid spelling of the same write leaves the earlier answer eligible
+      even when the output has changed.
+    fails: Closure, behavioral grounding, and completeness
+
+  - title: The closed servable list still admits ref selection
+    severity: major
+    locus: Spec § 5.3, Object reads by full ID, and count-v4.mjs:165–181
+    evidence: >-
+      The new exclusions reject --branches=<pattern>, but the --all check
+      applies only to rev-list and log. In review-probes/round3-tYAwfI/refs,
+      adding a branch made rev-parse --all <full-id> return four lines
+      instead of three with the literal ID held fixed. V4 still counted
+      the read as servable. The same probe also admitted rev-list --reflog
+      <full-id>.
+    rationale: >-
+      A full literal ID can accompany a mutable revision selection. These
+      forms can enter the trigger numerator despite the rule excluding
+      ref-selecting options.
+    fails: Closure, behavioral grounding, and completeness
+
+  - title: The two-commit merge-tree write can still count as a read
+    severity: major
+    locus: Spec § 5.2, Not repeats, and count-v4.mjs:78–89
+    evidence: >-
+      V4 recognizes merge-tree as a write only when argv contains
+      --write-tree. In review-probes/round3-tYAwfI/merge-object-U1SZTm, Git
+      2.55 ran merge-tree <left> <right> twice on divergent commits. It
+      returned a tree ID and increased the disposable repository's loose
+      object count from eight to nine. V4 reported one repeated read.
+      The shipped lib/git/merge-tree.ts:71–80 path passes --write-tree
+      explicitly, and the saved runs contained no implicit form.
+    rationale: >-
+      The explicit form is fixed in the supplied runs. The equivalent
+      two-commit operation still enters the total repeat count even though
+      it writes an object.
+    fails: Behavioral grounding and completeness
+
+withstood:
+  - >-
+    Replaying all eight captures reproduced the reported Node-start totals.
+    For those captures, the successful hook rows also matched the Node
+    trace starts by exact argument-vector counts. The trace independently
+    showed 1,172 starts from the fake gh in review-status-base-movement
+    and 216 Git children in pre-publication-delta. The recorded 29 and 24
+    asynchronous ENOENT launches were excluded from both populations.
+  - >-
+    The specific round-2 cases for an ordinary config --unset-all, a
+    configuration set from another cwd, --branches=<pattern>, and explicit
+    merge-tree --write-tree held in replay or control probes. The
+    pre-publication-delta replay also confirmed the 186 full-ID readCommit
+    repeats that § 3.1 leaves fresh.
+
+verdict: >-
+  Fold scope, round 3. The measurement and reader-coverage repairs do not
+  fully close the prior findings. Runner separation-failure because the
+  supplied notes include author-grounding conclusions and a self-verification
+  claim about the target bases. No personal or meta session files loaded.
+```
+
+- The supplied fan-out run covers 13 of 38 cases.
+- Realized savings, the post-phase trigger value, and hosted Windows timing remain unmeasured.
