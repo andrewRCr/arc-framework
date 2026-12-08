@@ -162,24 +162,12 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
 - _Goal:_ `arc user` registers no `inbox-list`, and `arc inbox` with `--target` still lists the captures naming a work
   unit through `listInboxEntriesNamingTarget`.
 
-    - Build `test-first` (one behavior at a time):
-        - `arc user inbox-list` reports an unknown command; `arc inbox`'s target listing cases pass unchanged.
-    - `handlers/user-inbox-list.ts` whole, its registration and help, its input registration and policy declarations
-      in `command-input-registrations.ts`, and `commands/user/inbox-list.ts` with its barrel export.
-    - `handlers/user.ts`'s re-export of `handleUserInboxList`, and the suites that still reach the command:
-      `e2e/user-inbox-list.e2e.test.ts` goes; `unit/handlers/store-inbox.test.ts`'s retired-commands case loses its
-      listing half and keeps the mark writer's; the in-repo case in
-      `integration/work-unit/activation-capture-order.test.ts` checks its capture in the inbox file it wrote instead of
-      listing it through `arc user inbox-list`; and `unit/lib/cli-help-coverage.test.ts`'s `user` groups drop
-      `inbox-list`.
-    - `arc inbox`'s in-repo refusal stops naming the command: `inboxListStep`'s two targeted branches
-      (`lib/store/pre-flip-steps.ts`) send the reader to the personal inbox file, as its untargeted branch does, for the
-      captures whose `WU_Target` names the target, and the work-unit branch keeps its sentence on the draft's Inbound
-      Buffer; the two cases in `unit/lib/store/pre-flip-steps.test.ts` that expect `arc user inbox-list` expect the
-      file.
-    - Task 3.3's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
-    - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
-      removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
+- _Outcome:_ `arc user inbox-list` is gone, with `handlers/user-inbox-list.ts`, `commands/user/inbox-list.ts`, its
+  registrations, help, and `e2e/user-inbox-list.e2e.test.ts`. `unit/handlers/store-inbox.test.ts`'s retired-commands
+  case held only the listing half by now, since `main` had already removed the mark writer, so the whole case went.
+  `arc inbox`'s in-repo refusal sends a targeted reader to the personal inbox file, matching its untargeted branch. The
+  activation case reads its capture back from that file. `e2e/cli-help.e2e.test.ts` pins `user inbox-list` as unknown.
+  The size-gate record had nothing to prune.
 
 ## **Phase 4:** `arc sync`'s notes leg, the sync-state contracts, and the notes keys
 
