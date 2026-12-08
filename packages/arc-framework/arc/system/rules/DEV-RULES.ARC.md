@@ -96,6 +96,10 @@ interlock:
   resulting head passes `arc check new-head --from <pre-merge head>` before fresh checkpoint applicability and
   exact-head authorization
 
+A base reconcile resolved by hand runs on the same terms unless its resolution is a design question, with more than
+one defensible resolution differing in something a user, a test or another unit would see; that one takes its approval
+gate before the commit.
+
 An implementation fix still requires its structured approval gate before commit. For a finding-driven fix, the
 complete-set disposition approval is that gate: it covers applying the approved fixes and committing them, and,
 under `arc.pushInterlock: on-workflow`, pushing them and performing the approved hosted settlement. Release still
