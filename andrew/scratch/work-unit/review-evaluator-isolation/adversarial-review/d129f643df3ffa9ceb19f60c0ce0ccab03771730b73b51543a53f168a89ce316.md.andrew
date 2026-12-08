@@ -1,0 +1,190 @@
+```yaml
+findings:
+  - title: ARC can print author-written steering inside an exempt fixed-finding pointer
+    severity: critical
+    locus: "Settled draft lines 199–209 and 219–231, especially the exception for `localReviewerInstructions`."
+    evidence: >-
+      In `runtime/respond-command.ts`, `prepareDispositionProposal` retains the primary agent's proposed title.
+      `DispositionTitleSchema` in `core/disposition-records.ts` accepts free text up to 160 characters.
+      `projectFixedFindingPointers` in `core/fixed-finding-pointers.ts` copies that title, and
+      `localReviewerInstructions` in `core/local-prepare.ts` prints it verbatim for a complete successor.
+    rationale: >-
+      A title can state the author's preferred repair or conclusion about the code. An evaluator receiving only the
+      printed instructions can then truthfully disclose no caller input and receive the independent label. Limit
+      the exception to neutral loci and defect descriptions, or account for steering carried through the printed text.
+    fails: "Closure and behavioral grounding of the caller-supplied reasoning fix."
+
+  - title: An accepted caller-directed report can still lack a note saying what the evaluator learned
+    severity: major
+    locus: "Settled draft lines 202–224 and 269–279, especially the definition of the acceptance note."
+    evidence: >-
+      Statements one and two require a name and its origin. A caller-directed report triggers refusal by itself,
+      while the one-line description is required only for the four kinds in statement four.
+      `.arc/system/methods/review-triage.md` lines 34–39 withhold earlier rejection reasons and verdicts.
+      `.arc/system/methods/source-grounding.md` lines 140–145 require an acceptance note naming the reasoning that reached the reviewer.
+    rationale: >-
+      A caller can direct the evaluator to a previous report without quoting it. The receipt can then identify the
+      report and its digest while saying nothing about which earlier verdict the evaluator read. Require the
+      acceptance note to cover the substance of an exposure that triggered refusal by reference.
+    fails: "Closure of the acceptance-note fix and propagation to the new caller-directed trigger."
+
+  - title: The disclosure gives a seam evaluator conflicting instructions about child reports
+    severity: major
+    locus: "Settled draft lines 213–231 and 243–251, especially the exception for reports given to the seam."
+    evidence: >-
+      `.arc/system/methods/code-review-standard.md` lines 48–55 gives the fresh aggregate the structured chunk
+      and seam reports. `.arc/system/methods/review-chunking.md` lines 74–80 gives a higher seam bounded child
+      summaries. The draft exempts procedure-supplied material for both roles at lines 227–228, but its reporting
+      rule at lines 247–248 excludes current-pass reports only for the aggregate. The listed origins have no
+      procedure-supplied case.
+    rationale: >-
+      A seam receiving a required child summary from the orchestrating session can be classified as caller-directed.
+      Conversely, treating every current-pass child report as exempt permits the seam to receive more than its
+      bounded assignment. Specify what each role may receive and how the seam records that origin.
+    fails: "Propagation and completeness of the new origin rule across contributor roles."
+
+  - title: Standalone triage is assigned before the stopped report's producer status is known
+    severity: major
+    locus: "Settled draft lines 247–252, 269–287 and 428–434."
+    evidence: >-
+      The draft sends every stopped report to standalone triage while allowing the Owner to accept the same report.
+      `resumeEndedLocalReview` in `runtime/local-resume-command.ts` returns `respond-to-findings` for an accepted
+      findings receipt without producer-bound dispositions. `resolveLocalSource` in `runtime/respond-command.ts`
+      requires that receipt. In the other direction, the draft replaces a refused chunk before aggregate attest,
+      so that chunk never receives the typed stop that triggers standalone triage.
+    rationale: >-
+      An accepted report can require two approval rounds for the same findings. A discarded chunk can lose the only
+      report of a real defect. Route findings once the accept-or-rerun choice is known, using the receipt for an
+      accepted report and preserving the findings and provenance of each discarded report.
+    fails: "Closure and propagation of the refused-findings fix, with a new duplicate-disposition path."
+
+  - title: A void requested at the findings ask can disappear across session re-entry
+    severity: major
+    locus: "Settled draft lines 319–324 and 439–440."
+    evidence: >-
+      The draft delays recording the additional-pass decision until the fixes' check converges.
+      `.arc/system/methods/review-triage.md` lines 152–171 separates disposition approval from authorization of
+      the next activity. `.arc/system/methods/code-review.md` lines 226–239 resumes the durable producer and
+      approved disposition set. `reaches` in `runtime/native-extra-pass-reach.ts` selects an ordinary additional
+      grant by its original head and completed count.
+    rationale: >-
+      After the findings response is recorded but before the successor grant is created, two sessions can have
+      identical durable review state even though only one Owner requested a void. A resumed session cannot recover
+      that choice from the dispositions, and a proved incremental chain can close. Name where the original answer
+      survives or how to recover the decision when that answer is unavailable.
+    fails: "Closure of the finding about preserving the Owner's request across re-entry."
+
+  - title: A findings run can converge without the fix check the void procedure waits for
+    severity: major
+    locus: "Settled draft lines 319–324 and the incremental scenario at lines 439–440."
+    evidence: >-
+      `.arc/system/methods/review-model.md` lines 99–117 allows convergence when all material findings are
+      deferred or rejected. `.arc/system/methods/code-review.md` lines 282–285 returns a no-fix response as
+      `settled` or `already-settled`. `invalidAdditionalPassReason` in `policy/review-additional-pass.ts`
+      accepts a converged findings producer as the predecessor.
+    rationale: >-
+      If the Owner voids a complete findings run and approves no fixes, the head stays put and there is no
+      fix-check operation to name. The procedure needs to bind the decision to the concluded findings producer
+      in this case. Waiting for a later check leaves the request unperformed even in one uninterrupted session.
+    fails: "Closure and completeness of the delayed-grant rule."
+
+  - title: A decision recorded before the first ready mark does not by itself hold publication open
+    severity: major
+    locus: "Settled draft lines 320–333 and 439–440."
+    evidence: >-
+      `resolveReviewPolicy` in `policy/review-policy-driver.ts` lines 878–879 and 942–965 can return an accepted
+      terminus or select a higher-ranked hosted source and return `awaiting-change-request` with `consumedPass: false`.
+      `projectPrePublicationReview` and `isSettledStandard` in `policy/pre-publication-procedure.ts` accept both
+      states and can emit `candidate-publish-ready` once convergence verification is settled.
+    rationale: >-
+      These branches also apply when the Owner requested the additional pass while the Candidate was still open.
+      The first ready mark can therefore be written before the promised replacement runs. State whether a hosted
+      reservation or earlier terminus satisfies a pre-mark void, and qualify the findings scenario accordingly.
+    fails: "Behavioral grounding and closure of the readiness fix on the retained side of the scope boundary."
+
+  - title: The new-head-only instruction overstates what the ready mark prevents
+    severity: major
+    locus: "Settled draft lines 329–337, 441–442, 506–511 and 529–530."
+    evidence: >-
+      `readAdvancedPrePublicationReentry` refuses fresh judgment on the unchanged ready boundary. Separately,
+      `prepareLocalReview` in `runtime/local-prepare.ts` resolves pass judgments before replay.
+      `createNativeLocalPassJudgmentResolver` can record a fresh additional grant, `completedReplayAttemptMatches`
+      rejects the prior pass ordinal, and `readReservedWorkUnitObligation` imposes no ready-locus exclusion on an
+      ordinary Candidate without a reservation. After publication, `.arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md`
+      lines 205–208 expressly supports a delivery's same-head `--additional-pass`, while limiting singleton discharge.
+    rationale: >-
+      The documented pre-publication continuation can refuse a fresh judgment even though another public admission
+      path can record it. Delivery also has a documented same-head route. The handoff of publication orchestration
+      can stand, but the proposed Owner-facing answer should identify the limitation of the particular continuation
+      and vehicle before telling the Owner a source change is necessary.
+    fails: "Behavioral grounding and propagation of the revised publication boundary."
+
+  - title: The recovery audit can finish before the proposed root check or evaluate a different checkout
+    severity: critical
+    locus: "Settled draft lines 341–358, 370–374 and 410–411."
+    evidence: >-
+      `handleRecoverAudit` in `packages/arc-framework/src/handlers/recover.ts` lines 98–153 resolves identity,
+      reads the seed, and returns on a missing or invalid seed before building any load set. Lines 155–204
+      resolve the checkout from a valid seed and use that checkout for recovery. The draft also specifies that
+      session-init skips seed creation in a review root.
+    rationale: >-
+      A fresh root with no seed can receive the ordinary missing-seed stop. Supplying a valid author-checkout seed
+      can instead make the manifest describe that checkout. The promised root verdict for either invocation
+      requires recognizing the invocation directory before seed lookup or redirection.
+    fails: "Closure and behavioral grounding of the recovery fix at its normal command entry point."
+
+  - title: Roster and handoff output can still expose an author's load set from a review root
+    severity: major
+    locus: "Settled draft lines 341–352 and 403–413, especially the claim about every command that prints a load set."
+    evidence: >-
+      `packages/arc-framework/src/handlers/locus.ts` emits the full derived roster for `arc locus --json`.
+      `lib/locus/derived-reader.ts` calls `projectCheckoutSubjectMeta` with each worktree's own path, and
+      `lib/locus/subject-meta.ts` builds its load set with the primary identity's working-memory path.
+      `handleSessionHandoffStatus` in `handlers/status/session.ts` also supplies personal surfaces, and
+      `composeHandoffPathSet` in `commands/status/run.ts` emits the working-memory path independently of the manifest.
+    rationale: >-
+      A command invoked in the review root can render a sibling author's worktree. Testing the checkout described
+      by each roster row leaves that row's load set intact. Carry the invoking root through these projections and
+      direct outputs, or narrow the stated guarantee and identify which commands can still reveal the pointers.
+    fails: "Propagation and completeness of the claim that every load-set command answers for the review root."
+
+  - title: Direct attest can return expired while the review directory still exists
+    severity: major
+    locus: "Settled draft lines 297–301."
+    evidence: >-
+      `inspectLocalReviewSourceMaterialization` in `hosts/local/review-materialization.ts` lines 198–235 returns
+      `absent` when the head pin or either required correction pin cannot be resolved, before checking the checkout
+      path. `attestLocalReviewFromWorkingState` in `runtime/local-attest-command.ts` maps `absent` to `expired`.
+    rationale: >-
+      A retained directory with a missing pin disproves both “good while the review's root exists” and “only once
+      the root is gone.” Describe direct attest in terms of the pins and checkout that establish materialization.
+      The separate clock-based rule for resume can stand.
+    fails: "Behavioral grounding of the expiry correction at the named inspection routine."
+
+  - title: The description of session-init makes a conditional seed write unconditional
+    severity: minor
+    locus: "Settled draft lines 359–361."
+    evidence: >-
+      `handleSessionInitStatus` in `packages/arc-framework/src/handlers/status.ts` lines 205–211 writes only
+      when `seedInputs` is present and prints the whole result only with `--json`. `composeSessionInitStatus`
+      gates seed acquisition on `writeCompactionSeed`.
+    rationale: >-
+      The passage explicitly covers both flag settings. Its description of today's command gives the wrong baseline
+      for a bare invocation, which produces a summary and skips the seed write.
+    fails: "Behavioral grounding of the changed session-init passage."
+
+withstood:
+  - >-
+    Binding acceptance to the operation ID and normalized result closes the cross-preparation retry case.
+    `normalizeLocalReviewResult` fills omitted runtime bindings and rejects conflicting supplied values.
+    Two preparations remain distinguishable even when the evaluator submits identical clean JSON.
+  - >-
+    The fully inactive Codex-hook scenario now has the right observable outcome. With none of the configured
+    hooks dispatched, neither the pending-marker writer nor either recovery-instruction handler runs.
+  - >-
+    Assigning responsibility from the ready mark onward puts the published-without-a-PR interval on one side
+    of this draft's boundary. That assignment can be read from the settled draft without relying on the contents
+    of another unit's inbound records.
+
+verdict: "Fold fix check, independent runner, no author-side session files loaded. The fixes leave material gaps in evaluator standing, void handling, and recovery."
+```
