@@ -31,8 +31,10 @@ const FileStatSchema = z.strictObject({
 /** A stored version: its content's blob id and its record version, the compare-and-swap basis. */
 const StoredVersionSchema = z.strictObject({ blob: BlobIdSchema, version: RecordVersionSchema });
 
-/** A refusal the last write-back or adoption met: its reason and the remedy it names. */
-const RefusedMarkSchema = z.strictObject({ reason: z.string().min(1), remedy: RemedySchema });
+/** A refusal's reason, remedy, and optional evidence that a refresh read produced it. */
+const RefusedMarkSchema = z.strictObject({
+  reason: z.string().min(1), remedy: RemedySchema, origin: z.literal("refresh-read").optional(),
+});
 
 /** The conflict markers a file holds: one length for the file, and what each marker set shows. */
 const MarkersSchema = z.strictObject({
