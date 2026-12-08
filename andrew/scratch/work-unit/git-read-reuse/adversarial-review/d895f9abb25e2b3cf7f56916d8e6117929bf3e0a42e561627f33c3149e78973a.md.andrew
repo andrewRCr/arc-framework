@@ -1,0 +1,133 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Goal: this is a fix check, round 3. It covers the changes made to a specification's measurement section (§ 5, "The
+counter", "Repeats" and "Servable reads") and to its statements of how much of the measured repeats the planned
+reader fixes cover (Introduction › Hot readers, § 3.1's opening paragraph, Alternatives › Repeated immutable reads),
+since the previous fix-check round. Answer: did each change close the finding it answers, is each grounded in the source
+at this checkout and the supplied evidence, did each reach everything it governs, and did any introduce a new defect?
+Other changes listed below are context only; do not review them.
+
+Rubric (four axes):
+- closure: does each change resolve its finding?
+- behavioral grounding: .arc/system/methods/source-grounding.md at `fold` scope, probe-backed. Every claim the
+  changed text makes about what shipped code, Git or the counter does must hold; trace the named path or probe it.
+- propagation and completeness: source-grounding's sweep. For each changed rule or figure, search everything it governs
+  in the spec, the counter and the source.
+- new failure: did a change introduce a defect, such as a contradiction with unchanged text, a target that no longer
+  sits under its basis, or a rule the counter does not implement?
+The spec's standing rubric, for context: .arc/system/methods/spec-review.md at the `detailed` form. Standing rules:
+.arc/system/rules/DEV-RULES.ARC.md and .arc/system/rules/DEV-RULES.PROJECT.md.
+
+Artifacts (paths relative to this clone — read them directly before forming any finding):
+- The specification, both kept versions (copied in; not tracked in Git here):
+  - previous round: review-versions/spec-round2.md
+  - current: .arc/active/current/spec-git-read-reuse.md
+- The work unit's notes, both kept versions (copied in; untracked):
+  - previous round: review-versions/notes-round2.md
+  - current: .arc/active/current/notes-git-read-reuse.md
+- Upstream chain: .arc/active/current/draft-git-read-reuse.md, the approved design draft.
+- The previous round's report: review-evidence/fixcheck2-report.md.
+- Measurement evidence (review-evidence/counter/): `spawn-hook.mjs` (a Node preload recording each Git launch a Node
+  process makes: arguments, working directory, Git environment subset, exit or spawn error, stack, test name,
+  invocation scope), `grr-plugin.mjs` and `grr-runtime.mjs` (the test-module transform that opens invocation scopes),
+  `run.sh` and `grr-vitest.config.template.mts` (run one test file under them with `GIT_TRACE2_EVENT` set).
+  `count-v3.mjs` is the counter's analysis as previously reviewed and `count-v4.mjs` its current form;
+  `fixture-share-v4.mjs` computes a fixture's share of a run's starts. `summaries-v3/` and `summaries-v4/` hold their
+  outputs for every run at main 00c64171. The raw runs (rows/*.jsonl and trace2/) are at
+  /home/andrew/dev/agents/arc-framework/runs/git-read-reuse/counter/runs/<run>/; read them there without writing,
+  and re-run the analysis if you need to, for example
+  `node review-evidence/counter/count-v4.mjs /home/andrew/dev/agents/arc-framework/runs/git-read-reuse/counter/runs/ppd-base`
+  (it only prints). Run names: ppd-base (pre-publication-delta.test.ts), rsbm-base
+  (review-status-base-movement.test.ts), ppcp-base (pre-publication-correction-proof.test.ts), markdown-fix-base,
+  follow-copy-handoff-base, copy-journal-exits-base, session-init-here (one `arc status --session-init`), and rfl-base
+  (review-fan-out-lifecycle.test.ts, stopped after 13 of 38 cases).
+- Source: packages/arc-framework/src and packages/arc-framework/__tests__ at this checkout (main 00c64171). The spec
+  names symbols in backticks; locate them with grep.
+
+Orientation (paths — read them directly before forming any finding):
+- .arc/reference/briefs/AGENT-BRIEF.ARC.md
+- .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The previous round's findings as reported (review-evidence/fixcheck2-report.md), each with its approved action:
+
+1. [major] "C6 counts failed launches as Git processes". Fix: § 5.1 "What counts" — Git's trace with its process
+   ancestry (`cmd_ancestry`) decides what counts, and a launch that fails before Git runs is no start; count-v4.mjs.
+2. [major] "C6 still hides distinct starts in the trace diagnostics". Fix: § 5.1 "Reported beside it" takes the
+   processes outside the population from the same trace's ancestry; a new "Attribution" bullet gives the spawn record
+   the attribution role only; count-v4.mjs.
+3. [major] "C6 leaves earlier answers eligible after some configuration writes". Fix: § 5.2 "Stretches" — any
+   configuration write ends every stretch in the invocation, whatever its repository; count-v4.mjs.
+4. [major] "C6 admits a ref pattern the closed servable list excludes". Fix: § 5.3 — options that select refs exclude
+   a read with or without a value; count-v4.mjs.
+5. [major] "C6 still counts merge-tree writes as repeated reads". Fix: § 5.2 "Not repeats" — `merge-tree
+   --write-tree` is a write; count-v4.mjs.
+6. [major] "The revised ranking overstates the coverage of the specified reader fixes". Fix: Introduction › Hot
+   readers, § 3.1's opening paragraph and Alternatives › Repeated immutable reads state the fixes' coverage of the
+   servable repeats in each file.
+7. [minor] "C7's probe-cost explanation leaves out repeated canary reads". Fix: Alternatives › "A command-wide
+   merge-tree capability answer" drops its counts. Context only for this round.
+
+Other changes since the previous round's versions:
+- Figures restated under count-v4.mjs: the Introduction table and shares, the fixture shares, § 3.3's non-servable
+  figure, § 4's declined-suite figures, Alternatives › The trigger's numerator, and Success Criteria (table and Bases).
+- § 5.2 opens with the population repeats are counted over.
+- The notes gain a "Fix check, round 2" entry.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: you may write only under review-probes/ in this clone and the report file; change no file under review and
+no repository. Probes that would mutate a repository run against a disposable copy under review-probes/. Do the work
+yourself; don't delegate.
+
+Return exactly this report shape, then a short list of what you could not check:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner (author | separation-failure | independent)
+                #   by source-grounding's rule, and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
