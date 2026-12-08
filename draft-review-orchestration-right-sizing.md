@@ -111,6 +111,24 @@
       need, with no per-model setting, since a model's own judgment of whether it needs detail is unreliable.
       Detail that applies only in some cases arrives from the CLI at the step or refusal that needs it.
       `workflow-eval-harness` judges a stripped version on more than one model tier.
+    - One dispatch, carried by the CLI (the Owner, 2026-12-08; `2ee5a63e`, `b4c2a732`). Every review result names its
+      continuation command and the workflows carry no dispatch tables. The Errand's text keeps only what differs for an
+      Errand: no criteria, and its change gate.
+    - Two workflows, split at publication (the Owner, 2026-12-08). One runs to the publication ask: gates, author
+      check, criteria walk, both reads, the ask, fixes. One runs after it: push, checks, merge, archive.
+      `prepare-work-unit` goes. Release notes and completion content are composed before publication, so nothing is
+      authored after review.
+    - No verification scope is approved per fix (the Owner, 2026-12-08; `30d46b61`, `767b88d8`). `arc check` selects
+      what a fix's content needs, and the merge gate runs once at the head that is published. This makes working-memory
+      `51581735` the design and retires it.
+    - The author check's findings take no approval round (the Owner, 2026-12-08). With the verification task open until
+      the ask, the author check is the session's own review of unfinished work, which `DEV-RULES.ARC` § Review finding
+      mutation guard already lets it fix in scope and name in the report; that guard's list of formal passes says so. A
+      finding the session would not fix goes to the ask.
+    - Landing alignment checks and completion notes run only when the landing differs from its plan (the Owner,
+      2026-12-08): when the criteria walk recorded a deviation, a supersession or a deferral. Otherwise the archive is
+      composed from the criteria marks and the pull request's description. Release notes are unchanged.
+      `integrate-work-unit` calls the checks soft and completion notes "always present" today.
     - The independent criteria read always runs and stays its own lens. Across many work units it has nearly always
       found a gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind
       "met, but not under this condition or on this arm", seldom a core design that fails its criteria (the Owner).
@@ -164,15 +182,8 @@
       axis), and the movement check. The complete pass's rubric names "Intent and scope" and "Verification quality
       and missing cases" but is not given the success criteria; the criteria read is given the design and task list.
       Unexamined: what the author's criteria walk catches that the independent read then does not.
-    - A third dispatch table. `run-errand` § Ship repeats 25 of its 47 state and action pairs and 13 of its 17
-      commands from the work-unit workflows, and the `arc review changeset resolve` dispatch is written five times
-      (`2ee5a63e`).
-    - The `targeted | focused | full` verification scope and the gates it forces, beside `arc check`'s own selection.
-    - Preparation and integration as two workflows around a publication transition, once no hosted reservation exists.
     - Three counters for one lane: complete passes, fix-check rounds, and the logical pass number.
-    - Phase 2's alignment checks and the always-present completion notes: who reads them.
-    - The author check's findings taking a full approval round.
-- **Next:** the candidates under examination below, then consolidation and a second boundary read: what stays
+- **Next:** what ends a review lane (the last candidate above), then consolidation and a second boundary read: what stays
   here is still large (the Candidate record alone is about 5,600 lines referenced from 110 files).
 
 ---
