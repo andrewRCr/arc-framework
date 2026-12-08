@@ -266,8 +266,8 @@ Each decision applies § 1's rule. Each carries a test that changes the value be
 decided behavior.
 
 - **Push URL.** `readRemoteTransports` and `readNamedTransport` both run `remote get-url` (and `--push --all`) under
-  different remembered keys. They derive from one remembered read per operation scope, and each keeps its own
-  validation (`validateNamedTransport`).
+  different remembered keys. They derive from one remembered read per operation scope, read again under a newer held
+  lock as `RefOperationScope.remember` does, and each keeps its own validation (`validateNamedTransport`).
 
 ### 4. Phase 3 — build each slow fixture once per file
 
@@ -353,9 +353,11 @@ finished is a concurrent duplicate, also reported on its own.
 - **Not repeats.** Commands fed by standard input (`--batch`, `--stdin`, `mktree`, `commit-tree`) never count, and
   neither does `merge-tree` in any form, which writes objects.
 - **Cross-call repeats.** A separate figure, reported apart from the repeats above, for the withdraw suite only. Within
-  one test case, the public store calls the test makes run in sequence, and a configuration or remote read identical to
-  one made in an earlier call of the same case is a cross-call repeat. Each is split by whether a lock was taken
-  between the two reads. One pair of known calls with a known repeat pins the count.
+  one test case, the public store calls the test makes are ordered by when they start. A configuration or remote read
+  identical to one made in an earlier call of the same case is a cross-call repeat, compared with the most recent such
+  read. It crosses a lock when a lock was taken between the two reads' starts. A read whose call overlaps the earlier
+  read's call is counted apart, as concurrent. One serial pair with a lock taken between and one overlapping pair pin
+  the count.
 
 #### 5.3 Servable reads
 
