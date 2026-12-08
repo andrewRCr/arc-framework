@@ -791,8 +791,8 @@ Read from the code; this decides nothing:
   loop authoring design in its folds. Third, a draft is held to its decisions: evidence and history go in the unit's
   notes and detail in the spec, which `draft-design`'s consolidation lean and the draft template say. Where a look's
   findings are mostly the second or third kind, the recommendation is to consolidate the text, never to shrink scope
-  (`28907845`). Basis: on 2026-12-08 the complete passes of four large drafts found 7 to 28 material findings at every
-  look. In this unit's fresh loop, 15 of the pass's 25 sat in text written since the previous look and 10 in text it
+  (`28907845`). Basis: on 2026-12-08 the looks at four large drafts each returned 7 to 28 findings, as the entry counts
+  them. In this unit's fresh loop, 15 of the pass's 25 sat in text written since the previous look and 10 in text it
   had also read; of the second fix-check round's seven, one sat in text an earlier look had read. Not claimed: that
   this would have spared the moved-head rule, whose breaks were design defects the looks were right to find.
   `planning-review`'s rounds and approvals do not change.
