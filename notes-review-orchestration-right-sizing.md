@@ -149,3 +149,9 @@ The draft holds each decision, by subject. Settled so far:
   read names them, are all re-marked where no read runs, and stay unconfirmed under a stop given with fixes, which the
   ask says (After the head moves). Entry `2b684c4c` is folded under The Owner-accepted stop and left the inbound list.
   The Owner was told that the F19 correction adds a trigger to the "only on a deviation" decision.
+- **F6, F8, F11, F12** (the Owner, 2026-12-08, 2:29 pm CT, "yes, agreed"): a partial Errand's landing takes no new stop
+  (The head-bound model); a code pass that cannot run before publication has three stated cases, and an accepted stop
+  may be given at zero passes at any obligation level (The sequence up to publication, The Owner-accepted stop); the
+  pull request's run is the hosted witness, read at the merge (The head-bound model); the archive keeps its place under
+  each cadence (Merge and after). Five throughline lines were reworded with these. Entry `86c2932a` is folded under The
+  head-bound model and left the inbound list.
