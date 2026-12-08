@@ -5,29 +5,40 @@
 - **Purpose:** Restore ADR-029's division of review applicability on the machinery that exists today: the CLI settles
   what recorded state and Git determine, every change the session itself made after a look gets a fresh read the CLI
   routes, and the Owner is asked only for a design question or a costly choice.
-- **State:** Draft — formalization-ready, pending the stage's review (2026-12-08).
+- **State:** Draft — rough; returned to shaping after its first design review (2026-12-08).
 - **Created:** 2026-12-08
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** formalization-ready, pending the stage's review.
-- **Class:** `Heavy`, confirmed on the derivation trigger at this unit's own draft-design pass. The design composes
-  existing parts (the contribution proof, the fix check and delta check, the two selections), so it is not `Novel`.
-- **Boundary:** stays one work unit. It is one concern, who decides applicability after the head moves, and the
-  forecast under Size sits well below the project's size marks.
+- **Readiness:** rough. Design review pass 1 (2026-12-08: 3 critical, 10 major, 1 minor) falsified the reading the
+  Design section rests on. The stage returned to shaping at the `high` depth, and the review loop ended as
+  `re-entered` (approved 12:16 pm CT).
+- **Class:** `Heavy`, on the derivation trigger. The design composes existing parts, so it is not `Novel`.
+- **Boundary:** one work unit, read before the review. Open again under the first question below, which may move
+  part of this to `review-orchestration-right-sizing`.
 - **Resolved (2026-12-08):**
     - The rule under Applicability by head movement, and that it lands before `review-orchestration-right-sizing`
       moves the Errand and the singleton onto one head-bound model (the Owner).
-    - The rule's second line, restated after the code was read (the Owner, 11:49 am CT), and the test for a
-      hand-resolved base merge (the Owner, 11:42 am CT). Both are under Restated after the code read.
-    - The three items this draft opened with: a verdict is derived and never stored by the CLI (Design 3); the
-      vehicles it reaches (Vehicles); the wording that sent the stop to the Owner and ADR-029's amendment (What the
-      code does today, Design 7).
-- **Open:** nothing that changes what is built. What the spec must ground at source is under Unknowns and
-  Assumptions.
-- **Next:** the stage's review, then `create-spec`.
+    - The test for a hand-resolved base merge (the Owner, 11:42 am CT), under Restated after the code read. It did
+      not depend on the failed reading.
+- **Open,** each from the review, in the order shaping takes them:
+    1. What `covered` does today under the review terms. `projectHostedReservationDischarge` can discharge the lane
+       through a retained clean attempt, so under `full-final` the selection may be how the Owner declines another
+       complete pass. This decides what removing the ask costs, what an unchecked fix followed by a base merge owes,
+       and how the Owner's three choices stay reachable (F6, F7, F10).
+    2. How the moved range, its base merges and each resolution are established, with the contribution proof kept
+       for equality only, and what happens past the path bound (F1, F5).
+    3. What applies at a fixed head whose diff base moved (F2).
+    4. Whether this unit touches the Candidate-level stop at all, and what establishes that verification carries if
+       it does (F3, F4).
+    5. What authorizes a routed read and how the Owner declines one (F8).
+    6. Whether a hand resolution's read comes before or after the push, and the Errand's fallback with no reader
+       (F9).
+    7. The rule's second line, open again: the restatement of 11:49 am rested on the reading F1 and F2 falsified.
+    8. How the decided text's "not an intended departure" is worded, given D8.6 (F12). The Owner's.
+- **Next:** shaping, from the first open question.
 
 ## Problem / Motivation
 
@@ -62,7 +73,18 @@ Decided (the Owner, 2026-12-08). ADR-029's division is restored on the machinery
     - The Owner decides starting again at a new head (`changed`), another complete pass (`review-required`), and
       accepting less.
 
+Recorded from the design review (2026-12-08, F12): the Owner's explicit selection was a design decision before
+`2825c67c04`. The delivery spec's D8.6, in the tree at `38f4bba21c` (2026-08-21), required that a residual "may become
+applicable only through an explicit `covered` Owner selection", and gave its reason: "no agent is asked to claim that
+arbitrary changes are semantically equivalent." `decisionPresentation` at `5ef83d914c` already said to record only the
+operator's explicit selection. `2825c67c04` added the prompt text and the workflow's stop. How the entry above is
+worded in light of this is the Owner's, and open.
+
 ### Restated after the code read
+
+Open again (2026-12-08, 12:16 pm CT). The reading that prompted this restatement failed review: the proof does not
+subtract every base movement, and a residual is not always the session's own work (F1, F2). The text below stands as
+it was approved until shaping settles it.
 
 The second entry above is replaced (the Owner, 2026-12-08, 11:49 am CT: "yes - agreed"). What prompted it: the
 contribution proof subtracts base movement before either stop is raised, so no residual of other people's work is
@@ -86,6 +108,9 @@ nontrivial"):
 
 ## What the code does today
 
+Reviewed as written in design review pass 1. The first entry is false in the cases F1 and F2 name, and shaping
+replaces it; the entries on the path filter, the movement check and `0ec3c87a` carry the approved corrections.
+
 - **The proof factors base movement out.** `proveGitDeliveryContribution` re-applies the reviewed contribution onto
   the current base (`readMergeTreeComposition`) and compares the result with the current tree. An equal tree returns
   `mechanical-reapply`, which covers every base merge Git completes without a conflict, shared files or not. A
@@ -100,9 +125,10 @@ nontrivial"):
 - **The reducer already sorts by cause, and these stops do not read it.** `reduceEvidenceApplicability` returns
   `fresh` for an approved fix and `carries` for base movement that is disjoint or merges cleanly. Outside tests only
   the Errand's merge (`errand-merge.ts`) reads its `judgmentRequired`.
-- **The two classifiers disagree on generated paths.** `classifyCandidateApplicability` drops paths the Candidate
-  subject does not treat as reviewable and recognizes the head when none remain;
-  `classifyReviewContributionApplicability` has no such filter (`cb00f1db`'s residual of only generated paths).
+- **The two classifiers disagree on generated paths.** `classifyCandidateApplicability` filters a divergence only:
+  it drops paths its subject marks as not reviewable, keeps any path the subject does not know, and recognizes the
+  head when none remain. It never filters a conflict's paths. `classifyReviewContributionApplicability` has no filter
+  (`cb00f1db`'s residual of only generated paths).
 - **Both selections are Candidate transitions.** `resolveReviewApplicability` appends
   `review-applicability-selection` and `resolveCandidateApplicability` appends `applicability-selection`;
   `reduceReviewApplicabilityAuthority` reads the first back as `owner-covered` or `owner-review-required`.
@@ -111,7 +137,7 @@ nontrivial"):
   a delivery member, and under `full-final` only off the ordinary surface, so a published singleton takes the
   applicability stop instead.
 - **The movement check is text, not code.** `assess-evidence-applicability.md` describes it, offers it as the Owner's
-  choice, and says it stores nothing; a selection is what records that it ran (`2d185d57`).
+  choice, and says it stores nothing.
 - **A hand-resolved merge has no path.** `integrate-work-unit.md` Step 10 stops at `conflict / stop`, and
   `DEV-RULES.ARC` § Review-Increment Invariant excepts only "a typed base reconcile", so a hand resolution needs
   approval before its commit (working-memory `3edf4733`).
@@ -120,6 +146,9 @@ nontrivial"):
   Do not infer a selection from the recommendation", and added `selectionPromptText` to `decisionPresentation`.
 
 ## Design
+
+As reviewed in design review pass 1, and under re-shaping: findings F1 to F10 reopen decisions 1 to 6 and 8, by the
+questions under Grooming Status. Nothing here is settled design until shaping closes them.
 
 Each decision carries its ADR disposition.
 
@@ -159,8 +188,9 @@ Each decision carries its ADR disposition.
    Owner's, through the two `resolve` verbs as they are. A read that finds the change no longer what was reviewed
    recommends one of them in its findings ask; nothing else raises the question. _ADR: covered by ADR-029
    (Decision 3)._
-9. **The review classifier takes the Candidate's path filter,** so a residual of only non-reviewable paths is
-   recognized with no read (`cb00f1db`). _ADR: none (tactical)._
+9. **The review classifier takes the Candidate's path filter on the same terms,** so a divergence whose every path
+   is known and not reviewable is recognized with no read (`cb00f1db`). A conflict's paths and a path the subject
+   does not know are never dropped. _ADR: none (tactical)._
 
 This unit never changes how many complete passes the review terms require. "Covered" here means only that the
 earlier look keeps its place in the lane, as `retain-prior-attempt` means today.
@@ -275,9 +305,7 @@ them directly.
   copies a vote by `copyCondition` over computed change kinds (`NO_CHANGE`, `NO_CODE_CHANGE`, `TRIVIAL_REBASE`,
   `MERGE_FIRST_PARENT_UPDATE`, `REWORK`); GitLab compares pushes by `git patch-id`. A rule's verdict is derived, so it
   needs no stored record.
-- `0ec3c87a`: a selection binds `projectionDigest` and `residualDigest` (`review-applicability-resolution.ts`), so any
-  base move invalidates it (`stale-bound-input / reclassify`, `current-base-changed`) even when the move touches no
-  residual path. The disjoint test exists (`arc base drift`, `movement: disjoint`).
+- `0ec3c87a`: the disjoint test exists (`arc base drift`, `movement: disjoint`).
 - `ac017017`: when the bounded residual lies inside a settled clean correction review's range at the current head,
   recorded state determines the answer and the CLI should not ask.
 - `cb00f1db`: `projectEarlierReviewApplicability` projects every retained producer and
