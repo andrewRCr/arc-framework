@@ -103,9 +103,8 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
 - **No migration and no notice for an existing config.** ARC has no users beyond its own projects. A config with no
   `review.standard_sources` key takes the new default as soon as the new CLI runs. A project that never edited its
   config takes it at its next `arc update` (`mergeFileContents` takes the new packaged file whenever the project's copy
-  equals its stored baseline, so an untouched `[]` cannot be told from a chosen one). A config that still names a
-  frontline key is not migrated or warned about beyond what `validateConfigFile` already reports for an unknown key.
-  ADR: none; temporary, under the pre-release posture.
+  equals its stored baseline, so an untouched `[]` cannot be told from a chosen one). ADR: none; temporary, under the
+  pre-release posture.
 - **This repository's own source list is not this unit's.** Its change from `[codex-pr,delegated-agent]` to
   `[delegated-agent]` is a project configuration change the project manager times, for a moment when no live unit's
   review state names a hosted source: an attempt, a reservation or a pending request (Traced, A changed source list).
@@ -265,12 +264,13 @@ Three things the Errand half showed:
 ## Non-goals
 
 - The frontline lane's removal, and any change to stored review state (`frontline-lane-removal`).
-- An owner-review obligation (`160d770a`, open in `review-orchestration-right-sizing`).
+- An owner-review obligation (`160d770a`), held in scope by `autonomy-levels` as its inbound entry `c2ed5f9f`.
 - A hosted provider's blocking review at merge, and hosted sources' own defects (`review-source-authority`).
 - A second reviewer on one change, whether as a required second source or a pass rule over model families. No setting
   asks for complete passes from two sources, and no local review record names a model (Traced, Sources). Trigger: a
   project asks for one.
-- Config migration, and notices for removed keys or the changed default.
+- Migration or a notice for the changed default: none, under the pre-release posture (Design, No migration and no
+  notice). Migrating a project's config when ARC's keys change is `config-migration-registry`'s.
 - Review for an Errand under partial protection (`c968060e`), and moving a full-protection Errand's push behind its
   review (`review-orchestration-right-sizing`).
 - Local review of a private delivery plan's members (`delivery-rebuild-continuity`, `7e76ab20`).
