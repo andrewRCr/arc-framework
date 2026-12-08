@@ -170,3 +170,32 @@
 
 - _Captured during:_ PM sequencing of the session-init start, 2026-10-31.
 
+### `[ ]` **Cut the always-loaded set by what loads again at the point of use (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `977bccc5`
+
+- _Observation:_ The six files a session reads at start total 97,098 bytes at `3803f2b580`, and they load again after
+  every compaction: 2,554 reads and 43.3 MB across 56 sessions with 542 compactions, so a byte cut saves about six in
+  the median session. Classed line by line, 48% of the set is judgment, 19% is procedure a command could own, 12%
+  restates what a check or command already does, 7% is approval rules, 5% a check could enforce, 5% duplicates text
+  that loads at use.
+  - **Duplicates of text loaded at use, 4.4 KB:** `DEV-RULES.ARC`'s routing table and "Holding ≠ execution" (2.3 KB)
+    repeat `route-discovered-work`, opened in 27 sessions, and the `arc-inbox` skill, run in 38; § Commit and PR
+    surface language (0.9 KB) repeats `pull-request-format`; `AGENT-BRIEF.ARC`'s Default, Invariant and Dischargeable
+    entries (1.2 KB) repeat § Rule Authority.
+  - **Situational text, 3.4 KB:** `DEV-RULES.PROJECT` § Audience Boundaries applies only when a shipped document is
+    edited and was named in 2 of 56 sessions.
+  - **Working memory, 10.6 of 15.6 KB:** ten entries are hand procedures standing in for a command or method that does
+    not exist yet, eight of them for review. Each names the unit that retires it; until then it loads at every start
+    and compaction.
+  - **Skills injected again after compaction:** 519 injections, 12.5 KB on average, 6.5 MB in all, mostly ARC's own
+    skill bodies (`arc-inbox` 6.2 KB).
+
+- _Approach:_ keep the trigger in the always-loaded file and the detail in the method; load § Audience Boundaries when
+  a shipped file is edited; shorten skill bodies, since the harness brings them back whole. § Platform feedback at
+  phase close (4.1 KB) is already covered by the capture `7a8c7956`. Rules never named in assistant text in 56
+  sessions (design before implementation, anti-rider, verify before assuming, write for the reader, collaborative
+  voice, friction capture; 4.3 KB) are candidates to test, not cuts: a rule can shape work without being named.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
+
