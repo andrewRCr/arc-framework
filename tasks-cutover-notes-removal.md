@@ -208,7 +208,7 @@ dormant path reads or writes notes state except through the pieces held for the 
   deleted export suite is left to Task 5.3's sweep. The rest belong to Tasks 4.3, 5.1, 5.2, and 6.2, or are
   point-in-time records. The size-gate record dropped the deleted modules' entries and four unused counts.
 
-### `[ ]` **4.2 `arc sync`'s `-y` and `notesPush` — § 2.4, D5**
+### `[x]` **4.2 `arc sync`'s `-y` and `notesPush` — § 2.4, D5**
 
 - _Goal:_ On both arms `arc sync` takes no `-y` (`--yes`), which `--no-input` replaces, and its JSON interlock state and
   the audit entry's snapshot carry no `notesPush`.
