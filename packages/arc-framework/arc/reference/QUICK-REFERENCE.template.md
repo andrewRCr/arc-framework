@@ -202,7 +202,8 @@ arc stub <name> --commitment <provisional|planned> --priority <P#> [--class <Cla
 arc start [name] [--new] [--here] [--from <pointer-or-blurb>]
 
 # Rename a WU or cohort by slug or UID, with a WU's branch, remote, marker, and worktree identities — no ceremony
-arc rename <slug|uid> <new-slug>
+# --cohort selects only a cohort, as when a work unit shares its slug or UID.
+arc rename [--cohort] <slug|uid> <new-slug>
 
 # Close a cohort, or remove an empty one, by slug or UID — no ceremony
 arc cohort close <cohort> --yes

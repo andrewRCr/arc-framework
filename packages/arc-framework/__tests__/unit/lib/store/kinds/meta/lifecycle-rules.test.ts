@@ -157,7 +157,7 @@ describe("archive admission", () => {
       tie: { liveness: "live", name: "current" }, condition: "The lookup matches more than one record generation.", remedy: { text: "Rename the cohort holder." } } }]]);
     const [broken] = await checkMetaArchiveInventory(admission([], lookups));
     expect(broken?.remedy.text).toContain(`arc rename ${other} <new-slug>`);
-    expect(broken?.remedy.text).toContain(`arc rename ${cohortUid} <new-slug>`);
+    expect(broken?.remedy.text).toContain(`arc rename --cohort ${cohortUid} <new-slug>`);
     expect(broken?.remedy.text).not.toContain(`arc rename ${uid}`);
     expect(broken?.remedy.text).toContain("retry `arc archive example` with the original command's other options");
   });
@@ -185,7 +185,7 @@ describe("archive admission", () => {
       candidates: [generation(uid).reference, cohort], tie: { liveness: "live", name: "current" },
       condition: "The lookup matches more than one record generation.", remedy: { text: "Rename the cohort holder." } } }]]);
     const [broken] = await checkMetaArchiveInventory(admission([], lookups));
-    expect(broken?.remedy.text).toContain(`rename the cohort holder with \`arc rename ${uid} <new-slug>\``);
+    expect(broken?.remedy.text).toContain(`rename the cohort holder with \`arc rename --cohort ${uid} <new-slug>\``);
   });
   it("admits while the slug selects the subject alone, beside a completed generation", async () => {
     const completed: ReadPlacement = { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4"), sequence: ArchiveSequenceSchema.parse("01") };

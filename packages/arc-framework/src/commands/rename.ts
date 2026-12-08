@@ -99,7 +99,7 @@ export interface RenameCommandContext {
 /** Execute one explicit old-to-new work-unit rename. */
 export async function runRenameCommand(
   command: RenameCommandContext,
-  params: { sourceSlug: string; targetSlug: string; settleMove?: string },
+  params: { sourceSlug: string; targetSlug: string; settleMove?: string; cohort?: boolean },
 ): Promise<RunRenameResult> {
   if (params.settleMove !== undefined) return settleStoreRenameMove(command, params, params.settleMove);
   if (command.store !== undefined && usesOffBranchState(command.store)) return runRename({
@@ -107,6 +107,7 @@ export async function runRenameCommand(
     projectId: command.projectId, locusPorts: command.locusPorts, onPreparedAdvisories: (advisories) => command.onPreparedAdvisories?.(advisories) ?? Promise.resolve(),
     ...storeRenameAdapters(command),
   }, params);
+  if (params.cohort === true) return { status: "rejected", reason: "Renaming a cohort requires the operational store." };
   if (command.io.execInput === undefined) return { status: "rejected", reason: "remote rename expansion requires stdin-capable Git I/O" };
   return runInRepoRenameCommand({ ...command, io: { ...command.io, execInput: command.io.execInput } }, params);
 }

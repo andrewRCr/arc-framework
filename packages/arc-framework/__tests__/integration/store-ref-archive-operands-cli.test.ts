@@ -1,4 +1,4 @@
-/** `arc archive` selects the generation its operand names, through the registered CLI. */
+/** `arc archive` and `arc rename` select the generation their operand names, through the registered CLI. */
 import { expect, it } from "vitest";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
@@ -101,3 +101,38 @@ it("refuses an archive given a former slug that a cohort takes before admission,
   expect(success(await f.store.read({ reference: arrival })).placement?.kind).not.toBe("completed");
 }, 60_000);
 
+it("renames a cohort that shares a work unit's UID with --cohort, so the archive's clash repair completes", async () => {
+  const f = await fixture();
+  const subject = await f.unit("subject"), uid = uidOf(subject);
+  const shared = await plantRefPrimary(f, { kind: "cohort/document", uid, name: "subject", content: cohortDocument("subject") });
+  const clashed = await f.invoke(["archive", uid, ...prUrl]);
+  expect(clashed.exitCode, output(clashed)).toBe(1);
+  expect(output(clashed)).toContain(`arc rename --cohort ${uid} <new-slug>`);
+  const ambiguous = await f.invoke(["rename", uid, "group", "--json"]);
+  expect(ambiguous.exitCode, output(ambiguous)).toBe(1);
+  expect(output(ambiguous)).toContain("--cohort");
+  const renamed = await f.invoke(["rename", "--cohort", uid, "group", "--json"]);
+  expect(renamed.exitCode ?? 0, output(renamed)).toBe(0);
+  const group = RecordReferenceSchema.parse({ ...shared, owner: { ...shared.owner, name: "group" } });
+  expect(success(await f.store.read({ reference: group })).placement?.kind).not.toBe("completed");
+  expect(success(await f.store.read({ reference: subject.reference })).reference.owner.name).toBe("subject");
+  const archived = await f.invoke(["archive", uid, ...prUrl]);
+  expect(archived.exitCode ?? 0, output(archived)).toBe(0);
+  expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
+  expect(success(await f.store.read({ reference: group })).placement?.kind).not.toBe("completed");
+}, 60_000);
+
+it("selects the cohort among a slug's holders with --cohort and leaves the work unit sharing it", async () => {
+  const f = await fixture();
+  const unit = await f.unit("shared");
+  const cohort = await plantRefPrimary(f, { kind: "cohort/document", uid: "abcdef14-2345-4678-9abc-def012345678", name: "shared",
+    content: cohortDocument("shared") });
+  const ambiguous = await f.invoke(["rename", "shared", "group", "--json"]);
+  expect(ambiguous.exitCode, output(ambiguous)).toBe(1);
+  expect(output(ambiguous)).toContain("--cohort");
+  const renamed = await f.invoke(["rename", "--cohort", "shared", "group", "--json"]);
+  expect(renamed.exitCode ?? 0, output(renamed)).toBe(0);
+  const group = RecordReferenceSchema.parse({ ...cohort, owner: { ...cohort.owner, name: "group" } });
+  expect(success(await f.store.read({ reference: group })).placement?.kind).not.toBe("completed");
+  expect(success(await f.store.read({ reference: unit.reference })).reference.owner.name).toBe("shared");
+}, 60_000);

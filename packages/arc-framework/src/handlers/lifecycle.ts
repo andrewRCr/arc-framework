@@ -389,6 +389,7 @@ export const RenameCommandInputSchema = z.object({
   slug: z.union([SlugSchema, z.uuid()]),
   newSlug: SlugSchema,
   settleMove: CanonicalDigestSchema.optional(),
+  cohort: z.boolean().optional(),
   json: z.boolean().optional(),
 }).strict();
 const InRepoRenameCommandInputSchema = RenameCommandInputSchema.superRefine((value, refinement) => {
@@ -496,7 +497,8 @@ export const lifecycleCommandInputRegistrations = [
   {
     commandPath: "rename",
     schema: RenameCommandInputSchema,
-    schemaFields: { "operand.slug": "slug", "operand.new-slug": "newSlug", "option.json": "json", "option.settle-move": "settleMove" },
+    schemaFields: { "operand.slug": "slug", "operand.new-slug": "newSlug", "option.json": "json", "option.settle-move": "settleMove",
+      "option.cohort": "cohort" },
   },
 ] as const satisfies readonly CommandInputRegistration[];
 
@@ -646,12 +648,12 @@ export async function handleStub(
 export async function handleRename(
   sourceSlug: string,
   targetSlug: string,
-  opts: { json?: boolean; settleMove?: string } = {},
+  opts: { json?: boolean; settleMove?: string; cohort?: boolean } = {},
   context?: InteractionContext,
 ): Promise<void> {
   if (opts.json !== true) p.intro("arc rename");
   const input = parseLifecycleCommand(RenameCommandInputSchema, {
-    slug: sourceSlug.trim(), newSlug: targetSlug.trim(), json: opts.json, settleMove: opts.settleMove,
+    slug: sourceSlug.trim(), newSlug: targetSlug.trim(), json: opts.json, settleMove: opts.settleMove, cohort: opts.cohort,
   }, ["rename"], opts.json === true);
   if (input === null) return;
   const { slug: renameSource, newSlug: renameTarget } = input;
@@ -681,7 +683,7 @@ export async function handleRename(
       if (input.json !== true) for (const advisory of advisories) p.log.warn(advisory);
       return Promise.resolve();
     },
-  }, { sourceSlug: renameSource, targetSlug: renameTarget, settleMove: input.settleMove });
+  }, { sourceSlug: renameSource, targetSlug: renameTarget, settleMove: input.settleMove, cohort: input.cohort });
   reportRenameResult(renameSource, renameTarget, result, input.json === true);
 }
 
