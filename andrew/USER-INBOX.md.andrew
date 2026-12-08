@@ -4770,6 +4770,16 @@
 
 - _Captured during:_ Errand `session-start-unit-scope`, 2026-12-08 (Owner, 4:19 pm, "agreed as recommended").
 
+### `[ ]` **Remove the stale-worktree sweep's linked-checkout branches that session start no longer reaches**
+- _Created:_ `2026-12-08`
+- _Id:_ `55ecd20a`
+
+- _Observation:_ session start now runs the stale-worktree sweep in the primary checkout only, but `runStaleWorktreeSweep` (`lib/session-init/stale-worktree-sweep.ts`) keeps branches for a linked caller (the team-mode linked early return, the detached sibling-husk scan, the `--husk` teardown for a linked locus), and the `sweep` probe in `handlers/status.ts` still passes a linked `excludeWorktreePath`. Nothing reaches them.
+
+- _Approach:_ drop the linked branches and their tests, keeping the off-branch exclusion of the current checkout.
+
+- _Captured during:_ Errand `session-start-unit-scope`, 2026-12-08 (Owner, 4:19 pm, "agreed as recommended").
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
