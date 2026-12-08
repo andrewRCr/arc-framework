@@ -173,3 +173,15 @@ The draft holds each decision, by subject. Settled so far:
   settled outside this unit (`chunk-scope-binding`). The inbound table's last column was rewritten as pointers.
   Readiness: all four criteria clear by the author's assessment; proportionality re-read `proportionate`. The Owner
   approved a fresh review loop in the same answer.
+
+#### Fresh loop, pass 1 of 2 (2026-12-08)
+
+- Launched at 3:01 pm CT on the draft as saved at 2:57 pm CT (sha256
+  `8f00b290fc4f1e3c33ad57e89c08b0f378622eef1c59f62b0cdb9e602f7a454a`), one whole-draft reviewer, the same four rubrics,
+  the ended loop's findings as context and no account of their fixes. Prompt look file
+  `8b83e97727a365c54ff8f33941ebede23c1f898424fda80e40ff517484738475.md`.
+- Held for the draft until the pass returns, since the draft is frozen while it is read: `review-evaluator-isolation`
+  adds a set-aside standing for an attested local run and a disclosure line shown with a local result (the Owner, 2:45
+  and 2:57 pm CT, in that unit's session). Its decision record and this unit's cancel mark stay separate stored shapes,
+  and whichever unit lands second re-reads the other's change in the policy driver and the lane projection (agreed
+  between the two sessions, 3:02 pm CT). This goes under Coordination.
