@@ -138,8 +138,8 @@ _Id:_ `d143f1fb`
 
 `kept-primary/` holds the inbox and working memory as they were before the import, including the 94 "Removed:" inbox
 tombstones and the working-memory ones, which the store does not carry; `kept-workspace/` holds twelve work units'
-pre-flip workspace folders. The old notes are at the local ref `refs/retired-notes/arc/user/andrew`. Sixteen captures
-that were held for five live units moved from the inbox to those units' inbound records at the import.
+pre-flip workspace folders. Sixteen captures that were held for five live units moved from the inbox to those units'
+inbound records at the import.
 
 **When a review lane's last allowed pass finishes, put the ceiling choice in the same ask as that pass's dispositions:**
 _Remove when: `review-orchestration-right-sizing` lands a lane that ends without a second Owner decision (its draft,
