@@ -143,3 +143,9 @@ The draft holds each decision, by subject. Settled so far:
   the head moves. It is measured from the last read's recorded base and head, one comparison gives the difference a
   read takes, a loss through base is read and owes no new look, and a proof that could not run is a retry. The cohort
   record's Coordination paragraph says so, and the shipped `comparisonBase` defect is captured as a deferred Errand.
+- **F5, F3, F4, F7** (the Owner, 2026-12-08, 2:06 pm CT, "yes - agreed"): an accepted stop is measured from the head
+  its approved fixes were made at (The Owner-accepted stop); the CLI binds the head at the reads' launch and with the
+  criteria marks, with no new record (The head-bound model); the marks carry with the comparison, are re-marked where a
+  read names them, are all re-marked where no read runs, and stay unconfirmed under a stop given with fixes, which the
+  ask says (After the head moves). Entry `2b684c4c` is folded under The Owner-accepted stop and left the inbound list.
+  The Owner was told that the F19 correction adds a trigger to the "only on a deviation" decision.
