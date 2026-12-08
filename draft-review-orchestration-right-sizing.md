@@ -15,9 +15,8 @@
 - **Readiness:** maturing.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
-- **Boundary fit:** held as one design while the throughline is unsettled. The forecast will very likely cross this
-  project's size marks, so the one-unit-or-several decision returns to the Owner once the throughline exists. The
-  guidance audit suggests one seam: text that can be cut with no CLI change, apart from the CLI builds.
+- **Boundary fit:** the size marks are crossed, so the decision is the Owner's. Proposed under Boundary: extract
+  three decided, independently landable parts and keep the coupled design here.
 - **Resolved (2026-12-08):**
     - Scope runs from verification through integration, for work units and Errands alike. One rule set for both
       vehicles is itself a cut (`62d67220`, `b838cc68`).
@@ -138,7 +137,8 @@
     - Three counters for one lane: complete passes, fix-check rounds, and the logical pass number.
     - Phase 2's alignment checks and the always-present completion notes: who reads them.
     - The author check's findings taking a full approval round.
-- **Next:** re-sort the inbound entries against the throughline; then the one-unit-or-several decision.
+- **Next:** the Owner's boundary decision; read `review-source-authority`'s accepted-stop entries; then the open
+  items.
 
 ---
 
@@ -206,7 +206,7 @@ add no stop. The clean row's proposal depends on the first open item below.
 
 ## Inbound Sort (confirmed by the Owner, 2026-12-08)
 
-All 67 entries, read in full and sorted against the throughline. `fold` means this design answers the entry. No entry
+All 68 entries, read in full and sorted against the throughline. `fold` means this design answers the entry. No entry
 is dismissed: none is fully resolved in the current tree, and the two expected to be moot after the storage flip are
 not, because review operation, outcome and evidence records still live in the Git common directory. A folded entry
 stays in the inbound list until the draft carries its substance; the list empties at the pass that makes the draft
@@ -239,6 +239,7 @@ ready. Groups are the seams the boundary decision will weigh.
 | `44d27cc6` | fold    | The same write as `3f6e71a0`.                                                              |
 | `f56a55af` | fold    | The per-path manifest goes; the remaining surfaces are pruned to their readers.            |
 | `2093f48b` | fold    | The design names how many movement checks each command needs.                              |
+| `30b7936f` | fold    | With `2093f48b`: each exact-head fact is read once per command, fresh under a lock.        |
 | `7facc33a` | fold    | Kept open: a reconcile between fix rounds waits on how often overlapping drift arrives.    |
 | `7d37c13d` | fold    | Kept open: whether a hosted run on the identical tree discharges the local check.          |
 | `0151bc32` | fold    | Which review records are durable under the model, and who collects them.                   |
@@ -316,6 +317,46 @@ Owner-accepted stop entries in `review-source-authority`'s inbound list are read
 absorbs them (2026-12-08) and the host-blocker entries there sit beside them.
 
 The owner-review class in `160d770a` is folded as an open item.
+
+---
+
+## Boundary (proposed 2026-12-08; the Owner decides)
+
+The design crosses this project's size marks whichever way it is counted. Removing the frontline lane alone touches 37
+source files named for it (about 4,500 lines) and about 8,500 lines of tests; the Candidate record is about 5,600
+lines of source referenced from 110 files; the text moves are 65 KB cut and 82 KB that waits on CLI work. One spec for
+all of it would pass 1,500 lines.
+
+The seams are not equally separate. Three parts are decided, land independently, and do not wait on the open items:
+
+- **The guidance cut.** 65 KB of review text that a command or another passage already states is removed, and the
+  doctrine's home is settled (`d5bc5ad7`, `bb743704`).
+- **Applicability by head movement.** ADR-029's division restored on today's machinery: no applicability ask after
+  the session's own commits, and the agent's read of a bounded overlap with base movement.
+- **Local review by default.** `delegated-agent` as the shipped default, hosted review opt-in, and the frontline lane
+  removed.
+
+The rest is one coupled design and stays whole in this unit: the head-bound model for the Errand and the singleton
+with its records and accepted stop, the single ask per look, and the driver that carries both, with the pass-record
+verbs as a phase of it. Its open items sit here, so cutting it further now would cut before the cuts are real.
+
+Proposed: extract the three parts as their own work units, keep the coupled design here, and hold the throughline
+as their shared coordination. The alternative is one work unit with a Delivery Plan, which needs the Owner's reason
+that one review can hold the whole change.
+
+## Delivery Boundary (for `delivery-rebuild-continuity`'s re-scope)
+
+- A stack member is reviewed under the same rules as any change: a fresh read bound to its head, one ask per look,
+  and applicability sorted by what moved the head. Nothing in review is specific to a stack.
+- The stack keeps the Candidate record until that unit rebuilds it on the head-bound model; the record is deleted
+  then. What the rebuild must replace is narrow: an identity threaded through publication and the terminal claim, the
+  recognized head, and the acknowledgement a member's review fix appends. Whether a member's fix propagation needs
+  more is unread (`review-fix-continuation.ts`, `suffix-rematerialization.ts`).
+- Five inbound entries move to that unit with this boundary: `b082df4c`, `fc876e9d`, `efacf5ba`, `34b2d81e`,
+  `1042abaa`. Its present scope text excludes review-fix authorization and review scope, so two of them need its
+  re-scope to admit them.
+- How a design reaches a stack member's reviewers follows `cb1a25b2`'s answer here: through the brief, with no review
+  copy on any member.
 
 ---
 
@@ -410,6 +451,8 @@ The July capture's seam still holds and is kept as the test for what must surviv
   `35e0a2b8` is another instance of its `D4.4`.
 - `review-source-authority` holds the durable Owner-accepted terminus that several entries here depend on.
 - `git-read-reuse` re-checks its third phase against this draft: name any read whose freshness the design depends on.
+  Its measured repeats on the Candidate readers, and what its review learned about reusing such reads, came here as
+  `30b7936f` when the Owner cut those readers from its scope (2026-12-08).
 - **What builds on Candidate or integration-boundary records (project manager, 2026-12-08).** The depth decision on
   the Candidate bears on each:
     - `git-read-reuse`, building soon: its second-phase reader fixes and two per-command targets sit on Candidate
