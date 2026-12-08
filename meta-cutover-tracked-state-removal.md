@@ -1,8 +1,8 @@
 # Metadata: Cutover Tracked-State Removal
 
-| **State**     | **Owner** | **Branch**                            | **Class** | **Priority** |
-| ------------- | --------- | ------------------------------------- | --------- | ------------ |
-| `Integrating` | `andrew`  | `chore/cutover-tracked-state-removal` | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch** | **Class** | **Priority** |
+| --------- | --------- | ---------- | --------- | ------------ |
+| `Shipped` | `andrew`  | [none]     | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
 - **Depends On:** [none]
@@ -12,16 +12,14 @@
 - **Task List:** `tasks-cutover-tracked-state-removal.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `integrate-work-unit`
+- **Current Workflow:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
+- **Next Action:** [none]
 
-- **State at Handoff:** `fa53fad07536b5fb8f4276ded0bfa1e395fa1451`
-- **Commit at Handoff:** `2987aa91d3398ba5529824dd56a8021d6e765590`
 
-- **PR URL:** [none]
-- **Completed:** [none]
+- **PR URL:** <https://github.com/andrewRCr/arc-framework/pull/1461>
+- **Completed:** 2026-12-07
 
 ## Release Notes Entry
 
@@ -99,34 +97,5 @@ pass (62 findings: 48 fixed, 11 deferred, 3 rejected), two fix checks (6 fixed a
 then a clean hosted Codex complete pass at `5a26584cfb`. Hosted CI at the review heads then exposed a unit test that
 linted the file on disk under `CI`; its fix (`5da0c0c2d5`) was shown to fail against a deliberate break, and the
 hosted pass was recorded as still covering that head.
-
-## Session Context
-
-### Uncommitted Work
-
-[none]
-
-### Remaining Work Before Returning to Task List
-
-[none]
-
-### Blockers
-
-[none]
-
-### Additional Context
-
-- `main` gained #1456–#1457 (teardown replay reporting, 3 files) after the verified head `5dbf293d44`; a trial merge is
-  clean and touches no census class. At verification's stop (2026-12-07) they were left for preparation's base merge
-  rather than another gate and CI cycle.
-- `adopter-install-authority` (Active) builds beside this unit and expects it to land first; whichever lands second
-  re-derives against the other. Shared files, its tasks against this unit's: `lib/template/files.ts` 4.1 against 4.3;
-  `commands/init.ts` 2.4 against 4.3; `commands/update.ts` 5.3 against 4.3; `lib/setup.ts` 3.2 against 3.2, 4.3 and 5.6;
-  `init.test.ts` several against 4.3; `arc-config.yml` 3.2 against 4.2; `strategy-file-classification.md` 3.4 against
-  3.2; `strategy-work-organization.md` 3.2 against 4.1 and 5.2; `DEV-RULES.PROJECT.md` 3.4 against 5.3; and
-  `production-schema-ids.ts` 1.2 against 5.1. Errand `f1002422` (personal inbox) commits the
-  hand-migration test's install with the installed hooks once both units are on main.
-- Each preparation and integration step goes on the runs folder's `integration-timings-log.md` as it happens;
-  `notes-cutover-tracked-state-removal.md` § At landing and release says where the table goes at merge.
 
 ---
