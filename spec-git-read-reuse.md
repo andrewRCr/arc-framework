@@ -478,7 +478,7 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   ports, so invalidating on port writes would miss them. Invalidation at every commit is cross-call sharing that
   writes invalidate, which `store-cross-call-sharing` decides.
 - **Repeated immutable reads.** Reader fixes at the hot readers were chosen, with the registered trigger: no new
-  mechanism, and the ranked readers make 91% of the servable repeats. The rejected alternatives:
+  mechanism, and the ranked readers make 91% or more of each trigger file's servable repeats. The rejected alternatives:
     - _A seam memo per command:_ catches every reader, current and future, with one mechanism. Its cost is an ambient
       scope, a remembered-command grammar, invalidation rules and an override. It is designed only if the trigger
       fires.
