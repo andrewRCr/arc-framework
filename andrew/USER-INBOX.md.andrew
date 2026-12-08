@@ -4512,6 +4512,29 @@
 - _Captured during:_ `guidance.ARC`, Errand `recover-audit-page` (`1bdc7bf3`); Owner approved the capture, 10:37 am CT
   2026-12-08.
 
+### `[ ]` **Let projection view selection answer per owner, so one malformed unit doesn't hold another's departure**
+- _Created:_ `2026-12-08`
+- _Id:_ `4aac73d0`
+
+- _Observation:_ When a write fan-out re-plans several owners together and one of them has a conflicted or malformed
+  primary, `selectProjectionView` returns `unavailable` for the whole selection. `placementKnown` in `desired-paths.ts`
+  then treats every re-planned owner's view membership as unknown, so a healthy peer that has left the view (handed to
+  another owner, for example) keeps its files laid until the other unit's conflict clears. Before
+  `write-fan-out-attribution`, selection read the whole active inventory, so any malformed active unit held every
+  departure; that Errand narrowed the hold to malformed units in the same re-plan without removing it.
+
+- _Approach:_ Have view selection return a verdict per owner (included, excluded, unknown) in place of one
+  all-or-nothing `unavailable`, and have `placementKnown` hold only owners whose verdict is unknown. Test at the
+  planner: re-plan a conflicted owner and a healthy owner leaving `mine` together; the healthy owner's removal is
+  planned while the conflicted owner's paths hold.
+
+- _Files:_ `packages/arc-framework/src/lib/store/projection/view-selection.ts`, `desired-paths.ts`,
+  `refresh-owners.ts`; tests in `__tests__/unit/store/projection/view-selection.test.ts` and
+  `__tests__/integration/store/projection/refresh-placement-availability.test.ts`.
+
+- _Captured during:_ `write-fan-out-attribution`, fix check round 1 (finding F3, rejected there as pre-existing and
+  narrowed by that change).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
