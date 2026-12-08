@@ -33,18 +33,6 @@ matters that the record reads frontline skipped rather
 than accepted residual risk. The Owner's acceptance binds thereafter: report that the subject moved, but never revoke,
 re-ask or route another metered pass on that movement alone.
 
-**Recipe disposition is the only ship evidence — check `init-recipe.json` in both directions before acting on a
-file's ship status, and before demoting content into any strategy, workflow, or method:**
-_Remove when: `adopter-install-authority` derives the install set rather than hand-listing it, or lands the check
-that fails when a shipped file carries no recipe disposition._
-_Id:_ `984ecaf7`
-
-`init-recipe.json` alone decides what a project installs, and it has drifted: a file can sit in
-`packages/arc-framework/arc/`, match across both copies and the index, and still reach nobody, with no check firing. The
-inverse error is as live: `DEV-RULES.PROJECT` was once assumed not to ship, and it does. Demoting always-loaded content
-into a file that does not install deletes it for every project. `CANONICAL_SKILLS` is a second hand-kept list on the
-same seam. Re-derive per region rather than trusting a carried count.
-
 **Do not route anything into the project `ATOMIC-INBOX`; hold homeless atomics in `USER-INBOX`:**
 _Remove when: the `shared-inbox-model` posture has explicitly re-enabled promotion — not merely when that WU
 merges._
