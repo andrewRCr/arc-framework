@@ -32,33 +32,13 @@
       findings (`767b88d8`).
     - Findings and review terms take the shape recorded under Direction So Far, agreed so far and open to revision as
       the throughline is written. The replay's single large landing is not taken as typical.
-    - Agent review runs locally and before publication by default, through `delegated-agent`; a fresh context of
-      the same model family is acceptable. Hosted review is opt-in and never assumed. The pull request is for people
-      and CI. This repository's sources and the shipped default follow (`160d770a`).
-    - The frontline lane no longer fits as a core-path concept. Leaning: remove it, since the pre-release posture
-      rules out compatibility aliases. Extra review layers are ordered sources and risk-routed rules on the one lane,
-      added when a project needs one.
+    - Local review by default, hosted review as an opt-in and the frontline lane's removal are decided in
+      `local-review-default`.
     - The step test for the agent: a step stays with the agent only when the agent adds a judgment, authored text, or
       the Owner's answer. Passing a result back unchanged, re-supplying state the CLI holds, and reads the next command
       could make itself move into the CLI. The records stay; the carrying does not.
-    - Applicability returns to ADR-029's division: the CLI decides what recorded state and Git determine, the agent
-      decides a bounded residual when confident and discloses it, and the Owner is asked for material uncertainty or
-      a costly choice. The Owner stop at every bounded residual was not an intended departure. It arrived on
-      2026-08-22 in a review-fix round of the delivery stack work (`2825c67c04`), a month after ADR-029 was accepted,
-      and its commit gives no reason against the ADR. The Owner's account: agents chose more conservatively than he
-      would (`targeted-check` where `covered` fit, `changed` for one small isolated fix), less so with stronger models.
-    - The applicability line sorts by what moved the head (the Owner, 2026-12-08; it replaces a first cut by cost,
-      and its first entry was restated after the timings were re-read):
-        - The session's own commits after a look, approved fixes included, get a fresh read of their range, routed by
-          the CLI with no question. Nobody chooses `covered` for them: `DEV-RULES.ARC` § Rule Authority says an agent
-          is not the judge of whether a check applies to its own work. On `cutover-documentation` the three long
-          applicability asks (69 minutes, 4 hours 3 minutes, 7 minutes) all followed approved fixes, and both
-          movement checks run after such fixes returned findings, four at the second. A fix for findings no look
-          recorded (`b9194562`) is the same case.
-        - Base movement is other people's work. The CLI settles what is disjoint; for a bounded overlap the agent
-          reads the residual, chooses `covered` or runs the movement check, and discloses the choice at the merge ask.
-        - The Owner decides starting again at a new head (`changed`), another complete pass (`review-required`), and
-          accepting less.
+    - Applicability (ADR-029's division, sorted by what moved the head) is decided in
+      `applicability-by-head-movement`.
     - The independent criteria read always runs and stays its own lens. Across many work units it has nearly always
       found a gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind
       "met, but not under this condition or on this arm", seldom a core design that fails its criteria (the Owner).
@@ -143,10 +123,10 @@
 
 ---
 
-## Throughline (for mark-up, 2026-12-08)
+## Throughline
 
 One page, stated without mechanism, so it reads the same whichever records carry it. Agreed as written by the
-Owner on 2026-12-08; the items under Open stay open.
+Owner on 2026-12-08; its open items are kept in `draft-review-orchestration-right-sizing.md`.
 
 **What must hold**
 
@@ -191,9 +171,9 @@ cause drawing findings in three consecutive looks.
 |                         | and the ceiling as separate asks                                  |                     |
 
 The review terms are shown at the last task approval (the change gate, for an Errand), which already exists, so they
-add no stop. The clean row's proposal depends on the first open item below.
+add no stop. The clean row's proposal depends on folding the verification report into the next gate, which is open.
 
-**Open**
+## Throughline: Open Items
 
 - Folding the verification report into the next gate: `DEV-RULES.ARC` § Task interlock is an invariant.
 - Whether the Owner may approve in advance, once per unit, fixes that agree with the reviewer's grade and stay inside
@@ -203,7 +183,7 @@ add no stop. The clean row's proposal depends on the first open item below.
 - Where the verification task closes when both reads share one ask.
 - How a design reaches both reviewers (`cb1a25b2`), and how much detail the remaining text carries (`1cfca760`).
 - Whether a merge approval given ahead carries to a later head the tooling proves unchanged (`230c2f0b`). It would
-  amend "merge needs the Owner's approval of the exact head" above.
+  amend "merge needs the Owner's approval of the exact head" in the throughline.
 - Which head movement voids an accepted stop: an approved fix and a disjoint base move do not; a new finding does.
 
 ---
@@ -315,6 +295,16 @@ ready. Groups are the seams the boundary decision will weigh.
 | `5796e031` | moved to the doctrine      | When a Delivery Plan is warranted is `decomposition-doctrine`'s.      |
 | `3338762c` | moved to source authority  | A provider's stale review blocks only where a hosted reviewer runs.   |
 
+**Taken from `review-source-authority`**
+
+| Entry      | Outcome | Reason                                                                                     |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `923cc4e6` | fold    | An accepted stop binds through later movement; the stop is designed here.                  |
+| `885a69d7` | fold    | With `923cc4e6`: a stop given with the dispositions, on an Errand too.                     |
+| `20148486` | fold    | One acceptance shape; two of its three instances go with the Candidate.                    |
+| `f0e57a7a` | fold    | The Owner discharging a pending re-verification is the same stop.                          |
+| `230c2f0b` | fold    | Open item: it would amend the exact-head merge approval.                                   |
+
 The five stack entries went to `delivery-rebuild-continuity` with this draft's delivery boundary, and a pointer entry
 there (`ffb58c84`) starts its re-scope from it; its present scope text excludes two of them, which the re-scope must
 admit. `5796e031` went to `decomposition-doctrine`. Both units are paused. `3338762c` went to
@@ -380,12 +370,10 @@ rename does not free the name, because a slug lookup resolves a former slug to t
 
 ---
 
-## Carried From Inbound
+## The guidance cut
 
-What each folded entry contributes beyond the throughline: the facts, named code and constraints the specs will need.
-Grouped by the part that takes it.
-
-### The guidance cut
+Decided (the Owner, 2026-12-08): the review text that a command or another passage already states is cut, and the
+review doctrine gets one home. The list below is the guidance audit's review slice, measured at `3803f2b580`.
 
 - `d5bc5ad7`, first list (65 KB, cut once the design says so): `integrate-work-unit` § 10's checkpoint, merge and
   retry arms (10.0 KB; each result carries `remedy.text` and `remedy.argv`, and parsed results showed six of the 33
@@ -406,11 +394,31 @@ Grouped by the part that takes it.
   `verification-review`), so a strategy, if minted, carries rationale and the throughline and points at those; it is
   chartered against `strategy-integration`. The principle to home: review applicability follows covered content, not
   head movement.
-- `1cfca760`, the detail question: one text a little fuller than the strongest models need (the Owner's lean), detail
-  that arrives from the CLI at the step or refusal that needs it, or a setting. A model's own judgment of whether it
-  needs detail is unreliable. `workflow-eval-harness` judges a stripped version on more than one model tier.
 
-### Applicability by head movement
+## Applicability by head movement
+
+Decided (the Owner, 2026-12-08). ADR-029's division is restored on the machinery that exists today.
+
+- Applicability returns to ADR-029's division: the CLI decides what recorded state and Git determine, the agent
+  decides a bounded residual when confident and discloses it, and the Owner is asked for material uncertainty or
+  a costly choice. The Owner stop at every bounded residual was not an intended departure. It arrived on
+  2026-08-22 in a review-fix round of the delivery stack work (`2825c67c04`), a month after ADR-029 was accepted,
+  and its commit gives no reason against the ADR. The Owner's account: agents chose more conservatively than he
+  would (`targeted-check` where `covered` fit, `changed` for one small isolated fix), less so with stronger models.
+- The applicability line sorts by what moved the head (the Owner, 2026-12-08; it replaces a first cut by cost,
+  and its first entry was restated after the timings were re-read):
+    - The session's own commits after a look, approved fixes included, get a fresh read of their range, routed by
+      the CLI with no question. Nobody chooses `covered` for them: `DEV-RULES.ARC` § Rule Authority says an agent
+      is not the judge of whether a check applies to its own work. On `cutover-documentation` the three long
+      applicability asks (69 minutes, 4 hours 3 minutes, 7 minutes) all followed approved fixes, and both
+      movement checks run after such fixes returned findings, four at the second. A fix for findings no look
+      recorded (`b9194562`) is the same case.
+    - Base movement is other people's work. The CLI settles what is disjoint; for a bounded overlap the agent
+      reads the residual, chooses `covered` or runs the movement check, and discloses the choice at the merge ask.
+    - The Owner decides starting again at a new head (`changed`), another complete pass (`review-required`), and
+      accepting less.
+
+From the inbound entries:
 
 - `62d67220`: applicability is computed for every vehicle (`reduceEvidenceApplicability`: `carries`, `supplemental`,
   `fresh`). A work unit gets an attended selection (`ReviewApplicabilitySelectionOffer`,
@@ -430,24 +438,34 @@ Grouped by the part that takes it.
   still offered as a choice.
 - `2d185d57`: the movement check reads the conflict resolution (`git log --remerge-diff`), the residual's files and
   dependencies across both sides, and stores nothing; a stored selection reads `covered` without naming the check.
-- `b6355673`: `run-errand` already holds an accepted stop when only the base moves and `arc base drift --json` reads
-  the accepted head with `movement: disjoint`; a changed claim, pull request or head, or a new finding, voids it.
-- `7facc33a` (open): a typed reconcile between fix rounds, through the same planner, placed so the next complete pass
-  reads the resolution. No early base mutation is authorized; measure how often overlapping drift arrives first.
 
-### Local review by default
+## Local review by default
+
+Decided (the Owner, 2026-12-08).
+
+- Agent review runs locally and before publication by default, through `delegated-agent`; a fresh context of
+  the same model family is acceptable. Hosted review is opt-in and never assumed. The pull request is for people
+  and CI. This repository's sources and the shipped default follow (`160d770a`).
+- The frontline lane no longer fits as a core-path concept. Leaning: remove it, since the pre-release posture
+  rules out compatibility aliases. Extra review layers are ordered sources and risk-routed rules on the one lane,
+  added when a project needs one.
+
+From the inbound entries:
 
 - `160d770a`: without a hosted pass after publication the frontline lane is one more pass, at most a slot for another
   model. Reviewer diversity becomes a pass rule (for example, a sensitive class needs complete passes from two model
   families). Research found no norm on placement, and that review activity is configured apart from merge
-  authorization. Open: an opt-in owner-review obligation, a revision-bound record of "I read this diff", lapsing when
-  the head moves and separate from merge approval; GitHub never lets an author approve their own pull request, so it
-  lives outside the forge's approvals. Related and not absorbed: `c15b2509` in `autonomy-levels`.
+  authorization.
 - `70ed5312`, `0811a49e`: frontline-specific defects that go with the lane: `executeFrontlineRun` refuses replay
   (`uncertain-provider-execution`) and `assertFreshRetryAdmission` leaves no reachable retry; stale private frontline
   dispositions were selected as pending corrections (`review-fix-response-invalid`, `review-fix-response-ambiguous`).
 - This repository's `review.standard_sources` is `[codex-pr,delegated-agent]` and the shipped default is empty; both
   change. Walk the local-only path end to end before the flip.
+
+## Carried From Inbound
+
+What each folded entry contributes beyond the throughline: the facts, named code and constraints the specs will need.
+Grouped by subject.
 
 ### The head-bound model and its records
 
@@ -522,6 +540,11 @@ Grouped by the part that takes it.
   teardown, adversarial passes included; this reverses `seam-delivery-review` § 10.4, which keeps them on the archive
   ref. The machine-local hosted-request owner index (`identity/`) needs a pruning rule.
 
+- `b6355673`: `run-errand` already holds an accepted stop when only the base moves and `arc base drift --json` reads
+  the accepted head with `movement: disjoint`; a changed claim, pull request or head, or a new finding, voids it.
+- `7facc33a` (open): a typed reconcile between fix rounds, through the same planner, placed so the next complete pass
+  reads the resolution. No early base mutation is authorized; measure how often overlapping drift arrives first.
+
 ### Looks, findings and the ask
 
 - `0c9a1d94`: done when working-memory `6f4872a6` and `a5444d78` can be removed. The ask raises a stop again only when
@@ -562,6 +585,9 @@ Grouped by the part that takes it.
   read runs before `arc review changeset resolve`; no command returns pre-publication's exact target before its first
   call (`observeTarget`, `policy/pre-publication-composition.ts`); the resolver recommends chunks and derives none.
   Prefer scope and capacity signals to time or effort budgets; an exhausted effort yields an honest partial report.
+- `160d770a` (open): an opt-in owner-review obligation, a revision-bound record of "I read this diff", lapsing when
+  the head moves and separate from merge approval; GitHub never lets an author approve their own pull request, so it
+  lives outside the forge's approvals. Related and not absorbed: `c15b2509` in `autonomy-levels`.
 
 ### What the CLI carries
 
@@ -597,6 +623,9 @@ Grouped by the part that takes it.
 - `982cfcf5`: `bindConditionalPendingAdmission` consumes a next-pass authorization when it publishes the pending
   admission, before the run starts, so cancelling an unrun admission leaves spent permission. Decide whether it stays
   spent, authorizes a replacement, or needs renewed approval. Working-memory `fc589155` is the interim.
+- `1cfca760`, the detail question: one text a little fuller than the strongest models need (the Owner's lean), detail
+  that arrives from the CLI at the step or refusal that needs it, or a setting. A model's own judgment of whether it
+  needs detail is unreliable. `workflow-eval-harness` judges a stripped version on more than one model tier.
 
 ### Pass records
 
@@ -708,7 +737,8 @@ The July capture's seam still holds and is kept as the test for what must surviv
 
 - `review-request-contracts` sequenced its `D4` last as the part most exposed if request contracts collapse here;
   `35e0a2b8` is another instance of its `D4.4`.
-- `review-source-authority` holds the durable Owner-accepted terminus that several entries here depend on.
+- `review-source-authority` keeps the host's native-review blockers (`a1ad620a`, `6b2e3859`, `3338762c`); the
+  Owner-accepted stop itself is designed here.
 - `git-read-reuse` re-checks its third phase against this draft: name any read whose freshness the design depends on.
   Its measured repeats on the Candidate readers, and what its review learned about reusing such reads, came here as
   `30b7936f` when the Owner cut those readers from its scope (2026-12-08).
