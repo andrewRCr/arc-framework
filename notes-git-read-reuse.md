@@ -561,5 +561,10 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
   only; nothing built changes, and every read under a review lock and every movement check still reads fresh. Task
   2.3's Goal states the unscoped form; at Task 2.3 the amend-design entry gate's step 1 held (the ADR still records
   reuse within one command and never across commands), and ADR-043's Decision carries the scope.
+- **Recovery cursor drift** (Owner, 1:47 pm CT, "yes, and consider that standing approval for any other such
+  instances"): a post-compaction recovery audit that stops only on a task-cursor mismatch, where the drift is tasks
+  this session closed after the seed (commits on this branch, or state-only closes), may resume at the live cursor
+  without a fresh ask. The first instance was the seed at Task 1.6 against the live cursor at 2.3, after 1.6, 2.1
+  and 2.2 closed. Any other stop reason still stops for the Owner.
 
 ---
