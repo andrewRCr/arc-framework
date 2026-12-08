@@ -144,8 +144,8 @@ Every part of this design applies one rule.
   read keyed only by full object IDs answers the same whatever moves, so it may be shared even when an observer
   makes it, until the command takes a review lock.
 - **Review locks.** An object answer read before a review lock (`withRepositoryReviewOperationLock`,
-  `withRepositoryLocalReviewLock`) is taken never serves a read made while that lock is held. A read under the lock
-  may share answers read under the same hold.
+  `withRepositoryLocalReviewLock`) is taken never serves a read made while that lock is held. A read under the lock may
+  share answers read under the same hold.
 - **Exact forms.** An immutable answer is keyed by repository, every argument (global options included) and every
   execution option that changes it. A diff never qualifies: its rename detection and path quoting follow later
   options and configuration.
@@ -355,10 +355,10 @@ One counter serves every start-count criterion and the trigger. It is measuremen
 evidence, not shipped code.
 
 - **What counts.** Every Git process a Node process launches while a test file runs, directly or through a shell, the
-  tests' own included. Git's own trace (`GIT_TRACE2_EVENT`) records each Git process with its ancestry
-  (`cmd_ancestry`): a process counts when its nearest ancestor other than a shell is Node. A launch that reports a
-  spawn error with no signal or timeout, such as one refused with `ENOENT`, starts no process; one stopped by a signal
-  or timeout ran. The tests stay unchanged between the two counts of a per-command criterion.
+  tests' own included. Git's own trace (`GIT_TRACE2_EVENT`) records each Git process with its ancestry (`cmd_ancestry`):
+  a process counts when its nearest ancestor other than a shell is Node. A launch that reports a spawn error with no
+  signal or timeout, such as one refused with `ENOENT`, starts no process; one stopped by a signal or timeout ran. The
+  tests stay unchanged between the two counts of a per-command criterion.
 - **Reported beside it.** The same trace reports, for each file, the Git processes outside the population, which still
   cost time on Windows:
     - those launched by other processes, such as a fixture's fake host CLI (`gh`, 1,172 in
@@ -378,8 +378,8 @@ evidence, not shipped code.
       test helper's single Git call is an invocation of one start.
     - A start outside every invocation is its own invocation, and its count is reported (none in the target files at
       `00c64171`).
-- **Repository.** A start's repository is its working directory, resolved with any `-C` operand. A `-c` option
-  changes how Git runs, not which repository it acts on.
+- **Repository.** A start's repository is its working directory, resolved with any `-C` operand. A `-c` option changes
+  how Git runs, not which repository it acts on.
 - **Checkout.** The counter runs the measured checkout's own tests and Vitest configuration, and records that
   checkout's head with each run.
 
@@ -408,11 +408,11 @@ invalidation. This is a closed list:
 - **Object reads by full ID.** `rev-parse`, `cat-file`, `ls-tree`, `diff-tree`, `merge-base`, `rev-list`, `show` and
   `log`, when every revision operand is a full object ID, optionally peeled (`^{commit}`, `^{tree}`). Each command's
   options are a closed list too: those that select no refs, reflogs or input and do not change the answer between
-  identical calls, such as `--verify`, `cat-file -t`, `ls-tree --full-tree` and `merge-base --all`. A `log` or
-  `show` format may use only placeholders the mailmap cannot change (`%H`, `%P`, `%T`, `%B` and the like). A full-ID read
-  with any other option is not servable, and the counter reports how many such reads each run had (none at
-  `00c64171`). `diff` and `merge-tree` are not on the list: a diff's output follows later options and configuration,
-  and `merge-tree` writes objects.
+  identical calls, such as `--verify`, `cat-file -t`, `ls-tree --full-tree` and `merge-base --all`. A `log` or `show`
+  format may use only placeholders the mailmap cannot change (`%H`, `%P`, `%T`, `%B` and the like). A full-ID read with
+  any other option is not servable, and the counter reports how many such reads each run had (none at `00c64171`).
+  `diff` and `merge-tree` are not on the list: a diff's output follows later options and configuration, and `merge-tree`
+  writes objects.
 - **Repository constants.** `rev-parse --git-common-dir`, `--absolute-git-dir` or `--git-dir`, and `--show-toplevel`,
   and `git --version`.
 
@@ -639,8 +639,8 @@ for scale.
 | `store-ref-copy-journal-exits.test.ts`, per case         | 611 starts       | at least 12% fewer after phase 3         |
 
 - **Per command:** a file's total starts before and after phases 1 and 2, with the file's tests unchanged.
-- **Per case:** a file's total starts, setup and hooks included, divided by the cases the test runner reports it ran, counted the same way on both
-  revisions.
+- **Per case:** a file's total starts, setup and hooks included, divided by the cases the test runner reports it ran,
+  counted the same way on both revisions.
 - **Bases.** Each target sits under its basis at `00c64171`:
     - `pre-publication-delta` per command: servable repeats are 26.9% of starts.
     - `review-status-base-movement` per command: servable repeats are 34.5%.
