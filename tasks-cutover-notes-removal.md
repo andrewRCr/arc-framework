@@ -181,73 +181,32 @@ dormant path reads or writes notes state except through the pieces held for the 
   branch leg it shares with the store path and the Errand reconcile leg, and each cell names the worktree action alone.
 
     - `[ ]` **4.1.a Pin the arm's remaining result**
-        - The capability-false cases in the sync suite (`unit/sync-orchestrator.test.ts`) assert
-          the worktree-only cells: a worktree push reports `worktree-only` or `worktree-only-with-upstream-init`, an
-          inbound pull `inbound-pull`, a blocked worktree `blocked-<reason>`, and a skipped push `noop`. They fail until
-          the notes action leaves the matrix.
-        - A capability-false worktree inspection failure writes an audit entry with no `notes` record, which the
-          narrowed `SyncOutcomeSchema` accepts.
-        - `unit/git/pushability.test.ts`'s shared cases, the happy path and rebase detection, move to the worktree
-          target; its other cases for the `notes` and `both` targets go, the notes-target alignment cases among them,
-          with the `CONFIG_GET_ORIGIN_URL` constant only one of them uses; and its worktree cases stay as they are. The
-          release suites' valid audit outcomes (`unit/release/schema.test.ts`, `unit/release/audit-log.test.ts`) carry
-          no `notes` token. `unit/validation-surfaces/projection-fidelity.test.ts`'s sync audit parity cases accept the
-          worktree-only outcome in place of the notes-only one.
+        - The capability-false sync cases assert the worktree-only cells, `noop`, `inbound-pull`, and
+          `blocked-<reason>`, with no `save` or `notes` record and an inspection-failure audit carrying none. The
+          release and projection-fidelity fixtures accept the worktree-only outcome and reject a `notes` token. 28 of
+          these cases failed before the source change. `unit/git/pushability.test.ts`'s clean and rebase cases now run
+          against the worktree target, which already handled them, and its `notes` and `both` cases are gone.
 
     - `[ ]` **4.1.b Remove the notes leg from `handlers/sync.ts`**
-        - The matrix's notes action (`decideNotes`) and the notes half of every cell; the paired push
-          (`executePaired`, `pairedNotesAdapter`, `publishMarkerAdapter`) with `publishSyncStateMarker`'s import and the
-          pushability matrix's `notes` and `both` targets (`PushabilityTarget`, `lib/git/pushability.ts`).
-        - The notes save and push wherever the worktree paths call them (`performSave`, `completeNotesLeg`,
-          `pushNotesLeg`, `pushBranchBoundedNotesExport`, `pushNotesWithReconcile`) and the notes push question
-          (`syncNotesPushPromptSite`, `askSyncNotesPush`, `resolveSyncNotesPushQuestion`).
-        - The outcome's `save` and `notes` leg records and `retryOffer` (`SyncOutcome`), the notes parts of the dry run
-          (`dryRunNotesAction`, `describeNotesAction`) and rendering (`renderPairedNotesOutcome`,
-          `partialPublishRecoveryLine`, and the notes records of the blocked, rebase, and inbound paths).
-        - The worktree inspection failure's skipped `notes` record (`handlers/sync-worktree-inspection.ts`), and the
-          audit's `notes` token: `SyncOutcomeSchema`'s `notes` variant (`lib/release/schema.ts`) becomes one carrying
-          the worktree leg alone, and its encoding in `handlers/sync-audit.ts` goes. The store arm's skipped `state`
-          records stay; the audit schema narrows in place at version 2.
+        - The matrix decides the worktree action alone, and each cell is named from it. The notes save, push, prompt,
+          paired push, dry-run lines, and leg records are gone. The audit drops its `notes` token and stays at version
+          2, and pushability keeps only the worktree target. A rebase in progress now warns that the branch leg was
+          skipped, since no save is attempted.
 
     - `[ ]` **4.1.c Remove the Errand leg's partial-push marker**
-        - `recordErrandPartialPushMarker` and `clearErrandPartialPushMarker` (`lib/user-sync/sync-state.ts`) with their
-          barrel exports (`lib/user-sync/index.ts`), and their wrappers in `handlers/sync.ts`; the failure detail's
-          `:marker-not-recorded` suffix (`errandPartialPushDetail`) and the success record's `marker-clear-failed`
-          detail (`reconcileErrandSuccessRecord`).
-        - `integration/errand-partial-push-marker.test.ts` goes with its subject; the Errand leg's remaining cases stay.
-          The cases that call the two helpers go from `unit/save-load.test.ts` and
-          `integration/local-sync-state.test.ts`, the latter's concurrent recorders case among them. Their re-exports
-          leave `commands/user.ts` too, and their mocks leave `unit/sync-orchestrator.test.ts`, with its
-          `marker-clear-failed` and `marker-not-recorded` expectations, and `unit/handlers/errand-check.test.ts`; the
-          orchestrator's reconcile-result and collision cases stay. The marker's field in
-          `PersistedLocalSyncStateSchema` stays with the local sync-state file until Task 6.2.
-        - In `integration/multi-clone.test.ts`'s Errand describe, the multiple-merge-base and no-remote cases stop
-          reading `partialPushErrand` from the local sync-state file and keep their collision, repair, outage, and
-          reconcile assertions.
+        - The Errand reconcile leg reports success, noop, or failure without writing or clearing a marker. Its two
+          helpers, their re-exports, `integration/errand-partial-push-marker.test.ts`, and the cases and mocks that used
+          them are gone. The local sync-state file keeps the marker's field until Task 6.2.
 
-    - `commands/user/paired-push.ts`, `handlers/push-recovery.ts`, `commands/user/notes-push-retry.ts`,
-      `commands/user/push-fetch.ts`, and `lib/user-sync/branch-bounded-notes-export.ts` go once nothing else calls them,
-      with the notes result types in `commands/user/types.ts` that import from them, `unit/paired-push.test.ts`,
-      `unit/push-recovery.test.ts`, `unit/notes-push-retry.test.ts`, `unit/push-fetch.test.ts`,
-      `unit/notes-reconcile-push.test.ts`, and `integration/branch-bounded-notes-export.test.ts`.
-    - Among what else still reaches them, in the same commit: `integration/user-notes-interleaving.test.ts` whole, which
-      drives `reconcileNotesPush`; `integration/multi-clone.test.ts`'s two user-notes describes, whose harness and
-      Errand describes stay; `integration/user.test.ts`'s `pushNotesWithReconcile` cases; the `runUserFetch`,
-      `runUserPull`, and `runUserPush` cases in `integration/notes-writer-refusal.test.ts` and
-      `integration/store-imported-seal.test.ts`; and the `handlers/push-recovery.ts` mocks in
-      `unit/sync-orchestrator.test.ts`, `unit/user-handlers.test.ts`, and `unit/sync-store-leg.test.ts`, with the
-      assertions they feed. `e2e/sync-state-producer.e2e.test.ts` goes whole, with the paired push whose marker it
-      produces.
-    - `e2e/sync-purity.e2e.test.ts`'s "notes cells over the in-repo store" describe goes, and its store-arm purity cases
-      stay, with `PureEnvelope` losing its `notes` field (`SyncOutcome["notes"]`) and the file both its `SyncOutcome`
-      import and the `useInRepoStoreForEach` import only that describe calls, which `lint:ts` would otherwise fail as
-      unused; `e2e/user.e2e.test.ts`'s "sync orchestrator" describe, which checks the note `arc sync` saves, goes; and
-      the isolated-tier list (`helpers/isolated-unit-mock-files.ts`) drops the four module-mocking unit suites this task
-      removes (`unit/paired-push.test.ts`, `unit/push-recovery.test.ts`, `unit/push-fetch.test.ts`, and
-      `unit/notes-reconcile-push.test.ts`).
-    - Task 4.1's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
-    - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
-      removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
+- _Outcome:_ `paired-push.ts`, `push-recovery.ts`, `notes-push-retry.ts`, `push-fetch.ts`, and
+  `branch-bounded-notes-export.ts` are deleted, along with their nine suites. The user suite's surviving shallow-load
+  and branch-fetch cases now seed their notes refs with Git instead of the removed push. A store boundary case no longer
+  lists the deleted `push-fetch.ts`. Phase 3's platform run (`48094205842`) caught
+  `integration/command-surface-documentation.test.ts`, which none of Phase 3's own feedback runs reach: three emitted
+  remedies in held or dormant code (`save-load.ts`, `compaction.ts`, and `user-surface-migration.ts`) now name removed
+  commands, so they join its dormant list. Of the remaining search hits, the test-cost classifier's basename for the
+  deleted export suite is left to Task 5.3's sweep. The rest belong to Tasks 4.3, 5.1, 5.2, and 6.2, or are
+  point-in-time records. The size-gate record dropped the deleted modules' entries and four unused counts.
 
 ### `[ ]` **4.2 `arc sync`'s `-y` and `notesPush` — § 2.4, D5**
 
