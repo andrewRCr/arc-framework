@@ -90,8 +90,8 @@ export function parseReadBudgetRecord(text: string): ReadBudgetRecord | string {
   if (typeof overBudget !== "object" || overBudget === null) return "overBudget must map paths to byte counts";
   const held: Record<string, number> = {};
   for (const [path, bytes] of Object.entries(overBudget)) {
-    if (typeof bytes !== "number" || !Number.isInteger(bytes) || bytes <= budgetBytes) {
-      return `each overBudget size must be an integer above budgetBytes (${budgetBytes})`;
+    if (typeof bytes !== "number" || !Number.isInteger(bytes) || bytes <= 0) {
+      return "each overBudget size must be a positive integer";
     }
     held[path] = bytes;
   }

@@ -86,9 +86,18 @@ describe("read-budget audit", () => {
     expect(parseReadBudgetRecord("[]")).toBe("budgetBytes must be a positive integer");
     expect(parseReadBudgetRecord('{"budgetBytes":0,"overBudget":{}}')).toBe("budgetBytes must be a positive integer");
     expect(parseReadBudgetRecord('{"budgetBytes":1000}')).toBe("overBudget must map paths to byte counts");
-    expect(parseReadBudgetRecord('{"budgetBytes":1000,"overBudget":{"a.md":900}}'))
-      .toBe("each overBudget size must be an integer above budgetBytes (1000)");
+    expect(parseReadBudgetRecord('{"budgetBytes":1000,"overBudget":{"a.md":"1200"}}'))
+      .toBe("each overBudget size must be a positive integer");
     expect(parseReadBudgetRecord('{"budgetBytes":1000,"overBudget":{"a.md":1200}}'))
       .toEqual(record({ "a.md": 1200 }));
+  });
+
+  it("asks to prune entries a raised budget now covers, and passes once pruned", () => {
+    const raised = parseReadBudgetRecord(`{"budgetBytes":2000,"overBudget":{"${WORKFLOW}":1500}}`);
+    if (typeof raised === "string") throw new Error(raised);
+    const stale = auditReadBudget(sizes({ [WORKFLOW]: 1500 }), raised);
+    expect(stale.diagnostics).toEqual([`${WORKFLOW}: 1500 bytes, now within the 2000-byte read budget. Drop it from the`
+      + " record so it cannot grow back: npm run -s lint:arc:read-budget -- --prune"]);
+    expect(auditReadBudget(sizes({ [WORKFLOW]: 1500 }), stale.pruned).pass).toBe(true);
   });
 });
