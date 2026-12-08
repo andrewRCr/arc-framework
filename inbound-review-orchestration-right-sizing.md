@@ -26,3 +26,35 @@
   new head.
 
 - _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; route confirmed by the Owner at 4:13 pm CT.
+
+### `[ ]` **A cut-back recommendation cuts specification text, never capability**
+- _Created:_ `2026-12-08`
+- _Id:_ `28907845`
+
+- _Amends:_ `16043aec` (the trend rule) and `0f143119` (the disposition rule), both folded in this unit
+
+- _Decision:_ the Owner, 4:48 pm CT 2026-12-08 ("yes"), after asking whether review guidance is a source of design
+  sessions cutting units back until they no longer do what they were meant to (3:42 pm: "which serves... no one").
+
+- _Observation:_ three pieces of review guidance name only shrinking moves as the alternative to another pass, and
+  sessions read them as permission to narrow scope:
+  - `review-model.md` § Successor passes: a high or flat series of material counts means "say whether splitting the
+    change or reworking its design would serve better than another pass";
+  - `adversarial-review.md` § Sustained non-convergence offers `assess-boundary-fit`, a split;
+  - working memory `c61e28de` ("cut the over-specified text back to what the code does") and `d7a97cf9` ("recommend
+    cutting the plan back to its rules instead of another pass"), which meant text and are read as scope.
+
+  On 2026-12-08 `local-review-default`'s spec review recommended stopping after a fix check with counts of 12, 7, 10, 9
+  and 11 material findings, citing review-model as pointing "to cutting back, not more passes". Cutting scope is the
+  cheapest way to lower the next look's count, and the cut part becomes a non-goal no review reads; nothing in the
+  rubric checks shortfall against the unit's purpose.
+
+- _Approach:_ when this unit's trend and disposition rules land, they state that a cut-back recommendation removes
+  over-specified text, and that reworking a design is not narrowing it. Dropping behavior the unit's purpose names is a
+  separate scope decision for the Owner, put as one, naming where the behavior goes (personal § Work Unit `3e54ee3d`,
+  the readiness check that every route-out lands in its receiver's scope). Carry the same sentence into review-model
+  § Successor passes beside "splitting the change or reworking its design". Working memory `c61e28de` and `d7a97cf9`
+  carry it in the meantime.
+
+- _Captured during:_ `project-manager.ARC`, 2026-12-08.
+
