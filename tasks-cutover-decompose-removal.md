@@ -101,20 +101,10 @@ no reference to a deleted module or export outside the dated cost analysis.
 
 - _Goal:_ The exports spec Decision 4 lists are gone from their surviving modules.
 
-    - `decompose-content.ts`: `resolveV3DecomposeSourceUnit` with the source-reference schema only it parses and
-      `V3DecomposeSourceReference`, and `v3SourceId`, whose last caller that is; `V3DecomposeContentLocator` loses its
-      export and keeps its declaration, which the scanner in the module uses.
-    - `decompose-command-renderer.ts`: the six mode argv builders and the four mode `render…Command` functions
-      (`notes-cutover-decompose-removal.md` § Cut down, not deleted); `renderV3DecomposeArgv` stays, and
-      `renderV3DecomposeCommandArgument` loses its export and keeps its declaration, which `renderV3DecomposeArgv`
-      calls.
-    - `lib/io-context.ts`: `readGitObjectBytes`, whose only caller was the removed arm.
-    - `git-decomposition-object-readers.ts`: `stateMatches`, with `GitDecompositionObjectReaderDependencies`, which only
-      it takes, and `changedPaths`.
-    - `lib/git/remote-ref-reader.ts`: `readLiveRemoteBranchTip` and its types; `work-unit-slug.ts`:
-      `completedWorkUnitMetaSlug`.
-    - Their test cases and mock entries: `notes-cutover-decompose-removal.md` § Tests, Task 3.1.
-    - Prune the suppression record.
+- _Outcome:_ Exactly the Decision 4 exports are gone, with the private code only they used (the bounded remote
+  runner's timeout flag, which only the branch-tip reader read); `V3DecomposeContentLocator` and
+  `renderV3DecomposeCommandArgument` stay as private declarations. The hierarchy-movement case compares scanned locators
+  directly.
 
 ### `[ ]` **3.2 Prove the inventory exhausted and decomposition intact** — validate exit criterion at segment scope
 
