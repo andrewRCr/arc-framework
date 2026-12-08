@@ -400,74 +400,19 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
 - _Goal:_ No clone of the owner's holds a notes-era ref in any namespace, a notes-era machine-local file, or the
   `arc.notesPush` setting, and `origin` holds no notes-era ref.
 
-- _Note:_ A step run by hand with the owner present, after the window has closed and after Task 6.2; no shipped code.
-  Deleting refs is irreversible, so each clone's list is shown to the owner before anything is removed. The owner is
-  keeping the moved-aside notes ref (`refs/retired-notes/arc/user/<id>`) until they say it is no longer needed, so
-  6.3.b removes it only on that word.
-
     - `[ ]` **6.3.a List the residue on each clone**
-        - The notes namespaces, which only the notes code wrote, for any identity: every ref under
-          `refs/notes/arc/user/` or `refs/arc-sync-temp/`; every ref beginning `refs/arc/user/<id>/sync-state`; and
-          every ref directly under `refs/backup/` whose name, with no further `/`, begins `arc-user-<id>-compaction-g`,
-          the pattern the compaction's own pruner lists its backups by (`pruneExpiredBackupRefs`,
-          `commands/user/compact.ts`). They hold every temporary ref § 5 lists, in its current shape and its earlier
-          ones. Any other ref, a copy the store leaves under `refs/arc/tmp/` among them, is notes-era only by its tip,
-          as below.
-        - Run the walk that builds the list, the check, and the listing below in the clone and in every Git directory
-          under its `<common Git directory>/arc/` (`git --git-dir=<it> …`): the store kept in a Git directory of its
-          own, `arc/store` (`readRefRepository`, `lib/store/ref/repository.ts`), and the build and set-aside copies an
-          unfinished layout move leaves beside it, `arc/store-migrate-build` and `arc/store-migrate-old`
-          (`moveHeldLayout`, `lib/store/ref/migrate-layout.ts`). The store's refs live there, and before `2b6645b2c7` a
-          store layout move (`layoutRefs`, `lib/store/ref/migrate-layout-build.ts`) could carry the sync-state ref
-          there. The `origin` listing runs in the clone itself. Run every git command in the step with replacement
-          objects disabled (`git --no-replace-objects …`), as `readImportNotesTip` does
-          (`lib/store/ref/import/personal-recent-notes.ts`), so a replacement ref cannot change a ref's object or what
-          it peels to.
-        - Before anything else, stop and show the owner any Git directory the step walks below, a clone's own or one
-          under its `<common Git directory>/arc/`, that is shallow or has grafts
-          (`git rev-parse --is-shallow-repository`, its `info/grafts`), and any linked worktree holding a private ref
-          (`refs/worktree/`, `refs/bisect/`, or `refs/rewritten/`, listed in each worktree that `git worktree list`
-          names). The step is written for clones with none of these.
-        - First list every ref `origin` advertises, with its tip (`git ls-remote origin`), tags peeled. The step deletes
-          nothing on `origin`: a ref there in the notes namespaces stops it, and the owner, shown the ref and its tip,
-          decides.
-        - Then, before any clone is listed, build the list of notes-era commits: `git rev-list` in each of the owner's
-          clones over every ref there in the notes namespaces and over the moved-aside ref, the residue refs, and the
-          hand-made backups § 5 names, every one of them, since a compaction starts a parentless lineage that no single
-          history covers and a leftover temporary ref can be the only ref in a clone that still reaches an old lineage.
-        - Check the list before using it. No commit in it may be reachable, in any clone, from a branch, a
-          remote-tracking branch, a tag whose tip, peeled to a commit, is not itself in the list, a ref under
-          `refs/arc-remotes/`, or a ref under `refs/arc/` outside `refs/arc/tmp/` and the notes namespaces, and none may
-          be the tip of such a branch or ref that `origin` advertises; a tag at a notes-era commit is residue, listed by
-          its tip. Notes history shares no commit with them, so a hit means a ref was taken as notes-era that is not:
-          stop, and show the owner the ref whose walk reached it before anything is listed. The check cannot see a ref
-          wrongly taken as notes-era when nothing it protects shares that ref's history, so the listing shows what
-          selected each ref, and the owner's approval of each list decides. A ref the owner rejects as not notes-era is
-          not notes-era, whatever its name. The rejection names the Git directory (a clone's own or one under its
-          `<common Git directory>/arc/`), the ref, and its raw object ID as listed, and covers that ref at that value
-          alone: it no longer seeds the list and is selected neither by name nor by tip, and the list is rebuilt without
-          it, checked again, every clone listed again, and `origin` checked again. Keep the list the approved listings
-          were built from, with the rejected refs, as a file outside the clones until verification has checked the
-          Success Criterion on the owner's clones and `origin`; the listing, its re-run, Task 6.4, and that check all
-          test against both, since the list's refs are gone by then.
-        - Then list each clone's residue by § 5's rules, not its counts: every ref whose tip, peeled to a commit as
-          `origin`'s listing peels its tags (`git --no-replace-objects rev-parse <ref>^{commit}`), is in that list, less
-          any the owner rejected, the refs walked among them, each with its raw object ID and what selected it: its
-          namespace, its name in § 5, or the walked refs whose history holds its tip; every notes-era machine-local file
-          (`.sync-state.json`, its lock `.sync-state.lock` and that lock's `.sync-state.lock.break`, the staging files
-          the atomic writes leave beside `.sync-state.json` and `materialized-baseline.json` (`.<name>.<hex>.tmp`), the
-          notes-load backups, the compaction nudge marker, the legacy checkout-local `.machine-id`, and
-          `materialized-baseline.json`); and the clone's `arc.notesPush`. The notes lock's `.notes.lock` and its
-          `.break` stay, since the lock survives.
-        - On `origin`, a ref whose peeled tip is in the list stops the step too, as a notes-named one does. No other ref
-          on `origin` is notes-era, another tool's notes or backups among them.
+        - The owner's one clone, the primary with its worktrees, walked as one Git directory, passed the shallow, graft,
+          and private-ref stops, and `origin` held no notes-era ref. Five refs seeded 11,687 notes-era commits, none
+          reachable from a protected ref; the listing named those five refs, 14 machine-local files, and
+          `arc.notesPush`, and selected no other ref by its tip.
 
     - `[ ]` **6.3.b Remove it, with the owner's approval**
-        - Delete each clone's listed refs, each only at the raw object ID the owner approved
-          (`git update-ref --no-deref -d <ref> <ID>` in its Git directory), and its listed files and setting. Nothing on
-          `origin` is deleted. A deletion refused because its ref changed since its listing stops the step: show the
-          owner the ref, its listed and current IDs, and what has been deleted so far. Re-run the listing against the
-          kept commit list and rejected refs, and record both runs in the notes.
+        - With the Owner's approval, the moved-aside notes ref included, each ref was deleted at its listed ID with no
+          refusal, and the files and setting went. The re-run against the kept commit list found nothing on the clone or
+          `origin`.
+
+- _Outcome:_ Run with the Owner present; both listings, the removal, and where the kept commit list is held are in
+  `notes-cutover-notes-removal.md` § Notes residue removal.
 
 ### `[ ]` **6.4 Nothing notes-era left** — validate exit criterion at segment scope
 
