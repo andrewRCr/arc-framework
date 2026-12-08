@@ -506,14 +506,17 @@ What this unit decides on that basis:
   today, where the boundary holds no hosted reservation, `readRoutedObligation` awaits
   `composeNativePublishedStatusGrants`, discards its result and returns `readUnreservedObligation`, which reads
   `candidate-publish-ready` and `publication-pending` as settled from the boundary's locus alone. Before publication
-  that unit read four more limits at `fc3d5274b3`. `readAdvancedPrePublicationReentry` refuses a new author judgment at
-  a settled Candidate boundary, so no command records the decision there. `isSettledStandard` counts
-  `awaiting-change-request` and `owner-accepted` as settled, so a re-marked Candidate can publish before the pass runs.
-  `integrate-work-unit` treats `Integrating` with no pull request as its own resumable state. And a stack member's
-  decision carries a `delivery-member` lineage that `readReviewReadinessBinding`, reading a `candidate` owner, does not
-  see. For an Errand and a singleton the first two are Candidate-boundary code that goes with the record, and reading
-  closure at publication covers the third. The fourth is the stack's: `delivery-rebuild-continuity` holds it as inbound
-  entry `c0af2980`, since a member keeps its Candidate until the rebuild.
+  that unit read four more limits at `fc3d5274b3`. `readAdvancedPrePublicationReentry` refuses a new author judgment on
+  the unchanged pre-publication continuation of a settled Candidate boundary; `arc review local prepare` can still
+  record a fresh grant there (`createNativeLocalPassJudgmentResolver`), and after publication a delivery passes
+  `--additional-pass` on its status command while an ordinary singleton's discharge takes none (`integrate-work-unit`).
+  `isSettledStandard` counts `awaiting-change-request` and `owner-accepted` as settled, so a re-marked Candidate can
+  publish before the pass runs. `integrate-work-unit` treats `Integrating` with no pull request as its own resumable
+  state. And a stack member's decision carries a `delivery-member` lineage that `readReviewReadinessBinding`, reading a
+  `candidate` owner, does not see. For an Errand and a singleton the first two are Candidate-boundary code that goes
+  with the record, and reading closure at publication covers the third. The fourth is the stack's:
+  `delivery-rebuild-continuity` holds it as inbound entry `c0af2980`, since a member keeps its Candidate until the
+  rebuild.
 - A material fix that a base merge follows before its read: one read covers both, and the look that drew the fix did
   not meet the bar, so the lane rule already asks for another complete pass or an accepted stop. Today that case owes a
   complete pass (`confirmPerformedResponse` rejects a changed diff base and `proveReviewDeltaRange` needs a converged
@@ -756,11 +759,14 @@ Read from the code; this decides nothing:
 - The Owner's choice of another complete pass is stored at the ask that takes it (`8a9f78da`, from
   `review-evaluator-isolation`; the Owner, 4:49 pm CT there). It is the same stored decision closure reads (After the
   head moves), kept where a resumed session reads it too, and it holds across the fixes that ask approved: the pass
-  runs at the head those fixes leave. Where the ask approves no fix, it binds to that look's head. Today nothing stores
-  the request until the fixes land. As that unit read it, `reaches` selects an additional-pass decision only at its own
-  head and count of completed passes, which the fixes move, and `review-triage` keeps disposition approval apart from
-  authorizing the next activity. So a session that resumes after the response is recorded cannot tell the pass was
-  asked for, and under `incremental` a proved chain can then close the lane.
+  runs at the head those fixes leave. Where the ask approves no fix, it binds to that look's head. Today the decision
+  can be recorded at the ask, at that head and pass count (`resolveNativeExtraPassJudgment` records a requested
+  decision before policy runs), but it stops applying once a fix moves either: `reaches` in
+  `native-extra-pass-reach.ts` selects a decision only at its own head and count of completed passes, and
+  `review-triage` keeps disposition approval apart from authorizing the next activity, so the approved set does not
+  carry it. A session that resumes after the response is recorded then cannot tell the pass was asked for, and under
+  `incremental` a proved chain can close the lane. Where the ask approves no fix the head stays put and today's
+  decision stays valid (that unit's correction, 4:59 pm CT, checked here).
 - Fixes may be approved in advance, once per unit (the Owner, 2026-12-08). Approval before a fix stays the rule and the
   advance word is off unless given, at the gate where the review terms are shown. It covers fixes that agree with the
   reviewer's grade and stay inside the design. A decline, deferral, regrade, new design or growth in scope always
