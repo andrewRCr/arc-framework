@@ -76,7 +76,8 @@ interface ExactIntegrationContext {
   readonly actualCursor: TaskListCursorFileResult;
 }
 
-interface StructuralTask {
+/** One parent or subtask as the task-list structure scan reports it, with its parent's id. */
+export interface StructuralTask {
   readonly kind: "parent" | "subtask";
   readonly id: string;
   readonly title: string;
@@ -415,7 +416,8 @@ function provesConservedTaskStructure(
   return freshTasks.every((task) => seedById.has(task.id) || task.line > freshLeaf.line);
 }
 
-function structuralTasks(content: string): StructuralTask[] | null {
+/** Every parent and subtask in task-list order, or null when the list does not scan. */
+export function structuralTasks(content: string): StructuralTask[] | null {
   const scan = scanTaskListStructure(content);
   if (scan.status === "malformed") return null;
   const tasks: StructuralTask[] = [];
@@ -447,7 +449,8 @@ function fromEvent(
   };
 }
 
-function uniqueTasks(tasks: readonly StructuralTask[]): Map<string, StructuralTask> | null {
+/** Index tasks by id, or null when an id repeats. */
+export function uniqueTasks(tasks: readonly StructuralTask[]): Map<string, StructuralTask> | null {
   const result = new Map<string, StructuralTask>();
   for (const task of tasks) {
     if (result.has(task.id)) return null;
@@ -456,7 +459,8 @@ function uniqueTasks(tasks: readonly StructuralTask[]): Map<string, StructuralTa
   return result;
 }
 
-function strictlyIncreasing(values: readonly number[]): boolean {
+/** Whether each value exceeds the one before it. */
+export function strictlyIncreasing(values: readonly number[]): boolean {
   return values.every((value, index) => index === 0 || value > (values[index - 1] ?? value));
 }
 
