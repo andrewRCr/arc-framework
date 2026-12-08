@@ -4598,6 +4598,22 @@
 
 - _Captured during:_ `local-review-default` draft-design, 2026-12-08.
 
+### `[ ]` **Give the host's `lookup` delegation route enough depth for a multi-part source inventory**
+- _Created:_ `2026-12-08`
+- _Id:_ `4c79413d`
+
+- _Observation:_ the host's model registry sends `lookup` work to a headless run at low effort. On 2026-12-08 a
+  five-brief inventory of the session-start probes (five to thirteen probes a brief) came back with two or three probes
+  traced in each and the rest under "Not reached". Re-run as one probe a brief (24 runs, about a minute each), 20
+  finished their probe, and every one stopped at the `Store` contract, so the drafting session re-checked each
+  load-bearing claim at source itself. The earlier one-brief inventory for the same draft had failed the same way.
+
+- _Approach:_ this is host tooling outside the repository, not ARC: raise the route's effort for inventories, add a
+  second work type for multi-file tracing, or put "one subject a brief" in the route's guidance. The registry's owner
+  decides which.
+
+- _Captured during:_ `store-cross-call-sharing` draft-design, 2026-12-08; capture approved by the Owner, 1:10 pm CT.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
