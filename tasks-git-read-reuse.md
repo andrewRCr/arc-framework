@@ -284,7 +284,7 @@ its baseline.
   a 60-second limit. The recorded-follow exit (`store migrate --leave-source --to h.to`) passes on the restored copy,
   on Linux and native Windows.
 
-### `[ ]` **3.4 The withdraw suite's cross-call configuration repeats — § Success Criteria**
+### `[x]` **3.4 The withdraw suite's cross-call configuration repeats — § Success Criteria**
 
 - _Goal:_ The cross-call configuration repeats of `store-ref-withdraw-entry-inverse.test.ts` are counted at the
   phase's head with each public store call's and each lock's boundaries, as a measurement with no pass mark.
@@ -296,7 +296,7 @@ its baseline.
   none (all `arc.identity`), and 22 concurrent, counted apart (29 and 32 in trial runs; overlap depends on timing).
   Apart from them, the file's per-invocation repeats are 3,555 of 33,727 starts (10.5%), 120 servable.
 
-### `[ ]` **3.5 The per-case counts** — validate exit criterion at segment scope
+### `[x]` **3.5 The per-case counts** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 3's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
