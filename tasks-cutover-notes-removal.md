@@ -352,13 +352,12 @@ one § 2.1 keeps or holds code § 4 holds.
 - _Goal:_ `arc update` shows a breaking-change notice for this removal to a project moving past it, with no
   compatibility alias.
 
-    - An entry in `packages/arc-framework/changelog/versions.json`, keyed by the version `package.json` names when this
-      change lands, or added to that version's entry when one exists. It names the nine removed `arc user`
-      subcommands, with `arc inbox` replacing `inbox-list`; the three retired keys, among them in `arc config status`,
-      the session envelopes' `config` slot, and the agenda document's `residual.config`; `arc sync`'s `-y`, with
-      `--no-input` replacing it, and its output's `notesPush`; `arc status`'s user section; and the session-init
-      envelope's removed slots and `recommendedCombinedPrompt`.
-    - Re-key the entry at landing if `package.json`'s version has moved (`filterChangelogRange`).
+- _Outcome:_ `package.json` names 0.1.0, whose entry already existed, so the notice joins it: one highlight and five
+  breaking lines naming the nine removed `arc user` subcommands with `arc inbox personal --target <slug>` for
+  `inbox-list`, the three retired keys with where they disappear and the `arc.notesPush` override to unset, `arc sync`'s
+  `-y` with `--no-input` and its `notesPush`, `arc status`'s user section, and the session-init envelope's four removed
+  slots. If `package.json`'s version has moved by landing, these lines move to that version's entry
+  (`filterChangelogRange`).
 
 ### `[ ]` **5.5 The removal short of the held pieces** — validate exit criterion at segment scope
 
