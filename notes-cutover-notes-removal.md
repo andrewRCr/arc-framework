@@ -1,5 +1,21 @@
 # Notes: Cutover Notes Removal
 
+## Contents
+
+- Design and decisions
+    - [A1 — the notes-concurrency strategy cut](#a1--the-notes-concurrency-strategy-cut)
+    - [Inbound dispositions](#inbound-dispositions)
+- Execution
+    - [Delegated implementation](#delegated-implementation)
+    - [Hosted platform runs](#hosted-platform-runs)
+    - [Notes residue removal](#notes-residue-removal)
+- Planning evidence
+    - [Census at task generation](#census-at-task-generation)
+    - [The save/load core's hold](#the-saveload-cores-hold)
+    - [Removed-surface search](#removed-surface-search)
+    - [Spec grounding at task generation](#spec-grounding-at-task-generation)
+    - [Task-list review](#task-list-review)
+
 ## A1 — the notes-concurrency strategy cut
 
 The Owner decided on 2026-12-01 (1:13 pm CT) that this change takes the cut of `strategy-user-notes-concurrency.md` and
@@ -41,8 +57,7 @@ On 2026-12-01 (3:35 pm CT) the Owner approved a project-wide execution relaxatio
 scope: the implementation work of a work unit's or Errand's task list (code, tests, and the documentation that lands
 with them) may be built by a delegated agent of another model. Planning artifacts (drafts, specs, task lists) and every
 judgment step stay with the primary. It ends at the prerelease, when the Owner re-reads it, or sooner if the Owner
-revokes it. Errand `aa0b9e4e` writes it into `DEV-RULES.PROJECT.md`; until that lands, this note carries it for this
-unit.
+revokes it. Errand `aa0b9e4e` wrote it into `DEV-RULES.PROJECT.md` § Engineering Standards.
 
 Under it, the host's build selection (`agent-run --which build`) picks the model. The primary reviews each diff against
 its task and the spec, runs the checks itself, and keeps the gates and the commit.
@@ -52,7 +67,9 @@ one deferred-review range. Each task's work gets its own commit as it completes,
 branch is pushed at each phase close and at Task 5.5, and those runs' hosted CI is dispatched then. Task 6.3 still
 stops for the Owner, as its note requires, so the batch is reported when it reaches that task.
 
-Phase-close platform runs:
+## Hosted platform runs
+
+Each phase close pushed the branch and dispatched the Windows and macOS pair:
 
 - **Phase 3** (`3fb788d2ff..931443911b`): run `48094205842`, dispatched as the full pair (`run_portability_pair`). The
   import graph selected 555 test files, nearly the whole suite. A `portability_files` dispatch runs its list in one
@@ -61,16 +78,16 @@ Phase-close platform runs:
       commands". Three remedies in held or dormant code named removed commands; Task 4.1 added them to its dormant list.
     - Windows shard 7: `integration/store/projection/save-relock.test.ts` › "takes in saves between acceptance and
       replacement or retains an unsettled guard (ongoing=true)" timed out at 30 s in both attempts (32.1 s, 31.6 s).
-      `main`'s nightly run `48028489830`, whose head is this branch's merge base, passed it on Windows in 16.5 s, so
-      the verdict rule makes it this unit's. The only branch change on its path, the machine-ID resolver dropping its
-      legacy lookup, does less work than before. The whole suite passed on the desktop's Windows side at
-      `6004ab6cc3` (arc-offload run `9ecbf718`). The cause is unestablished; Phase 4's run is the next hosted look.
+      `main`'s nightly run `48028489830`, whose head is this branch's merge base, passed it on Windows in 16.5 s, so the
+      verdict rule makes it this unit's. The only branch change on its path, the machine-ID resolver dropping its legacy
+      lookup, does less work than before. The whole suite passed on the desktop's Windows side at `6004ab6cc3`
+      (arc-offload run `9ecbf718`). Phase 4's run looked again.
 - **Phase 4** (`931443911b..6004ab6cc3`): run `48127661782`, dispatched as the full pair for the same reason: the
   configuration and status readers it changed are imported across the suite. macOS and the unit, integration, and E2E
-  tiers passed. Windows shard 7 failed only the same `save-relock.test.ts` case, timing out a third time (31.8 s).
-  Like for like, `main`'s weekly targeted-pair run `47780256833` (at `0c18201c28`) passed it on that shard in 29.7 s,
-  0.3 s under its limit, so the case runs at its limit on hosted Windows in this layout. Under the Owner's rule for a
-  time-limit case that fails twice, it is not rerun again and goes to the Owner at the batch report.
+  tiers passed. Windows shard 7 failed only the same `save-relock.test.ts` case, timing out a third time (31.8 s). Like
+  for like, `main`'s weekly targeted-pair run `47780256833` (at `0c18201c28`) passed it on that shard in 29.7 s, 0.3 s
+  under its limit, so the case runs at its limit on hosted Windows in this layout. Under the Owner's rule for a
+  time-limit case that fails twice, it was not rerun again and went to the Owner at the batch report.
 - **Phase 5** (`6004ab6cc3..a0cc5e44d6`): run `48143726409`, dispatched as the full pair once Task 5.5's hosted run
   (`48135430759`) had finished, so neither cancelled the other. It queued for about 50 minutes and was cancelled just
   after it started by Phase 6's dispatch, whose full pair at the later head covers both phases.
@@ -89,8 +106,8 @@ Phase-close platform runs:
 Run on 2026-12-08 with the Owner present, against the owner's one clone, the primary with its worktrees; the Owner
 confirmed at 1:39 pm CT that no other clone counts. The listing script, both runs' output, and the kept commit list
 (`listing-1/notes-era-commits.txt`, 11,687 commits) are in
-`~/dev/agents/arc-framework/runs/cutover-notes-removal/task-6.3/`; they stay until verification has checked the Success
-Criterion.
+`~/dev/agents/arc-framework/runs/cutover-notes-removal/task-6.3/`; they were kept for verification's check of the
+Success Criterion.
 
 - **Listing 1** (1:44 pm CT): one Git directory, the clone's own, with none under `.git/arc/`; not shallow, no grafts,
   and no private ref in any of its 19 worktrees. `origin` advertised 1,937 refs, none in a notes namespace or at a
@@ -187,8 +204,8 @@ found no difference that changes the task list:
 Each sweep was compared with the same sweep at `873bfb3e3e`:
 
 - **Import graph.** No importer of a deletion-set module is new. The ones gone are the import's modules
-  (`lib/store/ref/import/`), the window's `rehearse-prepare.ts`, and their suites. A few suites also no longer import the
-  inbox writer, which survives. Every remaining importer sits in a class above.
+  (`lib/store/ref/import/`), the window's `rehearse-prepare.ts`, and their suites. A few suites also no longer import
+  the inbox writer, which survives. Every remaining importer sits in a class above.
 - **Held pieces (§ 4).** Now that the import, the window's tooling, and `arc user open`'s reconcile are gone, every
   remaining outside caller of a held piece falls in one of § 1's classes. Those callers are `arc user save`'s
   registration (`cli.ts`), the barrels, `handlers/user.ts`, the dormant notes leg in `handlers/sync.ts` (Task 4.1), the
@@ -205,27 +222,28 @@ Each sweep was compared with the same sweep at `873bfb3e3e`:
     - `cutover-documentation`'s dated amendments to ADR-012, ADR-016, and ADR-017 name `user.notes_push`,
       `arc.notesPush`, and the paired-push cells. These are point-in-time records, which § 1 exempts.
 
-## Held until Task 6.2
+## The save/load core's hold
 
-Spec § 4 holds, until `main` carries the tracked-state removal, the notes code that the import, the window's tooling,
-their suites, and `arc user open`'s reconcile reach (§ 7): `arc user save` with the save summary it prints,
-`runUserSave`, `runUserLoad`, the notes code they reach, the snapshot compactor, and `UserIOContext`'s note writer and
-reader. The hold covers the functions, types, and constants reached, not every export of the modules they lie in. At
+Spec § 4 held, until `main` carried the tracked-state removal, the notes code that the import, the window's tooling,
+their suites, and `arc user open`'s reconcile reached (§ 7): `arc user save` with the save summary it printed,
+`runUserSave`, `runUserLoad`, the notes code they reached, the snapshot compactor, and `UserIOContext`'s note writer and
+reader. The hold covered the functions, types, and constants reached, not every export of the modules they lay in. At
 task generation they lay in `lib/user-sync/notes-ref.ts` with `compaction-manifest.ts`, `merge.ts`, `projection.ts`,
 `orphan-classification.ts`, `retired-subdir.ts`, `materialized-baseline.ts`, `current-wu.ts`, `classifier.ts`, the local
 sync-state file in `sync-state.ts`, `commands/user/save-load.ts`, `commands/user/shared.ts` (`notesRef`),
 `commands/user/format.ts` (`buildSaveSummary`, `hasSaveWarnings`), `commands/user/open.ts` (`removeStaleUserWuSubdir`),
 `lib/git/user-sync.ts`'s manifest code, `lib/git/ancestry.ts` (`filterCommitsReachableFromHead`,
 `reduceCommitsToCausallyMaximal`), and, for the note writer and reader, `commands/user/types.ts` (`writeNote`,
-`readNote`) and `lib/io-context.ts` (`writeGitNote`, `readGitNote`). Two members are held whole: `arc user save`, which
-the window's rehearsal runs through the built CLI, with its registration, input declaration, help, and handler; and
-`lib/user-sync/compaction.ts`, whose snapshot compactor the import suites call, and whose adoption writer goes with it
+`readNote`) and `lib/io-context.ts` (`writeGitNote`, `readGitNote`). Two members were held whole: `arc user save`, which
+the window's rehearsal ran through the built CLI, with its registration, input declaration, help, and handler; and
+`lib/user-sync/compaction.ts`, whose snapshot compactor the import suites called, and whose adoption writer went with it
 in one piece.
 
-Phase 5's sweeps leave the held code and both whole members intact, their branches and remedy text included. Task
-5.1.a's sweep removes what else in those modules it finds no caller for, such as `appendRemovalTombstones` in
-`merge.ts`. Task 6.2 removes the held code, apart from what § 4 keeps for the in-repo implementation's removal, such as
-`mergeCrossWuFile` and `classifyUserSyncPath` with the code they reach.
+Phase 5's sweeps left the held code and both whole members intact, their branches and remedy text included, and Task
+5.1.a's sweep removed what else in those modules it found no caller for, such as `appendRemovalTombstones` in
+`merge.ts`. The hold ended once `main` carried the tracked-state removal (#1461, merged in at `3803f2b580` on
+2026-12-08). Task 6.2 then removed the held code in `5cb4f04202`, apart from what § 4 keeps for the in-repo
+implementation's removal, such as `mergeCrossWuFile` and `classifyUserSyncPath` with the code they reach.
 
 ## Removed-surface search
 
@@ -356,20 +374,20 @@ each finding's account and action, the author's corrections, and the hashes of t
     - Round 4, X1 to X4 (3 major, 1 minor): all against W2's interim scope for the strategy cut, fixed by replacing that
       scope with a corrected claim in Task 5.2.
     - Round 5, Z1 and Z2 (2 major): FIX; Task 5.2 cites the hold, and Phase 5's sweeps leave it intact.
-    - Round 6, AA1 to AA3 (2 major, 1 minor): FIX; § Held until Task 6.2 replaces Task 5.1's note as the hold's record,
-      and Phase 5 exempts the code § Non-Goals leaves to the tracked-state removal.
+    - Round 6, AA1 to AA3 (2 major, 1 minor): FIX; § The save/load core's hold replaces Task 5.1's note as the hold's
+      record, and Phase 5 exempts the code § Non-Goals leaves to the tracked-state removal.
     - Round 7, AB1 and AB2 (2 major as reported, AB2 verified minor): the hold's boundary had drawn findings in five
       looks running, so under the review method's rule for sustained non-convergence the Owner chose to state the hold
       by spec § 4's rule, with the file list kept as locations (option 1), and asked for the advisor's read, which
       shaped the wording. AB2's module clause cites spec § 2.1's keepers rather than § Non-Goals, a change from the
       approved wording disclosed to the Owner.
     - Round 8, AC1 and AC2 (1 major, 1 minor): FIX; Task 6.2.a deletes `lib/git/ancestry.ts` with its suite and search
-      terms and takes what else Task 6.1's census finds only the save/load core reaches, and § Held until Task 6.2 names
-      the remaining locations.
+      terms and takes what else Task 6.1's census finds only the save/load core reaches, and § The save/load core's hold
+      names the remaining locations.
 - **Critical and major findings per look:** 7 → 5 → 4 → 2 → 3 → 2 → 2 → 2 → 1, round 7's as reported.
 - **Stop:** Owner-accepted after round 8 (2026-12-03, 8:52 am CT), with no round 9. Residual: round 8's edits had no
-  fix-check round, and a held piece that both § Held until Task 6.2 and Task 6.1's census miss would survive as dead
-  code. The post-settle reread covers the edits.
+  fix-check round, and a held piece that both § The save/load core's hold and Task 6.1's census miss would survive as
+  dead code. The post-settle reread covers the edits.
 
 ### Kept looks
 
