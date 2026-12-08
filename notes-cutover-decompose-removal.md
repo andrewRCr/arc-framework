@@ -16,6 +16,13 @@ The workflow rewrite is recorded under Task 5.7 - `tasks-cutover-flip.md`. Share
 All four held at the planning basis: the flip's Tasks 3.3, 3.6, 4.2.c and 6.4.e are closed, and its Stage 2 cut
 retired `operational-state-docs` into three members with no repair.
 
+The build head is `0d27cf9018`, which merges `main` at `3803f2b580`, the tracked-state removal's landing (#1461). All
+four still hold there: `selectStore` composes the ref backend unless `ARC_IN_REPO_STORE` is set; the unit, integration
+and E2E setups clear that override, and a test whose subject is the in-repo implementation sets it through
+`useInRepoStore`; `arc decompose --help` describes the store's preflight, execute, extract, finish, revise, discard and
+apply; and the flip's Task 6.4.e records the representative cut, its execute half 8.4 s, applied after approval with
+no repair.
+
 The release condition is the product-renaming sweep's start. `naming-conventions` carries the sweep's dependency on this
 change and was in task generation at the planning basis. Task 1.1 asks the Owner to confirm it before any code change,
 with `arc status naming-conventions --fetch` as supporting evidence: that status reads the local store whatever the
@@ -26,17 +33,19 @@ that the Owner holds the order, when the sweep starts and when this change's mer
 
 ## Inventory at the planning basis
 
-Taken at `main` `0d8d09d32d`, after the flip landed (#1410). A one-off import graph of `src/` and `__tests__/`, rooted
-at `src/cli.ts` and the script entry points, found what no production root reaches once the callers below are gone; a
-search for string references (mocks, suite lists, source reads, configuration) ran beside it. Task 1.1 repeats both at
-the build head and updates this section in place.
+Taken at `main` `0d8d09d32d`, after the flip landed (#1410), and repeated at the build head `0d27cf9018`. A one-off
+import graph of `src/` and `__tests__/`, rooted at `src/cli.ts` and the script entry points, found what no production
+root reaches once the callers below are gone; a search for string references (mocks, suite lists, source reads,
+configuration) ran beside it. At the build head the deletion set, its batches, the survivor exports and each test's
+step are unchanged; the differences the tracked-state removal made are stated where they fall below.
 
 ### Callers removed first
 
 - `handleDecompose`'s repository-backed arm (`handlers/decompose.ts`): everything after the `usesOffBranchState`
-  branch, with `inRepoDecomposeDispatchRefusal`, `readAdvanceBaseMap`, `emitV3DecomposeRefusal`,
-  `v3DecomposeInvocation` and `v3DecomposeEmissionMode`. The schema parse and the project-root check before the branch
-  stay, as do the input schema, its option mapping and the routing exports; the exposed-option removal owns them.
+  branch, with `inRepoDecomposeDispatchRefusal`, `emitV3DecomposeRefusal` and `v3DecomposeInvocation`; the
+  tracked-state removal already took `readAdvanceBaseMap` and `v3DecomposeEmissionMode` with the exposed options. The
+  schema parse and the project-root check before the branch stay, as do the input schema, its option mapping and the
+  routing exports; the exposed-option removal owns them.
 - Teardown (`verbs/teardown.ts`): the `isDecomposeCandidateBranch` check in `runBranchTeardown` and
   `tryCleanupDecomposeCandidate`, which calls `cleanupGitOwnedDecomposeCandidate`, with
   `BranchTeardownParams.protection`, which only it read. `handleTeardown` sends `arc teardown --branch` to
@@ -50,9 +59,10 @@ the build head and updates this section in place.
   leave the marker lookup suppressing every marked branch. Afterwards a `chore/decompose-*` branch is an ordinary branch
   to both.
 
-The tracked-state removal takes the exposed options' share first: `--advance-base` and a map given to `--finish`, their
-input-schema fields and option mapping, `"advanceBase"` in `DECOMPOSE_MODE_KEYS`, and the store arm's refusals of them.
-Task 1.1 confirms they are gone at the build head; any that remain stay with their option until it goes.
+The tracked-state removal took the exposed options' share: `--advance-base` and a map given to `--finish`, their
+input-schema fields and option mapping, `"advanceBase"` in `DECOMPOSE_MODE_KEYS`, and the store arm's refusals of them
+are gone at the build head. Only the renderer's `v3DecomposeAdvanceBaseArgv` and `renderV3DecomposeAdvanceBaseCommand`
+remain, which Task 3.1 removes.
 
 ### Deleted modules, by batch
 
@@ -70,13 +80,16 @@ import cycle (`decompose-v3-operation`, `decompose-v3-refusal`, `decompose-v3-ma
 - **Batch 2.2** (9 modules, 3,767 lines): `decompose-v3-thinning`, `decompose-v3-repository-plan`,
   `decompose-v3-repository-projections`, `decompose-v3-retirement-delta`, `decompose-v3-conservation`,
   `decompose-v3-repository-tree`, `decompose-sweep`, `decompose-v3-plan-composer`, `decompose-v3-preflight`.
-- **Batch 2.3** (9 modules, 3,157 lines): `decompose-v3-operation`, `decompose-v3-materializer`,
+- **Batch 2.3** (9 modules, 3,156 lines): `decompose-v3-operation`, `decompose-v3-materializer`,
   `decompose-v3-result-report`, `decompose-v3-topology`, `decompose-v3-refusal`, `decompose-result-occupation`,
   `decompose-transition-record`, `decompose-v3-finish-remedies`, `decompose-v3-remedy-definitions`; with
   `decompose-candidate.ts` and both cut-downs below. `decompose-v3-plan.ts` imports `decompose-v3-refusal`, so its
   cut-down lands with that deletion.
 
-Total: 31 modules, 12,672 lines. `git-decompose-v3-retirement-delta.ts` was already unreachable before this change.
+Total: 31 modules, 12,671 lines. Six are already unreachable from a production root at the build head:
+`git-decompose-v3-retirement-delta.ts`, and the five whose only caller was an exposed option the tracked-state removal
+deleted (`git-decompose-transition-base-advancement`, `git-decompose-v3-finish`, `decompose-v3-finish`,
+`decompose-v3-refresh`, `git-decompose-v3-destination-validation`). Their batches are unchanged.
 
 ### Cut down, not deleted
 
@@ -89,9 +102,8 @@ Total: 31 modules, 12,672 lines. `git-decompose-v3-retirement-delta.ts` was alre
   `decompose-cut-map 3`; the store's map stays registered as `cut-map 4` (`registerCutMapSchemas`).
 - `decompose-candidate.ts`: `decomposeCandidateWorktreeToken` loses its last caller in batch 2.1
   (`git-decompose-v3-operation-io.ts`) and `decomposeCandidateBranch` its last in batch 2.3
-  (`decompose-result-occupation.ts`, `decompose-v3-refusal.ts`). Once Task 1.3 has run, `isDecomposeCandidateBranch`
-  keeps one caller at the basis, `scripts/cutover-window/decomposition.ts`, which the tracked-state removal deletes;
-  once that has landed the module goes whole in batch 2.3.
+  (`decompose-result-occupation.ts`, `decompose-v3-refusal.ts`). `isDecomposeCandidateBranch` loses its last callers in
+  Task 1.3: the tracked-state removal deleted `scripts/cutover-window/`, so the module goes whole in batch 2.3.
 - Survivor exports that leave: exactly the list in spec Decision 4, and no others. A live caller is production code
   outside the export's module; a test, or a use inside the module, does not keep an export. Each listed export has
   none once the deletion lands, and a check of every export of each surviving module the deleted code or the edited
@@ -122,8 +134,12 @@ Each keeps live callers outside the old machine at the basis, so only the old ma
 transition-record cluster (`git-transition-record-enumeration.ts`, `terminal-transition-record-writer.ts`,
 `transition-record-store.ts`, read by lifecycle, reconcile, status, user, rename, abandon, delivery and the in-repo
 store), `transition-overlay.ts`, `artifactMatcher` and `pruneEmptyBacklogSource` (`mutators/relocate-artifacts.ts`),
-`resolveProjectReadinessViewInput`, `deriveInFlight` with the meta-at-ref readers, and `ProtectionMode` (the plan
-handler, teardown's parameter types and two session-init sweeps).
+`resolveProjectReadinessViewInput`, `deriveInFlight` with the meta-at-ref readers, and `ProtectionMode` (teardown's
+other parameter types and two session-init sweeps).
+
+The worktree marker's `decompositionCandidate` field (`worktree-marker.ts`) has had no production writer since the
+sealed decomposition apparatus retired (2026-08-07), and none of this change's callers reads it. It stays, as the
+already-unused exports do.
 
 ### Tests
 
@@ -131,8 +147,8 @@ Each test edit goes with the step that breaks it: the step that deletes a module
 the behavior an assertion drives. A file whose every subject this change deletes goes whole at the first step that
 breaks it. A file with any surviving subject changes step by step: its imports, mocks and cases go with the steps that
 break them, and a case goes only when everything it asserts is deleted behavior; an assertion of surviving behavior
-stays, adapted, or moves into a surviving suite. The lists below are the planning basis's reading of each file; before a
-file or case goes, its step reads it for an assertion of surviving behavior.
+stays, adapted, or moves into a surviving suite. The lists below are the planning basis's reading of each file, read
+again at the build head; before a file or case goes, its step reads it for an assertion of surviving behavior.
 
 - **Task 1.2:**
     - `unit/handlers/decompose-dispatch.test.ts`: its refusal cases and remedy imports give way to a case showing a
@@ -168,6 +184,8 @@ file or case goes, its step reads it for an assertion of surviving behavior.
     - `integration/decompose-v3-repository-plan.test.ts`'s byte-input case moves into
       `integration/raw-git-files.test.ts`, over that suite's temporary repository, before the suite goes: it compares
       the shared Git executor's (`createSpawnRawGitExec`) result for in-memory input with the hash of the same bytes.
+      Its archive case also checks that the content scanner's units reassemble a real task list byte for byte;
+      `unit/work-unit/decompose-content.test.ts` asserts that property, so the case leaves with the suite.
     - `unit/status/in-repo-render-identity.test.ts`: the decomposition render leaves its golden comparison and
       `fixtures/status/in-repo-render-identity.json`; the tracked render reads the staged files through a test-local
       file system in place of the repository-tree helper; the other expected outputs stay.
