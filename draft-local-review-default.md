@@ -158,7 +158,8 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
 - **Frontline defects that go with the lane.** `executeFrontlineRun` refuses replay (`uncertain-provider-execution`) and
   `assertFreshRetryAdmission` leaves no reachable retry (`70ed5312`); stale private frontline dispositions were selected
   as pending corrections (`review-fix-response-invalid`, `review-fix-response-ambiguous`; `0811a49e`). Both are folded
-  in `review-orchestration-right-sizing`'s draft on the lane's removal, and the cutover above answers what happens to a review's stored responses.
+  in `review-orchestration-right-sizing`'s draft on the lane's removal, and the cutover above answers what happens to a
+  review's stored responses.
 
 ### Planning boundaries
 
