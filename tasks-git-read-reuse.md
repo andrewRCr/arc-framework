@@ -205,7 +205,7 @@ ambient context (§ 1).
   URL seen under the later comparison lock, fresh reads after the operation's own configuration write and after
   another process's change between store calls, and a retry after a failed read.
 
-### `[ ]` **2.3 The reuse rule recorded as an ADR — § 7**
+### `[x]` **2.3 The reuse rule recorded as an ADR — § 7**
 
 - _Goal:_ An accepted ADR states that ARC reuses a Git answer within one command and never across commands. It records
   § 1's rule and the store's optional batched point reads from one tip listing, with the spec's declines as its
