@@ -1,0 +1,71 @@
+findings:
+  - title: The Phase 2 plan still gives two push-URL read budgets
+    severity: major
+    locus: ".arc/active/current/spec-git-read-reuse.md § 3.2 and .arc/active/current/tasks-git-read-reuse.md Phase 2 mode and Task 2.2"
+    evidence: >
+      The spec and Phase 2 mode say once per operation. Task 2.2 requires a fresh read under a newer held lock.
+      RefOperationScope.remember in packages/arc-framework/src/lib/store/ref/operation-scope.ts:19–29 checks when
+      the cached read began against the locks still held. In a probe with real Git and an injected lock port,
+      both readers saw the old URL before acquisition and the new URL under the lock. A second read under the
+      same lock started no Git process. With the changed URL, withComparisonWitness returned unbound.
+    rationale: >
+      The correct execution exceeds the governing spec's read budget. Carry the newer-held-lock condition into
+      § 3.2 and the Phase 2 completion language so the ADR and counting tests describe the same behavior.
+    fails: "P2-F3 closure and propagation; interface contracts and acceptance criteria."
+
+  - title: The Windows restore guard misses the copy suite's explicit migration target
+    severity: major
+    locus: ".arc/active/current/tasks-git-read-reuse.md Tasks 3.1–3.3 and .arc/active/current/spec-git-read-reuse.md § 4"
+    evidence: >
+      packages/arc-framework/__tests__/helpers/store/remote-move.ts:54–68 sets both destinationDirectory and
+      to from the same path. packages/arc-framework/__tests__/integration/store-ref-copy-journal-exits.test.ts:197,225
+      takes the restored fixture and passes h.to to migrate --leave-source. resolveLeaveSource in
+      packages/arc-framework/src/lib/store/ref/leave-source-target.ts:27–35 requires a literal target to equal
+      the backing pointer exactly. A probe using the actual rewrite, relocation, and target-selection code
+      passed the push-operand check by aligning destinationDirectory alone. The native-spelled h.to still
+      returned request-invalid.
+    rationale: >
+      Task 3.1's new guard can pass and hand Task 3.3 a fixture that fails the recorded-follow case.
+      Require the restored pointer, intercepted operand, and explicit migration target to agree, and cover
+      the recorded-follow exit with the restored fixture.
+    fails: "P2-F4 propagation and completeness; test strategy at the restore boundary."
+
+  - title: The withdraw counter assumes serial calls and leaves lock classification ambiguous
+    severity: major
+    locus: ".arc/active/current/spec-git-read-reuse.md § 5.2 Cross-call repeats and .arc/active/current/tasks-git-read-reuse.md Task 3.4"
+    evidence: >
+      packages/arc-framework/__tests__/integration/store-ref-withdraw-entry-inverse.test.ts:135,141,285 starts
+      conflict-record reads in Promise.all. createRefReadCoordinator in
+      packages/arc-framework/src/lib/store/ref/read-operation.ts:13–21 lets reads overlap. A probe through that
+      coordinator entered both calls before either completed. A second probe issued three identical configuration
+      reads in separate calls with a lock acquired before the middle read and released after it. The third read
+      crossed an acquisition relative to the first read and crossed none relative to the second.
+    rationale: >
+      Counters can disagree on which overlapping calls qualify and which lock category receives a repeat.
+      A single known pair exercises neither decision. Define the ordering for overlapping calls and which
+      earlier read supplies the lock comparison, then pin both cases.
+    fails: "P2-F8 closure and behavioral grounding; masked measurement decisions and test strategy."
+
+  - title: The cohort contract requires a capture even for zero-listing reads
+    severity: major
+    locus: "review-input/cohort-state-storage.md:223–227, Shared contracts"
+    evidence: >
+      The new D1 entry says each operation answers every item from one tip listing or one lookup capture per
+      attempt. Spec § 2.1 and Task 1.2.b preserve zero listings for the live UID path and allow an extra
+      listing for missing conflict evidence. readBoundRecord in
+      packages/arc-framework/src/lib/store/ref/read.ts:47–57 returns the result of readUidRefRecord before
+      reaching readRefTips. A probe of that branch returned a live UID record with zero tip listings.
+      missingHistoryRefs in packages/arc-framework/src/lib/store/ref/missing-history.ts:8–17 can take its own listing.
+    rationale: >
+      A consumer reading the shared contract can require a capture for every item and reject either behavior
+      specified by the design. Record the bound for items that need the shared listing and preserve the direct
+      UID and refusal paths.
+    fails: "P2-F9 propagation and new failure; shared interface contract."
+
+withstood:
+  - "The local-review publisher work and its counting obligations were removed from the spec and tasks. The remaining common-directory counting requirement applies to the Markdown fixer."
+  - "Task 1.3.b and spec § 2.1 cover both batched members on decomposeReadCache. A probe confirmed that the shipped proxy forwards both and that a forwarded batch can bypass a pinned read."
+  - "Spec § 4 and Task 3.1 agree on reachable objects. The shipped scanner stopped reporting a path-bearing object after its ref was deleted, while the object remained present."
+  - "Task 1.1 now limits baselines to the targets and session-start measurement. The Windows junction explanation was removed, and the historical Markdown count remains tied to 00c64171."
+
+verdict: "Fix-check round 1 at fold scope found four major gaps. Runner independent, with no author-side session files loaded. The earlier cohort copy, referenced store-operation spec, and historical counter were unavailable. The cohort delta was checked against the supplied account, and the lock rule against shipped source."
