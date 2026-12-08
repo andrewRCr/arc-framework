@@ -363,3 +363,20 @@ The draft holds each decision, by subject. Settled so far:
   `59cbeb198749c852d7b98cf5901865eeee5cef7c58ef9071bce0eef0b803e453`), round 2's report, the two earlier reports as
   context, an account of the change, and the three earlier looks' history scripts with round 2's printed results.
   Prompt look file `e94c731a3c9ced45149f66a4c3551f0b5ce16fe339f89d81ce65365f0261fd77.md`.
+- Fix check, round 3, returned at 5:20 pm CT after 533 seconds: 0 critical, 8 major and 2 minor, gate not met, runner
+  independent with no session files loaded. Report look file
+  `71a9835bbb42c3b8f10f5d436534004729f331604f7f898a0c3b3f580da8e16c.md`; its probes and its re-run of the rule on the
+  earlier histories are kept with it. Verified by the author, 5:21 to 5:27 pm CT: all ten supported; its probe script
+  reproduces its table. Labels: F1 a partial Errand's exact-commit push still lands after the remote tip moved; F2
+  under `rebase` a replay conflict leaves the comparison no tree; F3 the accepted stop's starting pair still comes from
+  the local base; F4 a hosted receipt names a head and no diff base; F5 the host's merge can differ from local Git's
+  where a merge driver is configured locally; F6 a current-base run still tests a merge where the host replays; F7 a
+  held additional pass can block a hosted-only unit from publishing again; F8 the `be708447` bullet can send recurring
+  new design to consolidation (major); F9 that bullet cites optional notes as a required home; F10 a non-goal's cost
+  counts base updates before any approval (minor). Origins: all eight major findings in text written since round 2,
+  seven of them in rules round 2's repairs added; F2, F5 and F6 come from the "follows the merge method" bullet the
+  author tagged a local correction, which was new design. Reading: the signal `adversarial-review` § Sustained
+  non-convergence names. The count went 25, 12, 7, 8; the author's "converging" after round 2 did not hold. Cause as
+  the author reads it: each repair landed at one site without a walk of every case its rule governs. Checked before
+  proposing repairs: a push conditioned on the observed remote tip (`--force-with-lease=<base>:<observed>` on a
+  fast-forward) is refused once the tip moves, in a scratch repository, where the plain exact-commit push lands.
