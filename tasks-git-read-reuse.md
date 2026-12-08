@@ -211,10 +211,14 @@ ambient context (§ 1).
   § 1's rule and the store's optional batched point reads from one tip listing, with the spec's declines as its
   rejected alternatives and the shipped lookup cache in `readCapturedLookupTrees` outside the decision.
 
-- **Additional Context:** `strategy-adr-methodology.md` — load before writing.
-
-    - Write the ADR in `.arc/reference/adr/` at the next free number and add its index entry. Its body stands without
-      planning references, which stay in its Status section.
+- _Outcome:_ ADR-043, `adr-043-reuse-git-answers-within-one-command.md`, reading `Proposed` until the delivering change
+  accepts it before merge, as the ADR methodology sets. Its Decision states § 1's rule and the batched point reads,
+  its Context the declines as rejected alternatives, and it leaves the process-level lookup cache and the
+  per-executor capability answer outside the decision. Per the Owner's decision of 12:16 pm CT (unit notes,
+  § Execution), it governs answers a command holds in memory, so an index persisted across commands and validated
+  against current tips is outside it too; the amend-design entry gate's step 1 held (the ADR still records reuse
+  within one command and never across commands), so no amendment. The ADR directory keeps no index (its README finds
+  records by filename), so no entry was added.
 
 ### `[ ]` **2.4 The Markdown fix's count** — validate exit criterion at segment scope
 
