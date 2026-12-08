@@ -620,6 +620,12 @@ From the inbound entries:
   reviewer a project opted into, that changes a shipped outcome or adds a deferral refreshes the release notes and the
   pull request's description with it, as `code-review` § Hosted settlement already requires of the description, and
   counts as a deviation under Merge and after.
+- A full-protection Errand's push moves behind its review. The throughline's second to fourth steps already say so; it
+  is named here so no other unit has to hold it (2026-12-08, 3:55 pm CT, under the project's route-out rule). The code
+  pass reads the Errand's local head: `prepareLocalReview` consults no remote, and the policy target already names a
+  head with `pullRequest: null`. The push and the pull request come at publication, after the look's ask. Today
+  `run-errand` § Ship — full protection pushes the branch before it resolves review. A checkpoint pushed when a session
+  leaves an Errand early stays under the push interlock, as now.
 - The independent criteria read runs by default and stays its own lens; it does not run where a project turns its audit
   off or no fresh reader can run (Ground rules). Across many work units it has nearly always found a gap, so it is not
   an offer and does not fold into the code pass. Its findings are mostly of the kind "met, but not under this condition
