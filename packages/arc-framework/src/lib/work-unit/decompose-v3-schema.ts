@@ -153,5 +153,5 @@ export const V3DecomposeCutMapSchema = z.strictObject({
   authoring: CompletedAuthoringSchema,
 });
 
-export type V3DecomposeCutMap = z.infer<typeof V3DecomposeCutMapSchema>;
+type V3DecomposeCutMap = z.infer<typeof V3DecomposeCutMapSchema>;
 export type V3DecomposeMachine = V3DecomposeCutMap["machine"];
