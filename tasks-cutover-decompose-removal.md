@@ -158,26 +158,39 @@ lists F16, F17 and F23 as routed to capture `384df645`.
 
 ### `[ ]` **5.1 Complete verification** — load and follow `verify-work-unit.md`
 
+- _Quality gates:_ `arc check gate merge --force` at `0ef7d43346` passed 20 checks, among them both type checks,
+  whole-project TypeScript and Markdown lint, the build, unit tests, the ARC contract checks and the 435 of 451 store
+  suites the change reaches. Hosted CI run 48144714572 at `0ef7d43346`, dispatched with no diagnostic inputs, passed on
+  its first attempt. The six Phase 1 Windows cases attributed by rule passed alone on Windows and macOS (48120295046).
+- _Success criteria:_ 7 criteria, all met, the first with a deviation, walked as one whole-target review (36,784
+  changed lines, 33,574 of them in 69 files deleted whole). Independent criteria verification pass 1 of 2 (headless
+  Codex) found 1 minor, fixed as narrowed in `0ef7d43346`, and 2 not supported, and converged. The subcohort's
+  preserved-content evidence rests on coverage, one allocation per source unit with drops shown at preview and each
+  destination locator resolved at finish, since `decompose-conservation-coverage` excluded a post-authoring byte proof.
+
 ---
 
 ## Success Criteria
 
-- `[ ]` The recorded inventory is exhausted at the build head: the repository-backed decomposition machine and its dead
+- `[x]` The recorded inventory is exhausted at the build head: the repository-backed decomposition machine and its dead
   callers are removed, no dangling reference remains, shared residue stays only while a live caller needs it, and the
   exports spec Decision 4 lists are gone from their modules.
+    - **Deviation:** The two type-only modules keep three schema exports graduation does not import
+      (`V3PathStateSchema`, `V3PlanObservedPathStateSchema`, `V3DecomposeCutMapSchema`): each serves its module only to
+      infer a type, and lint refuses such a value once private. `V3DecomposeCutMap` lost its export.
 
-- `[ ]` `arc decompose` passes every validated invocation inside an ARC project to the store implementation, and
+- `[x]` `arc decompose` passes every validated invocation inside an ARC project to the store implementation, and
   `arc schema list` no longer shows `decompose-cut-map`.
 
-- `[ ]` Both type checks pass, and the surviving store-decomposition and shared-helper suites pass.
+- `[x]` Both type checks pass, and the surviving store-decomposition and shared-helper suites pass.
 
-- `[ ]` A disposable ref-store fixture completes a retirement and an extraction through the built `arc decompose`,
+- `[x]` A disposable ref-store fixture completes a retirement and an extraction through the built `arc decompose`,
   including preflight, additive creation, destination authoring and approved finish, with no candidate branch or
   base advancement, and the store's preview and apply checks intact.
 
-- `[ ]` Both decomposition cohorts are closed, each record carrying its per-criterion closeout evidence and corrected
+- `[x]` Both decomposition cohorts are closed, each record carrying its per-criterion closeout evidence and corrected
   closeout owner, and the subcohort's listing F16, F17 and F23 as routed.
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
