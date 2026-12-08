@@ -1,30 +1,10 @@
-/**
- * Unit tests for the `park` / `resume` location-axis inverse pair.
- *
- * `park` is phase-polymorphic. From `Planning` it routes through the executor:
- * tear the (codeless) `plan/` branch down and relocate `active/ → backlog/planned/`
- * (resolves `planned`). From `Active` it is **verb-orchestrated**: preserve the
- * pushed branch (the durable shelf), tear down only the worktree, and render a
- * minimal **pointer-record** *fresh* on the tracked branch — no git-mv relocate,
- * since the authoritative artifacts ride the preserved branch (resolves `parked`).
- * `resume` is the inverse — re-attach the preserved branch (spawn or `--here`) and
- * remove the tracked-branch pointer-record (the artifacts come back on the branch).
- *
- * The executor's mutators / side-effects reach the verb as spies and the
- * pointer-record fs as an in-memory seam, so each behavior is asserted over an
- * ordered call log and the recorded writes / removals.
- */
+/** Unit coverage for re-attaching a parked work unit and removing its pointer. */
 
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 import { worktreePorcelainZ } from "../../../helpers/worktree-porcelain.js";
-import { createLifecycleHarness } from "../../../helpers/store/lifecycle-harness.js";
 import { describe, it, expect } from "vitest";
 import { fixturePath } from "../../../helpers/fixture-path.js";
 
-import { parseMetaRecord } from "../../../../src/lib/active/meta-reader.js";
-import { type ParsedMetaRecord } from "../../../../src/lib/active/meta-schema.js";
-import { canonicalDigest } from "../../../../src/lib/kernel/canonical/canonical-json.js";
-import { validateManagedPath } from "../../../../src/lib/kernel/canonical/managed-path.js";
 import type {
   ExecuteTransitionContext,
   SideEffectHandler,
@@ -37,16 +17,13 @@ import {
 } from "../../../../src/lib/work-unit/lifecycle-index.js";
 import type { SideEffectId } from "../../../../src/lib/work-unit/lifecycle-transitions.js";
 import {
-  runPark,
   runResume,
   type ParkContext,
-  type ParkParams,
   type ResumeParams,
 } from "../../../../src/lib/work-unit/verbs/park-resume.js";
 
 const CWD = "/repo";
 const WORKTREE = "/repo/../wt-foo";
-const LOCUS = "/repo/../wt-foo";
 interface MetaSpec {
   slug: string;
   /** Lifecycle tier directory under `.arc/` (e.g. `active`, `backlog/planned`). */
@@ -57,10 +34,9 @@ interface MetaSpec {
   branch?: string;
   cls?: string;
   cohort?: string;
-  promotionReceipt?: string;
 }
 
-/** The on-disk meta body for a spec — shared by the index fs and {@link recordFor}. */
+/** The on-disk meta body for a spec. */
 function metaContent(meta: MetaSpec): string {
   return (
     `# Metadata: ${meta.slug}\n\n` +
@@ -68,17 +44,9 @@ function metaContent(meta: MetaSpec): string {
     `|-----------|-----------|------------|-----------|--------------|\n` +
     `| \`${meta.state}\` | \`andrew\` | \`${meta.branch ?? "[none]"}\` | \`${meta.cls ?? "Novel"}\` | \`P1\` |\n\n` +
     `- **Cohort:** ${meta.cohort ?? "[none]"}\n- **Depends On:** [none]\n\n` +
-    (meta.promotionReceipt === undefined
-      ? ""
-      : `- **Promotion Receipt:** \`${meta.promotionReceipt}\`\n\n`) +
-    `- **Last Completed:** [none]\n- **Next Task:** Task 4.3 — park.\n- **Blockers:** [none]\n\n` +
+    `- **Last Completed:** [none]\n- **Next Task:** Continue work.\n- **Blockers:** [none]\n\n` +
     `- **Next Action:** continue.\n\n---\n`
   );
-}
-
-/** The parsed source meta the handler passes to `runPark` (read from the WU's own worktree). */
-function recordFor(meta: MetaSpec): ParsedMetaRecord {
-  return parseMetaRecord(metaContent(meta));
 }
 
 /** Build an injectable index fs over a fixed set of metas. */
@@ -130,14 +98,12 @@ function buildIndexFs(metas: MetaSpec[]): LifecycleIndexFs {
 interface Harness {
   ctx: ParkContext;
   calls: string[];
-  writes: { path: string; content: string }[];
   removals: string[];
   worktreeOps: unknown[];
 }
 
 function buildCtx(metas: MetaSpec[], occupancyOk = true): Harness {
   const calls: string[] = [];
-  const writes: Harness["writes"] = [];
   const removals: string[] = [];
   const worktreeOps: unknown[] = [];
 
@@ -192,70 +158,17 @@ function buildCtx(metas: MetaSpec[], occupancyOk = true): Harness {
   };
 
   const fs: ParkContext["fs"] = {
-    writeFile: async (path, content) => {
-      writes.push({ path: fixturePath(String(path)), content });
-    },
-    mkdir: async () => undefined,
     rm: async (path) => {
       removals.push(fixturePath(String(path)));
     },
-    // The parked dir holds only the pointer-record under the minimal-pointer model,
-    // so after its removal the dir is empty and the prune's `rmdir` fires.
     readdir: async () => [],
     rmdir: async (path) => {
       removals.push(`rmdir:${fixturePath(String(path))}`);
     },
   };
-
-  const planningRetirement: ParkContext["planningRetirement"] = {
-    captureSource: async ({ name, resultDir }) => {
-      calls.push(`retirement:capture:${name}`);
-      return {
-        scope: {
-          subject: { kind: "work-unit", name },
-          transition: "park-planning",
-          source: { branch: "plan/foo", head: "a".repeat(40) },
-          resultProjection: { ref: "plan/foo", head: "a".repeat(40) },
-        },
-        sourceArtifactPaths: [validateManagedPath(".arc/active/meta-foo.md")],
-        resultArtifactPaths: [validateManagedPath(`${resultDir}/meta-foo.md`)],
-      };
-    },
-    authority: {
-      readSnapshot: async () => ({
-        status: "resolved",
-        snapshot: {
-          authorityVersion: canonicalDigest({ authority: "before-park" }),
-          sourceRefOid: "a".repeat(40),
-          resultRefOid: "a".repeat(40),
-        },
-      }),
-    },
-    stageTransition: async () => {
-      calls.push("retirement:stage-transition");
-    },
-    rollbackTransition: async () => {
-      calls.push("retirement:rollback-transition");
-    },
-    completeTransition: async () => {
-      calls.push("retirement:complete");
-      return { status: "completed-no-record", authorityVersion: canonicalDigest({ authority: "after-park" }) };
-    },
-  };
-
-  return { ctx: { executor, fs, planningRetirement, removal: { exec: async () => ({ stdout: "", stderr: "" }), folderExists: async () => true, readMarker: async () => ({ kind: "absent" }) } }, calls, writes, removals, worktreeOps };
+  return { ctx: { executor, fs }, calls, removals, worktreeOps };
 }
 
-const ACTIVE: MetaSpec = {
-  slug: "foo",
-  tier: "active",
-  subdir: "",
-  state: "Active",
-  branch: "feat/foo",
-  cohort: "demo-cohort",
-};
-const PLANNING: MetaSpec = { slug: "foo", tier: "active", subdir: "", state: "Planning", branch: "plan/foo" };
-const INTEGRATING: MetaSpec = { slug: "foo", tier: "active", subdir: "", state: "Integrating", branch: "feat/foo" };
 const PARKED: MetaSpec = {
   slug: "foo",
   tier: "backlog/planned",
@@ -280,14 +193,6 @@ const NESTED_PARKED: MetaSpec = {
   cohort: "demo-cohort/subgroup",
 };
 
-const BASE_PARK: ParkParams = {
-  name: "foo",
-  reason: "pivoting to the upstream dependency first",
-  sourceRecord: recordFor(ACTIVE),
-  worktreePath: WORKTREE,
-  currentLocus: LOCUS,
-};
-
 const BASE_RESUME: ResumeParams = {
   name: "foo",
   locationTemplate: "../{repo}-{branch}",
@@ -295,274 +200,7 @@ const BASE_RESUME: ResumeParams = {
   spawningIdentity: "andrew",
 };
 
-describe("runPark — park@Planning", () => {
-  it("captures the source and completes the relocation without a retirement record", async () => {
-    const { ctx, calls } = buildCtx([PLANNING]);
-
-    const result = await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(PLANNING) });
-
-    expect(result.status).toBe("parked");
-    expect(calls.indexOf("retirement:capture:foo")).toBeLessThan(
-      calls.indexOf("relocate:.arc/active->.arc/backlog/planned/foo"),
-    );
-    expect(result).not.toHaveProperty("receipt");
-    expect(result).not.toHaveProperty("authorityVersion");
-  });
-
-  it("stages and completes the relocation without a direct-transition record", async () => {
-    const { ctx, calls } = buildCtx([PLANNING]);
-
-    const result = await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(PLANNING) });
-
-    expect(result.status).toBe("parked");
-    expect(calls.indexOf("retirement:stage-transition")).toBeLessThan(calls.indexOf("retirement:complete"));
-  });
-
-  it("preserves the advisory returned by deferred workspace cleanup", async () => {
-    const { ctx } = buildCtx([PLANNING]);
-    const advisory = "User workspace cleanup needs a later retry.";
-    ctx.executor.sideEffects!["user-workspace"] = async () => advisory;
-
-    const result = await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(PLANNING) });
-
-    expect(result).toMatchObject({
-      status: "parked",
-      outcome: { status: "ok", advisories: [advisory] },
-    });
-  });
-
-  it("retains existing advisories when deferred workspace cleanup fails", async () => {
-    const { ctx } = buildCtx([PLANNING]);
-    const existing = "ROADMAP regeneration reported a warning.";
-    ctx.executor.sideEffects!["reconcile-roadmap"] = async () => existing;
-    ctx.executor.sideEffects!["user-workspace"] = async () => {
-      throw new Error("workspace locked");
-    };
-
-    const result = await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(PLANNING) });
-
-    expect(result).toMatchObject({
-      status: "parked",
-      outcome: {
-        status: "ok",
-        advisories: [
-          existing,
-          "Park completed, but the user workspace could not be closed: workspace locked.",
-        ],
-      },
-    });
-  });
-
-  it("rolls back the relocation and leaves workspace cleanup deferred when recording refuses", async () => {
-    const { ctx, calls } = buildCtx([PLANNING]);
-    if (ctx.planningRetirement === undefined) throw new Error("missing planning retirement context");
-    ctx.planningRetirement.completeTransition = async () => ({
-      status: "refused",
-      reason: "authority-conflict",
-      diagnostic: "index changed",
-    });
-
-    const result = await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(PLANNING) });
-
-    expect(result).toMatchObject({
-      status: "rejected",
-      reason: expect.stringMatching(/rolled back.*index changed/iu),
-    });
-    expect(calls).toContain("retirement:rollback-transition");
-    expect(calls).not.toContain("side:user-workspace");
-  });
-
-  it("relocates to backlog/planned/ but defers branch + worktree teardown out-of-band (resolves planned)", async () => {
-    const { ctx, calls } = buildCtx([PLANNING]);
-
-    const result = await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(PLANNING) });
-
-    expect(result.status).toBe("parked");
-    if (result.status !== "parked") return;
-    expect(result.outcome.status).toBe("ok");
-    if (result.outcome.status === "ok") {
-      expect(result.outcome.verb).toBe("park");
-      expect(result.outcome.to).toEqual({ phase: "Planning", location: "planned" });
-    }
-    expect(result.metaPath).toBe(".arc/backlog/planned/foo/meta-foo.md");
-    expect(calls).toContain("relocate:.arc/active->.arc/backlog/planned/foo");
-    // Teardown is out-of-band (post-action `arc teardown --force`): the verb relocates
-    // the artifacts but fires no in-verb branch / worktree legs.
-    expect(calls.some((c) => c.startsWith("branch:"))).toBe(false);
-    expect(calls).not.toContain("worktree:teardown");
-    // No pointer-record on the Planning arm — there is no preserved branch to point at.
-    expect(result.pointerRecord).toBeUndefined();
-  });
-
-  it.each(["demo-cohort", "demo-cohort/subgroup"])(
-    "preserves the %s cohort placement when parking Planning work",
-    async (cohort) => {
-      const planning = { ...PLANNING, cohort };
-      const { ctx, calls } = buildCtx([planning]);
-
-      const result = await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(planning) });
-
-      expect(result).toMatchObject({
-        status: "parked",
-        metaPath: `.arc/backlog/planned/${cohort}/foo/meta-foo.md`,
-      });
-      expect(calls).toContain(`relocate:.arc/active->.arc/backlog/planned/${cohort}/foo`);
-      expect(calls).toContain("retirement:complete");
-    },
-  );
-});
-
-describe("runPark — park@Active", () => {
-  it("leaves the pointer-record path outside direct-transition completion", async () => {
-    const { ctx, calls } = buildCtx([ACTIVE]);
-
-    const result = await runPark(ctx, BASE_PARK);
-
-    expect(result.status).toBe("parked");
-    expect(calls.some((call) => call.startsWith("retirement:"))).toBe(false);
-  });
-
-  it("preserves the branch, tears down only the worktree, and renders a fresh pointer (no relocate)", async () => {
-    const { ctx, calls } = buildCtx([ACTIVE]);
-
-    const result = await runPark(ctx, BASE_PARK);
-
-    expect(result.status).toBe("parked");
-    if (result.status !== "parked") return;
-    if (result.outcome.status === "ok") {
-      expect(result.outcome.to).toEqual({ phase: "Active", location: "planned" });
-    }
-    // Verb-orchestrated: the worktree is torn down, but the artifacts are NOT
-    // git-mv'd (they ride the preserved branch) and the branch is preserved.
-    expect(calls).toContain("worktree:teardown");
-    expect(calls.some((c) => c.startsWith("relocate:"))).toBe(false);
-    expect(calls.some((c) => c.startsWith("branch:"))).toBe(false);
-    // The edge's side-effects fire from the verb (it does not route through the executor).
-    expect(calls).toContain("side:user-workspace");
-    expect(calls).toContain("side:reconcile-status-user");
-  });
-
-  it("writes the pointer-record opened by a derived-state callout carrying the reason", async () => {
-    const { ctx, writes } = buildCtx([ACTIVE]);
-
-    const result = await runPark(ctx, BASE_PARK);
-
-    expect(result.status).toBe("parked");
-    if (result.status !== "parked") return;
-    // The pointer-record lands fresh at the parked meta path and is returned for surfacing.
-    expect(writes).toHaveLength(1);
-    expect(writes[0]!.path).toBe("/repo/.arc/backlog/planned/demo-cohort/foo/meta-foo.md");
-    const pointer = writes[0]!.content;
-    expect(result.pointerRecord).toBe(pointer);
-    // Derived-state callout: parked notice, authoritative branch, the reason.
-    expect(pointer).toContain("Parked");
-    expect(pointer).toContain("feat/foo");
-    expect(pointer).toContain("pivoting to the upstream dependency first");
-    expect(pointer).toContain("do not hand-edit");
-    // Blessed render shape: State stays the literal `Active` (parked is derived
-    // from location), the authoritative branch is carried, render fields survive.
-    const record = parseMetaRecord(pointer);
-    expect(record.state).toBe("Active");
-    expect(record.branch).toBe("feat/foo");
-    expect(record.cohort).toBe("demo-cohort");
-  });
-
-  it("preserves a promotion receipt in the regenerated pointer record", async () => {
-    const promotionReceipt = `errand-v1/repair/${"a".repeat(32)}`;
-    const promoted = { ...ACTIVE, promotionReceipt };
-    const { ctx, writes } = buildCtx([promoted]);
-
-    const result = await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(promoted) });
-
-    expect(result.status).toBe("parked");
-    expect(parseMetaRecord(writes[0]!.content).promotionReceipt).toBe(promotionReceipt);
-  });
-
-  it("rejects when the preserved-branch worktree is dirty (teardown gate, nothing written)", async () => {
-    const { ctx, writes } = buildCtx([ACTIVE]);
-    // Override the teardown to refuse a dirty worktree (the mutator's clean-guard).
-    ctx.executor.reconcileWorkUnitWorktree = async () => {
-      throw new Error("refusing to tear down a dirty worktree: /repo/../wt-foo");
-    };
-
-    const result = await runPark(ctx, BASE_PARK);
-
-    expect(result.status).toBe("rejected");
-    if (result.status !== "rejected") return;
-    expect(result.reason).toMatch(/dirty|clean/i);
-    // Teardown gates before any write — no pointer-record left behind.
-    expect(writes).toEqual([]);
-  });
-
-  it("rejects when the Active source has no preserved branch (resume could not re-attach)", async () => {
-    const { ctx, writes, calls } = buildCtx([ACTIVE]);
-
-    const result = await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor({ ...ACTIVE, branch: "[none]" }) });
-
-    expect(result.status).toBe("rejected");
-    if (result.status !== "rejected") return;
-    expect(result.reason).toMatch(/preserved branch/i);
-    // Rejected before teardown — no worktree touched, no pointer-record written.
-    expect(calls.some((c) => c.startsWith("worktree:"))).toBe(false);
-    expect(writes).toEqual([]);
-  });
-
-  it("rejects an invalid pointer record before tearing down the worktree", async () => {
-    const { ctx, writes, calls } = buildCtx([ACTIVE]);
-    const sourceRecord = { ...recordFor(ACTIVE), owner: null };
-
-    const result = await runPark(ctx, { ...BASE_PARK, sourceRecord });
-
-    expect(result.status).toBe("rejected");
-    expect(calls.some((call) => call.startsWith("worktree:"))).toBe(false);
-    expect(writes).toEqual([]);
-  });
-
-  it("reports partial application when the pointer write fails after teardown", async () => {
-    const { ctx, calls } = buildCtx([ACTIVE]);
-    ctx.fs.writeFile = async () => {
-      throw new Error("EACCES: permission denied");
-    };
-
-    const result = await runPark(ctx, BASE_PARK);
-
-    expect(result.status).toBe("rejected");
-    if (result.status !== "rejected") return;
-    expect(result.reason).toMatch(/partially applied/i);
-    // Teardown already ran — the failure is post-mutation, not a clean refusal.
-    expect(calls).toContain("worktree:teardown");
-  });
-});
-
-describe("runPark — the reason is required", () => {
-  it("rejects a park with no reason, writing nothing and dispatching no transition", async () => {
-    const { ctx, calls, writes } = buildCtx([ACTIVE]);
-
-    const result = await runPark(ctx, { ...BASE_PARK, reason: undefined });
-
-    expect(result.status).toBe("rejected");
-    if (result.status !== "rejected") return;
-    expect(result.reason).toMatch(/reason/i);
-    expect(writes).toEqual([]);
-    expect(calls.some((c) => c.startsWith("relocate:") || c.startsWith("worktree:"))).toBe(false);
-  });
-});
-
-describe("runPark — guards park-from-Integrating", () => {
-  it("rejects parking an Integrating WU (withdraw via reopen first)", async () => {
-    const { ctx, writes, calls } = buildCtx([INTEGRATING]);
-
-    const result = await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(INTEGRATING) });
-
-    expect(result.status).toBe("rejected");
-    if (result.status !== "rejected") return;
-    expect(result.reason).toMatch(/reopen|integrat/i);
-    expect(writes).toEqual([]);
-    expect(calls.some((c) => c.startsWith("relocate:") || c.startsWith("worktree:"))).toBe(false);
-  });
-});
-
-describe("runResume — the inverse", () => {
+describe("runResume", () => {
   it("refuses a divergent parked subject before reading or removing checkout files", async () => {
     const { ctx, calls, removals } = buildCtx([PARKED]);
     const composed: ComposedLifecycleIndexResult = {
@@ -719,19 +357,7 @@ describe("runResume — the inverse", () => {
   });
 });
 
-describe("park / resume reject a non-slug name", () => {
-  it("rejects park when the name is not a path-safe slug", async () => {
-    const { ctx, calls, writes } = buildCtx([ACTIVE]);
-
-    const result = await runPark(ctx, { ...BASE_PARK, name: "../escape" });
-
-    expect(result.status).toBe("rejected");
-    if (result.status !== "rejected") return;
-    expect(result.reason).toMatch(/slug-safe/i);
-    expect(calls.some((c) => c.startsWith("worktree:"))).toBe(false);
-    expect(writes).toEqual([]);
-  });
-
+describe("resume input validation", () => {
   it("rejects resume when the name is not a path-safe slug", async () => {
     const { ctx, calls, removals } = buildCtx([PARKED]);
 
@@ -742,50 +368,5 @@ describe("park / resume reject a non-slug name", () => {
     expect(result.reason).toMatch(/slug-safe/i);
     expect(calls.some((c) => c.startsWith("worktree:"))).toBe(false);
     expect(removals).toEqual([]);
-  });
-
-  it("rejects park when the declared cohort is not a canonical slug path", async () => {
-    const { ctx, calls, writes } = buildCtx([ACTIVE]);
-
-    const result = await runPark(ctx, {
-      ...BASE_PARK,
-      sourceRecord: { ...recordFor(ACTIVE), cohort: "Not-A-Slug" },
-    });
-
-    expect(result.status).toBe("rejected");
-    expect(calls.some((call) => call.startsWith("worktree:"))).toBe(false);
-    expect(writes).toEqual([]);
-  });
-});
-
-describe("Planning park removal preflight", () => {
-  it("observes operator locks in the selected repository and parks after unlock", async () => {
-    const { ctx, calls, writes } = buildCtx([PLANNING]);
-    let locked = true;
-    ctx.removal = { folderExists: async () => true, readMarker: async () => ({ kind: "absent" }),
-      exec: async (_command, args, options) => ({ stdout: args[0] === "worktree" && options?.cwd === ctx.executor.cwd
-        ? `worktree ${ctx.executor.cwd}\0HEAD ${"a".repeat(40)}\0branch refs/heads/plan/foo\0${locked ? "locked operator\0" : ""}\0` : "" }) };
-    expect(await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(PLANNING) }))
-      .toMatchObject({ status: "rejected", reason: expect.stringContaining("operator") });
-    expect(writes).toEqual([]);
-    expect(calls.some((call) => call.startsWith("relocate:") || call.startsWith("retirement:stage"))).toBe(false);
-    locked = false;
-    expect(await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(PLANNING) })).toMatchObject({ status: "parked" });
-  });
-
-  it("refuses dirty work before relocating or staging", async () => {
-    const { ctx, calls, writes, removals } = buildCtx([PLANNING]);
-    ctx.removal = { exec: async (_cmd, args) => ({ stdout: args[0] === "status" ? " M changed-file\n" : "" }), folderExists: async () => true, readMarker: async () => ({ kind: "absent" }) };
-    expect(await runPark(ctx, { ...BASE_PARK, sourceRecord: recordFor(PLANNING) })).toMatchObject({ status: "rejected", reason: expect.stringContaining("changed-file") });
-    expect(writes).toEqual([]); expect(removals).toEqual([]); expect(calls.some((call) => call.startsWith("relocate:") || call.startsWith("retirement:stage"))).toBe(false);
-  });
-});
-
-describe("store-backed park", () => {
-  it("refuses unsupported before slug, reason, or retirement parsing", async () => {
-    const { ctx, calls, writes } = buildCtx([PLANNING]);
-    ctx.executor.store = createLifecycleHarness().store;
-    expect(await runPark(ctx, { ...BASE_PARK, name: "../unsafe", reason: undefined, sourceRecord: recordFor(PLANNING) })).toMatchObject({ status: "rejected", code: "unsupported", reason: expect.stringContaining("arc pause") });
-    expect(calls).toEqual([]); expect(writes).toEqual([]);
   });
 });

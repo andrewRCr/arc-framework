@@ -224,6 +224,7 @@ type GroupFinding = { kind: "finding"; finding: ReviewBodyFinding } | Malformed;
 interface SupplementalSection {
   category: SupplementalCategory;
   count: number;
+  htmlList?: true;
   start: number;
   end: number;
   blockId: number | null;
@@ -266,9 +267,12 @@ function nonNegativeInteger(value: string): number | null {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
-/** Match one-line `<summary>` headers; the text excludes a leading icon image, whose URL is not header text. */
+/** Match one-line summaries, retaining a wrapped badge whose image supplies the label. */
 function summaryMatches(body: string): SummaryMatch[] {
-  const summary = new RegExp(`^[\\t ]*(?:>[\\t ]*)*<summary>(?:${ICON})?([^<\\r\\n]+)<\\/summary>`, "gimu");
+  const summary = new RegExp(
+    `^[\\t ]*(?:>[\\t ]*)*<summary>(?:${ICON})?((?:<sub>${ICON}<\\/sub>)?[^<\\r\\n]+)<\\/summary>`,
+    "gimu",
+  );
   return [...body.matchAll(summary)].map((match) => ({
     text: (match[1] as string).trim(),
     start: match.index,
@@ -276,8 +280,16 @@ function summaryMatches(body: string): SummaryMatch[] {
   }));
 }
 
-/** Read a header's trailing count, written `(1)` or `: 1`, and the label before it. */
-function headerCount(text: string): { label: string; count: number } | null {
+const BADGE_HEADER = new RegExp(`^<sub>(${ICON})<\\/sub>[\\t ]+(\\d+)$`, "iu");
+
+/** Read a text header's count or the alternate label and trailing count of a wrapped badge. */
+function headerCount(text: string): { label: string; count: number; badge?: true } | null {
+  const badge = BADGE_HEADER.exec(text);
+  if (badge !== null) {
+    const label = /<img\b[^<>]*?[\t ]alt="([^"<>]+)"/iu.exec(badge[1] ?? "")?.[1];
+    const count = nonNegativeInteger(badge[2] ?? "");
+    return label === undefined || count === null ? null : { label, count, badge: true };
+  }
   const countMatch = /(?:\((\d+)\)|:[\t ]*(\d+))[\t ]*$/u.exec(text);
   const digits = countMatch?.[1] ?? countMatch?.[2];
   if (countMatch === null || digits === undefined) return null;
@@ -285,11 +297,18 @@ function headerCount(text: string): { label: string; count: number } | null {
   return count === null ? null : { label: text.slice(0, countMatch.index), count };
 }
 
-function supplementalHeader(text: string): Pick<SupplementalSection, "category" | "count"> | null {
+function supplementalHeader(text: string): Pick<SupplementalSection, "category" | "count" | "htmlList"> | null {
   const header = headerCount(text);
   if (header === null) return null;
   const { count } = header;
   const label = header.label.replace(new RegExp(ICON, "gu"), "").toLowerCase();
+  if (header.badge) {
+    if (label === "nitpick" || label === "nitpick comments") return { category: "nitpick", count, htmlList: true };
+    if (label === "outside diff" || label === "outside diff comments") {
+      return { category: "outside-diff", count, htmlList: true };
+    }
+    return null;
+  }
   if (label.includes("nitpick") && label.includes("comment")) {
     return { category: "nitpick", count };
   }
@@ -302,7 +321,7 @@ function supplementalHeader(text: string): Pick<SupplementalSection, "category" 
 /** A counted header read as findings whatever its label, for a section that holds a finding's shape. */
 function otherHeader(text: string): Pick<SupplementalSection, "category" | "count"> | null {
   const header = headerCount(text);
-  return header === null ? null : { category: "other", count: header.count };
+  return header === null || header.badge ? null : { category: "other", count: header.count };
 }
 
 /**
@@ -764,6 +783,59 @@ function groupFinding(
   } };
 }
 
+/** Read the metadata of an HTML finding without interpreting its prose or nested prompt as a severity. */
+function htmlFinding(review: HostedGitHubReview, category: SupplementalCategory, item: string, original: string): GroupFinding {
+  const markers = [...item.matchAll(FINDING_MARKER)];
+  const fingerprint = markers[0]?.[1];
+  if (markers.length !== 1 || fingerprint === undefined) {
+    return malformedWithContext("provider-body-finding-marker-unrecognized", { category, markers: markers.length });
+  }
+  const metadata = /^<div><code>([^<>\r\n]+)<\/code>, lines? <code>(\d+(?:[-–]\d+)?)<\/code>([^\r\n]*)<\/div>\r?$/mu
+    .exec(item);
+  if (metadata?.[1] === undefined || metadata[2] === undefined) {
+    return malformedWithContext("provider-body-finding-locus-unrecognized", { category, fingerprint });
+  }
+  const locus = `${metadata[1]}:${metadata[2].replace("–", "-")}`;
+  const grades = (metadata[3] ?? "").split(" · ").flatMap((part) => {
+    const badge = /^<strong>([^<>*]+)<\/strong>$/u.exec(part)?.[1];
+    const grade = badge === undefined ? null : severity(`**${badge}**`);
+    return grade === null ? [] : [grade];
+  });
+  const grade = grades[0];
+  if (grades.length !== 1 || grade === undefined) {
+    return malformedWithContext("provider-body-finding-severity-unrecognized", {
+      category, fingerprint, locus, review: review.url,
+      remedy: "Read the finding in the provider review and obtain another review of the same head.",
+    });
+  }
+  const title = /^<div><strong>([^<>\r\n]+)<\/strong><\/div>/u.exec(item)?.[1];
+  return { kind: "finding", finding: {
+    origin: "review-body", findingId: `${review.id}:${fingerprint}`, reviewId: review.id, fingerprint,
+    settlement: "not-applicable", severity: grade, locus, url: review.url, body: original,
+    ...(grade === "minor" && category === "nitpick" ? { nit: true as const } : {}),
+    ...captureReviewFindingSourceLabel({ title, body: original }),
+  } };
+}
+
+function htmlSectionBody(body: string, section: SupplementalSection, blocks: readonly DetailsBlock[]): string {
+  return maskDetailsRanges(body, section.start, section.end, blocks.filter((block) => block.parentId === section.blockId));
+}
+
+function parseHtmlSection(
+  review: HostedGitHubReview, body: string, section: SupplementalSection, blocks: readonly DetailsBlock[],
+): SupplementalParseResult {
+  const semantic = htmlSectionBody(body, section, blocks);
+  const items = [...semantic.matchAll(/^[\t ]*<li>([\s\S]*?)<\/li>/gmu)];
+  const findings: ReviewBodyFinding[] = [];
+  for (const item of items) {
+    const start = section.start + item.index;
+    const parsed = htmlFinding(review, section.category, item[1] ?? "", body.slice(start, start + item[0].length));
+    if (parsed.kind === "malformed") return parsed;
+    findings.push(parsed.finding);
+  }
+  return { kind: "parsed", findings };
+}
+
 function parseSupplementalSection(
   review: HostedGitHubReview,
   body: string,
@@ -771,6 +843,7 @@ function parseSupplementalSection(
   blocks: readonly DetailsBlock[],
 ): SupplementalParseResult {
   if (section.blockId === null) return parseCalloutSection(review, body, section, blocks);
+  if (section.htmlList) return parseHtmlSection(review, body, section, blocks);
   const groups = supplementalGroups(body, section, blocks);
   const groupTotal = groups.reduce((total, group) => total + group.count, 0);
   if (groupTotal !== section.count) {
@@ -869,6 +942,7 @@ function findingSections(
  * CodeRabbit wrote any, otherwise a callout's items or a grouped section's finding metadata lines.
  */
 function sectionDelimiters(body: string, section: SupplementalSection, blocks: readonly DetailsBlock[]): number {
+  if (section.htmlList) return [...htmlSectionBody(body, section, blocks).matchAll(FINDING_MARKER)].length;
   const groupIds = new Set(blocks.filter((block) => section.blockId === null
     ? block.parentId === null && block.openStart >= section.start && block.closeEnd <= section.end
     : block.parentId === section.blockId).map((block) => block.id));
@@ -891,7 +965,18 @@ function countsByCategory(sections: readonly SupplementalSection[]): Record<Supp
   return counts;
 }
 
-function actionableCountClaim(body: string): { kind: "count"; count: number | null } | CodeRabbitReviewBodyParseResult {
+/** Count the provider's severity-badge sections, whose findings are delivered as inline threads. */
+function actionableBadgeCount(body: string, blocks: readonly DetailsBlock[]): number | null {
+  if (!/^<!-- coderabbit-ai-generated:v1 -->\r?\n\r?\n<!-- actionable-findings-layout:v1 -->/u.test(body)) return null;
+  const counts = blocks.filter((block) => block.parentId === null).flatMap((block) => {
+    const summary = directSummary(body, block, blocks);
+    const header = summary === null ? null : headerCount(summary.text);
+    return header?.badge === true && /^(?:critical|major|minor|trivial)$/iu.test(header.label) ? [header.count] : [];
+  });
+  return counts.length === 0 ? null : counts.reduce((total, count) => total + count, 0);
+}
+
+function actionableCountClaim(body: string, blocks: readonly DetailsBlock[]): { kind: "count"; count: number | null } | CodeRabbitReviewBodyParseResult {
   const actionableMatches = [...body.matchAll(
     /^\*\*Actionable comments posted:\s*([^*\r\n]*?)\s*\*\*\s*$/gimu,
   )];
@@ -901,7 +986,7 @@ function actionableCountClaim(body: string): { kind: "count"; count: number | nu
       matches: actionableMatches.length,
     });
   }
-  const count = actionableText === undefined ? null : nonNegativeInteger(actionableText);
+  const count = actionableText === undefined ? actionableBadgeCount(body, blocks) : nonNegativeInteger(actionableText);
   if (actionableText !== undefined && count === null) {
     return malformedWithContext("provider-actionable-count-invalid", {
       value: actionableText.trim(),
@@ -914,12 +999,11 @@ function actionableCountClaim(body: string): { kind: "count"; count: number | nu
 export function parseCodeRabbitReviewBody(
   review: HostedGitHubReview,
 ): CodeRabbitReviewBodyParseResult {
-  const actionable = actionableCountClaim(review.body);
-  if (actionable.kind !== "count") return actionable;
-
   const detailBody = review.body;
   const blocks = detailsBlocks(detailBody);
   if (blocks === null) return malformed("provider-details-structure-unbalanced");
+  const actionable = actionableCountClaim(detailBody, blocks);
+  if (actionable.kind !== "count") return actionable;
   const shapeLines = findingShapeLines(detailBody);
   const sections = findingSections(detailBody, blocks, shapeLines);
   const unattributed = unattributedMarker(detailBody, sections)

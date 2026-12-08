@@ -16,6 +16,7 @@ import { handleCandidateApplicabilityResolve } from "../../src/handlers/candidat
 import { handleIntegrationCheckpoint } from "../../src/handlers/integration.js";
 import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
 import { handlePublish } from "../../src/handlers/lifecycle.js";
+import { CandidateApplicabilityDecisionSelectionSchema } from "../../src/lib/work-unit/candidate-applicability-resolution.js";
 import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 import {
   handleReviewHostedAwait,
@@ -23,6 +24,10 @@ import {
   handleReviewPrePublication,
 } from "../../src/handlers/review.js";
 import { HostedRequestResultSchema } from "../../src/scripts/review-gate/hosted/request.js";
+import { recordHostedRequestAdmission, recordHostedRequestConclusion } from "../../src/scripts/review-gate/lane-progress.js";
+import { resolveRepositoryIdentity } from "../../src/scripts/review-gate/hosts/local/git-common-state.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { deriveHostedReviewTarget } from "../../src/scripts/review-gate/policy/hosted-review-target.js";
 import { resolveProcessInteractionContext } from "../../src/lib/command-input/interaction-context.js";
 import { CandidateReviewResponseEvidenceV1Schema, createCandidateReviewResponseEvidence } from
   "../../src/lib/work-unit/candidate-attestation.js";
@@ -68,6 +73,7 @@ import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
 
 const WORK_UNIT = "example";
 const HEAD_REF = `feat/${WORK_UNIT}`;
@@ -299,7 +305,7 @@ async function publishedSingleton(
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
   const published = await runHandlerAt(root, async () => {
     await handlePublish(WORK_UNIT, {
-      json: true, lastCompleted: "verification", action: "push and open the PR",
+      json: true, action: "push and open the PR",
     }, machineContext());
   });
   expect(published.exitCode, published.stdout + published.stderr).toBe(0);
@@ -498,7 +504,6 @@ async function retainsHostedSource(
   const published = await runHandlerAt(fixture.root, async () => {
     await handlePublish(WORK_UNIT, {
       json: true,
-      lastCompleted: "verification",
       action: "push and open the PR",
     }, machineContext());
   });
@@ -977,6 +982,62 @@ async function retainsHostedSource(
 }
 
 describe("singleton hosted review after publication", () => {
+  it("holds the current pass after a removed source fails and offers the next attempt at a pushed head", async () => {
+    const fixture = await publishedSingleton();
+    const { root: cwd, headSha } = fixture;
+    const target = { repository: REPOSITORY, headRef: HEAD_REF, headSha };
+    const held = await readBoundary(cwd);
+    const candidate = await readCandidateRecordVersioned(cwd, WORK_UNIT, await access(cwd));
+    if (held.boundary === null || candidate.record === null) throw new Error("missing published Candidate");
+    const { candidateId, baseRevision } = candidate.record.attestation;
+    const exec = makeGitExec(cwd);
+    const workItem = await storedWorkItem(cwd);
+    const context = createReviewCompositionContext({ cwd, exec, workItem });
+    const store = context.family.ports.inFlight;
+    const repositoryId = await resolveRepositoryIdentity(context.publisher, undefined, context);
+    const reviewTarget = await deriveHostedReviewTarget({ cwd, exec, currentRepositoryId: repositoryId,
+      approvedHeadSha: headSha, baseRevision });
+    const hosted = createHostedHandleFixture({ repositoryId, reviewTarget,
+      target: { repository: REPOSITORY, headSha, pullRequest: PULL_REQUEST },
+      lineage: { kind: "candidate", candidateId } });
+    const recorded = await recordHostedRequestAdmission(store, { repositoryId, lineage: hosted.admission.lineage,
+      request: { schemaVersion: 1, provider: hosted.provider, target: hosted.target, coverage: "complete" },
+      reviewTarget, requirement: hosted.admission.requirement, actorIdentity: hosted.admission.actorIdentity,
+      authorizeCapacity: async () => undefined, now: hosted.artifact.createdAt });
+    if (recorded.state !== "admitted") throw new Error("expected hosted attempt admission");
+    const reason = "provider-supplemental-marker-unattributed";
+    await recordHostedRequestConclusion(store, { admission: recorded.admission, now: hosted.artifact.createdAt,
+      result: { schemaVersion: 1, mode: "review-hosted-request", provider: hosted.provider,
+        attemptedProviders: [hosted.provider], requestedCoverage: "complete", state: "terminal-failure",
+        nextAction: "stop", reason } });
+    const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = hosted.admission.requirement;
+    const reservation = createStandardReviewReservation({ candidateId, sourceId: "codex-pr",
+      sources: ["codex-pr", "delegated-agent"], repository: REPOSITORY, headSha, obligation: {
+        obligation, reasons, rubricVersion, rubricDigest, retrigger, count,
+      } });
+    await writeSubmissionBoundary(cwd, IntegrationBoundaryLocusV2Schema.parse({ ...held.boundary, reservation }),
+      held.version, await access(cwd));
+    const status = (sourceId?: Parameters<typeof resolveReviewStatus>[0]["sourceId"]) => withHost(fixture.bin, () => resolveReviewStatus({
+      target: { ...target, headSha: fixture.headSha }, sourceId,
+    }, createReviewStatusPort({ cwd, exec })));
+    for (const sourceId of ["codex-pr", "delegated-agent", undefined] as const) {
+      const result = await status(sourceId);
+      expect(result).toMatchObject({ state: "blocked", nextAction: "stop", reason: "source-attempt-terminal",
+        detail: expect.stringContaining(reason), remedy: { text: expect.stringMatching(/new head.*push/iu),
+          argv: ["arc", "review", "status", "--target", JSON.stringify(target)] } });
+      if (result.state !== "blocked") throw new Error("expected blocked review");
+      expect(result.detail).toContain(hosted.provider);
+      expect(result.detail).toContain(recorded.admission.admissionId);
+    }
+    await advanceBase({ cwd, paths: ["unrelated.txt"], contents: { "unrelated.txt": "base advance\n" }, landing: "merge" });
+    await git(cwd, ["merge", "--no-edit", "origin/main"]);
+    await git(cwd, ["push", "origin", HEAD_REF]);
+    fixture.headSha = await git(cwd, ["rev-parse", "HEAD"]);
+    fixture.bin = await installHost(cwd);
+    expect(await status()).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
+      action: { provider: "codex-pr", target: { headSha: fixture.headSha } } });
+  }, HOSTED_REVIEW_LIFECYCLE_TIMEOUT_MS);
+
   it("retains the public next action through unreserved convergence and retry", async () => {
     const fixture = await publishedSingleton();
     expect((await readBoundary(fixture.root)).boundary)
@@ -1082,6 +1143,48 @@ describe("singleton hosted review after publication", () => {
     }));
     expect(checkpoint.exitCode, checkpoint.stdout + checkpoint.stderr).toBe(0);
     expect(JSON.parse(checkpoint.stdout), checkpoint.stdout).toMatchObject({ state: "ready" });
+  });
+
+  it("resolves an author edit after attestation carries publication across a clean base merge", async () => {
+    const path = "src/shared.ts";
+    const shared = (author: number, base: number) =>
+      `export const author = ${author};\n\n\n\n\n\n\n\nexport const base = ${base};\n`;
+    const { root } = await publishedSingleton(async cwd => {
+      await advanceBase({ cwd, paths: [path], contents: { [path]: shared(0, 0) }, landing: "merge" });
+      await git(cwd, ["merge", "--no-edit", "origin/main"]);
+      await writeFile(join(cwd, path), shared(1, 0));
+      await git(cwd, ["add", "--", path]);
+      await git(cwd, ["commit", "-m", "edit one shared entry"]);
+    });
+    const before = (await readBoundary(root)).boundary;
+    await advanceBase({ cwd: root, paths: [path], contents: { [path]: shared(0, 1) }, landing: "merge", generation: 1 });
+    await git(root, ["merge", "--no-edit", "origin/main"]);
+    expect(await readFile(join(root, path), "utf8")).toBe(shared(1, 1));
+    const attested = await runHandlerAt(root, () => handleAttest(WORK_UNIT, { json: true }, machineContext()));
+    expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
+    const carried = await readBoundary(root);
+    expect(carried.boundary?.candidateSubjectDigest).not.toBe(before?.candidateSubjectDigest);
+    await commitState(root, "carry publication across the base merge");
+    await writeFile(join(root, path), shared(2, 1));
+    await git(root, ["commit", "-am", "apply author edit"]);
+    await git(root, ["push", "origin", HEAD_REF]);
+    const fixture = { root, headSha: await git(root, ["rev-parse", "HEAD"]), bin: await installHost(root) };
+    const status = await statusThroughPort(fixture);
+    expect(status).toMatchObject({ state: "blocked", reason: "candidate-applicability-required" });
+    if (status.state !== "blocked" || !("applicability" in status)) throw new Error("expected applicability selection");
+    const { resolutionSelector } = CandidateApplicabilityDecisionSelectionSchema.parse(status.applicability);
+    expect(carried.boundary?.candidateSubjectDigest).not.toBe(resolutionSelector.priorTarget.subject.subjectDigest);
+    expect(carried.boundary?.candidateSubjectDigest).not.toBe(resolutionSelector.currentTarget.subject.subjectDigest);
+    const selected = await runHandlerAt(root, () => handleCandidateApplicabilityResolve(WORK_UNIT, "-", undefined, {
+      readText: async () => JSON.stringify({ ...resolutionSelector, choice: "covered", selectedBy: "test-user" }),
+    }));
+    expect(selected.exitCode, selected.stdout + selected.stderr).toBe(0);
+    expect(JSON.parse(selected.stdout)).toMatchObject({ state: "resolved" });
+    expect(await readBoundary(root)).toEqual(carried);
+    expect(await statusThroughPort(fixture)).toMatchObject({
+      state: "blocked", reason: "candidate-publication-refresh-required",
+      remedy: { argv: ["arc", "attest", WORK_UNIT, "--json"] },
+    });
   });
 
   it.each([

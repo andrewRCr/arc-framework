@@ -2,8 +2,9 @@
  * End-to-end tests for the non-TTY `arc view` contract.
  */
 
-import { access, chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import type { KindId } from "../../src/lib/store/catalog.js";
@@ -130,9 +131,45 @@ describe("arc view", () => {
     await removeStoreRecord(cwd, IDENTITY, featureRecord("work-item/task-list"));
     await hold(cwd, featureRecord("work-item/spec"), "# Forming spec\n");
     const spec = await runArcNoTty(["view"], cwd);
-    // View presents the projected file, whose base stamp is one line of it.
-    expect(spec.stdout).toMatch(/^spec · feature · 2 lines · rendered /u);
+    expect(spec.stdout).toMatch(/^spec · feature · 1 line · rendered /u);
     expect(spec.stdout).toContain("# Forming spec");
+    expect(spec.stdout).not.toContain("<!-- arc-base:");
+  });
+
+  it("names sync for an unsynced clone and reads the work unit after sync", async () => {
+    const fixture = await mkdtemp(join(tmpdir(), "arc-view-sync-"));
+    try {
+      const remote = join(fixture, "remote.git");
+      await git(cwd, ["init", "--bare", "--initial-branch=main", remote]);
+      await git(cwd, ["remote", "add", "origin", remote]);
+      await git(cwd, ["push", "-u", "origin", "main"]);
+      for (const args of [["store", "remote", "origin", "push", "--json"], ["sync", "--json"]]) {
+        const published = await runArcNoTty(args, cwd);
+        expect(published.exitCode, published.stdout + published.stderr).toBe(0);
+      }
+
+      const clone = join(fixture, "clone");
+      await git(fixture, ["clone", remote, clone]);
+      await git(clone, ["config", "arc.identity", "test-user"]);
+      await git(clone, ["config", "user.name", "ARC Test"]);
+      await git(clone, ["config", "user.email", "arc@example.invalid"]);
+      expect(await git(clone, ["for-each-ref", "refs/arc/"])).toBe("");
+
+      const view = ["view", "meta", "--for", "feature"];
+      const missing = await runArcNoTty(view, clone);
+      expect(missing.exitCode).toBe(1);
+      expect(missing.stderr, await git(clone, ["for-each-ref", "refs/arc/"])).toContain("arc sync");
+
+      const designated = await runArcNoTty(["store", "remote", "origin", "push", "--json"], clone);
+      expect(designated.exitCode, designated.stdout + designated.stderr).toBe(0);
+      const synced = await runArcNoTty(["sync", "--json"], clone);
+      expect(synced.exitCode, synced.stdout + synced.stderr).toBe(0);
+      const repaired = await runArcNoTty(view, clone);
+      expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
+      expect(repaired.stdout).toContain("meta · feature");
+    } finally {
+      await cleanupTempDir(fixture);
+    }
   });
 
   it("resolves explicit targets and fails closed on misses", async () => {
@@ -150,7 +187,7 @@ describe("arc view", () => {
 
     const resolved = await runArcNoTty(["view", "spec", "--for", "planned"], cwd);
     expect(resolved.exitCode).toBe(0);
-    expect(resolved.stdout).toContain("spec · planned · 2 lines");
+    expect(resolved.stdout).toContain("spec · planned · 1 line");
     expect(resolved.stdout).toContain("# Planned spec");
 
     const provisionalResult = await runArcNoTty(["view", "meta", "--for", "provisional"], cwd);
@@ -165,6 +202,7 @@ describe("arc view", () => {
     const missing = await runArcNoTty(["view", "meta", "--for", "missing"], cwd);
     expect(missing.exitCode).toBe(1);
     expect(missing.stderr).toContain("unavailable in this checkout");
+    expect(missing.stderr, await git(cwd, ["for-each-ref", "refs/arc/"])).not.toContain("arc sync");
 
     const invalid = await runArcNoTty(["view", "meta", "--for", "../bad"], cwd);
     expect(invalid.exitCode).toBe(1);
@@ -234,9 +272,12 @@ describe("arc view", () => {
     expect(path.exitCode, path.stderr).toBe(0);
     const taskPath = path.stdout.trim();
     const heading = "### `[ ]` **1.1**";
-    const edited = (await readFile(taskPath, "utf8")).replace("### `[ ]` **1.1 First task**", heading);
-    await writeFile(taskPath, edited);
-    const line = edited.split("\n").indexOf(heading) + 1;
+    const originalHeading = "### `[ ]` **1.1 First task**";
+    const projectedTasks = await readFile(taskPath, "utf8");
+    expect(parseStampedFile(projectedTasks).stamp).not.toBeNull();
+    await writeFile(taskPath, projectedTasks.replace(originalHeading, heading));
+    const displayedTasks = FEATURE_TASKS.replace(originalHeading, heading);
+    const line = displayedTasks.split("\n").indexOf(heading) + 1;
     expect(line).toBeGreaterThan(0);
     const warning = `warning: Task list is malformed at line ${line}: task marker must include a valid id and title.`;
 
@@ -247,7 +288,7 @@ describe("arc view", () => {
 
     const full = await runArcNoTty(["view", "tasks"], cwd);
     expect(full.exitCode).toBe(0);
-    expect(full.stdout).toBe(edited);
+    expect(full.stdout).toBe(displayedTasks);
     expect(full.stderr).toContain(warning);
   });
 
@@ -273,7 +314,7 @@ describe("arc view", () => {
   );
 
   it.runIf(process.platform === "linux")(
-    "opens an anchor-capable pager at the shifted current-task line",
+    "opens an anchor-capable pager at the presented current-task line",
     async () => {
       const { binDir, logPath } = await installFakeBat(cwd);
       await git(cwd, ["config", "arc.viewRenderer", "bat"]);
@@ -287,8 +328,7 @@ describe("arc view", () => {
 
       expect(result.exitCode).toBe(0);
       const log = await readFile(logPath, "utf8");
-      // The projected file's base stamp sits above the task list, one line further down.
-      expect(log).toContain("BAT_PAGER=less -RFK +5");
+      expect(log).toContain("BAT_PAGER=less -RFK +4");
       expect(log).toContain("--paging=always --style=plain --language=md");
     },
   );

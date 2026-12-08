@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted (item 2's State, directory, and branch invariant, item 3's relocation bundle, and item 4's parked
+pointer superseded by ADR-035)
 
 ## Context
 
@@ -150,3 +151,27 @@ every other location-moving transition; this names its one deferred-teardown exc
   **Amendment (YYYY-MM-DD):** annotation to Consequences.
 - **Supersession** (the depth choice or the mechanics/judgment split itself changes): write a new ADR and set
   this one's Status to "Superseded by ADR-XXX."
+
+**Amendment (2026-12-01):** The CLI executes lifecycle mechanics through version-checked store writes and
+checkout operations, with judgment supplied by the workflows. `executeStoreTransition` in
+`lib/work-unit/lifecycle-store-executor.ts` selects the edge, writes the meta and placement in a store batch,
+and sequences any Git steps according to the edge. The CLI renders the roadmap on demand with
+`arc status --project` through `readStoreProjectViewInput` in `lib/status/store-project-input.ts`.
+
+[ADR-035][adr-035] items 3 and 6 govern the encodings in items 2–4. The transition table still defines legal
+edges, totality, and inverse round-trips for paired edges. The meta supplies the phase and the stored placement
+supplies the location (`listLifecycleIndex` in `lib/store/lifecycle-index.ts`). Directory paths are projections,
+and branch links describe associated code branches. A location move changes store placement and the projection
+follows it. Under store-backed state, `arc pause` and `arc resume` set and clear `Pause` on the stored meta
+without changing its phase or placement (`runPause` and `runResumePaused` in
+`lib/work-unit/verbs/pause-handover.ts`). `arc materialize` provides the checkout separately through
+`runStoreMaterialize` in `lib/work-unit/verbs/materialize-store.ts`.
+
+The logical archive step from the June 16 amendment now runs through `arc archive`. `runStoreArchive` in
+`lib/work-unit/verbs/archive-store.ts` writes `Shipped`, the finalized meta, and quarterly `completed`
+placement to the store outside the pull request. Physical branch and worktree teardown remain post-merge
+integration steps.
+
+---
+
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md

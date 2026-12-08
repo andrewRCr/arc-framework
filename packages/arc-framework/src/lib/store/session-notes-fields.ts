@@ -9,7 +9,7 @@ export interface SessionNotesFields {
   commitAtHandoff: string | null;
 }
 
-/** Read visible session tokens through the same field grammar as metadata import. */
+/** Read session type and handoff commit from visible notes fields. */
 export function readSessionNotesFields(content: string): SessionNotesFields {
   const visible = stripHtmlComments(content);
   return { sessionType: token(extractField(visible, "Session Type")),

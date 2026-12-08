@@ -430,7 +430,7 @@ async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestComma
         const ownerTerminusContinuation = recoverAttestedOwnerTerminusBoundary(attested);
         const singletonPublication = recoverAttestedSingletonPublicationBoundary({
           ...attested,
-          integrating: priorMeta.state === "Integrating",
+          publicLifecycle: priorMeta.state === "Integrating" || priorMeta.state === "Shipped",
         });
         const locus = deliveryLocus ?? ownerTerminusContinuation ?? convergenceResume
           ?? singletonPublication
@@ -441,9 +441,9 @@ async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestComma
                 candidateId: publication.candidateId,
                 candidateSubjectDigest: publication.candidateSubjectDigest,
               }, boundarySchemaVersion));
-        const nextAction = locus === singletonPublication
-          ? locus.nextAction.interactionText
-          : boundaryMatches || priorMeta.state === "Shipped" ? publication.nextAction : locus.nextAction.interactionText;
+        const nextAction = priorMeta.state === "Shipped" ? publication.nextAction
+          : locus === singletonPublication ? locus.nextAction.interactionText
+          : boundaryMatches ? publication.nextAction : locus.nextAction.interactionText;
         if (recordPath === null) return publishStoredAttestation(executor.store, subjectInput.primary, subjectInput.taskListObservation, {
           cwd: base.cwd,
           publication, boundary: locus, expectedBoundaryVersion: boundarySnapshot.version, boundaryMatches, nextAction });
@@ -626,7 +626,7 @@ export async function publishCandidateWithReviewBoundary(
 
 async function publishCandidate(base: VerbBase, target: string, input: PublishOptions, primary?: StoreRecord,
   reference?: RecordReference): Promise<void> {
-  const { lastCompleted, action } = input;
+  const { action } = input;
 
   const { executor, settings } = await buildExecutor(base);
   if (!await permitUnpausedPublication(executor.store, target, input.json === true, primary)) return;
@@ -704,7 +704,6 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
       const outcome = await runPublish(executor, {
         name: target,
         reference,
-        ...(lastCompleted === undefined ? {} : { lastCompleted }),
         ...(action === undefined ? {} : { nextAction: action }),
         candidateId: candidate.candidateId,
         candidateSubjectDigest: candidate.candidateSubjectDigest,

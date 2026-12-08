@@ -126,7 +126,6 @@ const rawGitCommandPaths = [
   "integrate merge",
   "publish",
   "materialize",
-  "park",
   "pause",
   "promote",
   "rename",
@@ -136,8 +135,6 @@ const rawGitCommandPaths = [
   "resume",
   "review changeset resolve",
   "review change-request resolve",
-  "review planning-grooming resolve",
-  "review planning-lane",
   "review pre-publication",
   "review status",
   "review terminus accept",
@@ -173,10 +170,6 @@ export const infrastructureCommandInputPolicyDeclarations = [{
     )),
     declareInteractionSite(
       { file: "lib/git/push-worktree.ts", kind: "subprocess", callee: "execa", occurrence: 1 },
-      terminalSubprocessPolicy,
-    ),
-    declareInteractionSite(
-      { file: "lib/io-context.ts", kind: "subprocess", callee: "execa", occurrence: 1 },
       terminalSubprocessPolicy,
     ),
   ],

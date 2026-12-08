@@ -1,4 +1,4 @@
-/** Hosted import retains sealed producer facts while removing mutable response aggregates. */
+/** Project an ended hosted attempt's admission and sealed result into a portable outcome. */
 import type { LaneProgressState } from "../../../../scripts/review-gate/core/operation-state-schema.js";
 import { projectHostedFinding } from "../../../../scripts/review-gate/hosted/await.js";
 import type { ReviewOutcome } from "./outcome/schema.js";

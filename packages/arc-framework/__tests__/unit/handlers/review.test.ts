@@ -26,8 +26,6 @@ import {
   handleReviewLocalAttest,
   handleReviewLocalPrepare,
   handleReviewLocalResume,
-  handleReviewPlanningLane,
-  handleReviewPlanningGroomingResolve,
   handleReviewPrePublication,
   handleReviewMergeMethodResolve,
   handleReviewChecksAwait,
@@ -40,7 +38,6 @@ import {
 
 import { canonicalDigest, CanonicalDigestSchema } from "../../../src/lib/kernel/index.js";
 import { SlugSchema } from "../../../src/lib/kernel/schema/slug.js";
-import { resolveProcessInteractionContext } from "../../../src/lib/command-input/interaction-context.js";
 import {
   IntegrationBoundaryLocusSchema,
   projectCandidateReviewResumeBoundary,
@@ -61,8 +58,6 @@ import {
 } from "../../../src/scripts/review-gate/hosts/local/record-store-error.js";
 import { LocalTargetDerivationError } from "../../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { reduceReviewRouting } from "../../../src/scripts/review-gate/policy/routing.js";
-import { resolvePlanningGroomingReviewCommand } from
-  "../../../src/scripts/review-gate/policy/planning-grooming-command.js";
 import {
   createLocalReviewReceipt,
 } from "../../../src/scripts/review-gate/runtime/local-attestation.js";
@@ -489,179 +484,6 @@ const hostedStandardReview = {
   retrigger: "full-final" as const,
   count: 1 as const,
 };
-
-describe("handleReviewPlanningLane", () => {
-  it("parses the exact-change operands before invoking the classifier", async () => {
-    const classify = async (base: string, head: string, repository: string) =>
-      base === "a".repeat(40) && head === "b".repeat(40) && repository === "/repo"
-        ? "planning" as const
-        : "reviewed" as const;
-    const output: string[] = [];
-
-    await handleReviewPlanningLane(
-      "a".repeat(40),
-      "b".repeat(40),
-      { repository: " /repo " },
-      { classify, write: (text) => output.push(text) },
-    );
-
-    expect(output).toEqual(["planning\n"]);
-  });
-
-  const operandRefusal = "planning-lane: <base> and <head> must be full commit SHAs of the same width (40 or "
-    + "64 hex characters); resolve a ref or short SHA with `git rev-parse <ref>`\n";
-
-  it.each([
-    ["a ref name", "origin/main", "b".repeat(40), {}, [operandRefusal]],
-    ["a short SHA", "a".repeat(40), "bbbbbbb", {}, [operandRefusal]],
-    ["object IDs of different widths", "a".repeat(40), "b".repeat(64), {}, [operandRefusal]],
-    ["an empty repository path", "a".repeat(40), "b".repeat(40), { repository: " " },
-      ["planning-lane: --repository must name a non-empty path\n"]],
-  ])("refuses %s with the operands it needs, without invoking the classifier", async (_case, base, head, options, expected) => {
-    let classified = false;
-    const classify = async (): Promise<"planning"> => {
-      classified = true;
-      return "planning";
-    };
-    const output: string[] = [];
-    const errors: string[] = [];
-    const exitCodes: number[] = [];
-
-    await handleReviewPlanningLane(base, head, options, {
-      classify,
-      write: (text) => output.push(text),
-      writeError: (text) => errors.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-
-    expect(classified).toBe(false);
-    expect(output).toEqual([]);
-    expect(errors).toEqual(expected);
-    expect(exitCodes).toEqual([64]);
-  });
-
-  it("renders the generic reviewed verdict without receipt-specific side effects", async () => {
-    const output: string[] = [];
-    const errors: string[] = [];
-    const exitCodes: number[] = [];
-
-    await handleReviewPlanningLane("a".repeat(40), "b".repeat(40), {}, {
-      classify: async () => "reviewed",
-      write: (text) => output.push(text),
-      writeError: (text) => errors.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-
-    expect(output).toEqual(["reviewed\n"]);
-    expect(errors).toEqual([]);
-    expect(exitCodes).toEqual([]);
-  });
-
-  it("does not downgrade an unexpected classifier failure", async () => {
-    const output: string[] = [];
-    const errors: string[] = [];
-    const exitCodes: number[] = [];
-
-    await handleReviewPlanningLane("a".repeat(40), "b".repeat(40), {}, {
-      classify: vi.fn().mockRejectedValue(new Error("boom")),
-      write: (text) => output.push(text),
-      writeError: (text) => errors.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-
-    expect(output).toEqual([]);
-    expect(errors).toEqual(["planning-lane classification failed\n"]);
-    expect(exitCodes).toEqual([1]);
-  });
-});
-
-describe("handleReviewPlanningGroomingResolve", () => {
-  const request = {
-    schemaVersion: 1 as const,
-    target: {
-      baseRef: "main",
-      diffBaseSha: "a".repeat(40),
-      headSha: "c".repeat(40),
-    },
-    routingFacts: {
-      contentKind: "documentation" as const,
-      reviewRisk: "routine" as const,
-      changeDeterminacy: "atomic" as const,
-      ownership: "self" as const,
-      surfaceAuthority: "planning-grooming" as const,
-    },
-  };
-
-  it("emits one validated exemption composed through the handler seam", async () => {
-    const write = vi.fn();
-    const setExitCode = vi.fn();
-    const interaction = resolveProcessInteractionContext({
-      noInput: true,
-      machineReadable: true,
-      yes: "absent",
-    });
-    const resolve = vi.fn(async (parsed: typeof request) =>
-      resolvePlanningGroomingReviewCommand({
-        request: parsed,
-        target,
-        changeSet: {
-          changeSet: "known",
-          changes: [{
-            status: "modified",
-            path: ".arc/backlog/planned/example/draft-example.md",
-            oldMode: "100644",
-            newMode: "100644",
-          }],
-        },
-        context: {
-          state: "resolved",
-          assurance: { workContext: "errand", workClass: "none" },
-          activity: { selfReview: true, frontlineReview: true },
-          diagnostics: [],
-        },
-      }));
-
-    await handleReviewPlanningGroomingResolve("-", {
-      resolveRoot: () => "/repo",
-      readText: async () => JSON.stringify(request),
-      resolve,
-      write,
-      setExitCode,
-    }, interaction);
-
-    expect(resolve).toHaveBeenCalledWith(request, "/repo", interaction);
-    expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toMatchObject({
-      mode: "review-planning-grooming-resolve",
-      state: "exempt",
-      nextAction: "none",
-    });
-    expect(setExitCode).not.toHaveBeenCalled();
-  });
-
-  it("rejects caller-authored derived facts before repository composition", async () => {
-    const resolve = vi.fn();
-    const write = vi.fn();
-    const setExitCode = vi.fn();
-
-    await handleReviewPlanningGroomingResolve("-", {
-      resolveRoot: () => "/repo",
-      readText: async () => JSON.stringify({
-        ...request,
-        routingFacts: { ...request.routingFacts, changeSetState: "known" },
-      }),
-      resolve,
-      write,
-      setExitCode,
-    });
-
-    expect(resolve).not.toHaveBeenCalled();
-    expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toMatchObject({
-      mode: "review-planning-grooming-resolve",
-      error: { code: "invalid-input" },
-    });
-    expect(setExitCode).toHaveBeenCalledWith(1);
-  });
-});
 
 describe("handleReviewReadiness", () => {
   it("emits exactly one validated readiness envelope through the handler seam", async () => {
@@ -2656,7 +2478,7 @@ describe("handleReviewPrePublication", () => {
 
     expect(JSON.parse(String(moved.write.mock.calls[0]?.[0]))).toMatchObject({
       error: { code: "invalid-input", message: expect.stringContaining("exact review target") },
-      remedy: { argv: ["arc", "review", "pre-publication", "example"] },
+      remedy: { argv: ["arc", "review", "pre-publication", "example", "--change-set", "change-set.json", "--lanes", "lanes.json"] },
     });
     expect(moved.persistBoundary).not.toHaveBeenCalled();
   });
@@ -2915,7 +2737,7 @@ describe("handleReviewPrePublication", () => {
   });
 
   it.each(["different Candidate", "different subject", "legacy unbound", "live Candidate advanced"])(
-    "refuses a %s saved command against an advanced boundary with a plain re-entry remedy",
+    "routes a %s saved command refused at an advanced boundary to plain re-entry",
     async (caseName) => {
       const initial = boundary({ compose: vi.fn(async () => ({ status: "composed", request, advisories: [] })) });
       await handleReviewPrePublication("example", {}, initial, undefined, inRepo);

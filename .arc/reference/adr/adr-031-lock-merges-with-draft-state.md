@@ -121,6 +121,14 @@ The retired mechanism was better on two axes, and the trade was made anyway:
 - **Draft availability.** A residual uncertainty applies to Free-plan private repositories, covered by
   `merge.lock: none`.
 
+**Amendment (2026-12-01):** Item 4's rule to open every lock-bearing pull request in draft still applies.
+`arc merge lock resolve` uses `resolveMergeLock` in `scripts/review-gate/merge-lock.ts` to decide how the pull request
+opens from `merge.lock` alone. A full-protection Errand now takes the reviewed merge path. Planning records live in
+the store, so the branch diff cannot qualify on their paths. For `arc review planning-lane`, `classifyPlanningPaths`
+in `lib/change-facts.ts` returns `reviewed` for changes outside eligible planning paths and for unknown change sets,
+including an empty diff. The unreviewed grooming lane has retired. `mergeErrand` in `scripts/integration/errand-merge.ts`
+checks the approved head before releasing the lock and merging that head directly.
+
 ---
 
 [ADR-029]: adr-029-right-size-review-authority.md

@@ -23,9 +23,9 @@ it.each(["init", "join", "join-reconfigure", "reconfigure", "update"])("%s refus
   if (command !== "init") await runInit(initial);
   const run = async () => {
     if (command === "init") return runInit(initial);
-    if (command === "join") return runJoin({ cwd, io, templateDir, internalTemplateDir,
+    if (command === "join") return runJoin({ cwd, io, templateDir, internalTemplateDir, skillNames: [],
       prompts: { role: "maintainer", tools: [] }, identityResult: null });
-    if (command === "join-reconfigure") return runJoinReconfigure({ cwd, io, templateDir,
+    if (command === "join-reconfigure") return runJoinReconfigure({ cwd, io, templateDir, skillNames: [],
       prompts: { role: "maintainer", tools: [] }, previousTools: [], removeIO: { access, unlink, rmdir } });
     if (command === "reconfigure") return runReconfigure({ cwd, io, recipe, templateDir,
       newInstallConfig: (await readManifestFile(cwd)).install_config });

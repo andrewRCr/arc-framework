@@ -28,7 +28,7 @@ export interface BoundReviewMethodActivity {
 }
 
 /** One validated activity fact with rejected input paths. */
-export type ReviewMethodActivityResolution = {
+type ReviewMethodActivityResolution = {
   readonly activity: ReviewMethodActivity;
   readonly diagnostics: readonly string[];
 };

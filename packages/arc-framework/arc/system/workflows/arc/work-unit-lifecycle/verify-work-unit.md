@@ -25,11 +25,13 @@ task. Candidate attestation hands off to [prepare-work-unit][prepare-work-unit] 
 ## Step 1 — Clean, Self-Review, and Run the Merge Quality Gate
 
 Run `arc inbox personal --target {name} --json` for every capture that still names this work unit, including held
-captures, and `arc inbox {name} --json` for its inbound list. A successful personal listing must report `clear`. A
-successful inbound listing must report `listed` and `pending.count` is zero. On a failed or refused listing, surface the
-diagnostic and apply its reported remedy. If the remedy completes the listing, use its result to establish whether
-entries remain. Otherwise rerun the listing after repair. Require both checks to confirm no entries remain before
-cleanup. Route named captures and pending inbound entries through the Owner's pass below, then recheck both lists.
+captures, and `arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the work unit's UID when
+`{name}` is `personal` or `project`; `--target` always takes `{name}`. A successful personal listing must report
+`clear`. A successful inbound listing must report `listed` and `pending.count` is zero. On a failed or refused listing,
+surface the diagnostic and apply its reported remedy. If the remedy completes the listing, use its result to establish
+whether entries remain. Otherwise rerun the listing after repair. Require both checks to confirm no entries remain
+before cleanup. Route named captures and pending inbound entries through the Owner's pass below, then recheck both
+lists.
 
 **Method fire-point** · [`route-discovered-work`][route-discovered-work]:
 
@@ -46,8 +48,10 @@ resumes. Before removing anything, record each rejection or dismissal, with its 
 `_Captures:_` category, save it with `arc save`, and confirm the edit is stored with the `arc status --json` check Step
 3 describes. Then remove each routed personal capture with
 `arc user inbox-remove --id <id> --expected-version <version>`, taking both from its listed row, or rewrite it in place
-when its outcome is itself a capture. A routed inbound entry clears through the routing method's own edit and save of
-the inbound list, not through `arc user inbox-remove`. Then recheck both lists as above.
+at its listed version when its outcome is itself a capture, refreshing the listing and settling the current entry if
+that version changed. For an inbound entry the pass settled in place, whether folded, rejected, or dismissed, verify
+that its listed ID and version still match, delete that row from the inbound list, and save with `arc save`; a moved
+entry has already left the list. Then recheck both lists as above.
 
 Before the Candidate exists, clean the WU content:
 

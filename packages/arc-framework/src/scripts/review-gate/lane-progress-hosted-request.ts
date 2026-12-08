@@ -174,6 +174,14 @@ function assertHostedPassCoverage(
   }
 }
 
+/** Find a hosted failure in the current logical pass at the exact head, regardless of source. */
+export function findHostedPassFailure(
+  attempts: readonly LaneAttempt[], logicalPass: number, headSha: string,
+): LaneAttempt | undefined {
+  return attempts.find(attempt => attempt.logicalPass === logicalPass && attempt.headSha === headSha
+    && attempt.hosted !== undefined && attempt.outcome === "terminal-failure");
+}
+
 /**
  * Find the attempt that still holds this pass against a new request.
  *
@@ -191,9 +199,7 @@ function hostedPassHold(
   if (passAttempts.some(({ outcome }) => outcome === "pending" || outcome === "ambiguous-delivery")) {
     return { state: "ambiguous-delivery" };
   }
-  const failed = passAttempts.find((attempt) => (
-    attempt.outcome === "terminal-failure" && attempt.headSha === request.target.headSha
-  ));
+  const failed = findHostedPassFailure(passAttempts, logicalPass, request.target.headSha);
   if (failed === undefined) return null;
   const failureReason = failed.hosted?.requestFailureReason;
   if (failureReason === undefined || failureReason === null) return { state: "ambiguous-delivery" };

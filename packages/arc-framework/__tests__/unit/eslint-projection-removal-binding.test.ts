@@ -31,7 +31,6 @@ it.each([
   { file: files[1], callee: "reconcileWorkUnitWorktree", missing: "{ ...context }", bound: "{ ...context, projectionRemovalSlots }" },
   { file: files[2], callee: "checkoutMove", missing: "{ exec, store }", bound: "{ exec, store, projectionRemovalSlots }" },
   { file: files[2], callee: "reconcileWorkUnitWorktree", missing: "{ ...context }", bound: "{ ...context, projectionRemovalSlots: context.projectionRemovalSlots }" },
-  { file: files[3], callee: "runPark", missing: "{ executor, removal: { exec } }", bound: "{ executor, removal: { exec, check: slots.check } }" },
   { file: files[3], callee: "runAbandon", missing: "{ executor }", bound: "{ executor, removal: { exec, check: slots.check } }" },
 ])("requires explicit policy for $callee in $file", async ({ file, callee, missing, bound }) => {
   if (file === undefined) throw new Error("Expected an enumerated composition file");
@@ -51,10 +50,10 @@ it("requires policy on both rename directions", async () => {
 });
 
 it.each(["", "context", "{ removal: context }"])("rejects an opaque or absent context (%s)", async argument => {
-  expect(await lint(`runPark(${argument});`, "src/handlers/lifecycle.ts")).toEqual([
+  expect(await lint(`runAbandon(${argument});`, "src/handlers/lifecycle.ts")).toEqual([
     expect.objectContaining({ ruleId, messageId: "missing" }),
   ]);
-  expect(await lint('runPark({ "removal": { "check": slots.check } });', "src/handlers/lifecycle.ts")).toEqual([]);
+  expect(await lint('runAbandon({ "removal": { "check": slots.check } });', "src/handlers/lifecycle.ts")).toEqual([]);
 });
 
 it.each(files)("enables the production guard for %s", async file => {

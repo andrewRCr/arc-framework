@@ -261,27 +261,4 @@ describe("handleActiveInFlight", () => {
       process.exitCode = undefined;
     }
   });
-
-  it.each([
-    { label: "--local", opts: { json: true, local: true } },
-    { label: "--no-fetch", opts: { json: true, fetch: false } },
-  ])("forwards $label to the coordinator as a local-only request", async ({ opts }) => {
-    process.exitCode = undefined;
-    const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    mocks.runExpansion.mockResolvedValue({
-      entries: [], warnings: [], snapshot: { refs: {}, worktrees: {} }, reachable: false,
-      remoteEvidence: "not-applicable",
-      candidateExpansion: { status: "not-requested", pendingBranchCount: 0 },
-    });
-
-    try {
-      await handleActiveInFlight(opts);
-
-      expect(mocks.runExpansion).toHaveBeenCalledWith(expect.objectContaining({ localOnly: true }));
-      expect(process.exitCode).toBeUndefined();
-    } finally {
-      stdout.mockRestore();
-      process.exitCode = undefined;
-    }
-  });
 });

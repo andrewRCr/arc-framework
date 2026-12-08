@@ -11,6 +11,13 @@ const companion = (key: string, resolved = true) => RecordReferenceSchema.parse(
 const document = (key: string) => RecordReferenceSchema.parse({ owner: { type: "person", name: "andrew" }, kind: "personal/document", key });
 
 describe("ref key admission before I/O", () => {
+  it.each(["scratch/a/.internal/x", "scratch/a/.internal", "scratch/.internal/x", "scratch/.internal", "scratch/a/.internal/bad\n.md"])(
+    "refuses to write personal key %s and names where private files belong", async (key) => {
+      const reference = document(key);
+      expect(await check(reference)).toMatchObject({ status: "refused", refusal: { code: "record-malformed", reference,
+        remedy: { text: "Keep private files outside the repository. The identity root's .internal/ is reserved for ARC." } } });
+    },
+  );
   it("checks conflict-resolution coordinates before consulting a port", async () => {
     const reference = document("scratch/one.md");
     const conflict = RecordReferenceSchema.parse({ owner: reference.owner, kind: "personal/conflict-record", key: "bad/path" });

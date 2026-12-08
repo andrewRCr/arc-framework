@@ -186,7 +186,8 @@ it("keeps the selected Errand merge ready after a second live Errand arrives on 
   const hostedRunner = { run: async (args: readonly string[]) => {
     if (args[0] === "repo") return { stdout: JSON.stringify({ nameWithOwner: target.repository, defaultBranchRef: { name: "main" } }), stderr: "" };
     if (args[0] === "api") return { stdout: JSON.stringify({ number: target.pullRequest, state: "open", draft: false,
-      head: { ref: selected.branch, sha: head }, base: { repo: { full_name: target.repository } } }), stderr: "" };
+      head: { ref: selected.branch, sha: head, repo: { full_name: target.repository } },
+      base: { repo: { full_name: target.repository } } }), stderr: "" };
     throw new Error(`Unexpected host call: ${args.join(" ")}`);
   } };
   const merge = createErrandMergeDependencies({ cwd: selected.holder, exec,
@@ -267,7 +268,8 @@ it("reports both the missing owner and the open primary conflict at standalone l
   const port = defaultMergeLockPort(f.root, f.exec, { run: async args => {
     if (args[0] === "repo") return { stdout: JSON.stringify({ nameWithOwner: repository, defaultBranchRef: { name: "main" } }), stderr: "" };
     if (args[0] === "api") return { stdout: JSON.stringify({ number: pullRequest, state: "open", draft: false,
-      head: { ref: branch, sha: head }, base: { repo: { full_name: repository } } }), stderr: "" };
+      head: { ref: branch, sha: head, repo: { full_name: repository } },
+      base: { repo: { full_name: repository } } }), stderr: "" };
     throw new Error(`Unexpected host call: ${args.join(" ")}`);
   } }, { store: f.store });
   const release = () => releaseMergeLock({ schemaVersion: 1, treeRoot: f.root, target: { repository, pullRequest, headSha: head },

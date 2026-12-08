@@ -35,10 +35,22 @@ export async function readCopyJournal(context: RefBackendContext): Promise<CopyJ
   const refs = await readSyncRefs(context, root), tip = refs.get(recordRef);
   if (!tip) return;
   const object = (await readBatchObjects(context, [tip])).get(tip);
-  if (object?.type !== "blob") throw new Error("The pending migration copy report is unavailable");
-  return { refs, record: JournalSchema.parse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(object.bytes))) };
+  const record = object?.type === "blob" ? parseCopyJournal(object.bytes) : undefined;
+  if (record) return { refs, record };
+  throw new MigrationRefusal({ code: "move-report-malformed", class: "recoverable",
+    condition: `The persisted migration copy journal at ${recordRef} is unreadable by this build.`,
+    remedy: { text: "Finish the move with the build that wrote the record." } });
 }
 
+function parseCopyJournal(bytes: Uint8Array): Journal | undefined {
+  try {
+    const parsed = JournalSchema.safeParse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
+    return parsed.success ? parsed.data : undefined;
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof TypeError) return undefined;
+    throw error;
+  }
+}
 
 /** Transfer the account before retiring its active refs, retaining uncertain proposals for manual inspection. */
 export async function transferCopyJournal(context: RefBackendContext, held: CopyJournal, report: MigrateReport, nextKey?: string): Promise<void> {

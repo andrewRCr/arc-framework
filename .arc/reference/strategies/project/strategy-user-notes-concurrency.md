@@ -1,5 +1,9 @@
 # User Notes Concurrency Strategy
 
+**Once this repository's store is imported, notes writes, loads, and publication refuse**, a forced push among them
+(`refuseWriteIfStoreImported`, `lib/store/store-imported.ts`). The notes lock and the write disciplines below still
+hold.
+
 User notes are identity-scoped shared state. Same-machine sibling worktrees, separate machines, and session-init
 probes can all touch the same notes ref or its supporting state, so **every mutator adopts one of the three
 explicit write disciplines below** · `[invariant]`.

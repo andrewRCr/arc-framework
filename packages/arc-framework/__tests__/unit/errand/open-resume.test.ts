@@ -266,7 +266,7 @@ describe.each([["paused", paused], ["awaiting-merge", awaiting]] as const)("%s r
     ["description origin", "fix output"],
     ["maximum intent", "x".repeat(4_096)],
     ["escape-expanding intent", "\u0001".repeat(1_024)],
-  ] as const)("names both selectors for a changed intent with %s and resumes without them", async (change, intent) => {
+  ] as const)("names the options to drop for a changed intent with %s and resumes without them", async (change, intent) => {
     const record = parseOrdinaryErrandRecord({ ...makeRecord(), intent,
       ...(change === "description origin" ? {} : { origin: "inbox", originEntry: "Fix output capture",
         originEntrySourceDigest: `sha256:${"a".repeat(64)}` }) });
@@ -279,8 +279,7 @@ describe.each([["paused", paused], ["awaiting-merge", awaiting]] as const)("%s r
     expect(refusal.recommendedPromptText.length).toBeLessThanOrEqual(4_096);
     expect(refusal.recommendedPromptText).toContain("Recorded intent: ");
     expect(refusal.recommendedPromptText).toContain(JSON.stringify(intent.slice(0, 16)).slice(1, -1));
-    expect(refusal.recommendedPromptText).toContain("Rerun without --intent and any inbox selector");
-    expect(refusal.recommendedPromptText).toMatch(/\(--from-inbox, --inbox-title-file, or --inbox-entry-file\) to resume with the recorded intent and origin\.$/u);
+    expect(refusal.recommendedPromptText).toMatch(/Rerun without --intent and --from-inbox to resume with the recorded intent and origin\.$/u);
     expect(fixture.read()).toEqual({ record, provisioned: false });
     expect(await fixture.run()).toMatchObject({ outcome: "applied", identity: {
       key: record.slug, claimId: record.claimId, state: "open", originEntry: record.originEntry,
@@ -309,7 +308,7 @@ describe.each([["paused", paused], ["awaiting-merge", awaiting]] as const)("%s r
     expect(refusal.recommendedPromptText).toContain("(truncated)");
     expect(refusal.recommendedPromptText).toMatch(field === "intent"
       ? /Rerun without --intent to resume with the recorded intent\.$/u
-      : /Rerun without --from-inbox, --inbox-title-file, or --inbox-entry-file to resume with the recorded origin\.$/u);
+      : /Rerun without --from-inbox to resume with the recorded origin\.$/u);
     expect(fixture.read()).toEqual({ record, provisioned: false });
     expect(await fixture.run()).toMatchObject({ outcome: "applied", identity: {
       key: record.slug, claimId: record.claimId, state: "open", originEntry: record.originEntry,
@@ -329,7 +328,7 @@ describe.each([["paused", paused], ["awaiting-merge", awaiting]] as const)("%s r
     expect(refusal).toMatchObject({ outcome: "refused", reason: "identity-conflict" });
     expect(refusal.recommendedPromptText).toContain(change === "description origin"
       ? "Recorded inbox entry: none (description-origin Errand)." : 'Recorded inbox entry: "Fix output capture".');
-    expect(refusal.recommendedPromptText).toContain("Rerun without --from-inbox, --inbox-title-file, or --inbox-entry-file");
+    expect(refusal.recommendedPromptText).toContain("Rerun without --from-inbox");
     expect(fixture.read()).toEqual({ record, provisioned: false });
     expect(await fixture.run()).toMatchObject({ outcome: "applied", identity: {
       key: record.slug, claimId: record.claimId, state: "open", originEntry: record.originEntry,

@@ -151,23 +151,6 @@ export async function writeArcGitignoreBlock(
 }
 
 /**
- * Write ARC-managed entries to a .gitattributes file.
- *
- * @param filePath - Path to .gitattributes
- * @param entries - ARC-managed entries to write
- * @param readFile - Injectable read function
- * @param writeFile - Injectable write function
- */
-export async function writeArcGitattributesBlock(
-  filePath: string,
-  entries: string[],
-  readFile: ReadFileFn,
-  writeFile: WriteFileFn,
-): Promise<void> {
-  await writeArcManagedBlock(filePath, entries, readFile, writeFile);
-}
-
-/**
  * Write ARC's managed blocks in the root `.gitignore` and `.ignore`, keeping every other line of each.
  *
  * @param cwd - Repository root
@@ -188,7 +171,7 @@ export async function writeArcIgnoreBlocks(
 }
 
 /** Machine-local files and every identity's personal root, excluded from Git. */
-const ARC_GITIGNORE_ENTRIES = [
+export const ARC_GITIGNORE_ENTRIES = [
   ".arc/system/.internal/pristine.json",
   ".arc/system/.internal/worktree-marker.json",
   PROJECTED_PERSONAL_PATTERN,

@@ -1,211 +1,14 @@
-import { describe, it, expect } from "vitest";
+/** Loading package claims and identifying init template tokens. */
+
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import {
-  validateRecipe,
-  evaluateCondition,
-  getInitTokenNames,
-  findResidualInitTokens,
-  loadRecipeFile,
-} from "../../../src/lib/template/index.js";
-import type { Recipe } from "../../../src/lib/types.js";
+import { resolve } from "node:path";
 import { UserFacingError } from "../../../src/lib/errors.js";
+import { findResidualInitTokens, getInitTokenNames, loadRecipeFile } from "../../../src/lib/template/recipe.js";
+import { literalClaims } from "../../helpers/claims-table.js";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-function validRecipe(): Recipe {
-  return {
-    include_files: [
-      "reference/QUICK-REFERENCE.template.md",
-      "reference/briefs/AGENT-BRIEF.ARC.md",
-      "reference/briefs/AGENT-BRIEF.PROJECT.template.md",
-    ],
-    computed_tokens: {
-      COMPUTED_TOKEN: "Example computed token",
-    },
-    prompts: [
-      {
-        id: "project_name",
-        type: "text",
-        message: "Project name?",
-        token: "PROJECT_NAME",
-      },
-      {
-        id: "tools",
-        type: "multiselect",
-        message: "Which AI development tools do you use?",
-        options: ["claude", "codex", "cursor", "copilot", "windsurf", "gemini"],
-      },
-      {
-        id: "pm_mode",
-        type: "select",
-        message: "Project management approach?",
-        options: ["none", "arc-in-git", "external"],
-        default: "none",
-        config_key: "pm.mode",
-      },
-    ],
-    conditions: {
-      "pm.mode == arc-in-git": {
-        include_files: [
-          "reference/strategies/arc/strategy-planning-module.md",
-        ],
-      },
-    },
-  };
-}
-
-describe("validateRecipe", () => {
-  it("accepts a valid recipe with all prompt types", () => {
-    const result = validateRecipe(validRecipe());
-    expect(result.valid).toBe(true);
-    expect(result.errors).toEqual([]);
-  });
-
-  it("rejects prompt with invalid type", () => {
-    const recipe = validRecipe();
-    recipe.prompts = [
-      { id: "test", type: "invalid" as "text", message: "Test?" },
-    ];
-    const result = validateRecipe(recipe);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("type"))).toBe(true);
-  });
-
-  it("rejects select prompt without options", () => {
-    const recipe = validRecipe();
-    recipe.prompts = [
-      { id: "test", type: "select", message: "Pick one" },
-    ];
-    const result = validateRecipe(recipe);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("options"))).toBe(true);
-  });
-
-  it("rejects multiselect prompt without options", () => {
-    const recipe = validRecipe();
-    recipe.prompts = [
-      { id: "test", type: "multiselect", message: "Pick many" },
-    ];
-    const result = validateRecipe(recipe);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("options"))).toBe(true);
-  });
-
-  it("rejects non-object input with clear error", () => {
-    const result = validateRecipe("not an object");
-    expect(result.valid).toBe(false);
-    expect(result.errors[0]).toMatch(/non-null object/);
-  });
-
-  it("rejects recipe with missing required sections", () => {
-    const result = validateRecipe({});
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("prompts"))).toBe(true);
-    expect(result.errors.some((e) => e.includes("conditions"))).toBe(true);
-  });
-
-  it("rejects prompt with missing required fields and reports all errors", () => {
-    const recipe = validRecipe();
-    recipe.prompts = [{ id: "test" } as Recipe["prompts"][number]];
-    const result = validateRecipe(recipe);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("type"))).toBe(true);
-    expect(result.errors.some((e) => e.includes("message"))).toBe(true);
-  });
-
-  it("rejects malformed condition key", () => {
-    const recipe = validRecipe();
-    recipe.conditions = { "bad condition format": { include_files: [] } };
-    const result = validateRecipe(recipe);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("condition key"))).toBe(true);
-  });
-
-  it("rejects condition with non-array include_files", () => {
-    const recipe = validRecipe();
-    recipe.conditions = {
-      "pm.mode == arc-in-git": {
-        include_files: "not-array" as unknown as string[],
-      },
-    };
-    const result = validateRecipe(recipe);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("include_files"))).toBe(true);
-  });
-
-  it("collects multiple errors across prompts and conditions", () => {
-    const result = validateRecipe({
-      prompts: [{ id: "bad" }],
-      conditions: { "no-good": { include_files: 42 } },
-    });
-    expect(result.valid).toBe(false);
-    expect(result.errors.length).toBeGreaterThan(2);
-  });
-
-  it("accepts recipe without optional include_files and computed_tokens", () => {
-    const recipe = validRecipe();
-    delete recipe.include_files;
-    delete recipe.computed_tokens;
-    const result = validateRecipe(recipe);
-    expect(result.valid).toBe(true);
-  });
-
-  it("rejects non-array include_files", () => {
-    const recipe = validRecipe();
-    (recipe as unknown as Record<string, unknown>).include_files = "not-array";
-    const result = validateRecipe(recipe);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("include_files"))).toBe(true);
-  });
-
-  it("rejects non-object computed_tokens", () => {
-    const recipe = validRecipe();
-    (recipe as unknown as Record<string, unknown>).computed_tokens = "not-object";
-    const result = validateRecipe(recipe);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("computed_tokens"))).toBe(true);
-  });
-
-  it("rejects duplicate prompt ids", () => {
-    const recipe = validRecipe();
-    recipe.prompts = [
-      { id: "dupe", type: "text", message: "First?" },
-      { id: "dupe", type: "text", message: "Second?" },
-    ];
-    const result = validateRecipe(recipe);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes("duplicate"))).toBe(true);
-  });
-});
-
-describe("evaluateCondition", () => {
-  it("returns true for matching string equality", () => {
-    expect(
-      evaluateCondition("pm.mode == arc-in-git", { "pm.mode": "arc-in-git" }),
-    ).toBe(true);
-  });
-
-  it("returns false for non-matching string equality", () => {
-    expect(
-      evaluateCondition("pm.mode == arc-in-git", { "pm.mode": "none" }),
-    ).toBe(false);
-  });
-
-  it("returns false for missing config key", () => {
-    expect(evaluateCondition("pm.mode == arc-in-git", {})).toBe(false);
-  });
-
-  it("handles boolean-like values as strings", () => {
-    expect(
-      evaluateCondition("team.mode == true", { "team.mode": "true" }),
-    ).toBe(true);
-    expect(
-      evaluateCondition("team.mode == true", { "team.mode": "false" }),
-    ).toBe(false);
-  });
-});
+const recipePath = resolve(import.meta.dirname, "../../../init-recipe.json");
+const readRecipe = async (path: string) => readFileSync(path, "utf-8");
 
 describe("getInitTokenNames", () => {
   it("extracts token names from prompts that have them", () => {
@@ -268,24 +71,14 @@ describe("findResidualInitTokens", () => {
 });
 
 describe("init-recipe.json", () => {
-  it("passes schema validation", () => {
-    const recipePath = resolve(__dirname, "../../../init-recipe.json");
-    const data = JSON.parse(readFileSync(recipePath, "utf-8"));
-    const result = validateRecipe(data);
-    expect(result.errors).toEqual([]);
-    expect(result.valid).toBe(true);
-  });
-
-  it("has no duplicate prompt ids", () => {
-    const recipePath = resolve(__dirname, "../../../init-recipe.json");
-    const data = JSON.parse(readFileSync(recipePath, "utf-8")) as Recipe;
-    const ids = data.prompts.map((p) => p.id);
+  it("has no duplicate prompt ids", async () => {
+    const { prompts } = await loadRecipeFile(recipePath, readRecipe);
+    const ids = prompts.map((prompt) => prompt.id);
     expect(ids.length).toBe(new Set(ids).size);
   });
 
-  it("declares init tokens only for prompts that produce template substitutions", () => {
-    const recipePath = resolve(__dirname, "../../../init-recipe.json");
-    const data = JSON.parse(readFileSync(recipePath, "utf-8")) as Recipe;
+  it("declares init tokens only for prompts that produce template substitutions", async () => {
+    const data = await loadRecipeFile(recipePath, readRecipe);
     const tokenPrompts = data.prompts.filter((p) => p.token);
     // Every token prompt should be a text prompt (tokens come from user input, not selection)
     for (const p of tokenPrompts) {
@@ -295,12 +88,22 @@ describe("init-recipe.json", () => {
 });
 
 describe("loadRecipeFile", () => {
-  it("loads and parses a valid recipe file", async () => {
-    const recipePath = resolve(__dirname, "../../../init-recipe.json");
-    const readFileFn = async (p: string) => readFileSync(p, "utf-8");
-    const recipe = await loadRecipeFile(recipePath, readFileFn);
-    expect(recipe.prompts).toBeDefined();
-    expect(recipe.conditions).toBeDefined();
+  it("loads the shipped table and decodes its install conditions", async () => {
+    const recipe = await loadRecipeFile(recipePath, readRecipe);
+    expect(recipe.prompts.length).toBeGreaterThan(0);
+    expect(recipe.claims.find(({ condition }) => condition !== undefined)?.condition).toEqual({
+      key: "pm.mode", operator: "==", value: "external",
+    });
+  });
+
+  it("names the file and the offending schema path in its refusal", async () => {
+    const invalidPath = "/package/init-recipe.json";
+    const { claims, prompts } = literalClaims(["guide.md"]);
+    const invalid = { prompts, claims: claims.map((claim) => ({ ...claim, class: "Unknown" })) };
+    await expect(loadRecipeFile(invalidPath, async () => JSON.stringify(invalid))).rejects.toMatchObject({
+      code: "RECIPE_INVALID",
+      why: expect.stringMatching(/\/package\/init-recipe\.json.*claims\.0\.class/u),
+    });
   });
 
   it("throws UserFacingError with RECIPE_INVALID when file is missing", async () => {

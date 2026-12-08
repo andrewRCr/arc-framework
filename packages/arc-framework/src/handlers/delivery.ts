@@ -310,10 +310,7 @@ export async function handleDeliveryPlanFromTasks(
 ): Promise<void> {
   const parsed = DeliveryPlanFromTasksInputSchema.safeParse(opts);
   if (!parsed.success) {
-    emit("delivery plan from-tasks", opts.json === true, {
-      status: "refused",
-      reason: "invalid-command-input",
-    });
+    emitInvalidCommandInput("delivery plan from-tasks", opts.json === true, parsed.error);
     return;
   }
   const context = await resolveDeliveryContext(interaction);
@@ -377,10 +374,7 @@ export async function handleDeliveryPlanFromBranch(
 ): Promise<void> {
   const parsed = DeliveryPlanFromBranchInputSchema.safeParse(opts);
   if (!parsed.success) {
-    emit("delivery plan from-branch", opts.json === true, {
-      status: "refused",
-      reason: "invalid-command-input",
-    });
+    emitInvalidCommandInput("delivery plan from-branch", opts.json === true, parsed.error);
     return;
   }
   const context = await resolveDeliveryContext(interaction);
@@ -456,10 +450,7 @@ export async function handleDeliveryCompose(
 ): Promise<void> {
   const parsed = DeliveryComposeInputSchema.safeParse(opts);
   if (!parsed.success) {
-    emit("delivery compose", opts.json === true, {
-      status: "refused",
-      reason: "invalid-command-input",
-    });
+    emitInvalidCommandInput("delivery compose", opts.json === true, parsed.error);
     return;
   }
   const landedDeliverableIds = parseLandedPrefixOption(parsed.data.landedPrefix);
@@ -467,6 +458,8 @@ export async function handleDeliveryCompose(
     emit("delivery compose", parsed.data.json === true, {
       status: "refused",
       reason: "invalid-command-input",
+      condition: "--landed-prefix is not a JSON array of deliverable IDs.",
+      remedy: { text: "Pass a JSON array of canonical deliverable IDs with --landed-prefix, or omit the option." },
     });
     return;
   }
@@ -630,10 +623,7 @@ export async function handleDeliveryPlanAbandon(
 ): Promise<void> {
   const parsed = DeliveryPlanAbandonInputSchema.safeParse(opts);
   if (!parsed.success) {
-    emit("delivery plan abandon", opts.json === true, {
-      status: "refused",
-      reason: "invalid-command-input",
-    });
+    emitInvalidCommandInput("delivery plan abandon", opts.json === true, parsed.error);
     return;
   }
   const context = await resolveDeliveryContext(interaction);
@@ -655,10 +645,7 @@ export async function handleDeliveryPlanAbandon(
 export function handleDeliveryPlanInventorySchema(opts: DeliveryPlanInventorySchemaOptions): void {
   const parsed = DeliveryPlanInventorySchemaInputSchema.safeParse(opts);
   if (!parsed.success) {
-    emit("delivery plan inventory schema", opts.json === true, {
-      status: "refused",
-      reason: "invalid-command-input",
-    });
+    emitInvalidCommandInput("delivery plan inventory schema", opts.json === true, parsed.error);
     return;
   }
   const result = lookupKernelSchema(createProductionSchemaRegistry(), DELIVERY_DESIGN_INVENTORY_INPUT_SCHEMA_ID);
@@ -869,6 +856,21 @@ function designInventoryFromSnapshot(
       return { elementId: element.elementId, semanticDigest };
     }),
   };
+}
+
+function emitInvalidCommandInput(command: string, json: boolean, error: z.ZodError): void {
+  const inventoryInvalid = error.issues.some(issue => issue.path[0] === "designInventory");
+  emit(command, json, {
+    status: "refused",
+    reason: "invalid-command-input",
+    condition: inventoryInvalid
+      ? "--design-inventory requires a path to a design inventory JSON file."
+      : z.prettifyError(error),
+    remedy: { text: inventoryInvalid
+      ? "Run arc delivery plan inventory schema --json for the schema. Author the inventory JSON file from the design, "
+        + `then retry arc ${command} with --design-inventory <json-path>.`
+      : `Run arc ${command} --help for the accepted options, then correct the input and retry.` },
+  });
 }
 
 function emit(command: string, json: boolean, result: DeliveryCommandResult): void {

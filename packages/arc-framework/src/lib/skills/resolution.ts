@@ -57,31 +57,6 @@ export interface SkillGenerationTarget {
 
 // --- Constants ---
 
-/**
- * Canonical skill names shipped with the framework.
- *
- * These live in `<arc-dir>/system/.internal/skills/<name>/SKILL.md` and are the source
- * of truth for all generated per-tool copies.
- */
-export const CANONICAL_SKILLS = [
-  "arc-session",
-  "arc-commit",
-  "arc-amend-design",
-  "arc-design-audit",
-  "arc-errand",
-  "arc-handoff",
-  "arc-housekeep",
-  "arc-inbox",
-  "arc-plan",
-  "arc-recover",
-  "arc-setup",
-  "arc-task-audit",
-  "arc-task-review",
-  "arc-verify",
-] as const;
-
-export type CanonicalSkillName = (typeof CANONICAL_SKILLS)[number];
-
 /** Default skill directory for universal-tier tools (when no existing dir found). */
 export const UNIVERSAL_SKILL_DIR = ".agents/skills";
 

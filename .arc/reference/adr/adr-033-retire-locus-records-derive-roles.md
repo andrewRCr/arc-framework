@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-04).
+Accepted (2026-11-04, role sources superseded by ADR-035; Errand identity and promotion authority superseded by ADR-042).
 
 The decision is made and its planning is in flight (`session-locus-operability-hardening`); promote to Accepted
 when that work unit integrates. Extends [ADR-032] — which stands, and whose decision this one subsumes — and
@@ -126,7 +126,32 @@ correctly while the layer itself did not; proportionality review must also ask "
 <!-- Reserved for post-implementation learnings per the three-tier amendment model
      (strategy-adr-methodology.md). Append dated annotations as `**Amendment (YYYY-MM-DD):** …`. -->
 
+**Amendment (2026-12-01):** [ADR-035] item 6 makes the store the source of lifecycle and transient identity evidence.
+`acquireDerivedLocusEvidence` in `lib/locus/derived-evidence.ts` reads the Git worktree roster and each checkout's local
+ownership marker. It uses `readStoreWorkUnitEvidence` in `lib/locus/store-work-unit-evidence.ts` to resolve the marked
+work unit's stored lifecycle, including retirement, and `readStoreIdentityEvidence` in `lib/locus/store-identities.ts`
+to acquire project Errands and the person's transient claims. Branch and HEAD corroborate the derived subject. A
+claim-ending exit that cannot establish authority still routes to subject-scoped operator confirmation.
+
+The shared identity records use the `FAMILY_REGISTRY` in `lib/store/registry.ts`. Under full protection [ADR-042]
+item 1 places the Errand in `refs/arc/work/<uid>`. Grooming and housekeeping claims use `refs/arc/user/<id>/claims`.
+Machine-local paths, including `parentCheckoutPath`, stay in the local checkout marker.
+
+Under [ADR-042] item 5, `createStorePromotionSteps` in `lib/errand/promote-store.ts` replaces the Errand with a
+work-unit meta at the same UID in one version-checked store write. That write settles the role before branch creation
+and marker settlement. `promoteStoreErrandAtRuntime` in `lib/errand/promote-store-runtime.ts` treats inbox settlement
+as already complete and clears the origin-entry binding from its result. Recovery reads the store history for the
+original Errand and the branch cut commit. The `Promotion Receipt` on the stored meta still binds the originating
+slug and claim ID. `settlePromotedOccupancy` in `lib/errand/promote-runtime.ts` replaces the Errand marker with
+work-unit ownership in the primary checkout as well as in a spawned checkout.
+
+The retained transaction checks the expected version of each record it changes. `readBasis` and `prepareMutation`
+in `lib/errand/store-runtime.ts` read the Errand primary for its generation and use its version in the store batch,
+alongside the expected versions of any companion writes.
+
 ---
 
 [ADR-025]: adr-025-concurrent-work-by-convention.md
 [ADR-032]: adr-032-stop-binding-transient-roles-to-process-liveness.md
+[ADR-035]: adr-035-keep-operational-state-in-repository-refs.md
+[ADR-042]: adr-042-store-the-errand-as-a-work-item.md

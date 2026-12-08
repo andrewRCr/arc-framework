@@ -29,7 +29,7 @@
  *   base — the common state right after a remote merge — never false-negatives a
  *   merged branch; teardown is order-independent of any prior fetch / prune.
  * - **`abandoned`** — cleanup of a *retired* / *parked* origin (a decompose
- *   origin removed into its members, a `park@Planning` shelf) whose branch is
+ *   origin removed into its members, a historical planning relocation) whose branch is
  *   *unmerged by construction*. The gate is the inverse (any un-shipped WU; a
  *   `completed/` one is refused). Git-containment cannot prove safety for an
  *   unmerged branch, so committed retirement evidence and its exact live
@@ -175,7 +175,7 @@ export interface TeardownContext {
  *   plain merge leaves the head to linger; delete-on-merge hosts already
  *   removed it, the idempotent no-op).
  * - `abandoned` — a *retired* / *parked* origin (decompose's removed origin, a
- *   `park@Planning` shelf) whose branch is **unmerged by construction**. Gate: the
+ *   historical planning relocation) whose branch is **unmerged by construction**. Gate: the
  *   inverse — anything *not* shipped (a `completed/` WU must use the merged-safe
  *   path). The committed retirement receipt and exact ref projection authorize
  *   leased remote cleanup and local compare-and-delete; the mode flag alone never

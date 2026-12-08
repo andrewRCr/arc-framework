@@ -971,8 +971,18 @@ describe("store retirement real Git", () => {
     expect(registration).toContain("detached");
     expect(registration).not.toMatch(/^locked/mu);
     h.ctx.cwd = h.root;
-    const replay = TeardownCommandInputSchema.parse({ name: "demo", husk: path });
-    expect(await runTeardownForOperand(h.ctx, { name: replay.name!, base: "main", huskPath: replay.husk }))
+    h.ctx.locusPorts = createLocusPorts({ cwd: h.root, exec: h.exec, store: h.store });
+    const uid = boundWorkUnitSubject(h.meta).uid;
+    expect(await h.local("refs/heads/feat/demo")).toBeNull();
+    expect(await runTeardownForOperand(h.ctx, { name: "demo", base: "main" })).toMatchObject({
+      status: "torn-down", branch: null, branchDeleted: false, worktreeRemoved: null,
+      notices: expect.arrayContaining([
+        "Local branch feat/demo was already absent.",
+        expect.stringContaining(`arc teardown ${uid} --husk '${path}'`),
+      ]),
+    });
+    expect(await registersCheckout(h.exec, path)).toBe(true);
+    expect(await runTeardownForOperand(h.ctx, { name: uid, base: "main", huskPath: path }))
       .toMatchObject({ status: "torn-down", worktreeRemoved: path });
     expect(await registersCheckout(h.exec, path)).toBe(false);
   }, 30_000);

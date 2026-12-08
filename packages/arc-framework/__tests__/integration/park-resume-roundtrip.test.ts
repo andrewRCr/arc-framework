@@ -1,17 +1,4 @@
-/**
- * Integration coverage for the park@Active → resume round-trip against real git
- * worktrees, in both placement modes (spawn and `--here`). Proves the
- * cross-branch invariant the verbs shipped without end-to-end coverage of:
- * park@Active preserves the branch and lands a pointer-record on the tracked
- * branch (the WU branch's `active/` stays authoritative), and resume re-attaches
- * and removes the pointer — cleanly in a fresh worktree (spawn), and via a
- * deferred checkout that survives the pointer-removal commit (`--here`).
- *
- * Git and the filesystem are real (temp repos + temp worktrees); the verb cores
- * are called directly with handler-resolved inputs, and the workflow ship (the
- * pointer commit) is performed inline so the assertions read the on-disk and
- * on-branch result.
- */
+/** Resume a parked work unit against real Git worktrees, spawned or in place. */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { execFile } from "node:child_process";
@@ -19,8 +6,7 @@ import { mkdir, rm, writeFile, stat, readFile, readdir, rmdir } from "node:fs/pr
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 
-import { runPark, runResume, type ParkResumeFs } from "../../src/lib/work-unit/verbs/park-resume.js";
-import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
+import { runResume, type ParkResumeFs } from "../../src/lib/work-unit/verbs/park-resume.js";
 import { resolveWorktreeLocation } from "../../src/lib/git/worktree-location.js";
 import {
   ensureWorktreeMarkerIgnored,
@@ -47,8 +33,9 @@ import { createTempRepo, cleanupTempDir, makeGitExec, removeGitBackedDir } from 
 import { readWorktreeLock } from "../helpers/worktree-lock.js";
 import { lockSpawnedCheckout, PROJECTION_LOCK_REASON } from "../../src/lib/git/worktree-removal.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { seedParkedWorkUnit } from "../helpers/parked-work-unit.js";
 
-// Parking is the pre-flip build's pause, which builds the in-repo store.
+// Exercise the in-repo resume arm.
 useInRepoStoreForEach();
 
 const execFileAsync = promisify(execFile);
@@ -95,11 +82,6 @@ async function headBranch(repo: string): Promise<string> {
   return stdout.trim();
 }
 
-async function branchExists(repo: string, branch: string): Promise<boolean> {
-  const { stdout } = await execFileAsync("git", ["branch", "--list", branch], { cwd: repo });
-  return stdout.trim() !== "";
-}
-
 interface Harness {
   repo: string;
   io: UserIOContext;
@@ -112,11 +94,9 @@ interface Harness {
 const POINTER_REL = `.arc/backlog/planned/${SLUG}/meta-${SLUG}.md`;
 const ACTIVE_REL = `.arc/active/meta-${SLUG}.md`;
 
-/** The pointer-record fs seam — `node:fs/promises` over the IO write/mkdir (mirrors the handler). */
-function parkResumeFs(io: UserIOContext): ParkResumeFs {
+/** The filesystem boundary for removing the parked pointer and pruning its directory. */
+function parkResumeFs(): ParkResumeFs {
   return {
-    writeFile: io.writeFile,
-    mkdir: io.mkdir,
     rm: (path) => rm(path),
     readdir: (path) => readdir(path),
     rmdir: (path) => rmdir(path),
@@ -159,7 +139,7 @@ async function renderExpectedRoadmap(h: Harness): Promise<string> {
 /**
  * A real repo on `main` with `.arc/` scaffolding, plus an **Active** WU whose
  * authoritative artifacts live on a preserved `feat/foo` branch in its own
- * worktree — `main` carries none of them (the pre-park state: active work is
+ * worktree — `main` carries none of them (active work is
  * unmerged on its branch).
  */
 async function setup(): Promise<Harness> {
@@ -204,19 +184,11 @@ async function setup(): Promise<Harness> {
   };
 }
 
-/** Run park@Active from the base checkout, then commit the pointer-record (the workflow ship). */
-async function parkAndShip(h: Harness): Promise<void> {
-  const sourceRecord = parseMetaRecord(await readFile(join(h.wuWorktree, ACTIVE_REL), "utf8"));
-  const result = await runPark(
-    { executor: executorFor(h), fs: parkResumeFs(h.io) },
-    { name: SLUG, reason: REASON, sourceRecord, worktreePath: h.wuWorktree, currentLocus: h.repo },
-  );
-  expect(result.status, JSON.stringify(result)).toBe("parked");
-  await execFileAsync("git", ["add", "-A"], { cwd: h.repo });
-  await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", "commit", "-m", "park foo"], { cwd: h.repo });
+function seedParkedFixture(h: Harness): Promise<void> {
+  return seedParkedWorkUnit({ repo: h.repo, slug: SLUG, worktree: h.wuWorktree, reason: REASON });
 }
 
-describe("park@Active → resume round-trip — against real worktrees", () => {
+describe("resume a parked work unit against real worktrees", () => {
   let h: Harness;
 
   beforeEach(async () => {
@@ -244,32 +216,8 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
     }
   });
 
-  it("park@Active preserves the branch, tears down the worktree, and lands the pointer-record", async () => {
-    const sourceRecord = parseMetaRecord(await readFile(join(h.wuWorktree, ACTIVE_REL), "utf8"));
-
-    const result = await runPark(
-      { executor: executorFor(h), fs: parkResumeFs(h.io) },
-      { name: SLUG, reason: REASON, sourceRecord, worktreePath: h.wuWorktree, currentLocus: h.repo },
-    );
-
-    expect(result.status, JSON.stringify(result)).toBe("parked");
-    // The pointer-record lands on the tracked branch, blessed `State: Active`, with the callout + reason.
-    const pointer = await readFile(join(h.repo, POINTER_REL), "utf8");
-    expect(pointer).toContain("Parked");
-    expect(pointer).toContain(BRANCH);
-    expect(pointer).toContain(REASON);
-    expect(parseMetaRecord(pointer).state).toBe("Active");
-    // The branch is preserved (the durable shelf) and still carries the authoritative active/ meta.
-    expect(await branchExists(h.repo, BRANCH)).toBe(true);
-    expect(await showAtBranch(h.repo, BRANCH, ACTIVE_REL)).not.toBeNull();
-    // Only the worktree was torn down.
-    expect(await pathExists(h.wuWorktree)).toBe(false);
-    await expect(readFile(join(h.repo, ".arc", "backlog", "ROADMAP.md"), "utf8"))
-      .resolves.toBe(await renderExpectedRoadmap(h));
-  });
-
   it("round-trip (spawn): resume re-attaches in a fresh worktree, locked, and removes the pointer", async () => {
-    await parkAndShip(h);
+    await seedParkedFixture(h);
 
     const resumeWt = resolveWorktreeLocation({
       template: h.locationTemplate,
@@ -280,7 +228,7 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
     h.spawned.push(resumeWt);
 
     const result = await runResume(
-      { executor: executorFor(h), fs: parkResumeFs(h.io) },
+      { executor: executorFor(h), fs: parkResumeFs() },
       { name: SLUG, locationTemplate: h.locationTemplate, repo: basename(h.repo), spawningIdentity: IDENTITY },
     );
 
@@ -298,8 +246,8 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
     expect(await readWorktreeLock(makeGitExec(h.repo), resumeWt)).toBe(PROJECTION_LOCK_REASON);
   });
 
-  it("resume --here in a checkout another tool placed leaves that checkout unlocked", async () => {
-    await parkAndShip(h);
+  it("runResume with inPlace: true leaves a checkout placed by another tool unlocked", async () => {
+    await seedParkedFixture(h);
     const placed = join(dirname(h.repo), `${basename(h.repo)}.placed`);
     h.spawned.push(placed);
     await execFileAsync("git", ["worktree", "add", "--detach", placed, "main"], { cwd: h.repo });
@@ -308,14 +256,14 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
       cwd: placed, io, identity: IDENTITY, teamMode: false, internalTemplateDir: getInternalTemplatePath(),
     });
 
-    const result = await runResume({ executor, fs: parkResumeFs(io) }, { name: SLUG, inPlace: true });
+    const result = await runResume({ executor, fs: parkResumeFs() }, { name: SLUG, inPlace: true });
 
     expect(result, JSON.stringify(result)).toMatchObject({ status: "resumed", inPlaceCheckoutPending: true });
     expect(await readWorktreeLock(io.exec, placed)).toBeUndefined();
   });
 
   it("a sole lock failure retains the resumed branch and finishes pointer cleanup before refusing success", async () => {
-    await parkAndShip(h);
+    await seedParkedFixture(h);
     const executor = executorFor(h);
     executor.exec = async (command, args, options) => {
       if (args[0] === "worktree" && args[1] === "lock") {
@@ -323,7 +271,7 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
       }
       return h.io.exec(command, args, options);
     };
-    const result = await runResume({ executor, fs: parkResumeFs(h.io) }, {
+    const result = await runResume({ executor, fs: parkResumeFs() }, {
       name: SLUG, locationTemplate: h.locationTemplate, repo: basename(h.repo), spawningIdentity: IDENTITY,
     });
     expect(result).toMatchObject({ status: "rejected", worktreePath: h.wuWorktree,
@@ -338,7 +286,7 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
   });
 
   it("the resume handler returns nonzero on a lock-only failure after preserving applied state", async () => {
-    await parkAndShip(h);
+    await seedParkedFixture(h);
     const origin = join(h.repo, ".git", "resume-origin.git");
     await h.io.exec("git", ["init", "--bare", "--initial-branch=main", origin]);
     await h.io.exec("git", ["remote", "add", "origin", origin]);
@@ -356,7 +304,7 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
     });
     let result;
     try {
-      result = await runHandlerAt(h.repo, () => handleResume(SLUG, {},
+      result = await runHandlerAt(h.repo, () => handleResume(SLUG,
         makeInteractionContext({ noInput: true, yes: "compatibility" })));
     } finally { factory.mockRestore(); }
     const output = result.stdout + result.stderr;
@@ -371,7 +319,7 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
   });
 
   it.each(["remove", "stage", "remove-and-lock"])("protects a retained spawn when pointer cleanup fails at %s", async (failure) => {
-    await parkAndShip(h);
+    await seedParkedFixture(h);
     const resumeWt = resolveWorktreeLocation({
       template: h.locationTemplate, repo: basename(h.repo), name: SLUG, branch: BRANCH,
     });
@@ -387,7 +335,7 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
     executor.stageMeta = async () => {
       if (failure === "stage" && !await pathExists(join(h.repo, POINTER_REL))) throw new Error("stage permission denied");
     };
-    const fs = parkResumeFs(h.io);
+    const fs = parkResumeFs();
     const result = await runResume({ executor, fs: {
       ...fs, rm: async (path) => {
         if (failure !== "stage") throw new Error("remove permission denied");
@@ -410,7 +358,7 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
   it.each([
     ["branch", false], ["stage", false], ["workspace", false], ["branch", true],
   ] as const)("protects a retained spawn after %s fails, with lock failure %s", async (failure, lockFails) => {
-    await parkAndShip(h);
+    await seedParkedFixture(h);
     const resumeWt = resolveWorktreeLocation({
       template: h.locationTemplate, repo: basename(h.repo), name: SLUG, branch: BRANCH,
     });
@@ -426,7 +374,7 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
       return h.io.exec(command, args, options);
     };
 
-    const result = await runResume({ executor, fs: parkResumeFs(h.io) }, {
+    const result = await runResume({ executor, fs: parkResumeFs() }, {
       name: SLUG, locationTemplate: h.locationTemplate, repo: basename(h.repo), spawningIdentity: IDENTITY,
     });
 
@@ -445,10 +393,10 @@ describe("park@Active → resume round-trip — against real worktrees", () => {
     expect(await readFile(notes, "utf8")).toBe("Retained after the failed resume.\n");
   });
 
-  it("round-trip (--here): resume defers the checkout; commit then checkout re-attaches with no orphan", async () => {
-    await parkAndShip(h);
+  it("runResume with inPlace: true defers checkout until after the pointer removal can be committed", async () => {
+    await seedParkedFixture(h);
 
-    const result = await runResume({ executor: executorFor(h), fs: parkResumeFs(h.io) }, { name: SLUG, inPlace: true });
+    const result = await runResume({ executor: executorFor(h), fs: parkResumeFs() }, { name: SLUG, inPlace: true });
 
     expect(result.status).toBe("resumed");
     if (result.status !== "resumed") return;

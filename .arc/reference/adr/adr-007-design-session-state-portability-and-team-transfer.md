@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (Parts 1–3 superseded by ADR-012)
+Accepted (Parts 1–3 superseded by ADR-012; Parts 4–6 and the 2026-04-15 amendment's personal session-context clause
+superseded by ADR-035)
 
 ## Context
 
@@ -380,6 +381,23 @@ branch protection) that are not fixable at the workflow layer. The per-developer
 established here is unchanged; only the project-pointer scope changes. See `prd-work-status-restructure.md`
 and `notes-work-status-restructure.md` § Historical context for the full analysis.
 
+**Amendment (2026-12-01):** [ADR-035][adr-035] items 3 and 8 replace the workflow, setup, and fallback rules in
+Parts 4–6 and the 2026-04-15 amendment's per-developer session-note rule. `arc status --project` derives project
+orientation from stored records. `arc task close` updates task completion through `runTaskClose` in
+`lib/work-unit/verbs/task-close.ts`. For work-unit continuity, `readHandoffFields` in `commands/agenda/context.ts` reads
+the selected work unit's stored meta, and `arc handoff write` uses `runHandoffWrite` in `lib/handoff/write.ts` to write
+its `Session Context`, next action, and freshness anchors. `compileStateFreshness` in `commands/agenda/context.ts`
+checks for state changes since the handoff. When context is absent, `compileResumeContext` uses the normal work-unit
+reads and adds checkout history. `runStoreArchive` in `lib/work-unit/verbs/archive-store.ts` clears the handoff
+context and its anchors when writing the completed meta.
+
+Git notes retire after a one-time import. The ref backend uses the identity to scope personal records and the work unit's
+UID to address its meta. `arc sync` exchanges records through `finishStoreSync` in `handlers/sync.ts`. This replaces the
+notes refspec, helper commands, push setting, ancestor search, rebase recovery, and optional notes setup. Legacy notes
+writes are refused by `refuseWriteIfStoreImported` in `lib/store/store-imported.ts`.
+
 ---
+
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md
 
 Context: tasks-foundational-gap-closure.md (Task 1.2)

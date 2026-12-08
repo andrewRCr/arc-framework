@@ -19,18 +19,28 @@ it.each([
   { args: ["--revise", "cut.json", "--apply", authority], reason: "unsupported", remedy: decomposeRevisionStep("origin") },
   { args: ["--discard"], reason: "unsupported", remedy: decomposeDiscardStep() },
   { args: ["--discard", "--apply", authority], reason: "unsupported", remedy: decomposeDiscardStep() },
-  { args: ["--finish"], reason: "finish-map-operand", remedy: "arc decompose origin --finish <cut-map>" },
-  { args: ["--finish", "--apply", authority], reason: "finish-map-operand", remedy: "arc decompose origin --finish <cut-map>" },
-])("refuses $args as clean canonical JSON", async ({ args, reason, remedy }) => {
+  { args: ["--finish"], reason: "unsupported", terminal: true, remedy: "Finishing a decomposition is unsupported on the in-repo storage backend." },
+  { args: ["--finish", "--apply", authority], reason: "unsupported", terminal: true, remedy: "Finishing a decomposition is unsupported on the in-repo storage backend." },
+])("refuses $args as clean canonical JSON", async ({ args, reason, remedy, terminal }) => {
   const result = await runArcNoTty(["--no-input", "decompose", "origin", ...args], root);
   expect(result.exitCode).toBe(1);
   expect(result.stdout.length).toBeGreaterThan(0);
   const report = JSON.parse(result.stdout);
-  expect(report).toMatchObject({ status: "refused", reason, class: "recoverable", remedy: { text: expect.stringContaining(remedy) } });
+  expect(report).toMatchObject({ status: "refused", reason, class: terminal ? "terminal" : "recoverable", remedy: { text: terminal ? remedy : expect.stringContaining(remedy) } });
   expect(result.stdout).toBe(`${canonicalize(report)}\n`);
   expect(result.stderr).toContain(`${reason}\n${report.remedy.text}\n`);
 });
-it("explains the stored cut modes and the base-advance refusal in help", async () => {
+it.each([
+  { args: ["--advance-base", "cut.json"], diagnostic: "unknown option '--advance-base'" },
+  { args: ["--finish", "cut.json"], diagnostic: "too many arguments for 'decompose'" },
+  { args: ["--finish", "cut.json", "--apply", authority], diagnostic: "too many arguments for 'decompose'" },
+])("rejects $args before dispatch", async ({ args, diagnostic }) => {
+  const result = await runArcNoTty(["decompose", "origin", ...args], root);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain(diagnostic);
+  expect(result.stdout).toBe("");
+});
+it("explains the stored cut modes in help", async () => {
   const result = await runArcNoTty(["decompose", "--help"], root);
   expect(result.exitCode).toBe(0);
   const help = result.stdout.replace(/\s+/gu, " ");
@@ -40,8 +50,6 @@ it("explains the stored cut modes and the base-advance refusal in help", async (
   const finishOption = result.stdout.match(/^ {2}--finish\b.*(?:\n {4,}\S.*)*/mu)?.[0].replace(/\s+/gu, " ");
   expect.soft(finishOption).toMatch(/\bpreview\b.*--finish(?=\.|\s+(?:without|on)\b)/iu);
   expect.soft(finishOption).toMatch(/--finish --apply <authority>/u);
-  expect.soft(finishOption).toMatch(/\b(?:cut-map|map operand)\b[^.]*\bin-repo\b[^.]*\bonly\b/iu);
   expect(help).toContain("--revise [cut-map] Emit a fresh map without an operand");
   expect(help).toContain("--discard Preview discarding a stored cut");
-  expect(help).toContain("--advance-base <cut-map> Unsupported for stored cuts");
 });

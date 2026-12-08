@@ -8,10 +8,10 @@ import { validateManagedPath, type ManagedPath } from "../kernel/index.js";
 import type { Store } from "./contract.js";
 import type { StoreRecord } from "./read.js";
 import type { Remedy, StoreRefusal } from "./refusal.js";
-import { readWorkUnit, readLifecycleMetaFields, workUnitMetaPath } from "./lifecycle-write.js";
+import { readWorkUnitTaskList, readWorkUnit, readLifecycleMetaFields, workUnitMetaPath } from "./lifecycle-write.js";
 import { checkAdvancingPause } from "./lifecycle-pause.js";
 import { lifecycleRecordPath } from "./lifecycle-record-path.js";
-import { recordReferences, type OwnerIdentity } from "./identity.js";
+import { type OwnerIdentity } from "./identity.js";
 import { describeRecordConflicts, recordConflictRefusal } from "./conflict-diagnostics.js";
 import { resolveLastCompletedTask, resolveTaskListCursor } from "../task-list/cursor.js";
 import { attestArgv, attestNewRootArgv, spineRemedy } from "../../scripts/integration/spine-refusal.js";
@@ -56,8 +56,8 @@ async function readMetadata(ports: AttestInputPorts, name: string, newRoot: bool
   try { metaContent = await ports.readFile(materializeArcPath(ports.cwd, metaPath)); }
   catch {
     const archived = await ports.readArchivedMeta(name);
-    if (!newRoot || archived?.location !== "completed") return { status: "rejected",
-      reason: `\`arc attest\` requires an active record, or an archived record with \`--new-root\`, for \`${name}\`.`,
+    if (archived?.location !== "completed") return { status: "rejected",
+      reason: `\`arc attest\` requires an active or archived record for \`${name}\`.`,
       remedy: spineRemedy("Candidate attestation requires a resolvable work-unit record.",
         "Inspect the work-unit lifecycle state", ["arc", "status", name, "--json"]) };
     metaPath = validateManagedPath(archived.path);
@@ -72,7 +72,7 @@ async function readTasks(ports: AttestInputPorts, basis: Metadata, name: string,
     const pause = await checkAdvancingPause(ports.store, name, basis.primary);
     if (pause.status === "rejected") return { status: "rejected", reason: pause.reason,
       remedy: pause.remedy ?? pause.refusal?.remedy ?? { text: "Repair the pause fields, then retry." } };
-    const task = await ports.store.read({ reference: recordReferences["work-item/task-list"](basis.primary.reference.owner) });
+    const task = await readWorkUnitTaskList(ports.store, basis.primary.reference.owner);
     if (task.status === "refused") return { status: "rejected", reason: task.refusal.condition,
       remedy: task.refusal.remedy, refusal: task.refusal };
     if (task.result.conflicts.length > 0) {
@@ -98,8 +98,8 @@ export async function readAttestInput(ports: AttestInputPorts, name: string, new
   const basis = await readMetadata(ports, name, newRoot);
   if ("status" in basis) return basis;
   const lifecycle = basis.meta.state;
-  if (lifecycle !== "Active" && lifecycle !== "Integrating" && !(lifecycle === "Shipped" && newRoot)) return {
-    status: "rejected", reason: `\`arc attest\` requires \`${name}\` to be Active or Integrating, or Shipped with \`--new-root\`.`,
+  if (lifecycle !== "Active" && lifecycle !== "Integrating" && lifecycle !== "Shipped") return {
+    status: "rejected", reason: `\`arc attest\` requires \`${name}\` to be Active, Integrating, or Shipped.`,
     remedy: spineRemedy("Candidate attestation runs only from an active publication lifecycle.",
       "Inspect the work-unit lifecycle state", ["arc", "status", name, "--json"]) };
   const tasks = await readTasks(ports, basis, name, newRoot);

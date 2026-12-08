@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { listInbox } from "../../../src/lib/inbox/listing.js";
 import { resolveQueueExecutionOffer } from "../../../src/lib/inbox/offer.js";
 import { listErrandQueue, setErrandQueue } from "../../../src/lib/inbox/queue.js";
+import type { InboxContext } from "../../../src/lib/inbox/types.js";
 import { removeInboxEntry } from "../../../src/lib/inbox/removal.js";
 import { routeEntry } from "../../../src/lib/inbox/route.js";
 import { SlugSchema } from "../../../src/lib/kernel/index.js";
@@ -13,6 +14,14 @@ import { readProjectionEditRights } from "../../../src/lib/store/projection/righ
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
 import { softWrappedPattern, softWrappedProse } from "../../helpers/soft-wrapped-prose.js";
 import { success } from "../../helpers/store/suite-tools.js";
+
+/** The version the queue lists now, or a malformed queue's found version, which every set must carry. */
+async function listedVersion(context: InboxContext): Promise<string | null> {
+  const listed = await listErrandQueue(context);
+  if (listed.state !== "refused") return listed.version;
+  if (listed.code === "record-malformed" && listed.foundVersion !== undefined) return listed.foundVersion;
+  throw new Error(`The queue listing refused: ${listed.reason}`);
+}
 
 const root = resolve(import.meta.dirname, "../../../../..");
 
@@ -56,6 +65,75 @@ describe("routing workflow contract", () => {
     expect(gate).toMatch(/\binbound\b[^.]*\b(?:delete|remove)\b[^.]*\barc save\b/iu);
     expect(gate).toMatch(/\bmov(?:e|ed)\b[^.]*\b(?:already|skip)\b/iu);
     expect(gate).toMatch(/\bre-?run\b[^.]*\bboth\b/iu);
+  });
+
+  it("checks a work unit's inbound entries at each planning stage's start", async () => {
+    const spec = await shipped("system/workflows/arc/create-spec.md");
+    const [tasks, renderedTasks] = await Promise.all([
+      readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/generate-tasks.template.md"), "utf8"),
+      readFile(resolve(root, ".arc/system/workflows/arc/generate-tasks.md"), "utf8"),
+    ]);
+    expect(renderedTasks).toBe(tasks);
+    expect(section(tasks, "arc:", "---")).toContain("- route-discovered-work");
+    const specStart = section(spec, "## Resolve depth & Class", "## Conduct discovery");
+    expect(specStart).toContain("### Inbound entry check");
+    expect(specStart.indexOf("](#inbound-entry-check)"), "entries settle before the readiness check")
+      .toBeLessThan(specStart.indexOf("[assess-draft-readiness]"));
+    expect(specStart.indexOf("](#inbound-entry-check)")).toBeGreaterThan(-1);
+    expect(tasks.indexOf("## Inbound entry check"), "the entry check runs before the depth read")
+      .toBeLessThan(tasks.indexOf("## Resolve depth & Class"));
+    for (const workflow of [spec, tasks]) {
+      const entryCheck = section(workflow, "Inbound entry check\n", "\n## ");
+      expect(entryCheck).toContain("`arc inbox personal --target {name} --json`");
+      expect(entryCheck).toContain("`arc inbox <list> --json`");
+      expect(entryCheck).toContain("door: owner's planning pass");
+      expect(entryCheck, "every entry settles at each check").not.toMatch(/\bdefer/iu);
+      expect(entryCheck).toMatch(/\bcontinue\s+only\s+once\b[^.]*`clear`[^.]*\bpending\s+count\s+is\s+zero\b/iu);
+      expect(entryCheck, "either source alone fires routing")
+        .toMatch(/\bpending\s+count\s+is\s+nonzero\s+or\s+the\s+personal\s+listing\s+is\s+`named`/iu);
+    }
+    expect(section(spec, "## Finalize", "## Next Step"), "spec creation checks only at its start").not.toContain("#inbound-entry-check");
+    expect(section(spec, "### Inbound entry check", "\n## "), "a rejection's reason has a home without a draft")
+      .toMatch(/\bno\s+draft\b[^.]*`notes-\{name\}\.md`/iu);
+    expect(tasks.indexOf("](#inbound-entry-check) first"), "entries settle before the dependency read")
+      .toBeLessThan(tasks.indexOf("check whether dependencies are resolved"));
+    expect(tasks.indexOf("](#inbound-entry-check) first")).toBeGreaterThan(-1);
+    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "a later arrival waits for the next gate")
+      .toMatch(/\brouted\s+in\s+later\s+waits\s+for\s+activation's\s+pass,\s+or\s+for\s+verification's\s+when\s+the\s+work\s+unit\s+is\s+already\s+`Active`/iu);
+    expect(section(tasks, "## Finalize the task list", "## Task List Format"), "task generation does not check again")
+      .not.toContain("#inbound-entry-check");
+    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "dispositions outlive the draft")
+      .toMatch(/\brejection\s+or\s+dismissal\b[^.]*`notes-\{name\}\.md`/iu);
+  });
+
+  it("reads a work unit's inbound list by its UID when the slug is a reserved inbox name", async () => {
+    const packaged = (path: string) => readFile(resolve(root, "packages/arc-framework/arc", path), "utf8");
+    for (const [path, read] of [["system/workflows/arc/create-spec.md", shipped], ["system/workflows/arc/draft-design.md", shipped],
+      // A project may override this configurable method, so only its packaged default is pinned.
+      ["system/methods/assess-draft-readiness.md", packaged],
+      ["system/workflows/arc/work-unit-lifecycle/activate-work-unit.md", shipped],
+      ["system/workflows/arc/work-unit-lifecycle/verify-work-unit.md", shipped],
+      ["system/workflows/arc/generate-tasks.template.md", packaged]] as const) {
+      const reads = (await read(path)).split(/\n\n/u).filter(block => /`arc inbox (?:\{name\}|<slug>|<list>)/u.test(block));
+      expect(reads.length, path).toBeGreaterThan(0);
+      for (const read of reads) {
+        expect(read, path).toMatch(/\bUID\b[^.]*`personal`\s+or\s+`project`/u);
+        expect(read, `${path}: the capture filter keeps the slug`).not.toMatch(/\bUID\s+in\s+place\s+of\s+`\{name\}`/u);
+      }
+    }
+  });
+
+  it("clears a settled inbound entry by deleting its row and saving in spec creation and verification", async () => {
+    expect(section(await shipped("system/workflows/arc/create-spec.md"), "### Inbound entry check", "\n## "),
+      "an edit is stored before either kind of source is removed").toMatch(/\bbefore\s+removing\s+any\s+source\b/iu);
+    for (const path of ["system/workflows/arc/create-spec.md",
+      "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"]) {
+      const workflow = await shipped(path);
+      expect(workflow, path).toMatch(/\binbound\s+entry\b[^.]*\brejected\b[^.]*\bdelete\s+that\s+row\b[^.]*\barc\s+save\b/iu);
+      expect(workflow, path).toMatch(/\bmoved\s+entry\s+has\s+already\s+left\s+the\s+list\b/iu);
+      expect(workflow, `${path}: a rewrite binds to the reviewed version`)
+        .toMatch(/\brewrite\s+it\s+in\s+place\s+at\s+its\s+listed\s+version\b/iu);
+    }
   });
 
   it("carries routing outcomes out through the routing verb, with no writer line or owner adoption", async () => {
@@ -197,7 +275,7 @@ describe("routing workflow contract", () => {
     await routeEntry({ to: "personal", section: "Errand", content: entry("11223344", "Previously queued") }, h.context);
     const queued = { inbox: "personal", id: "11223344" };
     const members = [queued];
-    expect(await setErrandQueue({ schemaVersion: 1, members }, h.context)).toMatchObject({ state: "set", members });
+    expect(await setErrandQueue({ schemaVersion: 1, members, expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set", members });
     await routeEntry({ to: "personal", section: "Errand", content: entry("55667788", "New capture") }, h.context);
     expect(await listInbox({ list: "personal" }, h.context))
       .toMatchObject({ entries: expect.arrayContaining([expect.objectContaining({ id: queued.id }),
@@ -239,7 +317,9 @@ describe("routing workflow contract", () => {
     const reads = section(workflow, "### 1. Read the inbox", "### 2.");
     expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+only\s+reads[^.]*at\s+once/u));
     expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+would\s+write\s+before[^.]*separate\s+decision/u));
-    expect(reads).toMatch(softWrappedPattern(/just\s+before\s+running\s+a\s+confirmed\s+repair,\s+read\s+again[^.]*another\s+session\s+repaired\s+it[^.]*instead\s+of\s+writing/iu));
+    expect(reads).toMatch(softWrappedPattern(/just\s+before\s+running\s+a\s+confirmed\s+repair,\s+read\s+again[^.]*another\s+session\s+changed\s+the\s+queue[^.]*instead\s+of\s+writing/iu));
+    expect(reads).toMatch(softWrappedPattern(/refuses\s+with\s+a\s+`foundVersion`\s+other\s+than\s+the\s+one\s+the\s+confirmed\s+repair\s+was\s+read\s+at[^.]*bring\s+it\s+back\s+to\s+the\s+Owner/u));
+    expect(reads).toMatch(softWrappedPattern(/pass\s+that\s+unchanged\s+`foundVersion`\s+as\s+the\s+repair's\s+`expectedVersion`/u));
     const split = section(workflow, "Split a capture", "- **Survivor**");
     expect(split).toMatch(softWrappedPattern(/remedy\s+that\s+changes\s+it[^.]*`arc reopen`[^.]*own\s+decision/u));
   });
@@ -276,7 +356,7 @@ describe("routing workflow contract", () => {
     const ids = ["11223344", "55667788", "aabbccdd"];
     await h.inbox("personal", ids.map(id => entry(id, `Capture ${id}`)).join("\n\n"));
     const members = ids.map(id => ({ inbox: "personal", id }));
-    expect(await setErrandQueue({ schemaVersion: 1, members }, h.context)).toMatchObject({ state: "set", members });
+    expect(await setErrandQueue({ schemaVersion: 1, members, expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set", members });
     const [moved, removed, kept] = await rows(h, "personal");
     if (!moved || !removed || !kept) throw new Error("Expected three queued captures");
 
@@ -299,7 +379,7 @@ describe("routing workflow contract", () => {
       /\b(?:interrupted|earlier)\b[^.]*\b(?:landed|settled|completed)\b/iu);
 
     const repaired = [{ inbox: "project", id: moved.id }, { inbox: "personal", id: kept.id }];
-    expect(await setErrandQueue({ schemaVersion: 1, members: repaired }, h.context)).toMatchObject({ state: "set", members: repaired });
+    expect(await setErrandQueue({ schemaVersion: 1, members: repaired, expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set", members: repaired });
     expect(await resolveQueueExecutionOffer(h.context)).toMatchObject({
       status: "ok", result: { nextOffer: { key: `project:${moved.id}` }, leftOut: [], skipped: [] },
     });
@@ -319,7 +399,7 @@ describe("routing workflow contract", () => {
     const member = { inbox: "personal", id };
     const [original] = await rows(h, "personal");
     if (!original) throw new Error("Expected the original capture");
-    expect(await setErrandQueue({ schemaVersion: 1, members: [member] }, h.context)).toMatchObject({ state: "set" });
+    expect(await setErrandQueue({ schemaVersion: 1, members: [member], expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set" });
     const move = { from: "personal", to, entryId: id, expectedVersion: original.version };
     expect(await routeEntry(move, h.context)).toMatchObject({ state: "routed" });
     success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
@@ -335,7 +415,7 @@ describe("routing workflow contract", () => {
       /\b(?:lands|settles|succeeds)\b[^.]*\bqueue\b/iu);
 
     expect(await routeEntry({ ...move, expectedVersion: survivor.version }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
-    expect(await setErrandQueue({ schemaVersion: 1, members: [] }, h.context)).toMatchObject({ state: "set", members: [] });
+    expect(await setErrandQueue({ schemaVersion: 1, members: [], expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set", members: [] });
     expect(await rows(h, "personal")).toEqual([]);
     expect(await rows(h, to)).toMatchObject([{ id, raw: expect.stringContaining("Surviving field notes") }]);
     expect(await resolveQueueExecutionOffer(h.context))

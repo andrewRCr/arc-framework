@@ -29,9 +29,10 @@ export type ProjectionAdoptionVerdict =
   | { readonly kind: "refused"; readonly mark: RefusedMark; readonly stat: FileStat | null; readonly readFailure?: true };
 
 /** An accepted mint retains its initial authored input obligation until that file can be read. */
-export function missingMintedMetadataMark(): RefusedMark {
+export function missingMintedMetadataMark(checkout?: string): RefusedMark {
   return { reason: "The stub was created, but its authored metadata file is missing.",
-    remedy: { text: "Restore the authored metadata file, then retry adoption." } };
+    remedy: { text: checkout === undefined ? "Restore the authored metadata file."
+      : `Restore the authored metadata file, then run arc save from ${checkout}.` } };
 }
 
 /** Apply protection, link, existence, and primary-creation rules in the adopter's ordinary order. */
@@ -54,7 +55,7 @@ export async function inspectProjectionAdoption(root: AdoptionObservationRoot, p
   }
   if (reference.kind === "work-item/meta") return { kind: "refused", stat, mark: {
     reason: "New work-unit metadata must be created through arc stub.",
-    remedy: { text: "Create the stub in its backlog folder with arc stub, then retry adoption." },
+    remedy: { text: `Create the stub in its backlog folder with arc stub, then run arc save from ${root.checkout}.` },
   } };
   const text = bytes.toString("utf8"), markdown = path.endsWith(".md");
   return { kind: "new", reference, read, file: { content: markdown ? parseStampedFile(text).content : text.replaceAll("\r\n", "\n"),

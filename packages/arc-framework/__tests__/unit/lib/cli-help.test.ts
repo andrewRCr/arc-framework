@@ -39,24 +39,26 @@ describe("ARC help", () => {
 
   it("wraps qualifiers beside long registered command terms at 80 columns", () => {
     const root = program();
+    root.configureOutput({ getOutHelpWidth: () => 80 });
     const review = root.command("review").description("Review work");
-    review.command("planning-lane <base> <head>").option("--json", "Emit JSON");
+    review.command("pre-publication <name>").option("--json", "Print the review procedure as JSON");
     applyArcHelp(root);
-    const help = review.helpInformation();
-    expect(help).toContain("planning-lane [options] <base> <head>");
-    expect(help.replace(/\s+/gu, " ")).toContain("Classify a Git change for planning clearance");
-    expect(help.split("\n").every((line) => line.length <= 80)).toBe(true);
+    const lines = review.helpInformation().split("\n");
+    const row = lines.findIndex((line) => /^\s+pre-publication\b/u.test(line));
+    expect(lines[row]).toMatch(/pre-publication \[options\] <name>\s+Resolve a work unit's pre-publication review$/u);
+    expect(lines[row + 1]).toMatch(/^\s+procedure$/u);
+    expect(lines.slice(row, row + 2).every((line) => line.length <= 80)).toBe(true);
   });
 
   it("groups status options in task order without changing registration order", () => {
     const root = program();
     const status = root.command("status [slug]");
     for (const flag of ["--session-init", "--session-handoff", "--recover", "--user", "--project", "--fetch", "--local",
-      "--no-fetch", "--staged", "--write", "--write-compaction-seed", "--json"]) status.option(flag, flag);
+      "--no-fetch", "--write-compaction-seed", "--json"]) status.option(flag, flag);
     const order = status.options.map((option) => option.flags);
     applyArcHelp(root);
     const help = status.helpInformation();
-    const headings = ["Examples:", "Work views:", "Session context:", "Refresh:", "Project rendering:",
+    const headings = ["Examples:", "Work views:", "Session context:", "Refresh:",
       "Context writes:", "Options:", "Global options:", "Defaults:", "Choose one:"];
     for (let index = 1; index < headings.length; index += 1) {
       expect(help.indexOf(headings[index] ?? "")).toBeGreaterThan(help.indexOf(headings[index - 1] ?? ""));

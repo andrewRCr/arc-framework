@@ -129,6 +129,17 @@ describe("arc config validate", () => {
     expectCleanStderr(result.stderr);
   });
 
+  it("warns about the retired task numbering setting", () => {
+    const root = fixtureRoot();
+    writeFileSync(join(root, "selected.yml"), "hooks.task_numbering: error\n");
+
+    const result = runConfigValidate(root, ["--file", "selected.yml"]);
+
+    expect(result.stdout).toContain("WARN  Unknown key: 'hooks.task_numbering' (possible typo?)");
+    expect(result.status).toBe(1);
+    expectCleanStderr(result.stderr);
+  });
+
   it("preserves a whitespace-bearing explicit path token exactly", () => {
     const root = fixtureRoot();
     const selected = " selected.yml ";

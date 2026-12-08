@@ -15,22 +15,21 @@ export interface HelpPage {
 export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, readonly string[]])[]>> = {
   "": [
     ["Inspect work and context:", ["status", "agenda", "view", "active", "locus", "inbox", "log", "recover"]],
-    ["Plan and organize work:", ["start", "stub", "promote", "demote", "rename", "cohort", "decompose", "plan", "set-class", "set-stage", "finalize", "repoint-design"]],
-    ["Run and resume work:", ["activate", "deactivate", "park", "pause", "handover", "resume", "materialize", "reopen", "abandon", "task", "wu", "attest", "candidate"]],
+    ["Plan and organize work:", ["start", "stub", "promote", "demote", "rename", "cohort", "decompose", "set-class", "set-stage", "finalize", "repoint-design"]],
+    ["Run and resume work:", ["activate", "deactivate", "pause", "handover", "resume", "materialize", "reopen", "abandon", "task", "wu", "attest", "candidate"]],
     ["Review and land work:", ["review", "publish", "integrate", "merge", "base", "delivery", "release", "archive", "teardown"]],
-    ["Run errands and synchronize:", ["errand", "route", "housekeep", "handoff", "edit", "save", "sync", "user"]],
+    ["Run errands and synchronize:", ["errand", "route", "handoff", "edit", "save", "sync", "user"]],
     ["Set up and maintain ARC:", ["init", "join", "editor", "update", "health", "diff", "selection", "check", "config", "schema", "store"]],
   ],
   review: [
     ["Choose review work:", ["pre-publication", "resolve", "changeset", "lane", "adversarial"]],
     ["Run and respond:", ["frontline", "hosted", "local", "respond", "reduce", "terminus"]],
     ["Check readiness:", ["status", "readiness", "checks", "change-request", "merge-method"]],
-    ["Clear planning changes:", ["planning-lane", "planning-grooming"]],
   ],
   user: [
     ["Inspect and synchronize:", ["status", "sync", "save", "load", "push", "fetch", "pull"]],
-    ["Manage workspaces:", ["add", "open", "close"]],
-    ["Maintain notes and inbox:", ["compact", "reconcile-references", "inbox-list", "inbox-mark-execute-bound", "inbox-remove"]],
+    ["Prepare an identity:", ["add"]],
+    ["Maintain notes and inbox:", ["compact", "reconcile-references", "inbox-list", "inbox-remove"]],
   ],
   errand: [
     ["Find and open work:", ["queue", "next", "check", "open", "link", "materialize"]],
@@ -65,7 +64,6 @@ const automaticRequestPaths = [
   "merge lock resolve",
   "merge lock hold",
   "merge lock release",
-  "user inbox-mark-execute-bound",
   "delivery authoring locate",
   "delivery authoring rematerialize",
   "delivery authoring rebind",
@@ -148,7 +146,6 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["Work views:", ["--project", "--user", "--conflicts"]],
       ["Session context:", ["--session-init", "--session-handoff", "--recover"]],
       ["Refresh:", ["--fetch", "--local", "--no-fetch"]],
-      ["Project rendering:", ["--staged", "--write"]],
       ["Context writes:", ["--write-compaction-seed"]],
       ["Options:", ["--json", "--help"]],
     ],
@@ -185,7 +182,6 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     ],
   },
   "review changeset resolve": { summary: COMMAND_SUMMARIES["review changeset resolve"], notes: requestNotes },
-  "review planning-grooming resolve": { summary: COMMAND_SUMMARIES["review planning-grooming resolve"], notes: requestNotes },
   "review frontline run": { summary: COMMAND_SUMMARIES["review frontline run"], notes: requestNotes },
   "review hosted await": { summary: COMMAND_SUMMARIES["review hosted await"], notes: [...requestNotes, ["Timing:",
     "timeoutSeconds defaults to review.hosted_await_timeout_seconds and initialPollIntervalSeconds to "

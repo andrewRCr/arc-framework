@@ -8,7 +8,6 @@
 import { makeInteractionContext } from "../helpers/interaction-context.js";
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 
-import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { UserFacingError } from "../../src/lib/errors.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
@@ -40,12 +39,6 @@ const mockRunUserFetch = vi.fn();
 const mockRunUserPull = vi.fn();
 const mockRunUserLoad = vi.fn();
 const mockRunUserAdd = vi.fn();
-const mockRunUserOpen = vi.fn();
-const mockRunUserClose = vi.fn();
-const mockFindStaleUserWuSubdirs = vi.fn();
-const mockListUserWuSubdirContents = vi.fn();
-const mockRemoveStaleUserWuSubdir = vi.fn();
-const mockReconcileRetiredSubdirsStandalone = vi.fn();
 const mockRunUserStatus = vi.fn();
 const mockRunUserSessionInitStatus = vi.fn();
 const mockRunUserCompact = vi.fn();
@@ -69,12 +62,6 @@ vi.mock("../../src/commands/user.js", () => ({
   runUserSave: (...args: unknown[]) => mockRunUserSave(...args),
   runUserLoad: (...args: unknown[]) => mockRunUserLoad(...args),
   runUserAdd: (...args: unknown[]) => mockRunUserAdd(...args),
-  runUserOpen: (...args: unknown[]) => mockRunUserOpen(...args),
-  runUserClose: (...args: unknown[]) => mockRunUserClose(...args),
-  findStaleUserWuSubdirs: (...args: unknown[]) => mockFindStaleUserWuSubdirs(...args),
-  listUserWuSubdirContents: (...args: unknown[]) => mockListUserWuSubdirContents(...args),
-  removeStaleUserWuSubdir: (...args: unknown[]) => mockRemoveStaleUserWuSubdir(...args),
-  reconcileRetiredSubdirsStandalone: (...args: unknown[]) => mockReconcileRetiredSubdirsStandalone(...args),
   runUserPush: (...args: unknown[]) => mockRunUserPush(...args),
   runUserFetch: (...args: unknown[]) => mockRunUserFetch(...args),
   runUserPull: (...args: unknown[]) => mockRunUserPull(...args),
@@ -176,7 +163,7 @@ vi.mock("../../src/handlers/push-recovery.js", () => ({
 
 const {
   handleUserAdd, handleUserPush, handleUserFetch, handleUserPull, handleUserLoad, handleUserStatus,
-  handleUserOpen, handleUserClose, handleUserCompact,
+  handleUserCompact,
 } = await import("../../src/handlers/user.js");
 
 /**
@@ -760,185 +747,5 @@ describe("handleUserStatus --json retrofit", () => {
     expect(parsed.error.code).toBe("NOT_IN_ARC_PROJECT");
     expect(parsed.error.message).toContain("Not inside an ARC project");
     expect(process.exitCode).toBe(1);
-  });
-});
-
-// --- handleUserOpen tests ---
-
-describe("handleUserOpen", () => {
-  // Git-notes user state is written and read only by the pre-flip build, which builds the in-repo store.
-  useInRepoStoreForEach();
-  beforeEach(() => {
-    vi.resetAllMocks();
-    resetMockDefaults();
-    mockResolveUserIdentity.mockResolvedValue("andrew");
-    mockReconcileRetiredSubdirsStandalone.mockResolvedValue(new Set());
-    mockFindStaleUserWuSubdirs.mockResolvedValue([]);
-    mockRunUserOpen.mockResolvedValue(undefined);
-    process.exitCode = undefined;
-  });
-
-  it("refuses off-branch workspace creation with the meta handoff remedy", async () => {
-    const h = createLifecycleHarness();
-    await handleUserOpen("feature-x", makeTestContext(), h.store);
-    expect(process.exitCode).toBe(1);
-    expect(mockLog.error).toHaveBeenCalledWith(expect.stringMatching(/unsupported.*meta.*session context.*arc handoff write/iu));
-    expect(mockRunUserOpen).not.toHaveBeenCalled();
-    expect(mockReconcileRetiredSubdirsStandalone).not.toHaveBeenCalled();
-  });
-
-  it("opens the WU subdir without prompting when no stale subdirs exist", async () => {
-    await handleUserOpen("feature-x", makeTestContext());
-
-    expect(mockSelect).not.toHaveBeenCalled();
-    expect(mockRemoveStaleUserWuSubdir).not.toHaveBeenCalled();
-    expect(mockRunUserOpen).toHaveBeenCalledWith(
-      expect.objectContaining({ identity: "andrew", wuName: "feature-x" }),
-    );
-  });
-
-  it("reconciles a shipped retired subdir up front, with no prompt", async () => {
-    // The reconcile clears the shipped subdir; nothing residual remains to prompt over.
-    mockReconcileRetiredSubdirsStandalone.mockResolvedValue(new Set(["shipped-wu"]));
-    mockFindStaleUserWuSubdirs.mockResolvedValue([]);
-
-    await handleUserOpen("feature-x", makeTestContext());
-
-    expect(mockReconcileRetiredSubdirsStandalone).toHaveBeenCalledWith(
-      expect.objectContaining({ identity: "andrew" }),
-    );
-    expect(mockSelect).not.toHaveBeenCalled();
-    expect(mockRemoveStaleUserWuSubdir).not.toHaveBeenCalled();
-    expect(mockRunUserOpen).toHaveBeenCalled();
-  });
-
-  it("surfaces a residual unresolvable subdir with a default-keep, non-destructive prompt", async () => {
-    mockFindStaleUserWuSubdirs.mockResolvedValue(["prior-wu"]);
-    mockSelect.mockResolvedValue("keep");
-
-    await handleUserOpen("feature-x", makeTestContext());
-
-    expect(mockSelect).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: expect.stringContaining("Stale subdir user/andrew/prior-wu/"),
-        initialValue: "keep",
-      }),
-    );
-    // Default keep is non-destructive: the subdir survives and the open proceeds.
-    expect(mockRemoveStaleUserWuSubdir).not.toHaveBeenCalled();
-    expect(mockRunUserOpen).toHaveBeenCalled();
-  });
-
-  it("auto-skips to keep under a non-interactive environment — no prompt, no removal, no abort", async () => {
-    nonInteractive = true;
-    mockFindStaleUserWuSubdirs.mockResolvedValue(["prior-wu"]);
-
-    await handleUserOpen("feature-x", makeTestContext());
-
-    expect(mockSelect).not.toHaveBeenCalled();
-    expect(mockRemoveStaleUserWuSubdir).not.toHaveBeenCalled();
-    expect(mockRunUserOpen).toHaveBeenCalledWith(
-      expect.objectContaining({ identity: "andrew", wuName: "feature-x" }),
-    );
-  });
-
-  it("inspect lists subdir contents and re-prompts", async () => {
-    mockFindStaleUserWuSubdirs.mockResolvedValue(["prior-wu"]);
-    mockListUserWuSubdirContents.mockResolvedValue([
-      { name: "SESSION-NOTES.md", size: 123 },
-    ]);
-    mockSelect.mockResolvedValueOnce("inspect").mockResolvedValueOnce("remove");
-
-    await handleUserOpen("feature-x", makeTestContext());
-
-    expect(mockListUserWuSubdirContents).toHaveBeenCalledWith(
-      expect.objectContaining({ identity: "andrew", subdir: "prior-wu" }),
-    );
-    expect(mockSelect).toHaveBeenCalledTimes(2);
-    expect(mockNote).toHaveBeenCalledWith(
-      expect.stringContaining("SESSION-NOTES.md"),
-      expect.stringContaining("Contents of user/andrew/prior-wu/"),
-    );
-    expect(mockRemoveStaleUserWuSubdir).toHaveBeenCalledWith(
-      expect.objectContaining({ identity: "andrew", subdir: "prior-wu" }),
-    );
-    expect(mockRunUserOpen).toHaveBeenCalled();
-  });
-
-  it("`remove` deletes the residual stale subdir and proceeds to runUserOpen", async () => {
-    mockFindStaleUserWuSubdirs.mockResolvedValue(["prior-wu"]);
-    mockSelect.mockResolvedValue("remove");
-
-    await handleUserOpen("feature-x", makeTestContext());
-
-    expect(mockRemoveStaleUserWuSubdir).toHaveBeenCalledWith(
-      expect.objectContaining({ identity: "andrew", subdir: "prior-wu" }),
-    );
-    expect(mockRunUserOpen).toHaveBeenCalledAfter(
-      mockRemoveStaleUserWuSubdir as unknown as Mock,
-    );
-  });
-
-  it("a cancelled prompt keeps the subdir and still opens — never aborts", async () => {
-    mockFindStaleUserWuSubdirs.mockResolvedValue(["prior-wu"]);
-    mockSelect.mockResolvedValue(Symbol("cancel"));
-    mockIsCancel.mockReturnValue(true);
-
-    await handleUserOpen("feature-x", makeTestContext());
-
-    expect(mockRemoveStaleUserWuSubdir).not.toHaveBeenCalled();
-    expect(mockRunUserOpen).toHaveBeenCalled();
-  });
-
-  it("surfaces a clear error when identity is missing", async () => {
-    mockResolveUserIdentity.mockRejectedValue(
-      new UserFacingError({
-        code: "IDENTITY_MISSING",
-        whatHappened: "No identity configured.",
-        why: "User commands require arc.identity to be set in git config.",
-        whatToDo: "Run 'arc init' first.",
-      }),
-    );
-
-    // The file-scoped isHandledError mock returns false, so a UserFacingError
-    // re-throws out of the handler. The behavior we're asserting is that the
-    // open path short-circuits — no stale-prompt and no runUserOpen.
-    await expect(handleUserOpen("feature-x", makeTestContext())).rejects.toThrow(UserFacingError);
-    expect(mockFindStaleUserWuSubdirs).not.toHaveBeenCalled();
-    expect(mockRunUserOpen).not.toHaveBeenCalled();
-  });
-});
-
-// --- handleUserClose tests ---
-
-describe("handleUserClose", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    resetMockDefaults();
-    mockResolveUserIdentity.mockResolvedValue("andrew");
-    mockRunUserClose.mockResolvedValue(undefined);
-    process.exitCode = undefined;
-  });
-
-  it("calls runUserClose with the resolved identity and target WU", async () => {
-    await handleUserClose("feature-x");
-
-    expect(mockRunUserClose).toHaveBeenCalledWith(
-      expect.objectContaining({ identity: "andrew", wuName: "feature-x" }),
-    );
-  });
-
-  it("surfaces a clear error when identity is missing", async () => {
-    mockResolveUserIdentity.mockRejectedValue(
-      new UserFacingError({
-        code: "IDENTITY_MISSING",
-        whatHappened: "No identity configured.",
-        why: "User commands require arc.identity to be set in git config.",
-        whatToDo: "Run 'arc init' first.",
-      }),
-    );
-
-    await expect(handleUserClose("feature-x")).rejects.toThrow(UserFacingError);
-    expect(mockRunUserClose).not.toHaveBeenCalled();
   });
 });

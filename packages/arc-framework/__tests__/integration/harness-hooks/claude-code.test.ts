@@ -1,3 +1,4 @@
+import { resolvePackagedInstall } from "../../helpers/init-temp-repo.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,7 +7,6 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import type { Recipe } from "../../../src/lib/types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(__dirname, "../../..");
@@ -75,21 +75,22 @@ function hookStdin(hookEventName: string, agentId?: string): string {
 }
 
 describe("Claude Code compaction recovery hook recipe", () => {
-  it("ships every recipe artifact through init-recipe.json", () => {
-    const recipe = readJson<Recipe>(resolve(packageRoot, "init-recipe.json"));
+  it("ships every recipe artifact through init-recipe.json", async () => {
+    const { installed } = await resolvePackagedInstall();
+    const templatePaths = installed.map(({ templatePath }) => templatePath);
 
-    expect(recipe.include_files).toEqual(expect.arrayContaining([
+    expect(templatePaths).toEqual(expect.arrayContaining([
       "system/.internal/harness-hooks/claude-code/compaction-recovery.settings.json",
       "system/.internal/harness-hooks/common/pre-compact-seed.mjs",
       "system/.internal/harness-hooks/common/session-start-compact.mjs",
     ]));
-    expect(recipe.include_files).not.toContain(
+    expect(templatePaths).not.toContain(
       "system/.internal/harness-hooks/claude-code/session-start-clear.mjs",
     );
-    expect(recipe.include_files).not.toContain(
+    expect(templatePaths).not.toContain(
       "system/.internal/harness-hooks/claude-code/pre-compact-seed.mjs",
     );
-    expect(recipe.include_files).not.toContain(
+    expect(templatePaths).not.toContain(
       "system/.internal/harness-hooks/claude-code/session-start-compact.mjs",
     );
   });

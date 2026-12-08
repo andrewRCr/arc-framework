@@ -327,11 +327,10 @@ Blank lines required:
   rule already covers this when either is multi-line; this makes the separation explicit
   even when both are short
 
-**File-header metadata blocks follow a different rule** from content lists. The bullet block
-at the top of a `meta-*`, `draft-*`, `spec-*`, or similar tracked-artifact metadata cluster is
-shape-mixed: key/value and enum-shaped fields (Origin, Spec, Task List, Branch, State, etc.)
-describe the doc; descriptive-prose fields (Purpose, Context) describe what the work is. The
-two shapes get different visual treatment:
+**File-header metadata blocks follow a different rule** from content lists. In the projected work-unit files
+such as `meta-*`, `draft-*`, and `spec-*`, key/value and enum fields describe the record. Purpose and Context
+describe the work. ARC saves these records in the store. A tracked spec review copy is an export of the stored
+spec. The two field shapes get different visual treatment.
 
 - Key/value and enum fields stay tight to each other — the cluster keeps its scan rhythm
 - Descriptive-prose fields (Purpose, Context, etc.) separate from neighbors with a blank

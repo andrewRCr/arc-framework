@@ -76,6 +76,13 @@ lock/unlock operations to the CLI is what the replacement verbs implement.
 - Teams that require evidence-grade regulated review need a separate system with that explicit operating and audit
   commitment; this architecture does not silently approximate one.
 
+**Amendment (2026-12-01):** The August 4 amendment's grooming auto-merge path retired when planning and inbox
+changes moved into the store. `arc review planning-grooming resolve`, implemented by
+`resolvePlanningGroomingReviewCommand` in `scripts/review-gate/policy/planning-grooming-command.ts`, requires an exact
+Git change set of eligible planning artifacts. Grooming updates those records in the store. A full-protection Errand
+uses the reviewed merge path. `arc errand merge` uses `mergeErrand` in `scripts/integration/errand-merge.ts` to release
+the configured draft lock for the approved target and merge that head directly, under [ADR-031].
+
 ---
 
 [ADR-028]: adr-028-compose-review-evidence-under-app-gate.md

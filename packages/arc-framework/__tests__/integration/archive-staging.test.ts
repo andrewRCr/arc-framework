@@ -23,7 +23,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { parseMetaProjectionRecord } from "../../src/lib/active/meta-reader.js";
 import { createUserIOContext } from "../../src/lib/io-context.js";
 import { getInternalTemplatePath } from "../../src/lib/paths.js";
-import { renderRoadmapFromIndex } from "../../src/lib/status/roadmap-regeneration-assert.js";
+import { renderRoadmapFromIndexViewResult } from "../../src/lib/status/roadmap-regeneration-assert.js";
 import { writeMetaPrUrl } from "../../src/lib/store/kinds/meta/writers.js";
 import { projectionSaveResult } from "../../src/lib/store/projection/save.js";
 import { buildExecutorContext } from "../../src/lib/work-unit/executor-context.js";
@@ -129,7 +129,8 @@ describe("executor staging — relocate + content rewrite leaves the meta fully 
       cwd: repo,
     });
     expect(stagedRoadmap).not.toContain("| `Integrating` | demo");
-    expect(stagedRoadmap).toBe(await renderRoadmapFromIndex({ cwd: repo, exec: makeGitExec(repo), baseBranch: "main" }));
+    const view = await renderRoadmapFromIndexViewResult({ cwd: repo, exec: makeGitExec(repo), baseBranch: "main" });
+    expect(stagedRoadmap).toBe(`${view.result.markdown.replace(/\n+$/, "")}\n`);
   });
 
   it("advises committing the archived PR URL and preserves the backfill through the save refusal's remedy", async () => {

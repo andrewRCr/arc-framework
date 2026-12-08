@@ -143,7 +143,9 @@ For `run-convergence-verification`, use only the typed action's `nextAction.requ
 `nextAction.verificationKind`, obtain a fresh verification evidence reference, replace only the
 `{verificationEvidenceRef}` operand in `nextAction.attestArgv`, and invoke that exact argv. Never select a
 verification scope in prose or substitute the Candidate root task-list reference. Complete the final forced merge
-check without an intervening commit.
+check without an intervening commit. Commit nothing between the attestation and re-entry either, including the review
+copy the attestation stages; for a single-PR integration, [`integrate-work-unit.md`](integrate-work-unit.md) Step 1
+commits that copy before its first push.
 
 - `skipped | no-op | pass-complete / none` — lane complete.
 - `owner-accepted / none` — standard lane complete by the Work Unit Owner's explicit accepted-risk decision.
@@ -210,8 +212,8 @@ Owner-accepted terminus into publication without classifying either as settled, 
 arc publish {name} --json
 ```
 
-The verb reads `Next Action` from the boundary it writes and `Last Completed` from the last closed task. Supply
-`--last-completed "{work}"` or `--action "{pointer}"` only when that read refuses or is wrong.
+The verb reads `Next Action` from the boundary it writes. Supply `--action "{pointer}"` only when that read refuses or
+is wrong.
 
 The executor fires `Active → Integrating` in one write, with the composed orientation and the publication boundary
 and any reservation. An advisory-only reconcile stops before transition; edit, run `arc check increment`, save with

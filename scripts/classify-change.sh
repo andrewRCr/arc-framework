@@ -7,9 +7,6 @@
 #
 #   classify <file>...   Decide a changed-file set as code (heavy) or docs (light).
 #   classify --stdin0    Same, but read NUL-delimited paths from standard input.
-#   lane --stdin0        Decide the legacy path-only scheduling lane.
-#   planning-lane <base> <head>
-#                       Decide exact-ref ARC planning clearance.
 #   tree-hash <ref>      Compute a rebase/squash-stable code-tree identity at a ref.
 #
 # The pure subcommands (classify, tree-hash) run without network. Whether a
@@ -27,7 +24,6 @@ readonly EX_USAGE=64
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 readonly CHANGE_FACTS_MODULE="${SCRIPT_DIR}/../packages/arc-framework/src/lib/change-facts.ts"
-readonly ARC_PLANNING_CLI="${ARC_PLANNING_CLI:-}"
 
 usage() {
   cat >&2 <<'EOF'
@@ -36,9 +32,6 @@ Usage: classify-change.sh <command> [args...]
 Commands:
   classify <file>...       Classify paths from argv
   classify --stdin0        Classify NUL-delimited paths from stdin
-  lane --stdin0            Classify NUL-delimited paths as auto or reviewed
-  planning-lane <base> <head>
-                            Classify canonical exact-ref changes as planning or reviewed
   portability --stdin0     Print true when a path can affect the portability suite
   integration --stdin0     Print true when a path can affect the integration suite on a light run
   tree-hash <ref>           Compute the code-tree hash at a git ref
@@ -63,32 +56,6 @@ cmd_classify() {
     return
   fi
   printf '%s\0' "$@" | node "${CHANGE_FACTS_MODULE}" classify-paths
-}
-
-# Preserve the legacy path-only scheduling lane without newline parsing.
-cmd_lane() {
-  if [[ "${1:-}" != "--stdin0" ]] || [[ "$#" -ne 1 ]]; then
-    echo "lane: paths must be supplied as NUL-delimited standard input" >&2
-    return "${EX_USAGE}"
-  fi
-  node "${CHANGE_FACTS_MODULE}" lane-paths
-}
-
-# planning-lane <base> <head> — run the trusted classifier against explicit
-# coordinates in the caller-selected data repository.
-cmd_planning_lane() {
-  local base="${1:-}" head="${2:-}"
-  if [[ -z "${base}" || -z "${head}" || "$#" -ne 2 ]]; then
-    echo "planning-lane: base and head refs are required" >&2
-    return "${EX_USAGE}"
-  fi
-  if [[ -n "${ARC_PLANNING_CLI}" ]]; then
-    node "${ARC_PLANNING_CLI}" review planning-lane "${base}" "${head}" \
-      --repository "${CLASSIFY_REPOSITORY_DIR:-$PWD}"
-    return
-  fi
-  npx arc review planning-lane "${base}" "${head}" \
-    --repository "${CLASSIFY_REPOSITORY_DIR:-$PWD}"
 }
 
 # portability --stdin0 — print `true` when any changed path belongs to the
@@ -251,14 +218,6 @@ main() {
     classify)
       shift
       cmd_classify "$@"
-      ;;
-    lane)
-      shift
-      cmd_lane "$@"
-      ;;
-    planning-lane)
-      shift
-      cmd_planning_lane "$@"
       ;;
     portability)
       shift

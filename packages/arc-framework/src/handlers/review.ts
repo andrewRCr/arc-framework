@@ -25,7 +25,7 @@ import { resolveReduceInvocation } from "../scripts/review-gate/runtime/reduce-i
 import { resolveFrontlineRunInvocation } from "../scripts/review-gate/runtime/frontline-invocation.js";
 import { createReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
 import { readReviewLane } from "../scripts/review-gate/runtime/lane-read-composition.js";
-import { buildPrePublicationResumeCommand, readPrePublicationCall, scopeJudgmentTargetExamined, prepareSavedPrePublicationJudgment, prePublicationCompositionInput, postAttestJudgmentMismatch,
+import { advancedPrePublicationReplayRefusal, missingAdvancedPrePublicationJudgment, rebindAdvancedPrePublicationReplay, buildPrePublicationResumeCommand, readPrePublicationCall, scopeJudgmentTargetExamined, prepareSavedPrePublicationJudgment, prePublicationCompositionInput, postAttestJudgmentMismatch,
   type ReviewPrePublicationJudgment } from "./review-pre-publication-replay.js";
 import { reviewDiscoverableCommandInputSchema } from "./review-request-schema.js";
 import { confirmReviewCorrectionLeg } from "../scripts/review-gate/policy/review-next-pass.js";
@@ -60,10 +60,6 @@ import {
   createGitExec,
   createRawGitExec,
 } from "../lib/io-context.js";
-import {
-  classifyPlanningLane,
-  resolveChangeSet,
-} from "../lib/change-facts.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import type { ConfigSettings } from "../lib/config/schema.js";
 import { RepositoryDeliveryPlanStore, RepositoryDeliveryStateStore } from "../lib/delivery/local-stores.js";
@@ -97,7 +93,6 @@ import {
   FrontlineResolveEnvelopeSchema,
   FrontlineRunEnvelopeSchema,
   ReviewChunkingResolveEnvelopeSchema,
-  PlanningGroomingReviewEnvelopeSchema,
   LocalAttestEnvelopeSchema,
   LocalPrepareEnvelopeSchema,
   LocalResumeEnvelopeSchema,
@@ -118,10 +113,6 @@ import {
   type ReviewChunkingResolveCommandRequest,
   type ReviewChunkingResolveRequest,
 } from "../scripts/review-gate/core/review-chunking-command-schema.js";
-import {
-  ReviewPlanningGroomingResolveRequestSchema,
-  type ReviewPlanningGroomingResolveRequest,
-} from "../scripts/review-gate/core/planning-grooming-command-schema.js";
 import {
   FrontlineRunCommandRequestSchema,
   FrontlineRunRequestSchema,
@@ -253,13 +244,6 @@ import { resolveReviewHeadRef } from "../scripts/review-gate/core/review-subject
 import { readMergeLockSetting } from "../scripts/review-gate/hosts/local/merge-lock-config.js";
 import { FrontlineSourceRegistry } from "../scripts/review-gate/policy/frontline-source.js";
 import { resolveReviewChunkingCommand } from "../scripts/review-gate/policy/review-chunking-command.js";
-import {
-  composePlanningGroomingMethodActivity,
-  resolvePlanningGroomingReviewCommand,
-} from
-  "../scripts/review-gate/policy/planning-grooming-command.js";
-import { createLocalReviewMethodFilePort } from
-  "../scripts/review-gate/hosts/local/method-files.js";
 import { CODERABBIT_FRONTLINE_REGISTRATION } from "../scripts/review-gate/providers/coderabbit/frontline-execution.js";
 import {
   HostedRequestEnvelopeSchema,
@@ -387,6 +371,7 @@ import {
   HostedIncrementalCoverageError,
   StaleLaneAttemptsError,
   StaleReviewTargetError,
+  hostedAwaitAdmissionRemedy,
   hostedRequestAdmissionRemedy,
   localPrepareAdmissionRemedy,
   reviewResolveError,
@@ -477,7 +462,6 @@ const REVIEW_JSON_COMMAND_PATHS = [] as const;
 /** Schema-discoverable request boundaries; every review request root is registered. */
 export const REVIEW_PUBLIC_REQUEST_SCHEMA_PATHS = [
   "review changeset resolve",
-  "review planning-grooming resolve",
   "review frontline run",
   "review resolve",
   "review hosted await",
@@ -496,25 +480,6 @@ export const REVIEW_PUBLIC_REQUEST_SCHEMA_PATHS = [
   "review local resume",
   "review terminus accept",
 ] as const;
-
-/** Syntax-owned exact-change input for the planning-lane classifier. */
-export const ReviewPlanningLaneInputSchema = z.object({
-  base: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u),
-  head: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u),
-  repository: z.string().trim().min(1).optional(),
-}).strict().refine(({ base, head }) => base.length === head.length, {
-  message: "base and head object ids must have the same width",
-});
-
-const reviewPlanningLaneInputRegistration = {
-  commandPath: "review planning-lane",
-  schema: ReviewPlanningLaneInputSchema,
-  schemaFields: {
-    "operand.base": "base",
-    "operand.head": "head",
-    "option.repository": "repository",
-  },
-} satisfies CommandInputRegistration;
 
 /** Canonical paths of the merge-lock commands sharing the same JSON request-source operand. */
 const MERGE_LOCK_JSON_COMMAND_PATHS = [
@@ -628,7 +593,6 @@ export const reviewCommandInputRegistrations = [
     schema: reviewDiscoverableCommandInputSchema(),
     schemaFields: { "operand.input": "input", "option.schema": "schema" },
   })),
-  reviewPlanningLaneInputRegistration,
   reviewChangeRequestInputRegistration,
   reviewChecksAwaitInputRegistration,
   reviewStatusInputRegistration,
@@ -1405,16 +1369,6 @@ export const reviewCommandInputPolicyDeclarations = [
     )],
   },
   {
-    commandPath: "review planning-grooming resolve", aliases: [], sites: [declareInteractionSite(
-      { file: "lib/change-facts.ts", kind: "subprocess", callee: "spawn", occurrence: 1 },
-      {
-        acquisition: "subprocess", schemaOwnership: "none", cancellation: "not-applicable",
-        automation: { noInput: "same", flags: [], acceptedSyntax: [] },
-        mutationBoundary: "planning-grooming exact diff read", subprocess: "close-stdin",
-      },
-    )],
-  },
-  {
     commandPath: "review frontline run", aliases: [], sites: [
       "scripts/review-gate/providers/coderabbit/executable.ts",
       "scripts/review-gate/providers/coderabbit/process.ts",
@@ -1428,165 +1382,6 @@ export const reviewCommandInputPolicyDeclarations = [
     )),
   },
 ] satisfies readonly CommandInputDeclaration[];
-
-export interface ReviewPlanningLaneOptions {
-  repository?: string;
-}
-
-export interface ReviewPlanningLaneHandlerDependencies {
-  classify(base: string, head: string, repository: string): Promise<"planning" | "reviewed">;
-  write(text: string): void;
-  writeError(text: string): void;
-  setExitCode(code: number): void;
-}
-
-function defaultReviewPlanningLaneDependencies(): ReviewPlanningLaneHandlerDependencies {
-  return {
-    classify: async (base, head, repository) => classifyPlanningLane(
-      await resolveChangeSet(createRawGitExec(repository), base, head),
-    ),
-    write: (text) => process.stdout.write(text),
-    writeError: (text) => process.stderr.write(text),
-    setExitCode: (code) => {
-      process.exitCode = code;
-    },
-  };
-}
-
-/** Ref names and short SHAs are refused, since the classifier reads two exact commits. */
-const PLANNING_LANE_OPERAND_REFUSAL = "planning-lane: <base> and <head> must be full commit SHAs of the same width "
-  + "(40 or 64 hex characters); resolve a ref or short SHA with `git rev-parse <ref>`\n";
-
-/**
- * Classify one exact Git change as planning or reviewed for the merge guard.
- *
- * @param base - Exact base commit SHA.
- * @param head - Exact proposed-head commit SHA.
- * @param options - Repository location containing both commits.
- * @param overrides - Test-only classifier and output boundaries.
- */
-export async function handleReviewPlanningLane(
-  base: string,
-  head: string,
-  options: ReviewPlanningLaneOptions,
-  overrides: Partial<ReviewPlanningLaneHandlerDependencies> = {},
-): Promise<void> {
-  const dependencies = { ...defaultReviewPlanningLaneDependencies(), ...overrides };
-  const input = ReviewPlanningLaneInputSchema.safeParse({
-    base,
-    head,
-    ...(options.repository === undefined ? {} : { repository: options.repository }),
-  });
-  if (!input.success) {
-    const fields = input.error.issues.map((issue) => issue.path[0]);
-    if (fields.some((field) => field !== "repository")) dependencies.writeError(PLANNING_LANE_OPERAND_REFUSAL);
-    if (fields.includes("repository")) dependencies.writeError("planning-lane: --repository must name a non-empty path\n");
-    dependencies.setExitCode(64);
-    return;
-  }
-  let result: "planning" | "reviewed";
-  try {
-    result = await dependencies.classify(
-      input.data.base,
-      input.data.head,
-      input.data.repository ?? process.cwd(),
-    );
-  } catch {
-    dependencies.writeError("planning-lane classification failed\n");
-    dependencies.setExitCode(1);
-    return;
-  }
-  dependencies.write(`${result}\n`);
-}
-
-export interface ReviewPlanningGroomingResolveHandlerDependencies {
-  resolveRoot(cwd: string): string | null;
-  readText(source: string): Promise<string>;
-  resolve(
-    request: ReviewPlanningGroomingResolveRequest,
-    root: string,
-    interaction: InteractionContext,
-  ): Promise<unknown>;
-  write(text: string): void;
-  setExitCode(code: number): void;
-}
-
-function defaultReviewPlanningGroomingResolveDependencies(
-  invocation: ReviewInvocationOptions = {},
-): ReviewPlanningGroomingResolveHandlerDependencies {
-  return {
-    ...defaultReviewHandlerBoundary(),
-    resolve: async (request, root, interaction) => {
-      const exec = createGitExec(interaction.subprocess);
-      const bound = resolveReviewInvocation({ ...invocation, cwd: root, exec });
-      const publisher = new RepositoryGitCommonStatePublisher(exec, root);
-      const [repositoryId, config] = await Promise.all([
-        resolveRepositoryIdentity(publisher, undefined, bound),
-        readConfigSettings(root),
-      ]);
-      const target = await deriveLocalReviewTarget({
-        exec,
-        cwd: root,
-        repositoryId,
-        baseRef: config.settings["branch.base"],
-      });
-      const [changeSet, live] = await Promise.all([
-        resolveChangeSet(createRawGitExec(root), target.diffBaseSha, target.headSha),
-        readLocalReviewLiveContext({ ...bound, exec, cwd: root }),
-      ]);
-      const context = live.context.workUnit === null && live.context.errand !== null
-        ? (() => {
-            const activity = composePlanningGroomingMethodActivity(
-              createLocalReviewMethodFilePort({ cwd: root }),
-            );
-            return {
-              state: "resolved" as const,
-              assurance: { workContext: "errand" as const, workClass: "none" as const },
-              activity: activity.activity,
-              diagnostics: activity.diagnostics,
-            };
-          })()
-        : {
-            state: "not-applicable" as const,
-            reason: "transient-vehicle-required" as const,
-          };
-      return resolvePlanningGroomingReviewCommand({ request, target, changeSet, context });
-    },
-  };
-}
-
-/**
- * Resolve one exact transient planning-grooming change to a closed exemption or
- * a fail-closed continuation into the ordinary review protocol.
- */
-export async function handleReviewPlanningGroomingResolve(
-  source: string,
-  overrides: Partial<ReviewPlanningGroomingResolveHandlerDependencies> = {},
-  suppliedContext?: InteractionContext,
-  invocation: ReviewInvocationOptions = {},
-): Promise<void> {
-  const context = suppliedContext ?? resolveProcessInteractionContext({
-    noInput: false,
-    machineReadable: true,
-    yes: "absent",
-  });
-  const dependencies = {
-    ...defaultReviewPlanningGroomingResolveDependencies(invocation),
-    ...overrides,
-  };
-  await executeReviewHandler({
-    mode: "review-planning-grooming-resolve",
-    source,
-    requestSchema: ReviewPlanningGroomingResolveRequestSchema,
-    resultSchema: PlanningGroomingReviewEnvelopeSchema,
-    dependencies,
-    execute: (request, root) => dependencies.resolve(
-      ReviewPlanningGroomingResolveRequestSchema.parse(request),
-      root,
-      context,
-    ),
-  });
-}
 
 export interface ReviewResolveHandlerDependencies {
   resolveRoot(cwd: string): string | null;
@@ -2138,7 +1933,7 @@ async function executeHostedReviewHandler(input: {
     submittedRequest = JSON.parse(await input.dependencies.readText(operand.data.input));
     request = input.requestSchema.parse(submittedRequest);
   } catch (error) {
-    emitHostedReviewError(input.mode, error, "request", input.dependencies);
+    emitHostedReviewError(input.mode, error, "request", input.dependencies, input.remedyFor?.(error));
     return;
   }
 
@@ -4026,6 +3821,7 @@ export async function handleReviewHostedAwait(
     resultSchema: HostedAwaitCommandResultSchema,
     dependencies,
     execute: dependencies.awaitResult,
+    remedyFor: hostedAwaitAdmissionRemedy,
   });
 }
 
@@ -4560,7 +4356,7 @@ export async function handleReviewPrePublication(
   const call = await readPrePublicationCall(input.data, dependencies);
   if (call.status === "failed") { emitFailure(call.error, call.stage); return; }
   const { root, schemaVersion: replaySchemaVersion } = call;
-  const replayInput = call.replay;
+  let replayInput = call.replay;
   let judgment = call.judgment;
 
   const emitOrderingConflict = (
@@ -4606,18 +4402,8 @@ export async function handleReviewPrePublication(
     dependencies.setExitCode(1);
   };
 
-  const emitAdvancedReplayRefusal = (reason: string): void => {
-    const refusal = ReviewCommandErrorEnvelopeSchema.parse({
-      schemaVersion: 1,
-      mode: "review-pre-publication",
-      diagnostics: [{ code: "invalid-input", message: reason }],
-      error: { code: "invalid-input", message: reason },
-      remedy: spineRemedy(
-        "The saved pre-publication command does not match the current Candidate boundary.",
-        "Re-enter the current Candidate's pre-publication procedure",
-        ["arc", "review", "pre-publication", input.data.name],
-      ),
-    });
+  const emitAdvancedReplayRefusal = (reason: string, reentry: "fresh-judgment" | "plain-reentry" = "fresh-judgment"): void => {
+    const refusal = advancedPrePublicationReplayRefusal(input.data.name, reason, reentry);
     dependencies.write(`${JSON.stringify(refusal)}\n`);
     dependencies.setExitCode(1);
   };
@@ -4654,6 +4440,9 @@ export async function handleReviewPrePublication(
       ? parsedPendingBoundary.data
       : null;
     const pending = pendingBoundary?.postAttestContinuation;
+    const beforeCompose = await dependencies.readCandidate(root, input.data.name);
+    const advance = replaySchemaVersion === 2 ? rebindAdvancedPrePublicationReplay(replayInput, beforeCompose) : null;
+    if (advance !== null) ({ replay: replayInput, judgment } = advance);
     const callerJudgment = judgment;
     const plainReentry = input.data.resume === undefined
       && input.data.selfReview === undefined
@@ -4666,12 +4455,13 @@ export async function handleReviewPrePublication(
     if (advancedBoundary !== null) {
       const reentry = await readAdvancedPrePublicationReentry({ root, workUnit: input.data.name,
         currentHead: currentRootHead, boundary: advancedBoundary, replay: replayInput,
-        orderingRecoveryPresent: orderingRecovery !== undefined, plainReentry }, dependencies);
+        orderingRecoveryPresent: orderingRecovery !== undefined, plainReentry, reboundFrom: advance?.priorSubject },
+      { ...dependencies, readCandidate: () => Promise.resolve(beforeCompose) });
       if (reentry.status === "ordering-conflict") {
         emitFailure(new Error(reentry.message), "execution", "attestation-ordering-conflict");
         return;
       }
-      if (reentry.status === "replay-refused") { emitAdvancedReplayRefusal(reentry.message); return; }
+      if (reentry.status === "replay-refused") { emitAdvancedReplayRefusal(reentry.message, "plain-reentry"); return; }
       if (reentry.status === "continued") { dependencies.write(`${JSON.stringify(reentry.envelope)}\n`); return; }
     }
     const savedReplay = pending !== undefined
@@ -4687,7 +4477,10 @@ export async function handleReviewPrePublication(
         scopeJudgmentTarget: savedReplay.scopeJudgmentTarget,
       };
     }
-    const beforeCompose = await dependencies.readCandidate(root, input.data.name);
+    if (replaySchemaVersion === 2 && missingAdvancedPrePublicationJudgment(beforeCompose, replayInput, savedReplay, input.data)) {
+      emitAdvancedReplayRefusal("The Candidate advanced through a verified response without a retained author judgment.");
+      return;
+    }
     if (replaySchemaVersion === 2 && beforeCompose.status === "current"
       && [replayInput, savedReplay, savedReplay === null ? null : pendingBoundary].some(retained =>
         retained?.candidateId !== undefined && (retained.candidateId !== beforeCompose.candidateId
@@ -4807,6 +4600,11 @@ export async function handleReviewPrePublication(
         : composition.code === "candidate-unexplained-delta" ? composition.code : undefined,
       orderingRecovery === undefined && composition.code === "candidate-unexplained-delta"
         ? composition.candidateContinuation : undefined);
+      return;
+    }
+    if (advance !== null && (composition.request.candidateId !== advance.replay.candidateId
+      || composition.request.candidate.subjectDigest !== advance.replay.candidateSubjectDigest)) {
+      emitAdvancedReplayRefusal("The Candidate changed while the retained author judgment was being composed.");
       return;
     }
     if (judgment.scopeJudgmentTarget !== undefined && !scopeJudgmentTargetExamined(

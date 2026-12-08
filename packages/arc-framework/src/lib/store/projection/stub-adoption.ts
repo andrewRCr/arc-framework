@@ -19,7 +19,7 @@ export function inspectProspectiveStub(container: Container, content: string, id
     const creation = stubCreationRemedy(container);
     return refused(`The prospective stub's metadata does not parse: ${error instanceof Error ? error.message : String(error)}`,
       creation === "" ? "Repair the metadata's H1 and core table in a valid backlog folder, then retry."
-        : `Repair the metadata's H1 and core table, or create the stub explicitly. ${creation} Then retry adoption.`);
+        : `Repair the metadata's H1 and core table, or create the stub explicitly. ${creation} Then run arc save from the checkout containing the proposed metadata.`);
   }
   if (owner !== null && owner !== identity) return refused(`The prospective stub names Owner ${owner}.`,
     `Name yourself (${identity}) as Owner, adopt the stub, then run arc handover ${container.slug} --to ${owner}.`);
@@ -30,7 +30,7 @@ export function inspectProspectiveStub(container: Container, content: string, id
     ...(fields.workClass === null ? {} : { cls: fields.workClass }),
     ...(container.placement.cohort.length === 0 ? {} : { cohort: container.placement.cohort.join("/") }),
   });
-  return verdict.status === "rejected" ? refused(verdict.reason, "Repair the named arc stub parameters in the metadata or path, then retry adoption.")
+  return verdict.status === "rejected" ? refused(verdict.reason, "Repair the named arc stub parameters in the metadata or path, then run arc save from the checkout containing the proposed metadata.")
     : { kind: "stub", params: verdict.params };
 }
 

@@ -398,29 +398,5 @@ describe("command-input no-input matrix", () => {
       async (entry) => { await terminatesInEveryContext(entry); },
     );
 
-    it("preserves explicitly selected inbox-title stdin", async () => {
-      const cwd = await createTempRepo("arc-command-input-inbox-e2e-");
-      repositories.push(cwd);
-      const initialized = await runArcNoTty(
-        ["--no-input", "init", "--name", "matrix", "--identity", "matrix"],
-        cwd,
-        { timeout: 10_000, env: { CI: "true" } },
-      );
-      expect(initialized.exitCode).toBe(0);
-      const configPath = join(cwd, ".arc", "system", "arc-config.yml");
-      const config = await readFile(configPath, "utf8");
-      await writeFile(configPath, config.replace("branch.protection: partial", "branch.protection: full"), "utf8");
-
-      const result = await runArcWithStdin(
-        ["--no-input", "errand", "open", "matrix-stdin", "--inbox-title-file", "-"],
-        cwd,
-        "Exact stdin title\n",
-        { timeout: 10_000, env: { CI: "true" } },
-      );
-
-      expect(result.exitCode).toBe(1);
-      expect(`${result.stdout}\n${result.stderr}`).toContain("Exact stdin title");
-      expect(await git(cwd, ["branch", "--show-current"])).toBe("main");
-    });
   });
 });

@@ -11,7 +11,6 @@
 import { Buffer } from "node:buffer";
 import { readFile, writeFile, mkdir, access, chmod, readdir, realpath, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { execa } from "execa";
 
 import type { IOContext } from "../commands/init.js";
 import type { UserIOContext } from "../commands/user.js";
@@ -21,11 +20,8 @@ import {
   createExecaGitExec,
   createExecaGitExecInput,
   createExecaRawGitExec,
-  environmentForGitCwd,
   MAX_GIT_OUTPUT_BYTES,
 } from "../lib/git/process-executor.js";
-import { GitProcessError, normalizeGitRejection } from "../lib/git/process-error.js";
-import { gitExecutable } from "../lib/git/executable.mjs";
 import { isGitObjectId } from "../lib/git/object-id.js";
 import { atomicWriteFile, exclusiveCreateFile } from "./fs.js";
 import type { InteractionContext } from "./command-input/interaction-context.js";
@@ -427,126 +423,6 @@ export async function readGitObjectBytes(
       : null;
   if (gitObjectKind === null) throw new Error(`Cannot read unsupported Git object kind: ${objectKind}.`);
   return (await createRawGitExec(cwd)(["cat-file", gitObjectKind, oid])).stdout;
-}
-
-/** Prepared verification-only ref transaction held until the caller releases it. */
-export interface GitRefVerificationLease {
-  release(): Promise<void>;
-}
-
-/**
- * Verify and lock one exact ref value without changing it.
- *
- * `git update-ref --stdin` holds the ref lock after `prepare` and releases it
- * only when the verification-only transaction is aborted. Callers can keep
- * the lease across a separate atomic installation without a ref-movement
- * window.
- *
- * @param cwd - Repository worktree used to resolve and lock the ref
- * @param ref - Full ref name to verify
- * @param expectedOid - Exact object ID the ref must retain
- * @returns A prepared verification lease whose release aborts the transaction
- */
-export async function prepareGitRefVerification(
-  cwd: string,
-  ref: string,
-  expectedOid: string,
-): Promise<GitRefVerificationLease> {
-  if (/[\0\r\n]/u.test(ref) || !isGitObjectId(expectedOid)) {
-    throw new Error("Cannot prepare an invalid Git ref verification.");
-  }
-  const args = ["update-ref", "--stdin"];
-  const env = environmentForGitCwd(cwd);
-  const subprocess = execa(gitExecutable(env), args, {
-    cwd,
-    env,
-    stdio: ["pipe", "pipe", "pipe"],
-    stripFinalNewline: false,
-    maxBuffer: MAX_GIT_OUTPUT_BYTES,
-    extendEnv: false,
-  });
-  const proc = subprocess.nodeChildProcess;
-  const terminalFailure = subprocess.then(
-    () => undefined,
-    (error: unknown) => normalizeGitRejection(error, { command: "git", args }),
-  );
-  const { stdin, stdout: processStdout, stderr: processStderr } = proc;
-  if (stdin === null || processStdout === null || processStderr === null) {
-    throw new Error("Git ref verification requires piped stdio.");
-  }
-  let stdout = "";
-  let stderr = "";
-  let prepared = false;
-  let released = false;
-  let prepareResolve: (() => void) | undefined;
-  let prepareReject: ((error: Error) => void) | undefined;
-  const preparedResult = new Promise<void>((resolve, reject) => {
-    prepareResolve = resolve;
-    prepareReject = reject;
-  });
-  const closed = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-    proc.on("close", (code, signal) => { resolve({ code, signal }); });
-  });
-  processStdout.setEncoding("utf8");
-  processStderr.setEncoding("utf8");
-  processStdout.on("data", (chunk: string) => {
-    stdout += chunk;
-    if (!prepared && stdout.includes("prepare: ok\n")) {
-      prepared = true;
-      prepareResolve?.();
-    }
-  });
-  processStderr.on("data", (chunk: string) => { stderr += chunk; });
-  proc.on("error", (error) => {
-    prepareReject?.(normalizeGitRejection(error, { command: "git", args }));
-  });
-  proc.on("close", (code, signal) => {
-    if (!prepared) {
-      prepareReject?.(new GitProcessError({
-        kind: "nonzero-exit",
-        command: "git",
-        args,
-        exitCode: code ?? undefined,
-        signal: signal ?? undefined,
-        stdout,
-        stderr,
-      }));
-    }
-  });
-  stdin.on("error", (error) => {
-    prepareReject?.(normalizeGitRejection(error, { command: "git", args }));
-  });
-  stdin.write(`start\nverify ${ref} ${expectedOid}\nprepare\n`);
-
-  try {
-    await preparedResult;
-  } catch (error) {
-    if (proc.exitCode === null && proc.signalCode === null) stdin.end("abort\n");
-    await closed;
-    throw (await terminalFailure) ?? error;
-  }
-
-  return {
-    release: async () => {
-      if (released) return;
-      released = true;
-      stdin.end("abort\n");
-      const result = await closed;
-      const terminalError = await terminalFailure;
-      if (terminalError !== undefined) throw terminalError;
-      if (result.code !== 0 || !stdout.includes("abort: ok\n")) {
-        throw new GitProcessError({
-          kind: "nonzero-exit",
-          command: "git",
-          args,
-          exitCode: result.code ?? undefined,
-          signal: result.signal ?? undefined,
-          stdout,
-          stderr,
-        });
-      }
-    },
-  };
 }
 
 /** Production captured-output Git executor. */

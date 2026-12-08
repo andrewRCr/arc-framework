@@ -43,6 +43,8 @@ export type CandidateRead =
     headSha: string;
     subjectDigest: CanonicalDigest;
     implementationChanged: boolean;
+    /** Prior subject of the verified response that established the current subject. */
+    reviewResponsePriorSubject?: CanonicalDigest;
     lineageHeadShas: readonly string[];
     supersessionAncestors?: readonly CandidateSupersessionAncestor[];
     /** Exact originating target retained only while an approved fix awaits response settlement. */

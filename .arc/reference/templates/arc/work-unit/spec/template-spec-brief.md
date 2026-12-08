@@ -26,7 +26,8 @@ an `outline` instead.}
 implementation is validated against at completion. One line; not a metrics matrix.}
 
 **Amendments:** {The amendment log — one row per amendment, added by the first one. The row grammar and its token
-sets are defined once, in [`amend-design`][amend-design]. Replace the example row with the first real one.}
+sets are defined once, in [`amend-design`][amend-design]. Replace the example row with the first real one.
+Before the first task list, use `_Work:_ generate-tasks` and `_Revalidated:_ pending → verify-work-unit`.}
 
 - **A1** — {YYYY-MM-DD} — task: {one-sentence summary of what the amendment settles}. _Supersedes:_ none.
   _Trigger:_ 2.3 segment. _Work:_ 2.R. _Revalidated:_ pending → 2.5.

@@ -1092,6 +1092,13 @@ describe("arc delivery over the in-repo store", () => {
     await installTaskFixture(repository);
     const missing = await runArc(["delivery", "plan", "from-tasks", "--json"], repository);
     expect(missing.exitCode).toBe(1);
+    expect(JSON.parse(missing.stdout)).toMatchObject({
+      command: "delivery plan from-tasks",
+      status: "refused",
+      reason: "invalid-command-input",
+      condition: expect.stringContaining("--design-inventory"),
+      remedy: { text: expect.stringContaining("arc delivery plan inventory schema --json") },
+    });
 
     await writeFile(join(repository, "design-inventory.json"), "{ invalid json\n");
     const invalid = await runArc([
@@ -1108,6 +1115,13 @@ describe("arc delivery over the in-repo store", () => {
     const common = await gitCommonDir(repository);
     await expect(readdir(join(common, "arc", "delivery", "authoring")))
       .rejects.toMatchObject({ code: "ENOENT" });
+
+    await writeDesignInventory(repository);
+    const repaired = await runArc([
+      "delivery", "plan", "from-tasks", "--design-inventory", "design-inventory.json", "--json",
+    ], repository);
+    expect(repaired.exitCode, repaired.stderr + repaired.stdout).toBe(0);
+    expect(JSON.parse(repaired.stdout)).toMatchObject({ command: "delivery plan from-tasks", status: "ok" });
   });
 
   it("inspects reviewed provisional entry without creating delivery records", async () => {

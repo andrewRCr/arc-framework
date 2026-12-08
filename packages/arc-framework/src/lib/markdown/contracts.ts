@@ -3,8 +3,9 @@
 import { Buffer } from "node:buffer";
 
 import { UserFacingError } from "../errors.js";
-import { ArcError, type ManagedPath } from "../kernel/index.js";
-import { validateMarkdownPath, type MarkdownPathIdentity } from "./authority.js";
+import { ArcError, validateManagedPath, type ManagedPath } from "../kernel/index.js";
+import type { Classification } from "../types.js";
+import type { MarkdownPathIdentity } from "./authority.js";
 
 /** Explicit worktree formatter input. */
 export interface ExplicitMarkdownFormatInput {
@@ -31,10 +32,10 @@ export type MarkdownOperationInput =
 
 export type MarkdownOperation = MarkdownOperationInput["operation"];
 
-/** One exact next command owned by the operation that can resolve a finding. */
-export interface MarkdownRemedy {
-  readonly command: string;
-}
+/** The action or exact command that can resolve a finding. */
+export type MarkdownRemedy =
+  | { readonly command: string; readonly text?: never }
+  | { readonly text: string; readonly command?: never };
 
 /** Shared file-specific diagnostic record retained by every operation result. */
 export interface MarkdownDiagnostic {
@@ -113,6 +114,20 @@ export interface StagedMarkdownLintResult {
   readonly diagnostics: readonly MarkdownDiagnostic[];
 }
 
+/** Validate one canonical repository-relative Markdown path. */
+export function validateMarkdownPath(path: string): ManagedPath {
+  let managed: ManagedPath;
+  try {
+    managed = validateManagedPath(path);
+  } catch {
+    throw new ArcError(`Invalid repository-relative Markdown path: ${path}`, "markdown.invalid-path");
+  }
+  if (!managed.endsWith(".md")) {
+    throw new ArcError(`Path is not Markdown: ${managed}`, "markdown.non-markdown");
+  }
+  return managed;
+}
+
 /** Build one discriminated operation input without widening its result type. */
 export function createMarkdownOperationInput(
   operation: "format-explicit",
@@ -137,11 +152,59 @@ function shellQuote(path: ManagedPath): string {
   return `'${path.replaceAll("'", `'\\''`)}'`;
 }
 
+function frameworkProjectionCommand(path: ManagedPath): string {
+  return `npm run render:framework -- ${shellQuote(path)}`;
+}
+
+/** Whether an installed copy can be created by Framework Markdown projection. */
+export function isFrameworkMarkdownCopy(classification: Classification, output: ManagedPath): boolean {
+  return classification === "Framework" && output.endsWith(".md");
+}
+
+/** Report a missing installed copy with the remedy for its class and file type. */
+export function createMissingMarkdownCopyError(
+  source: ManagedPath, output: ManagedPath, classification: Classification,
+): UserFacingError {
+  return new UserFacingError({
+    code: "markdown.output-missing",
+    whatHappened: `Mapped ${classification} output is missing: ${output}`,
+    why: `The install maps ${source} to this path`,
+    whatToDo: isFrameworkMarkdownCopy(classification, output)
+      ? `Run \`${frameworkProjectionCommand(source)}\`.`
+      : `Place the copy by hand at \`${output}\` and retry.`,
+  });
+}
+
+/**
+ * Build the refusal for a mapped copy path holding something other than a readable file.
+ *
+ * @param blocker - `not-file` when the path holds a directory or link, otherwise the error code examining it raised.
+ */
+export function createBlockedMarkdownCopyError(
+  output: ManagedPath, classification: Classification, blocker: string,
+): UserFacingError {
+  return blocker === "not-file"
+    ? new UserFacingError({
+      code: "markdown.not-file",
+      whatHappened: `Mapped ${classification} output is not a file: ${output}`,
+      why: "A directory or link stands where the install writes this copy",
+      whatToDo: `Move \`${output}\` aside and retry.`,
+    })
+    : new UserFacingError({
+      code: "markdown.output-unreadable",
+      whatHappened: `Mapped ${classification} output cannot be examined: ${output}`,
+      why: `Examining the path raised ${blocker}`,
+      whatToDo: `Restore access to \`${output}\` and retry.`,
+    });
+}
+
 function diagnosticRemedy(options: CreateMarkdownDiagnosticOptions, path: ManagedPath): MarkdownRemedy | undefined {
   switch (options.code) {
     case "markdown.table-alignment":
     case "markdown.meta-normalization":
       return { command: `npm run format:tables -- ${shellQuote(path)}` };
+    case "markdown.derived-readiness":
+      return { text: `Omit the derived file at ${path} and retry any remaining paths.` };
     case "markdown.wrong-direction":
       return options.remedyPath === undefined
         ? undefined
@@ -149,9 +212,7 @@ function diagnosticRemedy(options: CreateMarkdownDiagnosticOptions, path: Manage
     case "markdown.framework-projection":
       return options.remedyPath === undefined
         ? undefined
-        : { command: `npm run render:framework -- ${shellQuote(validateMarkdownPath(options.remedyPath))}` };
-    case "markdown.derived-readiness":
-      return { command: "npx arc status --project --staged --write" };
+        : { command: frameworkProjectionCommand(validateMarkdownPath(options.remedyPath)) };
     default:
       return undefined;
   }
@@ -191,7 +252,7 @@ export function createMarkdownRouteDiagnostic(
         operation,
         path: identity.path,
         code: "markdown.derived-readiness",
-        message: "Derived readiness Markdown must be regenerated",
+        message: "Derived readiness Markdown cannot be formatted directly",
       });
     case "managed-meta":
       return createMarkdownDiagnostic({
@@ -281,7 +342,7 @@ export function adaptMarkdownOperationError(
     whatHappened: `${options.operation} failed for ${path}`,
     why,
     whatToDo: command === undefined
-      ? `Inspect the ${options.operation} input at ${path} and retry.`
+      ? options.diagnostic?.remedy?.text ?? `Inspect the ${options.operation} input at ${path} and retry.`
       : `Run \`${command}\`.`,
   });
 }

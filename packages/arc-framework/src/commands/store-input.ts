@@ -28,7 +28,7 @@ export const storeCommandInputRegistrations = [
     "operand.uid": "uid", "operand.kind": "kind", "operand.id": "id", "option.discard": "discard", "option.json": "json",
   } },
   { commandPath: "store migrate", schema: StoreMigrateCommandInputSchema, schemaFields: {
-    "option.to": "to", "option.trial": "trial", "option.leave-source": "leaveSource", "option.import": "import", "option.json": "json",
+    "option.to": "to", "option.trial": "trial", "option.leave-source": "leaveSource", "option.json": "json",
   } },
   { commandPath: "store remote", schema: StoreRemoteCommandInputSchema, schemaFields: {
     "operand.remote": "remote", "operand.role": "role", "option.own-state": "ownState", "option.json": "json",

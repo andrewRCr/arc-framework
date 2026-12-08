@@ -62,7 +62,7 @@ it.each([
 ])("withdraws publication atomically with %j", async ({ accepted, withdrawMode }) => {
   const h = await fixture(accepted), before = lifecycleSuccess(await h.store.version());
   const decisions = await h.decisions.list();
-  expect(recoverAttestedSingletonPublicationBoundary({ stored: h.boundary, integrating: true, repairCurrent: true, workUnit: "example",
+  expect(recoverAttestedSingletonPublicationBoundary({ stored: h.boundary, publicLifecycle: true, repairCurrent: true, workUnit: "example",
     candidateId: h.boundary.candidateId, candidateSubjectDigest: h.boundary.candidateSubjectDigest! })).toEqual(h.boundary);
   expect(await runReopen(h.ctx, { name: "example", prMerged: false, withdrawMode })).toMatchObject({ status: "reopened" });
   const stored = (await h.readBoundary()).boundary;
@@ -73,7 +73,7 @@ it.each([
   if (stored?.schemaVersion !== 2) throw new Error("Expected native withdrawal");
   expect(authorizeActivePublication({ boundary: stored, candidateId: stored.candidateId,
     candidateSubjectDigest: stored.candidateSubjectDigest! })).toMatchObject({ status: "refused", reason: expect.stringContaining("remain open") });
-  expect(recoverAttestedSingletonPublicationBoundary({ stored, integrating: false, repairCurrent: true, workUnit: "example",
+  expect(recoverAttestedSingletonPublicationBoundary({ stored, publicLifecycle: false, repairCurrent: true, workUnit: "example",
     candidateId: stored.candidateId, candidateSubjectDigest: stored.candidateSubjectDigest! })).toBeNull();
   expect(await h.decisions.list()).toEqual(decisions);
   expect(lifecycleSuccess(await h.store.read({ reference: h.savedCandidate.reference }))).toEqual(h.savedCandidate);

@@ -89,7 +89,7 @@ describe("light PR content selection for E2E", () => {
     await writeFile(scriptPath, script);
     const outputPath = join(root, "outputs");
     const result = await runScript(scriptPath, [], { cwd: root, env: {
-      EVENT_NAME: "pull_request", EVENT_ACTION: "synchronize", TESTED_TREE_VERIFIED: String(verified),
+      EVENT_NAME: "pull_request", TESTED_TREE_VERIFIED: String(verified),
       GITHUB_OUTPUT: outputPath, GITHUB_STEP_SUMMARY: join(root, "summary"),
     } });
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);

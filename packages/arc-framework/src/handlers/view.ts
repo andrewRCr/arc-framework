@@ -277,7 +277,17 @@ export function createViewDependencies(
       return adaptActiveViewTarget(result, await resolveCurrentBranch(cwd, exec));
     },
     resolveExplicitTarget: async ({ slug }) => {
-      if (store.capabilities.stateOffBranch) return resolveStoreViewTarget({ cwd, store, slug });
+      if (store.capabilities.stateOffBranch) {
+        const target = await resolveStoreViewTarget({ cwd, store, slug });
+        if (target.status !== "unavailable" || target.message !== undefined) return target;
+        const registry = await store.list({ family: "project-registry" });
+        if (registry.status !== "ok" || registry.result.status !== "absent") return target;
+        const work = await store.list({ family: "work-item" });
+        return work.status === "ok" && work.result.status === "absent" ? {
+          ...target,
+          message: `Work unit "${slug}" is unavailable in this checkout. Run arc sync to fetch project state, then retry.`,
+        } : target;
+      }
       const composition = await resolveCallerComposedLifecycleIndex({
         cwd, exec, identity, acquisitionPolicy: "local",
         fs: {

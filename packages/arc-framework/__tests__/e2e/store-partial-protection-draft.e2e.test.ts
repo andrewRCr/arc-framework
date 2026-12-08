@@ -63,9 +63,6 @@ it("starts a work unit under partial protection and saves its draft from the spa
     const projectedMeta = parseStampedFile(await readFile(join(current, `meta-${slug}.md`), "utf8"));
     expect(projectedMeta.content).toBe(meta.content);
 
-    const preflight = await runSuccessfully(checkout, "plan", "check", "--name", slug, "--json");
-    expect(JSON.parse(preflight)).toEqual({ route: "proceed", currentBranch: null, protection: "partial" });
-
     const draftName = `draft-${slug}.md`;
     const draft = "# Draft: Search filters\n\n## Problem / Motivation\n\nLimit results to the selected project.\n\n"
       + "## Alternatives\n\nReuse the existing project selector and apply its value to the search query.\n";

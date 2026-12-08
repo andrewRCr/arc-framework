@@ -121,9 +121,9 @@ agent-sized chunks.
 ### 9. Stay projection-compatible
 
 Knowledge is heading toward authored-once, projected to in-repo agent-native and external team-facing
-surfaces (composes with `strategy-storage-evolution.md` Principle 2's record/projection line). Don't
-bake in "this file is the only surface" assumptions; audience-tag new knowledge content where the
-distinction exists (team vs agent).
+surfaces. This composes with [State Storage][state-storage], where one stored record can have several
+projected files. Allow for multiple surfaces and tag new knowledge by audience where team-facing and
+agent-facing content differ.
 
 ### 10. Don't grow the always-loaded set casually
 
@@ -144,9 +144,10 @@ Demotion from always-loaded goes only to an _explicit trigger_, and constraints 
   (Principle 1's relocation list is authored by knowledge-architecture, execution negotiated there).
 - **`draft-composable-workflows.md`** — the fragment/addressing substrate Principles 5 and 8 compose
   with.
-- **[`strategy-storage-evolution.md`](strategy-storage-evolution.md)** — sibling check-doc (same
-  interim-discipline shape); its record/projection and tracked-vs-materialized principles are what
-  Principle 9 composes with.
+- **[State Storage][state-storage]** — the boundary between stored records, their checkout projections, and tracked files
+  that Principle 9 composes with.
+- **[`strategy-storage-evolution.md`](strategy-storage-evolution.md)** — sibling check-doc for forward compatibility
+  with the ref store.
 - **[`strategy-procedure-evolution.md`](strategy-procedure-evolution.md)** — sibling check-doc for the procedural
   substrate; its typed fire-point and execution model carries knowledge triggers into use.
 - **[`strategy-pm-composition-evolution.md`](strategy-pm-composition-evolution.md)** — sibling check-doc for
@@ -157,3 +158,4 @@ Demotion from always-loaded goes only to an _explicit trigger_, and constraints 
 ---
 
 [load-set-scoping]: ../../supplemental/analysis/analysis-load-set-scoping.md
+[state-storage]: ../arc/strategy-state-storage.md#what-the-store-holds

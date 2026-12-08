@@ -106,7 +106,7 @@
   },
   "src/cli.ts": {
     "arc/surface-names": {
-      "count": 3
+      "count": 1
     },
     "max-lines": {
       "count": 1
@@ -148,21 +148,8 @@
       "count": 1
     }
   },
-  "src/commands/init.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/commands/join-input.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/commands/reconfigure.ts": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -207,19 +194,6 @@
       "count": 3
     }
   },
-  "src/commands/update.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    }
-  },
-  "src/commands/user/add.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
-    }
-  },
   "src/commands/user/compact.ts": {
     "arc/store-raw-state": {
       "count": 2
@@ -243,7 +217,7 @@
       "count": 1
     },
     "arc/surface-names": {
-      "count": 4
+      "count": 3
     }
   },
   "src/commands/user/paired-push.ts": {
@@ -310,11 +284,6 @@
     },
     "jsdoc/require-jsdoc": {
       "count": 3
-    }
-  },
-  "src/handlers/base.ts": {
-    "arc/surface-names": {
-      "count": 1
     }
   },
   "src/handlers/candidate-mutation-owner.ts": {
@@ -406,22 +375,6 @@
       "count": 4
     }
   },
-  "src/handlers/housekeep.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    }
-  },
-  "src/handlers/init.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/handlers/installation.ts": {
     "jsdoc/require-jsdoc": {
       "count": 3
@@ -458,9 +411,6 @@
     "arc/store-raw-state": {
       "count": 5
     },
-    "arc/surface-names": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     },
@@ -468,17 +418,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "src/handlers/plan.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/work-unit-paths": {
-      "count": 1
-    },
-    "jsdoc/require-jsdoc": {
       "count": 1
     }
   },
@@ -607,14 +546,8 @@
     "arc/store-raw-state": {
       "count": 1
     },
-    "arc/surface-names": {
-      "count": 4
-    },
     "jsdoc/require-jsdoc": {
       "count": 6
-    },
-    "max-lines": {
-      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
@@ -623,22 +556,6 @@
   "src/handlers/view.ts": {
     "arc/store-raw-state": {
       "count": 2
-    }
-  },
-  "src/lib/active/cohort-consistency.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/active/cohort-live-context.ts": {
-    "arc/store-raw-state": {
-      "count": 1
     }
   },
   "src/lib/active/current-workflow-consistency.ts": {
@@ -668,9 +585,6 @@
     }
   },
   "src/lib/change-facts.ts": {
-    "arc/surface-names": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -1339,14 +1253,6 @@
       "count": 1
     }
   },
-  "src/lib/manifest/apply.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/manifest/store.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -1355,9 +1261,6 @@
   "src/lib/markdown/authority.ts": {
     "arc/surface-names": {
       "count": 3
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "src/lib/markdown/configuration.ts": {
@@ -1497,11 +1400,6 @@
   },
   "src/lib/setup.ts": {
     "arc/surface-names": {
-      "count": 4
-    }
-  },
-  "src/lib/skills/generation.ts": {
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -1545,19 +1443,8 @@
       "count": 1
     }
   },
-  "src/lib/status/roadmap-conflict-auto-remedy.ts": {
-    "arc/surface-names": {
-      "count": 4
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/status/roadmap-regeneration-assert.ts": {
     "arc/store-raw-state": {
-      "count": 3
-    },
-    "arc/surface-names": {
       "count": 1
     }
   },
@@ -1655,16 +1542,6 @@
       "count": 2
     }
   },
-  "src/lib/template/recipe.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/template/render.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/test-cost/cli.ts": {
     "jsdoc/require-jsdoc": {
       "count": 1
@@ -1749,7 +1626,7 @@
   },
   "src/lib/user-sync/inbox-writer.ts": {
     "arc/surface-names": {
-      "count": 8
+      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -2179,7 +2056,7 @@
       "count": 3
     },
     "arc/work-unit-paths": {
-      "count": 7
+      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -2201,11 +2078,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/pointer-record.ts": {
-    "arc/store-raw-state": {
       "count": 1
     }
   },
@@ -2339,13 +2211,13 @@
       "count": 1
     },
     "arc/work-unit-paths": {
-      "count": 4
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 1
     }
   },
   "src/lib/work-unit/verbs/promote-demote.ts": {
@@ -2442,14 +2314,8 @@
     }
   },
   "src/scripts/base/merge-composition.ts": {
-    "arc/surface-names": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 4
-    },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -2457,17 +2323,6 @@
   },
   "src/scripts/base/merge.ts": {
     "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/scripts/check-foreign-writes.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    },
-    "arc/surface-names": {
       "count": 1
     }
   },
@@ -2562,11 +2417,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/scripts/remedy-roadmap-conflict.ts": {
-    "arc/surface-names": {
       "count": 1
     }
   },
@@ -2941,19 +2791,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 3
-    }
-  },
-  "src/scripts/validate-cohort-consistency.ts": {
-    "arc/surface-names": {
-      "count": 1
-    }
-  },
-  "src/scripts/validate-meta-spec.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 2
     }
   }
 }

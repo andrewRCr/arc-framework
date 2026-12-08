@@ -18,12 +18,13 @@ import { deriveStandardReviewRubricIdentity } from "../../../../src/scripts/revi
 import { StandardReviewContractSchema } from "../../../../src/scripts/review-gate/policy/standard-review-schema.js";
 import { ReviewResolveEnvelopeSchema, resolveReviewPolicy } from "../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 
-// Captured from public target, requirement, routing, outcome, reservation, and guidance constructors.
+// These fixtures preserve the wire shapes of stored review outputs, including a legacy requirement.
 const records = JSON.parse(readFileSync(resolve(import.meta.dirname,
   "../../../fixtures/review-retained-contracts/records.json"), "utf8")) as Record<string, unknown>;
 const schemas = [
   ["standard-contract", StandardReviewContractSchema],
   ["requirement", ReviewRequirementV2Schema],
+  ["legacy-requirement", ReviewRequirementV2Schema],
   ["frontline-outcome", FrontlineExecutionOutcomeSchema],
   ["reservation", StandardReviewReservationV1Schema],
   ["guidance", StandardReviewGuidanceProjectionSchema],

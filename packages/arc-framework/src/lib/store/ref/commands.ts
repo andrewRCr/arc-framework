@@ -26,12 +26,7 @@ import { MigrationRefusal } from "./migrate-refusal.js";
 export async function runRefMigrate(context: RefBackendContext, store: Store, input: StoreMigrateInput): Promise<StoreMigrateResult> {
   const parsed = StoreMigrateInputSchema.safeParse(input);
   if (!parsed.success) return invalidCommand("The migration request is invalid.");
-  if (parsed.data.import && (parsed.data.to || parsed.data.leaveSource)) return invalidCommand("--import cannot accompany --to or --leave-source.");
-  if (parsed.data.trial && (!parsed.data.to && !parsed.data.import || parsed.data.leaveSource)) return invalidCommand("--trial requires --to or --import and cannot accompany --leave-source.");
-  if (parsed.data.import) return withMigrationLock(context, async () => {
-    const { importTrackedState } = await import("./import/entry.js");
-    return importTrackedState(context, store, parsed.data);
-  });
+  if (parsed.data.trial && (!parsed.data.to || parsed.data.leaveSource)) return invalidCommand("--trial requires --to and cannot accompany --leave-source.");
   if (parsed.data.leaveSource) return withMigrationLock(context, () => leaveRefSource(context, store, parsed.data));
   return withMigrationLock(context, async () => {
     const code = await migrationCodeContext(context);
@@ -115,7 +110,6 @@ async function reconcileNoTarget(context: RefBackendContext, store: Store): Prom
 function carryMigrationReport(result: StoreCommandResult<MigrateReport>, carried?: MigrateReport): StoreCommandResult<MigrateReport> {
   if (!carried) return result;
   if (result.status === "ok") { appendCleanupReport(result.result, carried); return result; }
-  if (result.refusal.code === "import-refused") return result;
   const report = result.refusal.report ?? carried;
   appendCleanupReport(report, carried);
   return { status: "refused", refusal: { ...result.refusal, report } };
@@ -183,7 +177,7 @@ function unappliedSetting(completed: MigrateReport, applied: Exclude<StoreRemote
   Exclude<StoreRemoteResult, { status: "ok" }> {
   if (applied.status === "confirmation-needed") return { ...applied, finished: completed,
     report: applied.report ? combineMigrateReports(completed, applied.report) : completed };
-  return { status: "refused", refusal: applied.refusal.code === "import-refused" ? applied.refusal : { ...applied.refusal,
+  return { status: "refused", refusal: { ...applied.refusal,
     report: applied.refusal.report ? combineMigrateReports(completed, applied.refusal.report) : completed } };
 }
 
@@ -191,7 +185,7 @@ function carryRemoteAccount(result: StoreRemoteResult, account: MigrateReport): 
   const overlay = (report = account): MigrateReport => { appendCleanupReport(report, account); return report; };
   if (result.status === "ok") return { status: "ok", result: { ...result.result, report: overlay(result.result.report) } };
   if (result.status === "confirmation-needed") return { ...result, report: overlay(result.report) };
-  return result.refusal.code === "import-refused" ? result : { status: "refused", refusal: { ...result.refusal, report: overlay(result.refusal.report) } };
+  return { status: "refused", refusal: { ...result.refusal, report: overlay(result.refusal.report) } };
 }
 
 async function resumeFollowRequest(context: RefBackendContext, store: Store, recorded: RecordedFollow, { to, trial }: StoreMigrateInput): Promise<import("../commands.js").StoreCommandResult<MigrateReport>> {

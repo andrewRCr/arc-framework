@@ -67,6 +67,10 @@ describe("review semantic schemas", () => {
     expect(ReviewSeveritySchema.parse(severity)).toBe(severity);
   });
 
+  it("rejects the retired surface authority", () => {
+    assertSchemaRefuses(SurfaceAuthoritySchema, "planning-grooming");
+  });
+
   it("rejects the retired ARC-owned blocker severity", () => {
     assertSchemaRefuses(ReviewSeveritySchema, "blocker");
   });
@@ -117,11 +121,12 @@ describe("review semantic schemas", () => {
       reviewRisk: "routine",
       changeDeterminacy: "atomic",
       ownership: "self",
-      surfaceAuthority: "planning-grooming",
+      surfaceAuthority: "ordinary",
       assurance: { workContext: "work-unit", workClass: "Heavy" },
       activity: { selfReview: true, frontlineReview: false },
     };
     expect(ReviewRoutingFactsSchema.parse(facts)).toEqual(facts);
+    assertSchemaRefuses(ReviewRoutingFactsSchema, { ...facts, surfaceAuthority: "planning-grooming" });
     assertSchemaRefuses(ReviewRoutingFactsSchema, { ...facts, ciWeight: "light" });
     assertSchemaRefuses(ReviewRoutingFactsSchema, {
       ...facts,

@@ -103,11 +103,22 @@ when the archive has not run. Under `manual`, the archive awaits its own invocat
 merged `with-integration` resume enters the Step 10 tail, use Step 8's archive recovery route if completion of archive
 publication or cohort Closeout is unconfirmed.
 
+The push action starts with the review copy. In the checkout that has `{branch}` checked out, check for a staged
+modification of the review copy that local HEAD already tracks:
+
+```bash
+git diff --cached --name-only --diff-filter=M HEAD -- .arc/specs/{name}/spec-{name}.md
+```
+
+When it lists the copy, commit only that path as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when no
+attestation reported `designExport`, and take `{head-sha}` from the resulting branch head.
+
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `-u origin {branch}`.
 
-**Push the WU branch upstream.** Re-entry from the no-PR resume row starts here; pushing an unchanged branch is
-idempotent, so both transitioned-but-unpushed and pushed-but-uncreated interruptions use this same resume action.
+**Push the WU branch upstream.** Re-entry from the no-PR resume row starts at the review-copy check above; pushing an
+unchanged branch is idempotent, so both transitioned-but-unpushed and pushed-but-uncreated interruptions use this same
+resume action.
 
 Invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. `none /
 create-change-request` continues below; `open / reuse-change-request` proceeds to Step 2; `closed-unmerged /
@@ -528,13 +539,17 @@ attestation commit and push contracts before a checkpoint rerun. Every stale, co
 resolution follows its typed next action without substituting a selection in prose.
 
 `candidate-publication-required / resume-pre-publication` renders its supplied reason, detail, coordinates, and
-`payload.recommendedActionText` verbatim and invokes `payload.attestArgv` unchanged. A returned
-`publication-pending` or `hosted-review-pending` locus keeps publication. For any other locus, invoke the returned
-`locus.nextAction.command` and follow that ordinary pre-publication procedure. At `candidate-publish-ready`, invoke
-`arc publish {name} --json`; require its idempotent Integrating result, then complete the already-open Step 2 review
-for any carried reservation. After an attestation on this route, check for a staged change to the review copy as
-[`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when `designExport` is absent, and commit and push it
-when one is staged:
+`payload.recommendedActionText` verbatim and invokes `payload.attestArgv` unchanged. A returned `publication-pending` or
+`hosted-review-pending` locus keeps publication. A `blocked / establish-new-root` result has no locus: the staged
+subject is not the recognized Candidate. Render its `recommendedActionText` and `delta`, then stop. When the change is
+not intended, set it aside from both the index and the working tree, for example with `git stash`, then restart this
+step; for an intended change, follow ordinary scope selection, completed verification, the returned `continuation.argv`,
+and the ordinary attestation commit and push contracts, then continue with the locus it returns. For any other locus,
+invoke the returned `locus.nextAction.command` and follow that ordinary pre-publication procedure. At
+`candidate-publish-ready`, invoke `arc publish {name} --json`; require its idempotent `unchanged` result, then complete
+the already-open Step 2 review for any carried reservation. After an attestation on this route, check for a staged
+change to the review copy as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when `designExport` is
+absent, and commit and push it when one is staged:
 
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `origin {branch}`.
@@ -542,9 +557,12 @@ when one is staged:
 After the carried review finishes, restart this step at the review-copy check. Ordinary review and publication
 settlement remain authoritative; Candidate applicability supplies neither verdict.
 
-`candidate-publication-required / refresh-shipped-delivery` renders `payload.recommendedActionText` verbatim and
-invokes `payload.attestArgv` unchanged. Require its unchanged `delivery-status-required` locus, then restart this
-step at the review-copy check. This shipped continuation does not enter private pre-publication review or invoke `arc publish`.
+`candidate-publication-required / refresh-shipped-delivery` renders `payload.recommendedActionText` verbatim and invokes
+`payload.attestArgv` unchanged. Require its unchanged `delivery-status-required` locus, then restart this step at the
+review-copy check. A `blocked / establish-new-root` result has no locus: render its `recommendedActionText` and `delta`,
+then stop. When the change is not intended, set it aside from both the index and the working tree, for example with
+`git stash`, then restart this step; an intended change is not a refresh and stops for direction. This shipped
+continuation does not enter private pre-publication review or invoke `arc publish`.
 
 `terminal-rebind-required / reconcile-delivery-state` invokes its supplied `remedy.argv` with `remedy.stdin`
 unchanged. `rebound / rerun-checkpoint` restarts this step; every other typed result stops.
@@ -572,13 +590,12 @@ stops.
 `reconcile / reconcile-base` and `reconcile / reconcile-regenerable` enter the base-merge arm by invoking the
 checkpoint's supplied `remedy.argv` unchanged. The remedy binds the checkpoint's exact movement observation and
 Candidate head. `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and
-`head-contained-by-base / rerun-checkpoint` restart this step. `blocked / stop`, `conflict / stop`, and
-`regenerable-refused / stop` stop before every later fire point. Before stopping, render the supplied semantic
-reason, detail, decisive coordinates, and `continuation` remedy or terminal explanation.
-`skipped-clean / continue-reconcile` restarts this step without a push. On `merged / run-quality-gates`, request
-`arc check new-head --from <pre-merge head>`, using the returned `expectedHead`; when the result's `dependencyChange` is
-not null, reinstall the project's dependencies first. Make no applicability or review judgment before the checkpoint
-classifies the exact target.
+`head-contained-by-base / rerun-checkpoint` restart this step. `blocked / stop` and `conflict / stop` stop before every
+later fire point. Before stopping, render the supplied semantic reason, detail, decisive coordinates, and `continuation`
+remedy or terminal explanation. `skipped-clean / continue-reconcile` restarts this step without a push. On
+`merged / run-quality-gates`, request `arc check new-head --from <pre-merge head>`, using the returned `expectedHead`;
+when the result's `dependencyChange` is not null, reinstall the project's dependencies first. Make no applicability or
+review judgment before the checkpoint classifies the exact target.
 
 For `merged / run-quality-gates` only, push the reconciled head.
 
@@ -708,14 +725,13 @@ Interpret a self-teardown result explicitly:
 - **Cannot husk:** Dirty tree, unproven preservation, and blocked user-surface reconciliation are atomic refusals —
   the worktree remains branched and unchanged. Resolve a dirty tree or user-surface block and re-run. If preservation
   cannot be proven in place, inspect and dispose from outside the worktree. Stop at this step until the refusal is
-  resolved; there is no `--force` escape.
+  resolved.
 
 An outside re-run may physically remove only a clean stamped husk whose live `HEAD` still equals its stamp. A dirty
 or moved-`HEAD` husk is refused. The no-argument sweep refuses to run from inside a husk.
 
-Then run the [same-session finalize pass][session-handoff-finalize] as an opportunistic early catch — a no-op
-unless this session opened another PR that has merged outside an attended ceremony (a concurrent WU, or this one
-on the auto-merge lane).
+Then run the [same-session finalize pass][session-handoff-finalize] to catch any other PR this session opened that
+merged outside an attended ceremony. The pass is a no-op when there are no candidates.
 
 ---
 

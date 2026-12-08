@@ -34,7 +34,7 @@ async function fixture(fields: MetaRenderOverrides = {}, seedCandidate = false, 
   const admitted = await readAttestInput({ cwd: "/no-projected-files", store: h.store,
     activeMetaPath: name => validateManagedPath(`.arc/active/meta-${name}.md`),
     readFile: async () => { throw new Error("No projected files"); }, readArchivedMeta: async () => undefined,
-  }, "example", lifecycle === "Shipped");
+  }, "example");
   if (admitted.status !== "ready" || admitted.primary === undefined) throw new Error("Expected stored attestation inputs");
   if (admitted.taskListObservation === undefined) throw new Error("Expected native task-list basis");
   let taskListObservation = admitted.taskListObservation;
@@ -157,6 +157,15 @@ it("re-roots a shipped stored owner without projected files and retains its supe
   const stored = await readCandidateRecordVersioned("/no-projected-files", "example", { store: h.store, owner: h.primary.reference.owner });
   expect(stored.record?.attestation.supersedes).toBe(h.record.attestation.candidateId);
   expect(stored.record?.subject).toEqual(changedTarget().subject);
+});
+it("keeps a shipped stored owner's Candidate over a changed subject and names the guarded re-root instead", async () => {
+  const h = await fixture({}, true, "Shipped"), changed = changedTarget();
+  h.target(changed);
+  const version = lifecycleSuccess(await h.store.version());
+  expect(await h.attest()).toMatchObject({ status: "blocked", candidateId: h.record.attestation.candidateId,
+    nextAction: "establish-new-root", continuation: { argv: ["arc", "attest", "example", "--new-root",
+      "--expected-candidate", h.record.attestation.candidateId, "--expected-subject", changed.subject.subjectDigest, "--json"] } });
+  expect(lifecycleSuccess(await h.store.version())).toBe(version);
 });
 it("renews an Integrating Candidate after fresh full convergence evidence and reports merge verification", async () => {
   const h = await fixture({}, true, "Integrating"), target = changedTarget();

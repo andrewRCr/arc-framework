@@ -30,6 +30,7 @@ import { consumePull, pullOutcomeNotices, renderExplained } from "../../store/pu
 import { memberCohortReadRefusal } from "../../store/cohort-membership-refusal.js";
 import type { ArchiveContext, ArchiveParams, ArchiveResult } from "./archive.js";
 
+const EDIT_PR_URL = "arc edit <path>";
 const SAVE_PR_URL = "run `arc save`";
 
 /** Close session context and every newly completed cohort in the transition's single batch. */
@@ -80,7 +81,7 @@ async function settleStoredArchive(checkoutRoot: string, store: Store, primary: 
   const notices: string[] = [];
   const result = await settleStoredArchiveSteps(checkoutRoot, store, primary, outcome, notices);
   if (result.status !== "rejected") return result;
-  const reported = [...archivePrUrlWarnings(prUrl, SAVE_PR_URL), ...notices];
+  const reported = [...archivePrUrlWarnings(prUrl, SAVE_PR_URL, EDIT_PR_URL), ...notices];
   return reported.length ? { ...result, reason: `${result.reason} Also reported: ${reported.join(" ")}` } : result;
 }
 
@@ -94,7 +95,7 @@ async function settleStoredArchiveSteps(checkoutRoot: string, store: Store, prim
       const plan = await prepareStoredCloseout(checkoutRoot, store, primary);
       if (plan.status === "rejected") return plan;
       if (plan.writes.length === 0) return await reportStoredArchive(checkoutRoot, store, plan.primary, outcome,
-        cohortReferencesFor(plan.cohort), [...archivePrUrlWarnings(plan.prUrl, SAVE_PR_URL), ...notices, ...plan.notices]);
+        cohortReferencesFor(plan.cohort), [...archivePrUrlWarnings(plan.prUrl, SAVE_PR_URL, EDIT_PR_URL), ...notices, ...plan.notices]);
       const closeout = await publishCohortCloseout(store, name, plan, notices);
       if (closeout !== undefined) return closeout;
     }

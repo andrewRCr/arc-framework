@@ -30,7 +30,7 @@ export async function adoptProjectionFile(root: ProjectionRootState, index: Proj
   if (held?.withheld) return reportWithheld(root, index, path, held.refused ?? null);
   root.discovered.push(path);
   if (gate.kind === "pending") return refuse(root, index, path, null, { reason: `pending: ${gate.reason}`,
-    remedy: { text: "Let the editor finish saving, then retry adoption." } });
+    remedy: { text: `Let the editor finish saving ${path} in ${root.checkout}, then run arc save from ${root.checkout}.` } });
   const target = await resolveAdoptionReference(root, index, path);
   index = target.index;
   if (target.kind === "refused") return refuse(root, index, path, gate.stat, target.mark);
@@ -71,7 +71,7 @@ async function reconcileAbsentAdoption(root: ProjectionRootState, index: Project
   if (entry?.kind !== "ownerless") return index;
   if (entry.minted !== undefined) {
     root.unsent.add(path);
-    const mark = missingMintedMetadataMark();
+    const mark = missingMintedMetadataMark(root.checkout);
     root.context.report?.({ path, copy: null, mark });
     if (entry.stat === null && entry.refused?.reason === mark.reason) return index;
     return commitProjectionIndex({ location: root.location, checkout: root.checkout, checkpoint: root.context.checkpoint,

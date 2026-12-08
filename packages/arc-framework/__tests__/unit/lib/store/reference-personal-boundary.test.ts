@@ -4,7 +4,9 @@ import { RecordReferenceSchema } from "../../../../src/lib/store/index.js";
 import { createReferenceFixture } from "../../../helpers/store/reference-fixture.js";
 import { seed, success, testProvenance } from "../../../helpers/store/suite-tools.js";
 
-it.each([".internal/request.json", "work-unit/.internal/checkpoint.json"])("never publishes the excluded path %s", async (key) => {
+const reservedKeys = [".internal/request.json", "work-unit/.internal/checkpoint.json", "scratch/a/.internal/x", "scratch/a/.internal"];
+
+it.each(reservedKeys)("never publishes the reserved personal key %s", async (key) => {
   const fixture = createReferenceFixture();
   const remote = fixture.remote(true)!;
   const allowed = fixture.reference("personal/document");
@@ -15,14 +17,14 @@ it.each([".internal/request.json", "work-unit/.internal/checkpoint.json"])("neve
   const excluded = RecordReferenceSchema.parse({ ...record.reference, key });
   const result = await fixture.store.write({ action: "put", reference: excluded, expected: null,
     content: fixture.content(allowed), provenance: testProvenance });
-  expect(result).toMatchObject({ status: "refused", refusal: { class: "recoverable" } });
-  if (result.status !== "refused") throw new Error("Expected excluded-path refusal");
-  expect(result.refusal.condition).toContain("machine-local");
-  expect(result.refusal.remedy.text).toContain("path");
+  const refusal = { status: "refused", refusal: { code: "record-malformed", class: "recoverable",
+    condition: "The personal key contains a reserved .internal path segment.",
+    remedy: { text: "Keep private files outside the repository. The identity root's .internal/ is reserved for ARC." } } };
+  expect(result).toMatchObject(refusal);
   expect(success(await fixture.store.version())).toEqual(localVersion);
   expect(success(await remote.version())).toEqual(remoteVersion);
   success(await fixture.store.push());
-  expect(await remote.read({ reference: excluded })).toMatchObject({ status: "refused" });
+  expect(await remote.read({ reference: excluded })).toMatchObject(refusal);
   const localList = success(await fixture.store.list({ family: "personal", kind: "personal/document" }));
   const remoteList = success(await remote.list({ family: "personal", kind: "personal/document" }));
   expect(localList).toMatchObject({ status: "complete", records: [{ reference: record.reference }] });

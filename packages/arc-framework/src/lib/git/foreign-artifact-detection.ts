@@ -102,7 +102,7 @@ export interface ForeignArtifactOverlap {
 }
 
 /** One entry whose live probe changed while detection was reading it. */
-export interface ForeignArtifactIndeterminateProbe {
+interface ForeignArtifactIndeterminateProbe {
   branch?: string;
   /** Stable work-item handle supplied by the store derivation. */
   workItem?: string;
@@ -121,7 +121,7 @@ export type ForeignArtifactSkippedReason =
   | "entry-location-ambiguous";
 
 /** One entry skipped because its roster state is too uncertain for advisory overlap assertions. */
-export interface ForeignArtifactSkippedEntry {
+interface ForeignArtifactSkippedEntry {
   branch?: string;
   /** Stable work-item handle supplied by the store derivation. */
   workItem?: string;

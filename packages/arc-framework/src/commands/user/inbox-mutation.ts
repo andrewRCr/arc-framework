@@ -10,7 +10,6 @@ import { mutateStoreInbox } from "./inbox-store.js";
 import {
   inboxEntrySourceDigest,
   inspectInboxEntry,
-  markInboxEntriesExecuteBoundInOrder,
   mutateInboxEntries,
   type InboxEntryMutation,
   type MutateInboxEntriesResult,
@@ -111,22 +110,6 @@ export async function removeCurrentInboxEntry(
     }
     const result = mutateInboxEntries(content, [{ kind: "remove", title: options.title, sourceDigest }]);
     return { result: { removed: result.changed }, replacement: result.content };
-  }, dependencies);
-  return { ...transaction.result, postImage: transaction.postImage };
-}
-
-/** Mark selected current entries execute-bound in one lock-serialized transaction. */
-export async function markCurrentInboxEntriesExecuteBound(
-  options: Pick<RunUserInboxMutationOptions, "cwd" | "io" | "identity" | "store"> & { titles: readonly string[] },
-  dependencies: UserInboxMutationDependencies = {},
-): Promise<RunUserInboxMutationResult> {
-  const transaction = await withLockedUserInbox(options, ({ content }) => {
-    if (content === null) throw new Error("USER-INBOX is missing.");
-    const result = markInboxEntriesExecuteBoundInOrder(content, options.titles);
-    return {
-      result: { changed: result.changed, outcomes: result.outcomes },
-      ...(result.changed ? { replacement: result.content } : {}),
-    };
   }, dependencies);
   return { ...transaction.result, postImage: transaction.postImage };
 }

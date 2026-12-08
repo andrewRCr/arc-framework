@@ -21,7 +21,7 @@ import {
 } from "./authority.js";
 import { transformGfmTables } from "./table-transform.js";
 import { transformMarkdownProse, type TransformMarkdownProseInput } from "./prose-transform.js";
-import { validateExplicitMarkdownPaths } from "./selection.js";
+import { validateExplicitMarkdownPaths, validatePendingMarkdownPaths } from "./selection.js";
 
 const PACKAGE_ARC_PREFIX = "packages/arc-framework/arc/";
 const encoder = new TextEncoder();
@@ -140,10 +140,15 @@ function frameworkProjectionIdentities(
 
 function frameworkProjectionWritePaths(
   identities: readonly MarkdownPathIdentity[],
-): readonly ManagedPath[] {
-  return identities.flatMap((identity) => identity.counterpart === undefined
-    ? [identity.path]
-    : [identity.path, identity.counterpart]);
+): { paths: ManagedPath[]; pendingPaths: ManagedPath[] } {
+  const paths: ManagedPath[] = [];
+  const pendingPaths: ManagedPath[] = [];
+  for (const { path, counterpart, pendingCounterpart } of identities) {
+    paths.push(path);
+    if (counterpart === undefined) continue;
+    (pendingCounterpart ? pendingPaths : paths).push(counterpart);
+  }
+  return { paths, pendingPaths };
 }
 
 async function renderFrameworkProjection(
@@ -312,14 +317,14 @@ export async function planFrameworkProjection(
     const counterpart = identity.counterpart;
     if (counterpart === undefined) continue;
     const sourceBytes = await options.readBytes(identity.path);
-    const originalOutput = await options.readBytes(counterpart);
+    const originalOutput = identity.pendingCounterpart ? undefined : await options.readBytes(counterpart);
     const projected = await renderFrameworkProjection(options.root, identity, sourceBytes, options.manifest);
     files.push({
       path: counterpart,
       identity: options.authority.classify(counterpart),
       source: "framework-projection",
       bytes: projected,
-      changed: !equalBytes(originalOutput, projected),
+      changed: originalOutput === undefined || !equalBytes(originalOutput, projected),
       changedRanges: [],
     });
   }
@@ -342,16 +347,20 @@ export async function prepareFrameworkProjection(
     root: options.root,
     readFile: options.readText,
     lstat: options.lstat,
+    allowPendingFrameworkCopies: true,
   });
-  const identities = frameworkProjectionIdentities(loaded.authority, paths);
+  const { paths: existingPaths, pendingPaths } = frameworkProjectionWritePaths(
+    frameworkProjectionIdentities(loaded.authority, paths),
+  );
   await validateExplicitMarkdownPaths({
     root: options.root,
-    paths: frameworkProjectionWritePaths(identities),
+    paths: existingPaths,
     operation: "mutate",
     exec: options.exec,
     lstat: options.lstat,
     realpath: options.realpath,
   });
+  await validatePendingMarkdownPaths({ ...options, paths: pendingPaths });
   return planFrameworkProjection({
     root: options.root,
     paths,

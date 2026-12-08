@@ -32,7 +32,7 @@ describe("primary editor-document provisioning failures", () => {
     if (command === "init") operation = initialize(root, io);
     else if (command === "update") operation = runUpdate({ cwd: root, io, templateDir: getArcTemplatePath(), recipe: await loadRecipe() });
     else operation = runJoin({ cwd: root, io, templateDir: getArcTemplatePath(), internalTemplateDir: getInternalTemplatePath(),
-      prompts: { role: "maintainer", tools: [] }, identityResult: "test-user" });
+      skillNames: [], prompts: { role: "maintainer", tools: [] }, identityResult: "test-user" });
     await expect(operation).rejects.toBeInstanceOf(EditorDocumentsWriteError);
     await expect(operation).rejects.toMatchObject({ failure, message: failure.detail });
   });

@@ -403,19 +403,19 @@ export function recoverAttestedOwnerTerminusBoundary(input: AttestedBoundaryReco
  * A subject the attestation recognized as the current Candidate's carries publication with it: the movement
  * is one the Candidate already accounts for, such as a base merge that combined cleanly with it.
  *
- * @param input - Stored boundary, exact Candidate coordinates, the observed integration lifecycle, and whether
- *   the attestation recognized the current subject as the same Candidate.
+ * @param input - Stored boundary, exact Candidate coordinates, whether the work unit is Integrating or Shipped, and
+ *   whether the attestation recognized the current subject as the same Candidate.
  * @returns The public boundary bound to the current subject, or null when publication authority cannot carry.
  */
 export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & {
-  stored: IntegrationBoundaryLocus | null; integrating: boolean;
+  stored: IntegrationBoundaryLocus | null; publicLifecycle: boolean;
 }): IntegrationBoundaryLocus | null;
 /** Retain native publication bindings through an exact singleton continuation. */
-export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { integrating: boolean }): PublishedIntegrationBoundaryLocus | null;
+export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { publicLifecycle: boolean }): PublishedIntegrationBoundaryLocus | null;
 /** Preserve the stored format after singleton lifecycle and Candidate admission. */
-export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { integrating: boolean }): PublishedIntegrationBoundaryLocus | null {
+export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { publicLifecycle: boolean }): PublishedIntegrationBoundaryLocus | null {
   const stored = input.stored;
-  if (!input.integrating
+  if (!input.publicLifecycle
     || stored === null
     || stored.workUnit !== input.workUnit
     || stored.candidateId !== input.candidateId
@@ -427,6 +427,25 @@ export function recoverAttestedSingletonPublicationBoundary(input: AttestedBound
     ...stored,
     candidateSubjectDigest: CandidateSubjectDigestSchema.parse(input.candidateSubjectDigest),
   });
+}
+
+/** Identify publication records whose reservation belongs to a singleton Candidate. */
+export function isSingletonPublicationBoundary(stored: PublishedIntegrationBoundaryLocus | null): stored is Extract<
+  PublishedIntegrationBoundaryLocus, { locus: "publication-pending" | "hosted-review-pending" }
+> {
+  return stored !== null && stored.mode === "integration-boundary"
+    && (stored.locus === "publication-pending" || stored.locus === "hosted-review-pending")
+    && stored.reservation?.target.kind !== "delivery";
+}
+
+/** Carry the exact stored publication record to a subject established by its caller. */
+export function withPublicationSubject(
+  stored: PublishedIntegrationBoundaryLocus,
+  candidateSubjectDigest: NonNullable<PublishedIntegrationBoundaryLocus["candidateSubjectDigest"]>,
+): PublishedIntegrationBoundaryLocus {
+  if (stored.candidateSubjectDigest === candidateSubjectDigest) return stored;
+  const schema = stored.schemaVersion === 2 ? IntegrationBoundaryLocusV2Schema : IntegrationBoundaryLocusSchema;
+  return schema.parse({ ...stored, candidateSubjectDigest });
 }
 
 interface SingletonResponseRebindInput {
@@ -449,11 +468,7 @@ export function rebindSingletonPublicationResponseBoundary(input: SingletonRespo
 export function rebindSingletonPublicationResponseBoundary(input: SingletonResponseRebindInput): PublishedIntegrationBoundaryLocus | null {
   const response = CandidateReviewResponseEvidenceV1Schema.parse(input.response);
   const stored = input.stored;
-  const singleton = stored !== null
-    && stored.mode === "integration-boundary"
-    && (stored.locus === "publication-pending" || stored.locus === "hosted-review-pending")
-    && stored.reservation?.target.kind !== "delivery";
-  if (!singleton) {
+  if (!isSingletonPublicationBoundary(stored)) {
     if (input.requirePublished) {
       throw new Error("The hosted singleton response has no published Candidate boundary. "
         + "Restore the exact boundary and replay the approved response.");
@@ -472,8 +487,7 @@ export function rebindSingletonPublicationResponseBoundary(input: SingletonRespo
     throw new Error("The singleton publication boundary does not match the reviewed Candidate subject. "
       + "Reconcile the boundary and replay the approved response.");
   }
-  const rebound = { ...stored, candidateSubjectDigest: newDigest };
-  return stored.schemaVersion === 2 ? IntegrationBoundaryLocusV2Schema.parse(rebound) : parseIntegrationBoundaryLocus(rebound);
+  return withPublicationSubject(stored, newDigest);
 }
 
 interface CandidateReviewResumeInput extends CandidateSubjectCoordinates {
