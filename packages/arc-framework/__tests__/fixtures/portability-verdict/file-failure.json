@@ -1,0 +1,10 @@
+{
+  "testResults": [
+    {
+      "name": "/Users/runner/work/arc-framework/arc-framework/packages/arc-framework/__tests__/unit/sample.test.ts",
+      "status": "failed",
+      "message": "Error: spawn EINVAL\nThe worker did not start.",
+      "assertionResults": []
+    }
+  ]
+}

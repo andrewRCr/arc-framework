@@ -18,14 +18,14 @@ it("resolves root file and directory operands while retaining native literal val
   const { root, file, directory } = await inputFixture();
   try {
     const input = parseFocusedTestInput(root, [file, directory, "-t", "literal path - value", "--project", "unit",
-      "--no-isolate", "--pool", "threads", "--no-file-parallelism", "--maxWorkers=50%"]);
+      "--no-isolate", "--pool", "threads", "--no-file-parallelism", "--maxWorkers=50%", "--shard=2/3"]);
     expect(input.packageRoot).toBe(join(root, "packages/arc-framework"));
     expect(input.targets).toEqual([
       { operand: file, path: join(root, file), kind: "file" },
       { operand: directory, path: join(root, directory), kind: "directory" },
     ]);
     expect(input.options).toMatchObject({ testNamePattern: "literal path - value", project: ["unit"], isolate: false,
-      pool: "threads", fileParallelism: false, maxWorkers: "50%" });
+      pool: "threads", fileParallelism: false, maxWorkers: "50%", shard: "2/3" });
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -47,6 +47,7 @@ it.each([
   ["invalid boolean", "--isolate=wat"], ["invalid regular expression", "-t", "["],
   ["extra separator", "--", "missing.test.ts"], ["invalid snapshot update", "--update=some"],
   ["string snapshot update false", "--update=false"],
+  ["shard without a count", "--shard=2"], ["zero shard", "--shard=0/3"],
 ] as const)("rejects %s before native discovery", async (_name, ...flags) => {
   const { root, file } = await inputFixture();
   try { expect(() => parseFocusedTestInput(root, [file, ...flags])).toThrow(/focused|separator/iu); }

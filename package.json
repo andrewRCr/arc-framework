@@ -37,6 +37,7 @@
     "test:e2e:focused": "npm run test:e2e:focused -w packages/arc-framework --",
     "test:portability": "npm run test:portability -w packages/arc-framework --",
     "test:portability:macos": "npm run test:portability:macos -w packages/arc-framework --",
+    "portability:verdict": "node --import tsx packages/arc-framework/src/scripts/portability-verdict.ts",
     "typecheck": "npm run typecheck -w packages/arc-framework",
     "typecheck:test": "npm run typecheck:test -w packages/arc-framework",
     "typecheck:all": "npm run typecheck:all -w packages/arc-framework",
