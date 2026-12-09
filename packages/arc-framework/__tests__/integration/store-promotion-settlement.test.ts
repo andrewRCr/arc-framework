@@ -45,7 +45,7 @@ it.each(["active", "paused"] as const)("promotion preserves a %s dependent's wri
   const held = lifecycleSuccess(await f.store.read({ reference: dependent.reference })), before = lifecycleSuccess(await f.store.version());
   const result = await repairCli(f, args, { store: f.store });
   expect(result).toMatchObject({ exitCode: 1, result: { outcome: "refused", recommendedPromptText: expect.stringContaining(
-    kind === "active" ? "arc wu reconcile --apply" : "arc pause dependent --waits-on") } });
+    kind === "active" ? "arc design-unit reconcile --apply" : "arc pause dependent --waits-on") } });
   expect(lifecycleSuccess(await f.store.version())).toBe(before);
   expect(lifecycleSuccess(await f.store.read({ reference: held.reference }))).toEqual(held);
   expect(lifecycleSuccess(await f.store.read({ reference: f.primary.reference }))).toEqual(f.primary);

@@ -201,7 +201,7 @@ const PRE_PUBLICATION_REMEDY = (name: string): SpineRemedy => spineRemedy(
 const RECONCILE_REMEDY = (name: string): SpineRemedy => spineRemedy(
   "Tracked references reconcile before the publication boundary is written.",
   "Apply the current work unit's reconcile",
-  ["arc", "wu", "reconcile", name, "--apply", "--json"],
+  ["arc", "design-unit", "reconcile", name, "--apply", "--json"],
 );
 
 const LAST_COMPLETED_REMEDY = (name: string): SpineRemedy => spineRemedy(

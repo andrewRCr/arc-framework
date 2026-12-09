@@ -79,7 +79,7 @@ describe.each(["reference", "ref"] as const)("rename target reuse over %s", back
     const refused = await f.invoke(argv);
     expect(refused.exitCode).toBe(1);
     expect(refused.result).toMatchObject({ status: "rejected", refusal: { rule: "work-item.slug-edges" },
-      remedy: { text: expect.stringContaining(active ? "arc wu reconcile --apply" : "Anyone may edit a stub's edge") } });
+      remedy: { text: expect.stringContaining(active ? "arc design-unit reconcile --apply" : "Anyone may edit a stub's edge") } });
     expect(success(await f.store.version())).toBe(before);
     for (const record of [source, target, waiting]) expect(success(await f.store.read({ reference: record.reference }))).toEqual(record);
     success(await f.store.write({ ...recordPut(waiting, { content: writeMetaDependsOn(waiting.content, active ? [] : [source.reference.owner.name]) }),

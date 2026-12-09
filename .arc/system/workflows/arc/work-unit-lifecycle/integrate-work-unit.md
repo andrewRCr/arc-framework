@@ -466,7 +466,7 @@ judgment. Only Step 10's exact-head integration authorization can release the me
 Apply the current WU's exact reconcile before composing a checkpoint:
 
 ```bash
-arc wu reconcile {name} --apply --json
+arc design-unit reconcile {name} --apply --json
 ```
 
 `pending` surfaces every advisory reference immediately and requires direction to retain them or a correction and
@@ -474,7 +474,7 @@ rerun. After correcting authored text the checks read, run `arc check increment`
 `arc save` before rerunning reconcile; completed-only corrections need no check.
 
 `conflict` stops on its typed reason. `clean` continues to the checkpoint below, and so does `applied`, whose
-dependent-owned repairs the reconcile has already written.
+dependent-owned repairs are already written.
 
 On every entry, inspect the index, local HEAD, and current PR head for the exact review copy
 `.arc/specs/{name}/spec-{name}.md`. Use the Step 1 resolver at the local branch head to confirm the open PR.

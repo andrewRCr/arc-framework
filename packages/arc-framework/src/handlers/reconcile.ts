@@ -57,7 +57,7 @@ export const WuReconcileCommandInputSchema = z.object({
 
 /** Registry contribution owned by current work-unit reconciliation. */
 export const wuReconcileCommandInputRegistration = {
-  commandPath: "wu reconcile",
+  commandPath: "design-unit reconcile",
   schema: WuReconcileCommandInputSchema,
   schemaFields: {
     "operand.slug": "slug",
@@ -68,7 +68,7 @@ export const wuReconcileCommandInputRegistration = {
 
 /** Machine-output policy owned by current work-unit reconciliation. */
 export const wuReconcileCommandInputPolicyDeclarations = [{
-  commandPath: "wu reconcile",
+  commandPath: "design-unit reconcile",
   aliases: [],
   sites: [
     declareCliOptionSite("json", {

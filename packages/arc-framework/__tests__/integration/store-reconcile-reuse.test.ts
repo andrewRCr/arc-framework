@@ -21,7 +21,7 @@ it.each([false, true])("reconciles the bound live generation, former operand=%s"
   await ensureWorktreeMarkerIgnored(f.cwd, f.exec, nodeWorktreeMarkerIgnoreFs);
   await writeWorktreeMarker(f.cwd, { spawnedByArc: false,
     createdFor: { kind: "work-unit", name: f.name, uid: owner.uid }, spawningIdentity: "test-user", createdAt: "2026-10-24T00:00:00Z" });
-  const result = await repairCli(f, ["wu", "reconcile", "example", "--apply", "--json"], { store: f.store });
+  const result = await repairCli(f, ["design-unit", "reconcile", "example", "--apply", "--json"], { store: f.store });
   expect(lifecycleSuccess(await f.store.read({ reference: f.live.reference }))).toMatchObject({ reference: { owner: { name: f.name } }, fields: { dependsOn: [] } });
   for (const record of [f.archived, f.oldNotes, spec]) expect(lifecycleSuccess(await f.store.read({ reference: record.reference }))).toEqual(record);
   expect(result.exitCode, result.stdout + result.stderr).not.toBe(1);
@@ -40,7 +40,7 @@ it("reconciles an ended holder's own record instead of its live namesake", async
   await ensureWorktreeMarkerIgnored(f.cwd, f.exec, nodeWorktreeMarkerIgnoreFs);
   await writeWorktreeMarker(f.cwd, { spawnedByArc: false, createdFor: { kind: "work-unit", name: "example", uid: owner.uid },
     spawningIdentity: "test-user", createdAt: "2026-10-24T00:00:00Z" });
-  const result = await repairCli(f, ["wu", "reconcile", "--apply", "--json"], { store: f.store });
+  const result = await repairCli(f, ["design-unit", "reconcile", "--apply", "--json"], { store: f.store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(result.result).toMatchObject({ status: "clean", dependency: { before: [], after: [] } });
   for (const record of [before, f.archived, f.oldNotes]) expect(lifecycleSuccess(await f.store.read({ reference: record.reference }))).toEqual(record);

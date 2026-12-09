@@ -1153,8 +1153,8 @@ describe("handlePublish", () => {
       remedy: {
         invariant: "Tracked references reconcile before the publication boundary is written.",
         text: "Tracked references reconcile before the publication boundary is written. "
-          + "Apply the current work unit's reconcile: `arc wu reconcile foo --apply --json`.",
-        argv: ["arc", "wu", "reconcile", "foo", "--apply", "--json"],
+          + "Apply the current work unit's reconcile: `arc design-unit reconcile foo --apply --json`.",
+        argv: ["arc", "design-unit", "reconcile", "foo", "--apply", "--json"],
       },
       metaPath: ".arc/active/meta-foo.md",
       reconcile: {
@@ -1208,7 +1208,7 @@ describe("handlePublish", () => {
     expect(mockLogError).toHaveBeenCalledWith(
       "Cannot publish `foo`: current-WU reconcile has 2 advisory reference(s) requiring review.\n"
       + "Tracked references reconcile before the publication boundary is written. "
-      + "Apply the current work unit's reconcile: `arc wu reconcile foo --apply --json`.",
+      + "Apply the current work unit's reconcile: `arc design-unit reconcile foo --apply --json`.",
     );
     expect(process.exitCode).toBe(1);
     expect(mockNote).not.toHaveBeenCalled();
@@ -1222,7 +1222,7 @@ describe("handlePublish", () => {
       remedy: {
         invariant: "Tracked references reconcile before publication.",
         text: "Resolve the advisory.",
-        argv: ["arc", "wu", "reconcile", "foo", "--apply", "--json"],
+        argv: ["arc", "design-unit", "reconcile", "foo", "--apply", "--json"],
       },
       metaPath: ".arc/active/meta-foo.md",
       reconcile: {

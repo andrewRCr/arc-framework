@@ -13,7 +13,7 @@ it.each([false, true])("reports a held edge with both typed holders and the repa
   const cohort = await h.seedCohort("target");
   await writeWorktreeOwnershipMarker(f.cwd, { createdByArc: true,
     createdFor: boundWorkUnitSubject(dependent), spawningIdentity: "test-user" });
-  const result = await repairCli(f, ["wu", "reconcile", "dependent", ...(json ? ["--json"] : [])], { store: h.store });
+  const result = await repairCli(f, ["design-unit", "reconcile", "dependent", ...(json ? ["--json"] : [])], { store: h.store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   if (json) expect(result.result).toMatchObject({ status: "pending", dependency: { after: ["target"], live: [], held: [{
     edge: "target", name: "target", cause: "tie", candidates: expect.arrayContaining([target.reference, cohort.reference]),

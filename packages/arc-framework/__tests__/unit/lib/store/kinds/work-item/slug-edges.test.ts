@@ -31,7 +31,7 @@ describe("slug edge protection", () => {
     const dependent = meta("dependent", dependentUid, ["reused"]);
     const result = await checkSlugEdges(change([meta("reused", other, [], true), dependent], [dependent]));
     expect(result).toMatchObject([{ rule: "work-item.slug-edges", condition: expect.stringContaining("dependent") }]);
-    expect(result[0]?.remedy.text).toContain("arc wu reconcile --apply");
+    expect(result[0]?.remedy.text).toContain("arc design-unit reconcile --apply");
     expect(result[0]?.remedy.text).toContain("arc resume");
   });
   it("admits an edge the batch settled", async () => {

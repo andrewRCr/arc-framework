@@ -26,7 +26,7 @@ it("matches the command's prepared plan at the acquired primary's current name a
   const result = await runCurrentWuReconcileSessionProbe({ store: h.store }, op);
   expect(result).toMatchObject({ status: "pending", slug: "renamed-dependent", dependency: command.prepared.plan.dependency,
     trackedReferences: command.prepared.plan.trackedReferences,
-    actions: [expect.anything(), { argv: ["arc", "wu", "reconcile", "renamed-dependent", "--apply", "--json"], checkout: op.checkoutPath, text: expect.any(String) }] });
+    actions: [expect.anything(), { argv: ["arc", "design-unit", "reconcile", "renamed-dependent", "--apply", "--json"], checkout: op.checkoutPath, text: expect.any(String) }] });
   expect(CurrentWuReconcileSessionResultSchema.safeParse(result).success).toBe(true);
 });
 it("reports incomplete lifecycle diagnostics and each record's own remedy", async () => {

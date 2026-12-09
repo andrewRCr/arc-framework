@@ -103,11 +103,11 @@ async function reconcilePublication(ctx: CurrentWuReconcileHost, params: Publish
     const remedy = applied.remedy ?? applied.refusal?.remedy;
     return { status: "reconcile-failed", metaPath, reconcile: applied, reason,
       remedy: spineRemedy(reason, remedy?.text ?? "Prepare the work unit again",
-        remedy?.argv ?? ["arc", "wu", "reconcile", params.name, "--apply"]) };
+        remedy?.argv ?? ["arc", "design-unit", "reconcile", params.name, "--apply"]) };
   }
   if (applied.status !== "clean" && applied.prepared.plan.advisories.length > 0 && params.allowAdvisories !== true) {
     return { status: "reconcile-pending", metaPath, reconcile: applied, reason: "Reconcile advisories require review.",
-      remedy: spineRemedy("Reconcile advisories remain", "Inspect the reconcile", ["arc", "wu", "reconcile", params.name]) };
+      remedy: spineRemedy("Reconcile advisories remain", "Inspect the reconcile", ["arc", "design-unit", "reconcile", params.name]) };
   }
   return { status: "ready", reconcile: applied };
 }

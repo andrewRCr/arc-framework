@@ -49,12 +49,12 @@ describe("resume current-WU reconcile ceremony", () => {
     expect(installed).toBe(packaged);
     const materialize = packaged.indexOf("arc materialize {name}");
     const resume = packaged.indexOf("arc resume {name}\n");
-    const reconcile = packaged.indexOf("arc wu reconcile {name} --apply --json");
+    const reconcile = packaged.indexOf("arc design-unit reconcile {name} --apply --json");
 
     expect(materialize).toBeGreaterThanOrEqual(0);
     expect(resume).toBeGreaterThan(materialize);
     expect(reconcile).toBeGreaterThan(resume);
-    expect(packaged).toMatch(softWrappedPattern(/fresh\s+worktree\s+reported\s+by\s+`arc materialize`[\s\S]*arc wu reconcile/u));
+    expect(packaged).toMatch(softWrappedPattern(/fresh\s+worktree\s+reported\s+by\s+`arc materialize`[\s\S]*arc design-unit reconcile/u));
     expect(packaged).not.toContain("--attach-session");
     expect(packaged).not.toContain("chore(arc): resume {name}");
     expect(packaged).not.toContain("chore(arc): reconcile {name} after resume");

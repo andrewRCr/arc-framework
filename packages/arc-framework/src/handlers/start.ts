@@ -863,7 +863,7 @@ async function resume(wuName: string, opts: StartOptions, ctx: ArmContext): Prom
       `Meta:      ${result.metaPath}`,
       "",
       `After the pointer removal lands, continue: git checkout ${result.branch} && `
-        + `arc wu reconcile ${wuName} --apply --json`,
+        + `arc design-unit reconcile ${wuName} --apply --json`,
     ].join("\n"), "Resumed (in place)");
     reportAdvisories(result.outcome);
     p.outro("Done.");

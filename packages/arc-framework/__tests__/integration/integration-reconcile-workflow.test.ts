@@ -138,7 +138,7 @@ describe("integration current-WU reconcile workflow", () => {
     const end = content.indexOf("### 11) Post-merge worktree cleanup", start);
     const step = content.slice(start, end);
     const orderedSurfaces = [
-      "arc wu reconcile {name} --apply --json",
+      "arc design-unit reconcile {name} --apply --json",
       "arc integrate checkpoint {name}",
       "checkpoint's supplied `remedy.argv` unchanged",
       "payload.interlockSurface.machineEvidence.text",

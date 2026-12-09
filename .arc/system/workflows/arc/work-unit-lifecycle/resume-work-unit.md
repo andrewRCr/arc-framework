@@ -52,7 +52,7 @@ Run the bounded current-WU reconcile from the WU-owned checkout — the fresh wo
 after a spawn — since a pause defers the edge reconciles other work units' retirements call for:
 
 ```bash
-arc wu reconcile {name} --apply --json
+arc design-unit reconcile {name} --apply --json
 ```
 
 - `clean` — continue without a write, stage, or commit.

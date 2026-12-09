@@ -14,7 +14,7 @@ it.each([false, true])("reports the clashed operand with its complete refusal, j
   if (expected.status !== "refused") throw new Error("Expected a fixture clash");
   await writeWorktreeOwnershipMarker(f.cwd, { createdByArc: true,
     createdFor: boundWorkUnitSubject(caller), spawningIdentity: "test-user" });
-  const result = await repairCli(f, ["wu", "reconcile", "example", "--apply", ...(json ? ["--json"] : [])], { store });
+  const result = await repairCli(f, ["design-unit", "reconcile", "example", "--apply", ...(json ? ["--json"] : [])], { store });
   expect(result.exitCode).toBe(1);
   if (json) expect(result.result).toMatchObject({ status: "conflict", slug: "example", refusal: expected.refusal });
   else {

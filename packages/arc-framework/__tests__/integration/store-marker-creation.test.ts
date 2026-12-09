@@ -105,7 +105,7 @@ it.each(["legacy", "before-batch", "after-batch", "before-batch-reused"] as cons
     const commands: { argv: string[]; stdin?: string; code?: number }[] = [
       { argv: ["set-stage", "create-spec"] }, { argv: ["task", "close", "1.1"] },
       { argv: ["handoff", "write", "-"], stdin: JSON.stringify({ schemaVersion: 1, sessionContext: "Keep context", nextAction: "Continue planning", sessionType: "planning" }) },
-      { argv: ["wu", "reconcile"] }, { argv: ["set-class", "Light"] },
+      { argv: ["design-unit", "reconcile"] }, { argv: ["set-class", "Light"] },
       { argv: ["release", "commit", "-m", "fix: inspect recovery"], code: 10 }, { argv: ["release", "push"], code: 10 },
     ];
     for (const command of commands) {

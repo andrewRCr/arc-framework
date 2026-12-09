@@ -619,7 +619,7 @@ describe("trusted review-gate workflows", () => {
       .toBeGreaterThan(gate.match(/arc base drift --json/gu)?.length ?? 0);
     const checkpoint = gate.indexOf("arc integrate checkpoint {name}");
     const baseMerge = indexOfSoftWrappedProse(gate, "checkpoint's supplied `remedy.argv` unchanged");
-    const reconcile = gate.indexOf("arc wu reconcile {name} --apply --json");
+    const reconcile = gate.indexOf("arc design-unit reconcile {name} --apply --json");
     const merge = gate.indexOf("arc integrate merge {name} --checkpoint {payload.checkpointHandle}");
     expect(reconcile).toBeGreaterThan(-1);
     expect(checkpoint).toBeGreaterThan(reconcile);

@@ -367,8 +367,8 @@ program
 // --- Work units ---
 
 const wu = program
-  .command("wu")
-  .description("Current work-unit operations");
+  .command("design-unit")
+  .description("Current design-unit operations");
 
 wu
   .command("reconcile [slug]")

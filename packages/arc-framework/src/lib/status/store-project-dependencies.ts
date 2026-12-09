@@ -115,7 +115,7 @@ class StoreDependencyResolver {
   }
 
   private retired(dependent: LifecycleEntry, written: string, condition: string,
-    remedy = `Run arc wu reconcile --apply from ${dependent.reference.owner.name}'s checkout, or apply it during activation.`,
+    remedy = `Run arc design-unit reconcile --apply from ${dependent.reference.owner.name}'s checkout, or apply it during activation.`,
   ): ProjectDependencyResolution {
     return { kind: "unsatisfied", warning: { code: "dependency-retired", workUnit: dependent.reference.owner.name,
       dependency: written, rendered: `Dependency ${written} of ${dependent.reference.owner.name}: ${condition} ${remedy}` } };
