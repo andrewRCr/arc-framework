@@ -435,3 +435,9 @@ The draft holds each decision, by subject. Settled so far:
   flight. A local read's reader is given the pair, so a base move during it is measured afterwards, which rounds 2 to 4
   left standing. The question covers a hosted request and an accepted stop's fix response. The ask the Owner answered
   at 6:28 pm CT and the message to the project manager had said "a read" as well; the project manager is told.
+- Readiness and the stage's close (the Owner, 6:34 pm CT, "yes, agreed"): `assess-draft-readiness` returned not ready
+  on one gap, `needs-design`, the open question; a stateable success signal, an empty inbound list and the ADR
+  dispositions clear. `arc check increment`: 3 passed, 19 not selected. The Owner accepted the draft as it stands and
+  advanced the unit to `create-spec`. No consolidation rewrite was made, on the author's recommendation: the spec
+  formalizes the draft, and a rewrite would be text no reviewer had read. The post-settle reread corrected one
+  overstated sentence in the open question and updated Grooming Status.
