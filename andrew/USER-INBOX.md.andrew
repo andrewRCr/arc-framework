@@ -4869,6 +4869,16 @@
 
 - _Captured during:_ the `session-start-unit-scope` Errand's review, on `compileStateFreshness`'s cohort selection.
 
+### `[ ]` **Show the load set's sizes as a short human-readable listing on request**
+- _Created:_ `2026-12-09`
+- _Id:_ `6602c3af`
+
+- _Observation:_ Session start and recovery now report each load-set entry's bytes and the sums (entries read whole, part-read files as an upper bound, an estimated token count) in `arc agenda session-init --json` and `arc recover audit --json`. A person still has to read JSON to see them; the original capture (`beb51aa2`) also asked for a short listing on request.
+
+- _Approach:_ An opt-in listing, for example `arc recover audit --sizes`, printing each entry's bytes and the sums from the same `loadSetSize` figures. Keep the default recovery page unchanged.
+
+- _Captured during:_ the load-set size Errand (`beb51aa2`), whose scope stopped at the two JSON results.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
