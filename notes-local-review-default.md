@@ -316,9 +316,11 @@ commands, not policy helpers; this list is where task generation starts, not a c
       `candidate-publish-ready` with no reservation, and an Errand's `arc review resolve` returns `no-op`. The cancelled
       attempt does not hold either one: `resolveReviewPolicy` returns `no-op` for an empty list before it reads any
       attempt (Owner's question at Gate 1, 2026-12-09).
-    - An operation admitted before the list emptied can still be run and attested, or cancelled. That includes a
-      prepare that read the list before it emptied and recorded its lane attempt afterwards. For an Errand this is
-      the D4 limit: the operation can run, and its lane no longer waits on it.
+    - An operation admitted before the list emptied can still be run and attested at the head it was admitted for, or
+      cancelled. That includes a prepare that read the list before it emptied and recorded its lane attempt
+      afterwards. For an Errand this is the D4 limit: the operation can run, and its lane no longer waits on it. A
+      list emptied by a commit on the subject's branch moves the head, where attest returns `stale-target` and cancel
+      still ends the operation.
     - A singleton work unit holding a stored hosted reservation keeps the empty-list fallback, so its prepare is
       today's. `readReservedWorkUnitObligation` supplies the obligation only, not the sources.
 - **Review status with `[]` and an exact open pull request (criterion 6).** Without the open pull request,
@@ -402,6 +404,107 @@ commands, not policy helpers; this list is where task generation starts, not a c
       `publication-spine.e2e.test.ts` runs local prepare with no origin.
     - `host-failure` can come from a local `git merge-base` error after `gh` returned the pull request (the GitHub
       port's `isAncestor`; its unit test supplies exit 128, `fatal: bad object`).
+
+## Task generation
+
+### Decisions at the skeleton (the Owner, 2026-12-09, 8:00 am CT)
+
+- **The flip comes first.** About 45 test files reach `arc review local prepare` and about 16 assert Errand status's
+  `review-required` or `approval-required` without setting the list. With the off value built first, each would break
+  in its phases and need an explicit `[delegated-agent]` that the flip then makes redundant; with the flip first they
+  keep working. Tests that relied on an unset list owing no review break once in either order.
+- **D7 is a check, not a dependency edge.** Task 5.4 checks the base branch's code for the isolation contract before
+  verification and again at integration if the base moved. `Depends On` stays `[none]`, since D2 to D6 and D8 do not
+  depend on the contract. `review-evaluator-isolation` was at `create-spec` when the plan was written.
+
+- **Local prepare's refusals are a remedial `invalid-input` error** (the Owner, 9:48 am CT, replacing the 8:19 am
+  choice of `unavailable / operator-repair`): review off in 2.2, and the change-request lookup's `host-failure` in 4.1,
+  each with a typed `remedy` whose `argv` re-runs local prepare. The 8:19 choice rested on two claims that did not
+  hold: that local prepare had no remedy-bearing refusal (every review command but pre-publication has remedial
+  `invalid-input` and `corrupt-state` variants), and that the workflows already stop on its `unavailable` and surface
+  the diagnostics (their stop line handles pre-publication's policy results; `code-review.md` § Local operation handles
+  a command error carrying a remedy). The remedial error needs no new code and no new guidance, and pre-publication's
+  `lane-moved` refusal already uses `invalid-input` for a refusal that is not bad input. Set aside: keeping
+  `unavailable` with a new dispatch sentence, and a new code in the shared error set.
+
+- **Pre-publication's delivery-member refusal gets its own code** (the Owner, 8:39 am CT): `delivery-member-local-review`,
+  with its remedy in the pre-publication remedy table. That code set is pre-publication's own, so no other command's
+  error set changes, and a caller can tell this stop from bad input. The alternative set aside was `invalid-input` with
+  a tailored remedy, as the routing-mismatch refusal uses.
+
+- **The findings response's no-successor case is a new consequence kind, `review-off`** (the Owner, 9:48 am CT).
+  `ProvisionalPassAssessmentSchema` requires a material fix to be followed by a pass or a ceiling decision, so
+  `lane-closes` cannot carry it. The refinement admits `review-off` with a material fix on the standard lane only, and
+  `lane-closes` keeps rejecting one. The kind lives in the respond command's envelope; no stored record carries it.
+
+### Default-dependent tests
+
+A partial inventory from a lookup at `a6cb1bece0`, read at source in the task-list review. 1.1.b finds every writer of
+the list by search and classifies the suite's actual failures after the flip; this list is where it starts.
+
+- **The default itself:** `schema.test.ts` (catalog default) and `status-reader.test.ts` (defaults map, missing file).
+- **Helpers that rewrite the packaged `[]` to `[delegated-agent]`:** `setDelegatedStandardReview` (`errand.e2e.test.ts`)
+  throws once the literal is gone. `createAtCapPublicationRepo` (`publication-spine.e2e.test.ts`), `createReviewRepo`
+  (`publication-post-ready-pass.e2e.test.ts`) and the `fixture` helper in `review-candidate-supersession.e2e.test.ts`
+  use a plain `.replace` and go silently dead, so no failure points to them. The `candidate` helper in
+  `pre-publication-frontline-policy-skip.test.ts` matches the key and keeps working.
+- **A review test with no source setting:** the author self-review resume test in `publication-spine.e2e.test.ts`
+  (`createAttestableRepo`, whose config holds only `branch.base`) expects `candidate-publish-ready` and would start owing
+  a local pass.
+- **Settings objects that state `"review.standard_sources": "[]"`:** in the release, status and config-format unit
+  tests; explicit, so unchanged unless built from catalog defaults.
+- **Likely relying on an unset list owing no review:** `publication-spine.e2e.test.ts` (configs with only
+  `branch.base`, asserting `policy: null`), `review-status-base-movement.test.ts`, `review-pre-publication-store.test.ts`,
+  `review-status-errand-base-movement.test.ts` and `review-fan-out-lifecycle.test.ts`. Each needs its fixture read
+  before its expectation changes.
+- **Text tests:** `review-gate-workflows.test.ts` (the setup workflow's "default off"), and the `buildPostInitMessage`
+  tests in `init.test.ts` (unit and integration).
+
+### Test discipline
+
+The rule each test-bearing task in Phases 2 to 4 follows, from the task-list review's shared cause:
+
+- **A regression case fails on today's code.** Give it the precondition that makes it fail without the change, such as
+  a forced source on a reserved work unit's direct resolve, which an empty list otherwise settles already. Run work-unit
+  and Errand variants separately where their paths differ.
+- **A guard case names the path it exercises,** and a case that passes before its change is a finding about the case.
+- **A refusal is retried after its repair** through the public command, showing that the refusal recorded nothing and
+  the retry admits exactly one pass (`DEV-RULES.PROJECT` § Recovery-complete refusals).
+- **A config change at an unchanged head goes through a seam.** The config is tracked: an edit leaves a dirty worktree,
+  which target derivation refuses, and a commit moves the head, where attest returns `stale-target`. A same-head case
+  changes the config read without moving the target and asserts the same head, target and operation ID across it.
+- **A race fixes its event order** and names the call that sees an enabled list or a failed config read, since prepare's
+  admission and pre-publication's readiness write take the same lane lock.
+- **A refusal asserts its public envelope:** the `error.code` and `remedy` a caller reads, not an internal result.
+
+## Task-list review (generate-tasks)
+
+Class `Heavy` (cap 2). Each look is an independent Codex run on a disposable clone at `a6cb1bece0` with the spec, task
+list and notes copied in, given the artifacts and none of the session's reasoning. Prompts and reports are kept by content
+hash in the identity's scratch folder for this unit, under `adversarial-review/`; reviewed versions under `reviewed/`.
+
+### Pass 1
+
+- Prompt `03125003…`, report `a989408d…`, reviewed task list `4a0b7807…`, notes `7ba2ced0…`, spec `0b197320…`. Codex
+  (xhigh), 856 s. 1 critical, 11 major, 2 minor, all verified at source; none unsupported.
+- **Shared causes.** A result shape chosen without tracing its consumers (F1, F6, part of F11); a decision bound to an
+  early read rather than the state in force when it acts (F7, F11); test cases without the precondition that makes them
+  fail before the change (F5, F8, F9, F10). Each was fixed at its cause: consumers named in 2.2, 3.2, 4.1 and 4.2, the
+  effective state named in 2.2 and 4.2, and § Task generation, Test discipline, cited from each test-bearing task.
+- **Origins.** Pass 2's content fill and Pass 3's grounding folds: F1 and F6 reverse two of the session's own claims,
+  that `lane-closes` needed no new kind and that the workflows already handled local prepare's `unavailable`.
+- **Approved** (the Owner, 9:48 am CT, "yes, agreed as recommended"): 14 fixes.
+    - F1 (new design): the `review-off` consequence kind.
+    - F6: local prepare's refusals become a remedial `invalid-input` error, replacing the 8:19 am choice.
+    - F2 to F5 and F7 to F14 (local corrections): the Errand fixture's `gh` stub, the sweep's missing category and
+      search, the narrow reading of D3's list checks (integrity checks stay), the discriminating preconditions, the
+      locked reservation read, same-head routes, retry after repair, the race's order and recovery, the delivery
+      refusal's placement after restoration and earlier stops, the co-landing check, the `settled` reasons, and the
+      wrapper that keeps `readErrandRoutedObligation` the owner of the mapping (its size-gate clause cut).
+    - Spec corrections in place: D3's `run-errand` sentence gains review converged at that head (F13), and D4's sixth
+      limit says an operation can be run and attested at the head it was admitted for, a committed switch leaving it
+      `stale-target` and cancellable (F8). Criterion 10 cites D3's reading and needs no edit.
+    - Next: fix check round 1; pass 2, the last within the cap, is decided once the rounds converge.
 
 ## Design context from the draft
 
