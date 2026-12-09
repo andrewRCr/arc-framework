@@ -646,3 +646,39 @@ The draft holds each decision, by subject. Settled so far:
   there and the project manager's agreement at 8:32 pm CT): whether an Errand's open review holds when
   `review.standard_sources` is emptied. It arrived after this stage's inbound entry check and is not folded; it goes to
   the Owner with the third narrow round's result.
+- Narrow check 3 of the answer, launched at 8:35 pm CT and returned at 8:42 pm CT after 467 seconds: one independent
+  reviewer, headless Codex (gpt-6.2-sol, xhigh), on a disposable clone at `3803f2b580`. Given: the draft and cohort
+  record as check 2 reviewed them and as they stood (draft sha256
+  `d9e6759a11e43935d4895e5a3a8c1dec56c208a2571f0a4eb166d0fa5170f8dc`, cohort
+  `3b0e5d3fa3132bc7b0ca5e4d48c2339d24159434a3a9d5e41ec9c9d65e782802`; these notes were kept at
+  `85d3019f96e7f04515a6764bfbd2664ea22fe3d6d0e71a97b9f1d51470e1b226` and not given); the two earlier checks' reports and
+  probes; and an account of the change. Its brief quotes the 7:21 pm bar's (a) and (c) and the Owner's 8:29 pm ruling on
+  (c)'s reach. Prompt look file `01a72890d4e439505b1f954fdc13a5ff652551fcf48def00284cfae179e6bf91.md`; report look file
+  `e73aad9b7f6a52fa0ca492986fed7da790f6396b1cc91abf36b102bbc38997ad.md`; its probes are kept in the run folder under
+  `open-question-check-3/`.
+- Its result: no critical, 4 major and 1 minor, gate not met, runner independent with no session files loaded. Verified
+  by the author, 8:43 to 8:50 pm CT: all five supported, and its probe results reproduce on a rerun. G1: a stop given an
+  earlier read's base at the same head still ends at that head where base took the change's prefix and then revised the
+  prefix's path; the merge base its ask observes carries. G2: a head with no single merge base is priced as a base merge
+  and no pass, which is wrong where it first appears at completion; an unrelated base is not cleared by an ordinary
+  merge (`checkpoint.ts` tells `ambiguous` from `unrelated`); a tip that does not descend needs no force push where the
+  base branch is deleted and recreated; and a failed observation has no stated frequency. G3: the corrected stack
+  handoff over-claims the other way, since admission accepts the configured base or the member's own, a predecessor ref
+  can advance, and the shipped teardown retargets the terminal request and deletes the member branch (`deliver-stack`).
+  G4: the limit's list of three ways in omits a retarget made before ARC's request, and a provider's stated range is
+  extracted on one of CodeRabbit's result paths only. G5, a correction under (a): today's admission derives from the
+  local base branch for a change set, and a delivery member's target takes recorded coordinates with no merge-base
+  check. It withstood: the three conditions on every history, the observation order and the replay, the precondition on
+  a retargeted pull request, the limit's standing under the Owner's ruling, and the publication ask's display line.
+- Triage under the 7:21 pm bar: four material findings from four causes, and one correction not counted. Two causes have
+  now drawn a material finding at three consecutive looks: the stop's base after a refused pass (check 1's F3, check 2's
+  F2, G1) and the fourth limit's statement of how it is entered (check 1's F2, check 2's F1, G4). The other two are at
+  their second look: the refusal classes' pricing and exits (G2) and the stack handoff (G3). Material counts by look:
+  25, then 12, 7, 8, 5, 5, 5, 4. The author tested one stop rule on every stop history of rounds 3 and 4 and the three
+  narrow checks: the pair is the head the stop is accepted at and that head's merge base with the base tip its ask
+  observed. It holds when given in each, a hand resolution after the ask ends it, and no stop can be stated at a head
+  with two merge bases until base is merged in (script sha256
+  `64377f4a0ea442504f18eed90bfecf620dd5104c856a170926111f3d9860a9a0`, results
+  `bc5c1f268143ea053244579fb7d98e3ea2b729b3a2ef6ff545a28069380041d2`, kept under `open-question-check-3/`). One outcome
+  changes from the 8:29 pm text: check 1's stop after a refused pass ends when base later takes the prefix and removes
+  its path.
