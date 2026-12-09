@@ -24,12 +24,22 @@ import { missingHistoryRefs } from "./missing-history.js";
 /** Keep the record's location and prior version until cross-ref batch grouping is complete. */
 export interface RefChangeEvent { entry: HistoryEntry; before: RecordVersion | null; revision: string; ref: string; order: number }
 
+/** How long a replay may hold the event loop before it lets due timers run. */
+const REPLAY_SLICE_MS = 50;
+
 /**
- * Let timers run between steps of a long replay. Without it the replay holds the event loop for its whole length, and
- * the projection lease, renewed by a timer, lapses partway through a large catch-up.
+ * Lets due timers run once a replay has held the event loop for a slice. Without it the replay holds the loop for its
+ * whole length, and the projection lease, renewed by a timer, lapses partway through a large catch-up. The wait is a
+ * zero-delay timer, so every timer already due runs before the replay goes on.
  */
-function yieldToTimers(): Promise<void> {
-  return new Promise<void>(resolve => setImmediate(resolve));
+class ReplaySlice {
+  private started = performance.now();
+
+  async yieldWhenDue(): Promise<void> {
+    if (performance.now() - this.started < REPLAY_SLICE_MS) return;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    this.started = performance.now();
+  }
 }
 
 /** Stable logical identity retains exact key strings and normalizes a UID primary's two roles. */
@@ -49,10 +59,11 @@ export async function changeWindowReferences(context: RefBackendContext, capture
   const prototype = refPrototype(context, liveRef, rootFamily(family));
   const home = expandStoredPath(prototype, { registry: context.registry });
   const references = new Map<string, RecordReference>();
+  const slice = new ReplaySlice();
   for (const entries of captured.trees.values()) {
     const records = entries.filter(({ path }) => path !== home.metadataPath && path !== home.manifestPath.slice(0, -1) && !path.startsWith(home.manifestPath));
     if (!records.length) continue;
-    await yieldToTimers();
+    await slice.yieldWhenDue();
     const loaded = await changeTreeMetadata(context, captured, entries, home.metadataPath, memo);
     if (loaded.status === "refused") return loaded;
     const metadata = loaded.result;
@@ -94,9 +105,9 @@ function changeEntryReference(context: RefBackendContext, captured: CapturedChan
 export async function changeWindowEvents(context: RefBackendContext, captured: CapturedChangeWindow, references: readonly RecordReference[],
   placements?: ReadonlyMap<string, ReadPlacement>, memo = new HistoricalReadMemo()): Promise<StoreResult<RefChangeEvent[]>> {
   const events: RefChangeEvent[] = [];
+  const slice = new ReplaySlice();
   for (const reference of references) {
-    await yieldToTimers();
-    const own = await recordWindowEvents(context, captured, reference, memo, placements);
+    const own = await recordWindowEvents(context, captured, reference, memo, slice, placements);
     if (own.status === "refused") return own;
     events.push(...own.result);
   }
@@ -104,9 +115,9 @@ export async function changeWindowEvents(context: RefBackendContext, captured: C
 }
 
 async function recordWindowEvents(context: RefBackendContext, captured: CapturedChangeWindow, reference: RecordReference,
-  memo: HistoricalReadMemo, placements?: ReadonlyMap<string, ReadPlacement>): Promise<StoreResult<RefChangeEvent[]>> {
+  memo: HistoricalReadMemo, slice: ReplaySlice, placements?: ReadonlyMap<string, ReadPlacement>): Promise<StoreResult<RefChangeEvent[]>> {
   const events: RefChangeEvent[] = [];
-  const loaded = await recordWindowStates(context, captured, reference, memo, placements);
+  const loaded = await recordWindowStates(context, captured, reference, memo, slice, placements);
   if (loaded.status === "refused") return loaded;
   const states = loaded.result;
   let previous: HistoricalState | undefined;
@@ -127,10 +138,11 @@ async function recordWindowEvents(context: RefBackendContext, captured: Captured
 }
 
 async function recordWindowStates(context: RefBackendContext, captured: CapturedChangeWindow, reference: RecordReference,
-  memo: HistoricalReadMemo, placements?: ReadonlyMap<string, ReadPlacement>): Promise<StoreResult<Map<string, HistoricalState>>> {
+  memo: HistoricalReadMemo, slice: ReplaySlice, placements?: ReadonlyMap<string, ReadPlacement>): Promise<StoreResult<Map<string, HistoricalState>>> {
   const home = { ...expandStoredPath(reference, { registry: context.registry }), ref: captured.window.ref };
   const states = new Map<string, HistoricalState>();
   for (const [revision, entries] of captured.trees) {
+    await slice.yieldWhenDue();
     const state = await historicalState(context, reference, home, entries, captured.objects, placements?.get(revision),
       captured.recordFree.has(revision), undefined, memo);
     if (state.status === "refused") return state;

@@ -17,8 +17,9 @@ vi.mock("../../src/lib/store/ref/metadata.js", async importOriginal => {
   }) as typeof original.readRefMetadata };
 });
 
-// The first record state read in an armed replay schedules a timer and lets it come due without yielding; a later
-// read in the same window reports whether the replay let the timer run before it finished.
+// The first record state read in an armed replay schedules a timer, then holds the event loop past the replay's time
+// slice without yielding; a later read in the same window reports whether the replay let the timer run before it
+// finished.
 vi.mock("../../src/lib/store/ref/history-snapshots.js", async importOriginal => {
   const original = await importOriginal<typeof Snapshots>();
   return { ...original, historicalState: (async (...args: Parameters<typeof original.historicalState>) => {
@@ -26,7 +27,7 @@ vi.mock("../../src/lib/store/ref/history-snapshots.js", async importOriginal => 
     if (replay.armed && replay.calls === 0) {
       replay.ref = home.ref;
       setTimeout(() => { replay.fired = true; }, 0);
-      const due = performance.now() + 5;
+      const due = performance.now() + 60;
       while (performance.now() < due) { /* the timer comes due inside the replay */ }
     } else if (replay.armed && home.ref === replay.ref && replay.fired) replay.observed = true;
     if (replay.armed) replay.calls += 1;
@@ -64,13 +65,15 @@ describe("change replay over a long window", () => {
     expect(counts[1]).toBe(counts[0]);
   });
 
-  it("lets a timer that comes due during the replay run before the replay finishes", async () => {
-    const { f, from, to } = await personalWindow(24, 6);
+  it.each([
+    { shape: "many records, few revisions", records: 24, rounds: 6 },
+    { shape: "one record, many revisions", records: 1, rounds: 12 },
+  ])("lets a timer that comes due during the replay run before the replay finishes ($shape)", async ({ records, rounds }) => {
+    const { f, from, to } = await personalWindow(records, rounds);
     Object.assign(replay, { armed: true, ref: "", calls: 0, fired: false, observed: false });
     try {
-      expect(success(await f.store.changes({ from, to }))).toHaveLength(6);
+      expect(success(await f.store.changes({ from, to }))).toHaveLength(rounds);
     } finally { replay.armed = false; }
-    expect(replay.calls).toBeGreaterThan(24);
     expect(replay.observed).toBe(true);
   });
 });
