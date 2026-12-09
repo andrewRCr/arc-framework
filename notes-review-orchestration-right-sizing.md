@@ -804,3 +804,46 @@ The draft holds each decision, by subject. Settled so far:
   rev-parse HEAD` and one `work-item/spec`, and keys by `nextPassNumber`; `local-cancel-command.ts` writes
   `terminal-failure` with `consumedPass: false`; `storage.track_design_docs` defaults to `specs`. Other claims about
   shipped behavior are carried from the draft as its rounds grounded them and were not read again at this stage.
+
+#### Spec review, loop 1, pass 1 of 2 (2026-12-08), ended as re-entered
+
+- **Artifact:** `spec-review-orchestration-right-sizing.md`, sha256
+  `09f80f4245d218499b2a9deb726b726d620214cc74338da5da073e6e99c4671c`, with the draft as context (sha256
+  `e39a2bb33d3069eaf96556fb2aa81510ccb932fb5fc45cccc78e09f073052811`); both kept in this unit's run folder under
+  `spec-review-pass-1`.
+- **Look:** an authored partition, as the Owner set at 9:19 pm CT: one fresh reader for each of the spec's three parts
+  and one for the seams and the aggregate, Codex gpt-6.2-astra (xhigh), headless on a disposable clone. Look files
+  under `look-files/`, by content hash: part A `9b2259cbb7b5ca01…` (prompt) and `d9be377b6a6a759f…` (report); part B
+  `71646733f27d5e9f…` and `2b0f816ae8637bef…`; part C `8058c235c65cd1ab…` and `a60fa327fb450ac8…`; the seam and
+  aggregate `7d6c7472bf82c07c…` and `1e496744dfb2cae6…`. Each brief said "Prior findings and fixes: None".
+- **Result:** 99 entries, 85 of them not corrections and 14 corrections of how the spec describes today's code (fails:
+  none). 91 are distinct: eight defects were reported twice (A12/C25, A27/C20, B24/C9, A4/B11, A14/B8, A9/C12, A7/B1,
+  A16/C26). The reviewers' grades over the 78 distinct defects: 7 critical, 67 major, 4 minor. On the author's check
+  A1 and A3 hold as critical; A2, B1, B4, C1 and C3 read as major. Eleven cause groups, 23 counted strictly. Checked
+  at source so far: A1, A3, A4/B11, A19, A20, B25, B26, C8, C27 and S2, and B13 among the corrections.
+- **A1 is not the declined case.** The first limit (the Owner, 4:45 pm CT) carries the loss where a starting point
+  was made between base taking one of the change's commits and reverting it (the fresh loop's finding 1, history
+  `chain`), and reads it where none was. A1's history has no read in between, and the draft gives a read at a moved
+  head the comparison's whole difference; D1.4 with the fix-range read drops it. The fix restores the draft's rule,
+  tested against the corpus first.
+- **The Owner's decision** (2026-12-09, 7:10 am CT, "ok, agreed - A, with the PM's refinements"), on the author's
+  recommendation and `project-manager.ARC`'s review of it:
+    - Part 3 leaves as its own unit through `assess-boundary-fit`'s extraction. Its draft holds Part 3's 12 findings as
+      design inputs and takes the design-review half of capture `a6c357f3` (counting causes). Planning pass records
+      then arrive after this unit, not with it. D3.4's first rule stays here: a verification or criteria record takes
+      its head and design parts from the launch that bound them (D1.2).
+    - The advance word goes to `autonomy-levels` as an inbound entry, with the replay's measure: 75 findings in three
+      disposition sets, every look holding a deferral, so it removes no ask.
+    - Stack members are stated as the boundary already decided: the stack keeps the Candidate record until
+      `delivery-rebuild-continuity`'s rebuild. B26, C14 and C15 go to that unit's inbound list as what it inherits.
+    - The descriptions of today's code that no decision rests on are cut.
+    - The next pass's brief lists the Owner's rulings as stated limits: the first limit's two halves (4:45 pm), the
+      third limit and the declined conditioned push (6:05 pm), the fourth limit (7:09 pm), the recurrence rule
+      (`c61e28de`, entry `16043aec`) and `56906d2a`.
+    - Fixes cut text or point at a route that already exists wherever they can.
+    - After the remaining findings are verified, they come to the Owner as one grouped disposition set.
+    - Read as part of the same answer, to confirm at the next ask: at the next loop's cap the spec is accepted with a
+      carried list, each remaining finding assigned to the chunk whose tests and code review settle it, and the
+      moved-head corpus becomes chunk 1A's tests; only implementation-level and grounding findings are carried.
+- **Stop reason:** re-entered (the boundary offer, accepted). The pass record is written at the disposition set's
+  approval. The next look is a fresh loop's pass 1 with a fresh cap, given this loop's findings as context.
