@@ -232,6 +232,21 @@ The planning and review history of this work unit.
 - **Trend named to the Owner:** sustained non-convergence at three places. The Owner was offered a return to
   shaping for them, the interlock as an accepted risk, or a third round, and took the third round.
 - **Fix check, round 3 since pass 1,** launched 7:58 pm CT (Owner, 7:56 pm). Its brief carries the 7:21 pm bar.
+- **Fix check, round 3,** returned 8:09 pm CT: 5 findings (reviewer: 2 major, 3 minor); runner independent; report
+  kept as `87952637….md`, prompt `6fd8fe74….md`, checked draft `fd42cc8c….md`. Verified by the primary: material 1
+  (the skip's re-read, its seventh look); corrections 4. Material across the rounds: 6 from 5 causes, 3 from 3, 1.
+- **Round 3's dispositions, approved whole, and no fourth round** (Owner, 8:15 pm CT: "agreeda nd skip the fourth
+  round, but no second full pass?"). Z is the report's number:
+    - F1 (Z1), material: each skipped ref has one expected final value, its captured tip or the last value this
+      merge gave it, absence included; the restart's expected frequency is stated.
+    - F2 (Z2), F3 (Z3), F4 (Z4), F5 (Z5), corrections: only a listing that names no version retains the version;
+      what a refused call costs is its caller's policy, and the locks that cause it are named; the landed note
+      compares all of the cohort's records; the two anchor facts name their functions.
+- **The Owner asked why no second complete pass was recommended** (8:15 pm). The primary's answer: it should have
+  been. The method's default after the rounds is another complete pass until one finds nothing material; the folds
+  changed rules beyond their own places; and no complete pass has yet been graded under the 7:21 pm bar. The earlier
+  recommendation rested on cost and on three passes that returned 23, 19 and 16 findings, which are the Owner's to
+  weigh. The pass is the Owner's decision; the pass record waits for it.
 
 ## Moved from the draft at its consolidation
 
