@@ -26,55 +26,21 @@ and those renamed-path terms, and the tests that pin its literals pass.
   known instance at `8e7757afc8`. Its runs give each segment its sites, and give § 1's sense review the CLI's existing
   uses of "work item" and "design unit(s)" before segment 1 substitutes any.
 
-- _Note:_ The check lives and runs as `notes-naming-conventions.md` § Execution rules 9 states. With no tracked change,
-  the task closes with `arc task close 1.1 --state-only` after the save.
-
     - `[ ]` **1.1.a Write the check into the notes**
-        - Terms: the vocabulary terms, with Markdown soft-line-break matching; the path and name terms, with `wu` as a
-          whole literal and the kept `wu-reconcile` and `current-wu-reconcile` not matching.
-        - Surfaces, each runnable alone so a segment can scan its class:
-            - source literals through the compiler API, with import specifiers excluded and § 10's whitespace rule;
-            - `join` and `resolve` calls in source and tests, as their literal arguments joined with `/`;
-            - shipped files as lines, with owned sections of mirrored Configurable files under the internal-dev rule;
-            - configuration;
-            - tests, for path and name terms only: TypeScript and JavaScript files through the compiler API, as source
-              is, leaving out comments and the title argument of `describe`, `it` and `test`, and fixtures as lines;
-            - tracked internal-dev records and unshipped tooling, as lines, for path and name terms only.
-        - Owned content takes the internal-dev rule. That means this repository's filled-in copies of
-          `DEV-RULES.PROJECT`, `QUICK-REFERENCE`, `AGENT-BRIEF.PROJECT`, `PROJECT-PRD` and `TECHNICAL-OVERVIEW`, and
-          `STRATEGY-INDEX`'s Project Strategies section. It also means each `.override` section of an `.arc/` method
-          that sets `override-active: true`, today `assess-boundary-fit` and `testing-standards`. Name each with its
-          reason, so the list is reviewed with the allow-list.
-        - The exclusions, the coverage search, and the allow-list as named senses (§ 10).
-        - Output lists each match by surface class, file, line and term, then counts per class and the allow-listed
-          matches by sense, in a form the verification record can hold.
+        - `notes-naming-conventions.md` § Leftover-term check holds the script with its surface classes, owned content,
+          exclusions and allow-list senses. It also classes `examples/`, `changelog/` and `bin/` as shipped, the
+          package `scripts/` and the Markdown under `src/` as tooling, and `read-budget.json` as configuration.
 
     - `[ ]` **1.1.b Prove it at `8e7757afc8`**
-        - Run it over a scratch tree of that commit (`git archive`), and confirm it reports every known instance in
-          § 10: the line-broken term in `DEV-RULES.ARC.md`, `briefs/` in `maintain-project-docs.md` and the package
-          `README.md`, the 23 `# Atomic Inbox` fixture lines, the four `wu reconcile` literals, the two component-joined
-          template paths, and the bare workflow name in ADR-024. It also reports the
-          `"arc wu reconcile dependent --apply --json"` literal in `wu-reconcile.e2e.test.ts` and leaves out that file's
-          `describe("arc wu reconcile", …)` title and the `USER-INBOX` comment opening `inbox-state.test.ts`. Fix a miss
-          in the script before any later run counts.
+        - Every known instance is reported and coverage is empty. The source counts differ from § 2.1's by counting
+          method, not recall (notes § Leftover-term check).
 
     - `[ ]` **1.1.c Snapshot the CLI's existing uses of the new terms**
-        - First confirm, for each of the four removals, that `arc status <slug>` shows it shipped and that its pull
-          request's merge commit is on this repository's `main` and is an ancestor of this head. `arc status` names no
-          commit, and archiving clears the meta's Branch field: take the `PR URL` that `arc view meta --for <slug>`
-          records, read `gh pr view <url> --json state,mergeCommit`, run `git fetch origin main`, and check its merge
-          commit with `git merge-base --is-ancestor <merge> origin/main` and again against `HEAD`. Stop if the URL is
-          `[none]`, the pull request is not merged, or its merge commit is not an ancestor of both.
-        - Record the next free ADR number in notes § ADR number, for task 5.3.a (spec § 11).
-        - Every "work item" and "design unit", spaced or hyphenated and singular or plural, in a source literal
-          containing whitespace, with its file, line and sense, in notes § Existing uses of the new terms. It includes
-          the "work-item occupancy" of `arc locus release`'s help in `cli.ts` and `cli-help-summaries.ts`. Segment 3
-          takes its prose list at its own head (4.1).
+        - The four removals' merge commits are ancestors of `origin/main` and the head. The next ADR is 044. Of 113 CLI
+          uses of "work item", 20 become "design unit" (notes § Existing uses of the new terms).
 
     - `[ ]` **1.1.d Enumerate segment 1 at its head**
-        - Assign every visible-text site, every `wu` group site and every CLI entry of 1.1.c's snapshot to exactly one
-          of tasks 1.2–1.6, by the areas their bodies name, with any site outside 1.3–1.5's areas going to 1.6. Record
-          counts per task in notes § Enumerations.
+        - 822 sites across tasks 1.2–1.6 at `6ba21605e7` (notes § Enumerations).
 
 ### `[ ]` **1.2 `arc wu reconcile` becomes `arc design-unit reconcile` — § 2.2**
 
