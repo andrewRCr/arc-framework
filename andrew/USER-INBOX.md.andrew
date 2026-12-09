@@ -5258,3 +5258,17 @@
 - _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; capture confirmed by the Owner at 5:01 pm
   CT as a scope call: a home elsewhere.
 
+### `[ ]` **Add a verb that moves a started work unit's dependency edge**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-09`
+- _Id:_ `0a1c57e2`
+
+- _Observation:_ friction, factual. No `arc` verb changes `Depends On` on a work unit that has already started, so
+  when planning re-orders a started unit behind another, the edge can only be changed by editing the meta by hand,
+  which the meta-file timing rule reserves for ceremony steps.
+
+- _Approach:_ a verb that sets or clears a dependency edge on a started unit, with the same checks the stub verbs run.
+
+- _Captured during:_ `review-orchestration-right-sizing`'s draft-design, 2026-12-08 (its edge to
+  `frontline-lane-removal`).
+
