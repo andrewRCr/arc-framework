@@ -57,32 +57,42 @@ report records as `STACK_TRACE_ERROR`, or a helper's own process limit (`runScri
 ### Causes (Windows, non-timeout)
 
 Counts are upper bounds: case-level failure messages, with the 2026-12-07 triage's per-file labels filling gaps. The
-spec's grounding settles each case.
+per-case list is kept with the measurement evidence, and the spec fixes each case's bucket from it. That list is this
+unit's landing set. S3b counts toward it only if the spec confirms it follows from S3.
 
-| #   | Cause                                                                                      | Cases | Files | Fix point                                                                                    |
-| --- | ------------------------------------------------------------------------------------------ | ----: | ----: | -------------------------------------------------------------------------------------------- |
-| S1  | In-memory filesystem fakes keyed by POSIX paths while the code joins native paths          |  ~199 |    11 | Adopt `fixturePath` (`__tests__/helpers/fixture-path.ts`, already used by 14 test files)     |
-| S2  | POSIX fixture roots (`/project`, `/repo`) that `validateRoot` refuses on Windows           |  ~109 |    19 | A platform-qualified fake-root helper; `validateRoot` in `src/lib/layout/materialization.ts` |
-| S3  | Fake `gh`/`git`/shell executables Windows cannot run or bypasses (`EINVAL`, `EFTYPE`)      |   ~81 |    12 | One platform-runnable fake-executable writer for the fixtures that write their own           |
-| S3b | Review commands' `unexpected-failure` ("could not resolve exact change-request authority") |   ~36 |     9 | Likely downstream of S3: the real `gh` answers where the fake should; confirm after S3       |
-| S4  | Path spelling: Git's `C:/…` worktree listing, doubled escapes, separators                  |   ~78 |    33 | `registersCheckout` (`__tests__/helpers/store/projection-retirement.ts`) and assertions      |
-| S5  | Files missing after Git operations in the multi-clone fixtures (`ENOENT … src\…`)          |   ~57 |     5 | `__tests__/helpers/base-advance.ts`; cause not yet read                                      |
-| S6  | Restricted hook subprocess exits `3221225781` (a DLL not found)                            |    43 |     5 | `__tests__/helpers/restricted-git-path.ts`                                                   |
-| S7  | Unreadability fixtures built with POSIX `chmod`                                            |    34 |     3 | `__tests__/helpers/store/in-repo-fixture.ts` and two file-local fixtures                     |
-| S8  | File locks on cleanup (`EPERM`, `EBUSY`)                                                   |    19 |     5 | `__tests__/helpers/prepared-repository.ts`; with `edd3e5b5`'s cleanup half                   |
-| S9  | Filesystem limits: a newline in a filename, path length, case-insensitive directories      |   ~43 |     8 | Per file; `check-matching` (28) creates a newline-named file                                 |
-| —   | Unclassified                                                                               |  ~365 |    99 | Read per file in the Errand split                                                            |
+| #   | Cause                                                                                      | Cases | Files | Fix point                                                                                                                                                                                                                                                   |
+| --- | ------------------------------------------------------------------------------------------ | ----: | ----: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | In-memory filesystem fakes keyed by POSIX paths while the code joins native paths          |  ~199 |    11 | Adopt `fixturePath` (`__tests__/helpers/fixture-path.ts`, already used by 14 test files)                                                                                                                                                                    |
+| S2  | POSIX fixture roots (`/project`, `/repo`) that `validateRoot` refuses on Windows           |  ~109 |    19 | Spell each root through `path.resolve`, no new helper; `validateRoot` in `src/lib/layout/materialization.ts`                                                                                                                                                |
+| S3  | Fake `gh`/`git`/shell executables Windows cannot run or bypasses (`EINVAL`, `EFTYPE`)      |   ~81 |    12 | One platform-runnable fake writer, replacing the fake writers in `helpers/store/native-delivery-repository.ts`, `helpers/store/native-hosted-refusal.ts`, `helpers/base-advance.ts`, `helpers/session-init-wrappers.ts` and the suite helpers the spec maps |
+| S3b | Review commands' `unexpected-failure` ("could not resolve exact change-request authority") |   ~36 |     9 | Likely downstream of S3: the real `gh` answers where the fake should; confirm after S3                                                                                                                                                                      |
+| S4  | Path spelling: Git's `C:/…` worktree listing, doubled escapes, separators                  |   ~78 |    33 | `registersCheckout` (`__tests__/helpers/store/projection-retirement.ts`) and assertions; also six suites that pass vacuously (below)                                                                                                                        |
+| S5  | Files missing after Git operations in the multi-clone fixtures (`ENOENT … src\…`)          |   ~57 |     5 | `__tests__/helpers/base-advance.ts`; cause not yet read                                                                                                                                                                                                     |
+| S6  | Restricted hook subprocess exits `3221225781` (a DLL not found)                            |    43 |     5 | `__tests__/helpers/restricted-git-path.ts`                                                                                                                                                                                                                  |
+| S7  | Unreadability fixtures built with POSIX `chmod`                                            |    34 |     3 | `__tests__/helpers/store/in-repo-fixture.ts` and two file-local fixtures                                                                                                                                                                                    |
+| S8  | File locks on cleanup (`EPERM`, `EBUSY`)                                                   |    19 |     5 | `__tests__/helpers/prepared-repository.ts`; with `edd3e5b5`'s cleanup half                                                                                                                                                                                  |
+| S9  | Filesystem limits: a newline in a filename, path length, case-insensitive directories      |   ~43 |     8 | Per file; `check-matching` (28) creates a newline-named file                                                                                                                                                                                                |
+| —   | Unclassified                                                                               |  ~365 |    99 | Read per file in the Errand split                                                                                                                                                                                                                           |
+
+S4 also covers six suites that read Git's raw `git worktree list` output without the resolved-path comparison:
+`errand-preservation-store-cli`, `lifecycle-default-locus-ports`, `spawn-rollback-ownership`, `store-marker-creation`,
+`store-holder-reuse` and `schema-command/transient-provisioning` (`c42fc517`). Their negative checks pass whatever Git
+lists, so five of them pass on Windows without proving anything. They move to `registersCheckout`.
+
+S1 rests on the fakes themselves: `readiness.test.ts`, the largest, keys its fake on `ROOT = "/tree"` and `/`-joined
+segments, while `readiness.ts` resolves native paths.
 
 macOS has six non-timeout cases: case-insensitive archive directories (`store-lifecycle-storage`, 4), an undecodable
 ref name (`store-ref-invalid-name-reads`, 1) and one new case in `store-session-personal-reconcile.e2e`.
 
-**Product defect candidates**, to capture and rank rather than fold:
+**Product defect candidates** are captured and ranked, not folded:
 
-- The backing remote's URL comes back with doubled backslashes on Windows. Running `store-ref-follow-copy-handoff`'s
-  "hands a 'accepted' old copy …" case alone on `desktop-windows` (2026-12-09) reproduces the nightly's failure, so the
-  cause is not a dirty shared fixture.
-- `c42fc517`'s relative skill link written as `..\..\.arc\…`, and `constitution.test.ts`'s `.arc\system\rules\…` path.
-  Each needs a check of whether the product or the test is wrong.
+- The backing remote's URL comes back with doubled backslashes on Windows: personal Errand capture `574bc228`. Running
+  `store-ref-follow-copy-handoff`'s "hands a 'accepted' old copy …" case alone on `desktop-windows` (2026-12-09)
+  reproduces the nightly's failure, so no shared fixture state causes it.
+- `c42fc517`'s relative skill link written as `..\..\.arc\…` (`provisioning-runtime`), and `constitution.test.ts`'s
+  `.arc\system\rules\…` path. The Errand that takes each file decides first whether the product or the test is wrong,
+  and captures a product defect before fixing anything.
 
 The cutover-copy candidate (`f2b344d1`) is moot here: `ce21133700` removed the cutover-window tooling and its tests.
 
@@ -145,6 +155,8 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
 - **D2 — The timeout straddlers** stay here, as `test-suite-contention-hardening` agreed: the 27 + 34 cases above. Each
   returns to TSCH only if it still times out after its fix, measured at the re-measure nightly. ADR: `none`, a
   temporary boundary between two units.
+    - The two rules below were agreed with TSCH after the Owner's 7:32 am decisions and wait for the Owner at this
+      draft's readiness stop.
     - **Hangs come here.** `test-suite-contention-hardening`'s build runs the nightly once with every limit lifted by a
       large factor. A handed-over case that still does not finish is a hang, a defect, and joins this unit's scope:
       its inbound list while this unit is open, the per-file Errand queue after it lands. `local-vitest-related`'s 13
@@ -158,6 +170,8 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
       failures, and `ci.yml` stays green on Linux. Three nights matches the 12-07 "steady" definition.
     - **Exclusions:** timeouts (TSCH's) and the cases of each captured product defect, listed by capture until that
       defect is fixed.
+    - **Proposed, with D2's two rules:** the exclusions also take the failures handed back to TSCH as deadlines under
+      load, and the hangs TSCH routes here count once routed.
     - **Skips:** the platform-skip count changes only by the skips S9 names.
     - **Proof:** the nightly run IDs.
     - **This unit's own landing:** S1–S8's cases at zero on one nightly.
@@ -212,7 +226,7 @@ The Owner's pass, 2026-12-09 (7:58 am CT). The list is empty after it.
 | `44031bd6` | fold                                     | Shape of the work                                                                                                                                                                                                                               |
 | `c42fc517` | fold; two parts dismissed; one step cut  | S4, S7, S3 and the product-defect candidates. Dismissed as resolved: `locus-release` and `user.test.ts` pass at `48270535003`. Cut: adding each fixed suite to `PORTABILITY_SUITES`, since the nightly runs every suite on both platforms (D5). |
 | `edec6112` | fold; one step cut                       | S4 (8 cases fail at `48270535003`). Cut: the same `PORTABILITY_SUITES` step.                                                                                                                                                                    |
-| `3ebac08b` | fold                                     | S8                                                                                                                                                                                                                                              |
+| `3ebac08b` | fold; one half dismissed                 | S8: the `arc-prepared-copy-*` cleanup after a timeout. Dismissed: the `decompose-v3-repository-plan` half, since `2c62a406d8` deleted that test                                                                                                 |
 | `783150ee` | new-stub `dependency-update-review-path` | No unit's decisions cover a review path for app-authored pull requests; `host-policy-evidence` decides branch-rule reads, a neighbor only. Provisional, P3; the entry moved to its inbound list.                                                |
 
 The draft's module-graph facet went to the personal inbox as Errand capture `6d032d12` (D6).
@@ -224,7 +238,8 @@ The draft's module-graph facet went to the personal inbox as Errand capture `6d0
 | S5's cause in `helpers/base-advance.ts`                        | This unit                                          | Spec grounding            |
 | Whether S3b is downstream of S3                                | This unit                                          | After S3, a routed run    |
 | Which failing review-area tests RORS's Part 1 deletes outright | This unit, reading that spec's Part 1              | Spec                      |
-| Which failing files NC's sweep touches                         | This unit, against `naming-conventions`' task list | Errand cut                |
+| Which failing files NC's sweep touches, S1–S8's included       | This unit, against `naming-conventions`' task list | Spec, and the Errand cut  |
+| Whether `icacls /deny` gives S7's fixtures a read denial       | This unit, by a `desktop-windows` probe            | Spec                      |
 | The ~365 unclassified cases                                    | This unit, per file                                | First nightly after S1–S8 |
 
 Assumption: the nightly's Windows and macOS images stay as they are (`windows-latest`, `macos-latest`). An image
@@ -235,7 +250,8 @@ change can add or clear failures; the three-night criterion reads that as a new 
 Each item routed out names a receiver that holds it, what the project loses meanwhile, and when it returns.
 
 - **Timeouts** → `test-suite-contention-hardening`, which plans from the residue by file and case and holds it in scope.
-  Loss: none here, since this unit's criteria exclude them. They return through TSCH's landing.
+  Loss: none here, since this unit's criteria exclude them. They return through TSCH's landing, except a case its
+  lifted-limit run shows hung, which comes back here (D2).
 - **Product defects** found in tests → captured and ranked by `project-manager.ARC`, never folded into a fixture fix.
   Loss: their cases stay red, listed by capture. They return when each capture runs.
 - **CI cost, depth and cancellation** → `ci-content-aware-depth`, which shares `.github/workflows/ci.yml`.
