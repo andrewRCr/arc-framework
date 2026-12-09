@@ -1,0 +1,122 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+This is a check of a change made to a design draft in response to review findings. The gate question: do the changes
+resolve their findings without introducing a defect? Four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at scope `fold`, probe-backed. Every claim the
+  change makes about what shipped code, tools, workflows or configuration do is checked at source.
+- propagation and completeness: `source-grounding`'s sweep. Is each changed rule changed everywhere the draft states
+  it, and is each list the change touches complete?
+- new failure: did a fix introduce a defect?
+
+Grading bar, for every finding:
+- A wrong or incomplete claim about today's code is `major` or `critical` only where a decision in the draft would
+  change if the claim were corrected. Otherwise report it as `minor` and say it is a correction.
+- Where a rule must hold across an in-flight race, or across Git history ARC cannot witness, the intended form is
+  that the design stops and re-reads (fails closed) and does not carry exact state through the race. Such a stop
+  should state how often it is expected and what it costs. A stop of that form is not itself a defect; a missing
+  frequency or cost is.
+
+Artifacts (paths — read them directly before forming any finding):
+- The draft as the previous round of this check read it: `review-evidence/draft-as-checked-in-round-2.md`.
+- The draft as settled: `.arc/active/current/draft-store-cross-call-sharing.md` (copied into this clone; untracked).
+- The settled draft cites a change that landed on the main branch after `a6cb1bece0`: merge `9b622b2c03` (#1483).
+  That commit is in this clone's object store; read its files with `git show 9b622b2c03:<path>`.
+- The record the draft cites: `review-evidence/notes-extract.md`, an extract of the work unit's notes holding its
+  decisions 1 to 63 in the order and words they were made, the first-written problem statement and the prototype
+  evidence. The notes also changed between the two versions, by review records only; those are not supplied.
+- Upstream chain, also copied in: `.arc/active/in-flight/git-read-reuse/spec-git-read-reuse.md`,
+  `.arc/active/in-flight/git-read-reuse/notes-git-read-reuse.md`,
+  `.arc/completed/2026-q4/25_store-operation-git-access/spec-store-operation-git-access.md`,
+  `.arc/completed/2026-q4/29_storage-ref-hardening/spec-storage-ref-hardening.md`,
+  `.arc/backlog/planned/query-cache/draft-query-cache.md`,
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`,
+  `.arc/reference/supplemental/analysis/analysis-test-suite-cost-baseline.md`.
+- The clone is the repository at `a6cb1bece0`, the commit the draft's source claims are made against. Measurement
+  records are in `review-evidence/`. Work units, Errands and inbox entries the draft names that have no file here are
+  records in the project's state store, which this clone does not carry.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+This is the third round of a check on changes made in response to review findings. The previous round's findings,
+as its reviewer reported them, are in `review-evidence/round-2-report.md`, numbered here in that report's order. Every
+approved action is a fix in place. Locus and what changed:
+1. The re-read and the merge's own writes. § The pull's skip: the re-read now leaves out tips this merge wrote, and
+   its cost is stated for each merge call. D21 and the skip's line in § For the spec follow.
+2. Recursive freezing and path bytes. § The read session, "Decoded results are shared frozen": raw path bytes are
+   kept private and copied when returned.
+3. Keeper failure on listings. § The read session, "Its version": each listing and `version()` call retains the
+   version as today, over the session's tips; a failure refuses that one call and a success is remembered. D10
+   follows.
+4. Incremental view selection and the fan-out anchor. § Command start and fan-out, the view-selection bullet: cut
+   back to the requirement, with two facts about the anchor; where the capture is held is a line in § For the spec.
+5. The live-dependency observable. § The latency check, "What a measured run must show": cut back to the rule; the
+   observable for a live unit's former name is a line in § For the spec.
+6. The apply guards' boundaries and codes. § Former names, "What binds an apply", the last sub-bullet.
+7. The underscore exception. § What a unit's session start reports, the user-reference bullet; D20.
+8. The Errand listing's scope. § What a unit's session start reports: the table row and the bullet.
+Other approved changes: status updates for an Errand that landed as #1483 (`9b622b2c03`) while this check ran
+(§ What a unit's session start reports, the freshness bullet's landed figures and the "Landed ahead" bullet; D7;
+§ Scope boundary; one line in § For the spec on the cohort-name read); the header's Readiness line and
+§ Continuity's Next line; the document was re-wrapped at 120 columns, with no wording change intended outside the
+loci above. Decisions 64 to 67 were made by the Owner on 2026-12-08 during this review and are not in the notes
+extract, which ends at 63.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author |
+                #   separation-failure | independent) by source-grounding's rule, and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Running notes for this environment: write only under `review-probes/` and the report; change no file under review.
+Probes must not write to any checkout, ref, remote or shared user state. Run no test tiers or suites. Do the work
+yourself; do not delegate, and do not call an advisor. Write the report early and keep it current, so a stopped run
+still leaves findings.
