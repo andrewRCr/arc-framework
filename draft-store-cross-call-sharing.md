@@ -12,7 +12,7 @@
   (landed); designed on `spec-git-read-reuse.md`.
 - **Readiness:** maturing. Two review loops each ended in a return to shaping, and every place they reopened is decided.
   This text states the design as decided, once. `notes-store-cross-call-sharing.md` holds the 63 decisions in the order
-  and words they were made, the prototype evidence, the measurement tables and both loops' records. A third loop's two
+  and words they were made, the prototype evidence, the measurement tables and both loops' records. A third loop's three
   passes and three fix-check rounds (2026-12-08) were settled by corrections and cuts in place.
 
 ---
@@ -181,6 +181,8 @@ every store-backed probe, and `commands/agenda/index.ts` compiles the agenda thr
 - Each bound command holds one. `arc locus`'s probe composes its own store (`runDerivedLocusStateProbe`), and its
   command opens the session on that store. The projection hooks compose theirs (`lib/store/projection/command-hooks.ts`)
   and stay outside it, since they write.
+- It is the ref store's. The in-repository backend, which only the `ARC_IN_REPO_STORE` override selects and nothing
+  outside the tests sets, offers no batch reads (`spec-git-read-reuse.md` § 2.1), and a command on it reads as today.
 - Every probe reads the one snapshot, by rule: session start reports and offers commands, and no probe acts on what it
   read. Today's probes read at different moments across 22 s, so one snapshot is more consistent than what ships, not
   less.
@@ -213,25 +215,25 @@ the command's end.
 - That one argument, in `lib/delivery/git-landing-result.ts`, is this unit's. Delivery execution calls the same function
   and gets the same argument.
 - That fetch can also start Git's automatic maintenance, and `spec-store-operation-git-access.md` § 4.2 closes a scope's
-  readers before any `fetch`, `maintenance` or `gc`. The scope's reset (`OperationScope.invoke`) sees only calls through
-  its own executors, and `handlers/status.ts` passes delivery its own. So the command binds delivery's executor through
-  the session's scope: the session's object reader closes before that fetch and the next read reopens one. The capture
-  and what was decoded from it stay.
+  readers before any `fetch`, `maintenance` or `gc`. The scope's reset (`RefOperationScope.invoke`) sees only calls
+  through its own executors, and `handlers/status.ts` passes delivery its own. So the command binds delivery's executor
+  through the session's scope: the session's object reader closes before that fetch and the next read reopens one. The
+  capture and what was decoded from it stay.
 
 **Its version (D10).** A listing carries the version it was read at (`asOf`), so today every live listing retains the
 version before it returns, as `version()` does: `saveCapturedManifest` writes the manifest's trees, tries the keeper ref
 (`refs/arc/tmp/version`) and returns the version, including when a competing checkout's token is the one kept. A held
-lock on the keeper refuses that one call (`listCapturedRecords` turns `RefGitLockError` into the listing's refusal). The
-session keeps that behaviour call by call, over its captured tips: the first listing that names no version and reaches
-retention, or the first `version()` call, retains the version, and the session remembers the success (a listing refused
-at its own admission, as by `resolveRefListInput`, retains nothing, as today); a failed attempt refuses that call as
-today, and the next such call tries again. A listing that names a version reads that version's manifest and writes no
-keeper, as today (`listSnapshotRecords`). So a keeper failure refuses one call, as today, and what that costs is its
-caller's policy, as today: `arc inbox` exits with it. The session adds no wider failure. It is expected only when
-another command holds the keeper's lock or the reftable's repository-wide lock at that instant, or a stale lock file is
-left (`git-lock.ts`). Opening the session makes no attempt. A read that names the session's own version comes from the
-capture. Today a refused version makes the locus frame read the live store unpinned (`readDerivedLocusStateSnapshot`);
-under the session it no longer does.
+lock on the keeper refuses that one call (`listBoundRecords` turns `RefGitLockError` into the refusal of the listing
+`listCapturedRecords` makes). The session keeps that behaviour call by call, over its captured tips: the first listing
+that names no version and reaches retention, or the first `version()` call, retains the version, and the session
+remembers the success (a listing refused at its own admission, as by `resolveRefListInput`, retains nothing, as today);
+a failed attempt refuses that call as today, and the next such call tries again. A listing that names a version reads
+that version's manifest and writes no keeper, as today (`listSnapshotRecords`). So a keeper failure refuses one call, as
+today, and what that costs is its caller's policy, as today: `arc inbox` exits with it. The session adds no wider
+failure. It is expected only when another command holds the keeper's lock or the reftable's repository-wide lock at that
+instant, or a stale lock file is left (`git-lock.ts`). Opening the session makes no attempt. A read that names the
+session's own version comes from the capture. Today a refused version makes the locus frame read the live store unpinned
+(`readDerivedLocusStateSnapshot`); under the session it no longer does.
 
 **What it guarantees (D11).**
 
@@ -260,10 +262,13 @@ the one thing a session writes: `saveCapturedManifest` writes into the repositor
 in the location the store left is a token the new location may not resolve. How the session detects the change is for
 the spec. The location changes when another process migrates the store's layout or places a store at its first write
 (`writeRefRepository`), each a rare, one-time operation, so the stop is expected rarely, and it costs one rerun of the
-command. What it leaves is the instant between that check and the keeper's write, which `version()` has today. There the
-loss is one exported version the moved store cannot resolve, so a later read at it is refused; it can happen only while
-the location is changing; and closing it would mean retaining under the `layout` lock a migration holds
-(`migrate-layout.ts`), which this unit does not add. A read outside a session keeps today's restart.
+command. What it leaves is the span of a migration itself, which `version()` has today: a migration captures the refs it
+copies (`buildLayoutMove`) and switches the location later (`switchLayout`), so a version retained in the old location
+between the two is not among what it copies. The loss is one exported version the moved store cannot resolve, so a later
+read at it is refused; it can happen only while a migration runs; and closing it would mean retaining under the `layout`
+lock, which a migration holds from its build through its switch (`moveRefLayout`), so a retention would wait for the
+move and then see the changed location. This unit does not add that lock. A read outside a session keeps today's
+restart.
 
 **What stays live (D13).**
 
@@ -372,14 +377,18 @@ have a former name.
   unit's primary record carries its own. `decodeRecord` already reads that entry to admit a record whose parsed owner
   name is a former one, and `lineageCandidates` already resolves a lineage lookup from it. `StoreRecordSchema` refuses
   `aliases` on a non-primary record today and is changed to admit them on a transition record.
-- **What binds an apply.** A transition record's version (`refRecordVersion`) covers only its own blob today, so a
-  change to former names alone moves no version a guard compares. The version is extended to cover its owner's registry
-  entry.
+- **What binds an apply.** A transition record's version (`refRecordVersion`) covers only its own blob, and stays so
+  (decision 70): a checkout awaiting cleanup holds that version in its retirement stamp (`readRetiredOrigin`;
+  `huskEvidenceMatches` compares it exactly), and sync compares two sides' versions (`sync-records.ts`). So a change to
+  a unit's former names or current name alone moves no version a guard compares. That is a stated limit. An apply then
+  lands the plan it made, and the next reconcile reads the new names. It needs another session's write or a pull to
+  change that registry entry in the seconds an apply runs, so it is expected rarely. Closing it would take a version
+  that covers the registry entry, which every holder of a transition record's version would have to accept.
     - `arc user reconcile-references --apply` already re-reads every acquired record under its lock, transition records
       among them (`acquireStoreUserReferenceAuthority` keeps them as its guard set, and
-      `runPreparedUserReferenceReconcile` runs `revalidateLifecycleRecords` over it), so the extended version is
-      compared there with no further change. That check runs before the write and not at it: the write carries only the
-      edited inbox records (`applyPreparedLifecycleWrite`) and no observation, as today.
+      `runPreparedUserReferenceReconcile` runs `revalidateLifecycleRecords` over it), so their versions are compared
+      there, as today. That check runs before the write and not at it: the write carries only the edited inbox records
+      (`applyPreparedLifecycleWrite`) and no observation, as today.
     - `arc wu reconcile --apply` guards only the unit's own records (`acquireLifecycleRecords`), and reads transition
       records apart from them (`storeLineageEnumeration`). Its write gains them as observations (D17):
       `PreparedLifecycleWrite.observations` are record versions the store checks inside the batch's admission
@@ -405,7 +414,9 @@ have a former name.
   that name left out, and targets distinct by name. So a unit renamed away and back and then ended maps only its other
   names, and two ended units that share both names are one target. The scratch plan's `terminalAliasRecord` and paused
   work's `terminalPrerequisiteRecord` reach the walk only after `store.lookup` by lineage origin returns `not-found`;
-  that lookup already reads the registry, so their fallback is removed.
+  that lookup already reads the registry, so their fallback is removed. One case it does not cover: for an origin shaped
+  like a stored UID, `lineageCandidates` matches the UID alone and skips former names, so the walk was the only path for
+  such a former name. It needs a unit whose slug was a full UUID, which the slug pattern admits (`SLUG_PATTERN`).
 
 ### What a unit's session start reports
 
@@ -453,18 +464,21 @@ trace's starts, and where each goes:
   already scans that text: `planReferenceReconcile` reads every record of the unit, the whole meta included, and reports
   each renamed or removed unit named in prose. The user-reference scan (`scanProse`) repeats those and adds one case, a
   decomposed unit named in prose, which the reconcile has skipped on purpose since `fd34f0c5be` ("silence terminal
-  decomposition prose"). Neither path edits session-context prose. The reconcile's candidate pattern also skips a name
-  written between underscores, as italics are (`artifactAliasCandidates` matches on word boundaries, and an underscore
-  is a word character). Some italic mentions the user-reference scan would catch therefore go unreported in a unit's
-  checkout until the pattern is fixed (Errand, personal inbox `2ded3220`). So the personal files are reported in the
-  primary, by a form of the probe that takes no unit, whether or not the primary holds one, and a linked checkout
-  holding a unit has no slot. Where the probe that identifies the checkout fails, the slot follows the published
-  identity, as the three scans moved in #1483 do (decision 69): `runSessionInitStatus` publishes `primary` there and
-  runs them (`primaryCheckout`), so the envelope omits no slot its own identity requires, and the scan runs in that
-  checkout as it does in every checkout holding a unit today. It does not take `primaryIdentity`'s stricter gate, which
-  leaves `inboxState` and `errandSweep` out on that failure and which the schema cannot derive from what the envelope
-  publishes. `commands/status/schema.ts` requires the slot today wherever a single unit is held and the identity is
-  known.
+  decomposition prose"). Neither path edits session-context prose. Three more differences are known, and each goes
+  unreported in a unit's checkout: some names written between underscores, as italics are, since the reconcile's
+  candidate pattern matches on word boundaries and an underscore is a word character (`artifactAliasCandidates`), until
+  Errand `2ded3220` fixes the pattern; the rest of any bullet line that begins with a bold `Cohort:` label, which the
+  reconcile skips as that field's value (`cohortFieldValueRanges`); and, under the in-repository override, the session
+  notes, which that backend keeps in a file the reconcile does not list (`listCurrentWuArtifactPaths` lists the files
+  beside the meta). These are the differences known, not a complete list, and decision 63 stands with them. So the
+  personal files are reported in the primary, by a form of the probe that takes no unit, whether or not the primary
+  holds one, and a linked checkout holding a unit has no slot. Where the probe that identifies the checkout fails, the
+  slot follows the published identity, as the three scans moved in #1483 do (decision 69): `runSessionInitStatus`
+  publishes `primary` there and runs them (`primaryCheckout`), so the envelope omits no slot its own identity requires,
+  and the scan runs in that checkout as it does in every checkout holding a unit today. It does not take
+  `primaryIdentity`'s stricter gate, which leaves `inboxState` and `errandSweep` out on that failure and which the
+  schema cannot derive from what the envelope publishes. `commands/status/schema.ts` requires the slot today wherever a
+  single unit is held and the identity is known.
 - **The Errand listing stays in a unit's checkout.** The frame entering needs lists the project's active Errands and the
   identity's claims itself (`readStoreIdentityEvidence` calls `acquireStoreErrands` and `acquireStoreClaims`) and
   carries their diagnostics in its identity discovery. `errandState` makes the same listing
@@ -504,10 +518,14 @@ quarter.
   and refuses the same way.
 - A ref that another process changes between the pull's capture and the capture after its merge restarts the pull, as
   today. That capture comes after the merge's last ref, so it covers a longer span than each ref's own lock did; a ref
-  that changes after it is the case today's pull has after its lock. The restart fires when another process's store
-  write or pull lands on a skipped ref while the merge runs. That needs another ARC command, in a checkout of the same
-  repository, to write that ref inside the length of one merge, so it is expected rarely. The check adds no Git start,
-  since the capture is one the pull takes today, and costs the pull's restart when it fires.
+  that changes after it is the case today's pull has after its lock. The check compares endpoints, so a ref that another
+  process changes and then restores to the same tip within one merge is not seen, where a locked turn that fell between
+  the two writes would have restarted. The ref then ends where it began. No read the pull makes can witness that, so it
+  is a stated limit: the loss is one restart that does not happen, it needs two writes by another process to the same
+  ref inside one merge, and closing it would take the lock the skip removes. The restart fires when another process's
+  store write or pull lands on a skipped ref while the merge runs. That needs another ARC command, in a checkout of the
+  same repository, to write that ref inside the length of one merge, so it is expected rarely. The check adds no Git
+  start, since the capture is one the pull takes today, and costs the pull's restart when it fires.
 - Each caller reads after the merge as it does today. The read session captures after the pull. Push captures its own
   listing after its pull (`capturePushListing`), and no lock spans its pull and its listing today (`publishRefAttempt`).
   The layout copy owns its isolated target, passes a no-op lock and returns a capture taken after the merge. It supplies
@@ -546,16 +564,15 @@ quarter.
 ### The latency check
 
 **It is built first (D6).** The check and its fixture come first, and the read session and the reads sized by need are
-built against them. The build is not conditional on the check: on today's code session start takes 842 Git starts at 200
-units and 23,351 at 2,000, and `git-read-reuse` batches two of its loops only.
+built against them. The build is not conditional on the check (decision 64): its count bounds are set from the build.
 
 **What blocks, and what is bounded (D22).**
 
 - Git starts: within a bound at each store size, and equal at the two sizes. Counted from Git's own trace
   (`GIT_TRACE2_EVENT`) of the measured run, with no shipped code; `spec-git-read-reuse.md` § 5.1's counter stays that
-  unit's tooling for attributing a failure by caller. Measured at `a6cb1bece0` on fresh copies of each fixture, the
-  count repeats exactly after one warm-up run (212 and 842; the first run adds three for the projection's first-run
-  set-up).
+  unit's tooling for attributing a failure by caller. Measured at `a6cb1bece0` on fresh copies of the 20- and 200-unit
+  fixtures, the count repeats exactly after one warm-up run (212 and 842; the first run adds three for the projection's
+  first-run set-up).
 - Records decoded and metadata blobs parsed: within a bound at each store size, not equal at both, since each unit is
   still decoded once. Counted at the two parse functions (`readRefContent` and `parseRefMetadata`) by the keys the
   session keeps by: metadata by blob, content by blob and kind (D15). The same key parsed twice through the session
@@ -616,6 +633,10 @@ No handler is called in-process, and no environment switch is added to shipped c
   (`classifyDependencyEdge`). For a former name of a live unit the output carries the written name and not the resolved
   one, so the fixture seeds each so that the lookup changes something the output shows, a depth or a readiness; which
   one is for the spec. Session start's case asserts the seeded renames in its reconcile result.
+- Every other measured command asserts an output only its work gives, from records the fixture seeds: each of `arc
+  inbox`'s three selectors a row that only its own list holds, since a list never saved lists as empty and as listed
+  (`rowsInList`), and `arc status` and `arc locus` a successful result built from the seeded records, since a failed
+  probe still returns an envelope (`safeProbe`). Which output each reads is for the spec.
 
 **Commands measured (D2).** `arc agenda session-init` and `arc status --session-init`; `arc status`; `arc status
 --project`; `arc locus`; and `arc inbox` by all three selectors: `personal`, one work unit's, which resolves the unit's
@@ -772,8 +793,7 @@ The unit:
   session needs design beyond its six conditions.
 - **D6. The check and its fixture are built first** (from 3, 15, 42, 54 and 64). Built after `git-read-reuse` lands. The
   read session and the reads sized by need are then built against the check. Decision 64 removed 54's condition, that
-  the build is skipped if the check already passes: the check's count bounds are set from the build, and the measured
-  starts say the case cannot arise.
+  the build is skipped if the check already passes: the check's count bounds are set from the build.
 - **D7. What is built ahead of this unit, or beside it** (from 26, 31 and 44). The change window's one parse a blob is
   the Errand `store-replay-linear`'s. The freshness note's narrowed window and three of the probes D18 moves (the
   stale-worktree sweep, the orphan-branch sweep and paused work) are Errand `39a1bb42` with `1d0fb77d` folded in, landed
@@ -810,11 +830,13 @@ The reads:
   Nothing is kept in the process beyond the session, and each call still acquires its trees and blobs. Kept results are
   frozen recursively, and a kind whose parser result is not value-like is not kept (decision 67).
 
-- **D16. The registry is the record of an ended unit's former names** (from 9, 34 and 46). It serves reports and applies
-  alike, and no path walks history for them. A listed transition record carries them as `aliases`, and its version
-  covers them. The map built from them keeps the rules of today's walk. A rename made before 2026-10-19 is not seen.
-- **D17. `arc wu reconcile --apply` observes the transition records its plan relied on** (from 47). An apply is bound to
-  the records its plan read; one that arrives later is not detected, as today.
+- **D16. The registry is the record of an ended unit's former names** (from 9, 34, 46 and 70). It serves reports and
+  applies alike, and no path walks history for them. A listed transition record carries them as `aliases`, and its
+  version stays today's, its own blob (decision 70). The map built from them keeps the rules of today's walk. A rename
+  made before 2026-10-19 is not seen.
+- **D17. `arc wu reconcile --apply` observes the transition records its plan relied on** (from 47 and 70). An apply is
+  bound to the records its plan read, at today's version; one that arrives later is not detected, and neither is a
+  change to a unit's former names or current name alone, as today.
 
 What session start reports:
 
@@ -826,8 +848,8 @@ What session start reports:
 - **D19. The freshness note asks only about the entering unit** (from 24 and 35). Its records as listed at both ends of
   the interval, and its cohort's records. A record created and removed in between is not listed.
 - **D20. No user-reference slot in a unit's checkout** (from 36, 63, which replaced 53, and 69). The unit's own
-  reconcile covers the session context, apart from a decomposed unit named in prose and, until Errand `2ded3220` lands,
-  some names written between underscores. The frame keeps its checkout rows. On a failed checkout-identity probe the
+  reconcile covers the session context apart from the differences § What a unit's session start reports names, which are
+  the known ones and not a complete list. The frame keeps its checkout rows. On a failed checkout-identity probe the
   primary's slot follows the published identity.
 
 The pull:
@@ -842,8 +864,8 @@ The check:
 
 - **D22. What it counts and asserts** (from 6, 13, 21, 38 and 52). Git starts and the two parse counts block every pull
   request the e2e tier covers. Starts are equal at the two store sizes; the parse counts are bounded at each. The same
-  key parsed twice fails, except for a kind named as not kept. It runs the built CLI, and a measured run must show the
-  work was done.
+  key parsed twice fails, except for a kind named as not kept. It runs the built CLI, and every measured command's run
+  must show its work was done.
 - **D23. The fixtures** (from 11, 30, 38, 55 and 56). 200 and 2,000 units with the same live state and all growth in
   ended units; the stated workload; a local state remote holding the same refs; a handoff baseline 250 store writes
   behind; a long-idle checkout measured with no warm-up.
@@ -878,8 +900,8 @@ Records:
 - **The command-held read session** (D8 to D17): a new ADR this unit delivers. It records one snapshot a command, taken
   after its writes; its lifetime, version and guarantee; what stays live; the reads sized by need; the registry as the
   record of former names; and the three seams left for a later index. Its rejected alternatives are B and a backend-held
-  scope; C is recorded as later work. The transition record's `aliases` and extended version are also recorded in
-  `cohort-state-storage.md` § Shared contracts.
+  scope; C is recorded as later work. The transition record's `aliases` are also recorded in `cohort-state-storage.md` §
+  Shared contracts.
 - **The pull's skip** (D21): `none`, a tactical choice inside the merge. The pull's result and refusals keep their
   shape, and the one case that differs is a held lock that no longer refuses.
 - **Identity by composition, one supplied checkout observation, and view selection's one capture:** `none`, tactical
@@ -902,8 +924,7 @@ Detail this draft leaves to the spec, in one place:
 
 - The refusal on a store whose selected location changed: how the session detects it from either layout before it
   retains a version, with a test for the refusal from each and for the rerun that follows.
-- A sync between two sides whose transition record is the same blob with different former names: it must still merge
-  without a conflict (`sync-records.ts` compares versions) and end with the union `mergeLineageAliases` gives.
+
 - A former name that two ended units with different final names both held: today's builders refuse on the ambiguity, and
   keep doing so. Two ended units that share both names, and a unit renamed back to an earlier name and then ended, are
   each tested against the map today's walk gives.
@@ -911,7 +932,8 @@ Detail this draft leaves to the spec, in one place:
   The check's bookkeeping: each skipped ref's expected final value, with a route's source, a routed destination and a
   rebuilt quarter among the tested cases.
 - The checkout scans that remain after the supplied observation, counted.
-- What the session-start case reads to show that the pull's merge examined the remote's refs.
+- What the session-start case reads to show that the pull's merge examined the remote's refs, and the output each other
+  measured command reads to show its work.
 - The user-reference slot's requirement in `commands/status/schema.ts`, restated for the primary, a failed
   checkout-identity probe included.
 - Every reader created before the session opens and closed over the store it was given (`readUserInbox` in
@@ -932,7 +954,8 @@ review of this draft is where they are accepted or changed:
 - One supplied checkout observation for `holders`' callers.
 - Identity by composition.
 - The long-idle checkout in the check is left 250 store commits behind, the freshness note's figure.
-- The scratch plan's and paused work's fallback to the history walk is removed, as a consequence of D16.
+- The scratch plan's and paused work's fallback to the history walk is removed, as a consequence of D16, leaving a
+  former name shaped like a UID unresolved there.
 - Each 1 s command opens a session on the store it composes, after its start hook.
 - The ADR dispositions above.
 
@@ -1021,7 +1044,7 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
   keep in the chain; the alternative of leaving the pull as it is, closed by the skip; the Windows probe of a reader
   kept across store calls, which belonged to the sharing D27 closes; and the capture-reuse measurement's breakdown by
   call site, which `analysis-test-suite-cost-baseline.md` holds.
-- **Next:** a third complete pass, over the limit by the Owner's choice, then the workflow's approval gate. All three
+- **Next:** a fourth complete pass, over the limit by the Owner's choice, then the workflow's approval gate. All three
   loops' records are in the notes.
 
 ---
