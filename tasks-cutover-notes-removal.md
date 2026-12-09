@@ -433,7 +433,7 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
 
 ## **Phase 7:** Verification
 
-### `[ ]` **7.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[x]` **7.1 Complete verification** — load and follow `verify-work-unit.md`
 
 - _Quality gates:_ The forced merge gate passed at `a4a0afcfe1`: 22 checks, among them the build, both type checks,
   ESLint, the Markdown and link audits, and the unit, store, contract, and retirement-release tests, with the
