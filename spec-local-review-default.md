@@ -81,14 +81,15 @@ ADR: covered by the new ADR (D8).
 Errand claim, that has no standard review recorded. A subject has standard review recorded when the store holds
 standard-lane progress, a review operation or a standard-review reservation for it, read before a retry filters out its
 failed attempt. "No standard review recorded" means this test wherever this spec uses it. For a subject with standard
-review recorded, every command gives the result it gives today; that case belongs to the rule for a source list changed
-mid-review (Scope boundary).
+review recorded, every command admits, refuses and reports status as it does today; that case belongs to the rule for a
+source list changed mid-review (Scope boundary). The wording of D4's lookup refusal changes for every subject.
 
 For a subject with no standard review recorded:
 
 - **Errand status.** `readErrandRoutedObligation` reports the claim as `settled`, with a detail saying standard review
   is off, where today its `unrecorded` branch reports `review-required`. A work unit needs no change: the policy returns
-  `no-op`, pre-publication counts that as settled (`isSettledStandard`), and review status reads the publication
+  `no-op`, which pre-publication counts as settled (`isSettledStandard`), so once the Candidate's other prerequisites
+  are settled, pre-publication settles the publication boundary with no reservation. Review status then reads that
   boundary as settled (`readUnreservedObligation`).
 - **Local prepare.** `arc review local prepare` refuses before it admits or records a pass. Its remedy names
   `review.standard_sources`: standard review is off, and adding `delegated-agent` turns local review on.
@@ -185,11 +186,18 @@ ADR: none, temporary under the pre-release posture.
 D1 lands only when the review-evaluator isolation work delivers a contract that keeps a local review's evaluators
 non-authors:
 
-- **Property.** Nothing the author wrote, altered or reasoned reaches any evaluator that contributes to a local review,
-  whether directly or through another evaluator's report or summary.
-- **Landing test.** `arc review local attest` refuses a run whose evaluators' disclosures show otherwise.
+- **Property.** No author reasoning, and no report or summary the author wrote or altered, reaches any evaluator that
+  contributes to a local review, directly or through another evaluator. What an evaluator reviews is the change and
+  the project's governing context.
+- **Landing test.** `arc review local attest` refuses a run whose evaluators' disclosures show the property broken.
 
-That contract must be on the base branch when D1 lands, or land in the same change. What it is made of is that work's
+D1 lands when that contract passes the landing test. One case stays open: a report or final result altered under its
+evaluator's name before the authoring session relays it shows in no disclosure. It closes when ARC takes results from
+the evaluator's own process, which `review-evaluator-launch` builds; that unit depends on this one, so D1 does not wait
+for it (the Owner, 2026-12-08). Until then, the authoring session relays results as it does for every local review
+configured today.
+
+The contract must be on the base branch when D1 lands, or land in the same change. What it is made of is that work's
 design. D2 to D6 and D8 do not depend on it. No success criterion below claims that contract's behavior.
 
 ADR: none. This is planning order.
@@ -266,8 +274,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 
 Each criterion is checked by an automated test unless it says otherwise.
 
-1. With `review.standard_sources` absent from `arc-config.yml`, `readConfigSettings` returns `[delegated-agent]` for
-   it. The packaged `arc-config.yml` writes `review.standard_sources: [delegated-agent]`.
+1. With `review.standard_sources` absent from `arc-config.yml`, `arc config status` reports `[delegated-agent]` for it.
+   The packaged `arc-config.yml` writes `review.standard_sources: [delegated-agent]`.
 2. On a project created by `arc init` and left unconfigured, a verified, attested work unit whose author check has
    settled gets `ready / local-prepare` for the standard lane from `arc review pre-publication`. Today the same call
    settles with no standard-lane action (the policy's `no-op` stays internal, and the envelope's `policy` is `null`).
@@ -281,15 +289,18 @@ Each criterion is checked by an automated test unless it says otherwise.
 5. With `review.standard_sources: []`, `arc review local prepare` refuses for a work unit and for an Errand with no
    standard review recorded, records no pass, and its remedy names `review.standard_sources`.
 6. With `review.standard_sources: []`, review status for a `full`-protection Errand claim with no standard review
-   recorded reports `settled`, and a work unit with no standard review recorded still resolves `no-op` for its standard
-   lane.
+   recorded reports `settled`. For a work unit with no standard review recorded and its other prerequisites settled,
+   `arc review pre-publication` returns `candidate-publish-ready` with no reservation, and review status then reports
+   `settled`.
 7. With `review.standard_sources: []`, a subject with standard review recorded gets today's result from
-   `arc review local prepare` and from review status on each recorded path the code distinguishes, tested through those
-   commands rather than through policy helpers. `notes-local-review-default.md` lists the paths found in review.
+   `arc review pre-publication`, `arc review local prepare` and review status on each recorded path the code
+   distinguishes, tested through those commands rather than through policy helpers. `notes-local-review-default.md`
+   lists the paths found in review, each with its command.
 8. With the default list, `arc review pre-publication` for a work unit whose selected target is a private delivery
    member refuses before any local pass is prepared, and its remedy names `review.standard_sources` and the settings D4
-   lists. With either hosted setting D4 lists, the same call does not refuse and returns a stored reservation for that
-   hosted source.
+   lists. With either hosted setting D4 lists and the Candidate's other prerequisites settled, the same call returns
+   `candidate-publish-ready` for the selected member, with a reservation for that hosted source bound to the delivery
+   plan, in the envelope and in the stored boundary.
 9. When the change-request lookup has bound a repository and returns `host-failure`, `arc review local prepare`'s
    refusal carries D4's remedy. Any other blocked or ambiguous result refuses with what the lookup returned, without
    that remedy. A lookup that binds no repository leaves prepare on a local target, as today.
