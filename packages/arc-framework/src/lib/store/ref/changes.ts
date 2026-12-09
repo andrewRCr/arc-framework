@@ -2,7 +2,8 @@
 import { StoreCreationReceiptReader } from "../commit-creation-receipt.js";
 import type { ChangesInput, HistoryEntry } from "../contract.js";
 import { restartOnVanishedStore } from "./repository.js";
-import type { StoreResult } from "../refusal.js";
+import type { StoreRefusal, StoreResult } from "../refusal.js";
+import { isCompletedGitFailure, isGitProcessError } from "../../git/process-error.js";
 import { readRefManifest } from "./manifest-read.js";
 import type { RefBackendContext } from "./context.js";
 import { isLifecycleRef } from "./changes-ends.js";
@@ -44,6 +45,8 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
   input = { ...input, references: restrictions.result };
   const windows: RefChangeWindow[] = [...after].filter(([ref, upper]) => !isArchiveRef(ref) && !isLifecycleRef(ref) && before.get(ref) !== upper
     && (identity !== null || !ref.startsWith("refs/arc/user/"))).map(([ref, upper]) => ({ ref, upper, lower: before.get(ref), version: input.to }));
+  const tooLong = input.limit === undefined ? null : await windowsOverLimit(context, liveRefWindows(before, after, identity), input.limit);
+  if (tooLong !== null) return { status: "refused", refusal: tooLong };
   const evidence = new StoreCreationReceiptReader();
   const readWindow = createChangeWindowReader(context, evidence);
   if (needsLifecycleWindows(context, input.references)) {
@@ -61,6 +64,37 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
     ? projectOwnerFromObjects(after, await readBatchObjects(context, projectIdentityQueries(after)), true) : { status: "ok" as const, result: null };
   if (project.status === "refused") return project;
   return collectChangeEvents(context, input, selected, readWindow, project.result ?? undefined);
+}
+
+/** Every live ref the interval moved, work and cohort refs included, as its commit range; archive refs are left out. */
+function liveRefWindows(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>,
+  identity: string | null): { upper: string; lower: string | undefined }[] {
+  return [...after].filter(([ref, upper]) => !isArchiveRef(ref) && before.get(ref) !== upper
+    && (identity !== null || !ref.startsWith("refs/arc/user/"))).map(([ref, upper]) => ({ upper, lower: before.get(ref) }));
+}
+
+/**
+ * Count the live refs' window commits, each once, before any window, end or lifecycle read, and refuse past the
+ * caller's limit. Archive and ended-item history movement is left out of the count. A commit the count cannot reach
+ * leaves the decision to the window reads, which name what is missing.
+ */
+async function windowsOverLimit(context: RefBackendContext, windows: readonly { upper: string; lower: string | undefined }[],
+  limit: number): Promise<StoreRefusal | null> {
+  if (windows.length === 0) return null;
+  const revisions = windows.flatMap(({ upper, lower }) => [upper, ...lower === undefined ? [] : [`^${lower}`]]);
+  let stdout: string;
+  try {
+    stdout = await context.execInput(["rev-list", "--count", "--stdin"], `${revisions.join("\n")}\n`,
+      { cwd: context.checkoutRoot, objectAccess: "local-only" });
+  } catch (error) {
+    if (isGitProcessError(error) && isCompletedGitFailure(error)) return null;
+    throw error;
+  }
+  const commits = Number.parseInt(stdout.trim(), 10);
+  if (!Number.isSafeInteger(commits) || commits <= limit) return null;
+  return { code: "window-too-long", class: "recoverable", commits, limit,
+    condition: `The compared state is ${String(commits)} commits behind, more than the requested limit of ${String(limit)}.`,
+    remedy: { text: "Lay current state instead of replaying the changes, or compare a nearer state." } };
 }
 
 async function collectChangeEvents(context: RefBackendContext, input: ChangesInput, windows: readonly RefChangeWindow[], readWindow: ChangeWindowReader,

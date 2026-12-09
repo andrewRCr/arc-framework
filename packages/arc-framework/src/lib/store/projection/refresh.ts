@@ -29,6 +29,19 @@ import { readProjectionLinkBoundary } from "./discovery-links.js";
 import { planProjectionRebuild } from "./refresh-rebuild.js";
 import { laidProjectionPaths } from "./discovery-exclusions.js";
 import { markArrivingRecord } from "./changed-mark.js";
+import type { StoreRefusal } from "../refusal.js";
+
+/**
+ * Past this many commits behind, a refresh lays current state instead of replaying the changes. On a 2,000-unit store
+ * 1,500 commits behind, a replay took 161 s and a rebuild 45 s, so the two break even near 450 commits there; a
+ * rebuild's cost grows with the store and a replay's with the commits.
+ */
+export const PROJECTION_REPLAY_LIMIT = 500;
+
+/** Whether a refused window leaves the projection to lay current state: it cannot be read, or is too long to replay. */
+export function layCurrentStateInstead(refusal: StoreRefusal): boolean {
+  return refusal.code === "state-unresolvable" || refusal.code === "window-too-long";
+}
 
 /** The saved source state and index held by the caller's lease. */
 export interface ProjectionRefreshRequest {
@@ -38,6 +51,8 @@ export interface ProjectionRefreshRequest {
   readonly evidence?: ProjectionProtectionEvidence;
   /** The enclosing leased operation publishes the returned index with its own final metadata. */
   readonly publication?: "caller";
+  /** Lay current state without replaying the saved window, as when that window cannot be read. */
+  readonly rebuild?: true;
 }
 /** Destination bindings and the configuration already observed for this command. */
 export interface ProjectionRefreshInput extends ProjectionRefreshRequest {
@@ -50,13 +65,13 @@ export async function refreshProjectionRoot(input: ProjectionRefreshInput): Prom
   const { root, version } = input;
   const source = createProjectionReadMemo(input.source);
   const index = input.index;
-  const changes = index.state === null || index.state === version ? { status: "ok" as const, result: [] }
-    : await source.changes({ from: index.state, to: version });
-  if (changes.status === "refused" && changes.refusal.code !== "state-unresolvable") {
+  const changes = input.rebuild === true ? null : index.state === null || index.state === version ? { status: "ok" as const, result: [] }
+    : await source.changes({ from: index.state, to: version, limit: PROJECTION_REPLAY_LIMIT });
+  if (changes?.status === "refused" && !layCurrentStateInstead(changes.refusal)) {
     root.context.report?.({ path: root.checkout, copy: null, mark: markStoreRefusal(changes.refusal) });
     return index;
   }
-  const planned = changes.status === "refused" ? await planProjectionRebuild({ ...input, source })
+  const planned = changes === null || changes.status === "refused" ? await planProjectionRebuild({ ...input, source })
     : await planProjectionRefresh({ ...input, source, changes: changes.result });
   if (planned.paths.size === 0 && planned.removals.size === 0 && index.state === version) { root.ready = true; return index; }
   return (await applyProjectionRefresh({ ...input, source }, planned)).index;

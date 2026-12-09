@@ -87,6 +87,15 @@ describe("change replay over a long window", () => {
     expect(counts[1]).toBe(counts[0]);
   });
 
+  it("refuses a window longer than the requested limit before reading it, and replays one within it", async () => {
+    const { f, from, to } = await personalWindow(2, 6);
+    metadataReads.count = 0;
+    expect(await f.store.changes({ from, to, limit: 5 })).toMatchObject({ status: "refused",
+      refusal: { code: "window-too-long", class: "recoverable", commits: 6, limit: 5 } });
+    expect(metadataReads.count).toBe(0);
+    expect(success(await f.store.changes({ from, to, limit: 6 }))).toHaveLength(6);
+  });
+
   it.each([
     { step: "state", shape: "many records, few revisions", records: 24, rounds: 6 },
     { step: "state", shape: "one record, many revisions", records: 1, rounds: 12 },
