@@ -362,4 +362,65 @@ Dispositions, in the report's order:
   `createNativeLocalPassJudgmentResolver` for the two corrected entries. Not traced, and listed under Unknowns: whether
   attest run from inside a root resolves the same authority.
 
+#### Third loop, pass 2 of 2 (2026-12-08; limit reached, not converged)
+
+- **Version reviewed:** draft `e9868ed1842923888f94b53d01bd5fe6fe3fff65ab54e8aef2e4269cb02d597c`; notes
+  `6042982007e49ba93f016234c34b273f519717d30b76e1a9f43f8b8b6e19b394`.
+- **Look:** one fresh reviewer, headless Codex on the registry's review route, on a rebuilt disposable clone at
+  fc3d5274b3, given this loop's earlier findings and fixes. Runner: independent, no author-side session files loaded.
+  553 s. Look files: prompt `e310b8b2c9564a5c580c9f74000076ee01e8781020cbcff25a178c1e355ba4bf.md`; report
+  `55bf645a4ab90d16294456b8006325a6a4e00266628e47e99682e80995a9a5e5.md`.
+- **Result:** 13 findings, verified at source as 1 critical, 10 major and 2 minor (reported: 3, 8, 2).
+- **Signal, apart from the cap:** sustained non-convergence. Critical and major findings per look: 11, 12, 12, 11, 9,
+  11. Four causes each drew findings in three consecutive looks: author text in what ARC prints; findings from a run
+  with no receipt; what counts as assigned by the procedure; recovery in a root. Most of this pass's findings landed on
+  design written in earlier fixes. The return to shaping was offered with the recommendation to settle the four as
+  design questions in the same ask instead.
+- **Approval:** the complete set, approved on 2026-12-08 at 6:08 pm CT ("yes, agreed. though I kind of lean towards
+  another full pass after these repairs"): the 13 dispositions; a review root with no allowed ARC command and the
+  setting returning with `review-request-contracts`; no marker for reviews prepared before this unit; the earlier
+  evaluator's location text kept as printed; and the fold of inbound entry `fde5ef7d`. The project manager checked the
+  two narrowings before they reached the Owner (the 4:54 pm route-out rule). Whether one more pass runs is asked
+  separately.
+
+Dispositions, by verified grade and then the report's order:
+
+- **F1** (critical; `fix`). The change under review can widen its own allowed-command list: the root's `arc-config.yml`
+  is the reviewed head's (`readConfigSettings`). The setting is withdrawn; it returns with `review-request-contracts`
+  (`cf6a71da`).
+- **F2** (major (reported critical); `fix`). Attest cannot run from a detached root: `readLocalReviewLiveContext`
+  selects by the current branch. It leaves the root; the authoring session attests as today.
+- **F3** (major; `fix`). Attest allowed in a root could end another review. Moot once attest is not run from a root.
+- **F4** (major (reported critical); `fix the text`). The printed location is the earlier evaluator's free text, in the
+  successor's pointers and in an incremental correction's findings. The Owner kept it as printed; the draft says it is
+  passed through unedited.
+- **F5** (major; `fix`). The acceptance binds to the aggregate's result, which does not exist when a chunk returns. The
+  session reruns a failing contributor without asking; the acceptance is asked at attest.
+- **F6** (major; `fix`). A successor pass run through `adversarial-review` is given earlier findings. "Assigned" becomes
+  a rule: what the method in force directs the caller to hand that role, as another evaluator returned it; an account of
+  where fixes were made is a neutral pointer.
+- **F7** (major; `fix`). The recovery text says to keep the marker when recovery stops; the refusal said to clear it.
+  The refusal is a state of its own, not a recovery stop, and the line for `session-recover.md` says the same.
+- **F8** (major; `fix`). A compacted evaluator may not be able to disclose. It answers "cannot say"; attest treats that
+  as a missing disclosure and the run is repeated.
+- **F9** (major; `fix by removal`). Prepare could launch a review prepared before this unit that attest would refuse.
+  The marker and its stop are withdrawn under the pre-release posture; pending local reviews are cancelled and prepared
+  again at landing.
+- **F10** (major; `fix`). A session arriving at the stop before publication cannot fetch the line. `arc review lane
+  read` returns the line of the lane's last result.
+- **F11** (major; `fix`). A refused author's run would be reported as a separate evaluator's. A standalone report
+  carries its run's real label.
+- **F12** (minor; `fix by removal`). The rubric digest was credited to the receipt. The clause is removed.
+- **F13** (minor; `fix by removal`). ARC does run Git inside the root. The sentence now says ARC's handling of a root is
+  Git, not the ARC CLI.
+
+- **Inbound entry `fde5ef7d`** (from `local-review-default`'s spec review; routed at the Owner's word, 6:04 pm CT):
+  `fold`, shaping In a chunked pass and The disclosure. A report goes from one evaluator to another as returned; the
+  session writes no summary; attest checks that an assigned report belongs to a contributor. What no disclosure shows, a
+  report altered under its evaluator's name, is `review-evaluator-launch`'s.
+- **Author grounding of the repairs:** `readLocalReviewLiveContext` (branch match on both arms);
+  `buildRecoveryInstructions`' marker sentence; `localReviewerInstructions`' two renderers; `readResolvedLane` reading
+  the terminal result; `adversarial-review.md` § Context provisioning and `code-review-standard.md` § Carrier delivery
+  boundary for the successor's inputs; `review-chunking.md` on child summaries, which names no writer.
+
 ---
