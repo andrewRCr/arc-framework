@@ -1,0 +1,122 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+This is a check of a change made to a design draft in response to review findings. The gate question: do the changes
+resolve their findings without introducing a defect? Four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at scope `fold`, probe-backed. Every claim the
+  change makes about what shipped code, tools, workflows or configuration do is checked at source.
+- propagation and completeness: `source-grounding`'s sweep. Is each changed rule changed everywhere the draft states
+  it, and is each list the change touches complete?
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- The draft as the findings' review read it: `review-evidence/draft-as-reviewed-in-pass-1.md`.
+- The draft as settled: `.arc/active/current/draft-store-cross-call-sharing.md` (copied into this clone; untracked).
+- The record the draft cites: `review-evidence/notes-extract.md`, an extract of the work unit's notes holding its
+  decisions 1 to 63 in the order and words they were made, the first-written problem statement and the prototype
+  evidence. The notes also changed between the two versions, by review records only; those are not supplied.
+- Upstream chain, also copied in: `.arc/active/in-flight/git-read-reuse/spec-git-read-reuse.md`,
+  `.arc/active/in-flight/git-read-reuse/notes-git-read-reuse.md`,
+  `.arc/completed/2026-q4/25_store-operation-git-access/spec-store-operation-git-access.md`,
+  `.arc/completed/2026-q4/29_storage-ref-hardening/spec-storage-ref-hardening.md`,
+  `.arc/backlog/planned/query-cache/draft-query-cache.md`,
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`,
+  `.arc/reference/supplemental/analysis/analysis-test-suite-cost-baseline.md`.
+- The clone is the repository at `a6cb1bece0`, the commit the draft's source claims are made against. Measurement
+  records are in `review-evidence/`. Work units, Errands and inbox entries the draft names that have no file here are
+  records in the project's state store, which this clone does not carry.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The checked findings, as their reviewer reported them, are in `review-evidence/pass-1-report.md`, numbered here in
+that report's order. Every approved action is a fix in place. Locus and what changed:
+1. Equal-tip shortcut and a local rewind. § The pull's skip: the sentence on how the third case reaches push now
+   says push publishes the local state its listing holds and that no lock spans its pull and its listing today.
+2. A new holder of the same former name. § Former names, "What binds an apply": a sub-bullet states that neither
+   apply is bound against a record that arrives after planning. D17 gains the same sentence.
+3. The personal inbox write and its guard. Same place: the first sub-bullet now says the version is compared at the
+   re-read, before the write, and that the write carries no observation.
+4. The go/no-go and count bounds. § The latency check's first paragraph and D6: the build is no longer conditional
+   on the check (decision 64, the Owner, 2026-12-08, replacing decision 54's condition). The ADR dispositions and
+   § Continuity name "the build order".
+5. Sixty live dependency names. § The latency check, the workload bullet and the `arc status --project` assertion.
+6. A rename in Markdown prose. § What a unit's session start reports, the user-reference bullet, and D20: the
+   underscore case is named as a second loss, with an Errand capture cited.
+7. Delivery's fetch and the reader. § The read session, "What ends it": a new bullet; D9 gains a clause.
+8. The Errand read in a unit's checkout. § What a unit's session start reports: a table row, a new bullet, the
+   "Unseen for longer" bullet, the "Built ahead" bullet; D18.
+9. Version retention's consumers. § The read session, "Its version"; two lines added to § For the spec (the second
+   is the seed writer's).
+10. The long-idle check and linear replay. § The latency check, the fixture's long-idle bullet.
+11. The immutable-result rule. § The read session, "Decoded results are shared by reference"; § What the prototypes
+    showed, last bullet; § Open.
+12. The membership check on one snapshot. § The read session, "Checks that compare two reads".
+13. The restart and the first pull. § The read session, "A store directory replaced under it"; D12.
+14. The primary's inbox reader. § For the spec: one line.
+15. Projection selection's inventory. § Command start and fan-out, the view-selection bullet; § Write fan-out's
+    bullet; the ADR dispositions; § Open; the inbound dispositions row for `915f593c`.
+16. The tenfold-size claim. § Alternatives, D.
+17. The tracked-state check count. § Where the cost is.
+18. The upstream ADR. D29.
+19. Readers that disable replacement objects. § The read session, "What ends it".
+Other changes: the header's Readiness line and § Continuity's Next line; the document was re-wrapped at 120 columns,
+with no wording change intended outside the loci above.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author |
+                #   separation-failure | independent) by source-grounding's rule, and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Running notes for this environment: write only under `review-probes/` and the report; change no file under review.
+Probes must not write to any checkout, ref, remote or shared user state. Run no test tiers or suites. Do the work
+yourself; do not delegate, and do not call an advisor. Write the report early and keep it current, so a stopped run
+still leaves findings.
