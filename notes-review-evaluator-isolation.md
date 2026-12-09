@@ -662,4 +662,56 @@ the capture ask:
 - **Read:** the changed sections were read through after the edit, which corrected one sentence on when the kept file is
   removed and one scenario's wording.
 
+#### Fix check after pass 2 (2026-12-08; not clean)
+
+- **Version reviewed:** draft `c5cdee5d8acc898e4565d0121d868ccea09819fd7ae9c82e7f2836061065aa0e`, against the draft pass
+  2 read (`d34f76a3…`); notes `fd70013e1a72999fcf89535f15694dd9c2d6ec399c754f05af7cf554ab4f06c0`.
+- **Look:** one fresh reviewer on the same route, on a rebuilt clone holding both versions, given pass 2's findings as
+  reported and the approved actions by locus, on the four fix-check axes with the Owner's review bar. Runner:
+  independent, no author-side session files loaded. 502 s. Look files: prompt
+  `134593cc80575ad9922e40e44d9f1c2938a28be7f38094d3dae0b83a3e83249b.md`; report
+  `a2f5a31f21f017203a29575ca11b51062d324d27a2ccc44e06a6293c039d75ef.md`.
+- **Result:** 12 findings, each verified at source: 10 material (the reviewer graded one critical) and 2 corrections.
+  Four causes, all named before: attest's chunk and successor checks (F1, F2, F3; fifth look running); the session-held
+  stop and its findings (F4, F5, F8, F9; fifth look running); where the line is read (F6, F7); the cost of a redo (F10,
+  and part of F9). No new cause.
+- **Withstood:** the direct approval route for a finding only a discarded run reported; the writer cutoff stated per
+  attesting CLI; the hook correction.
+- **What it shows:** the repairs that stated a fact or pointed at a route that exists held. Every repair that added a
+  mechanism drew findings: the kept-file protocol (F4, F5, F9), the lane-history lookup (F2, F3), the minimum-one check
+  (F1), and the read named for the publish-ready line (F6). The author's three-question check on each fix did not
+  prevent it.
+
+Findings as verified:
+
+- **F1** (major; graded critical by the reviewer). The minimum-one check accepts a report from an earlier pass, so a
+  chunked aggregate with no report from this pass can count.
+- **F2** (major). A same-kind rerun is attested on the same prepared review, so the stopped run and its replacement
+  share an operation id, which is the attempt id (`replayReadyLocalAdmission`, `recordLocalReceiptConclusion`). Once the
+  replacement is recorded the lookup finds the stopped run's name.
+- **F3** (major). A name attest reclassifies as caller-directed carries no line saying what the evaluator read, so an
+  acceptance could be offered without the account `source-grounding` § Runner requires.
+- **F4** (major). `prepare-work-unit.md` and `run-errand.md` send an interrupted session to `arc review local resume`,
+  which answers `suspended / wait`; the kept file is looked for only before a launch.
+- **F5** (major). A second stop on the same prepared review needs the same file name, and a cancel to change the kind of
+  evaluator removes the file before the replacement runs.
+- **F6** (major). `readLaneProgressAcrossLineage` returns the current head's attempts, and one historical attempt only
+  when the head has none (`selectHistoricalOwnerAttempt`); `readLaneProgress` in the pre-publication composition adds
+  inherited counts without attempts. An unchanged ready re-entry is answered from the saved boundary
+  (`readAdvancedPrePublicationReentry`, `advancedContinuation`) and never reaches the composition. The complete owners
+  are what `readReviewLaneHistory` reads (`readLaneProgressOwner`, `readCandidateInheritedLaneProgress`).
+- **F7** (major). `run-errand.md`'s merge stop reads `arc review status` and lists what to present; neither includes the
+  line, and the draft did not list that workflow among its text changes. The lane read does resolve an Errand's checkout
+  (`createLocalReviewSubjectResolver`).
+- **F8** (major). A fix approved through the standalone route can move the head while the replacement's own findings
+  response is outstanding (`respondToResolvedReviewCommand` confirms the target first).
+- **F9** (major). The lost-file cost is one evaluator run only for a whole-target review; a chunked pass whose reports
+  are gone costs the pass. The contributor estimate named compaction as the only cause.
+- **F10** (major). The target's identity includes its merge base (`deriveFromCheckout`), so an acceptance can go stale
+  when base moves and the branch does not.
+- **F11** (correction). A rebuilt delivery member can be refused at attest before the append (`authenticateMember`,
+  `stateMemberMatches`), so "records against the pinned head" overstates.
+- **F12** (correction). Resume returns `respond-to-findings / respond` for a recorded result with findings and no
+  approved disposition; the table says "complete".
+
 ---
