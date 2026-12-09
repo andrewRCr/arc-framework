@@ -110,3 +110,21 @@
   dispositions 2026-11-27 4:57 pm CT); row F28 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
   routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 45.
 
+### `[ ]` **Merge the `claims/groom` purpose with a rollout step: live checkouts merge base**
+- _Created:_ `2026-12-09`
+- _Id:_ `7c52831e`
+
+- _Observation:_ `frontline-lane-removal` traced on 2026-12-09 what an older build does with a claim it cannot parse:
+  `acquireStoreClaims` counts it as missed, and the locus checks refuse an incomplete inventory (`marker-occupancy.ts`,
+  `unbound-marker.ts`, `derived-evidence.ts`, `store-terminal-basis.ts`). Claims belong to a person and all of that
+  person's checkouts read them on different builds, so the version boundary's cross-owner skip does not reach them.
+  While a claim with this unit's new `claims/groom` purpose exists, every older checkout of that person that resolves
+  its locus stops until it merges base; in this repository that is every worktree behind `main`. It fails closed, so
+  nothing is lost, but the stop is wide.
+- _Approach:_ The Owner decided (2026-12-09, 7:49 am CT, on FLR's recommendation) that a claims-store addition may land,
+  and takes the boundary's rollout step: when it merges, project-manager.ARC tells live sessions to merge `main` before
+  their next locus-resolving command. Plan this unit's merge for that step: say it in the landing handoff, and time the
+  merge when few units are mid-review. A narrowing of the claims store waits for the boundary. FLR's draft, Details
+  decided, has the rule.
+- _Captured during:_ project-manager.ARC's relay of FLR's claims-store decision, 2026-12-09.
+
