@@ -110,13 +110,14 @@ This unit's own design.
   that moment until this lands. No over-budget run is cleared by re-baselining (`3ccc36b7`, in `test-cost-budgets`).
 - **The review and candidate suites are derived now** with the rest (Owner, 7:20 am CT), rather than waiting for
   `review-orchestration-right-sizing`'s build; their limits are re-derived when that build rewrites those suites.
-- **Store-suite order with `store-cross-call-sharing`.** This unit derives the store suites' limits now; that unit's
+- **Store-suite order with `store-cross-call-sharing`** (proposed to that unit 2026-12-09; its answer is pending).
+  This unit derives the store suites' limits now; that unit's
   read session then makes those cases cheaper, and the next derivation lowers their limits. Neither waits.
-- **Build order** (7:53 am CT): route every declared limit through one function that applies its class and the
-  platform factor, with today's values and a factor of 1, so nothing changes yet; measure with limits lifted, through
-  one dispatch of the nightly workflow with a large factor, so the cases that always time out report a real Windows
-  duration; derive the classes, the factors and each case's first class; then add the near-limit list and
-  re-derivation.
+- **Build order** (7:53 am CT): route every declared limit through one function that applies its class and the platform
+  factor, keeping today's values and `nestedRunLimit`'s Windows ×3, so nothing changes yet; measure with limits lifted,
+  through one dispatch of the nightly workflow with a large factor, so the cases that always time out report a real
+  Windows duration; derive the classes, the factors and each case's first class, folding in the ×3 and replacing today's
+  values; then add the near-limit list and re-derivation.
 - **Re-derivation is a script a session runs** (Owner, 7:53 am CT). It reads the last nightly reports and rewrites the
   class and factor table as an ordinary reviewed diff, when the near-limit list asks for it or on a set cadence. A
   scheduled workflow opening bot pull requests was set aside: the table changes rarely and is a reviewed record.
@@ -132,10 +133,13 @@ This unit's own design.
   is open, and after it lands to the per-file Errand queue through `project-manager.ARC`. `local-vitest-related`'s 13
   cases, which end at exactly 90 s on Windows every night where macOS runs them in about 8 s, are the likely first;
   they stay here until that run.
-- **Helper process limits take the same class and factor** (Owner, 7:57 am CT): `CALL_LIMIT`, `runScript`'s
-  `DEFAULT_TIMEOUT_MS` (10 s, in `__tests__/helpers/run-script.ts`) and `startRefWriter`'s 60 s default
+- **Helper process limits, hook limits and the configured defaults take the same class and factor** (Owner, 7:57 am CT,
+  for helpers; hooks and defaults follow from the same model): the Vitest projects' `testTimeout` and `hookTimeout`
+  defaults, each hook's own limit (`markdown-file-lint`'s setup hook ends at 10 s on Windows), and `CALL_LIMIT`,
+  `runScript`'s `DEFAULT_TIMEOUT_MS` (10 s, in `__tests__/helpers/run-script.ts`) and `startRefWriter`'s 60 s default
   (`__tests__/helpers/store/ref-process.ts`). `runScript`'s 10 s ends 11 to 15 of the integrity script's cases a night
-  on Windows, at 13.7 to 14.5 s, where macOS takes about 3 s. `nestedRunLimit`'s Windows ×3 folds into the derived factor.
+  on Windows, at 13.7 to 14.5 s, where macOS takes about 3 s. `nestedRunLimit`'s Windows ×3 folds into the derived
+  factor.
 - **Each limit names its class at its call site, and a lint rule rejects a bare number** (Owner, 7:57 am CT), so new
   tests cannot drift back to hand-picked values. One wrapper module the tests import was set aside: it would hide the
   mechanism.
@@ -165,7 +169,8 @@ This unit's own design.
   a derived factor per platform; a case moves to a slower class only with measured evidence in a reviewed change, never
   to clear a red run; a session re-derives the table with a script, never at run time; helper limits follow the same
   model; a case that does not finish under a lifted limit is a defect; the lint rule enforces named classes. Several
-  alternatives were weighed, it departs from the common per-test "slow" marker, and it could be reversed.
+  alternatives were weighed, it differs from common practice in deriving each first class and in requiring evidence
+  to move one, and it could be reversed.
 - **`none`, a temporary planning choice:** the build order; the review and candidate suites derived now; the
   store-suite order with `store-cross-call-sharing`; the near-limit list carried by `test-cost-budgets`; no
   shard-composition change; no mechanism for a case near a product deadline; the boundary decision.
@@ -514,7 +519,8 @@ The arc-homelab rows reached its backlog through `project-manager.HL` at 7:22 am
 
 - **Readiness:** maturing; the draft's review and the Owner's readiness approval are pending.
 - **Resolved:** the boundary (§ Boundary decision) and every decision in § Hosted time limits § Decided, with the
-  dividing lines agreed with `ci-cross-platform-hardening` and `store-cross-call-sharing`.
+  dividing line agreed with `ci-cross-platform-hardening`; the store-suite order is proposed to
+  `store-cross-call-sharing`, whose answer is pending.
 - **Dropped from the 2026-08-10 draft, on purpose:** contention as the cause, which § Problem / Motivation replaces;
   reproducing contention with concurrent suites, whose local half `local-gate-admission` holds; the choice among
   serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
