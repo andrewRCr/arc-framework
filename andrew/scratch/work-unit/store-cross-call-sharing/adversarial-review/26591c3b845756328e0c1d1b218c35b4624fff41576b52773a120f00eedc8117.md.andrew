@@ -1,0 +1,107 @@
+findings:
+  - title: A rename back to the original name can turn an abandonment into an ambiguous transition
+    severity: major
+    locus: "Former names, lines 354–360 and 384–388 (D16)"
+    evidence: >-
+      The former-slug.test.ts case admits a generation’s return to its own former slug. In lib/store/ref/write-rename.ts, prepareRefRenames appends the prior name on each rename and renameLineageOwner unions those names into the registry. In lib/work-unit/terminal-reference-aliases.ts, appendHistoryAliases excludes the terminal owner’s current name. An in-memory probe of mergeLineageAliases and resolveSubject retained both names and returned ambiguous-history for a removal plus a self-rename.
+    rationale: >-
+      Rename A to B, rename B back to A, then abandon A. Reading the raw registry aliases can add A-to-A alongside the removal of A in lib/store/user-reference-authority.ts. Preserving the history reader’s exclusion gives A one outcome, removal. Specify which registry names qualify as transitions and cover the rename-back case.
+    fails: Design-audit mechanism validity and source-grounding across D16’s report and apply consumers.
+
+  - title: A terminal name does not uniquely identify the transition a former name belongs to
+    severity: major
+    locus: "Former names, lines 354–360 and 384–388, and the two-ended-unit case at line 870 (D16)"
+    evidence: >-
+      In lib/work-unit/terminal-reference-aliases.ts, appendHistoryAliases deduplicates targets by owner.name. A probe with two UIDs sharing both names produced one target. In lib/store/user-reference-authority.ts, resolveTerminalAliases tests the number of target names. The store-ref-lineage-rename-reads.test.ts integration case also establishes that a valid listed transition can retain an origin name different from its current owner name. acquireStoreUserReferenceAuthority rejects that difference, while validateTransitionRecordEnumeration groups by the origin in the content.
+    rationale: >-
+      Preserving the old string map and retaining the registry’s UIDs give different evidence on the draft’s required ambiguity case. Define which generation a former name selects, how to find its transition when the origin and display name differ, and where ambiguity is reported. Cover two UIDs with the same labels as well as one UID with a renamed origin.
+    fails: Assess-draft-readiness criterion 1 and source-grounding of the claimed equivalence across registry consumers.
+
+  - title: The fixture can prove that a pull ran while skipping the merge it is meant to measure
+    severity: major
+    locus: "The latency check, lines 545–556 and 577–582 (D21–D23)"
+    evidence: >-
+      In lib/session-init/store-user-pull.ts, probeStoreUserPull calls the configured sync port. In lib/store/ref/pull.ts, pullRemote fetches a read-role remote but calls mergePulledRefState only for the push-role remote. Either path can return noop. The draft attributes 197 per-ref captures to the merge and requires a local remote and evidence that the pull ran.
+    rationale: >-
+      A successful read-source fetch and a publisher fetch with hundreds of matching work refs satisfy the same pull assertion. Only the latter exercises D21. Specify a designated state publisher populated with matching fixture refs and an observable that proves the merge examined them.
+    fails: Assess-draft-readiness criteria 1 and 2, and design-audit efficacy of the measured workload.
+
+  - title: A move from the default layout can publish a session version in the old object database
+    severity: major
+    locus: "The read session, lines 220–232 and 249–255 (D10 and D12)"
+    evidence: >-
+      In lib/store/ref/repository.ts, storeDirectoryVanished returns false for a default binding with gitDir null. migrate-layout.ts installs the separate store and deletes the old state refs while leaving the code repository usable. migrate-layout-build.ts pins the current version and transfers the selected refs and their objects. manifest.ts writes a captured manifest into the bound repository and returns its version even if the keeper compare-and-swap loses. manifest-read.ts needs the manifest trees in the selected repository.
+    rationale: >-
+      Let a session capture A, let another writer advance to B, and migrate B before the session first retains A. The session can then create A’s manifest in the code repository and return a token the new store cannot resolve. Detect a change of selected layout in either direction, including at version publication. D12 already states the expected frequency and cost of refusing and rerunning.
+    fails: Assess-draft-readiness criterion 1 and design-audit mechanism validity for the exported version.
+
+  - title: The rule for serving a decoded record leaves object availability undecided
+    severity: major
+    locus: "The read session and Reads sized by need, lines 214–218, 239–245 and 322–332 (D11 and D15)"
+    evidence: >-
+      Section 1 of spec-git-read-reuse.md permits a cached presence answer to miss removal but requires a later content read to fail. In lib/store/ref/reference-resolution.ts, resolveRefReadName requests fresh acquisition evidence. The store-ref-missing-blob-read.test.ts case requires state-unresolvable by UID and by name, followed by success after restoration. review-evidence/proto4-report.md retained tree and blob acquisition on each call. The draft retains decoded records across the delivery fetch and directs later listings to serve them.
+    rationale: >-
+      After removal of a previously read blob, rechecking availability before reusing the parse and returning the cached record immediately have the same parse count but produce different reports. Specify which evidence a content read must reacquire, including after the reader reopens.
+    fails: Assess-draft-readiness criterion 1 and source-grounding of compatibility with the upstream reuse rule.
+
+  - title: The two proposed verification captures duplicate listings already taken by the merge
+    severity: major
+    locus: "The pull’s skip, lines 454–463 and 477–485 (D21)"
+    evidence: >-
+      In lib/store/ref/sync-pull-lifecycle.ts, both mergeRefSets calls are followed immediately on success by captureMergeRefs, before primeLifecycleHolds and observeSyncEndedTwice respectively. captureMergeRefs uses the supplied capture or reads refs/arc/. In migrate-copy.ts the supplied capture already translates a temporary target root to logical ref names. D21 adds an internal read to each merge and budgets two extra Git starts per pull.
+    rationale: >-
+      Comparing expected final tips, including absence, against each existing capture detects movement before the next consumer. It also reuses the layout copy’s namespace translation. Use those captures or identify the boundary that prevents sharing them.
+    fails: Assess-design-proportionality’s missed-composition test and design-audit mechanism cost.
+
+  - title: A skipped lock can turn a deadline refusal into a successful pull
+    severity: major
+    locus: "The pull’s skip, lines 473–476, and its ADR disposition (D21)"
+    evidence: >-
+      In lib/store/ref/sync-deadline.ts, bindDeadline checks the remaining clock budget on lock acquisition. Its Git executor forwards the abort signal. An in-memory probe at the deadline with a live signal refused the lock and passed an unaborted signal to the next Git call. The same split is exercised by store-ref-transaction-deadline.test.ts. In pull.ts, pullRemote can return noop after the merge, and fetch-seen-ended.ts takes no keeper lock when the keeper set is empty.
+    rationale: >-
+      At the last equal ref, eliminating the lock can eliminate the last clock check. Decide whether the shortcut checks the clock or accepts completion in that interval. The proposed test and ADR rationale assume that only the place of enforcement changes.
+    fails: Design-audit failure behavior and source-grounding of D21’s observable differences.
+
+  - title: The primary-only personal scan has two different precedents when checkout identification fails
+    severity: major
+    locus: "What a unit’s session start reports, lines 430–442, and For the spec (D18 and D20)"
+    evidence: >-
+      At 9b622b2c03, commands/status/run.ts publishes primary when worktreeIdentitySlot fails. It uses that fallback for the moved project sweeps, while primaryIdentity requires successful checkout identification for inboxState and errandSweep. The unit status test exercises omission of personal hygiene on that failure. commands/status/schema.ts checks exact slot presence against the published envelope.
+    rationale: >-
+      In a linked checkout whose identity probe failed, one implementation can scan personal files because the published checkout says primary. Another can require positive identification and suppress the scan. Specify the wire result for unknown physical identity and how the schema admits it.
+    fails: Assess-draft-readiness criterion 1 and source-grounding across the status producer and envelope.
+
+  - title: A large-fixture miss can come from work outside the proposed query index
+    severity: major
+    locus: "Alternatives and the large-fixture tripwire, lines 154–160, 334–337 and 617–618 (D3)"
+    evidence: >-
+      In lib/store/ref/sync-pull-lifecycle.ts the publisher pull calls observeSyncEndedTwice before the read session opens. In sync-ended-twice.ts that function searches the remote folders for each unblocked current folder with an end batch. An in-memory probe of the shipped loop with matching folders counted 20,100 remote-name comparisons for 200 folders and 1,125,750 for 1,500. draft-query-cache.md indexes record fields exposed through the store contract. The pull checks publication from its captured local and incoming refs.
+    rationale: >-
+      Session-start cost can grow even after the session eliminates every repeated parse. The probe establishes how the work grows. Its elapsed cost on the final fixture remains unmeasured. Attribute a measured miss to the pull or the command’s queries before assigning its remedy to query-cache or raising the bound.
+    fails: Design-audit mechanism validity and forward compatibility of the scale handoff.
+
+  - title: Keeper publication follows listing admission and must leave the session open
+    severity: minor
+    locus: "What ends it and Its version, lines 202–226 (D9 and D10)"
+    evidence: >-
+      In lib/store/ref/read.ts, listRefRecords rejects unsupported input before binding, and listCapturedRecords can return an ambiguous owner before saveCapturedManifest. A probe of that branch recorded zero retention calls. listBoundRecords catches RefGitLockError. In manifest.ts, retention can move refs/arc/tmp/version, which matches D9’s stated prefix and is excluded by buildRefManifest.
+    rationale: >-
+      Correction to the stated order, actor and ref prefix. D10 already settles that a successful retention is remembered and that each call keeps its existing refusal. Qualify the listing as one that reaches retention and explicitly exclude the session’s keeper update from invalidation.
+    fails: Source-grounding of the keeper’s admission and lifecycle.
+
+  - title: The prototype timing table omits the second run set at the smaller sizes
+    severity: minor
+    locus: "What the prototypes showed, lines 683–693"
+    evidence: >-
+      review-evidence/notes-extract.md records two sets of three runs. The draft quotes the first set at 200 and 500 units. The notes also record 0.65–1.13 s and 0.78–0.87 s at those sizes under higher load. The 2,000-unit range includes both sets.
+    rationale: >-
+      Correction to the sample labels. Include the other ranges or identify the selected runs. The start counts and the decision to measure the full command on the final fixture still stand.
+    fails: Source-grounding of the measurement summary against its cited record.
+
+withstood:
+  - At 9b622b2c03, commands/agenda/context.ts selects the entering unit and its cohort owner at the end version, lists their families at both endpoints and passes the references to changes. D19 identifies the limit for records created and removed inside the window.
+  - The full unswitched and level-4 outputs in review-evidence/control-2000 agree after normalizing the 13 occurrences of the checkout root. The unswitched result records exit 0 after 1,335 seconds.
+  - The saved-version listing in lib/store/ref/snapshot-read.ts reads the requested manifest without retaining the live keeper. D10 preserves that distinction.
+  - D17 distinguishes a unit apply observation from a personal pre-write re-read. In lib/store/ref/write-build.ts, commitRefWrites checks the captured admission basis and calls checkRefWrites inside commitRefStep. The personal apply submits the edited inbox records after its re-read.
+
+verdict: "Andrew, the draft is not formalization-ready. Scope artifact, runner independent, no author-side session files loaded. The live inbound count, the text of decisions 64–67 and raw runs beyond the supplied records were unavailable."
