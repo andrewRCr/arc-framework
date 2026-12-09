@@ -11,7 +11,7 @@
   into a fixture fix.
 
 - **State:** maturing. Re-measured at the 2026-12-09 nightly. The shape follows the Owner's 2026-12-07 split, and the
-  Owner settled D1–D7 on 2026-12-09 (7:32 am CT) and D8 at 7:58 am CT.
+  Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and D2's two rules with TSCH at 8:11 am CT.
 - **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
   resolved-path comparison against Git's worktree listing. Nothing has to be invented, so not `Novel`.
@@ -155,8 +155,7 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
 - **D2 — The timeout straddlers** stay here, as `test-suite-contention-hardening` agreed: the 27 + 34 cases above. Each
   returns to TSCH only if it still times out after its fix, measured at the re-measure nightly. ADR: `none`, a
   temporary boundary between two units.
-    - The two rules below were agreed with TSCH after the Owner's 7:32 am decisions and wait for the Owner at this
-      draft's readiness stop.
+    - The two rules below were agreed with TSCH and approved by the Owner at 8:11 am CT.
     - **Hangs come here.** `test-suite-contention-hardening`'s build runs the nightly once with every limit lifted by a
       large factor. A handed-over case that still does not finish is a hang, a defect, and joins this unit's scope:
       its inbound list while this unit is open, the per-file Errand queue after it lands. `local-vitest-related`'s 13
@@ -168,10 +167,9 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
 - **D3 — Criteria.**
     - **Pass:** on three consecutive nightlies, Windows and macOS have zero non-timeout failures and zero suite-level
       failures, and `ci.yml` stays green on Linux. Three nights matches the 12-07 "steady" definition.
-    - **Exclusions:** timeouts (TSCH's) and the cases of each captured product defect, listed by capture until that
-      defect is fixed.
-    - **Proposed, with D2's two rules:** the exclusions also take the failures handed back to TSCH as deadlines under
-      load, and the hangs TSCH routes here count once routed.
+    - **Exclusions:** timeouts (TSCH's), the failures handed back to TSCH as deadlines under load (D2), and the cases
+      of each captured product defect, listed by capture until that defect is fixed. Hangs TSCH routes here count once
+      routed (D2; the Owner, 8:11 am CT).
     - **Skips:** the platform-skip count changes only by the skips S9 names.
     - **Proof:** the nightly run IDs.
     - **This unit's own landing:** S1–S8's cases at zero on one nightly.
@@ -184,18 +182,18 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
 - **D5 — Keeping it green** composes what exists:
     - the nightly, plus the phase-close platform dispatch that `portability-verdict` (#1493) scripts;
     - once `main` is green, any red case in a dispatch is the branch's own. The attribution procedure in
-      `DEV-RULES.PROJECT` § Platform feedback at phase close can then shrink. Its owner (`naming-conventions`' session
-      since its activation) gets that proposal at spec.
-    - Set aside: the whole suite on Windows and macOS for every pull request. It costs about an hour of hosted shards
-      per run. CI cost belongs to `ci-content-aware-depth`, and relevance-gated pre-merge signal to
-      `ci-tiered-portability-gating`.
+      `DEV-RULES.PROJECT` § Platform feedback at phase close can then shrink. That proposal goes at spec to the rule
+      files' owner as `IN-FORCE.md` names it then.
+    - Set aside: the whole suite on Windows and macOS for every pull request, about an hour of hosted shards per run.
+      Nothing is lost against today, since pull-request events do not run the portability pair now. Relevance-gated
+      pre-merge platform signal belongs to `ci-tiered-portability-gating` (provisional), whose Purpose holds it.
     - ADR: `none`. It keeps the posture #1452 set and changes no structure or contract. The posture is recorded where
       it lives, in `full-portability.yml` and `DEV-RULES.PROJECT` § Platform feedback at phase close.
 - **D6 — The draft's other facets.**
     - **Supply-chain pinning** is done: every workflow pins its actions to commit SHAs.
-    - **`783150ee`** (a review and merge path for app-authored dependency-update pull requests) goes to the
-      `review-protocol-alignment` cohort's host-policy member, once that member confirms it holds the item in scope.
-      Meanwhile no updater is configured, so the pins stay current only by hand.
+    - **`783150ee`** (a review and merge path for app-authored dependency-update pull requests) goes to the new
+      provisional stub `dependency-update-review-path` (P3), since no unit's decisions cover it. Meanwhile no updater
+      is configured, so the pins stay current only by hand; that returns when the stub is built.
     - **The module-graph gate** (`madge --circular`) goes to an Errand capture. Until it runs, an import cycle can pass
       every gate, as today. Its first step counts the existing cycles, and that count decides whether it stays an Errand
       or becomes a unit.
@@ -254,10 +252,12 @@ Each item routed out names a receiver that holds it, what the project loses mean
   lifted-limit run shows hung, which comes back here (D2).
 - **Product defects** found in tests → captured and ranked by `project-manager.ARC`, never folded into a fixture fix.
   Loss: their cases stay red, listed by capture. They return when each capture runs.
-- **CI cost, depth and cancellation** → `ci-content-aware-depth`, which shares `.github/workflows/ci.yml`.
+- **Whole-suite platform runs on every pull request** are set aside, with nothing lost against today: pull-request
+  events do not run the portability pair now. Relevance-gated pre-merge platform signal → `ci-tiered-portability-gating`
+  (provisional), whose Purpose holds it (D5).
 - **The timing suites' Linux leg** (`portability-timing`, `full-portability-timing`) → `store-cross-call-sharing`, which
   adds it. This unit does not touch those jobs.
-- **Rule-file edits** → the rule files' owner (`naming-conventions`' session from its activation), as proposals.
+- **Rule-file edits** → the rule files' owner as `IN-FORCE.md` names it when the proposal is ready, as proposals.
 
 ## Continuity
 
