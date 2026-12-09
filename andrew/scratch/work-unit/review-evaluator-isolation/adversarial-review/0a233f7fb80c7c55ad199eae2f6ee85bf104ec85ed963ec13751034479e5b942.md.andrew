@@ -1,0 +1,154 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Run mechanics: you are in a disposable clone of the repository at commit a51edea99e. The specification under review
+and the draft it was written from were copied in under `.arc/active/current/`; they are not tracked files. Do the work
+yourself; do not delegate, and do not consult an advisor. Change no file except under `review-probes/`. You need no test run for this pass; read
+source, and probe only where a behavior claim is cheap to execute against a disposable copy. Write your report early
+and keep it current, so a stopped run still leaves findings. Your final message is the report.
+
+Rubric:
+
+The gate question: is this specification correct and complete enough that a task list can be built from it and the
+finished work validated against it?
+
+Attack it against these rubric methods, each read in full first:
+
+- `.arc/system/methods/spec-review.md` at the `detailed` form: both common reader checks (reader independence and
+  binding completeness), the reference boundaries, coherence, and grounding. Its grounding runs
+  `.arc/system/methods/source-grounding.md` at `artifact` scope: every claim the specification makes about what
+  shipped code or shipped text does must hold at source, at the symbol it names, at this clone's commit.
+- `.arc/system/methods/assess-design-proportionality.md`: is each material mechanism required by a stated goal, a real
+  constraint, a trust boundary or an observed failure, and is it the least elaborate credible design.
+- `.arc/system/methods/design-audit.md`.
+
+The specification is a `detailed` RFC (`.arc/reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md`).
+Its upstream is the draft. The draft's § Carried to the spec lists statements the specification makes in place of the
+passages it names. A difference between the draft and the specification is a finding only where the specification
+drops or changes a settled decision, an obligation or a scope boundary without saying so, or where the difference is
+itself wrong at source.
+
+Grading bar, set by the project's owner for every design and specification review and binding on this one:
+
+- A wrong or incomplete claim about what today's code does is a material finding only where a decision in the
+  specification would change if the claim were corrected. Where no decision rests on it, report it as a `minor` finding
+  whose `fails` reads `none: correction, no decision rests on it`.
+- Where a rule would have to hold exactly across an in-flight race, or across a Git history ARC cannot witness, the
+  intended design is to stop and redo (fail closed) instead of writing an exact carry rule, and to state each such
+  stop's expected frequency and cost. A stop of that kind is not itself a finding; it is one where its frequency or
+  cost is unstated, or where the stop can record something wrong.
+- That rule reaches what ARC can observe. What no observation can witness is a stated limit: grade it as a stated
+  limit, and check that what it says about its loss, its frequency and its route to closing is true. Do not grade a
+  stated limit as a missing exact rule.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/spec-review-evaluator-isolation.md`: the specification under review.
+- `.arc/active/current/draft-review-evaluator-isolation.md`: the draft it was written from.
+
+Both name other work units' drafts and inbound entries. Those records are not in this clone; a claim about their
+content is outside this pass and is not a finding.
+
+Key files, not necessarily complete:
+
+- `packages/arc-framework/src/scripts/review-gate/core/local-review-result.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/local-carrier.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/local-review-payload.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/gate-contract-v2-schema.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/forward-receipt-ledger-schema.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/fixed-finding-pointers.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/disposition-records.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/operation-state-schema.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/review-command-envelope-registry.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-composition.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-attestation.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-outcome-receipts.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/family-ports.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-cancel-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-resume-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-pending-replay.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/reduce-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/lane-read-composition.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/review-materialization.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/source-sweep-records.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/receipt-store.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/live-context.ts`
+- `packages/arc-framework/src/lib/store/kinds/review/outcome/`
+- `packages/arc-framework/src/lib/store/projection/command-hooks.ts`
+- `packages/arc-framework/src/lib/compaction-seed/`
+- `packages/arc-framework/src/lib/recover/`
+- `packages/arc-framework/src/lib/config/status-reader.ts`
+- `packages/arc-framework/src/handlers/recover.ts`
+- `packages/arc-framework/src/cli.ts`
+- `packages/arc-framework/arc/system/.internal/harness-hooks/common/`
+- `.arc/system/methods/code-review.md`
+- `.arc/system/methods/code-review-standard.md`
+- `.arc/system/methods/review-chunking.md`
+- `.arc/system/methods/review-triage.md`
+- `.arc/system/methods/adversarial-review.md`
+- `.arc/system/workflows/arc/session-lifecycle/session-recover.md`
+- `.arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md`
+- `.arc/reference/adr/adr-029-right-size-review-authority.md`
+- `.arc/reference/adr/adr-036-ground-planning-claims-then-review-adversarially.md`
+- `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+- `.arc/system/rules/DEV-RULES.ARC.md`
+- `.arc/system/rules/DEV-RULES.PROJECT.md`
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
