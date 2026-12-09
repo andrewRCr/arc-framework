@@ -1,0 +1,136 @@
+findings:
+  - title: The response envelope rejects the material-fix result Task 3.2 requires
+    severity: critical
+    locus: Task 3.2, lines 180–193, and notes-local-review-default.md, “The findings response's successor”
+    evidence: >-
+      In core/provisional-pass-assessment.ts:71–78, ProvisionalPassAssessmentSchema rejects a material fix unless its consequence is next-pass or ceiling-decision. runtime/provisional-pass-assessment.ts:194 parses the projection through that schema before arc review respond can return it. review-command-envelope.test.ts:500 explicitly tests that a material fix with lane-closes is invalid.
+    rationale: >-
+      Implementing the prescribed projection makes the public command fail while presenting the proposal for approval. The task needs to specify how the envelope admits lane-closes for an unreserved standard lane with review off, and which enabled-lane and frontline cases must still be rejected. Test both sides of that contract.
+    fails: Source-grounding and masked design decisions. The settled projection-only approach cannot produce the required public result.
+
+  - title: Task 2.1 disables attempt-integrity checks along with source-list checks
+    severity: major
+    locus: Task 2.1, lines 84–87
+    evidence: >-
+      policy/review-policy-driver.ts:293–321 checks configured order, prohibits another attempt after a non-fall-through outcome, and validates source eligibility for the lane, scope and target. Only the first check depends on list membership. For a request ending in transient-unavailable, policy/review-policy-evidence.ts:448–459 goes directly to the request schema. review-policy-evidence.test.ts:1432 asserts the non-fall-through rule.
+    rationale: >-
+      Skipping the whole validator lets a standard request containing terminal-failure followed by transient-unavailable resolve no-op. D3 removes checks against the empty list and preserves other stops. Separate those checks and exercise both a valid retained attempt and an invalid sequence with review off.
+    fails: Source-grounding and interface contracts. The proposed bypass is broader than D3.
+
+  - title: The named Errand fixture rejects both queries needed to admit the default pass
+    severity: major
+    locus: Task 1.1.a, lines 38–44
+    evidence: >-
+      hosts/github/change-request.ts:47–54 queries gh by branch and then, on an empty result, by head SHA. Both request the url field. The stub in errand.e2e.test.ts:321–342 recognizes different field lists and has no search case. Running the fixture's actual shell script against each production argument list returned exit 2 for both. runtime/local-correction-context.ts:32–39 refuses that failure once the repository is bound.
+    rationale: >-
+      The named fixture cannot reach the Phase 1 exit criterion as supplied. Extend it to return an empty result for both exact queries, or use the reachable origin and no-PR stub from publication-spine.e2e.test.ts:175–186. Keep a repository-identifying origin so the test actually exercises the lookup.
+    fails: Source-grounding and test strategy gaps. The prescribed dependency fails on the required path.
+
+  - title: The default-test sweep misses both a failing review test and helpers that stay green
+    severity: major
+    locus: Tasks 1.1.b–c, lines 49–64, and notes-local-review-default.md, “Default-dependent tests”
+    evidence: >-
+      publication-spine.e2e.test.ts:1188–1209 tests the advertised author self-review resume and expects candidate-publish-ready. Its createAttestableRepo fixture at lines 124–137 omits the key or uses the install default. It has no delegated-source rewrite. Conversely, the rewrites in publication-post-ready-pass.e2e.test.ts:59 and review-candidate-supersession.e2e.test.ts:85 silently become no-ops after the flip. pre-publication-frontline-policy-skip.test.ts:42 explicitly writes delegated-agent by matching the key regardless of its prior value.
+    rationale: >-
+      The resume test concerns review, has no rewrite, and starts owing a local pass under D1. None of 1.1.b's permitted fixture edits covers it. A sweep driven by failures also cannot discover the silent rewrites described in the notes as throwing. Add a classification for tests isolating another review behavior and inventory source-list writers independently of test failures.
+    fails: Source-grounding, scope ambiguity and test strategy gaps. The classification cannot complete the sweep it prescribes.
+
+  - title: The workflows do not dispatch local prepare's operator-repair result as claimed
+    severity: major
+    locus: Tasks 2.2 and 4.1, especially lines 110–117 and 240–247
+    evidence: >-
+      In the packaged prepare-work-unit.md:159–174 and run-errand.md:237–268, the explicit diagnostics-and-stop branch handles a policy result with nextAction stop. Local prepare returns unavailable / operator-repair with an empty payload under core/review-command-envelope.ts:384. The shared code-review.md:84–94 covers command errors carrying remedy and gives operator-repair instructions specifically for frontline operations with an operation ID.
+    rationale: >-
+      The work-unit workflow has a general stop when no action can advance, but neither workflow explicitly surfaces the diagnostic from this local-prepare result. That diagnostic carries the entire remedy for both new refusals. Specify the dispatch in the shipped and installed guidance and verify that each caller surfaces it before continuing.
+    fails: Source-grounding and propagation. The existing consumer contract cited to justify the refusal shape does not cover that shape.
+
+  - title: Task 2.2 bases the reservation exception on a snapshot taken before the admission lock
+    severity: major
+    locus: Task 2.2, lines 110–114
+    evidence: >-
+      runtime/local-prepare.ts:950–956 reads admittedProjection before final admission. Inside the lock, lines 766–778 read currentProjection again. If a reservation appeared since the first read and its obligation equals the routed projection, the consistency check succeeds. policy/pre-publication-procedure.ts:490–507 stores that same standard-review obligation in a reservation.
+    rationale: >-
+      Passing the original admittedProjection down as instructed classifies this singleton as unreserved even though its locked boundary now holds a reservation. With the live list empty, it would receive the fresh-admission refusal. Use the reservation established at the locked admission check and cover a matching reservation appearing between the two reads.
+    fails: Ordering and dependency risks. The proposed value can be stale at the point that decides the D3 exception.
+
+  - title: The same-head replay and attestation tests need a way to change settings without changing the target
+    severity: major
+    locus: Tasks 2.2 and 3.3, especially lines 206–218
+    evidence: >-
+      publication-spine.e2e.test.ts:156–163 commits the installed config. The cited Errand correction fixture commits its config edit and explicitly derives a new head at review-status-errand-correction.test.ts:1106–1115. hosts/local/repository-target.ts:115–120 refuses a dirty checkout, and lines 301–309 compare the re-derived target with the admitted target. runtime/local-attest-command.ts:368–382 returns stale-target with receiptRecorded false when they differ.
+    rationale: >-
+      Editing the tracked file leaves a dirty checkout. Committing the edit changes the target. Either can make a test exercise target recovery instead of finishing the operation admitted before the list emptied. Specify a fixture with an independently variable config read, and assert the same head, target and operation ID across the transition.
+    fails: Unexposed assumptions and test strategy gaps. The ordinary fixture edit changes an independent precondition of the behavior under test.
+
+  - title: The post-readiness race lacks an admissible event order and stops short of recovery
+    severity: major
+    locus: Task 3.3, lines 209–218, against notes-local-review-default.md:351–361
+    evidence: >-
+      runtime/local-prepare.ts:902–916 and 1000 put final admission under the standard-lane lock. The settings read in runtime/local-prepare-composition.ts:145–158 and the attempt write in local-prepare.ts:776–808 occur inside it. handlers/review-pre-publication-persistence.ts:43–51 takes the same lock for the readiness write. The existing post-ready additional-pass test admits its pass with local review enabled. Also, handlers/review.ts:4411–4423 exposes the locked recheck as invalid-input with a pre-publication remedy. lane-moved is its internal persistence result.
+    rationale: >-
+      A prepare that read the enabled list while holding the lock must record before the readiness write acquires it. After an unreserved readiness write with the list remaining empty, Task 2.2 refuses a fresh prepare even with additional-pass authorization. Specify which call observes an enabled list or a failed config read, and use deterministic ordering. Assert the public refusal and remedy, then re-enter pre-publication and verify it identifies the still-pending operation, as the inventory requires.
+    fails: Ordering and dependency risks, interface contracts and missing acceptance criteria.
+
+  - title: The delivery-member refusal can preempt a carried reservation or an earlier review action
+    severity: major
+    locus: Task 4.2, lines 263–278
+    evidence: >-
+      handlers/review.ts:4230–4242 composes using live settings before applying a carried reservation. policy/pre-publication-request.ts:136–149 restores saved sources only for a successfully composed request. policy/pre-publication-procedure.ts:200–223 gives author review, frontline work and pending responses precedence over dispatching the standard action. The composition refusal type in policy/pre-publication-contract.ts:207–208 and the emitter in handlers/review.ts:4596–4602 also restrict which codes reach the public envelope.
+    rationale: >-
+      An early refusal based on a private member and live delegated-agent setting can suppress a saved hosted route or an outstanding response. Bind the refusal to the effective standard local-prepare action after reservation restoration and earlier stops. Verify the exact public error.code delivery-member-local-review, a pending response, and a carried hosted reservation with different live settings. The three fresh-fixture remedy assertions do not distinguish these implementations.
+    fails: Ordering and dependency risks, interface contracts and test strategy gaps.
+
+  - title: Two required public-command cases can pass without exercising their regressions
+    severity: major
+    locus: Tasks 2.1 and 2.2, lines 93–99 and 119–128
+    evidence: >-
+      Notes lines 383–384 identify a forced standard source on a reserved work unit. Task 2.1 names the reservation but omits force. Without force or attempts, review-policy-driver.ts:740–751 already returns no-op for an empty list. Spec criterion 5 requires post-material-fix refusal for both vehicles. Task 2.2 names one generic subject and an existing Errand helper test. runtime/local-prepare.ts:508–535 reads Candidate supersession progress specifically for work units.
+    rationale: >-
+      Require a forced direct resolve on the reserved work unit. Exercise post-fix local prepare separately on an unreserved work unit and on an Errand through the public command, checking the diagnostic and unchanged attempt count for each.
+    fails: Test strategy gaps and missing acceptance criteria. The listed tests permit a green result with required paths unexercised.
+
+  - title: The new prepare refusals lack a public retry after repair
+    severity: major
+    locus: Tasks 2.2 and 4.1, lines 119–128 and 249–255
+    evidence: >-
+      .arc/system/rules/DEV-RULES.PROJECT.md:203–207 requires verification of successful continuation after a material refusal is repaired. Task 2.2 tests refusal, replay and the reservation exception. Task 4.1 tests several failures and an unbound-repository fallback. review-status-errand-correction.test.ts:1081–1103 exercises repair for a different source-list condition through validatePolicyAdmission.
+    rationale: >-
+      A fresh success fixture cannot show that a refused subject remains recoverable. Retry public prepare after enabling delegated-agent, and retry the bound-repository lookup after repairing the failing host or Git condition. Verify that the refusal recorded no pass and the successful retry admits exactly one.
+    fails: Test strategy gaps and propagation of the project's recovery requirement.
+
+  - title: The integration check does not verify the combined change on the co-landing route
+    severity: major
+    locus: Tasks 5.2 and 5.4, lines 305–307 and 342–346
+    evidence: >-
+      Spec D7 permits the isolation contract to land in the same change as D1. Task 5.4 inspects base, requests a choice when the contract is absent, and repeats the base check only if base moves. The spec also requires whichever change lands second to reread the shared config and setup text at lines 383–384. Task 5.2 only checks whether the other change had landed when that task started.
+    rationale: >-
+      If both units land together on an unchanged base, no prescribed check examines the code that will actually ship. If the shared-text change lands after 5.2, its integration-time reread is also missed. Specify the combined candidate as the verification target for co-landing, and recheck the shared passages if the other change lands before integration.
+    fails: Ordering and dependency risks and missing acceptance criteria. The landing evidence can describe a different revision from the one being integrated.
+
+  - title: Errand status can settle from a review completed at the reconciled head itself
+    severity: minor
+    locus: Task 3.1.c, lines 170–173
+    evidence: >-
+      status-errand.ts:902–909 verifies the terminal producer against the current claim and head. Lines 942–943 return settled with a detail naming verified convergence. run-errand.md:368–383 permits re-entry after interruption and reads status at the reconciled head.
+    rationale: >-
+      If review has already completed at that head when the workflow resumes, attributing settlement to an earlier head or to disabled review is inaccurate. The action remains valid. Have the workflow follow settled and report the reason supplied in its detail.
+    fails: Source-grounding. The proposed two-cause explanation omits a reachable cause.
+
+  - title: Task 3.1.a misstates what the size gate records and leaves the named reader's contract ambiguous
+    severity: minor
+    locus: Task 3.1.a, lines 147–151
+    evidence: >-
+      packages/arc-framework/eslint-suppressions.json:2784 records counts of violations by file and rule. DEV-RULES.PROJECT.md:45–54 explicitly says the gate cannot detect a suppressed function growing at the same count. Spec D3 names readErrandRoutedObligation as the reader that changes. status-composition.ts:332 calls it, while review-status-errand-correction.test.ts:315 and 325 call it directly.
+    rationale: >-
+      A mapping added only after the status-composition call changes the public command while leaving direct readers with the old result. State which function owns the new behavior and align its tests. A small wrapper can preserve the existing function's size without relying on a per-function baseline that does not exist.
+    fails: Source-grounding and interface clarity.
+
+withstood:
+  - >-
+    The catalog and packaged config are distinct default surfaces. schema.ts supplies the catalog value, config/validate.ts reads it for an absent key, and the repository's installed arc-config.yml explicitly sets [codex-pr,delegated-agent]. The planned package edit and targeted installed-comment edit respect that difference.
+  - >-
+    The distinction between a policy no-op and approval of existing findings holds at source. bindReviewPolicyEvidence reads the terminal producer and derives its verified signal before the reducer can return no-op. Keeping the unapproved-findings refusal is a meaningful public-command check.
+  - >-
+    Task 6.1's short reference to verify-work-unit.md is consistent with that workflow's terminal verification contract. The task list retains the manual no-PR walk and fresh-evaluator evidence explicitly in its success criteria.
+
+verdict: "Not ready for implementation at a6cb1bece0. Task 3.2 cannot return its required envelope as written, and the admission, workflow, and verification gaps affect required public behavior. Scope artifact, depth full, runner independent, no session files loaded."
