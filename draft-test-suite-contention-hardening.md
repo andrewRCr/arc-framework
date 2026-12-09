@@ -132,9 +132,10 @@ This unit's own design.
   is open, and after it lands to the per-file Errand queue through `project-manager.ARC`. `local-vitest-related`'s 13
   cases, which end at exactly 90 s on Windows every night where macOS runs them in about 8 s, are the likely first;
   they stay here until that run.
-- **Helper process limits take the same class and factor** (Owner, 7:57 am CT): `CALL_LIMIT`, the integrity script
-  tests' `runScript` limit and the store writer's limit. `runScript`'s 10 s ends 11 to 15 cases a night on Windows, at
-  13.7 to 14.5 s, where macOS takes about 3 s. `nestedRunLimit`'s Windows ×3 folds into the derived factor.
+- **Helper process limits take the same class and factor** (Owner, 7:57 am CT): `CALL_LIMIT`, `runScript`'s
+  `DEFAULT_TIMEOUT_MS` (10 s, in `__tests__/helpers/run-script.ts`) and `startRefWriter`'s 60 s default
+  (`__tests__/helpers/store/ref-process.ts`). `runScript`'s 10 s ends 11 to 15 of the integrity script's cases a night
+  on Windows, at 13.7 to 14.5 s, where macOS takes about 3 s. `nestedRunLimit`'s Windows ×3 folds into the derived factor.
 - **Each limit names its class at its call site, and a lint rule rejects a bare number** (Owner, 7:57 am CT), so new
   tests cannot drift back to hand-picked values. One wrapper module the tests import was set aside: it would hide the
   mechanism.
@@ -143,8 +144,8 @@ This unit's own design.
   lifecycle cases still tips cases, the factor sits higher than it needs to. This unit's near-limit list measures that;
   the composition question reopens when the list shows it.
 - **A case near a fixed product deadline gets no mechanism now** (Owner, 7:57 am CT; `cc741dc1`). The 120 s sync
-  deadline is product behavior that test limits cannot move. The twenty-clone burst cases passed all five nights, at
-  129 to 251 s on Windows. If the deadline is hit again it shows as a non-timeout failure in
+  deadline (`REF_SYNC_DEADLINE_MS`) is product behavior that test limits cannot move. The twenty-clone burst cases
+  passed all five nights, at 129 to 251 s on Windows. If the deadline is hit again it shows as a non-timeout failure in
   `ci-cross-platform-hardening`'s triage, which hands it back here, and the case then scales its concurrency to the
   runner.
 - **Assertions stay strict.** No loosened stderr or behavioral assertion stands in for a limit.
