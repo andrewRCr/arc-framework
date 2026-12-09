@@ -403,4 +403,128 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - `host-failure` can come from a local `git merge-base` error after `gh` returned the pull request (the GitHub
       port's `isAncestor`; its unit test supplies exit 128, `fatal: bad object`).
 
+## Design context from the draft
+
+Moved from `draft-local-review-default.md` when the spec was finalized (2026-12-09). These are supplemental: what the
+design stage read at source and ran for real. The spec holds every decision and boundary; where a later spec decision
+differs from what is described here, the spec governs.
+
+### Traced
+
+What this unit read at source on 2026-12-08.
+
+- **Sources.** `REVIEW_SOURCE_CAPABILITIES` declares `coderabbit-cli` for the frontline lane alone, `coderabbit-pr` and
+  `codex-pr` for the standard lane with a pull request required, and `delegated-agent` for the standard lane,
+  whole-target or chunked, with none required. A search of the local review and outcome schemas found no field naming a
+  model.
+- **Empty default, work-unit path.** `resolveReviewPolicy` returns `no-op` for the standard lane when the source list is
+  empty or the routed obligation is exempt.
+- **Empty default, Errand path.** `readErrandRoutedObligation` returns `review-required` for a head with no recorded
+  review, with no empty-list check before it. `errand-merge.ts` does not read that result; the readiness `mergeErrand`'s
+  lock reads (`evaluateReviewReadiness`) is the vehicle's lifecycle state, not review policy.
+- **No standard-lane skip.** `validatePolicyCommandInput` refuses `invocation: { mode: "skip" }` on the standard lane
+  ("frontline invocation override cannot be applied to the standard lane").
+- **A changed source list.** `validateConfiguredAttempts` requires a request's attempts to be an ordered subsequence of
+  its sources, so an attempt from a source the list no longer names fails that check. On the work-unit path
+  `policyAttempts` keeps the latest logical pass's attempts whatever the list now says, `bindReviewPolicyEvidence`
+  parses them against the current list, and `evidenceCompositionRefusal` rethrows the failure, so pre-publication throws
+  with no typed refusal. On the Errand path `resolveErrandLaneAtHead` binds a settled review against its own source
+  placed ahead of the current list, and selects the next source from the current list alone. The response path uses
+  recorded sources only when the configured list is empty (`respond-composition.ts`), and
+  `applyCarriedStandardReviewReservation` restores a reservation's saved list.
+- **A cancelled review.** `cancelLocalReviewCommand` records the attempt as `terminal-failure` with `consumedPass:
+  false`, and so does the `failed` branch of the attest command, which returns before any receipt is written.
+  `isSafeUnavailable` admits only `rate-limited` and `transient-unavailable`, so `isBlockingReviewOutcome` holds for
+  both and the driver returns `blocked / stop`.
+- **Configuration.** The packaged config writes `review.standard_sources: []` and `review.frontline_sources: []`, and
+  `schema.ts` registers `[]` as each key's catalog default. `readConfigSettings` reads only the catalogued keys and
+  fills an absent one from that default, so an unknown key is ignored at load, and `validateConfigFile` warns "Unknown
+  key … (possible typo?)". `renderFrontlineSources` and `renderStandardSources` each hard-code the three standard source
+  IDs.
+- **This repository's lane today.** `review.frontline_sources` is `[]` here and no frontline pass runs; sessions still
+  send `lanes.frontline.invocation: { mode: "skip" }`.
+
+### The Walk (2026-12-08)
+
+The local-only path run for real, on throwaway projects built with this checkout's CLI at `a6cb1bece0`: `arc init`,
+`review.standard_sources: [delegated-agent]`, no frontline source, and an origin with no pull request. Four evaluator
+runs, each a fresh context of another model. The raw command results and the evaluator reports are kept outside the
+repository.
+
+**Work-unit half.** A verified work unit with one small change that carried two deliberate defects.
+
+| Step                        | Command                                  | Result                                 |
+| --------------------------- | ---------------------------------------- | -------------------------------------- |
+| Verification attested       | `arc attest`                             | `candidate-review-pending`             |
+| Author check settled        | `arc review pre-publication`             | `ready / local-prepare`, pass 1 of 2   |
+| Complete pass prepared      | `arc review local prepare`               | `ready / launch-review`                |
+| Evaluator, a fresh context  | outside ARC                              | 2 major and 2 minor findings           |
+| Result recorded             | `arc review local attest`, then `reduce` | `findings / respond`                   |
+| Dispositions approved       | `arc review respond`, twice              | `ready-to-fix / apply-fix`             |
+| Fixes committed, verified   | `arc review respond` with `verifiedFix`  | `candidate-advanced / continue-review` |
+| Fix check prepared          | `arc review local prepare`, incremental  | `ready / launch-review`                |
+| Evaluator, a second context | outside ARC                              | both majors resolved; 3 new findings   |
+| Deferrals approved          | `arc review respond`, twice              | `settled`, lane `pass-complete`        |
+| Convergence attested        | `arc attest --scope focused`             | `candidate-review-pending`             |
+| Ready to publish            | `arc review pre-publication`             | `candidate-publish-ready`              |
+
+The second evaluator's new findings (1 major, 2 minor) came from the repair of a minor finding.
+
+Nothing on the path needed a pull request, a hosted source or a frontline source: the frontline lane resolved as skipped
+at every call, and `--lanes` was accepted naming the standard lane alone.
+
+**Errand half.** A second throwaway project, the same settings with `branch.protection: full`, and an Errand on its own
+branch with one small change that carried one deliberate defect.
+
+| Step                        | Command                                 | Result                               |
+| --------------------------- | --------------------------------------- | ------------------------------------ |
+| Errand opened               | `arc errand open --type fix`            | its own branch and claim             |
+| Complete pass prepared      | `arc review local prepare`              | `ready / launch-review`              |
+| Evaluator, a fresh context  | outside ARC                             | 1 major and 1 minor finding          |
+| Result recorded             | `arc review local attest`, `reduce`     | `findings / respond`                 |
+| Dispositions approved       | `arc review respond`, twice             | `ready-to-fix / apply-fix`           |
+| Fix committed, verified     | `arc review respond` with `verifiedFix` | `errand-advanced / continue-review`  |
+| Fix check prepared          | `arc review local prepare`, incremental | `ready / launch-review`              |
+| Evaluator, a second context | outside ARC                             | clean; the major resolved            |
+| Result recorded             | `arc review local attest`, `reduce`     | `advisory-complete / none`           |
+| Lane resolved               | `arc review resolve`                    | `pass-complete / none`               |
+
+The lane settled before any pull request existed. `arc review status` and `arc errand merge` need a change request on a
+host, which a throwaway project has none of, so the Errand's merge side is not walked.
+
+Three things the Errand half showed:
+
+- **Under the shipped `branch.protection: partial`, an Errand has no review.** On a third throwaway project, `arc errand
+  open` occupied the primary on the base branch with no branch and no claim, `arc review local prepare` refused for want
+  of an active work unit or Errand, and `run-errand`'s Ship steps for partial protection push and close with no review
+  step.
+- **A `terminal-failure` attempt blocks the accepted stop.** On a new head, `arc review local prepare` then `arc review
+  local cancel` returned `cancelled / rerun-review`. An `arc review resolve` request naming that source's attempt as
+  `terminal-failure`, which is what `cancelLocalReviewCommand` records, returned `blocked / stop`
+  (`source-outcome-terminal-failure`), and the same request carrying an Owner-accepted terminus returned the same
+  (`2b684c4c`). The request was composed by hand, so this shows the policy's order and not the cancel carried end to
+  end.
+- **The off value is not off for `arc review local prepare`.** With `review.standard_sources: []`, `arc review resolve`
+  returned `no-op / none`, and `arc review local prepare` returned `ready / launch-review`. Attesting a clean result and
+  reducing it succeeded; `arc review resolve` naming that attempt then failed (`unexpected-failure`, "attempts must be
+  an ordered unique subsequence of configured sources"). The walk had no pull request, so it does not show what Errand
+  status does with that pass once one is open.
+
+**Seen in the walk, not this unit's.**
+
+- On the walk's path no command returned the `standardReview` projection the approving `arc review respond` call must
+  carry; the walk derived it from the recorded review with a test helper (`review-request-contracts`' `D4.4`).
+- The fix check counted as pass 2 of 2 in the lane's result (`pass: 2`, `completedPasses: 2`), which
+  `review-orchestration-right-sizing` lists among the lane's three counters.
+- A first call without `--change-set` routed as an unknown change set and the later call refused with its remedy; a call
+  after the verified fix refused until `--lanes` was supplied. Both refusals named a working continuation.
+- The evaluator ran on a clone made by the caller's own tooling, not in the review root `prepare` materialized; the two
+  are independent, and ARC's contract names only the root.
+
+### Inbound dispositions at the design stage
+
+| Entry      | Outcome | Location                                    | Reason                                      |
+| ---------- | ------- | ------------------------------------------- | ------------------------------------------- |
+| `2b684c4c` | hold    | `review-orchestration-right-sizing` inbound | Design, The cancel rule is not this unit's. |
+
 ---
