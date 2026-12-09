@@ -5,15 +5,15 @@
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   refuse a run the disclosure shows is the author's, and stop ARC's own recovery from handing it the author's notes.
 - **State:** Draft — maturing (2026-12-08). Three design review loops ended as re-entered. The fourth reached its limit
-  of two passes. A fix check on the second pass's answers was not clean; its answers are in the text, and a second fix
-  check has not run.
+  of two passes. Two fix checks on its answers were not clean; the second's findings are with the Owner and are not
+  answered in this text.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing until the second fix check reports. The first found 10 material findings on repaired text, all
-  from causes already named, and two mechanisms were withdrawn in answer.
+- **Readiness:** maturing. The second fix check found 7 material findings from 3 causes already named: where the line is
+  read, the chunk checks, and the session-held stop.
 - **Depth and Class:** `high`, re-entered from `medium` at 3:12 pm CT and returned to shaping three times: at 3:50 pm,
   3:57 pm and 6:47 pm CT, each time because a review's findings came mostly from design written in the previous review's
   fixes. `Heavy` on the derivation trigger at this unit's entry read, confirmed by the Owner (2:31 pm CT) and written at
@@ -31,7 +31,7 @@
   and 2 corrections. The repairs that stated a fact or used a route that exists held; each one that added a mechanism
   drew findings. The Owner approved the answers at 8:29 pm CT, withdrawing two of those mechanisms. The notes keep every
   record.
-- **Next:** a second fix check on the changed text, then the Owner's decision on how the review ends.
+- **Next:** the Owner's answer on the second fix check's findings and on how the review ends.
 
 ## Problem / Motivation
 
