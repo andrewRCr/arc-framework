@@ -19,7 +19,7 @@
 
 - **Next Action:** generate-tasks Step 1 — inbound entry check, then generate the task list at Class `Heavy`
 
-- **State at Handoff:** `7abbba140060db1dd2bb2eac97d04a1351b075f6`
+- **State at Handoff:** `901a3e19d49da194e643a8c6b6699278bc0a0d9b`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
 
 - **PR URL:** [none]
@@ -51,8 +51,5 @@
   value's main recovery case. Keep `arc init`'s and the remedies' wording true to it when writing D5's texts.
 - The Owner's choice of reviewer for this unit: Codex, not Claude. It was said for the walk's evaluator runs and kept for
   the design reviews and create-spec's spec review. It was not restated for generate-tasks' review.
-- The cohort record still lists this unit as `Light` in its split paragraph. The Class has been `Heavy` since the Owner's
-  7:12 pm CT decision on 2026-12-08. That record's edit is the project manager's, with the Owner.
-- Personal inbox capture `dc02b5e4` has been moot since the split and is the Owner's to delete.
 
 ---
