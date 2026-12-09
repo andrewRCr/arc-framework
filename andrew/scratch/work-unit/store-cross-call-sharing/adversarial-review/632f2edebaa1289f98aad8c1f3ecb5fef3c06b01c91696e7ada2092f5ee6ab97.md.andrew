@@ -1,0 +1,44 @@
+findings:
+  - title: "The session-start assertions combine evidence from two command outputs"
+    severity: major
+    locus: "Draft § For the spec, lines 943–950, and D22"
+    evidence: "At `9b622b2c03`, `handlers/status.ts:205–211` prints the status envelope without a freshness note. `commands/agenda/index.ts:36–44` prints the compiled agenda, whose `orientation.ts:94–102` renders reconcile guidance. `lib/session-init/current-wu-reconcile.ts:82–98,117–123` keeps the tracked renames in the status slot and leaves them out of that guidance. The source probe in `review-probes/fold-source-probe.mjs` produced identical agenda guidance for different renames."
+    rationale: "The draft assigns the seeded renames and cohort changes to a single session-start output. Applying both assertions to each measured command would require changing its output or weakening a check. The status envelope can prove the seeded renames, and the agenda can prove the freshness note."
+    fails: "Closure and behavioral grounding of the measured-run completion rule."
+
+  - title: "The deferred skip check can publish later merges before restarting"
+    severity: major
+    locus: "Draft § The pull's skip, lines 497–539, D21, and the ADR disposition"
+    evidence: "`lib/store/ref/sync-merge.ts:50–63,74–81` stops at the first locked turn that detects movement. Lines 99–115 publish each changed ref before the post-merge captures at `sync-pull-lifecycle.ts:60–62,100–102`. `pull.ts:62–69,108–115,143–154` preserves published effects through restart and timeout. The in-memory probe moved the first equal ref before its old turn. Both paths restarted, and the deferred path had already committed a later ref."
+    rationale: "If the retry fetch times out before merging, the skip can leave the later update visible where the locked turn would have left its prior tip. The design needs to settle whether it accepts those additional partial merges or checks the relevant basis before publishing them."
+    fails: "New failure and propagation of the restart rule to publication behavior."
+
+  - title: "Batch observations leave the no-edit apply's stale result open"
+    severity: minor
+    locus: "Draft § Former names, lines 394–401, and D17"
+    evidence: "`lib/work-unit/store-current-wu-reconcile.ts:44–49` revalidates only `plan.records` before returning `clean` or `pending` on a no-edit apply. `lib/store/write.ts:66` requires at least one write in a batch. The source probe supplied a transition observation and got `clean` after only the unit-record read. Calling `checkRecordObservations` separately detected the changed transition."
+    rationale: "Correction to the stated loss and route to closure. A no-edit apply can report an outdated result, and decision 47's batch observations would leave that branch open. D17 can keep today's guards."
+    fails: "Closure and behavioral grounding of the stated limit's loss and route to closing."
+
+  - title: "The migration can omit the version it asks to retain"
+    severity: minor
+    locus: "Draft § The read session, lines 269–272"
+    evidence: "`lib/store/ref/migrate-layout-build.ts:43–50` checks the status of `store.version()` and then captures the refs to copy. `lib/store/ref/manifest.ts:86–95` returns the manifest token even if its keeper compare-and-swap loses. The source probe executed both functions with a losing transaction and found the competing keeper in the planned copy."
+    rationale: "Correction to the stated limit. The migration's own version can be omitted when a competing keeper wins. D12's refusal on an observed move can stand."
+    fails: "Behavioral grounding of the migration's stated loss."
+
+  - title: "A held-lock wait can exhaust the sync deadline"
+    severity: minor
+    locus: "Draft § The pull's skip, lines 519–524, and D21"
+    evidence: "`lib/store/ref/sync-deadline.ts:49–57` caps the lock wait at the remaining sync time and converts a shortened acquisition timeout into `RefSyncDeadlineError`. `pull.ts:143–154` reports a per-remote timeout failure. The source probe reached that branch with time still remaining at lock entry."
+    rationale: "Correction to the held-lock outcome. The in-process check preserves deadline admission at entry. Skipping the wait can also remove a timeout that the wait itself would have caused. D21 can keep the skip."
+    fails: "Behavioral grounding of the stated lock and deadline outcomes."
+
+withstood:
+  - "D8 follows the pinned-view rule in `spec-git-read-reuse.md` § 2.1, `cohort-state-storage.md` § Shared contracts, and ADR-043 § 6. At `d0f7a97d37`, the reconcile loops fall back to the supplied view's `read` and `lookup`."
+  - "D9 preserves local frame reads after a rejected pull. `getDerivedLocusStateSnapshot` waits through rejection and `safeProbe` preserves the user-slot failure."
+  - "D20 distinguishes #1483's published primary identity from the stricter `primaryIdentity` gate that omits `inboxState` and `errandSweep` on the fallback."
+  - "D23 makes the cohort workload mandatory in both fixtures. The #1483 source probe confirmed that `unitOwners` reads the named cohort at the window's end when membership is present."
+  - "D21 reaches both `prepareRefCopy` paths, including the mapped re-copy used by remote move, follow, and leave. The copy's capture maps physical refs back to logical names."
+
+verdict: "Andrew, the fixes leave defects at fold scope. Runner independent. No session files loaded. Both draft versions were compared. The notes review-record changes were scoped from the supplied account."
