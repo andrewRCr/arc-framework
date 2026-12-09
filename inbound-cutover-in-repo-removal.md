@@ -185,3 +185,12 @@
   flip's evidence (`fix-check-7.R2/`); routed by `project-manager.ARC` from
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entries 36 and 38.
 
+### `[ ]` **Close the cross-backend pin release when the in-repo store goes**
+- _Shapes:_ `the in-repo store's removal (the scope's first item).`
+- _Created:_ `2026-12-09`
+- _Id:_ `44d76f1a`
+
+- _Observation:_ The local review source sweep reads only the selected backend's operations (`local-source-sweep-composition.ts` picks the operations store or the in-flight records by `stateOffBranch`), so a pin whose operation lives on the other backend reads as an orphan and is released, removing its materialization worktree and refs. The backend is chosen per process by `ARC_IN_REPO_STORE`, which only tests set today, so exposure is nil. `frontline-lane-removal`'s version boundary covers the ref backend only (the Owner, 2026-12-09, 8:36 am CT) and leaves the in-repo backend, with this hazard, to this unit; it reopens there if a project comes to need the in-repo backend.
+- _Approach:_ Removing the in-repo backend and its override removes the hazard; no separate fix while it stays dormant.
+- _Captured during:_ `frontline-lane-removal`'s design review, pass 1 (finding F5).
+
