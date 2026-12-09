@@ -612,4 +612,54 @@ Findings as verified:
   root's.
 - **F11** (correction). A failed marker write silences Codex only; `session-start-compact.mjs` injects with no marker.
 
+Dispositions, the complete set approved on 2026-12-08 at 8:03 pm CT ("yes"), with three decisions (what attest's
+chunked checks are for; the line on the publish-ready result; every vehicle at attest) and one fix-check round before
+the capture ask:
+
+- **F1** (major; `fix`; What attest's chunk and successor checks establish). The Owner decided what attest's chunked
+  checks are for: that every report which fed the result has its evaluator's disclosure. Two checks: in a chunked review
+  the aggregate names at least one report as assigned, and every report named as assigned from this pass has its
+  writer's disclosure in the list. Whether every chunk ran and every report was read stays with `chunk-scope-binding`
+  (`6e3cb941`, `84e06486`; the project manager read both as holding it), on method text until that unit lands. Graded
+  major, not critical: the case admits no author reasoning.
+- **F2** (major; `fix`; Where the line is read at the publication stop). The publish-ready result of `arc review
+  pre-publication` carries the line (the Owner's decision, reversing "nothing at the publication boundary"). Wider than
+  reported: resume and reduce refuse a checkout with staged changes too. The lane read keeps the line for a clean
+  checkout.
+- **F3** (major; `fix`; Findings of a run that was not recorded). A finding only an unrecorded run reported goes to the
+  Owner as a standalone non-producer report (`code-review.md` § Author check, `review-triage.md`), whether or not the
+  replacement is clean; `review-triage.md` names what the report is.
+- **F4** (major; `fix`; Findings of a run that was not recorded). The session keeps the attest request it sent as a file
+  named by the operation id and looks for it before a launch; the cost of a forgotten stop now includes a lost finding
+  where the file is out of reach.
+- **F5** (major; `fix`; Delivery members). The Owner decided the disclosure and the three stops apply to every vehicle
+  at attest, a delivery member included. Its line at publication and stale route stay on `71f74dd2`.
+- **F6** (major; `fix`; What attest's chunk and successor checks establish). An earlier report is named by producer id
+  and looked up among the terminal producers of the lane's history; one not found counts as caller-directed and stops as
+  a separation failure.
+- **F7** (major; `fix`; Writers on an older CLI). The draft says when the guarantee starts: per checkout, once it runs a
+  CLI with this unit. The project manager has live checkouts merge base before their next attest at landing; until a
+  checkout does, a review it attests records no disclosure.
+- **F8** (major; `fix`; The cost of each redo). Each redo's cost is stated by when it is caught, with what it takes to
+  happen; frequency is not measured.
+- **F9** (minor; `fix`; What a completed prepare returns). The table and the command list agree: resume returns the
+  line; a completed prepare answers as today.
+- **F10** (minor; `fix`; Correction). No decision rests on it. The no-extra-Git scenario and Coordination now except a
+  checkout whose path has a root's shape.
+- **F11** (minor; `fix`; Correction). No decision rests on it. A failed marker write silences Codex only; Claude Code's
+  hook injects with no marker.
+
+- **The project manager's check** (7:57 pm CT): `chunk-scope-binding`'s two entries hold what attest does not check, and
+  timing the base merge at landing is its own.
+- **Author grounding of the repairs:** `deriveFromCheckout` and `confirmLocalReviewTarget` refusing a dirty checkout,
+  bound into resume and reduce (`local-resume-composition.ts`, `reduce-composition.ts`); `deriveImmutableTarget` pinning
+  the Candidate commit; `readLaneProgressAcrossLineage` and `readCandidateInheritedLaneProgress` in the pre-publication
+  composition; `readReviewLaneHistory` already called from the prepare composition that attest's is built on; producers
+  keyed by attempt id, a local attempt's id being its operation id; `LocalReviewStateSchema`'s `lineage`, `vehicle` and
+  `scopeMode`; the operation id in a replayed prepare's payload; attest's shared path after a member's authority;
+  `reduceLocalReceipt`'s clean branch; `code-review.md` § Author check and `review-triage.md` on the non-producer
+  report.
+- **Read:** the changed sections were read through after the edit, which corrected one sentence on when the kept file is
+  removed and one scenario's wording.
+
 ---
