@@ -369,17 +369,17 @@ Four commands act on a run that has not been recorded: attest, resume, prepare c
 command reads receipts and lane attempts, and sees a stopped run as the pending review it is. The table gives each
 ending, what is kept, what the two re-entry commands return, and where the run's findings go.
 
-| How it ends                                        | What is kept                              | Resume, and prepare called again                 | Its findings                                        |
-| -------------------------------------------------- | ----------------------------------------- | ------------------------------------------------ | --------------------------------------------------- |
-| Recorded: independent, or accepted by the Owner    | The receipt, with the disclosure          | Complete, with the line                          | The ordinary route, from the receipt                |
-| Recorded, then the head moves                      | The receipt                               | As today: review the current head                | As today                                            |
-| Stopped: separation failure                        | The stop, on the pending review           | The stop and the report, with accept or rerun    | Wait for the Owner's choice                         |
-| Stopped: author's run                              | The stop, on the pending review           | The stop and the report; rerun                   | Standalone report, labelled author self-review      |
-| Stopped: missing disclosure                        | The stop, on the pending review           | The stop and the report; supply it, or rerun     | Standalone if rerun, labelled runner not established |
-| Rerun after a stop                                 | The new result, in place of the stop      | As the new result ends                           | The stopped run's: standalone, before the rerun     |
-| Head moved before attest could record              | Nothing new                               | As today: review the current head                | As today                                            |
-| Failed, unavailable, partial, cancelled or expired | As today                                  | As today                                         | As today                                            |
-| No local run at this head                          | Nothing                                   | Not applicable                                   | None; the publication stop says so                  |
+| How it ends                                        | What is kept                         | Resume, and prepare called again              | Its findings                                         |
+| -------------------------------------------------- | ------------------------------------ | --------------------------------------------- | ---------------------------------------------------- |
+| Recorded: independent, or accepted by the Owner    | The receipt, with the disclosure     | Complete, with the line                       | The ordinary route, from the receipt                 |
+| Recorded, then the head moves                      | The receipt                          | As today: review the current head             | As today                                             |
+| Stopped: separation failure                        | The stop, on the pending review      | The stop and the report, with accept or rerun | Wait for the Owner's choice                          |
+| Stopped: author's run                              | The stop, on the pending review      | The stop and the report; rerun                | Standalone report, labelled author self-review       |
+| Stopped: missing disclosure                        | The stop, on the pending review      | The stop and the report; supply it, or rerun  | Standalone if rerun, labelled runner not established |
+| Rerun after a stop                                 | The new result, in place of the stop | As the new result ends                        | The stopped run's: standalone, before the rerun      |
+| Head moved before attest could record              | Nothing new                          | As today: review the current head             | As today                                             |
+| Failed, unavailable, partial, cancelled or expired | As today                             | As today                                      | As today                                             |
+| No local run at this head                          | Nothing                              | Not applicable                                | None; the publication stop says so                   |
 
 - **Resume** (`resumeLocalReviewFromWorkingState`) today answers a pending review with no receipt by checking the
   target, then the expiry clock, then returning `suspended / wait`. A stored stop is returned after the target check and
