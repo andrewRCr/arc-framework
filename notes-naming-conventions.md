@@ -126,11 +126,11 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
 12. **Held files do not grow.** `lint:arc:read-budget`, a commit-gate check, holds each workflow or method over its
     39,000-byte budget at the size `packages/arc-framework/read-budget.json` records for it: today
     `integrate-work-unit`, with 74 bytes of headroom, and `generate-tasks`, `run-errand`, `deliver-stack` and
-    `adversarial-review`, with none.
-    A change that grows a held file frees at least as many bytes in that file, in both copies and in the same commit,
-    with trims that leave every instruction's meaning unchanged, such as a filler word or a restated clause. It never
-    raises a record. The completion report lists each trim beside the substitutions it offsets (rule 4). A file the
-    record does not hold stays within the budget; `DEV-RULES.ARC`, about 2.8 KB under it, is the nearest.
+    `adversarial-review`, with none. A change that grows a held file frees at least as many bytes in that file, in
+    both copies and in the same commit, with trims that leave every instruction's meaning unchanged, such as a filler
+    word or a restated clause. It never raises a record. The completion report lists each trim beside the
+    substitutions it offsets (rule 4). A file the record does not hold stays within the budget; `DEV-RULES.ARC`,
+    about 2.8 KB under it, is the nearest.
 
 ## Rename family checklist
 
@@ -173,8 +173,8 @@ and the tasks stay open until the range's approval closes them by the commits be
 direction, so each phase close's Windows and macOS run is owed until a push is approved. Tasks 3.1 and 3.5 each end a
 session (§ Execution rules 8), so the range resumes in a fresh session from this section.
 
-| Task | Commits | Close |
-| ---- | ------- | ----- |
+| Task | Commits | Close                             |
+| ---- | ------- | --------------------------------- |
 | 1.1  | none    | `arc task close 1.1 --state-only` |
 
 ## Leftover-term check
@@ -861,20 +861,20 @@ method, `test-first`, the moved folders) stays for its Phase 2 or 3 task, so it 
 vocabulary matches are kept and not assigned: 30, of which 10 are dormant `lib/store/in-repo/` text, 8 are the `Work
 Unit` section name, and 12 are machine-read tokens such as `--work-unit`.
 
-| Task  | Area                                                                          | Sites | Files | New-term entries |
-| ----- | ----------------------------------------------------------------------------- | ----- | ----- | ---------------- |
-| 1.2   | `wu` command and literals, source and tests                                   | 111   | 44    | 0                |
-| 1.3.a | `lib/work-unit/`                                                              | 125   | 45    | 2                |
-| 1.3.b | `lib/store/`, `lib/layout/`, `lib/active/`                                    | 72    | 36    | 58               |
-| 1.3.c | `handlers/lifecycle.ts`, `handlers/start.ts`, `commands/start.ts`, `commands/active/` | 64 | 5 | 0           |
-| 1.4.a | `lib/session-init/`, `commands/agenda/`, `lib/locus/`                         | 73    | 28    | 3                |
-| 1.4.b | `lib/status/`, `commands/status/`, `lib/recover/`, `lib/handoff/`, `lib/compaction-seed/` | 36 | 16 | 0       |
-| 1.5.a | `scripts/review-gate/`, `scripts/integration/`, `handlers/review.ts`          | 100   | 31    | 20               |
-| 1.5.b | `lib/delivery/`, `lib/git/`, `handlers/release/`, the candidate handlers      | 34    | 14    | 3                |
-| 1.5.c | `lib/errand/`, `lib/decompose/`                                               | 26    | 10    | 7                |
-| 1.6.a | `cli.ts`, `lib/cli-help-summaries.ts`, `lib/cli-help-content.ts`              | 81    | 3     | 7                |
-| 1.6.b | every other file under `src/`                                                 | 100   | 41    | 13               |
-| Total |                                                                               | 822   | 273   | 113              |
+| Task  | Area                                                                                      | Sites | Files | New-term entries |
+| ----- | ----------------------------------------------------------------------------------------- | ----- | ----- | ---------------- |
+| 1.2   | `wu` command and literals, source and tests                                               | 111   | 44    | 0                |
+| 1.3.a | `lib/work-unit/`                                                                          | 125   | 45    | 2                |
+| 1.3.b | `lib/store/`, `lib/layout/`, `lib/active/`                                                | 72    | 36    | 58               |
+| 1.3.c | `handlers/lifecycle.ts`, `handlers/start.ts`, `commands/start.ts`, `commands/active/`     | 64    | 5     | 0                |
+| 1.4.a | `lib/session-init/`, `commands/agenda/`, `lib/locus/`                                     | 73    | 28    | 3                |
+| 1.4.b | `lib/status/`, `commands/status/`, `lib/recover/`, `lib/handoff/`, `lib/compaction-seed/` | 36    | 16    | 0                |
+| 1.5.a | `scripts/review-gate/`, `scripts/integration/`, `handlers/review.ts`                      | 100   | 31    | 20               |
+| 1.5.b | `lib/delivery/`, `lib/git/`, `handlers/release/`, the candidate handlers                  | 34    | 14    | 3                |
+| 1.5.c | `lib/errand/`, `lib/decompose/`                                                           | 26    | 10    | 7                |
+| 1.6.a | `cli.ts`, `lib/cli-help-summaries.ts`, `lib/cli-help-content.ts`                          | 81    | 3     | 7                |
+| 1.6.b | every other file under `src/`                                                             | 100   | 41    | 13               |
+| Total |                                                                                           | 822   | 273   | 113              |
 
 A literal that both carries a `wu` site and a vocabulary term counts once per match, under each task that owns it.
 
