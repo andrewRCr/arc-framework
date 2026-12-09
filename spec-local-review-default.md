@@ -207,11 +207,12 @@ By default, code review runs for a work unit delivered as one change and for a c
   at the final head, and the Owner's integration approval. An operation admitted before the switch can still be run
   and attested from its prepare reply or a replay; the Errand's lane no longer waits on it, and nothing is added to stop
   it. It needs a project to empty the list during an Errand's review, or a pass admitted under `[]` before the upgrade.
-  Whether it should hold is decided where the Errand's review route is designed, in
-  `review-orchestration-right-sizing` (inbound `037c7786`).
+  `review-orchestration-right-sizing` makes it hold: its closure reads the looks recorded at the head, not the list
+  as it stands (its draft, § Design, The sequence up to publication; folded from `037c7786`, the Owner, 8:51 pm CT).
+  Until that unit lands, the loss is as stated here.
 
 ADR: none, temporary. The limits describe behavior after this change. The fourth's refusal and the sixth limit come from
-this change, the sixth from D3 and `review-orchestration-right-sizing`'s to change (`037c7786`); the rest are current
+this change, the sixth from D3 until `review-orchestration-right-sizing` lands; the rest are current
 behavior that later work may change.
 
 ### D5 — What the shipped texts say
