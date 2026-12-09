@@ -1587,6 +1587,10 @@ Each gets a test of the refusal and a test of the continuation after it.
 - **Both store arms.** State kept on the branch gets the archive case of D1.20.
 - **Pass records.** A repeated call, a wrong place in a loop, a round naming its pass, a loop's close, and a layered
   design.
+- **Time limits of the suites this unit rewrites.** Where the build rewrites or adds a review or candidate suite, it
+  re-derives that suite's time limits with `test-suite-contention-hardening`'s derivation tool and rule, and leaves no
+  case near its limit. If that unit has not landed by then, the build states the limits it set and why (inbound entry
+  `83f64a26`).
 
 ### Rollout and compatibility
 
