@@ -35,10 +35,10 @@ to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base 
   skipping it would have the session judge whether a check applies to its own commits. Its off value
   (`review.standard_sources: []`) turns code review off for the project: no review is owed, and `arc review local
   prepare` refuses there with a remedy that names the setting (the Owner, 2026-12-08, 1:43 pm CT, in
-  `local-review-default`'s design review). A review under way keeps the stops the code already computes for it: a work
-  unit's holds until it is run, cancelled or answered, and an Errand's drops except where one of them applies; a work
-  unit's stored hosted reservation keeps its sources (`local-review-default`'s D3 and D4; the Owner, 7:12, 8:01 and 8:31
-  pm CT). An Errand's holds too once `review-orchestration-right-sizing` lands (its draft, § Design, The sequence up to
+  `local-review-default`'s design review). A review under way keeps the stops the code already computes for it, which
+  apply where they observe it, and it drops where none does: an Errand's, and a work unit's in another clone or admitted
+  before the upgrade; a work unit's stored hosted reservation keeps its sources (`local-review-default`'s D3 and D4; the
+  Owner, 7:12, 8:01, 8:31 and 9:24 pm CT). An Errand's holds too once `review-orchestration-right-sizing` lands (its draft, § Design, The sequence up to
   publication; the Owner, 8:51 pm CT). A work unit's Owner-accepted stop is honored before any pass today; an Errand's
   first pass that cannot run has no stop. `review-orchestration-right-sizing` gives that case an accepted stop at zero
   passes, at any obligation level and always by the Owner's explicit word at that head (the Owner, 2:29 pm CT). `arc
@@ -104,9 +104,8 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
     - `local-review-default` makes hosted review an opt-in. The rule for a source list changed mid-review is
       `review-source-authority`'s inbound entry `a5a53f8e`; until it lands, the project manager times this
       repository's switch to `[delegated-agent]`. Emptying the list is not part of that rule:
-      `local-review-default`'s D3 settles it (the Owner, 7:12, 7:37, 8:01 and 8:31 pm CT): a review under way keeps
-      the stops the code already computes for it, so a work unit's holds and an Errand's drops except where one
-      applies.
+      `local-review-default`'s D3 settles it (the Owner, 7:12, 7:37, 8:01, 8:31 and 9:24 pm CT): a review under way
+      keeps the stops the code already computes for it where they observe it, and drops where none does.
     - No relation to `review-guidance-cut`.
 - `review-activity-contracts`
     - `local-review-default` precedes it and changes two premises. The audit keys are "disabled by default" because
