@@ -4938,6 +4938,23 @@
 
 - _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
 
+### `[ ]` **Make the Markdown checks' failures say what to do, then cut their rule text**
+- _Created:_ `2026-12-09`
+- _Id:_ `b937b1b3`
+
+- _Observation:_ `lint:md:staged`'s index-versus-worktree failure names the drift, but its retry line says only to
+  rerun, not to re-stage the fixed file. `MD013` names the rule without the 120-column limit or its exemptions, and
+  `lint:md:underwrap` does not say it never widens to the corpus. So `DEV-RULES.PROJECT` still explains them: the
+  `lint:md:staged` bullet in § Quality Gates, and the line-length bullet and underwrap paragraph in § Markdown quality.
+
+- _Approach:_ Add the re-stage step and the limits to the failure text, then cut the sentences the output then gives.
+  Wrapping at phrase boundaries is judgment and stays. Cuts up to 779 bytes from what every session loads.
+
+- _Sequencing:_ After `naming-conventions` lands, since it renames visible text these messages carry and rewrites rule
+  prose. It edits `DEV-RULES.PROJECT`, so it runs one at a time with the other check-text captures.
+
+- _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
