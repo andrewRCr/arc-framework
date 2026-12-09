@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks Step 1 — inbound entry check, then resolve depth and Class (`Heavy`) and generate the task list
+- **Next Action:** generate-tasks Step 1 — inbound entry check, then generate the task list at Class `Heavy`
 
-- **State at Handoff:** `b775ec2b89acc6a04d7236f67b5f488edc607912`
+- **State at Handoff:** `7abbba140060db1dd2bb2eac97d04a1351b075f6`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
 
 - **PR URL:** [none]
