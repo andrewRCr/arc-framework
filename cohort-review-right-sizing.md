@@ -16,7 +16,7 @@ and 12:37 pm CT). The rule for what carries a review across a moved head is bind
 `review-orchestration-right-sizing`'s draft (§ Design, After the head moves, The rule), with its stated limits; this
 record does not restate it. The question that rule left open at 6:28 pm CT, what base a hosted read or an accepted stop
 is measured from when base takes one of the change's own commits while a hosted request or a stop's fix is in flight,
-was decided at that unit's `create-spec` (the Owner, 7:09, 7:37 and 8:01 pm CT) and is part of the rule; the answer's
+was decided at that unit's `create-spec` (the Owner, between 7:09 and 8:29 pm CT) and is part of the rule; the answer's
 own adversarial check has not passed yet. That unit builds the rule, removes both applicability stops, and delivers the
 amendment to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base merge lands ahead as an
 Errand.
