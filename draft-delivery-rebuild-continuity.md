@@ -287,11 +287,11 @@ contribution proof. It replaces D4; D4's ID is retired and not reused.
   resumes where Git's `--continue` would.
 - **Turns `rerere` on by default and seeds it from the top's own base merges** in the chain's window, as Git's
   contributed `rerere-train` script does, so the top's recorded resolution replays on a first build; a replayed
-  resolution still stops for a check before the continue. The override is the project's setting or the operator's
-  flag. Tried on 2026-12-09 in a scratch repository: a member whose replay onto the merged base conflicted took the top's own resolution from
-  `rerere`, while an edit the merge carried beyond its conflict reached no member and differed only in the final tree,
-  which is what the comparison above exists to stop. Replay holds where the member's conflict text matches the top's;
-  where a later member also changed the lines, it does not, and the conflict is resolved again.
+  resolution still stops for a check before the continue. The override is the project's setting or the operator's flag.
+  Tried on 2026-12-09 in a scratch repository: a member whose replay onto the merged base conflicted took the top's own
+  resolution from `rerere`, while an edit the merge carried beyond its conflict reached no member and differed only in
+  the final tree, which is what the comparison above exists to stop. Replay holds where the member's conflict text
+  matches the top's; where a later member also changed the lines, it does not, and the conflict is resolved again.
 - **Counts each conflict.** Per member, whether a conflict replayed from `rerere` or took a new resolution.
   `project-manager.ARC` reads the count at each drain and brings `history-policy` forward to the Owner when new
   resolutions per stack are more than occasional. Members go through the driver by default; a member built by hand
