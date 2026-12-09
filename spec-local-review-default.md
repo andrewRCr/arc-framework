@@ -82,9 +82,11 @@ ADR: covered by the new ADR (D8).
 ### D3 — `[]` turns standard review off
 
 **The rule.** With `review.standard_sources: []`, no standard review is owed or admitted for a work unit or an Errand.
-One case keeps today's behavior in every command: a work unit whose publication boundary holds a standard-review
-reservation, whose reserved sources still apply (`applyCarriedStandardReviewReservation`), since hosted review does not
-change here.
+One case keeps today's behavior: a work unit whose publication boundary holds a standard-review reservation keeps its
+reserved sources where the code applies them today, in pre-publication's composition
+(`applyCarriedStandardReviewReservation`), prepare's empty-list fallback and the findings response, since hosted review
+does not change here. Direct `arc review resolve` for a work unit reads the live list, today and after this change, so
+with an empty list it returns `no-op` for a reserved work unit too; today it fails the list check.
 
 - **The policy.** With an empty list, `resolveReviewPolicy` resolves the standard lane `no-op` before it checks the
   request against the list: neither recorded attempts (`validateConfiguredAttempts`) nor a forced source fail it. That
@@ -99,21 +101,33 @@ change here.
   `delegated-agent` as selectable on an empty list. With a stored reservation, it projects as today.
 - **Errand status.** With an empty list, `readErrandRoutedObligation` reports `settled`, with a detail saying standard
   review is off, in place of `review-required` and `approval-required`. Every other result stays as today, including
-  any refusal it reaches before the policy runs.
+  any refusal it reaches before the policy runs. `run-errand`'s instruction after a base reconcile, in the package and
+  in this repository's installed copy, says a `settled` result there either carries review from an earlier reviewed
+  head or means standard review is off, as its detail says; today it reads every `settled` result as carried.
 - **Work-unit status.** No change of its own: with the policy at `no-op`, pre-publication counts the lane settled
   (`isSettledStandard`), so once the Candidate's other prerequisites are settled it settles the publication boundary
   with no reservation, which `readUnreservedObligation` reads as settled.
 
-**What stays.** Apart from the policy's checks against the list, which an empty list no longer applies, the change
-removes no stop the code computes for a review under way, on any storage backend and whichever read first sees the
-review. Among them are prepare's replay of an admitted operation, pre-publication's and `arc publish`'s checks of lane
-progress, the evidence check on a findings result with no approved dispositions, Errand status's refusals before the
-policy runs, and the host's own review verdict. A prepare that read the list before it emptied counts as admitted once
-its lane attempt is recorded.
+**A review under way.** The change writes no rule to carry a review under way across the list's change. Apart from
+the policy's checks against the list, which an empty list no longer applies, it removes no stop the code computes, and
+those stops apply where they observe the review: among them prepare's replay of an admitted operation,
+pre-publication's and `arc publish`'s checks of lane progress, the evidence check on a findings result with no approved
+dispositions, Errand status's refusals before the policy runs, and the host's own review verdict. A stop that observes
+the review fails closed and names the command that recovers; a refused `arc publish`, for one, needs pre-publication
+again and then a publish retry. Where no stop observes the review, it drops: an Errand's as D4's sixth limit states, and
+a work unit's in the two limits below. A prepare that read the list before it emptied counts as admitted once its lane
+attempt is recorded.
 
-A work unit's review under way therefore holds until it is run, cancelled or answered; an Errand's drops except where
-one of those stops applies (D4). The stops arise only when a project empties the list while a review is under way, and
-each costs re-running the refused command once that one piece of work is run, cancelled or answered.
+- **Another clone of the work unit.** A pending pass is recorded in the clone that admitted it: its execution record
+  stays in that clone (`in-flight-state-store.ts`). Another clone of the same work unit sees no pass under way, so with
+  an empty list its pre-publication can settle and publish while the pass is still pending in the first. Loss: that
+  pass is dropped. Frequency: unmeasured; it needs one work unit worked from two clones while the list is emptied, and
+  does not arise for one owner on one clone. Today's `[]` prepare fallback has the same window. The state-storage
+  register keeps review operations machine-local by decision; the route to closing is the personal capture "Make an
+  in-flight local review visible to another clone of the same work unit" (`2018e794`).
+- **A pass admitted before the upgrade.** Today's prepare admits a pass under `[]` through its fallback. After this
+  change such a pass is a review under way: where a stop observes it, it holds until it is run or cancelled, at the cost
+  of that one run or cancel, and otherwise it drops as above. It arises once per such pass, at the upgrade.
 
 Review status reaches either vehicle's obligation only once an exact pull request is open at the subject's head
 (`createReviewStatusPort`); before then it reports `blocked`, on every source list.
@@ -143,8 +157,9 @@ By default, code review runs for a work unit delivered as one change and for a c
 - **The origin.** `arc review pre-publication` resolves the origin's repository coordinates before either lane and
   refuses without them (`composePrePublicationReviewRequest`, through its target adapter). A work unit's review, local
   or not, therefore needs an origin that names a repository, as publication does. Direct `arc review local prepare`
-  tolerates a missing origin and reviews against a local target, but the work-unit workflow reaches it only through
-  pre-publication.
+  tolerates a missing origin and reviews against a local target, but the work-unit workflow's route before
+  publication reaches it only through pre-publication. After publication, `integrate-work-unit` dispatches it from a
+  status action, with a pull request open.
 - **The host lookup.** When the origin URL names a repository, local prepare reads the remote branch with
   `git ls-remote` and lists pull requests with `gh pr list` (`resolveLocalPolicyTarget`, through
   `resolveChangeRequest`). Once the lookup has bound a repository, a blocked or ambiguous result refuses: "Local review
@@ -185,11 +200,15 @@ By default, code review runs for a work unit delivered as one change and for a c
   closes without shipping and without review (`run-errand` § Ship). This is no regression.
 - **An Errand's review under way when the list empties.** It drops: `arc review resolve` returns `no-op` from the
   attempts its caller supplies, `run-errand` completes the lane on that result, and Errand status settles a pending or
-  unanswered result at the exact head. What still holds it is the stops D3 keeps, and the Owner's integration
-  approval. An operation admitted before the switch can still be run and attested from its prepare reply or a replay;
-the Errand's lane no longer waits on it, and nothing is added to stop it. This arises only when a project empties
-  the list during an Errand's review. Whether it should hold is decided where the Errand's review route is designed,
-  in `review-orchestration-right-sizing` (inbound `037c7786`).
+  unanswered result at the exact head, including a findings result whose host thread is still unsettled; `arc review
+  respond` still offers that thread's `ready-to-settle / settle-hosted` action. What still stops it: a host reply that
+  an earlier head's result owes (`pendingHostedSettlement`), a mismatched ceiling override where status refuses before
+  the policy runs, the other stops D3 keeps, the host's own verdict and unresolved threads, which `run-errand` surfaces
+  at the final head, and the Owner's integration approval. An operation admitted before the switch can still be run
+  and attested from its prepare reply or a replay; the Errand's lane no longer waits on it, and nothing is added to stop
+  it. It needs a project to empty the list during an Errand's review, or a pass admitted under `[]` before the upgrade.
+  Whether it should hold is decided where the Errand's review route is designed, in
+  `review-orchestration-right-sizing` (inbound `037c7786`).
 
 ADR: none, temporary. The limits describe behavior after this change. The fourth's refusal and the sixth limit come from
 this change, the sixth from D3 and `review-orchestration-right-sizing`'s to change (`037c7786`); the rest are current
@@ -251,10 +270,14 @@ At minimum, that contract is expected to guarantee:
 
 How disclosure works, and what counts as the author's reasoning, is that work's design.
 
-One case stays open: a result submitted to `arc review local attest` carries no proof that it came from its evaluator's
-process, so a report or final result altered under its evaluator's name before submission shows in no disclosure. It
-closes when ARC takes results from the evaluator's own process, which `review-evaluator-launch` builds; that unit
-depends on this one, so D1 does not wait for it (the Owner, 2026-12-08).
+Three cases stay open, since a submitted disclosure cannot show them: a report or final result altered under its
+evaluator's name before `arc review local attest`; a later pass handed an earlier report the lane never recorded; and
+an aggregate whose list of contributors omits one, since ARC keeps no record of a chunk. The first two close when ARC
+hands an evaluator its inputs and takes its results itself, which `review-evaluator-launch` builds (its inbound entry
+`ceddf895`); the third closes with `chunk-scope-binding`'s driver (its inbound entries `6e3cb941` and `84e06486`).
+Loss under this default: a local review can count though its result was altered, though it reviewed earlier findings
+the lane never recorded, or though a contributor was missing. Frequency: unmeasured. `review-evaluator-launch` depends
+on this unit, and D1 waits for none of the three (the Owner, 2026-12-08, 6:22 and 9:24 pm CT).
 
 D2 to D6 and D8 do not depend on the contract. No success criterion below claims its behavior.
 
@@ -310,7 +333,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **No rule for other changes to the source list mid-review.** D3 settles emptying it; any other change made while a
   review is under way behaves as today, and its rule is `review-source-authority`'s (`a5a53f8e`).
 - **This repository's own setting stays.** Its `review.standard_sources` value is not changed here, and the catalog
-  change does not reach it, since it names the key.
+  change does not reach it, since it names the key. The project manager switches it to `[delegated-agent]` at a moment
+  when no live unit's review state names a hosted source: an attempt, a reservation or a pending request.
 - **The evaluator's isolation is not built here (D7).**
 - **The pages under `docs/`.**
 
@@ -327,9 +351,14 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   lookup at local review rather than at publication. The D4 remedy says what to check.
 - **Errand reach is narrower than "on by default" suggests.** Under the shipped `partial` protection an Errand gets no
   review. The texts state this (D5).
-- **Emptying the list ends a review under way.** A work unit's holds on the stops the code already computes until it is
-  run, cancelled or answered, unless a stored hosted reservation keeps it; an Errand's drops except where one of those
-  stops applies (D3, D4).
+- **Emptying the list can drop a review under way.** Where a stop observes it, it holds until it is run, cancelled or
+  answered, and a stored hosted reservation keeps its sources. Where none does, it drops: an Errand's (D4), and a work
+  unit's in another clone or admitted before the upgrade (D3).
+- **A failed configuration read turns review on.** On a read error `readConfigSettings` applies the catalog defaults
+  with a warning, so after D1 review asks for a local pass even where the file says `[]`; today the same failure turns
+  review off, even for a project with a non-empty list. A pass admitted on a failed read is a review under way, at the
+  cost of one run or cancel once the file reads again. No refusal is added, since that is configuration-wide failure
+  policy.
 - **Silent flip on update.** A project that kept the shipped `[]` can get local review when ARC's files update, with no
   notice, and one with its own list can get a merge conflict on that line to resolve. This is accepted under D6.
 - **Tests change with the default.** Tests and fixtures that rely on an unconfigured project resolving the standard
@@ -366,8 +395,8 @@ cases found in review for criteria 5 to 9, each with its command.
 6. With `review.standard_sources: []` and an exact pull request open at the subject's head, review status reports
    `routedObligation.state` as `settled` for a `full`-protection Errand claim in place of `review-required` and
    `approval-required`: with no recorded progress, with recorded passes at a moved head, with a pending or unanswered
-   result at its head, and at its ceiling with no override. A claim with a host reply still owed keeps today's result,
-   and one at its ceiling with a mismatched override keeps any refusal its status path reaches before the policy runs;
+   result at its head, including a findings result whose host thread is unsettled, and at its ceiling with no override.
+   A claim whose earlier head's result still owes a host reply keeps today's refusal, and one at its ceiling with a mismatched override keeps any refusal its status path reaches before the policy runs;
    where the policy runs first, it settles. For a work unit with no stored reservation and its other prerequisites
    settled, including one that retains a local attempt, `arc review pre-publication` returns `candidate-publish-ready`
    with no reservation, and review status, once its pull request is open, reports `routedObligation.state` as `settled`.
@@ -378,7 +407,8 @@ cases found in review for criteria 5 to 9, each with its command.
    to a result admitted before the list emptied, with a material fix in its proposal, projects no successor: no next
    pass and no ceiling decision. For a work unit holding a stored hosted-first reservation, it projects as today. For a
    work unit holding a stored hosted reservation, `arc review pre-publication` recomposing from a pending boundary
-   returns an envelope whose reservation keeps its sources in order.
+   returns an envelope whose reservation keeps its sources in order, and direct `arc review resolve` returns `no-op`
+   for the standard lane.
 8. With the default list, `arc review pre-publication` for a work unit whose selected target is a private delivery
    member refuses before any local pass is prepared, and its remedy names `review.standard_sources` and the two
    settings D4 lists. With the Candidate's other prerequisites settled:
@@ -392,7 +422,8 @@ cases found in review for criteria 5 to 9, each with its command.
    lookup that binds no repository leaves prepare on a local target, as today.
 10. `arc init`'s closing note states D5's six points. A read of the config's comments and of both setup-workflow
     passages, in the package and in the `.arc/` copies, finds the same six points in each, and a read of
-    `code-review.md` § Local operation, in both copies, finds D2's sentence. `review-gate-workflows.test.ts` passes,
+    `code-review.md` § Local operation, in both copies, finds D2's sentence, and a read of `run-errand`'s instruction
+    after a base reconcile, in both copies, finds D3's reading of `settled`. `review-gate-workflows.test.ts` passes,
     asserting that standard review is on by default and the other choices default off. None of these texts, nor the
     remedies in D3 and D4, names a work unit, a planned change, or "until".
 11. A new ADR under `.arc/reference/adr/` records the decisions listed in D8. It is checked by reading it.
