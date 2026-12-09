@@ -1,0 +1,210 @@
+findings:
+  - title: The S3 fake writer cannot fix 37 cases that launch real programs
+    severity: critical
+    locus: "S3, Shape step 1, and D1's shared-case landing criterion"
+    evidence: >-
+      In review-input/buckets-48270535003.json, 32 S3 cases belong to integration/validate-links.test.ts, whose runScript invokes the shipped validate-links.sh directly. Four one-shot-script-entrypoints cases and one root-test-forwarding case pass the real npm.cmd to Node execFile. The latter stack identifies the call at line 49. The sibling integration/scripts/validate-links.test.ts already runs the shell script through bash.
+    rationale: >-
+      The bucket treats a Windows launch error as evidence of a broken fake. Replacing every fake writer leaves these real entry points untouched. Separate the real invocation repairs from the PATH-stub repairs before committing to the shared landing set.
+    fails: "Design-audit efficacy and behavior-grade source grounding. The proposed mechanism cannot clear its assigned cases."
+
+  - title: The fixture itself doubles the backslashes attributed to a product defect
+    severity: critical
+    locus: "Product defect candidate 574bc228 and D3's capture exclusion"
+    evidence: >-
+      The accepted/push/original failure points to store-ref-follow-copy-handoff.test.ts:138, which expects the returned URL to equal current. Lines 61–63 write JSON.stringify(current) into arc-config.yml. In src/lib/config/index.ts, parseArcConfig strips surrounding quotes and preserves the escaped backslashes. A focused parser probe reproduced the mismatch. The production writeBackingRepository in status-reader.ts uses single quotes and round-trips the same path.
+    rationale: >-
+      Running the case alone repeats the erroneous fixture write. This changes both ownership and eligibility for exclusion. Exercise the case with the supported pointer spelling before treating any remaining failure as a product defect. The same fixture serialization occurs in helpers/store/follow-account.ts and leave-source.ts.
+    fails: "Design-audit efficacy and source-grounding reach. A fixture-generated failure can be excluded from the unit that should repair it."
+
+  - title: D1 assigns post-merge evidence to the PR that has already landed
+    severity: critical
+    locus: "Shape steps 2–3, D1, and D2's post-fix return at the re-measure nightly"
+    evidence: >-
+      D1 says the PR carries the re-measure and that the re-measure occurs on the first nightly after merge. full-portability.yml measures main. The integration workflow saves completion notes before merge. D2 also calls that nightly the post-fix check for straddlers, although 20 prior-timeout store-ref-follow-copy-handoff rows are in U and their per-file repairs begin afterward.
+    rationale: >-
+      Engineers would differ on who owns an incomplete or still-red first nightly and when a later Errand can hand a case back. Name the owner of the first complete run containing the merge, the action on remaining shared failures, and the post-fix observation for each later repair. Late hang referrals also need a destination after the verification Errand finishes.
+    fails: "Draft-readiness criterion 1 and design-audit efficacy. The handoff cannot run in the stated order."
+
+  - title: A green nightly cannot attribute every later red branch dispatch
+    severity: major
+    locus: "D5, 'any red case in a dispatch is the branch's own'"
+    evidence: >-
+      DEV-RULES.PROJECT.md under Platform feedback at phase close compares against a nightly contained in the branch and requires a path check when its head differs from the merge base. D3 permits timeouts and captured failures on a qualifying night. The timeout residue records 46 handed-over Windows cases as previously passing.
+    rationale: >-
+      A historical green result cannot distinguish a branch regression from intervening main changes or intermittent load. Retain the existing comparison and re-read the affected path on ambiguous red dispatches. The cost is one focused comparison or main-file run. Same-tree intermittency can survive a rerun, its frequency is unknown from two nights, and repeated matched runs or a focused reproduction can narrow it.
+    fails: "Design-audit fit and source-grounding propagation. D5 would discard attribution conditions that still apply."
+
+  - title: S4 selects repaired assertions and misses live false passes
+    severity: major
+    locus: "S4 and its six-suite adoption list"
+    evidence: >-
+      Commit 30ee815574 predates the measured run. errand-preservation-store-cli, lifecycle-default-locus-ports, store-marker-creation and store-holder-reuse already compare toForwardSlash(path). Two of the cited assertions are positive. Conversely, missing-folder-lock-remedies.test.ts:44 compares native spelling against raw Git output and passed on Windows. linked-worktree-stale-registration.test.ts:70 has the same negative comparison. Two red S4 store-ref-push-listing cases actually fail success(await pushing) on a 500 ms lock refusal.
+    rationale: >-
+      The old file labels neither identify the ineffective assertions nor establish a spelling cause from a pathname in a diagnostic. Select the raw comparisons from source and reclassify semantic refusals before counting them toward S4.
+    fails: "Source-grounding propagation and proportionality. The required adoption set changes."
+
+  - title: Four S6 hook-manager failures bypass restrictedGitPath
+    severity: major
+    locus: "S6 and the shared landing set"
+    evidence: >-
+      All six hook-manager-push.e2e.test.ts failures are assigned to S6. Four ordinary pre-commit-manager cases call pushThroughManager with its normal environment. Only the two missing-CLI cases inject restrictedGitPath. The disabled-push report says “Executable `/bin/bash` not found”. ARC_PRE_PUSH_HOOK in src/lib/hook-integration.ts installs a script beginning with that shebang.
+    rationale: >-
+      The file contains two different invocation paths. Repairing DLL lookup in the isolated fixture cannot change the installed manager's interpreter selection. Investigate that path under the product-versus-fixture rule while preserving CLI isolation for the genuine restricted-PATH cases.
+    fails: "Design-audit efficacy and source-grounding reach. The fix point and potentially the owner change."
+
+  - title: Seventeen of the nineteen S8 failures occur outside cleanup
+    severity: major
+    locus: "S8 and the cleanup half of 3ebac08b"
+    evidence: >-
+      The S8 rows contain 16 failures opening linked .git files, one cohort-file rename, and two directory removals. helpers/prepared-repository.ts rewrites linked .git files during copyPreparedRepository before returning the copy. store-ref-adoption-existing.test.ts:230 renames the record during its test. helpers/temp-repo.ts already retries transient removal errors.
+    rationale: >-
+      EPERM and a temporary-directory prefix were treated as cleanup evidence. A teardown retry cannot prepare a usable copy or complete an earlier rename. Separate the three failing operations before assigning the shared repair.
+    fails: "Behavior-grade source grounding and design-audit efficacy. The shared PR's work changes materially."
+
+  - title: A green Linux workflow can omit the integration and E2E tiers
+    severity: major
+    locus: "Linux measurement and D3 proof"
+    evidence: >-
+      At the cited Linux commit 6ba21605e7, .github/workflows/ci.yml permits integration and E2E on qualifying pull requests, dispatches and schedules. A main push skips both. full-portability.yml runs its test jobs on Windows and macOS. Neither supplied case extract contains Linux outcomes.
+    rationale: >-
+      One engineer could accept a successful main push while another requires evidence that all Linux tiers ran. Identify a qualifying run for the tested tree and verify its jobs before claiming whole-suite Linux coverage.
+    fails: "Draft-readiness criterion 2 and source-grounding reach. The stated proof can pass without exercising the goal."
+
+  - title: The nightly proof can count unexecuted cases as cleared
+    severity: major
+    locus: "D1 shared cases at zero, D3 suite failures and skips, and Shape step 2"
+    evidence: >-
+      The Windows markdown-file-lint record has 25 cases, zero failed cases and a failed file because beforeAll timed out. pre-push.e2e and install-script-policy also failed before their cases ran. The ledger labels two validate-links cases as previously passed although a5732f769c added them between runs. full-portability.yml expects 14 Windows shards, nine macOS shards and both timing reports. A job can end before producing its report.
+    rationale: >-
+      Absence from a failure list cannot prove execution. Check complete reports and actual case outcomes, carry suite-only failures into the queue, and state how a handed-off hook timeout affects its unexecuted children. Distinguish S9 skips from setup fallout. On missing evidence or changed test identity, re-read the affected source and results. A missing shard costs a rerun or a wait for the next complete nightly.
+    fails: "Draft-readiness criterion 2 and design-audit efficacy. The same nightly admits conflicting pass decisions."
+
+  - title: A case-name exclusion can suppress a different regression
+    severity: major
+    locus: "D3 product-defect exclusions"
+    evidence: >-
+      The same accepted/push/original store-ref-follow-copy-handoff case timed out in 48028489830 and failed its URL assertion in 48270535003. It checks publication, notices, refs and the URL under one full name. src/lib/portability-verdict/verdicts.ts already leaves differing failure texts open for comparison.
+    rationale: >-
+      Bind the exclusion to the observed failure and re-read a changed symptom before excluding it. This costs one comparison when the symptom changes. An earlier failing assertion can still hide a later regression for every run in which it recurs. Its frequency is unobservable until the first failure is repaired or the later assertion is exercised independently.
+    fails: "Design-audit efficacy and the stated-limit bar. An unrelated failure could satisfy the three-night criterion."
+
+  - title: D8 admits work above the Errand boundary
+    severity: major
+    locus: "D7 and D8, especially 'any set that needs a design call'"
+    evidence: >-
+      AGENT-BRIEF.ARC.md and .arc/system/workflows/arc/supplemental/run-errand.md define an Errand as one self-evident concern that fits a session. The workflow routes design worth recording or a durable multi-session plan to a work unit. D8 assigns open design calls to guidance.ARC inside a queue D7 defines entirely as Errands.
+    rationale: >-
+      Choosing a runner does not classify the work. Apply the existing boundary at the cut and keep the cases of any promoted work unit visible to final verification.
+    fails: "Draft-readiness criterion 1 and repository fit. Engineers could choose materially different delivery and ownership arrangements."
+
+  - title: The naming sweep already overlaps the shared-fix PR
+    severity: major
+    locus: "Overlap, Shape step 3, D1 and Unknowns"
+    evidence: >-
+      At review HEAD a51edea99e, #1493 is merged. origin/refactor/naming-conventions contains 3445bf2408 and 54e48c27fe beyond origin/main. Its diff intersects seven measured files, five in shared buckets, including readiness-store, handlers/lifecycle-verbs and review/candidate/access. The wait-or-transfer rule appears in the later Errand step.
+    rationale: >-
+      This changes the first wave's ownership or timing. Decide how D1 accounts for a shared fix carried by the sweep. Re-read the diff and task claim at pickup and before integrating a colliding change. Stop the affected files on changed ownership or history. The cost is a targeted check and, for a live collision, coordination or a rebase.
+    fails: "Draft-readiness criterion 1 and source-grounding reach. The correction changes the shared PR, not just the overlap narrative."
+
+  - title: The ACL decision leaves two fault types and restoration unproved
+    severity: major
+    locus: "S7, D4 and the deferred icacls probe"
+    evidence: >-
+      src/lib/store/in-repo/files.ts and personal.ts distinguish file-read failures from directory-enumeration failures. helpers/store/in-repo-fixture.ts delegates personal cases to in-repo-substrates.ts, tracks some denied paths for chmod cleanup and leaves others untracked. Two file-local suites restore POSIX modes in finally. The assigned cases require both per-record diagnostics and whole-family unreadability.
+    rationale: >-
+      A successful ACL command on one object does not demonstrate both Store outcomes. Restoring POSIX mode does not remove a Windows deny entry. Settle file denial, directory-list denial and restoration under the test user's permissions before relying on native coverage for all 34 cases.
+    fails: "Design-audit mechanism validity and draft-readiness criterion 1. The result of the open probe can change the coverage decision."
+
+  - title: Several route-outs omit the interim loss or return condition
+    severity: major
+    locus: "D5–D6 and Scope boundary"
+    evidence: >-
+      The Linux timing leg names store-cross-call-sharing without stating the interim evidence loss. Both timing jobs currently select only Windows and macOS. Rule edits point to a future IN-FORCE.md owner without a receiving unit or adoption checkpoint. The pre-merge route describes loss only relative to today's workflow. In store-ref-bursts.test.ts, WRITERS=20 and a ready/resume barrier explicitly exercises simultaneous publishers.
+    rationale: >-
+      State who accepts each item, what remains unmeasured or manual, and when the signal returns. For runner-scaled concurrency, state where twenty simultaneous publishers remain covered or record that loss. Receiver scope could not be checked for test-suite-contention-hardening, store-cross-call-sharing, ci-tiered-portability-gating or dependency-update-review-path. The CLI returned “could not determine executable to run”, and .arc/backlog and .arc/active are absent. The module-graph and product captures were identifiable only by entry ID.
+    fails: "Binding route-out rule and design-audit fit. The missing conditions are draft gaps. Receiver acceptance remains unverified."
+
+  - title: Dependency-update PRs can arrive before the receiving unit ships
+    severity: major
+    locus: "D6 and the interim handling of 783150ee"
+    evidence: >-
+      .github/dependabot.yml exists at both the measured commit and review HEAD. It configures monthly grouped github-actions updates with a seven-day cooldown. Commit 8865334bfd added that configuration.
+    rationale: >-
+      The durable review path can still belong to dependency-update-review-path. The interim decision changes because an eligible app-authored PR may arrive before the stub is built. Name its interim review path or deliberate hold.
+    fails: "Source-grounding reach and the route-out return condition. The manual-only premise gives the wrong trigger."
+
+  - title: The ledger contains 35 reverse straddlers
+    severity: minor
+    locus: "Measurement, D2's 27 + 34, and the timeout-residue summary"
+    evidence: >-
+      buckets-48270535003.json contains 35 rows with prev=timeout, all confirmed against 48028489830.cases.json. The residue's breakdown also sums to 35.
+    rationale: >-
+      The prose total is one short. The ownership rule covers all 35. This is a correction for the spec and build.
+    fails: "Source-grounding measurement arithmetic."
+
+  - title: The macOS link-check improvement predates the comparison
+    severity: minor
+    locus: "Measurement, 'Since 12-08'"
+    evidence: >-
+      The #1462 merge 84d1d05690 is an ancestor of the earlier measured commit 3803f2b580. That earlier run had ten macOS failures total. Nine of their case names still failed in the later run.
+    rationale: >-
+      These runs cannot establish that 74 macOS cases cleared between them. Cite a pre-#1462 baseline for that claim. This is a correction for the spec and build.
+    fails: "Source-grounding measurement chronology."
+
+  - title: S5's parent-directory failure occurs before Git operates
+    severity: minor
+    locus: "S5 and Unknowns"
+    evidence: >-
+      In helpers/base-advance.ts, arrangeBranchSide calls writeRepositoryFile before git add. The writer uses native join followed by lastIndexOf('/'). A node:path.win32 probe returned -1 for the reported branch-only-surface path, skipping mkdir.
+    rationale: >-
+      Use native dirname for parent creation and recheck the remaining rows. The named helper already owns the fix. This is a correction for the spec and build.
+    fails: "Behavior-grade source grounding."
+
+  - title: Eleven tests import the shared fixturePath helper
+    severity: minor
+    locus: "S1's claim of 14 test-file adopters"
+    evidence: >-
+      Eleven tracked tests import fixture-path.js at 326ec46d5b. teardown.e2e.test.ts defines a different local function, and eslint-ref-completed-failure.test.ts uses fixturePath as a filename variable.
+    rationale: >-
+      Count imports of the shared symbol. Its adoption remains appropriate. This is a correction for the spec and build.
+    fails: "Source-grounding reach."
+
+  - title: S9 includes ordinary ordering and input-spelling errors
+    severity: minor
+    locus: "S9 and D4"
+    evidence: >-
+      link-skills.test.ts compares unsorted readdir output with a fixed order. vitest-controller-logic.test.ts:60 supplies literal /package paths while local-vitest-runner.ts resolves both sides in production. In check-matching.test.ts even the empty-input test creates the newline-named file through shared setup.
+    rationale: >-
+      Fix the ordering and path expectations, and isolate the special filename from tests that do not need it. D4 already allows those per-case repairs. This is a correction for the spec and build.
+    fails: "Source grounding of bucket membership."
+
+  - title: A second timeout establishes when to investigate a suspected hang
+    severity: minor
+    locus: "D2, 'Hangs come here'"
+    evidence: >-
+      The 13 local-vitest-related cases end at about 90 seconds on Windows. call-limit.ts scales their case limit to 90 seconds, and vitest-controller-fixture.ts independently supplies NESTED_CALL_LIMIT to execFile. full-portability.yml also caps a shard at 150 minutes. The run extracts contain no progress observation.
+    rationale: >-
+      The agreed handoff can stand. Verify which timer ended the observation before routing it. A finite cutoff cannot distinguish slow completion from a hang. The true frequency is unknown, and a focused run with progress evidence can close the diagnosis. This is a correction for the spec and build.
+    fails: "Source-grounding and stated-limit accuracy."
+
+  - title: The shared fake-writer choice lacks an ADR disposition
+    severity: minor
+    locus: "S3 and Decisions D1–D8"
+    evidence: >-
+      S3 chooses one writer across four helper families. D1's disposition covers delivery shape and D4's covers skips and unreadability fixtures. No disposition addresses consolidation of executable fixtures.
+    rationale: >-
+      If the shared writer survives grounding, a tactical fixture disposition can cover it. This is a correction for the spec and build.
+    fails: "Draft-readiness criterion 4, needs-detail."
+
+withstood:
+  - >-
+    The headline workload reproduces. Both platforms collected 41,347 cases. Windows had 1,277 failed case rows in 234 files plus four suite-only failures, with 1,064 non-timeouts in 196 files. macOS had 16 failed cases in eight files, including six non-timeouts in three. The 186 handed-over Windows case timeouts, one hook, 27 retained cases and ten macOS timeouts reconcile.
+  - >-
+    S1 and S2 preserve the product boundaries. readiness.ts resolves the path before calling the fake, which keys its table by /tree. fixturePath fits that seam. materialization.ts requires a drive-qualified or UNC root on Windows, so resolving the fixture root preserves validation.
+  - >-
+    D5 can reuse the existing hosted lanes. The full-portability-shard action runs test:full, and the separate timing job runs the two excluded files. ci.yml accepts named-file dispatches. The tracked workflows and their composite action pin external actions to commit SHAs.
+  - >-
+    Re-reading S3b after S3 is proportionate. Its 36 rows include both exact-authority and git-worktree failures, so checking individual outcomes can change their assignment.
+
+verdict: "Not formalization-ready. The shared landing set, proof and post-merge ownership require decisions. Artifact-scope independent runner, no session files loaded. The current inbox count and receiver records were unavailable in this clone. One bounded advisor consultation covered timeout interpretation."
