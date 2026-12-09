@@ -8,13 +8,14 @@
   aggregate until what they read has been checked, and binds the aggregate's attest to the series, so the contributor
   list is complete by construction, coverage of the change set is proved and not asserted, and each finding carries its
   chunk. A run is replaced without losing the partition or coverage.
-- **State:** Draft — maturing (2026-12-09). The direction is decided; detail design and one seam agreement are open.
+- **State:** Draft — maturing (2026-12-09). Every decision is settled; the inbound pass is the one gap left.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing. Scope and direction are settled (Decisions); the open items are detail design (Open).
+- **Readiness:** maturing; formalization-ready once the Owner's inbound pass is carried out. Every design decision
+  is settled (Decisions), the success signal is stated, and each decision has its ADR disposition.
 - **Depth and Class:** `high`; `Heavy` on both triggers, not `Novel` (the Owner, 2026-12-09, 7:24 am CT). Derivation: a
   real design must be authored before the build can start. Scale: the build crosses the review gate's local admission,
   attest, outcome, lane-progress and policy-evidence paths. The design composes existing pieces, and the agent's
@@ -24,8 +25,8 @@
   ahead of the rest; delivery is paused, so a slice landing ahead would be a cut into two units. The size forecast is
   close to the project's 10,000-line mark (Size), so the decision returns to the Owner if the spec's forecast crosses
   it.
-- **Open:** see Open below.
-- **Next:** settle Open; the inbound pass; readiness.
+- **Open:** nothing the Owner has not decided (Open).
+- **Next:** the Owner's inbound pass; the independent review offer; capture, then `create-spec`.
 
 ## Problem / Motivation
 
@@ -328,8 +329,10 @@ evaluator its packet and takes its result from the process.
 
 A chunked pass uses its operation's one root; the driver creates no checkout per chunk. How many evaluators run at once
 is the session's or its harness's choice, and the queue shows what is ready and running. No cap is added. The four
-checkouts in the original capture were per-chunk checkouts made by hand for one chunked pass, which this removes. If
-`review-root-placement` moves to a root per evaluator, the checkout count returns there, and that unit decides the cap.
+checkouts in the original capture were per-chunk checkouts made by hand for one chunked pass, which this removes. The
+driver assumes one root per prepared review. `review-root-placement`'s scope leaves the cap to this unit, so a placement
+there with a root per evaluator would bring the count back with no unit holding its cap: that case returns to the Owner
+as a scope call at that unit's planning, which is where the placement is chosen. An entry in its inbound list says so.
 
 ### Limits
 
@@ -385,8 +388,8 @@ Each item names where it lands, or the decision that put it out.
   finding's chunk.
 - **Hosted review in chunks, and a chunk as a merge unit:** the `chunked-delivery` cohort. A hosted read stays whole.
 - **Reusing chunk reports across a moved head:** not designed (Limits).
-- **Reading the guard's declaration from the base branch:** `review-request-contracts`' `cf6a71da`, once it names this
-  input (Coordination).
+- **Reading the guard's declaration from the base branch:** `review-request-contracts`, by an entry in its inbound
+  list beside `cf6a71da`. Until it lands, a change can weaken its own closure check (Limits).
 
 ## Coordination
 
@@ -395,10 +398,11 @@ Each item names where it lands, or the decision that put it out.
 - **`review-orchestration-right-sizing`:** the seam is agreed with its session (The series). `104d9860`'s rendering
   half fits its D2.5 and goes to its inbound list at this unit's owner's pass; it settles the entry at its own.
 - **`review-evaluator-launch`:** the series is what it launches from. Whichever is designed second reads the other.
-- **`review-root-placement`:** the series keeps reports outside the root; a placement with a root per evaluator brings
-  the checkout cap back to that unit (`bbb12236`).
-- **`review-request-contracts`:** `cf6a71da` gains the guard's declaration as a review-governing input, through the
-  project manager.
+- **`review-root-placement`:** the series keeps reports outside the root and assumes one root per prepared review. A
+  placement with a root per evaluator returns the cap to the Owner as a scope call (Concurrency; an entry in that
+  unit's inbound list).
+- **`review-request-contracts`:** an entry in its inbound list adds `review.chunk_guard` to the review-governing
+  inputs its `cf6a71da` reads from the base branch.
 - **`frontline-lane-removal`:** its version boundary is one of the two options for the outcome member (Open).
 - **`guidance.ARC`** owns the rule files until `naming-conventions` activates. This unit changes method text only:
   `review-chunking.md`, `code-review.md`, `code-review-standard.md` and `adversarial-review.md`.
@@ -422,7 +426,8 @@ Each item names where it lands, or the decision that put it out.
   disposition report's positional `F` labels (`reportEntries`) and their map back to findings are the ask's rendering,
   which fits `review-orchestration-right-sizing`'s D2.5 (its session, 7:29 am CT). That half is routed to its inbound
   list, and its owner's pass settles it; if it is not admitted there, it returns to the Owner as a scope call.
-- `bbb12236`: re-pointed from the retired `review-checkout-lifecycle` to `review-root-placement`. With one root per
-  pass the cap it asked for has nothing to bound; it returns only with a root per evaluator.
+- `bbb12236`: re-pointed from the retired `review-checkout-lifecycle` to `review-root-placement`'s placement choice.
+  With one root per pass the cap it asked for has nothing to bound. A root per evaluator would return it to the Owner
+  as a scope call at that unit's planning (Concurrency).
 
 ---
