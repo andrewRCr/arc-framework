@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** generate-tasks Step 1 — inbound entry check, then resolve depth and Class (`Heavy`) and generate the task list
 
-- **State at Handoff:** `24c68ae669ba187929dc0d6f7066e2fcf37bb07f`
+- **State at Handoff:** `b775ec2b89acc6a04d7236f67b5f488edc607912`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
 
 - **PR URL:** [none]
@@ -41,21 +41,18 @@
 
 ### Additional Context
 
-- The draft was captured as formalization-ready with Class `Light` on the Owner's word (2026-12-08, 3:27 pm CT), without
-  a further review look. That waiver answered this draft's capture only; create-spec's own review is not waived.
-- The Owner's choice for this unit's evaluator and design-review runs: Codex, not Claude ("use codex, not claude, for
-  these", said for the walk's evaluator runs and kept for the design reviews).
-- `cohort-review-right-sizing.md` still describes this unit as holding the lane's removal (one unit, about 13,400 lines
-  deleted, ahead of `review-source-authority`, with `2b684c4c` in its inbound list). Those lines predate the split and
-  the entry's move: `frontline-lane-removal` holds the removal, `review-orchestration-right-sizing` holds `2b684c4c`,
-  and this unit is the default alone. The project manager was told at the split; the record's edit is theirs with the
-  Owner.
-- Settled with other sessions after capture: `review-orchestration-right-sizing` now depends on
-  `frontline-lane-removal`, holds the full-protection Errand's push moving behind its review, and withdrew its "stored
-  review shapes only gain" rule (the Owner, 3:49 pm CT). Still open, not blocking create-spec: personal inbox capture
-  `dc02b5e4` is moot since the split and is the Owner's to delete.
-- The walk's command results, the four review reports with their prompts, and the boundary trace's two inventories are
-  kept in this unit's runs folder outside the repository; the throwaway walk projects were in a session scratch folder
-  and may be gone.
+- The post-compaction recovery audit of 2026-12-09 stopped on load-set drift: its only drift was the current workflow
+  moving from `create-spec` to `generate-tasks`, which this session's finalize made. The Owner acknowledged that stop
+  and approved the handoff (7:11 am CT). Its marker was left pending, as the recovery workflow requires.
+- Gate 1 (7:04 am CT): the Owner asked whether a project that meets review on by default can set
+  `review.standard_sources: []` and carry on unblocked. Answer: yes. With an empty list `resolveReviewPolicy` returns
+  `no-op` before it reads any attempt, so a cancelled prepared pass does not hold the work. A review already under way
+  stops only where D3 says, until it is run, cancelled or answered. The notes' test inventory carries this as the off
+  value's main recovery case. Keep `arc init`'s and the remedies' wording true to it when writing D5's texts.
+- The Owner's choice of reviewer for this unit: Codex, not Claude. It was said for the walk's evaluator runs and kept for
+  the design reviews and create-spec's spec review. It was not restated for generate-tasks' review.
+- The cohort record still lists this unit as `Light` in its split paragraph. The Class has been `Heavy` since the Owner's
+  7:12 pm CT decision on 2026-12-08. That record's edit is the project manager's, with the Owner.
+- Personal inbox capture `dc02b5e4` has been moot since the split and is the Owner's to delete.
 
 ---
