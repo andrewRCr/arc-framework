@@ -286,9 +286,9 @@ operation (`withOperationIdentity`): 19 `config` reads in one run. Each bound co
 resolved identity. No configuration answer is shared beyond one operation.
 
 **Decoded results are shared by reference.** The session returns the same result to every caller, under the read-only
-types results already carry, and copies nothing. No runtime freeze is claimed: some parsers' results hold maps
-(`kinds/meta/line-reading.ts`), which a freeze does not protect. A write path does not read through the session, so a
-kept result does not reach the three paths that edit parsed metadata (`capturedGroupMetadata`, `preserveSiblingLineage`,
+types results already carry, and copies nothing. No runtime freeze is claimed: `RecordParser` returns `unknown`, so a
+result may hold what a freeze does not protect, a map for one. A write path does not read through the session, so a kept
+result does not reach the three paths that edit parsed metadata (`capturedGroupMetadata`, `preserveSiblingLineage`,
 `withdrawComposedMetadata`).
 
 ### Reads sized by need
