@@ -4863,6 +4863,19 @@
 
 - _Captured during:_ `local-review-default` create-spec, routing entries `ff3a7670` and `037c7786` (2026-12-08).
 
+### `[ ]` **Let an Errand take more than one folded capture, so closing it removes each**
+- _Created:_ `2026-12-09`
+- _Id:_ `f8b3aee9`
+
+- _Observation:_ `arc errand open --from-inbox` moves one capture into the Errand's description, and `arc errand link`
+  refuses a second ("already linked to another inbox capture"). When a queue folds several captures into one Errand,
+  the others stay in the inbox after it lands, still reading as open work: `177ed4f4` and `9c736256` after
+  `recover-cursor-advance` (#1481), and `33f18746` folded into `portability-verdict`. Each needs a drain to remove it
+  by hand.
+- _Approach:_ let `arc errand link` move further captures into an open Errand's description, so abandonment returns
+  them all and close removes them all.
+- _Captured during:_ `guidance.ARC`'s guidance queue, item 6, 2026-12-08 (Owner-approved friction capture).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
