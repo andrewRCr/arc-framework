@@ -20,3 +20,26 @@
   a workaround for this gap.
 
 - _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; route confirmed by the Owner at 7:26 pm CT.
+
+### `[ ]` **Have ARC hand a launched evaluator its inputs, a successor's prior findings among them**
+- _Shapes:_ `Scope boundary — In: the inputs ARC hands a launched evaluator, a successor's prior findings among them`
+- _Created:_ `2026-12-09`
+- _Id:_ `ceddf895`
+
+- _Observation:_ When a local carrier runs code review through `adversarial-review`, the authoring session composes
+  the evaluator's brief, and from pass two onward that brief carries `prior-findings`: the earlier pass's findings as
+  reported. `review-evaluator-isolation` counts those as assigned on the evaluator's statement and shows them in the
+  disclosure line, and `arc review local attest` checks nothing about them. A lookup in the lane's history was designed
+  and withdrawn (the Owner, 2026-12-08, 8:29 pm CT): it could check a name the caller supplies, not the text handed
+  over, and a same-kind rerun shares its operation id with the run it replaced. So attest does not stop a later pass
+  that was handed a report the lane never recorded.
+
+- _Approach:_ When ARC launches the evaluator it can compose the inputs itself from its own records: the instruction
+  text, and for a successor the earlier pass's recorded findings. What the evaluator was handed is then ARC's text, and
+  nothing in that place is the caller's. A chunk's required prior findings stay with `chunk-scope-binding`'s driver
+  (`84e06486`); this entry covers a whole pass's successor. Entry `2ab1e147` in this list names a sentence in
+  `code-review.md` to remove; `review-evaluator-isolation` no longer writes that sentence (withdrawn at 8:29 pm CT), so
+  that step falls away.
+
+- _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; route confirmed by the Owner at 8:29 pm CT.
+
