@@ -837,4 +837,45 @@ changed text and no repair round proposed after it:
   `code-review.md` § Findings round names the verified-fix replay as the performed response and § Author check the
   standalone route.
 
+#### Third fix check (2026-12-08; not clean)
+
+- **Version reviewed:** draft `ad8311b669cd2eb5ec30cb367a0a950f174bd2b15f569beb9ea483c7ebd29f4b`, against the draft the
+  second fix check read (`488c1998…`); notes `f3e567a90191120627cf0d6957b864a0b99b5f1d2d979b175f1088506ab0275a`.
+- **Look:** one fresh reviewer on the same route, on a rebuilt clone holding both versions, given the second fix check's
+  findings as reported and the approved actions by locus. Its brief carried the review bar with the third rule as
+  narrowed at 8:29 pm CT. Runner: independent, no author-side session files loaded. 539 s. Look files: prompt
+  `68b8175da4c5d6a67e1d91e38e6ad7d1dd4a6495b7e4efe940fcd4c2eeb06911.md`; report
+  `f2f435651cc24851c752848f4abbce13595f450a1991aca3359188c4bc48ad28.md`.
+- **Result:** 9 findings, each checked at the symbol it names: 6 material and 3 corrections. Causes, none new: the chunk
+  checks' purpose sentence (F1); the stopped or discarded result the session holds, and its costs (F2 to F5); where the
+  line is shown (F6). Material findings by fix check: 10, 7, 6.
+- **Withstood:** the withdrawal of the line from both publication-facing reads; deferring a standalone report through
+  the response, the fix commit and its replay, for an ordinary replacement with findings; the stated wait for a pending
+  review with no receipt.
+
+Findings as verified:
+
+- **F1** (major). The narrowed sentence says "names as handed to it"; the two checks cover a report named as assigned
+  from this pass. A sibling report the caller hands a chunk outside the procedure is caller-directed: a separation
+  failure the Owner can accept, with no writer match required.
+- **F2** (major). The cost of a contributor's missing answer leaves out a sibling that read its report in the shared
+  root before the writer returned (`adversarial-review.md` runs ready scopes concurrently).
+- **F3** (major). The three points at which a discarded run's report is taken up leave out a replacement that ends
+  without a receipt: attest records a failed result as `terminal-failure`, and cancel answers `terminal-operation` for
+  an attempt already ended.
+- **F4** (major). A chunk the session replaces when it returns reaches no stop, so the loss statement, which starts at
+  an attest stop, does not cover its findings; a report left only in the root is removed when attest releases it (`git
+  clean -fdx`).
+- **F5** (major). The wait and the rerun apply before the Owner answers; after a replacement is recorded, resume answers
+  `review-complete / reduce` and the loss is the comparison alone. Asks that were not dropped do not bound how often a
+  report is lost.
+- **F6** (major). A result attest records as the head moves is returned as `stale-target / prepare-current-target` with
+  the receipt recorded; neither a findings ask nor a clean report follows, so "once for each local result" claims too
+  much.
+- **F7** (correction). Rereading the line through resume or reduce needs the operation's record, which another clone
+  lacks on the repository-backed path.
+- **F8** (correction). The review copy's export also requires off-branch storage.
+- **F9** (correction). A superseding response accepts its expected dirty paths (`confirmLocalReviewCorrectionTarget`);
+  the clean-checkout requirement is the ordinary response's and the replay's.
+
 ---
