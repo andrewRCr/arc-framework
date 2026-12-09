@@ -547,3 +547,17 @@ The draft holds each decision, by subject. Settled so far:
   `recordHostedAwaitAttempt` and `consumedPass` as above; `BASE_REF_CHANGED_EVENT` and `BASE_REF_FORCE_PUSHED_EVENT` are
   both in GitHub's timeline enum, read from its schema. The draft and cohort record were searched for the replaced
   wording, and none remains.
+- The author's walk of the rewritten answer before the second narrow check, 7:50 to 8:15 pm CT, after ARC's
+  post-compaction recovery. Every history Carried to the spec lists reproduces under the rule as worded (script sha256
+  `0106c379f44a7496215d094dc5c63fbabce3296cc292b751ff8a4d91ded57325`, results
+  `784993e0b0244bd01b67b9bc8e3afb121a071620f40ec788b1ac20c081813d23`, kept in the run folder under
+  `open-question-check-2/`). Five corrections folded inline, as carrying out the approved actions: what a request and a
+  completion check today (`resolveHostedProgressContext` requires an open pull request that targets the configured base,
+  `resolveHostedAwaitResult` accepts a completion only against an acknowledged request, and `observeHostedReview` checks
+  the head only), replacing "each step checks the head only"; what a failed observation and a head with no single merge
+  base do; the refusal's cost where a local source exists and no earlier read stands; and the refused completion's
+  standing stated at closure's chain and at What ends a review lane. Two gaps found that change what the 7:37 pm
+  decision says, so they wait on the Owner and are not folded: a pull request retargeted during the pass and left
+  retargeted passes both observations of the configured base, and a provider that began reading before the request, as
+  an automatic review at the push can, read at a moment the first observation does not bound. `observeHandle`, the
+  adapters' observation without a request, has no caller.
