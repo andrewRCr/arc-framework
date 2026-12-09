@@ -380,6 +380,10 @@ The planning and review history of this work unit.
   the remote move and follow. Also folded within the approved actions: F5 names the Errand, F3 moves the per-command
   assertions it cuts into § For the spec, and the header's Readiness line, § Decided's dates and § Continuity's Next
   line are brought current.
+- **Fix check, round 1 since pass 4,** launched 6:53 am CT (Owner, 6:44 am): independent, headless Codex on a fresh
+  disposable clone at `a6cb1bece0` with `9b622b2c03` available. Supplied: both kept versions of the draft (pass 4's
+  `b5ed128c….md` and the settled `f736cf56….md`), the notes extract, the upstream chain, pass 4's report and what was
+  changed for each finding by locus. Prompt kept as `5cf12005….md`; settled notes kept as `3a6a2622….md`.
 
 ## Moved from the draft at its consolidation
 
