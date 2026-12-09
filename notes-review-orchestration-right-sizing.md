@@ -398,3 +398,20 @@ The draft holds each decision, by subject. Settled so far:
   `90c88abef613270308f93921fcf8eea887a7659a9f9dbc0f9e0e83afa4d978bf`), round 3's report, the three earlier reports as
   context, an account of the change, and the four earlier looks' history scripts with round 3's printed results. Prompt
   look file `4c50cb497f25f22aba1b79d048999b8019cb81865e179a93bd7c8bb31586e401.md`.
+- Fix check, round 4 and last, returned at 6:15 pm CT after 433 seconds: 1 critical, 4 major and 1 minor, gate not met,
+  runner independent with no session files loaded. Report look file
+  `2fd346339f5ed9722dcc2144d832d6e0f86edd23b6706f9c08970e04ac58f9c8.md`; its probes and its run of the rule over the
+  earlier histories are kept with it. Verified by the author, 6:16 to 6:24 pm CT: all six supported, and its four fresh
+  results reproduce. Labels: F1 two equal merge-base observations do not witness the diff a hosted reviewer read
+  (critical); F2 the stop's base, observed when the response is confirmed, absorbs a base move made after the Owner's
+  approval; F3 the cohort record still states the carry as what the head would land; F4 a hosted read refused as a
+  starting point can leave a hosted-only unit with no reader for the difference; F5 the acceptance cases say the rebase
+  histories carry, and one of them reads `A fix` (major); F6 the non-goal's cost still counts intermediate reconcile
+  heads (minor). Origins: F1 and F4 in the hosted-read condition round 3's repairs wrote, F2 in that round's repair of
+  the stop's base, F3 and F5 propagation the author missed (the cohort line was left on purpose and the account said
+  the record had not changed), F6 a reworded sentence. The stop set at 6:05 pm CT has fired: material defects in design
+  the round-3 repairs wrote, so no further round runs. Signal, apart from that stop reason: sustained non-convergence
+  at the moved-head rule, 25, 12, 7, 8, 5 across the pass and four rounds. One precondition is shared by F1, F2, F4 and
+  round 3's finding 4: base takes one of the change's own commits, so the head's merge base with base changes without a
+  base merge in the head, while a hosted request, a read or a fix response is in flight. Everything else in the rule
+  decided every kept history as written in rounds 3 and 4.
