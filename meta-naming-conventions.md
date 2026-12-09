@@ -18,7 +18,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-work-unit Step 4 — Publish the work branch
+- **Next Action:** Task 1.1.a — write the leftover-term check into `notes-naming-conventions.md` § Leftover-term check
 
 - **State at Handoff:** `d405599332422eefcf4977a13a1d69a3377f1f71`
 - **Commit at Handoff:** `6ce6ecd1be4fc43b4cbc7098da77d639ade7a460`
