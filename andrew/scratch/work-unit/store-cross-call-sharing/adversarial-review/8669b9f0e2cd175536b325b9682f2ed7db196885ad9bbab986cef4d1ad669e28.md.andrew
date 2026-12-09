@@ -1,0 +1,149 @@
+findings:
+  - title: An equal-tip re-read can restart on a write made by its own merge
+    severity: major
+    locus: "Draft § The pull’s skip, D21, ADR disposition, and § For the spec"
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/sync-pull-lifecycle.ts:80–101,171–184` can pass both a
+      requested history ref with no route and a late live ref routed to that same history. In
+      `sync-merge.ts:50–63,99–115`, the history ref sorts first and the later route can update it.
+      The read-only probe in `review-probes/fold-probes.mjs` exercised the route builder and merge
+      order with in-memory ports. The existing late-live case in
+      `packages/arc-framework/__tests__/integration/store-ref-history-control-provenance.test.ts:97–121`
+      checks that such a route advances retained history.
+    rationale: >-
+      The proposed final comparison can see the merge’s own write and restart even in an isolated
+      copy. Excluding routed destinations from the skip and retrying after an intentional write are
+      different behaviors. The draft accounts only for another writer. Its stated cost of one Git
+      start per pull also misses that the shared-ref and item-ref loops can each perform a re-read.
+    fails: "Propagation and completeness of D21’s outcomes and cost, and new failure behavior."
+
+  - title: Recursive archive freezing can turn an entry diagnostic into a thrown read
+    severity: major
+    locus: "Draft § The read session, Decoded results are shared frozen, D15, and § For the spec"
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/tree-content.ts:15–24` and `tree-enumeration.ts:38–57`
+      preserve invalid filename bytes in `RefTreeEntry.rawPath`. `archive-read.ts:85–101` and
+      `entry-path.ts:16–25` retain a nonempty `Uint8Array` in the decoded folder. The probe ran the
+      parsing and path functions and confirmed that freezing the byte view throws, while freezing
+      its enclosing entry leaves the bytes mutable. `review-evidence/proto4-report.md` says the
+      prototype kept those bytes private and copied them on return.
+    rationale: >-
+      The parser-kind exemption leaves archive path evidence uncovered. The draft needs to state
+      whether folders carrying those bytes are reused and how their bytes are kept private.
+    fails: "Closure of immutable sharing, behavioral grounding of the prototype claim, and new failure behavior."
+
+  - title: The version rule leaves keeper failure on ordinary listings undefined
+    severity: major
+    locus: "Draft § The read session, Its version, D10, and § Scope boundary"
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/read.ts:161–186` calls `saveCapturedManifest` before
+      returning even an absent live listing and converts `RefGitLockError` into a listing refusal.
+      The probe exercised that path. `lib/store/read.ts:57–63` permits a listing without `asOf`, but
+      `lib/store/kinds/review/evidence-root-selection/loader.ts:111–124` requires the anchor.
+      The locus Candidate fix probe reaches the disposition listing through
+      `scripts/review-gate/policy/candidate-review-fix-continuation.ts:215–220`.
+    rationale: >-
+      The draft says unversioned reads continue after a keeper refusal and also says consumers keep
+      their existing failure policy. For listings, those statements leave three materially different
+      outcomes open: preserve the refusal, return a listing without `asOf`, or return a token whose
+      retention failed. The choice affects the refusal seen by the Candidate authority reader and
+      the anchors other consumers receive.
+    fails: "Closure of the keeper-failure policy and propagation and completeness of its consumers."
+
+  - title: Incremental view selection leaves the fan-out anchor unspecified
+    severity: major
+    locus: "Draft § Command start and fan-out, View selection captures once, and inbound 915f593c"
+    evidence: >-
+      `packages/arc-framework/src/lib/store/projection/engine-start.ts:81–87` writes back before
+      incremental refresh. `fan-out.ts:60–75,182–190` holds one memoized source and version across
+      the writer and siblings. Through `refresh.ts:49–62`, `refresh-plan.ts:65–66`, and
+      `refresh-owners.ts:20–28`, that source reaches `view-selection.ts:51–54`, which obtains the
+      anchor from `source.version()`. `spawn-materialization.ts:67–87` also reaches held refresh for
+      an already indexed checkout. The probe confirmed that sibling selectors reuse the round token
+      and that choosing a fresh live version changes `asOf` after a write.
+    rationale: >-
+      The start hook can reach selection after write-back, whereas the proposed session closes
+      before writes. Fan-out already has a round version. Opening a live session per target can
+      select membership at a later version than the round’s change window and repeat work across
+      siblings. The design needs both the start-hook ordering and the fan-out anchor.
+    fails: "Closure, propagation and completeness of the projection caller sweep, and new failure behavior."
+
+  - title: Project status does not expose which current name a live dependency resolved to
+    severity: major
+    locus: "Draft § The latency check, What a measured run must show, D22–D23"
+    evidence: >-
+      `packages/arc-framework/src/lib/status/project-view.ts:850–894,926–938,953–1000,1093–1149`
+      uses resolved slugs for depth banding and exports the written dependency names and
+      satisfaction. `handlers/status/views.ts:116–128` emits that result. The probe showed that
+      resolving a live alias can change the warning and depth while leaving the dependency names
+      and facts identical.
+    rationale: >-
+      The required live-alias assertion asks the built CLI for a relationship its output does
+      not expose. The fixture needs an observable lookup-dependent result for each seeded alias,
+      such as a specific depth or readiness outcome, or the output contract needs to expose the
+      resolved relationship. The retired-warning branch already has a distinguishing observable.
+    fails: "Closure and behavioral grounding of the dependency assertion."
+
+  - title: The apply guards have different observation boundaries and absence codes
+    severity: minor
+    locus: "Draft § Former names, What binds an apply, added frequency and cost bullet"
+    evidence: >-
+      `packages/arc-framework/src/lib/user-reference-reconcile.ts:640–663` revalidates the personal
+      plan before batching the edited inboxes without transition observations.
+      `lib/work-unit/prepared-lifecycle-write.ts:55–64` propagates a read refusal verbatim, while
+      `lib/store/record-observations.ts:23–41` reports `version-conflict` when an observed record
+      disappears. The probe confirmed both codes.
+    rationale: >-
+      This is a correction to the summary. The personal re-read can return `not-found`, and a later
+      transition change can land before the inbox batch without triggering that guard. The bullet
+      gives the rerun cost and the duration of the window. It gives no expectation of how often a
+      competing operation touches a guarded record in that window.
+    fails: "Behavioral grounding and propagation of the apply guards’ stop conditions and frequency."
+
+  - title: The underscore exception applies to names that require alias discovery
+    severity: minor
+    locus: "Draft § What a unit’s session start reports, user-reference bullet, and D20"
+    evidence: >-
+      `packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts:115–149` finds no alias
+      candidate in `_retired-unit_` alone. `side-effects/discharge-dep-edges.ts:636–653` also passes
+      enumerated transitions to `planReferenceReconcile`. `reference-reconcile.ts:111–133,209–224,337–346`
+      supplies a canonical abandoned name and reports its underscored mention. The probe confirmed
+      that the enumerated name matches without a plain mention.
+    rationale: >-
+      This is a correction to the exception’s scope. Names already supplied by the transition
+      inventory can be reported when all their mentions are underscored. The slot and alias-discovery
+      decisions still hold.
+    fails: "Behavioral grounding and propagation of D20’s exception."
+
+  - title: The retained Errand listing repeats identity decoding
+    severity: minor
+    locus: "Draft § What a unit’s session start reports, Errand table row and explanation"
+    evidence: >-
+      `packages/arc-framework/src/lib/errand/store-discovery.ts:24–37` restricts the listing to active
+      Errands. `handlers/status/store-session.ts:59–71` and `lib/locus/store-identities.ts:29–33`
+      acquire it separately. `store-discovery.ts:55–59,66–78` calls
+      `deserializeTransientIdentityRecord` per acquisition, and `lib/errand/identity-record.ts:150–156`
+      parses the record’s JSON.
+    rationale: >-
+      This is a correction to the row’s scope and cost. The two consumers can share the Store
+      decode of active records and still independently deserialize those records to build their
+      identity evidence. The decision to retain the row stands.
+    fails: "Behavioral grounding of the retained listing’s scope and decode."
+
+withstood:
+  - >-
+    The empty refmap removes the configured exact-commit mapping into `refs/replace/` and still
+    permits the configured tag update. The Git 2.55 dry run in `review-probes/verify-refmap.sh`
+    observed both and left refs unchanged.
+  - >-
+    An explicit `version()` refusal follows the existing freshness, seed, and identity-discovery
+    failure paths. The source probe also confirmed that losing the keeper compare-and-swap returns
+    a token after the manifest trees were written.
+  - >-
+    The store-directory refusal stops at the first detected disappearance during a rare layout
+    migration and costs one command rerun. The pull’s internal restart stays outside the session boundary.
+  - >-
+    The locus frame retains Errand and claim acquisition diagnostics, and the dedicated Errand slot
+    stays in the unit checkout. The other probe gates can move independently.
+
+verdict: "Andrew, the fold resolves some prior findings but leaves material gaps and introduces new failure cases. Scope fold, runner independent, no session files loaded. Both draft versions were available. The notes review-record revisions and named state-store records were unavailable. The initial Git status may have refreshed local index metadata."
