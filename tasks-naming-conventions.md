@@ -317,8 +317,8 @@ passes.
     - The move, the recipe and the manifest:
         - `in-flight-scope-check.md` moves with the folder and keeps its name. `park-`, `promote-` and
           `reopen-work-unit.md` have no recipe entry and gain none.
-        - The `integrate-work-unit.md` key in `packages/arc-framework/read-budget.json` follows the move, at its recorded
-          size.
+        - The `integrate-work-unit.md` key in `packages/arc-framework/read-budget.json` follows the move, at its
+          recorded size.
     - Source literals and visible text:
         - The loaders: `lib/load-set/projection.ts`, `lib/recover/audit.ts`, `lib/recover/integration-correction.ts` and
           `commands/agenda/cold-start.ts`, with any CLI text naming these workflows.
