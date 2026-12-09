@@ -4821,7 +4821,9 @@
 - _Approach:_ Read what CodeRabbit's left end is on a full review and on an incremental one, from live pull requests.
   If it is the head's merge base on a full review, say whether a receipt whose left end differs from the hosted read's
   diff base could be refused as a starting point, and what Codex offers in its place. The result goes to the Owner as
-  the limit's route to closing; the probe decides nothing.
+  the limit's route to closing; the probe decides nothing. A range closes the limit only if it is bound to the result
+  credited on every result path: CodeRabbit's is read on its summary-clean path only today, and its findings and
+  approval paths extract none (narrow check 3, finding 4).
 
 - _Captured during:_ `review-orchestration-right-sizing`'s `create-spec`, the second narrow check of the open
   question's answer (the Owner, 2026-12-08, 8:29 pm CT).
