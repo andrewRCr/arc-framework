@@ -47,18 +47,9 @@ and those renamed-path terms, and the tests that pin its literals pass.
 - _Goal:_ `arc design-unit reconcile [slug]` runs with `arc wu reconcile`'s options and behavior, described as "Current
   design-unit operations". Everything that emits or compares its argv uses the new path, and `arc wu` no longer exists.
 
-    - The sites come from 1.1.d, with § 2.2's list as the baseline: the command and help, the argv emitters, the
-      consumer `withPausedCurrentWuActions` (`lib/session-init/paused-current-wu-actions.ts`), and the tests.
-    - The schema ID follows the command path through `commandInputSchemaId` (`lib/command-input/registry.ts`). The
-      session-envelope slot `current-wu-reconcile` and its schema keep their names.
-    - `integrate-work-unit.md` and `resume-work-unit.md` change in both copies, with their install hashes (notes
-      § Execution rules 6).
-    - Build `test-first` (one behavior at a time):
-        - `arc design-unit reconcile` reconciles as `arc wu reconcile` did, and `arc wu` is refused as an unknown
-          command
-        - the session envelope's `current-wu-reconcile` slot carries the new argv
-        - a paused unit's envelope still swaps the reconcile command for resume guidance
-        - the command-input schema ID reads `command-design-unit-reconcile-input`
+- _Outcome:_ The group token and description, 106 command-path and argv literals in source and tests, and both
+  workflows in both copies, with their install hashes, moved to `design-unit`; a new e2e assertion shows `arc wu`
+  refused as unknown. A clause trim leaves `integrate-work-unit.md` 5 bytes smaller. Commit `3445bf2408`.
 
 ### `[ ]` **1.3 Visible text: design-unit lifecycle verbs and work-item records — § 2.1**
 
