@@ -3,7 +3,7 @@
  *
  * Usage: node scripts/link-skills.mjs [checkout...]   (default: the checkout holding this script)
  *
- * Each skill under `.arc/system/.internal/skills/` gets a link at `<harness>/skills/<name>`, for every harness folder
+ * Each `arc-*` skill under `.arc/system/.internal/skills/` gets a link at `<harness>/skills/<name>`, for every harness folder
  * the checkout already has, so the harness reads the current skill text. A missing skill is linked; a copied skill
  * folder holding only generated files, or a link that resolves elsewhere, is replaced; a folder holding anything else
  * is left and named on stderr.
@@ -30,7 +30,8 @@ async function canonicalSkills(root) {
   if ((await stat(directory)) === null) throw new Error(`${root} has no canonical skills at ${CANONICAL}`);
   const names = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
-    if (entry.isDirectory() && (await stat(join(directory, entry.name, "SKILL.md"))) !== null) names.push(entry.name);
+    if (!entry.name.startsWith("arc-") || !entry.isDirectory()) continue;
+    if ((await stat(join(directory, entry.name, "SKILL.md"))) !== null) names.push(entry.name);
   }
   return names.sort();
 }

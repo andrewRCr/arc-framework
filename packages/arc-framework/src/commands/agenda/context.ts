@@ -5,11 +5,10 @@ import { resolveLoadSetManifest, type LoadSetSessionType } from "../../lib/load-
 import { readSessionNotesFields } from "../../lib/store/session-notes-fields.js";
 import { parseLifecycleMetaContent } from "../../lib/store/lifecycle-meta-content.js";
 import type { DerivedWorkUnitSubject } from "../../lib/locus/role-derivation.js";
-import { familyOf, type FamilyId } from "../../lib/store/catalog.js";
+import { familyOf, KIND_SHAPES, type FamilyId, type KindId } from "../../lib/store/catalog.js";
 import type { HistoryEntry, Store } from "../../lib/store/contract.js";
-import { OwnerIdentitySchema, recordReferences, sameReference, type RecordReference, type StateVersion } from "../../lib/store/identity.js";
+import { OwnerIdentitySchema, recordReferences, sameReference, type OwnerIdentity, type RecordReference, type StateVersion } from "../../lib/store/identity.js";
 import type { StoreRefusal } from "../../lib/store/refusal.js";
-import { FAMILY_REGISTRY } from "../../lib/store/registry.js";
 import type { AgendaCompileInput } from "./compile-input.js";
 import { compileResumeReads, renderCheckoutHistory, selectedAgendaContext, type AgendaResumeReadContext } from "./reads.js";
 import type { AgendaStep } from "./schema.js";
@@ -117,7 +116,7 @@ async function readHandoffFields(input: AgendaCompileInput, context: ResolvedCon
   const meta = parsed.success ? parsed.data : null;
   return { metaContent: record.content, sessionType: meta?.sessionType ?? null,
     sessionContextAbsent: meta !== null && (meta.sessionContext ?? "").trim() === "",
-    freshness: () => compileStateFreshness(store, meta?.stateAtHandoff ?? null, record.reference, input.envelope.identity.identity) };
+    freshness: () => compileStateFreshness(store, meta?.stateAtHandoff ?? null, record.reference, meta?.cohort ?? null) };
 }
 
 function enteringWorkUnit(input: AgendaCompileInput): DerivedWorkUnitSubject | null {
@@ -155,67 +154,93 @@ export async function compileCheckoutFreshness(input: AgendaCompileInput): Promi
   return (await readHandoffFields(input, context, null)).freshness();
 }
 
-type FreshnessStore = Pick<Store, "version" | "changes" | "list">;
+type FreshnessStore = Pick<Store, "version" | "changes" | "list" | "read">;
+
+/** The families whose records an owner of this type holds. */
+function ownedFamilies(type: "work-item" | "cohort"): FamilyId[] {
+  return [...new Set((Object.keys(KIND_SHAPES) as KindId[]).filter(kind => KIND_SHAPES[kind].owner === type).map(familyOf))];
+}
 
 /**
- * Compare the meta's recorded handoff state with the store's current version, listing each change since.
+ * Compare the meta's recorded handoff state with the store's current version, listing each change since to the
+ * entering work unit's own records and its cohort's.
  *
- * The handoff write that recorded the baseline lands after it, so it is not a change since the handoff.
+ * The handoff write that recorded the baseline lands after it, so it is not a change since the handoff. Other units'
+ * records, other cohorts' and personal records are not this unit's state, so the comparison never reads them.
  * @param store - The off-branch store the meta lives in.
  * @param baseline - The meta's `State at Handoff`.
  * @param metaReference - The entering work unit's exact meta reference.
- * @param identity - The resuming identity, whose personal history needs a saved lower bound after a handover.
- * @returns A freshness note, or nothing when no change landed since the handoff.
+ * @param cohort - The meta's `Cohort` path, whose last segment names the unit's own cohort.
+ * @returns A freshness note, or nothing when no change to the unit's records landed since the handoff.
  */
 export async function compileStateFreshness(store: FreshnessStore, baseline: StateVersion | null,
-  metaReference: RecordReference, identity: string | null): Promise<Note | null> {
+  metaReference: RecordReference, cohort: string | null): Promise<Note | null> {
   const note = (text: string): Note => ({ type: "note", surface: "freshness-gap", text });
   if (baseline === null) return note("There is no handoff baseline for this session.");
   const current = await store.version();
   if (current.status === "refused") return unavailableFreshness(current.refusal);
   if (current.result === baseline) return null;
-  const changes = await store.changes({ from: baseline, to: current.result });
+  const owners = await unitOwners(store, metaReference.owner, cohort, current.result);
+  if (!Array.isArray(owners)) return owners;
+  const references = await unitReferences(store, owners, [baseline, current.result]);
+  if (!Array.isArray(references)) return references;
+  const changes = await store.changes({ from: baseline, to: current.result, references });
   if (changes.status === "refused") return unavailableFreshness(changes.refusal);
   const handoff = findBaselineWrite(changes.result, baseline, metaReference);
-  const handoffOwner = handoff?.owner ?? null;
-  const entries = changes.result.filter(entry => entry !== handoff?.entry);
-  const since = handoffOwner !== null && identity !== null && handoffOwner !== identity
-    ? await boundedHandoverChanges(store, baseline, identity, entries) : entries.filter(entry => visibleTo(entry, identity));
-  if (!Array.isArray(since)) return since;
+  const since = changes.result.filter(entry => entry !== handoff);
   if (since.length === 0) return null;
   const metaChanged = since.some(entry => isEnteringMeta(entry, metaReference));
   return note(`State changes since handoff ${baseline}:\n${since.map(describeChange).join("\n")}\nMeta changed: ${metaChanged ? "yes" : "no"}.`);
 }
 
-async function boundedHandoverChanges(store: FreshnessStore, baseline: StateVersion, identity: string,
-  entries: HistoryEntry[]): Promise<HistoryEntry[] | Note> {
-  const recipient = OwnerIdentitySchema.parse({ type: "person", name: identity });
-  const personal = new Set(entries.filter(({ reference }) => reference.owner.type === "person" && reference.owner.name === identity));
-  const bounded = new Set<FamilyId>();
-  for (const family of new Set([...personal].map(({ reference }) => familyOf(reference.kind)))) {
-    const listing = await store.list({ family, owner: recipient, asOf: baseline });
+/**
+ * The unit's own owner and, when its meta names one, the exact owner of the cohort the comparison's end holds under
+ * that name. Reading the name at that state keeps the selection right when the cohort is removed, replaced or renamed
+ * after it.
+ */
+async function unitOwners(store: FreshnessStore, unit: OwnerIdentity, cohort: string | null,
+  current: StateVersion): Promise<OwnerIdentity[] | Note> {
+  const name = cohort?.split("/").at(-1);
+  if (name === undefined) return [unit];
+  const reference = recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name }));
+  const read = await store.read({ reference, asOf: current });
+  if (read.status === "ok") return [unit, read.result.reference.owner];
+  return read.refusal.code === "not-found" ? [unit] : unavailableFreshness(read.refusal);
+}
+
+/**
+ * List the owners' records at both ends of the window, so a record either end holds is compared.
+ *
+ * A record created and removed between the two ends is in neither listing, so the note does not report it.
+ */
+async function unitReferences(store: FreshnessStore, owners: readonly OwnerIdentity[],
+  states: readonly StateVersion[]): Promise<RecordReference[] | Note> {
+  const listings = states.flatMap(asOf => owners.flatMap(owner => owner.type === "work-item" || owner.type === "cohort"
+    ? ownedFamilies(owner.type).map(family => ({ family, owner, asOf })) : []));
+  const references: RecordReference[] = [];
+  for (const input of listings) {
+    const listing = await store.list(input);
     if (listing.status === "refused") return unavailableFreshness(listing.refusal);
     if (listing.result.status === "unreadable") return unavailableFreshness(listing.result);
-    // A complete listing establishes the recipient's family at the baseline, even for newer records in it.
-    if (listing.result.status === "complete") bounded.add(family);
+    if (listing.result.status === "absent") continue;
+    if (listing.result.missed) return unavailableFreshness(missedListing(listing.result.diagnostics));
+    for (const { reference } of listing.result.records) {
+      if (!references.some(known => sameReference(known, reference))) references.push(reference);
+    }
   }
-  return entries.filter(entry => {
-    const family = familyOf(entry.reference.kind);
-    return FAMILY_REGISTRY[family].scope === "project" || (bounded.has(family) && personal.has(entry));
-  });
+  return references;
 }
 
-/** Keep project changes and the resuming identity's own; another identity's records in the clone are not this session's. */
-function visibleTo(entry: HistoryEntry, identity: string | null): boolean {
-  if (FAMILY_REGISTRY[familyOf(entry.reference.kind)].scope === "project") return true;
-  return identity !== null && entry.reference.owner.type === "person" && entry.reference.owner.name === identity;
+function missedListing(diagnostics: readonly Pick<StoreRefusal, "condition" | "remedy">[]): Pick<StoreRefusal, "condition" | "remedy"> {
+  const [first] = diagnostics;
+  return first ?? { condition: "The work unit's record listing missed records.", remedy: { text: "Repair the work unit's records, then retry." } };
 }
 
-function findBaselineWrite(entries: HistoryEntry[], baseline: StateVersion, metaReference: RecordReference): { entry: HistoryEntry; owner: string | null } | null {
+function findBaselineWrite(entries: HistoryEntry[], baseline: StateVersion, metaReference: RecordReference): HistoryEntry | null {
   for (const entry of entries) {
     if (!isEnteringMeta(entry, metaReference) || entry.content === null || !("verb" in entry.provenance) || entry.provenance.verb !== "handoff-write") continue;
     const parsed = parseLifecycleMetaContent(entry.content);
-    if (parsed.success && parsed.data.stateAtHandoff === baseline) return { entry, owner: parsed.data.owner };
+    if (parsed.success && parsed.data.stateAtHandoff === baseline) return entry;
   }
   return null;
 }

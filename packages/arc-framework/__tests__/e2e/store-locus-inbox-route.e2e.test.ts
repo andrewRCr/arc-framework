@@ -67,7 +67,7 @@ it("lists the inserted ID and version, refuses a stale move, and commits the ref
   const root = await repository();
   const inserted = await insert(root);
   expect(inserted).toMatchObject({ state: "routed", destination: { list: "project", section: "Inbox" } });
-  if (inserted.state === "refused") throw new Error(inserted.reason);
+  if (inserted.state !== "routed") throw new Error(JSON.stringify(inserted));
   const { entryId: id } = inserted;
   expect(id).toMatch(/^[a-f0-9]{8}$/u);
   const saved = await readStoreRecord(root, identity, projectInbox);
@@ -267,7 +267,7 @@ it("preserves an unrelated same-ID capture through refusal and a fresh-ID copy",
 
   const copy = await insert(root, "project", entry.raw.replace(/^- _Id:_.*\n?/mu, ""));
   expect(copy).toMatchObject({ state: "routed" });
-  if (copy.state === "refused") throw new Error(copy.reason);
+  if (copy.state !== "routed") throw new Error(JSON.stringify(copy));
   expect(copy.entryId).not.toBe(id);
   expect(await listing(root, "personal")).toEqual([entry]);
   await invoke(root, ["user", "inbox-remove", "--id", id, "--expected-version", entry.version]);

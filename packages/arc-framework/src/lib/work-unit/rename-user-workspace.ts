@@ -7,6 +7,14 @@
  * @module
  */
 
+import { rename as renamePath, stat } from "node:fs/promises";
+import type { GitExec } from "../git/index.js";
+import { SlugSchema } from "../kernel/index.js";
+import { refuseWriteIfStoreImported } from "../store/store-imported.js";
+import { acquireAdvisoryLock, releaseAdvisoryLock } from "../advisory-lock.js";
+import { getNotesLockPath } from "../user-sync/notes-lock.js";
+import { resolveUserSurfaceResolver } from "../user-surfaces.js";
+
 /** Filesystem boundary for the workspace directory move. */
 export interface RenameUserWorkspaceFs {
   directoryExists(path: string): Promise<boolean>;
@@ -52,4 +60,46 @@ export async function reconcileRenameUserWorkspaceDirectory(
 
   await fs.renameDirectory(paths.source, paths.destination);
   return { status: "moved" };
+}
+
+const nodeRenameUserWorkspaceFs: RenameUserWorkspaceFs = {
+  directoryExists: async (path) => {
+    try {
+      return (await stat(path)).isDirectory();
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+      throw error;
+    }
+  },
+  renameDirectory: renamePath,
+};
+
+/**
+ * Refuse while retired notes writes are sealed, then move the per-identity workspace under the notes lock and report
+ * the resulting directory state.
+ */
+export async function runUserRenameWorkspace(options: {
+  cwd: string;
+  exec: GitExec;
+  identity: string;
+  oldWuName: string;
+  newWuName: string;
+}): Promise<RenameUserWorkspaceDirectoryResult> {
+  await refuseWriteIfStoreImported(options.cwd, options.exec, "projected-files");
+  const oldWuName = SlugSchema.parse(options.oldWuName);
+  const newWuName = SlugSchema.parse(options.newWuName);
+  const resolver = await resolveUserSurfaceResolver({
+    cwd: options.cwd,
+    identity: SlugSchema.parse(options.identity),
+    exec: options.exec,
+  });
+  const lock = await acquireAdvisoryLock(await getNotesLockPath(options.exec, options.cwd, options.identity));
+  try {
+    return await reconcileRenameUserWorkspaceDirectory(nodeRenameUserWorkspaceFs, {
+      source: resolver.workUnitRoot(oldWuName),
+      destination: resolver.workUnitRoot(newWuName),
+    });
+  } finally {
+    await releaseAdvisoryLock(lock);
+  }
 }

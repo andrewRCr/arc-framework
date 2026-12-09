@@ -30,7 +30,7 @@ it("retains the selected handoff subject while paths follow marker changes", asy
   const exec: typeof boundary = (command, args, options) => boundary(command, args, { cwd, ...options });
   const raw = createExecaRawGitExec(cwd);
   const context = await createSessionStatusContext(cwd, exec, raw, raw, undefined, { store: h.store });
-  const settings = resolveAllSettings({ cwd, exec, readFile: context.io.readFile });
+  const settings = resolveAllSettings({ cwd, exec });
   const probes = createHandoffProbes(context, settings);
   expect(await probes.sessionNotesPath()).toBe(join(cwd, ".arc", "active", "current", "meta-current.md"));
   const replaced = await replaceWorktreeMarkerGeneration(cwd, created.bytes, { ...marker, createdFor: boundWorkUnitSubject(advanced) });

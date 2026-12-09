@@ -74,7 +74,7 @@ export async function inspectSyncWorktree(input: {
     const skipped = (action: string): LegOutcomeRecord => ({ action, result: "skipped", detail: reason });
     const storeLeg = input.stateOffBranch
       ? { state: { pull: skipped("pull"), push: skipped("push") } }
-      : { notes: skipped("skip") };
+      : {};
     if (!opts.dryRun) {
       await writeSyncAuditEntry({
         cwd, identity: input.identity, interlockState: input.interlockState,
@@ -89,7 +89,7 @@ export async function inspectSyncWorktree(input: {
     process.exitCode = 1;
     if (opts.json === true) {
       const argv = ["arc", "sync", "--json",
-        ...(opts.dryRun ? ["--dry-run"] : []), ...(opts.yes ? ["--yes"] : [])];
+        ...(opts.dryRun ? ["--dry-run"] : [])];
       process.stdout.write(`${JSON.stringify({
         cell: "none", reason, exitCode: 1,
         branch: error.branch, remoteBranch: error.remoteBranch, ...failure.fields,

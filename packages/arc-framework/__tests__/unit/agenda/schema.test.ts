@@ -4,12 +4,12 @@ import { describe, it } from "vitest";
 import { AgendaStepSchema, OfferChoiceSchema, SessionInitAgendaSchema } from "../../../src/commands/agenda/schema.js";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../helpers/schema-assertion.js";
 
-const action = { text: "Refresh notes", argv: ["arc", "user", "pull"] };
+const action = { text: "git pull --ff-only", argv: ["git", "pull", "--ff-only"] };
 const then = { kind: "recompile", argv: ["arc", "agenda", "session-init", "--json"] };
 const steps = [
   { type: "read", path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" }, bytes: 7_401, group: 0 },
-  { type: "exec", id: "notes:pull", actions: [action], then },
-  { type: "offer", id: "notes:pull", ask: "orientation", text: "Refresh notes?", choices: [{ kind: "bare", label: "Skip" }] },
+  { type: "exec", id: "worktree:pull", actions: [action], then },
+  { type: "offer", id: "worktree:pull", ask: "orientation", text: "Pull the worktree?", choices: [{ kind: "bare", label: "Skip" }] },
   { type: "fragment", target: { kind: "method", name: "read-load-set" }, args: { identity: null } },
   { type: "render", surface: "notes", text: "Notes are ahead.", marker: { path: "/repo/.arc/nudge", value: "today" } },
   { type: "note", surface: "dirty", text: "Uncommitted changes." },
@@ -17,7 +17,7 @@ const steps = [
 ];
 const choices = [
   { kind: "bare", label: "Skip", decline: true },
-  { kind: "actions", label: "Pull", accepts: ["notes:pull"], actions: [action], then },
+  { kind: "actions", label: "Pull", accepts: ["worktree:pull"], actions: [action], then },
   { kind: "signal", label: "Housekeep", signal: "housekeep", value: true, recompile: then.argv },
   { kind: "elicit", label: "Name an errand", signal: "errand", carried: "fix", recompile: then.argv },
 ];

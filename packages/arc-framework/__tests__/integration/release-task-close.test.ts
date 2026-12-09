@@ -39,7 +39,7 @@ async function fixture(ids?: string) {
   const deps: ReleaseCommitDeps = { cwd, identity: "test-user", currentBranch: "feat/demo", argv: parsed.argv,
     settings: { settings: Object.fromEntries(ARC_CONFIG_FIELDS.map((field) => [field.key, field.defaultValue])) as ConfigSettings,
       resolved: { commitInterlock: { value: "on-task-approval", source: "git-config" }, pushInterlock: { value: "manual", source: "default" },
-        syncInterlock: { value: "on-handoff", source: "default" }, notesPush: { value: "on-sync", source: "default" }, releaseOptedIn: { value: "true", source: "git-config" } }, defaultsApplied: [], warnings: [] },
+        syncInterlock: { value: "on-handoff", source: "default" }, releaseOptedIn: { value: "true", source: "git-config" } }, defaultsApplied: [], warnings: [] },
     spawnGit: createSpawnGit(interaction, false), resolveHead: async () => (await exec("git", ["rev-parse", "HEAD"], { cwd })).stdout,
     listRemoteRefsContainingHead: createRemoteRefsContainingHead(exec), stateOffBranch: true,
     preflightCommitMessage: async () => ({ kind: "pass-through" }), createMessageSnapshot: () => { throw new Error("no file input"); },

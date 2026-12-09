@@ -7,17 +7,19 @@ import type { InboxContext, InboxRefusal } from "./types.js";
 import { resolveEntryList, withProvenance } from "./lists.js";
 import { acceptsEntries } from "./admission.js";
 import { prepareRoute } from "./route-prepare.js";
+import { prepareTemplate, RouteTemplateSchema } from "./route-template.js";
 import { routeStep } from "../store/pre-flip-steps.js";
-/** Move form fields and insert form stdin bytes. */
-export interface RouteEntryInput { entryId?: string; from?: string; expectedVersion?: string; to: string; section?: string; content?: string }
+/** Move form fields, insert form stdin bytes, or a request for the destination section's template. */
+export interface RouteEntryInput { entryId?: string; from?: string; expectedVersion?: string; to: string; section?: string; content?: string; template?: boolean }
 /** The registered route result never reports success for a refused batch. */
 export const RouteResultSchema = z.discriminatedUnion("state", [
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.enum(["routed", "already-home"]), entryId: z.string(), destination: RoutingListSchema, carried: z.enum(["replaced", "cited"]).optional() }),
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.literal("refused"), code: z.string(), reason: z.string(), remedy: RemedySchema, foundVersion: z.string().optional(), provenance: z.unknown().optional() }),
+  RouteTemplateSchema.extend({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.literal("template") }),
 ]);
 /** Versioned routing command result. */
 export type RouteResult = z.infer<typeof RouteResultSchema>;
-/** Move an observed entry or insert a new one from stdin.
+/** Move an observed entry, insert a new one from stdin, or print the destination section's template.
  * @param input - Source/version or inserted entry bytes, and destination.
  * @param context - Store, identity, clock and random source.
  * @returns Atomic move result or refusal.
@@ -29,6 +31,11 @@ export async function routeEntry(input: RouteEntryInput, context: InboxContext):
   if (destination.status === "refused") return routeRefusal(destination.refusal);
   const admission = acceptsEntries(destination.result);
   if (admission.status === "refused") return routeRefusal(admission.refusal);
+  if (input.template === true) {
+    const supplied = [input.entryId, input.from, input.expectedVersion, input.content].some((value) => value !== undefined);
+    const printed = prepareTemplate({ supplied, ...(input.section === undefined ? {} : { section: input.section }) }, destination.result);
+    return printed.status === "refused" ? routeRefusal(printed.refusal) : { schemaVersion: 1, mode: "route", state: "template", ...printed.result };
+  }
   const prepared = await prepareRoute(input, destination.result, context);
   if (prepared.status === "refused") return routeRefusal(prepared.refusal);
   if (prepared.result.kind === "already-home") return { schemaVersion: 1, mode: "route", state: "already-home", entryId: prepared.result.entryId, destination: prepared.result.destination };

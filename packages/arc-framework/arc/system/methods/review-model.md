@@ -67,13 +67,13 @@ rounds run outside the complete-pass cap and have no round cap.
 
 ### Shared causes
 
-A reviewer reports the instances it saw, and fixing each where it stands leaves the rest of its cause for later looks
-to find one at a time. Before proposing dispositions, look across the verified findings for a shared cause: one rule,
+A reviewer reports the instances it saw, and fixing each where it stands leaves the rest of its cause for later looks to
+find one at a time. Before proposing dispositions, look across the verified findings for a shared cause: one rule,
 decision, or module, or one earlier fix, behind two or more of them. Look too at any finding whose rule is implemented
-in several places, since its siblings break the same way. Name the cause in each finding's rationale, and propose the
-fix at the cause: every implementation of the rule, or one implementation in place of copies that diverge. A site
-outside the reviewed change is named for the approver and routed as discovered work. Where no cause is shared, this
-adds nothing.
+in several places, since its siblings break the same way. Name the cause in each finding's rationale, give its instances
+one `cause` key in a code-review response, and propose the fix at the cause: every implementation of the rule, or one
+implementation in place of copies that diverge. A site outside the reviewed change is named for the approver and routed
+as discovered work. Where no cause is shared, this adds nothing.
 
 A shared cause can also be a contract the design never states: findings whose repairs each patch a different
 participant of one property no rule defines, such as which records a prepared write guards against changing before it
@@ -165,12 +165,13 @@ approval authority.
 
 ### Trend
 
-Once a lane has two or more looks, report its material trend: the critical and major findings at each look, each
-complete pass followed by its fix checks and named with its review kind (for example `Standard pass 1: 6 → 2`),
-or one line when no look found a critical or major finding. Give one reading, and say in a sentence or two where the
-review stands and where what remains comes from. The reading compares complete passes; fix checks show only whether
-repairs hold, except in the count for `sustained non-convergence`, which reads every look. Origins, tags, and change
-signals inform the reading and stay out of the report. Each reading points to a decision:
+Once a lane has two or more looks, report its material trend: the critical and major findings at each look, counting a
+cause's instances once (§ Shared causes), each complete pass followed by its fix checks and named with its review kind
+(for example `Standard pass 1: 6 → 2`), or one line when no look found a critical or major finding. Give one reading,
+and say in a sentence or two where the review stands and where what remains comes from. The reading compares complete
+passes; fix checks show only whether repairs hold, except in the count for `sustained non-convergence`, which reads
+every look. Origins, tags, and change signals inform the reading and stay out of the report. Each reading points to a
+decision:
 
 - **`baseline`** — no trend yet: the first look, or a first complete pass that found few while its fix checks have not
   converged. Decide the fixes and their next round from the latest look's own signal. A report shows no Trend at the

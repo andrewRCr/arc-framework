@@ -102,7 +102,7 @@ it("renders each fact with the decision it informs and asks for an advisory reco
   expect(text).toContain("Fix checks since the last complete pass: 1");
   expect(text).toContain("Fix range: 5 changed lines in 1 file; target: 100 changed lines in 10 files");
   expect(text).toContain("Correction chain: proven");
-  expect(text).toContain("Critical and major findings: Standard pass 1: 2 → 1.");
+  expect(text).toContain("Critical and major findings, those sharing a cause key counted once: Standard pass 1: 2 → 1.");
   expect(text.indexOf("local fix check")).toBeLessThan(text.indexOf("Complete passes:"));
   expect(text).toContain("Change signals after fixes: after fix check, round 1 since pass 1, the fixes changed paths "
     + "outside the cited loci and added files; no signal fired after 1 other fix round.");
@@ -135,7 +135,7 @@ it("groups the offered critical and major counts by complete pass, not by look",
   const text = fullFinalConsiderations({ ...facts, completePasses: 2, fixChecksSinceLastComplete: [check],
     materialTrend: [...facts.materialTrend, { ...facts.materialTrend[1]!, producerId: "fix-check-2", logicalPass: 3 },
       complete, check, { ...check, provisional: true }] }).join("\n");
-  expect(text).toContain("Critical and major findings: Standard pass 1: 2 → 1 → 1; Standard pass 2: 1 → 0 "
+  expect(text).toContain("Critical and major findings, those sharing a cause key counted once: Standard pass 1: 2 → 1 → 1; Standard pass 2: 1 → 0 "
     + "(this look).");
   expect(text).toContain("Fix checks since the last complete pass: 1 (round 1: clean)");
   expect(text).not.toContain("pass 4");
@@ -147,7 +147,7 @@ it("keeps another complete pass the default when fix checks converge after a hig
   const text = fullFinalConsiderations({ ...facts, materialTrend: [{ ...complete!, materialCount: 12 },
     { ...check!, materialCount: 2 }, { ...check!, producerId: "fix-check-2", logicalPass: 3, materialCount: 0,
       provisional: true }] }).join("\n");
-  expect(text).toContain("Critical and major findings: Standard pass 1: 12 → 2 → 0 (this look). "
+  expect(text).toContain("Critical and major findings, those sharing a cause key counted once: Standard pass 1: 12 → 2 → 0 (this look). "
     + "Complete pass 1 found 12.");
   expect(text).toContain("until a complete pass finds no critical or major finding, another complete pass after fix "
     + "checks converge is the default. Recommending a stop before then needs a reason specific to this change. "
@@ -188,9 +188,9 @@ it("says when no look found a critical or major finding, and when there is no lo
   const facts = nextPassFactsFixture();
   const zero = facts.materialTrend.map(look => ({ ...look, materialCount: 0 }));
   expect(fullFinalConsiderations({ ...facts, materialTrend: zero }).join("\n"))
-    .toContain("Critical and major findings: none at any look.");
+    .toContain("Critical and major findings, those sharing a cause key counted once: none at any look.");
   expect(fullFinalConsiderations({ ...facts, materialTrend: [], fixRounds: [] }).join("\n"))
-    .toContain("Critical and major findings: no completed looks.");
+    .toContain("Critical and major findings, those sharing a cause key counted once: no completed looks.");
   expect(fullFinalConsiderations({ ...facts, fixRounds: [] }).join("\n")).not.toContain("Change signals");
   const quiet = facts.fixRounds.map(round => ({ ...round, outsideCitedLoci: false, addedFiles: false }));
   expect(fullFinalConsiderations({ ...facts, fixRounds: quiet }).join("\n"))

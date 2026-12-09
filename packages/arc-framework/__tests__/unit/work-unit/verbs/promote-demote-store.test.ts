@@ -8,7 +8,7 @@ import type { UserIOContext } from "../../../../src/commands/user/types.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
 function context(store: Store) {
   const io = { exec: scriptGitExec([]).exec, readFile: async () => "", writeFile: async () => {}, mkdir: async () => {},
-    readDir: async () => [], writeNote: async () => {}, readNote: async () => null } as UserIOContext;
+    readDir: async () => [] } as UserIOContext;
   const executor = buildExecutorContext({ cwd: "/checkout", io, identity: "test-user", teamMode: false, internalTemplateDir: "/tpl", store });
   executor.indexFs = { readdir: async () => [], readFile: async () => "" };
   return { executor, fs: { readdir: async () => [], rmdir: async () => {} } };

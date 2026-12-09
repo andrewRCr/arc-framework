@@ -93,8 +93,7 @@ it.each([true, false])("preserves strict snapshot acquisition and named-history 
     available = repaired && input?.history?.length === 1 && input.history[0] === refs[0];
     return { status: "ok", result: { states: [], pulls: [] } };
   };
-  const makeProbes = () => createRecoverStatusProbes({ cwd: h.cwd, exec: (command, args, options) => h.input.exec(command, args, { ...options, cwd: options?.cwd ?? h.cwd }), execInput: createExecaGitExecInput(),
-    readFile: path => readFile(path, "utf8"), dirty: async () => ({ state: "clean", fileCount: 0 }), store: h.store });
+  const makeProbes = () => createRecoverStatusProbes({ cwd: h.cwd, exec: (command, args, options) => h.input.exec(command, args, { ...options, cwd: options?.cwd ?? h.cwd }), execInput: createExecaGitExecInput(), dirty: async () => ({ state: "clean", fileCount: 0 }), store: h.store });
   const probes = makeProbes();
   if (!repaired) {
     await expect(probes.derivedLocusState!("test-user")).rejects.toThrow("Snapshot refs are unavailable. Restore snapshot refs and retry.");

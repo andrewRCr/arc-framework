@@ -125,10 +125,15 @@ const workUnit = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ 
 const cohortRecord = recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "group" }));
 const freshnessGaps = (steps: readonly AgendaStep[]) => steps.filter(step => step.type === "note" && step.surface === "freshness-gap");
 const handoffStore = () => createReferenceFixture(ENTRY_CONFIGS, createKindRegistry(PRODUCTION_REGISTRATIONS));
+const cohortContent = (name: string) => `# Cohort: \`${name}\`\n\n**Parent:** [none]\n\n**Purpose:** Group work.\n`;
 
 /** A work unit handed off through the store, whose meta the projection reads back at the meta's path. */
-async function storeFixture(options: { sessionType?: "planning" | "execution"; sessionContext?: string | null } = {}, f = handoffStore()) {
-  const seeded = await seed(f, workUnit, makeMetaFixture("work", { owner: "andrew" }));
+async function storeFixture(options: { sessionType?: "planning" | "execution"; sessionContext?: string | null; cohort?: string } = {},
+  f = handoffStore()) {
+  if (options.cohort !== undefined) {
+    await seed(f, recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: options.cohort })), cohortContent(options.cohort));
+  }
+  const seeded = await seed(f, workUnit, makeMetaFixture("work", { owner: "andrew", ...(options.cohort === undefined ? {} : { cohort: options.cohort }) }));
   const owner = seeded.reference.owner;
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a UID for the entering work unit");
   const baseline = success(await f.store.version());
@@ -148,7 +153,7 @@ async function storeFixture(options: { sessionType?: "planning" | "execution"; s
     },
   } });
   const input = { ...base, entry: { ...base.entry, store: f.store } };
-  return { f, input, baseline };
+  return { f, input, baseline, owner };
 }
 
 describe("agenda handoff fields off the branch", () => {
@@ -165,7 +170,7 @@ describe("agenda handoff fields off the branch", () => {
     expect(freshnessGaps((await compileResumeContext(input)).steps)).toEqual([]);
   });
 
-  it("reports another work unit's later handoff when both writers read the same baseline", async () => {
+  it("leaves another work unit's later handoff out when both writers read the same baseline", async () => {
     const { f, input } = await storeFixture();
     const peerRef = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "peer" }));
     const peer = await seed(f, peerRef, makeMetaFixture("peer"));
@@ -176,9 +181,7 @@ describe("agenda handoff fields off the branch", () => {
       success(await f.store.write({ ...recordPut(meta, { content }), provenance: { verb: "handoff-write", lifecycleAction: "handoff" } }));
     }
 
-    const gaps = freshnessGaps((await compileResumeContext(input)).steps);
-    expect(gaps).toMatchObject([{ text: expect.stringContaining("work-item/meta peer by handoff-write") }]);
-    expect(gaps[0]).not.toMatchObject({ text: expect.stringContaining("work-item/meta work by handoff-write") });
+    expect(freshnessGaps((await compileResumeContext(input)).steps)).toEqual([]);
   });
 
   it("keeps the saved handoff baseline when the projected meta is absent", async () => {
@@ -206,7 +209,7 @@ describe("agenda handoff fields off the branch", () => {
     const { f } = await storeFixture();
     const current = success(await f.store.version());
     const meta = success(await f.store.read({ reference: workUnit }));
-    expect(await compileStateFreshness(f.store, current, meta.reference, "andrew")).toBeNull();
+    expect(await compileStateFreshness(f.store, current, meta.reference, null)).toBeNull();
   });
 
   it("takes the meta's Session Type as the session-type override", async () => {
@@ -227,8 +230,8 @@ describe("agenda handoff fields off the branch", () => {
   });
 
   it.each([false, true])("reports each change since the handoff, and meta-changed=%s", async metaChanged => {
-    const { f, input, baseline } = await storeFixture();
-    await seed(f, cohortRecord, "# Cohort: `group`\n\n**Parent:** [none]\n\n**Purpose:** Group work.\n");
+    const { f, input, baseline, owner } = await storeFixture();
+    await seed(f, recordReferences["work-item/notes"](owner), "# Notes\n\nParser findings.\n");
     if (metaChanged) {
       const current = success(await f.store.read({ reference: workUnit }));
       success(await f.store.write({ ...recordPut(current, { content: writeMetaNextAction(current.content, "Continue the parser.") }),
@@ -236,38 +239,36 @@ describe("agenda handoff fields off the branch", () => {
     }
     const gaps = freshnessGaps((await compileResumeContext(input)).steps);
     expect(gaps).toEqual([{ type: "note", surface: "freshness-gap", text: expect.stringContaining(`State changes since handoff ${baseline}:`) }]);
-    expect(gaps[0]).toMatchObject({ text: expect.stringContaining("cohort/document group") });
+    expect(gaps[0]).toMatchObject({ text: expect.stringContaining("work-item/notes work") });
     expect(gaps[0]).toMatchObject({ text: expect.stringContaining(`Meta changed: ${metaChanged ? "yes" : "no"}.`) });
     expect(gaps[0]).not.toMatchObject({ text: expect.stringContaining("handoff-write") });
   });
 
-  it("includes personal changes after a handoff to the same identity", async () => {
+  it("leaves personal records out of the note, the resuming identity's included", async () => {
     const { f, input } = await storeFixture();
     f.identity("andrew");
     const owner = OwnerIdentitySchema.parse({ type: "person", name: "andrew" });
-    const scratch = recordReferences["personal/document"](owner, "scratch/after-handoff.md");
-    await seed(f, scratch, "Follow-up notes.");
+    await seed(f, recordReferences["personal/document"](owner, "scratch/after-handoff.md"), "Follow-up notes.");
 
-    expect(freshnessGaps((await compileResumeContext(input)).steps)).toEqual([
-      expect.objectContaining({ text: expect.stringContaining("scratch/after-handoff.md") }),
-    ]);
-  });
-
-  it("leaves another identity's records in the clone out of a same-owner resume", async () => {
-    const { f, input } = await storeFixture();
-    f.identity("bob");
-    await seed(f, recordReferences["personal/document"](OwnerIdentitySchema.parse({ type: "person", name: "bob" }), "scratch/bob-only.md"),
-      "Bob's notes.");
-    f.identity("andrew");
     expect(freshnessGaps((await compileResumeContext(input)).steps)).toEqual([]);
-
-    await seed(f, cohortRecord, "# Cohort: `group`\n\n**Parent:** [none]\n\n**Purpose:** Group work.\n");
-    const gaps = freshnessGaps((await compileResumeContext(input)).steps);
-    expect(gaps).toEqual([expect.objectContaining({ text: expect.stringContaining("cohort/document group") })]);
-    expect(gaps[0]).not.toMatchObject({ text: expect.stringContaining("bob-only.md") });
   });
 
-  it("lists an archived generation's edit without marking the entering generation's meta as changed", async () => {
+  it("reports the unit's own cohort record and leaves other cohorts and sibling units out", async () => {
+    const { f, input } = await storeFixture({ cohort: "group" });
+    const group = success(await f.store.read({ reference: cohortRecord }));
+    success(await f.store.write({ ...recordPut(group, { content: `${group.content}\n**Scope:** Parser work.\n` }),
+      provenance: { verb: "save", lifecycleAction: "edit" } }));
+    await seed(f, recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "other" })), cohortContent("other"));
+    await seed(f, recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "sibling" })),
+      makeMetaFixture("sibling", { cohort: "group" }));
+
+    const gaps = freshnessGaps((await compileResumeContext(input)).steps);
+    expect(gaps).toEqual([expect.objectContaining({ text: expect.stringContaining("cohort/document group by save") })]);
+    expect(gaps[0]).not.toMatchObject({ text: expect.stringContaining("cohort/document other") });
+    expect(gaps[0]).not.toMatchObject({ text: expect.stringContaining("sibling") });
+  });
+
+  it("leaves an archived generation's edit out of the entering generation's note", async () => {
     const f = handoffStore();
     const archived = await seed(f, workUnit, makeMetaFixture("work", { state: "Shipped" }),
       { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
@@ -275,8 +276,6 @@ describe("agenda handoff fields off the branch", () => {
     success(await f.store.write({ ...recordPut(archived, { content: writeMetaNextAction(archived.content, "Correct the archive.") }),
       provenance: { verb: "save", lifecycleAction: "edit" } }));
 
-    const [gap] = freshnessGaps((await compileResumeContext(input)).steps);
-    expect(gap).toMatchObject({ text: expect.stringContaining("work-item/meta work by save") });
-    expect(gap).toMatchObject({ text: expect.stringContaining("Meta changed: no.") });
+    expect(freshnessGaps((await compileResumeContext(input)).steps)).toEqual([]);
   });
 });

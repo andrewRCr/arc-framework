@@ -56,8 +56,6 @@ function io(exec: GitExec = scriptGitExec([
     writeFile: (path, content) => writeFile(path, content, "utf-8"),
     mkdir: (path, opts) => mkdir(path, opts).then(() => undefined),
     readDir: async () => [],
-    writeNote: async () => undefined,
-    readNote: async () => null,
   };
 }
 

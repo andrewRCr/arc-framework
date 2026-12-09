@@ -46,7 +46,7 @@ if (process.env.ARC_GIT_TRACE_FAIL === "batch" && batch) {
   console.error("local object inspection denied");
   process.exit(1);
 }
-const userRefs = ["refs/notes/arc/user/", "refs/arc/user/", "refs/arc/tmp/transient-discovery/"];
+const userRefs = ["refs/arc/user/", "refs/arc/tmp/transient-discovery/"];
 const writes = ["fetch", "update-ref", "symbolic-ref", "branch", "pack-objects", "index-pack", "maintenance", "gc"];
 if (process.env.ARC_GIT_TRACE_REJECT_CODE_WRITES === "1"
     && !userRefs.some(ref => command.includes(ref)) && writes.some(write => command.startsWith(write))) {
@@ -80,7 +80,7 @@ process.exit(result.status ?? 1);
       "    /bin/cat > /dev/null; printf '%s\\n' 'local object inspection denied' >&2; exit 1 ;;",
       "esac",
       "case \"$ARC_GIT_TRACE_REJECT_CODE_WRITES:$*\" in",
-      "  1:*refs/notes/arc/user/*|1:*refs/arc/user/*|1:*refs/arc/tmp/transient-discovery/*) ;;",
+      "  1:*refs/arc/user/*|1:*refs/arc/tmp/transient-discovery/*) ;;",
       "  1:fetch*|1:update-ref*|1:symbolic-ref*|1:branch*|1:pack-objects*|1:index-pack*|1:maintenance*|1:gc*)",
       "    printf '%s\\n' 'code-repository metadata write denied' >&2; exit 97 ;;",
       "esac",

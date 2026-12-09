@@ -97,9 +97,12 @@ export async function findTrackedStateRefusal(exec: GitExec): Promise<TrackedSta
   return roots.length === 0 ? null : trackedStateRefusal(roots);
 }
 
-/** A ref-capable store that returns one refusal from every operation, writing nothing. */
+/** A ref-capable store that refuses every operation and every item of a batched read. */
 export function refusingStore(refusal: StoreRefusal): Store {
-  const refused = (): Promise<{ status: "refused"; refusal: StoreRefusal }> => Promise.resolve({ status: "refused", refusal });
+  const result = () => ({ status: "refused" as const, refusal });
+  const refused = () => Promise.resolve(result());
   return { capabilities: { stateOffBranch: true }, read: refused, list: refused, write: refused, batch: refused,
+    readMany: ({ references }) => Promise.resolve(references.map(result)),
+    lookupSlugs: ({ slugs }) => Promise.resolve(slugs.map(result)),
     version: refused, history: refused, changes: refused, lookup: refused, push: refused, pull: refused, maintain: refused };
 }

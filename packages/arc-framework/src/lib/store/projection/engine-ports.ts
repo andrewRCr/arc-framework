@@ -3,8 +3,8 @@ import type { GitExec, GitExecInput } from "../../git/exec.js";
 import type { GitDirectoryFileAccess } from "../../git/directories.js";
 import type { Slug } from "../../kernel/index.js";
 import { NATIVE_LEASE_PROCESS } from "../../lease-process.js";
-import { getOrCreateMachineIdAtCommonDir } from "../../user-sync/sync-state.js";
 import { createDefaultStorePorts } from "../default-store-ports.js";
+import { getOrCreateMachineId } from "../machine-id.js";
 import type { AsideWriterInput } from "./aside.js";
 import type { ProjectionLockDependencies } from "./lock.js";
 import type { ProjectionWalkFs } from "./engine-walk.js";
@@ -37,10 +37,9 @@ export interface ProjectionEnginePorts {
 export function createProjectionEnginePorts(checkout: string): ProjectionEnginePorts {
   const ports = createDefaultStorePorts({ checkoutRoot: checkout });
   return { exec: ports.exec, execInput: ports.execInput, fs: ports.fs,
-    actor: async (identity, commonGitDir) => `${identity}@${await getOrCreateMachineIdAtCommonDir(checkout, commonGitDir, {
-      exec: ports.exec, readFile: path => ports.fs.readFile(path), writeFile: (path, content) => ports.fs.writeFile(path, content),
-      mkdir: async (path, options) => { await ports.fs.mkdir(path, options); },
-    }, identity, (path, content) => ports.fs.exclusiveCreate(path, content))}`,
+    actor: async (identity, commonGitDir) => `${identity}@${await getOrCreateMachineId({
+      commonGitDir, identity, fs: ports.fs, exclusiveCreate: (path, content) => ports.fs.exclusiveCreate(path, content),
+    })}`,
     writer: async () => ({ pid: NATIVE_LEASE_PROCESS.pid, processInstance: NATIVE_LEASE_PROCESS.processInstance,
       processScope: await NATIVE_LEASE_PROCESS.resolveProcessScope() }),
   };

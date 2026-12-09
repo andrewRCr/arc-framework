@@ -74,15 +74,8 @@ import type {
 import type { DecomposeOptions } from "./handlers/decompose.js";
 import type { AttestOptions } from "./handlers/lifecycle-delivery-review.js";
 import type {
-  UserInboxListCommandOptions,
   UserInboxRemoveOptions,
   UserReconcileReferencesOptions,
-  UserPushOptions,
-  UserFetchOptions,
-  UserCompactHandlerOptions,
-  UserStatusOptions,
-  UserLoadOptions,
-  UserPullOptions,
 } from "./handlers/user.js";
 import type { ConfigStatusCliOptions, ConfigValidateCliOptions } from "./handlers/config.js";
 import type {
@@ -97,7 +90,6 @@ import type { LocusCliOptions } from "./handlers/locus.js";
 import type { ViewCliOptions } from "./handlers/view.js";
 import type { RecoverAuditOptions } from "./handlers/recover.js";
 import type { SyncOptions } from "./handlers/sync.js";
-import type { UserSyncOptions } from "./handlers/user-sync.js";
 import type { LogStandaloneOptions } from "./handlers/log.js";
 import type {
   IntegrationCheckpointOptions,
@@ -1309,7 +1301,7 @@ program
 const userCmd = program
   .command("user")
   .description(
-    "Manage personal ARC records and synchronize user notes",
+    "Manage personal ARC records",
   );
 
 userCmd
@@ -1319,18 +1311,6 @@ userCmd
     {},
     async (context, identity: string) => {
       await (await import("./handlers/user.js")).handleUserAdd(identity, context);
-    },
-  ));
-
-userCmd
-  .command("inbox-list")
-  .description("List the inbox captures whose WU_Target names a work unit, held or not")
-  .requiredOption("--target <slug>", "Work unit slug the captures name")
-  .option("--json", "Emit the typed listing result")
-  .action(withInteractionContext(
-    { machineReadable: (opts) => opts.json === true },
-    async (context, opts: UserInboxListCommandOptions) => {
-      await (await import("./handlers/user.js")).handleUserInboxList(opts, context);
     },
   ));
 
@@ -1347,84 +1327,6 @@ userCmd
   ));
 
 userCmd
-  .command("save")
-  .description("Save user directory to user notes on HEAD")
-  .action(async () => {
-    await (await import("./handlers/user.js")).handleUserSave();
-  });
-
-userCmd
-  .command("load")
-  .description("Restore user directory from user notes")
-  .option("-y, --yes", "Skip overwrite confirmation prompts")
-  .action(withInteractionContext(
-    { yes: "compatibility" },
-    async (context, opts: UserLoadOptions) => {
-      await (await import("./handlers/user.js")).handleUserLoad(opts, context);
-    },
-  ));
-
-userCmd
-  .command("push")
-  .description("Push user notes to remote")
-  .option("--force", "Force-push even when remote and local notes conflict")
-  .action(withInteractionContext(
-    {},
-    async (context, opts: UserPushOptions) => {
-      await (await import("./handlers/user.js")).handleUserPush(opts, context);
-    },
-  ));
-
-userCmd
-  .command("fetch")
-  .description("Fetch user notes from remote")
-  .option("--identity <name>", "Pull another developer's notes instead of your own")
-  .action(withInteractionContext(
-    {},
-    async (context, opts: UserFetchOptions) => {
-      await (await import("./handlers/user.js")).handleUserFetch(opts, context);
-    },
-  ));
-
-userCmd
-  .command("pull")
-  .description("Fetch user notes from remote and restore them to disk")
-  .option("--identity <name>", "Pull another developer's notes instead of your own")
-  .option("-y, --yes", "Skip overwrite confirmation prompts")
-  .action(withInteractionContext(
-    { yes: "authority" },
-    async (context, opts: UserPullOptions) => {
-      await (await import("./handlers/user.js")).handleUserPull(opts, context);
-    },
-  ));
-
-userCmd
-  .command("compact")
-  .description("Compact user notes history to a retained snapshot baseline")
-  .option("--json", "Emit the typed result as JSON")
-  .action(withInteractionContext(
-    { machineReadable: (opts) => opts.json === true },
-    async (context, opts: UserCompactHandlerOptions) => {
-      await (await import("./handlers/user.js")).handleUserCompact(opts, context);
-    },
-  ));
-
-userCmd
-  .command("status")
-  .description("Inspect local, remote, and on-disk user sync state (includes worktree-drift qualifier)")
-  .option("--offline", "Skip remote and worktree probes; inspect only local snapshot vs disk")
-  .option("--all", "List all remote user-note identities when a remote is available")
-  .option("--session-init", "Render a non-destructive remote probe summary for session-init")
-  .option("--verbose", "Render the full ref/disk/working-files three-tier detail block (default: collapsed)")
-  .option("--json", "Emit the typed result as JSON")
-  .action(withInteractionContext(
-    { machineReadable: (opts) => opts.json === true || opts.sessionInit === true },
-    async (context, opts: UserStatusOptions) => {
-      await (await import("./handlers/user.js")).handleUserStatus(opts, context);
-    },
-  ));
-
-userCmd
   .command("reconcile-references")
   .description("Inspect or apply protection-aware managed user-reference repairs")
   .option("--apply", "Apply exact managed USER-INBOX repairs under the notes lock")
@@ -1433,17 +1335,6 @@ userCmd
     { machineReadable: (opts) => opts.json === true },
     async (context, opts: UserReconcileReferencesOptions) => {
       await (await import("./handlers/user.js")).handleUserReconcileReferences(opts, context);
-    },
-  ));
-
-userCmd
-  .command("sync")
-  .description("Direction-aware notes-only sync — push, pull, or prompt on conflict")
-  .option("-y, --yes", "Skip overwrite confirmation prompts")
-  .action(withInteractionContext(
-    { yes: "authority" },
-    async (context, opts: UserSyncOptions) => {
-      await (await import("./handlers/user-sync.js")).handleUserSync(opts, context);
     },
   ));
 
@@ -1708,7 +1599,8 @@ program
   .option("--expected-version <version>", "Entry version observed in the source listing")
   .requiredOption("--to <destination>", "Destination inbox or work item")
   .option("--section <name>", "Destination section when its kind has more than one")
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, entryId: string | undefined, opts: { from?: string; expectedVersion?: string; to: string; section?: string }) => {
+  .option("--template", "Print the destination section's entry template and its fields' grammar; writes nothing")
+  .action(withInteractionContext({ machineReadable: () => true }, async (context, entryId: string | undefined, opts: { from?: string; expectedVersion?: string; to: string; section?: string; template?: boolean }) => {
     await (await import("./handlers/route.js")).handleRoute(entryId, opts, context);
   }));
 
@@ -1800,14 +1692,13 @@ program
 program
   .command("sync")
   .description("Pull and publish ARC state, then synchronize the worktree branch according to its push policy")
-  .option("-y, --yes", "Run without prompts. Set any required remote role with arc store remote")
   .option("--dry-run", "Inspect branch state and show the planned store and branch actions without applying them")
   .option("--json", "Emit the structured result as JSON")
   // Call explicitly with only the parsed options — Commander otherwise passes
   // the Command instance as a second arg, which would collide with the
   // injectable `output` parameter.
   .action(withInteractionContext(
-    { yes: "authority", machineReadable: (opts) => opts.json === true },
+    { machineReadable: (opts) => opts.json === true },
     async (context, opts: SyncOptions) => {
       await (await import("./handlers/sync.js")).handleSync(opts, undefined, context, projectionCommandBinding().store);
     },

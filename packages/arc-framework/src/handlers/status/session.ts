@@ -8,7 +8,6 @@ import { runConfigStatus } from "../../commands/config.js";
 import type { SessionHandoffProbes, StatusProbes } from "../../commands/status.js";
 import { buildStatusSummary, runRecoverStatus, runSessionHandoffStatus, runStatus } from "../../commands/status.js";
 import { assertSessionRecoverProbeResult } from "../../commands/status/schema.js";
-import { runUserSessionInitStatus, runUserStatus } from "../../commands/user.js";
 import { resolveAllSettings, type ResolvedSettingsResult } from "../../lib/config/resolved-settings.js";
 import { runDirtyStateStatus } from "../../lib/git/dirty-state.js";
 import { runHeadHashStatus } from "../../lib/git/head-hash.js";
@@ -90,12 +89,7 @@ export function createHandoffProbes(
         cwd,
       });
     },
-    user: async (id) => {
-      const resolved = await resolvedSettingsP;
-      const remoteSyncEnabled = resolved.settings["session.remote_sync"] === "enabled";
-      if (store.capabilities.stateOffBranch) return null;
-      return runUserSessionInitStatus({ cwd, io, identity: id, remoteSyncEnabled });
-    },
+    user: () => Promise.resolve(null),
     syncInterlock: async () => {
       // syncInterlock is per-developer-only; the generic resolver type
       // still permits a "yaml" source, but no runtime path produces it
@@ -109,7 +103,6 @@ export function createHandoffProbes(
     pushability: () => runPushabilityStatus({
       exec,
       access,
-      target: "worktree",
     }),
     restateCandidates: async () => {
       if (store.capabilities.stateOffBranch) {
@@ -141,7 +134,7 @@ export function createHandoffProbes(
  * @returns Completion after writing the selected status output.
  */
 export async function handleSessionHandoffStatus(context: SessionStatusContext, opts: StatusCliOptions): Promise<void> {
-  const { cwd, exec, io, identity, role, userSurfacesFor } = context;
+  const { cwd, exec, identity, role, userSurfacesFor } = context;
   const json = Boolean(opts.json);
   if (!json) {
     process.stderr.write(
@@ -156,7 +149,7 @@ export async function handleSessionHandoffStatus(context: SessionStatusContext, 
   // command and breaking the composite-result contract. The mode-validation
   // early-return above runs first to avoid leaving an unawaited rejection on
   // the non-JSON exit path.
-  const resolvedSettingsP = resolveAllSettings({ cwd, exec, readFile: io.readFile });
+  const resolvedSettingsP = resolveAllSettings({ cwd, exec });
   const probes = createHandoffProbes(context, resolvedSettingsP);
   // Do not await userSurfacesFor here: a rejection would abort the composite
   // before safeProbe handling. Resolution runs inside runSessionHandoffStatus
@@ -217,7 +210,7 @@ export async function handleRecoverStatus(context: SessionStatusContext, opts: S
       dirty: () => runDirtyStateStatus({ exec }),
       exec,
       execInput: requireGitExecInput(io.execInput),
-      readFile: io.readFile, store: context.store, sync: context.storeSync,
+      store: context.store, sync: context.storeSync,
     }),
     workingMemoryPath: identity === null ? null : (await userSurfacesFor(identity)).workingMemoryPath,
   });
@@ -233,13 +226,12 @@ export async function handleRecoverStatus(context: SessionStatusContext, opts: S
  * @returns Completion after writing the selected status output.
  */
 export async function handleCompositeStatus(context: SessionStatusContext, opts: StatusCliOptions): Promise<void> {
-  const { cwd, exec, io, identity, role } = context;
+  const { cwd, exec, identity, role } = context;
   const store = context.store ?? openDefaultStore(cwd, exec);
   const json = Boolean(opts.json);
   const warnings = context.store?.capabilities.stateOffBranch === true && opts.fetch === true && !opts.local
     ? await pullStoreStatus({ sync: context.storeSync }) : [];
   const probes: StatusProbes = {
-    user: (id) => runUserStatus({ cwd, io, identity: id }),
     config: () => runConfigStatus({ cwd }),
     active: () => runActiveStatus({ cwd, exec, store: context.store }),
     projection: () => readProjectionStatus({ store, checkout: cwd, ports: () => ({ ...createProjectionEnginePorts(cwd), exec }),

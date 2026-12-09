@@ -34,11 +34,6 @@
       "count": 1
     }
   },
-  "__tests__/integration/user.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "__tests__/unit/active/meta-reader.test.ts": {
     "max-lines": {
       "count": 1
@@ -64,11 +59,6 @@
       "count": 1
     }
   },
-  "__tests__/unit/save-load.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "__tests__/unit/scripts/review-gate/policy/hosted-reservation-discharge.test.ts": {
     "max-lines": {
       "count": 1
@@ -85,16 +75,6 @@
     }
   },
   "__tests__/unit/status/run.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "__tests__/unit/sync-orchestrator.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "__tests__/unit/user-status.test.ts": {
     "max-lines": {
       "count": 1
     }
@@ -189,88 +169,12 @@
       "count": 3
     }
   },
-  "src/commands/user/compact.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/commands/user/drift.ts": {
-    "arc/surface-names": {
-      "count": 1
-    }
-  },
-  "src/commands/user/format.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
-    }
-  },
   "src/commands/user/inbox-mutation.ts": {
     "arc/store-raw-state": {
       "count": 1
     },
     "arc/surface-names": {
       "count": 3
-    }
-  },
-  "src/commands/user/paired-push.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/commands/user/push-fetch.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
-    },
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/commands/user/save-load.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
-    },
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 2
-    },
-    "jsdoc/require-jsdoc": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/commands/user/sync-status.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
-    },
-    "arc/store-raw-state": {
-      "count": 2
-    },
-    "jsdoc/require-jsdoc": {
-      "count": 4
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 4
-    }
-  },
-  "src/commands/user/types.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
     }
   },
   "src/handlers/active.ts": {
@@ -511,33 +415,13 @@
     "jsdoc/require-jsdoc": {
       "count": 1
     },
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/handlers/user-sync.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
   "src/handlers/user.ts": {
     "arc/store-raw-state": {
       "count": 1
-    },
-    "jsdoc/require-jsdoc": {
-      "count": 6
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "src/handlers/view.ts": {
@@ -1108,11 +992,6 @@
       "count": 1
     }
   },
-  "src/lib/git/short-hash.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    }
-  },
   "src/lib/git/worktree-roster.ts": {
     "arc/store-raw-state": {
       "count": 1
@@ -1371,16 +1250,6 @@
       "count": 1
     }
   },
-  "src/lib/session-init/partial-push-marker-surface.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/lib/session-init/retired-subdir-detection.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    }
-  },
   "src/lib/session-init/stale-worktree-sweep.ts": {
     "arc/store-raw-state": {
       "count": 1
@@ -1590,32 +1459,6 @@
       "count": 1
     }
   },
-  "src/lib/user-sync/branch-bounded-notes-export.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    }
-  },
-  "src/lib/user-sync/cas-retry.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/user-sync/compaction-manifest.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    }
-  },
-  "src/lib/user-sync/compaction.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/user-sync/execution-offer.ts": {
     "arc/store-raw-state": {
       "count": 1
@@ -1634,50 +1477,9 @@
       "count": 1
     }
   },
-  "src/lib/user-sync/notes-merge.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/lib/user-sync/notes-ref.ts": {
-    "max-depth": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    }
-  },
-  "src/lib/user-sync/orphan-classification.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/user-sync/parser.ts": {
     "arc/surface-names": {
       "count": 2
-    }
-  },
-  "src/lib/user-sync/sync-state-merge.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/user-sync/sync-state-publish.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/lib/user-sync/sync-state-ref.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/lib/user-sync/sync-state.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 5
     }
   },
   "src/lib/view-artifact.ts": {

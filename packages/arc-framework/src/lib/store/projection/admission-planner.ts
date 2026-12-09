@@ -128,6 +128,9 @@ function selectorStore(store: Store): Store {
     if (result.status === "refused" && result.refusal.code !== "not-found") throw new StoreRefusalError(result.refusal);
     return result;
   };
-  return { ...store, read: async input => checked(await store.read(input)),
+  const view: Store = { ...store, read: async input => checked(await store.read(input)),
     list: async input => checked(await store.list(input)), lookup: async input => checked(await store.lookup(input)) };
+  delete view.readMany;
+  delete view.lookupSlugs;
+  return view;
 }

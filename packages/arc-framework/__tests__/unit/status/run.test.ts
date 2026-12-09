@@ -11,6 +11,7 @@ import {
 } from "../../../src/commands/status.js";
 import { projectDerivedActiveSession } from "../../../src/commands/status/run.js";
 import { ActiveSessionInitResultSchema } from "../../../src/commands/active/schema.js";
+import { SessionInitProbeResultSchema } from "../../../src/commands/status/schema.js";
 import { buildBaseDistanceNotApplicable } from "../../../src/lib/git/base-distance.js";
 import type {
   HandoffSyncInterlock,
@@ -21,18 +22,12 @@ import type {
 } from "../../../src/commands/status.js";
 import type { ActiveSessionInitResult, ActiveStatusResult } from "../../../src/commands/active/types.js";
 import type { ConfigSessionInitResult, ConfigStatusResult } from "../../../src/commands/config/types.js";
-import type { UserIOContext, UserStatusResult } from "../../../src/commands/user/types.js";
-import { runUserSessionInitStatus } from "../../../src/commands/user.js";
 import type { DirtyStateResult } from "../../../src/lib/git/dirty-state.js";
 import type { HeadHashResult } from "../../../src/lib/git/head-hash.js";
 import type { PushabilityResult } from "../../../src/lib/git/pushability.js";
 import type { WorktreeSnapshotAnalysisResult } from "../../../src/lib/git/worktree-sync.js";
 import type { CascadeResolution } from "../../../src/lib/session-init/branch-gone-cascade.js";
 import type { StaleWorktreeSweepResult } from "../../../src/lib/session-init/stale-worktree-sweep.js";
-import {
-  RetiredSubdirDetectionResultSchema,
-  type RetiredSubdirDetectionResult,
-} from "../../../src/lib/session-init/retired-subdir-detection.js";
 import type { HooksPathSessionAdvisory } from "../../../src/lib/session-init/hooks-path-advisory.js";
 import type { SessionRemoteContext } from "../../../src/handlers/status-remote-context.js";
 import type { InboxStateResult } from "../../../src/lib/session-init/inbox-state.js";
@@ -41,7 +36,6 @@ import type { TaskListCursorResult } from "../../../src/lib/task-list/cursor.js"
 import type { TaskListCursorFileResult } from "../../../src/lib/task-list/file-cursor.js";
 import {
   materializableResult,
-  userSessionInit,
   worktreeSync,
   worktreeIdentity,
   baseDistance,
@@ -59,38 +53,8 @@ import {
   cleanCurrentWuReconcile,
   sessionInitProbes,
 } from "../../helpers/session-init-fixtures.js";
-import { useInRepoStore } from "../../helpers/in-repo-store-override.js";
 
 // --- Fixtures ---
-
-function retiredSubdirResult(candidates: string[]): RetiredSubdirDetectionResult {
-  return RetiredSubdirDetectionResultSchema.parse({ candidates });
-}
-
-function userResult(overrides: Partial<UserStatusResult> = {}): UserStatusResult {
-  return {
-    identity: "andrew",
-    spineState: "clean",
-    headline: "git note up to date",
-    remoteStatus: "in sync",
-    diskStatus: "current",
-    summary: "andrew: git note up to date",
-    actionHint: null,
-    detailLines: [],
-    remoteChecked: true,
-    refState: "same",
-    diskState: "same",
-    savedCommit: "abc1234",
-    savedFromAncestor: false,
-    ancestorDistance: 0,
-    savedAtRelative: null,
-    unsavedDirection: null,
-    backupFiles: [],
-    remoteIdentities: [],
-    ...overrides,
-  };
-}
-
 
 function configResult(overrides: Partial<ConfigStatusResult> = {}): ConfigStatusResult {
   return {
@@ -122,14 +86,11 @@ function configResult(overrides: Partial<ConfigStatusResult> = {}): ConfigStatus
       "team.mode": "false",
       "session.remote_sync": "enabled",
       "session.init_pull.worktree": "prompt",
-      "session.init_pull.notes": "prompt",
       "session.init_pull.base": "prompt",
-      "session.init_load.notes": "prompt",
       "sync.auto_pull": "false",
       "archive.cadence": "with-integration",
       "storage.track_design_docs": "specs",
       "layout.active": "nested",
-      "user.notes_push": "on-sync",
       "inbox.remind_after_days": "1",
       "inbound.retriage_after_entries": "10",
       "inbound.retriage_after_days": "30",
@@ -190,72 +151,8 @@ describe("projectDerivedActiveSession schema", () => {
   });
 });
 
-const STALE_NOTE_COMMIT = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const HEAD_COMMIT = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-const NOTE_HISTORY_COMMIT = "cccccccccccccccccccccccccccccccccccccccc";
-const USER_NOTES_REF = "refs/notes/arc/user/andrew";
-
-function notePathFor(commit: string): string {
-  return `${commit.slice(0, 2)}/${commit.slice(2)}`;
-}
-
-function staleLocalNoteIO(): UserIOContext {
-  const sameRefHash = "dddddddddddddddddddddddddddddddddddddddd";
-  return {
-    exec: vi.fn(async (_cmd: string, args: string[]) => {
-      if (args[0] === "rev-parse" && args[1] === "--verify") {
-        return { stdout: `${sameRefHash}\n`, stderr: "" };
-      }
-      if (args[0] === "rev-parse" && args[1] === "--git-common-dir") {
-        return { stdout: ".git\n", stderr: "" };
-      }
-      if (args[0] === "ls-remote") {
-        return { stdout: `${sameRefHash}\t${USER_NOTES_REF}\n`, stderr: "" };
-      }
-      if (args[0] === "rev-parse" && args[1] === "HEAD") {
-        return { stdout: `${HEAD_COMMIT}\n`, stderr: "" };
-      }
-      if (args[0] === "notes" && args[2] === "list") {
-        return { stdout: `${"0".repeat(40)} ${STALE_NOTE_COMMIT}\n`, stderr: "" };
-      }
-      if (args[0] === "notes" && args[2] === "show" && args[3] === STALE_NOTE_COMMIT) {
-        return { stdout: JSON.stringify({ version: 2, files: {} }), stderr: "" };
-      }
-      if (args[0] === "log") {
-        return { stdout: `${NOTE_HISTORY_COMMIT}\n`, stderr: "" };
-      }
-      if (args[0] === "diff-tree") {
-        return { stdout: `${notePathFor(STALE_NOTE_COMMIT)}\n`, stderr: "" };
-      }
-      if (args[0] === "show") {
-        return { stdout: JSON.stringify({ version: 2, files: {} }), stderr: "" };
-      }
-      if (args[0] === "merge-base" && args[1] === "--independent") {
-        return { stdout: `${STALE_NOTE_COMMIT}\n`, stderr: "" };
-      }
-      if (args[0] === "merge-base") {
-        return { stdout: "", stderr: "" };
-      }
-      if (args[0] === "rev-list" && args[1] === "HEAD") {
-        return { stdout: `${HEAD_COMMIT}\n${STALE_NOTE_COMMIT}\n`, stderr: "" };
-      }
-      if (args[0] === "rev-list" && args[1] === "--count") {
-        return { stdout: "2\n", stderr: "" };
-      }
-      throw new Error(`unexpected command: git ${args.join(" ")}`);
-    }),
-    readDir: vi.fn(async () => []),
-    readFile: vi.fn(async () => ""),
-    writeFile: vi.fn(async () => undefined),
-    mkdir: vi.fn(async () => undefined),
-    writeNote: vi.fn(async () => undefined),
-    readNote: vi.fn(async () => null),
-  };
-}
-
 function fullProbes(overrides: Partial<StatusProbes> = {}): StatusProbes {
   return {
-    user: vi.fn(async () => userResult()),
     config: vi.fn(async () => configResult()),
     active: vi.fn(async () => activeResult()),
     projection: vi.fn(async () => ({ kind: "disabled" as const })),
@@ -324,7 +221,7 @@ function sessionHandoffProbes(
     dirty: vi.fn(async () => dirtyState()),
     worktree: vi.fn(async () => worktreeSnapshot()),
     worktreeIdentity: vi.fn(async () => worktreeIdentity()),
-    user: vi.fn(async () => userSessionInit()),
+    user: vi.fn(async () => null),
     syncInterlock: vi.fn(async () => handoffSyncInterlock()),
     head: vi.fn(async () => headHash()),
     pushability: vi.fn(async () => ({ allowed: true, conditions: [] })),
@@ -378,21 +275,19 @@ describe("runStatus — orchestration", () => {
     const result = await runStatus({ identity: "andrew", role: "maintainer",
       probes: fullProbes({ projection: async () => { throw new Error("Projection cannot be read."); } }) });
     expect(result).toMatchObject({ projection: { ok: false, error: { kind: "runtime", message: "Projection cannot be read." } },
-      config: { ok: true }, active: { ok: true }, user: { ok: true } });
+      config: { ok: true }, active: { ok: true } });
   });
 
-  it("invokes every probe helper exactly once", async () => {
+  it("invokes the config probe exactly once", async () => {
     const probes = fullProbes();
     await runStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(probes.user).toHaveBeenCalledTimes(1);
     expect(probes.config).toHaveBeenCalledTimes(1);
-    expect(probes.user).toHaveBeenCalledWith("andrew");
   });
 
   it("starts all probes concurrently via Promise.all", async () => {
     // Deterministic parallelism check — record peak in-flight count. With
-    // `Promise.all` over four probes, each probe's body runs synchronously
-    // up to the first `await`, so all four increment `inFlight` before any
+    // `Promise.all`, each probe's body runs synchronously
+    // up to the first `await`, so all increment `inFlight` before any
     // microtask resolves. Sequential execution would peak at 1.
     let inFlight = 0;
     let peakInFlight = 0;
@@ -406,30 +301,27 @@ describe("runStatus — orchestration", () => {
       };
     }
     const probes = fullProbes({
-      user: tracked(userResult()),
       config: tracked(configResult()),
       active: tracked(activeResult()),
       projection: tracked({ kind: "disabled" as const }),
     });
     await runStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(peakInFlight).toBe(4);
+    expect(peakInFlight).toBe(3);
   });
 
   it("returns the full set of expected slots", async () => {
     const probes = fullProbes();
     const result = await runStatus({ identity: "andrew", role: "maintainer", probes });
     expect(Object.keys(result).sort()).toEqual(
-      ["active", "config", "identity", "mode", "projection", "user"],
+      ["active", "config", "identity", "mode", "projection"],
     );
   });
 
   it("wraps successful probe results as ok=true slots", async () => {
     const probes = fullProbes();
     const result = await runStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.user.ok).toBe(true);
     expect(result.config.ok).toBe(true);
     expect(result.active.ok).toBe(true);
-    if (result.user.ok) expect(result.user.value.headline).toBe("git note up to date");
   });
 
   it("carries top-level identity pointers without mutation", async () => {
@@ -445,19 +337,8 @@ describe("runStatus — orchestration", () => {
   });
 });
 
-describe("runStatus — identity-missing short-circuit", () => {
-  it("skips the user probe when identity is null and wraps the slot as identity-missing", async () => {
-    const probes = fullProbes();
-    const result = await runStatus({ identity: null, role: "maintainer", probes });
-    expect(probes.user).not.toHaveBeenCalled();
-    expect(result.user.ok).toBe(false);
-    if (!result.user.ok) {
-      expect(result.user.error.kind).toBe("identity-missing");
-      expect(result.user.error.message).toMatch(/arc\.identity/u);
-    }
-  });
-
-  it("still invokes the other two probes when identity is null", async () => {
+describe("runStatus — identity missing", () => {
+  it("invokes config and active probes when identity is null", async () => {
     const probes = fullProbes();
     const result = await runStatus({ identity: null, role: null, probes });
     expect(probes.config).toHaveBeenCalledTimes(1);
@@ -481,7 +362,6 @@ describe("runStatus — per-probe error isolation", () => {
       expect(result.config.error.message).toBe("config unavailable");
     }
     // Other slots unaffected
-    expect(result.user.ok).toBe(true);
     expect(result.active.ok).toBe(true);
   });
 
@@ -498,14 +378,12 @@ describe("runStatus — per-probe error isolation", () => {
     }
   });
 
-  it("does not throw when every probe rejects", async () => {
+  it("does not throw when config and active probes reject", async () => {
     const probes = fullProbes({
-      user: async () => { throw new Error("u"); },
       config: async () => { throw new Error("c"); },
       active: async () => { throw new Error("a"); },
     });
     const result = await runStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.user.ok).toBe(false);
     expect(result.config.ok).toBe(false);
     expect(result.active.ok).toBe(false);
   });
@@ -548,10 +426,6 @@ describe("runSessionInitStatus — orchestration", () => {
         received.push(value);
         return baseBranchSync();
       },
-      retiredSubdirs: async (value) => {
-        received.push(value);
-        return { candidates: [] };
-      },
       recovery: async (value) => {
         received.push(value);
         return { kind: "main-fallback", remoteEvidence: "exact", baseBranch: "main" };
@@ -588,7 +462,7 @@ describe("runSessionInitStatus — orchestration", () => {
 
     const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
 
-    expect(received).toHaveLength(10);
+    expect(received).toHaveLength(9);
     expect(received.every((value) => value === context)).toBe(true);
     // Identical references alone would also hold for a probe returning a constant;
     // the composition happens once only if the reader is invoked once.
@@ -627,8 +501,9 @@ describe("runSessionInitStatus — orchestration", () => {
       ok: false,
       error: { kind: "runtime", message: "Session remote prerequisite failed: remote-configuration." },
     };
-    expect(result.sweep).toEqual(prerequisiteError);
-    expect(result.orphanBranchSweep).toEqual(prerequisiteError);
+    // The primary-only sweeps need a resolved worktree slot to establish the primary checkout.
+    expect("sweep" in result).toBe(false);
+    expect("orphanBranchSweep" in result).toBe(false);
     expect(result.materializableWorkUnits).toEqual(prerequisiteError);
     expect(result.workUnitState).toEqual(prerequisiteError);
   });
@@ -933,7 +808,7 @@ describe("runSessionInitStatus — orchestration", () => {
       probes,
     });
     expect(result.mode).toBe("session-init");
-    if (result.user.ok) expect(notesUser(result.user).state).toBe("clean");
+    expect(result.user).toEqual({ ok: true, value: null });
     if (result.active.ok) expect(result.active.value.resolution).toBe("none");
     if (result.config.ok) {
       expect(Object.keys(result.config.value.settings).sort()).toEqual([
@@ -943,12 +818,9 @@ describe("runSessionInitStatus — orchestration", () => {
         "commit.interlock",
         "pm.mode",
         "push.interlock",
-        "session.init_load.notes",
         "session.init_pull.base",
-        "session.init_pull.notes",
         "session.init_pull.worktree",
         "session.remote_sync",
-        "user.notes_push",
       ]);
     }
   });
@@ -1031,15 +903,12 @@ describe("runRecoverStatus — lean recover envelope", () => {
       "roster",
       "sweep",
       "orphanBranchSweep",
-      "retiredSubdirs",
       "errandSweep",
       "errandState",
       "workUnitState",
       "materializableWorkUnits",
       "inFlightComposition",
       "inboxState",
-      "partialPushMarker",
-      "recommendedCombinedPrompt",
       "recovery",
       "baseDistance",
       "baseBranchSync",
@@ -1104,128 +973,6 @@ describe("runRecoverStatus — lean recover envelope", () => {
     expect(result.recoveryFrame.ok).toBe(false);
     expect(result.loadSet.ok).toBe(false);
     expect(result.taskCursor).toBeUndefined();
-  });
-});
-
-describe("runSessionInitStatus — clean-arm notes/disk drift (D3)", () => {
-  const activeWu = vi.fn(async () =>
-    activeSessionInit({
-      resolution: "single",
-      path: ".arc/active/meta-my-wu.md",
-      sessionType: "execution",
-    }));
-
-  it("upgrades loadNeeded for the safe sub-case (active WU SESSION-NOTES purely missing)", async () => {
-    const probes = sessionInitProbes({
-      active: activeWu,
-      user: vi.fn(async () =>
-        userSessionInit({
-          refState: "same",
-          notesDrift: {
-            direction: "missing",
-            missingFiles: ["my-wu/SESSION-NOTES.md"],
-            extraFiles: [],
-            modifiedFiles: [],
-          },
-        }),
-      ),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).loadNeeded).toBe(true);
-      expect(notesUser(result.user).notesDriftSurface).toBeUndefined();
-    }
-  });
-
-  it("surfaces a mixed drift advisory without auto-loading", async () => {
-    const probes = sessionInitProbes({
-      active: activeWu,
-      user: vi.fn(async () =>
-        userSessionInit({
-          refState: "same",
-          notesDrift: {
-            direction: "mixed",
-            missingFiles: [],
-            extraFiles: ["other-wu/scratch.md"],
-            modifiedFiles: ["my-wu/SESSION-NOTES.md"],
-          },
-        }),
-      ),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).loadNeeded).toBe(false);
-      expect(notesUser(result.user).notesDriftSurface).toEqual({
-        direction: "mixed",
-        register: "caution",
-      });
-    }
-  });
-
-  it("surfaces expected mixed for seed + identity-global sibling churn", async () => {
-    const probes = sessionInitProbes({
-      active: activeWu,
-      user: vi.fn(async () =>
-        userSessionInit({
-          refState: "same",
-          notesDrift: {
-            direction: "mixed",
-            missingFiles: [],
-            extraFiles: ["my-wu/SESSION-NOTES.md"],
-            modifiedFiles: ["USER-INBOX.md"],
-          },
-        }),
-      ),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).loadNeeded).toBe(false);
-      expect(notesUser(result.user).notesDriftSurface).toEqual({
-        direction: "mixed",
-        register: "expected",
-      });
-    }
-  });
-
-  it("surfaces general missing drift (beyond the active WU's SESSION-NOTES)", async () => {
-    const probes = sessionInitProbes({
-      active: activeWu,
-      user: vi.fn(async () =>
-        userSessionInit({
-          refState: "same",
-          notesDrift: {
-            direction: "missing",
-            missingFiles: ["my-wu/SESSION-NOTES.md", "other-wu/SESSION-NOTES.md"],
-            extraFiles: [],
-            modifiedFiles: [],
-          },
-        }),
-      ),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).loadNeeded).toBe(false);
-      expect(notesUser(result.user).notesDriftSurface).toEqual({
-        direction: "missing",
-        register: "caution",
-      });
-    }
-  });
-
-  it("leaves loadNeeded and the surface untouched when no drift signal is present", async () => {
-    const probes = sessionInitProbes({
-      active: activeWu,
-      user: vi.fn(async () => userSessionInit({ refState: "same" })),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).notesDriftSurface).toBeUndefined();
-    }
   });
 });
 
@@ -1424,72 +1171,6 @@ describe("runSessionInitStatus — base-branch-sync slot", () => {
   });
 });
 
-describe("runSessionInitStatus — retired-subdir reconcile slot", () => {
-  function configWithLoadPolicy(
-    policy: ConfigSessionInitResult["settings"]["session.init_load.notes"],
-  ): ConfigSessionInitResult {
-    const base = configSessionInit();
-    return { ...base, settings: { ...base.settings, "session.init_load.notes": policy } };
-  }
-
-  it("auto-reconciles candidates under `always` on a clean tree (pull)", async () => {
-    const probes = sessionInitProbes({
-      retiredSubdirs: vi.fn(async () => retiredSubdirResult(["old-wu"])),
-      config: vi.fn(async () => configWithLoadPolicy("always")),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.retiredSubdirs?.ok).toBe(true);
-    if (result.retiredSubdirs?.ok) {
-      expect(result.retiredSubdirs.value.recommendedAction).toBe("pull");
-    }
-  });
-
-  it("degrades `always` to an offer on a dirty tree (prompt)", async () => {
-    const probes = sessionInitProbes({
-      retiredSubdirs: vi.fn(async () => retiredSubdirResult(["old-wu"])),
-      config: vi.fn(async () => configWithLoadPolicy("always")),
-      dirty: vi.fn(async () => dirtyState({ state: "dirty", fileCount: 2 })),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    if (result.retiredSubdirs?.ok) {
-      expect(result.retiredSubdirs.value.recommendedAction).toBe("prompt");
-      expect(result.retiredSubdirs.value.recommendedPromptText).toContain("arc user load");
-    }
-  });
-
-  it("offers under the default `prompt` policy, no auto-run", async () => {
-    const probes = sessionInitProbes({
-      retiredSubdirs: vi.fn(async () => retiredSubdirResult(["old-wu"])),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    if (result.retiredSubdirs?.ok) {
-      expect(result.retiredSubdirs.value.recommendedAction).toBe("prompt");
-    }
-  });
-
-  it("warns only under `manual` (surface)", async () => {
-    const probes = sessionInitProbes({
-      retiredSubdirs: vi.fn(async () => retiredSubdirResult(["old-wu"])),
-      config: vi.fn(async () => configWithLoadPolicy("manual")),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    if (result.retiredSubdirs?.ok) {
-      expect(result.retiredSubdirs.value.recommendedAction).toBe("surface");
-    }
-  });
-
-  it("skips when no candidates linger, regardless of policy", async () => {
-    const probes = sessionInitProbes({
-      retiredSubdirs: vi.fn(async () => ({ candidates: [] })),
-      config: vi.fn(async () => configWithLoadPolicy("always")),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    if (result.retiredSubdirs?.ok) {
-      expect(result.retiredSubdirs.value.recommendedAction).toBe("skip");
-    }
-  });
-});
-
 describe("runSessionInitStatus — diverged supersession downgrade", () => {
   it("downgrades the diverged reconcile to a lossless-reset offer on patch-equal supersession", async () => {
     const context: SessionRemoteContext = {
@@ -1554,7 +1235,7 @@ describe("runSessionInitStatus — diverged supersession downgrade", () => {
   });
 });
 
-describe("runSessionInitStatus — worktree slot + user qualifier", () => {
+describe("runSessionInitStatus — worktree slot", () => {
   it("includes the worktree slot with state and counts on every invocation", async () => {
     const probes = sessionInitProbes({
       worktree: vi.fn(async () => worktreeSync({ state: "remote-ahead", ahead: 0, behind: 3 })),
@@ -1621,41 +1302,9 @@ describe("runSessionInitStatus — worktree slot + user qualifier", () => {
     }
   });
 
-  it("attaches qualifier 'clean-at-current-head' when worktree=remote-ahead and user=clean", async () => {
-    const probes = sessionInitProbes({
-      user: vi.fn(async () => userSessionInit({ state: "clean" })),
-      worktree: vi.fn(async () => worktreeSync({ state: "remote-ahead", behind: 2 })),
-    });
-    const result = await runSessionInitStatus({
-      identity: "andrew",
-      role: "maintainer",
-      probes,
-    });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).qualifier).toBe("clean-at-current-head");
-    }
-  });
-
-  it("omits the qualifier (not null) when worktree=clean and user=clean", async () => {
-    const probes = sessionInitProbes({
-      user: vi.fn(async () => userSessionInit({ state: "clean" })),
-      worktree: vi.fn(async () => worktreeSync({ state: "clean" })),
-    });
-    const result = await runSessionInitStatus({
-      identity: "andrew",
-      role: "maintainer",
-      probes,
-    });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect("qualifier" in notesUser(result.user)).toBe(false);
-    }
-  });
-
   it("runs the user probe independently when worktree is diverged", async () => {
     const probes = sessionInitProbes({
-      user: vi.fn(async () => userSessionInit({ state: "remote-ahead" })),
+      user: vi.fn(async () => null),
       worktree: vi.fn(async () => worktreeSync({ state: "diverged", ahead: 1, behind: 2 })),
     });
     const result = await runSessionInitStatus({
@@ -1664,19 +1313,14 @@ describe("runSessionInitStatus — worktree slot + user qualifier", () => {
       probes,
     });
     expect(probes.user).toHaveBeenCalledTimes(1);
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).state).toBe("remote-ahead");
-      // qualifier reserved for the clean-at-current-head pattern only
-      expect(notesUser(result.user).qualifier).toBeUndefined();
-    }
+    expect(result.user).toEqual({ ok: true, value: null });
     expect(result.worktree.ok).toBe(true);
     if (result.worktree.ok) expect(result.worktree.value.state).toBe("diverged");
   });
 
   it("runs the user probe independently when worktree is remote-unavailable", async () => {
     const probes = sessionInitProbes({
-      user: vi.fn(async () => userSessionInit({ state: "clean" })),
+      user: vi.fn(async () => null),
       worktree: vi.fn(async () =>
         worktreeSync({ state: "remote-unavailable", failureReason: "timeout" }),
       ),
@@ -1687,12 +1331,7 @@ describe("runSessionInitStatus — worktree slot + user qualifier", () => {
       probes,
     });
     expect(probes.user).toHaveBeenCalledTimes(1);
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).state).toBe("clean");
-      // No qualifier — worktree never resolved a remote-ahead verdict
-      expect(notesUser(result.user).qualifier).toBeUndefined();
-    }
+    expect(result.user).toEqual({ ok: true, value: null });
     expect(result.worktree.ok).toBe(true);
     if (result.worktree.ok) {
       expect(result.worktree.value.state).toBe("remote-unavailable");
@@ -1702,9 +1341,9 @@ describe("runSessionInitStatus — worktree slot + user qualifier", () => {
     }
   });
 
-  it("propagates session.remote_sync: disabled to both worktree and user fields consistently", async () => {
+  it("preserves the skipped worktree state and empty user value", async () => {
     const probes = sessionInitProbes({
-      user: vi.fn(async () => userSessionInit({ state: "disabled" })),
+      user: vi.fn(async () => null),
       worktree: vi.fn(async () => worktreeSync({ state: "skipped" })),
     });
     const result = await runSessionInitStatus({
@@ -1712,19 +1351,15 @@ describe("runSessionInitStatus — worktree slot + user qualifier", () => {
       role: "maintainer",
       probes,
     });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).state).toBe("disabled");
-      expect(notesUser(result.user).qualifier).toBeUndefined();
-    }
+    expect(result.user).toEqual({ ok: true, value: null });
     expect(result.worktree.ok).toBe(true);
     if (result.worktree.ok) expect(result.worktree.value.state).toBe("skipped");
   });
 
   it("exposes only the derived session frame in the final public envelope", async () => {
     // Linked-worktree clean-resume state (active WU resolved, worktree clean) so
-    // the conditional roster / recovery / sweep slots all stay absent — this
-    // asserts the stable always-present set.
+    // the conditional roster / recovery slots and the primary-only sweeps and
+    // paused work all stay absent — this asserts the stable always-present set.
     const probes = sessionInitProbes({
       active: vi.fn(async () =>
         activeSessionInit({ resolution: "single", path: ".arc/active/meta-x.md" })),
@@ -1753,13 +1388,7 @@ describe("runSessionInitStatus — worktree slot + user qualifier", () => {
       "loadSet",
       "locusGuidance",
       "mode",
-      "orphanBranchSweep",
-      "partialPushMarker",
-      "pausedWork",
-      "recommendedCombinedPrompt",
       "releaseRouting",
-      "retiredSubdirs",
-      "sweep",
       "user",
       "userReferenceReconcile",
       "worktree",
@@ -1871,7 +1500,6 @@ describe("runSessionInitStatus — delivery position", () => {
     });
     expect(failed.loadSet).toEqual(healthy.loadSet);
     expect(failed.taskCursor).toEqual(healthy.taskCursor);
-    expect(failed.recommendedCombinedPrompt).toEqual(healthy.recommendedCombinedPrompt);
   });
 
   it("omits the slot outside an owning work-unit locus", async () => {
@@ -1899,11 +1527,7 @@ describe("runSessionInitStatus — recommended actions", () => {
       expect(result.worktree.value.recommendedAction).toBe("skip");
       expect(result.worktree.value.recommendedPromptText).toBe("");
     }
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).recommendedAction).toBe("skip");
-    }
-    expect(result.recommendedCombinedPrompt).toBeNull();
+    expect(result.user).toEqual({ ok: true, value: null });
   });
 
   it("threads worktree remote-ahead + prompt policy into recommendedAction=prompt", async () => {
@@ -1944,71 +1568,7 @@ describe("runSessionInitStatus — recommended actions", () => {
     }
   });
 
-  it("composes recommendedCombinedPrompt when both channels prompt", async () => {
-    const probes = sessionInitProbes({
-      worktree: vi.fn(async () => worktreeSync({ state: "remote-ahead", behind: 2 })),
-      user: vi.fn(async () => userSessionInit({ state: "remote-ahead" })),
-    });
-    const result = await runSessionInitStatus({
-      identity: "andrew",
-      role: "maintainer",
-      probes,
-    });
-    expect(result.recommendedCombinedPrompt).not.toBeNull();
-    expect(result.recommendedCombinedPrompt).toContain("Worktree");
-    expect(result.recommendedCombinedPrompt).toContain("Notes");
-    expect(result.recommendedCombinedPrompt).toContain(
-      "Pull both / worktree only / notes only / skip?",
-    );
-  });
-
-  it("manual notes policy + remote-ahead → recommendedAction=surface", async () => {
-    const probes = sessionInitProbes({
-      user: vi.fn(async () => userSessionInit({ state: "remote-ahead" })),
-      config: vi.fn(async () =>
-        configSessionInit({
-          settings: {
-            ...configSessionInit().settings,
-            "session.init_pull.notes": "manual",
-          },
-        }),
-      ),
-    });
-    const result = await runSessionInitStatus({
-      identity: "andrew",
-      role: "maintainer",
-      probes,
-    });
-    if (result.user.ok) {
-      expect(notesUser(result.user).recommendedAction).toBe("surface");
-      expect(notesUser(result.user).recommendedPromptText).toBe("");
-    }
-    expect(result.recommendedCombinedPrompt).toBeNull();
-  });
-
-  it("always notes policy + remote-ahead → recommendedAction=pull", async () => {
-    const probes = sessionInitProbes({
-      user: vi.fn(async () => userSessionInit({ state: "remote-ahead" })),
-      config: vi.fn(async () =>
-        configSessionInit({
-          settings: {
-            ...configSessionInit().settings,
-            "session.init_pull.notes": "always",
-          },
-        }),
-      ),
-    });
-    const result = await runSessionInitStatus({
-      identity: "andrew",
-      role: "maintainer",
-      probes,
-    });
-    if (result.user.ok) {
-      expect(notesUser(result.user).recommendedAction).toBe("pull");
-    }
-  });
-
-  it("identity-missing → user slot recommendedAction skipped at orchestrator boundary", async () => {
+  it("offers a worktree pull when identity is missing", async () => {
     const probes = sessionInitProbes({
       worktree: vi.fn(async () => worktreeSync({ state: "remote-ahead", behind: 2 })),
     });
@@ -2017,7 +1577,6 @@ describe("runSessionInitStatus — recommended actions", () => {
     if (result.worktree.ok) {
       expect(result.worktree.value.recommendedAction).toBe("prompt");
     }
-    expect(result.recommendedCombinedPrompt).toBeNull();
   });
 
   it("surfaces worktree evidence without offers when a required input slot fails", async () => {
@@ -2035,7 +1594,6 @@ describe("runSessionInitStatus — recommended actions", () => {
       expect(result.worktree.value.recommendedAction).toBe("surface");
       expect(result.worktree.value.recommendedPromptText).toBe("");
     }
-    expect(result.recommendedCombinedPrompt).toBeNull();
   });
 });
 
@@ -2300,34 +1858,18 @@ describe("runSessionInitStatus — stale-worktree sweep gating", () => {
     }
   });
 
-  it("runs the private cleanup sweep in a linked worktree without exposing its roster", async () => {
+  it.each(["andrew", null])("leaves the scans of other checkouts out of a linked worktree, identity=%s", async identity => {
     const probes = sessionInitProbes({
       worktree: vi.fn(async () => primaryClean.worktree()),
       active: vi.fn(async () => primaryClean.active()),
       worktreeIdentity: vi.fn(async () =>
         worktreeIdentity({ kind: "linked", path: "/wt/x" })),
     });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(probes.cleanupRoster).toHaveBeenCalledTimes(1);
-    expect(probes.sweep).toHaveBeenCalledTimes(1);
-    expect("roster" in result).toBe(false);
-    expect(result.sweep?.ok).toBe(true);
-  });
-
-  it("retains private linked cleanup when developer identity is unresolved", async () => {
-    const probes = sessionInitProbes({
-      worktree: vi.fn(async () => primaryClean.worktree()),
-      active: vi.fn(async () => primaryClean.active()),
-      worktreeIdentity: vi.fn(async () =>
-        worktreeIdentity({ kind: "linked", path: "/wt/x" })),
-    });
-    const result = await runSessionInitStatus({ identity: null, role: "maintainer", probes });
-    expect(probes.cleanupRoster).toHaveBeenCalledTimes(1);
-    expect(probes.sweep).toHaveBeenCalledTimes(1);
-    expect(probes.orphanBranchSweep).not.toHaveBeenCalled();
-    expect("roster" in result).toBe(false);
-    expect(result.sweep?.ok).toBe(true);
-    expect("orphanBranchSweep" in result).toBe(false);
+    const result = await runSessionInitStatus({ identity, role: "maintainer", probes });
+    for (const probe of [probes.roster, probes.sweep, probes.orphanBranchSweep]) {
+      expect(probe).not.toHaveBeenCalled();
+    }
+    for (const slot of ["roster", "sweep", "orphanBranchSweep", "pausedWork"]) expect(slot in result).toBe(false);
   });
 
   it("skips the sweep when the roster probe failed in the primary worktree", async () => {
@@ -2666,41 +2208,6 @@ describe("runSessionInitStatus — materializable-WU oracle slot", () => {
   });
 });
 
-describe("runSessionInitStatus — retired-subdir detection slot", () => {
-  it("fires the detection when identity resolved, passing the identity", async () => {
-    const probes = sessionInitProbes({
-      // Proves both the shared context and the resolved identity reach the probe; the
-      // kind tracks the default context rather than being significant in itself.
-      retiredSubdirs: vi.fn(async (context, id) =>
-        retiredSubdirResult(context.kind === "available" && id === "andrew" ? ["old-wu"] : [])),
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.retiredSubdirs?.ok).toBe(true);
-    if (result.retiredSubdirs?.ok) {
-      expect(result.retiredSubdirs.value.candidates).toEqual(["old-wu"]);
-    }
-  });
-
-  it("omits the detection when identity is absent", async () => {
-    const probes = sessionInitProbes();
-    const result = await runSessionInitStatus({ identity: null, role: null, probes });
-    expect(probes.retiredSubdirs).not.toHaveBeenCalled();
-    expect("retiredSubdirs" in result).toBe(false);
-  });
-
-  it("wraps a rejecting detection probe as ok=false without rejecting the composite", async () => {
-    const probes = sessionInitProbes({
-      retiredSubdirs: async () => { throw new Error("detect boom"); },
-    });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(result.retiredSubdirs?.ok).toBe(false);
-    if (result.retiredSubdirs && !result.retiredSubdirs.ok) {
-      expect(result.retiredSubdirs.error.message).toBe("detect boom");
-    }
-    expect(result.worktree.ok).toBe(true);
-  });
-});
-
 describe("runSessionInitStatus — errand-staleness sweep slot", () => {
   it("fires the sweep when identity resolved on the primary worktree, passing the identity", async () => {
     const probes = sessionInitProbes({
@@ -2780,6 +2287,18 @@ describe("runSessionInitStatus — inbox-state slot", () => {
       includeNudge: false,
     }));
   });
+
+  it.each(["andrew", null])("runs the primary-only scans on the primary coerce of an unresolved worktree identity, identity=%s",
+    async identity => {
+      const probes = sessionInitProbes({
+        worktreeIdentity: async () => { throw new Error("identity boom"); },
+      });
+      const result = await runSessionInitStatus({ identity, role: "maintainer", probes });
+      expect(probes.sweep).toHaveBeenCalledTimes(1);
+      expect(probes.orphanBranchSweep).toHaveBeenCalledTimes(1);
+      expect("pausedWork" in result).toBe(identity !== null);
+      if (identity === null) expect(SessionInitProbeResultSchema.safeParse(result).success).toBe(true);
+    });
 
   it("omits the slot when identity is absent", async () => {
     const probes = sessionInitProbes();
@@ -3063,125 +2582,6 @@ describe("runSessionHandoffStatus — orchestration", () => {
     } });
   });
 
-  it("finalizes loadNeeded on the handoff user slot when disk lags behind the notes ref", async () => {
-    const probes = sessionHandoffProbes({
-      user: vi.fn(async () =>
-        userSessionInit({
-          refState: "same",
-          notesDrift: {
-            direction: "behind",
-            missingFiles: [],
-            extraFiles: [],
-            modifiedFiles: [],
-          },
-        }),
-      ),
-    });
-    const result = await runSessionHandoffStatus({
-      identity: "andrew",
-      role: "maintainer",
-      probes,
-      resolveHandoffSurfaces: async () => stubHandoffSurfaces(),
-    });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).loadNeeded).toBe(true);
-      expect(notesUser(result.user).notesDriftSurface).toBeUndefined();
-    }
-  });
-
-  it("uses the active WU name for the handoff safe missing SESSION-NOTES sub-case", async () => {
-    const probes = sessionHandoffProbes({
-      derivedLocusState: vi.fn(async (identity) => derivedFrameFromActive(
-        activeSessionInit({ resolution: "single", path: ".arc/active/meta-my-wu.md" }),
-        identity,
-        null,
-        null,
-      )),
-      user: vi.fn(async () =>
-        userSessionInit({
-          refState: "same",
-          notesDrift: {
-            direction: "missing",
-            missingFiles: ["my-wu/SESSION-NOTES.md"],
-            extraFiles: [],
-            modifiedFiles: [],
-          },
-        }),
-      ),
-    });
-
-    const result = await runSessionHandoffStatus({
-      identity: "andrew",
-      role: "maintainer",
-      probes,
-      resolveHandoffSurfaces: async () => stubHandoffSurfaces(),
-    });
-
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).loadNeeded).toBe(true);
-      expect(notesUser(result.user).notesDriftSurface).toBeUndefined();
-    }
-  });
-
-  it.each([
-    {
-      direction: "mixed" as const,
-      missingFiles: [] as string[],
-      extraFiles: ["other-wu/scratch.md"],
-      modifiedFiles: ["my-wu/SESSION-NOTES.md"],
-      register: "caution" as const,
-    },
-    {
-      direction: "missing" as const,
-      missingFiles: ["old-wu/SESSION-NOTES.md"],
-      extraFiles: [] as string[],
-      modifiedFiles: [] as string[],
-      register: "caution" as const,
-    },
-  ])(
-    "finalizes notesDriftSurface on the handoff user slot for $direction disk drift",
-    async ({ direction, missingFiles, extraFiles, modifiedFiles, register }) => {
-      const probes = sessionHandoffProbes({
-        user: vi.fn(async () =>
-          userSessionInit({
-            refState: "same",
-            notesDrift: { direction, missingFiles, extraFiles, modifiedFiles },
-          }),
-        ),
-      });
-      const result = await runSessionHandoffStatus({
-        identity: "andrew",
-        role: "maintainer",
-        probes,
-        resolveHandoffSurfaces: async () => stubHandoffSurfaces(),
-      });
-      expect(result.user.ok).toBe(true);
-      if (result.user.ok) {
-        expect(notesUser(result.user).loadNeeded).toBe(false);
-        expect(notesUser(result.user).notesDriftSurface).toEqual({ direction, register });
-      }
-    },
-  );
-
-  it("keeps the handoff user slot clean when no notes drift signal is present", async () => {
-    const probes = sessionHandoffProbes({
-      user: vi.fn(async () => userSessionInit({ refState: "same" })),
-    });
-    const result = await runSessionHandoffStatus({
-      identity: "andrew",
-      role: "maintainer",
-      probes,
-      resolveHandoffSurfaces: async () => stubHandoffSurfaces(),
-    });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).loadNeeded).toBeUndefined();
-      expect(notesUser(result.user).notesDriftSurface).toBeUndefined();
-    }
-  });
-
   it("exposes the inboxState slot with ok=true on success", async () => {
     const probes = sessionHandoffProbes({
       inboxState: vi.fn(async () => ({ routableCount: 2, executeBoundCount: 1, housekeepNeeded: true })),
@@ -3399,54 +2799,6 @@ describe("runSessionHandoffStatus — orchestration", () => {
     }
   });
 
-  it("returns notes sync state from the user probe", async () => {
-    const probes = sessionHandoffProbes({
-      user: vi.fn(async () => userSessionInit({ state: "remote-ahead" })),
-    });
-    const result = await runSessionHandoffStatus({
-      identity: "andrew",
-      role: "maintainer",
-      probes,
-      resolveHandoffSurfaces: async () => stubHandoffSurfaces(),
-    });
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) expect(notesUser(result.user).state).toBe("remote-ahead");
-  });
-
-  it("carries stale local-note freshness through the handoff user slot", async () => {
-    // Git-notes freshness runs only on the pre-flip build, which opens the in-repo store.
-    useInRepoStore();
-    const io = staleLocalNoteIO();
-    const probes = sessionHandoffProbes({
-      user: vi.fn((identity) =>
-        runUserSessionInitStatus({
-          cwd: "/repo",
-          io,
-          identity,
-          remoteSyncEnabled: true,
-        })),
-    });
-
-    const result = await runSessionHandoffStatus({
-      identity: "andrew",
-      role: "maintainer",
-      probes,
-      resolveHandoffSurfaces: async () => stubHandoffSurfaces(),
-    });
-
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).localNoteFreshness).toMatchObject({
-        state: "ancestor",
-        commit: STALE_NOTE_COMMIT,
-        ancestorDistance: 2,
-      });
-      expect(notesUser(result.user).detailLines).toContain(
-        "Next step: run `arc user save` or `arc sync` before relying on handoff.",
-      );
-    }
-  });
-
   it("returns sync interlock with provenance from the syncInterlock probe", async () => {
     const probes = sessionHandoffProbes({
       syncInterlock: vi.fn(async () =>
@@ -3571,7 +2923,7 @@ describe("runSessionHandoffStatus — orchestration", () => {
     const probes = sessionHandoffProbes({
       dirty: tracked(dirtyState()),
       worktree: tracked(worktreeSnapshot()),
-      user: tracked(userSessionInit()),
+      user: tracked(null),
       syncInterlock: tracked(handoffSyncInterlock()),
       head: tracked(headHash()),
     });
@@ -3711,9 +3063,3 @@ describe("runSessionHandoffStatus — orchestration", () => {
     expect(result.branch).toBeNull();
   });
 });
-
-function notesUser<T>(probe: { ok: true; value: T } | { ok: false }): Extract<T, { state: string }> {
-  if (!probe.ok || typeof probe.value !== "object" || probe.value === null || !("state" in probe.value)
-    || typeof probe.value.state !== "string") throw new Error("Expected the legacy notes user slot.");
-  return probe.value as Extract<T, { state: string }>;
-}

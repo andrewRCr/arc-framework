@@ -30,10 +30,7 @@ export const EMPTY_CONFIG_VALIDATION_PASS_LINES = [
   "PASS  team.mode: [absent, default: false]",
   "PASS  session.remote_sync: [absent, default: enabled]",
   "PASS  session.init_pull.worktree: [absent, default: prompt]",
-  "PASS  session.init_pull.notes: [absent, default: prompt]",
   "PASS  session.init_pull.base: [absent, default: prompt]",
-  "PASS  session.init_load.notes: [absent, default: prompt]",
-  "PASS  user.notes_push: [absent, default: on-sync]",
   "PASS  sync.auto_pull: [absent, default: false]",
   "PASS  archive.cadence: [absent, default: with-integration]",
   "PASS  storage.track_design_docs: [absent, default: specs]",
@@ -51,21 +48,14 @@ export const CONFIG_COMPATIBILITY_KINDS = [
   "quoted-empty",
   "unknown",
   "duplicate",
-  "precedence",
 ] as const;
 
 export type ConfigCompatibilityKind = (typeof CONFIG_COMPATIBILITY_KINDS)[number];
-export type ConfigValueSource = "git-config" | "yaml" | "default";
 
 interface StatusExpectation {
   readonly settings: Readonly<Record<string, string>>;
   readonly defaulted: readonly string[];
   readonly notDefaulted: readonly string[];
-  readonly warningIncludes: readonly string[];
-}
-
-interface ResolvedExpectation {
-  readonly notesPush: { readonly value: string; readonly source: ConfigValueSource };
   readonly warningIncludes: readonly string[];
 }
 
@@ -96,10 +86,8 @@ export interface ConfigCompatibilityCase {
   readonly kinds: readonly ConfigCompatibilityKind[];
   /** Null represents a selected config path that does not exist. */
   readonly config: string | null;
-  readonly gitConfig: Readonly<Record<string, string>>;
   readonly expected: {
     readonly status: StatusExpectation;
-    readonly resolved: ResolvedExpectation;
     readonly commitCheck: CommitCheckExpectation;
     readonly worktree: WorktreeExpectation;
     readonly validator: ValidatorExpectation;
@@ -111,21 +99,15 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
     id: "missing-file-selects-adapter-defaults",
     kinds: ["absent"],
     config: null,
-    gitConfig: {},
     expected: {
       status: {
         settings: {
           "commit.format": "conventional",
-          "user.notes_push": "on-sync",
           "worktree.location_template": "../{repo}.{name}",
           "worktree.harness_dirs": ".claude,.codex,.gemini,.opencode",
         },
-        defaulted: ["commit.format", "user.notes_push", "worktree.location_template", "worktree.harness_dirs"],
+        defaulted: ["commit.format", "worktree.location_template", "worktree.harness_dirs"],
         notDefaulted: [],
-        warningIncludes: ["Unable to read arc-config.yml"],
-      },
-      resolved: {
-        notesPush: { value: "on-sync", source: "default" },
         warningIncludes: ["Unable to read arc-config.yml"],
       },
       commitCheck: { kind: "active", findingCodes: [] },
@@ -148,17 +130,14 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
     config: [
       "commit.format: any",
       "hooks.subject_max_length: 00080",
-      "user.notes_push: prompt",
       "sync.auto_pull: true",
       "worktree.location_template: ../{repo}.{branch}",
       "worktree.harness_dirs: .codex, .claude,.codex",
     ].join("\n"),
-    gitConfig: {},
     expected: {
       status: {
         settings: {
           "commit.format": "any",
-          "user.notes_push": "prompt",
           "sync.auto_pull": "true",
           "worktree.location_template": "../{repo}.{branch}",
           "worktree.harness_dirs": ".codex, .claude,.codex",
@@ -166,14 +145,12 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
         defaulted: [],
         notDefaulted: [
           "commit.format",
-          "user.notes_push",
           "sync.auto_pull",
           "worktree.location_template",
           "worktree.harness_dirs",
         ],
         warningIncludes: [],
       },
-      resolved: { notesPush: { value: "prompt", source: "yaml" }, warningIncludes: [] },
       commitCheck: { kind: "active", findingCodes: [] },
       worktree: {
         location: { kind: "value", value: "../arc-framework.feat-example" },
@@ -194,28 +171,21 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
     config: [
       "commit.format: strict",
       "hooks.subject_max_length: 9",
-      "user.notes_push: never",
       "sync.auto_pull: sometimes",
       "worktree.location_template: ''",
       "worktree.harness_dirs: .git",
     ].join("\n"),
-    gitConfig: {},
     expected: {
       status: {
         settings: {
           "commit.format": "strict",
-          "user.notes_push": "never",
           "sync.auto_pull": "false",
           "worktree.location_template": "",
           "worktree.harness_dirs": ".git",
         },
         defaulted: [],
-        notDefaulted: ["commit.format", "user.notes_push", "sync.auto_pull", "worktree.location_template"],
+        notDefaulted: ["commit.format", "sync.auto_pull", "worktree.location_template"],
         warningIncludes: ["sync.auto_pull", "sometimes"],
-      },
-      resolved: {
-        notesPush: { value: "on-sync", source: "default" },
-        warningIncludes: ["user.notes_push", "never"],
       },
       commitCheck: {
         kind: "invalid",
@@ -226,10 +196,10 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
         harnessDirs: { kind: "throws", messageIncludes: "reserved directory" },
       },
       validator: {
-        // Four baseline key checks fail; the location-template error adds no pass.
-        passes: EMPTY_CONFIG_VALIDATION_PASSES - 4,
+        // Three baseline key checks fail; the location-template error adds no pass.
+        passes: EMPTY_CONFIG_VALIDATION_PASSES - 3,
         warnings: 0,
-        errors: 5,
+        errors: 4,
         exitCode: 2,
         lineIncludes: [
           "ERROR commit.format: 'strict' is not valid",
@@ -244,24 +214,20 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
     kinds: ["bare-empty"],
     config: [
       "commit.format:",
-      "user.notes_push:",
       "sync.auto_pull:",
       "worktree.location_template:",
       "worktree.harness_dirs:",
     ].join("\n"),
-    gitConfig: {},
     expected: {
       status: {
         settings: {
           "commit.format": "conventional",
-          "user.notes_push": "on-sync",
           "sync.auto_pull": "false",
           "worktree.location_template": "../{repo}.{name}",
           "worktree.harness_dirs": ".claude,.codex,.gemini,.opencode",
         },
         defaulted: [
           "commit.format",
-          "user.notes_push",
           "sync.auto_pull",
           "worktree.location_template",
           "worktree.harness_dirs",
@@ -269,7 +235,6 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
         notDefaulted: [],
         warningIncludes: [],
       },
-      resolved: { notesPush: { value: "on-sync", source: "default" }, warningIncludes: [] },
       commitCheck: { kind: "active", findingCodes: [] },
       worktree: {
         location: { kind: "value", value: "../arc-framework.example" },
@@ -289,17 +254,14 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
     kinds: ["quoted-empty"],
     config: [
       "commit.format: ''",
-      "user.notes_push: \"\"",
       "sync.auto_pull: ''",
       "worktree.location_template: \"\"",
       "worktree.harness_dirs: ''",
     ].join("\n"),
-    gitConfig: {},
     expected: {
       status: {
         settings: {
           "commit.format": "",
-          "user.notes_push": "",
           "sync.auto_pull": "false",
           "worktree.location_template": "",
           "worktree.harness_dirs": "",
@@ -307,15 +269,10 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
         defaulted: [],
         notDefaulted: [
           "commit.format",
-          "user.notes_push",
           "sync.auto_pull",
           "worktree.location_template",
           "worktree.harness_dirs",
         ],
-        warningIncludes: ["sync.auto_pull"],
-      },
-      resolved: {
-        notesPush: { value: "on-sync", source: "default" },
         warningIncludes: ["sync.auto_pull"],
       },
       commitCheck: { kind: "invalid", findingCodes: ["config.invalid-value"] },
@@ -339,15 +296,13 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
     id: "unknown-keys-are-tolerated-or-warned-at-the-owning-boundary",
     kinds: ["unknown"],
     config: "unknown.setting: first\nunknown.setting: second",
-    gitConfig: {},
     expected: {
       status: {
-        settings: { "user.notes_push": "on-sync" },
-        defaulted: ["user.notes_push"],
+        settings: { "commit.format": "conventional" },
+        defaulted: ["commit.format"],
         notDefaulted: [],
         warningIncludes: [],
       },
-      resolved: { notesPush: { value: "on-sync", source: "default" }, warningIncludes: [] },
       commitCheck: { kind: "active", findingCodes: [] },
       worktree: {
         location: { kind: "value", value: "../arc-framework.example" },
@@ -368,24 +323,19 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
     config: [
       "commit.format: any",
       "commit.format: custom",
-      "user.notes_push: prompt",
-      "user.notes_push: manual",
       "worktree.location_template: ../{repo}.{name}",
       "worktree.location_template: ../ignored/{branch}",
     ].join("\n"),
-    gitConfig: {},
     expected: {
       status: {
         settings: {
           "commit.format": "any",
-          "user.notes_push": "prompt",
           "worktree.location_template": "../{repo}.{name}",
         },
         defaulted: [],
-        notDefaulted: ["commit.format", "user.notes_push", "worktree.location_template"],
+        notDefaulted: ["commit.format", "worktree.location_template"],
         warningIncludes: [],
       },
-      resolved: { notesPush: { value: "prompt", source: "yaml" }, warningIncludes: [] },
       commitCheck: { kind: "active", findingCodes: [] },
       worktree: {
         location: { kind: "value", value: "../arc-framework.example" },
@@ -397,33 +347,6 @@ export const CONFIG_COMPATIBILITY_CASES: readonly ConfigCompatibilityCase[] = [
         errors: 0,
         exitCode: 0,
         lineIncludes: ["PASS  commit.format: any"],
-      },
-    },
-  },
-  {
-    id: "git-config-precedes-the-yaml-project-default",
-    kinds: ["precedence"],
-    config: "user.notes_push: prompt",
-    gitConfig: { "arc.notesPush": "manual" },
-    expected: {
-      status: {
-        settings: { "user.notes_push": "prompt" },
-        defaulted: [],
-        notDefaulted: ["user.notes_push"],
-        warningIncludes: [],
-      },
-      resolved: { notesPush: { value: "manual", source: "git-config" }, warningIncludes: [] },
-      commitCheck: { kind: "active", findingCodes: [] },
-      worktree: {
-        location: { kind: "value", value: "../arc-framework.example" },
-        harnessDirs: { kind: "value", value: [".claude", ".codex", ".gemini", ".opencode"] },
-      },
-      validator: {
-        passes: EMPTY_CONFIG_VALIDATION_PASSES,
-        warnings: 0,
-        errors: 0,
-        exitCode: 0,
-        lineIncludes: ["PASS  user.notes_push: prompt"],
       },
     },
   },

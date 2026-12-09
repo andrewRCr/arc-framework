@@ -14,9 +14,7 @@
  *
  * Per guard, `extra` is:
  *   machine-id  (none)        — converge on one id
- *   sync-state  <key>         — write the machine-keyed entry <key>
  *   errand      <slug>        — write the errand record <slug>
- *   notes       <commit>      — lock + `git notes add` to <commit>
  *
  * The worker writes `<barrierDir>/ready.<workerId>` once it is set up, spins
  * until `<barrierDir>/go` appears, then performs the single write. On success it
@@ -25,25 +23,17 @@
  */
 
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { notesRef } from "../../src/commands/user/shared.js";
 import {
   TransientIdentityRecordV3Schema,
   type TransientIdentityRecord,
 } from "../../src/lib/errand/identity-record.js";
 import { transactTransientIdentities } from "../../src/lib/errand/identity-transaction.js";
-import type { GitExec, GitExecInput } from "../../src/lib/git/exec.js";
+import { resolveGitCommonDir, type GitExec, type GitExecInput } from "../../src/lib/git/exec.js";
 import { createGitExec, createGitExecInput } from "../../src/lib/io-context.js";
-import type { CoreIO } from "../../src/lib/types.js";
-import {
-  acquireAdvisoryLock,
-  releaseAdvisoryLock,
-} from "../../src/lib/advisory-lock.js";
-import { getNotesLockPath } from "../../src/lib/user-sync/notes-lock.js";
-import { writeEntry } from "../../src/lib/user-sync/sync-state-ref.js";
-import { getOrCreateMachineId } from "../../src/lib/user-sync/sync-state.js";
+import { getOrCreateMachineId } from "../../src/lib/store/machine-id.js";
 
 /** A fixed timestamp so an errand record's blob is deterministic across rounds. */
 const FIXED_CREATED_AT = "2026-01-01T00:00:00.000Z";
@@ -112,20 +102,12 @@ async function main(): Promise<void> {
 
   switch (g) {
     case "machine-id": {
-      const io: CoreIO = {
-        readFile: (path) => readFile(path, "utf-8"),
-        writeFile: (path, content) => writeFile(path, content, "utf-8"),
-        mkdir: (path, opts) => mkdir(path, opts).then(() => undefined),
-        exec,
-      };
-      const resolved = await getOrCreateMachineId(repo, io, id);
+      const resolved = await getOrCreateMachineId({
+        commonGitDir: await resolveGitCommonDir(exec, repo),
+        identity: id,
+        fs: { readFile: (path) => readFile(path, "utf-8") },
+      });
       process.stdout.write(`${JSON.stringify({ id: resolved })}\n`);
-      break;
-    }
-    case "sync-state": {
-      const key = req(extra[0], "key");
-      await writeEntry({ exec, execInput, identity: id }, key, `sync-state entry ${key}\n`);
-      process.stdout.write(`${JSON.stringify({ ok: true })}\n`);
       break;
     }
     case "errand": {
@@ -157,20 +139,6 @@ async function main(): Promise<void> {
       });
       if (outcome.kind !== "applied" && outcome.kind !== "idempotent") {
         throw new Error(`identity write failed: ${outcome.kind}`);
-      }
-      process.stdout.write(`${JSON.stringify({ ok: true })}\n`);
-      break;
-    }
-    case "notes": {
-      const commit = req(extra[0], "commit");
-      const lock = await acquireAdvisoryLock(await getNotesLockPath(exec, repo, id));
-      try {
-        await execInput(
-          ["notes", "--ref", notesRef(id), "add", "-f", "-F", "-", commit],
-          `note for ${commit}\n`,
-        );
-      } finally {
-        await releaseAdvisoryLock(lock);
       }
       process.stdout.write(`${JSON.stringify({ ok: true })}\n`);
       break;

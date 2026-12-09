@@ -1,11 +1,12 @@
 /** Landed operations become visible to a fan-out destination before the decorated operation returns. */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { withFanOut, type FanOutDependencies } from "../../../../src/lib/store/projection/with-fan-out.js";
 import { createReferenceFixture } from "../../../helpers/store/reference-fixture.js";
 import { seed, success } from "../../../helpers/store/suite-tools.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import { PullResultSchema } from "../../../../src/lib/store/sync.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
+import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 
 function interpose(store: Store, overrides: Partial<Store>): Store {
   return new Proxy(store, { get(target, key) {
@@ -15,6 +16,33 @@ function interpose(store: Store, overrides: Partial<Store>): Store {
     return typeof value === "function" ? value.bind(target) : value;
   } });
 }
+
+it("forwards each batch unchanged without capturing fan-out authority", async () => {
+  const fixture = createReferenceFixture();
+  const reference = fixture.reference("work-item/meta");
+  const slug = SlugSchema.parse(reference.owner.name);
+  const slugs = [slug];
+  const records = [await fixture.store.read({ reference })];
+  const matches = [await fixture.store.lookup({ kind: "slug", slug })];
+  const source: Store = interpose(fixture.store, {
+    readMany: vi.fn(async function (this: Store) { expect(this).toBe(source); return records; }),
+    lookupSlugs: vi.fn(async function (this: Store) { expect(this).toBe(source); return matches; }) });
+  const capture = vi.fn(() => null);
+  const wrapped = withFanOut(source, { capture, report: cause => { throw cause; } });
+  expect(await wrapped.readMany?.({ references: [reference] })).toBe(records);
+  expect(await wrapped.lookupSlugs?.({ slugs })).toBe(matches);
+  expect(source.readMany).toHaveBeenCalledExactlyOnceWith({ references: [reference] });
+  expect(source.lookupSlugs).toHaveBeenCalledExactlyOnceWith({ slugs });
+  expect(capture).not.toHaveBeenCalled();
+});
+
+it.each([["readMany", "lookupSlugs"], ["lookupSlugs", "readMany"]] as const)(
+  "forwards %s without adding %s", (present, absent) => {
+    const source = interpose(createReferenceFixture().store, { [present]: async () => [] });
+    const wrapped = withFanOut(source, { capture: () => null, report: cause => { throw cause; } });
+    expect(wrapped[present]).toBeTypeOf("function");
+    expect(wrapped).not.toHaveProperty(absent);
+  });
 
 it("fans out a landed write after its new content is readable", async () => {
   const source = createReferenceFixture(), destination = createReferenceFixture();

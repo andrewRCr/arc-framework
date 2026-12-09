@@ -1081,7 +1081,7 @@ export async function handleMaterialize(
         `Branch:    ${candidate.branch}`,
         `Worktree:  ${result.worktreePath}`,
         ``,
-        `Run \`arc user pull\`, then re-run session init to resume.`,
+        `Re-run session init to resume.`,
       ],
       result.advisories,
     );
@@ -1120,7 +1120,7 @@ export async function handleMaterialize(
         `Branch:    ${candidate.branch}`,
         `Worktree:  ${result.worktreePath}`,
         ``,
-        `Run \`arc user pull\` in the materialized checkout, then re-run session init to resume.`,
+        `Re-run session init in the materialized checkout to resume.`,
       ],
       result.advisories,
     );
@@ -1611,7 +1611,7 @@ export async function handleTeardown(
   const readTeardownSelection = createNodeTeardownSelectionReader({ exec, identity: base.identity });
   const teardownWorktree = createNodeTeardownWorktreeTransactionDriver({ exec, identity: base.identity, cwd: base.cwd });
   const selfTeardownMode = (await resolveSelfTeardownMode({ cwd: base.cwd, exec,
-    readFile: path => base.io.readFile(path), warn: message => { p.log.warn(message); } })).value;
+    warn: message => { p.log.warn(message); } })).value;
   const operational = branchArg === undefined && usesOffBranchState(base.store) ? await buildExecutor(base) : undefined;
   const teardownContext: TeardownContext = {
     store: operational?.executor.store ?? store, projectionRemovalSlots, execInput: base.io.execInput,

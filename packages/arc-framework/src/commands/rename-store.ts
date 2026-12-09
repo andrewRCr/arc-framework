@@ -54,7 +54,7 @@ export async function settleStoreRenameMove(command: RenameCheckoutCommand, name
 
 function settlementRefused(condition: string): Extract<RunRenameResult, { status: "rejected" }> {
   return { status: "rejected", reason: `Checkout move settlement refused: ${condition}`,
-    remedy: { text: "From outside the checkout, run arc agenda session-init --json and apply the current move instructions.",
+    remedy: { text: "From the primary checkout, run arc agenda session-init --json and apply the current move instructions.",
       argv: ["arc", "agenda", "session-init", "--json"] } };
 }
 
@@ -133,7 +133,7 @@ function requireRenamedCheckout(outcome: RenameWorktreeTransactionOutcome, settl
   if (outcome.kind === "refused" || outcome.kind === "unmanaged") {
     const reason = outcome.kind === "refused" ? outcome.reason : "ownership unavailable";
     throw new Error(settling
-      ? `Checkout move settlement refused: ${reason}. Run arc agenda session-init --json from outside the checkout to inspect the current move before retrying.`
+      ? `Checkout move settlement refused: ${reason}. Run arc agenda session-init --json from the primary checkout to inspect the current move before retrying.`
       : `Checkout rename refused: ${reason}.`);
   }
 }

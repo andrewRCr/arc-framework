@@ -8,7 +8,7 @@ import { makeGitProcessError } from "../../helpers/git-exec-fake.js";
 
 const VALID_VALUES = ["always", "prompt", "manual"] as const;
 type TestPolicy = (typeof VALID_VALUES)[number];
-const YAML_KEY = "session.init_pull.notes";
+const YAML_KEY = "session.init_pull.base";
 
 function isValidTestPolicy(value: string): value is TestPolicy {
   return (VALID_VALUES as readonly string[]).includes(value);

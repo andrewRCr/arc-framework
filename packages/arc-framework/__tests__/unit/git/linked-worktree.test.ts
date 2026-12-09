@@ -206,6 +206,8 @@ describe("setupLinkedWorktree", () => {
     expect(result).toEqual({});
     expect(events).toEqual([
       command,
+      "git rev-parse --path-format=absolute --git-path hooks",
+      "git config --get core.hooksPath",
       `exists ${join("/work/repo", ".codex")}`,
       `copy ${join("/work/repo", ".codex")} ${join("/work/target", ".codex")}`,
       `exists ${join("/work/repo", ".missing")}`,
@@ -276,6 +278,8 @@ describe("setupLinkedWorktree", () => {
       `copy-file ${join("/work/repo", "config/local.json")} ${join("/work/target", "config/local.json")}`,
       "/work/target: git check-ignore -q -- ./notes.txt",
       `/work/target: ${command}`,
+      "/work/target: git rev-parse --path-format=absolute --git-path hooks",
+      "/work/target: git config --get core.hooksPath",
       `copy ${join("/work/repo", ".codex")} ${join("/work/target", ".codex")}`,
     ]);
   });

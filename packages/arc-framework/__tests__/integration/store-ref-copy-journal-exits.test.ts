@@ -1,7 +1,7 @@
 /** Terminal migration paths account copy effects before releasing their active journal. */
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { createRemoteMover, provenance, switchFixture } from "../helpers/store/remote-move.js";
-import { lateFollowFixture } from "../helpers/store/follow.js";
+import { prepareLateFollowFixture } from "../helpers/store/follow.js";
 import { missingSourceFixture } from "../helpers/store/leave-source.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
@@ -18,11 +18,17 @@ import { join } from "node:path";
 const pending = "refs/arc/tmp/migrate/pending-copy/";
 const advisory = { condition: "Inspect the late combined documents.", remedy: { text: "Save their combined result." } };
 
+let restore: Awaited<ReturnType<typeof prepareLateFollowFixture>>;
+
+beforeAll(async () => {
+  restore = await prepareLateFollowFixture();
+}, 60_000);
+
 it.each((["remote", "follow"] as const).flatMap(kind =>
   (["before-report", "before-confirm", "unread-accepted", "unread-unlanded", "unlanded", "advanced", "changed", "forwarded"] as const)
     .map(boundary => ({ kind, boundary }))))(
   "accounts a $kind copy at $boundary before ending and permits another migration", async ({ kind, boundary }) => {
-  const followed = kind === "follow" ? await lateFollowFixture() : null, h = followed ?? await switchFixture();
+  const followed = kind === "follow" ? await restore() : null, h = followed ?? await switchFixture();
   const original = followed ? followed.follower.ports : h.ports, root = followed ? followed.follower.root : h.a.root;
   const personal = "refs/arc/user/andrew/personal", registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
   await original.exec("git", ["fetch", "--no-tags", kind === "remote" ? h.origin : h.destinationDirectory, personal], { cwd: root });
@@ -194,7 +200,7 @@ it("resumes a departure after its move transaction landed before journal handoff
 }, 30_000);
 
 it("accounts a recorded follow before its pre-switch stale-source ending", async () => {
-  const h = await lateFollowFixture(), original = h.follower.ports, root = h.follower.root;
+  const h = await restore(), original = h.follower.ports, root = h.follower.root;
   await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: root, ports: { ...original,
     migrateStep: async step => { if (step === "follow.recorded") throw new Error("Recorded before switch"); },
   } })).rejects.toThrow("Recorded before switch");

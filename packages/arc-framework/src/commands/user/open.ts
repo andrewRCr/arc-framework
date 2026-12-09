@@ -5,7 +5,6 @@
  * @module
  */
 
-import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { materializeWorkUnitSessionNotesPath } from "../../lib/handoff/session-notes-path.js";
@@ -43,16 +42,4 @@ async function fileExists(io: UserIOContext, path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/**
- * Remove a per-WU user subdir that the caller has determined is safe to retire.
- */
-export async function removeStaleUserWuSubdir(options: {
-  cwd: string;
-  identity: string;
-  subdir: string;
-}): Promise<void> {
-  const staleDir = join(options.cwd, ".arc", "user", options.identity, options.subdir);
-  await rm(staleDir, { recursive: true, force: true });
 }

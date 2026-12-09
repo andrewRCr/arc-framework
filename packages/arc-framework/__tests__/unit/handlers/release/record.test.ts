@@ -46,7 +46,6 @@ function buildSettings(overrides: {
       commitInterlock: overrides.commitInterlock ?? { value: "manual", source: "default" },
       pushInterlock: overrides.pushInterlock ?? { value: "manual", source: "default" },
       syncInterlock: overrides.syncInterlock ?? { value: "on-handoff", source: "default" },
-      notesPush: { value: "on-sync", source: "default" },
       releaseOptedIn: overrides.releaseOptedIn ?? { value: "false", source: "default" },
     },
     defaultsApplied: [],

@@ -50,22 +50,20 @@ for (const family of families) {
   }
   for (const kind of Object.keys(KIND_REGISTRY) as KindId[]) {
     const d = KIND_REGISTRY[kind];
-    if (d.family !== family || ["personal", "transient-identity"].includes(d.inRepo.substrate)) continue;
+    if (d.family !== family || d.inRepo.substrate === "transient-identity") continue;
     for (const name of syncNames) {
       if (name === "remote-movement-reconciles-by-mechanism" && ["create-only", "write-once"].includes(d.writerRule)) continue;
       if (name === "concurrent-sync-merges-and-preserves-both-side-labels" && d.merge === "single-writer") continue;
       if (name === "single-writer-sync-keeps-remote-and-stores-local-conflict" && (d.merge !== "single-writer" || ["create-only", "write-once"].includes(d.writerRule))) continue;
-      assertions[`${name}:${kind}`] = d.inRepo.substrate === "none" ? unhomed : "Tracked files ride the branch push; contract sync publishes identity refs only.";
+      assertions[`${name}:${kind}`] = d.inRepo.substrate === "none" ? unhomed
+        : d.inRepo.substrate === "personal" ? "The in-repo store does not pull or publish personal files."
+        : "Tracked files ride the branch push; contract sync publishes identity refs only.";
     }
   }
   for (const kind of Object.keys(KIND_REGISTRY) as KindId[]) {
     const d = KIND_REGISTRY[kind];
-    if (d.family !== family || !["personal", "transient-identity"].includes(d.inRepo.substrate)) continue;
-    assertions[`publish-and-noop-family-coverage:${kind}`] = "Existing notes save and Errand push report pushed again for existing refs, even with unchanged record bytes.";
-    if (d.inRepo.substrate === "personal") {
-      assertions[`remote-movement-reconciles-by-mechanism:${kind}`] =
-        "Notes reconciliation updates and publishes the notes ref without loading personal working files.";
-    }
+    if (d.family !== family || d.inRepo.substrate !== "transient-identity") continue;
+    assertions[`publish-and-noop-family-coverage:${kind}`] = "Errand push reports pushed again for existing refs, even with unchanged record bytes.";
   }
   familyExclusions[family] = { items: { 10: "Interim substrates have no newer-format envelope." }, assertions };
 }
@@ -105,7 +103,7 @@ for (const kind of ["work-item/meta", "work-item/record"]) for (const name of ["
 }
 for (const family of ["work-item", "claims"] as const) {
   const assertions = familyExclusions[family]?.assertions;
-  if (assertions) assertions["pull-merges-without-publishing"] = "Interim pull serves personal notes only; transient identity reconciliation also publishes.";
+  if (assertions) assertions["pull-merges-without-publishing"] = "The in-repo pull fetches no state. Transient identity reconciliation runs on push.";
 }
 if (familyExclusions.personal?.items) familyExclusions.personal.items[12] = "Lookup resolves work items and checkout claims, never personal files.";
 if (familyExclusions.personal?.assertions) Object.assign(familyExclusions.personal.assertions, {
@@ -127,7 +125,7 @@ if (familyExclusions.lineage?.assertions) Object.assign(familyExclusions.lineage
 /** Static substrate coverage and explicit limitations registered with every fresh fixture. */
 export const inRepoDeclarations: FixtureDeclarations = {
   families, unservedFamilies, mergesConcurrentWrites: false, runsWriteChecks: false, substrates: ["tracked", "personal", "transient-identity"], stateOffBranch: false,
-  liveListingStateVersion: false, syncFamilies: ["personal", "work-item", "claims"], identitySyncFamilies: ["personal", "work-item", "claims"], entryShapes: {}, familyExclusions,
+  liveListingStateVersion: false, syncFamilies: ["work-item", "claims"], identitySyncFamilies: ["work-item", "claims"], entryShapes: {}, familyExclusions,
   syncRetryCount: 4, syncWaitedMs: 30,
   rejectingContentUnavailable: Object.fromEntries((Object.keys(KIND_REGISTRY) as KindId[]).filter((kind) => families.includes(KIND_REGISTRY[kind].family) && !["review/candidate", "review/integration-boundary", "lineage/transition", "work-item/record", "claims/groom", "claims/housekeep"].includes(kind)).map((kind) => [kind, KIND_REGISTRY[kind].inRepo.substrate === "personal" ? personalRaw : KIND_REGISTRY[kind].inRepo.substrate === "tracked" ? raw : unhomed])),
   refusalExclusions: {

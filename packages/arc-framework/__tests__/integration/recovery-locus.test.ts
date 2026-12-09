@@ -128,10 +128,7 @@ function recoverProbes(state: DerivedLocusFrame): SessionRecoverProbes {
       settings: {
         "session.remote_sync": "enabled",
         "session.init_pull.worktree": "prompt",
-        "session.init_pull.notes": "prompt",
         "session.init_pull.base": "prompt",
-        "session.init_load.notes": "prompt",
-        "user.notes_push": "on-sync",
         "branch.protection": "full",
         "pm.mode": "arc-in-git",
         "commit.format": "conventional",

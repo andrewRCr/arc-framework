@@ -1,13 +1,7 @@
 /**
- * Integration tests for the discriminating tree-ref read
- * (`readTreeEntriesDiscriminating`) against a real temporary git repo.
- *
- * The reconcile path must tell a legitimately absent ref apart from a genuine git
- * read failure: collapsing both to empty — as the fail-open advisory reader does —
- * would let a transient errored read narrow a union to this machine's own key.
- * These tests run over git's actual messages: a never-created ref reads as
- * `absent`, a populated ref as `entries`, and a non-tree object as `error`, while
- * the existing fail-open readers stay empty / null on the same inputs.
+ * Integration tests for the fail-open tree-ref readers (`readTreeEntries`,
+ * `readRefTip`) against a real temporary git repo: a read pins to the tree root
+ * from any directory, and an absent or unreadable ref reads as empty / null.
  */
 
 import { mkdir } from "node:fs/promises";
@@ -25,7 +19,6 @@ import {
 import {
   writeTreeCommit,
   readTreeEntries,
-  readTreeEntriesDiscriminating,
   readRefTip,
   hashBlob,
   type RefTreeWriteIO,
@@ -33,7 +26,7 @@ import {
 
 const REF = "refs/arc/test/read";
 
-describe("readTreeEntriesDiscriminating", () => {
+describe("fail-open tree-ref readers", () => {
   let dir: string;
   let io: RefTreeWriteIO;
 
@@ -52,37 +45,11 @@ describe("readTreeEntriesDiscriminating", () => {
     }
   });
 
-  it("reports a genuinely absent ref distinctly from a present ref with entries", async () => {
-    expect(await readTreeEntriesDiscriminating(io.exec, REF)).toEqual({ kind: "absent" });
-
-    const blob = await hashBlob(io.execInput, "value");
-    await writeTreeCommit(io, REF, new Map([["k", blob]]), "create", [], null);
-
-    const result = await readTreeEntriesDiscriminating(io.exec, REF);
-    expect(result.kind).toBe("entries");
-    if (result.kind === "entries") {
-      expect(result.entries.get("k")).toBe(blob);
-    }
-  });
-
-  it("reports a genuine git read failure as an error, not collapsed to empty", async () => {
-    // A blob object is not a tree, so `ls-tree` fails with a non-absent error —
-    // a stand-in for any genuine read failure (corrupt store, unavailable repo).
-    const blob = await hashBlob(io.execInput, "not a tree");
-
-    const result = await readTreeEntriesDiscriminating(io.exec, blob);
-
-    expect(result.kind).toBe("error");
-    if (result.kind === "error") {
-      expect(result.error).toBeInstanceOf(Error);
-    }
-  });
-
   it("reads the tree root when invoked from a repo subdirectory", async () => {
     // A bare `ls-tree <ref>` implicitly scopes to the invoking directory's path
     // within the tree, so an exec bound to a subdirectory read a record tree as
     // empty — a record removal precheck then silently no-ops while the caller
-    // reports success. Both readers must pin the read to the tree root.
+    // reports success. The reader must pin the read to the tree root.
     const blob = await hashBlob(io.execInput, "value");
     await writeTreeCommit(io, REF, new Map([["k", blob]]), "create", [], null);
 
@@ -91,20 +58,15 @@ describe("readTreeEntriesDiscriminating", () => {
     const subdirExec = makeGitExec(subdir);
 
     expect(await readTreeEntries(subdirExec, REF)).toEqual(new Map([["k", blob]]));
-    const result = await readTreeEntriesDiscriminating(subdirExec, REF);
-    expect(result.kind).toBe("entries");
-    if (result.kind === "entries") {
-      expect(result.entries.get("k")).toBe(blob);
-    }
   });
 
-  it("leaves the fail-open advisory readers unchanged (still empty / null on error)", async () => {
+  it("reads an absent or unreadable ref as empty, and an absent ref's tip as null", async () => {
     const blob = await hashBlob(io.execInput, "not a tree");
 
-    // `readTreeEntries` still collapses both absent and errored reads to empty.
+    // `readTreeEntries` collapses both absent and errored reads to empty.
     expect(await readTreeEntries(io.exec, REF)).toEqual(new Map());
     expect(await readTreeEntries(io.exec, blob)).toEqual(new Map());
-    // `readRefTip` still returns null for an absent ref.
+    // `readRefTip` returns null for an absent ref.
     expect(await readRefTip(io.exec, REF)).toBeNull();
   });
 });

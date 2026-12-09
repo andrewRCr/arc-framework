@@ -19,9 +19,15 @@ function laneLooks(progress: readonly LaneProgressState[]): NextPassFacts["fixCh
   }));
 }
 
+/** Critical and major findings, counting the findings the triage gave one cause once. */
 function materialCount(findings: readonly DispositionReportItem[]): number {
-  return findings.filter(finding => finding.sourceVerification === "verified"
-    && (finding.verifiedSeverity === "major" || finding.verifiedSeverity === "critical")).length;
+  const counted = new Set<string>();
+  for (const finding of findings) {
+    if (finding.sourceVerification !== "verified") continue;
+    if (finding.verifiedSeverity !== "major" && finding.verifiedSeverity !== "critical") continue;
+    counted.add(finding.cause === undefined ? `finding ${finding.findingId}` : `cause ${finding.cause}`);
+  }
+  return counted.size;
 }
 
 function materialTrend(looks: readonly NextPassFacts["fixChecksSinceLastComplete"][number][],

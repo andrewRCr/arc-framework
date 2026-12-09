@@ -1,12 +1,11 @@
 import { execPath } from "node:process";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  createUserIOContext,
   gitExec,
   gitExecInput,
   readGitBlobBytes,
@@ -339,16 +338,6 @@ describe("process-backed IO adapters", () => {
 
     await expect(readGitBlobBytes(root, "HEAD", "missing.txt")).resolves.toBeNull();
     await expect(readGitBlobBytes(root, "missing-ref", "seed.txt")).rejects.toSatisfy(isGitProcessError);
-  });
-
-  it("returns null when a notes ref is corrupt", async () => {
-    const root = await createGitRepo("arc-read-note-");
-    const { stdout: head } = await gitExec("git", ["rev-parse", "HEAD"], { cwd: root });
-    const notesDir = join(root, ".git", "refs", "notes");
-    await mkdir(notesDir, { recursive: true });
-    await writeFile(join(notesDir, "corrupt"), "not-an-object\n", "utf8");
-
-    await expect(createUserIOContext().readNote("refs/notes/corrupt", head)).resolves.toBeNull();
   });
 
   it("writes and reads large note content through execa stdin without interpolation", async () => {

@@ -195,7 +195,6 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
     ),
     exec: recoveryGitExec,
     execInput: recoveryGitExecInput,
-    readFile: io.readFile,
     store,
     ...(selected.sync === undefined ? {} : { sync: selected.sync }),
   });

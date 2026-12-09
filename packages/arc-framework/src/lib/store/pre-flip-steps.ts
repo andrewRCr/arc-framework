@@ -30,12 +30,11 @@ export function releaseCloseStep(): string {
     + " without --close.";
 }
 
-/** Name the commit that keeps tracked state beside the save that keeps personal state.
+/** Name the commit that keeps tracked state.
  * @returns The pre-flip step.
  */
 export function projectionSaveStep(): string {
-  return "Before the flip, state is the checkout's own files: commit edited tracked ARC files with git commit, and save"
-    + " personal files with arc user save.";
+  return "Before the flip, state is the checkout's own files: commit edited tracked ARC files with git commit.";
 }
 
 /** Name the hand-written handoff: the meta's progress fields and their commit, then the session notes.
@@ -44,21 +43,21 @@ export function projectionSaveStep(): string {
 export function handoffWriteStep(): string {
   return "Write the handoff by hand: update the active meta's Last Completed, Next Task, and Next Action and commit it,"
     + ` then write ${sessionNotes()} in the work unit's personal workspace, with that commit as its Commit at Handoff and`
-    + " the session's context, and save it with arc user save.";
+    + " the session's context.";
 }
 
-/** Name the file or command that lists one inbox form.
+/** Name the file that lists one inbox form.
  * @param list - `personal`, `project`, or a work unit's slug.
  * @param target - The work unit a personal listing filters to.
  * @returns The pre-flip step.
  */
 export function inboxListStep(list: string, target?: string): string {
   if (list === "personal" && target === undefined) return `Read the personal inbox, ${personalInbox()} in your personal workspace.`;
-  if (list === "personal") return `Run arc user inbox-list --target ${target}, which lists the personal captures whose WU_Target`
-    + " names it.";
+  if (list === "personal") return `Read the personal inbox, ${personalInbox()} in your personal workspace,`
+    + ` for the captures whose WU_Target names ${target}.`;
   if (list === "project") return `Read the project inbox, ${projectInbox()}.`;
-  return `Run arc user inbox-list --target ${list} for the personal captures whose WU_Target names it; a backlog or Planning`
-    + " work unit holds its routed entries in its draft's Inbound Buffer — Pending Integration section.";
+  return `Read the personal inbox, ${personalInbox()} in your personal workspace, for the captures whose WU_Target names ${list};`
+    + " a backlog or Planning work unit holds its routed entries in its draft's Inbound Buffer — Pending Integration section.";
 }
 
 /** Name where each routed entry is written by hand.

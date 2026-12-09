@@ -3,8 +3,7 @@
  *
  * Builds a bare origin plus two working clones for cross-machine sync
  * regression coverage. By default both clones share a common starting commit
- * on `main`. Notes propagation stays explicit through the `arc user` helpers
- * each test invokes.
+ * on `main`.
  *
  * Designed to be reused by future cross-clone scenarios — clone identity,
  * extra `git config` overrides, and initial-commit seeding are all
@@ -100,12 +99,6 @@ export interface WorktreeSiblings {
   sibling: string;
   /** Tear down all temp directories created by the harness. Idempotent. */
   cleanup: () => Promise<void>;
-}
-
-/** One git notes entry as returned by `git notes list`: blob id plus annotated commit. */
-export interface NoteEntry {
-  blob: string;
-  commit: string;
 }
 
 /** Manual barrier for deterministic step-controlled interleavings. */
@@ -333,19 +326,3 @@ export async function readRefTip(cwd: string, ref: string): Promise<string | nul
   }
 }
 
-/** List note entries on a notes ref, sorted by annotated commit. */
-export async function listNoteEntries(cwd: string, ref: string): Promise<NoteEntry[]> {
-  try {
-    const { stdout } = await execFileAsync("git", ["notes", `--ref=${ref}`, "list"], { cwd });
-    return stdout
-      .split("\n")
-      .map((line) => {
-        const [blob, commit] = line.trim().split(/\s+/u);
-        return blob && commit ? { blob, commit } : null;
-      })
-      .filter((entry): entry is NoteEntry => entry !== null)
-      .sort((a, b) => a.commit.localeCompare(b.commit));
-  } catch {
-    return [];
-  }
-}

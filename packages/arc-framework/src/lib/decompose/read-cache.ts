@@ -6,7 +6,8 @@ import type { RecordReference } from "../store/identity.js";
 import type { DecomposeReadStore } from "./read-store.js";
 
 /** Reuse listed and individually read records during preparation; revalidation uses the original store. */
-export function decomposeReadCache<T extends DecomposeReadStore>(store: T, initial: readonly StoreRecord[] = []): T {
+export function decomposeReadCache<T extends DecomposeReadStore>(store: T,
+  initial: readonly StoreRecord[] = []): Omit<T, "readMany" | "lookupSlugs"> {
   const records: StoreRecord[] = [...initial];
   const lookup = cachedLookup(store), history = cachedHistory(store);
   const lists = new Map<string, ReturnType<Store["list"]>>();
@@ -33,14 +34,25 @@ export function decomposeReadCache<T extends DecomposeReadStore>(store: T, initi
     lists.set(key, result);
     return result;
   };
-  return new Proxy(store, { get(target, property): unknown {
-    if (property === "read") return read;
-    if (property === "list") return list;
-    if (property === "lookup") return lookup;
-    if (property === "history") return history;
-    const value: unknown = Reflect.get(target, property);
-    return typeof value === "function" ? value.bind(target) : value;
-  } });
+  return new Proxy(store, {
+    get(target, property): unknown {
+      if (isBatchedRead(property)) return undefined;
+      if (property === "read") return read;
+      if (property === "list") return list;
+      if (property === "lookup") return lookup;
+      if (property === "history") return history;
+      const value: unknown = Reflect.get(target, property);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+    has: (target, property) => !isBatchedRead(property) && Reflect.has(target, property),
+    ownKeys: target => Reflect.ownKeys(target).filter(property => !isBatchedRead(property)),
+    getOwnPropertyDescriptor: (target, property) => isBatchedRead(property)
+      ? undefined : Reflect.getOwnPropertyDescriptor(target, property),
+  });
+}
+
+function isBatchedRead(property: PropertyKey): boolean {
+  return property === "readMany" || property === "lookupSlugs";
 }
 
 function cachedLookup(store: Pick<Store, "lookup">): Store["lookup"] {

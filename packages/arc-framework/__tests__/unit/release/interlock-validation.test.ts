@@ -17,7 +17,6 @@ import type {
   CommitInterlock,
   PushInterlock,
   SyncInterlock,
-  NotesPushPolicy,
   ReleaseOptedIn,
 } from "../../../src/lib/config/resolved-settings.js";
 import type { ConfigSettings } from "../../../src/lib/config/schema.js";
@@ -74,17 +73,13 @@ function buildSettings(overrides: FixtureOverrides = {}): ResolvedSettingsResult
     "team.mode": "false",
     "session.remote_sync": "enabled",
     "session.init_pull.worktree": "prompt",
-    "session.init_pull.notes": "prompt",
     "session.init_pull.base": "prompt",
-    "session.init_load.notes": "prompt",
     "sync.auto_pull": "false",
     "archive.cadence": "with-integration",
     "storage.track_design_docs": "specs",
     "layout.active": "nested",
-    "user.notes_push": "on-sync",
   };
 
-  const notesPush: NotesPushPolicy = "on-sync";
   const releaseOptedIn: ReleaseOptedIn = "true";
 
   return {
@@ -93,7 +88,6 @@ function buildSettings(overrides: FixtureOverrides = {}): ResolvedSettingsResult
       commitInterlock: { value: commitInterlock, source: "default" },
       pushInterlock: { value: pushInterlock, source: "default" },
       syncInterlock: { value: syncInterlock, source: "default" },
-      notesPush: { value: notesPush, source: "default" },
       releaseOptedIn: { value: releaseOptedIn, source: "default" },
     },
     defaultsApplied: [],

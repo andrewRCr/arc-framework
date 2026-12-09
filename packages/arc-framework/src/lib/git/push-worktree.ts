@@ -1,8 +1,8 @@
 /**
  * Worktree branch push helper — wrapper over `git push origin <branch>`.
  *
- * Internal seam shared by `handlers/sync.ts:executeSingleLeg` and
- * `commands/user/paired-push.ts:runPairedPush`. Centralizes the worktree-leg
+ * Internal seam shared by `handlers/sync.ts:executeSingleLeg`, the release
+ * push, and delivery's review-fix release. Centralizes the worktree-leg
  * push call site so push wrappers can swap the implementation without
  * re-extracting from raw `git push` call sites.
  *
@@ -10,7 +10,7 @@
  *
  * - **Capture mode** (default): runs `git push` through the injected
  *   `GitExec`, fully capturing stdout/stderr. Used by `arc sync` and
- *   `arc user push`.
+ *   delivery's review-fix release.
  * - **Inherit-stdio mode** (`inheritStdio: true`): switches to an execa
  *   adapter with inherited stdin/stdout and captured-and-teed stderr —
  *   stdout streams to the user's terminal, stderr is captured (and teed

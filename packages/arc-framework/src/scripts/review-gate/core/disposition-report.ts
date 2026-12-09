@@ -108,7 +108,7 @@ function renderHeader({ title, details }: ReportHeader): string {
  */
 function renderTrend({ reading, series }: ReportTrend): string {
   const counts = series.length === 0 ? "No critical or major findings at any look."
-    : ["Critical and major findings, each full pass then its fix checks:",
+    : ["Critical and major findings, those sharing a cause key counted once, each full pass then its fix checks:",
       ...series.map(line => `- ${escapeReviewFindingDisplayText(line)}`)].join("\n");
   return [`**Trend:** ${escapeReviewFindingDisplayText(reading)}`, counts].join("\n\n");
 }
@@ -116,7 +116,8 @@ function renderTrend({ reading, series }: ReportTrend): string {
 /** One paragraph per descriptor field, so each scans on its own line once rendered. */
 function renderSection({ label, item, fails, tag }: ReportEntry): string {
   const title = item.title === undefined ? "" : ` — ${escapeReviewFindingDisplayText(item.title)}`;
-  const status = [renderGrade(item), renderException(item), renderAction(item, tag),
+  const cause = item.sourceVerification === "verified" && item.cause !== undefined ? `cause \`${item.cause}\`` : undefined;
+  const status = [renderGrade(item), renderException(item), renderAction(item, tag), cause,
     fails === undefined ? undefined : renderAnchor(fails)].filter(part => part !== undefined);
   const paragraphs = [`### ${label}${title}`, status.join(" · ")];
   if (item.issue !== undefined) paragraphs.push(`**Finding:** ${escapeReviewFindingDisplayText(item.issue)}`);

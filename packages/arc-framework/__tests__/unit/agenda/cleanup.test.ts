@@ -59,13 +59,24 @@ describe("agenda current husk cleanup", () => {
   });
 
   it("keeps manual-only cleanup subject to inspection and saving personal state", async () => {
-    const steps = orderOrientationSurfaces(compileCleanupOrientation(await huskInput("manual-only")));
+    const value = await huskInput("manual-only");
+    const steps = orderOrientationSurfaces(compileCleanupOrientation({ ...value, entry: { ...value.entry, store: refStore } }));
     expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "husk", text: expect.stringContaining("pre-store-husk") })]);
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
-    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*arc user save[\s\S]*git worktree unlock[\s\S]*git worktree remove/iu);
+    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*arc save[\s\S]*git worktree unlock[\s\S]*git worktree remove/iu);
     expect(render.text).toContain("primary checkout");
     expect(offers(steps)).toEqual([]);
+  });
+
+  it("directs a backend with no projection save to copy the husk's files out by hand", async () => {
+    const value = await huskInput("manual-only");
+    const inRepo = { capabilities: { stateOffBranch: false } } as Store;
+    const steps = orderOrientationSurfaces(compileCleanupOrientation({ ...value, entry: { ...value.entry, store: inRepo } }));
+    const render = steps[0];
+    if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
+    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*copy out by hand[\s\S]*git worktree remove/iu);
+    expect(render.text).not.toContain("arc save");
   });
 });
 
@@ -137,18 +148,12 @@ describe("agenda deferred rename moves", () => {
       { argv: ["arc", "rename", "old-name", "new-name"], checkout: move.to },
     ], then: { kind: "recompile" } }] });
   });
-
-  it("renders the published remedy as text when currently in its source checkout", async () => {
-    const move = renameMove("/repo/work");
-    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ renameMoves: [move] }, true)));
-    expect(steps).toEqual([{ type: "render", surface: "rename-moves", text: expect.stringContaining(move.remedy.text) }]);
-  });
 });
 
-function huskReport(subject: { kind: "work-unit"; name: string } | { kind: "branch"; ref: string } | { kind: "errand"; slug: string }, linked = false) {
+function huskReport(subject: { kind: "work-unit"; name: string } | { kind: "branch"; ref: string } | { kind: "errand"; slug: string }) {
   const key = subject.kind === "work-unit" ? subject.name : subject.kind === "branch" ? subject.ref : subject.slug;
-  const argv = subject.kind === "work-unit" ? ["arc", "teardown", subject.name, ...(linked ? ["--husk", `/repo/${key}`] : [])]
-    : subject.kind === "branch" && !linked ? ["arc", "teardown", "--branch", subject.ref] : undefined;
+  const argv = subject.kind === "work-unit" ? ["arc", "teardown", subject.name]
+    : subject.kind === "branch" ? ["arc", "teardown", "--branch", subject.ref] : undefined;
   return { kind: "husk" as const, worktreePath: `/repo/${key}`, branch: null, stampedBranch: `feat/${key}`, completedWorkUnit: null,
     subject, stamp: fixtureHuskProof, decision: { action: "removable" as const },
     actions: argv === undefined ? [{ text: `No exact husk cleanup driver serves ${key}; cleanup is manual.` }] : [{ text: argv.join(" "), argv }],
@@ -197,16 +202,17 @@ describe("agenda stale worktree cleanup", () => {
     expect(offers(steps)).toEqual([]);
   });
 
-  it.each([false, true])("quotes manual husk commands and keeps them non-executable (linked: %s)", async linked => {
+  it("quotes manual husk commands and keeps them non-executable", async () => {
     const worktreePath = "/repo/alice's $(save) husk";
     const quotedPath = `'/repo/alice'"'"'s $(save) husk'`;
-    const report = huskReport(linked ? { kind: "branch", ref: "feat/manual" } : { kind: "errand", slug: "manual" }, linked);
-    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ ...report, worktreePath }] }, linked)));
+    const report = huskReport({ kind: "errand", slug: "manual" });
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ ...report, worktreePath }] },
+      false, [], { storeBacked: true })));
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toContain(`git worktree unlock ${quotedPath}`);
     expect(render.text).toContain(`git worktree remove ${quotedPath}`);
-    expect(render.text).toMatch(/arc user save[\s\S]*saves only the records projected there[\s\S]*if it refuses there, copy out by hand[\s\S]*status --ignored --untracked-files=all[\s\S]*log --oneline HEAD --not --branches --remotes[\s\S]*creating a branch for it[\s\S]*primary checkout/u);
+    expect(render.text).toMatch(/arc save[\s\S]*saves only the records projected there[\s\S]*if it refuses there, copy out by hand[\s\S]*status --ignored --untracked-files=all[\s\S]*log --oneline HEAD --not --branches --remotes[\s\S]*creating a branch for it[\s\S]*primary checkout/u);
     expect(steps.every(step => step.type === "render")).toBe(true);
   });
 });
@@ -265,28 +271,13 @@ describe("agenda orphan branch cleanup", () => {
   });
 });
 
-describe("agenda linked cleanup residues", () => {
-  it("replaces the primary lists with one combined surface and retains only eligible remedies", async () => {
-    const other = huskReport({ kind: "work-unit", name: "other" }, true);
-    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [
-      other, huskReport({ kind: "branch", ref: "fix/adopted" }, true), huskReport({ kind: "errand", slug: "reserved" }, true),
-      { ...other, worktreePath: "/repo/dirty", decision: { action: "blocked", reason: "uncommitted" }, actions: undefined },
-      { ...other, worktreePath: "/repo/moved", decision: { action: "blocked", reason: "head-moved" }, actions: undefined },
-      { kind: "branched", branch: "feat/ended", worktreePath: "/repo/ended", decision: { action: "removable" },
-        teardown: { text: "arc teardown ended", argv: ["arc", "teardown", "ended"] } },
-    ] }, true, [
-      { branch: "fix/merged", merged: true, shippedWorkUnit: null, actions: [{ text: "git branch -D fix/merged", argv: ["git", "branch", "-D", "fix/merged"] }] },
-      { branch: "fix/keep", merged: false, shippedWorkUnit: null },
-    ])));
-    expect(steps.filter(step => step.type === "render").map(step => step.surface)).toEqual(["cleanup-residues"]);
-    expect(steps[0]).toMatchObject({ text: expect.stringContaining("**Cleanup residues:** 8") });
-    expect(steps[0]).toMatchObject({ text: expect.stringContaining("— dirty; surfaced, not removed") });
-    const choices = offers(steps)[0]?.choices;
-    expect(choices?.flatMap(choice => choice.kind === "actions" ? choice.actions.map(action => action.argv) : [])).toEqual([
-      ["arc", "teardown", "other", "--husk", "/repo/other"], ["arc", "teardown", "ended"], ["git", "branch", "-D", "fix/merged"],
-    ]);
-    expect(choices?.every(choice => choice.kind === "actions" && choice.then.kind === "recompile")).toBe(true);
-    expect(steps.every(step => !("marker" in step))).toBe(true);
+describe("agenda cleanup from a linked checkout", () => {
+  it("renders no other checkout's or branch's residue", async () => {
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({
+      worktrees: [huskReport({ kind: "work-unit", name: "other" })], renameMoves: [renameMove("/repo/work")],
+    }, true, [{ branch: "fix/merged", merged: true, shippedWorkUnit: null,
+      actions: [{ text: "git branch -D fix/merged", argv: ["git", "branch", "-D", "fix/merged"] }] }])));
+    expect(steps).toEqual([]);
   });
 });
 
@@ -314,9 +305,9 @@ describe("agenda cleanup guidance that names its own boundary", () => {
     expect(offers(steps)).toEqual([]);
   });
 
-  it.each([false, true])("names the store's save before manual husk cleanup (linked: %s)", async linked => {
-    const report = huskReport(linked ? { kind: "branch", ref: "feat/manual" } : { kind: "errand", slug: "manual" }, linked);
-    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] }, linked, [], { storeBacked: true })));
+  it("names the store's save before manual husk cleanup", async () => {
+    const report = huskReport({ kind: "errand", slug: "manual" });
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] }, false, [], { storeBacked: true })));
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toMatch(/`arc save` in the husk; it saves only the records projected there[\s\S]*status --ignored[\s\S]*git worktree remove/u);
@@ -339,12 +330,11 @@ describe("agenda cleanup guidance that names its own boundary", () => {
     expect(steps[0]?.type === "render" && steps[0].text.split(repair).length).toBe(2);
   });
 
-  it.each([false, true])("renders an unfinished orphan sweep's warning when it lists no orphan (linked: %s)", async linked => {
+  it("renders an unfinished orphan sweep's warning when it lists no orphan", async () => {
     const warning = "Branch claims are incomplete; restore complete claims and retry session status.";
-    const failed = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, linked, [], { orphanWarnings: [warning] })));
-    expect(failed).toEqual([{ type: "render", surface: linked ? "cleanup-residues" : "branch-orphans",
-      text: expect.stringContaining(`- Orphan sweep warning: ${warning}`) }]);
-    expect(orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, linked, [])))).toEqual([]);
+    const failed = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, false, [], { orphanWarnings: [warning] })));
+    expect(failed).toEqual([{ type: "render", surface: "branch-orphans", text: expect.stringContaining(`- Orphan sweep warning: ${warning}`) }]);
+    expect(orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, false, [])))).toEqual([]);
   });
 
   it("offers only the settlement for a checkout that already moved", async () => {
@@ -355,7 +345,7 @@ describe("agenda cleanup guidance that names its own boundary", () => {
       renameMovePending: { oldSlug: "old-name", newSlug: "new-name", branch: worktree.branch, head: worktree.head, from: "/repo/old-name", to },
     } }, [worktree]);
     if (move === null) throw new Error("Expected a moved rename fixture");
-    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ renameMoves: [move] }, true)));
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ renameMoves: [move] })));
     expect(steps[0]).toMatchObject({ type: "render", surface: "rename-moves", text: expect.stringContaining("already moved") });
     expect(offers(steps)).toEqual([expect.objectContaining({ choices: [expect.objectContaining({ kind: "actions",
       actions: [{ argv: ["arc", "rename", "old-name", "new-name"], text: "arc rename 'old-name' 'new-name'", checkout: to }],

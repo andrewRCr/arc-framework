@@ -388,7 +388,7 @@ export function normalizeSessionEnvelope(
     return prefix === undefined ? value : `${prefix} <COMMAND_ERROR>`;
   };
 
-  const visit = (value: unknown, key: string | undefined): unknown => {
+  const visit = (value: unknown): unknown => {
     if (typeof value === "string") {
       let next = value;
       for (const [root, token] of roots) next = next.replaceAll(root, token);
@@ -400,7 +400,6 @@ export function normalizeSessionEnvelope(
         (stamp) => tokenFor(timestamps, stamp, "TIMESTAMP"),
       );
       next = next.replace(/\b\d{4}-\d{2}-\d{2}\b/gu, (date) => tokenFor(dates, date, "DATE"));
-      if (key === "machineId") return "<MACHINE_ID>";
       if (next.startsWith("Unrecognized process boundary:")) {
         return "Unrecognized process boundary: <PROCESS_BOUNDARY>";
       }
@@ -412,18 +411,18 @@ export function normalizeSessionEnvelope(
     }
     if (Array.isArray(value)) {
       for (let index = 0; index < value.length; index += 1) {
-        value[index] = visit(value[index], undefined);
+        value[index] = visit(value[index]);
       }
       return value;
     }
     if (value !== null && typeof value === "object") {
       const record = value as Record<string, unknown>;
       for (const property of Object.keys(record)) {
-        record[property] = visit(record[property], property);
+        record[property] = visit(record[property]);
       }
     }
     return value;
   };
 
-  return visit(input, undefined);
+  return visit(input);
 }

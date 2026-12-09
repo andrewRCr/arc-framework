@@ -1,25 +1,4 @@
-/**
- * Canonical tombstone-free projection of a sync manifest.
- *
- * `## Removed:` tombstones render in-band in cross-WU files so they keep
- * suppressing across save round-trips, but they are a transient mechanism — not
- * part of the file's coherent content. `projectManifest` returns the manifest
- * with those sections stripped from cross-WU files, so every coherence
- * comparison and stored hash can read through one tombstone-insensitive basis: a
- * clean tree that differs from a note only in its in-band tombstone set projects
- * equal. The projection is the eventual rendered file the record/projection model
- * will write, so the comparison basis composes forward rather than being torn out.
- *
- * Pure function of an existing manifest — no git calls, no hashing. Exported with
- * no command-layer dependency so cross-machine coherence work extends it directly.
- *
- * @module
- */
-
-import type { SyncManifest } from "../git/user-sync.js";
-
-import { classifyUserSyncPath } from "./classifier.js";
-import { shapeForFile } from "./parser.js";
+/** Strip in-band deletion tombstones from cross-work-unit files. */
 
 /** A `## Removed:` tombstone-section heading at line start. */
 const TOMBSTONE_HEADING = /^## Removed:/mu;
@@ -46,24 +25,4 @@ export function stripTombstoneSections(content: string): string {
     if (!skipping) out.push(line);
   }
   return out.join("\n").replace(/\n{3,}/gu, "\n\n").replace(/\n+$/u, "\n");
-}
-
-/**
- * Project a manifest to its tombstone-free form.
- *
- * Each cross-WU flat file with a registered merge shape returns its
- * `stripTombstoneSections` content; per-WU subdir files — and any flat file
- * without a cross-WU shape — pass through unchanged. The manifest version is
- * preserved.
- *
- * @param manifest - The manifest to project.
- * @returns A new manifest with cross-WU files stripped of `## Removed:` sections.
- */
-export function projectManifest(manifest: SyncManifest): SyncManifest {
-  const files = Object.fromEntries(Object.entries(manifest.files).map(([path, content]) => [path,
-    classifyUserSyncPath(path) === "cross-wu" && shapeForFile(path) !== null
-      ? stripTombstoneSections(content)
-      : content,
-  ]));
-  return { version: manifest.version, files };
 }

@@ -9,7 +9,6 @@ import type { Store } from "../../src/lib/store/contract.js";
 import type { PushResult } from "../../src/lib/store/sync.js";
 import type { PromptRenderer } from "../../src/lib/command-input/prompter.js";
 import type { SyncOutput } from "../../src/lib/sync-output.js";
-import { prompt } from "../../src/lib/command-input/prompter.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 
 const events: string[] = [];
@@ -19,17 +18,6 @@ vi.mock("node:fs/promises", async (importOriginal) => ({
   ...await importOriginal<typeof import("node:fs/promises")>(),
   access: (path: string) => rebasing && path === "/repo/.git/rebase-merge" ? Promise.resolve() : Promise.reject(new Error("path absent")),
 }));
-
-const mockRunUserSave = vi.fn();
-const mockRunPairedPush = vi.fn();
-vi.mock("../../src/commands/user.js", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../../src/commands/user.js")>(),
-  runUserSave: (input: unknown) => mockRunUserSave(input),
-  runPairedPush: (input: unknown) => mockRunPairedPush(input),
-}));
-
-const mockPushNotes = vi.fn();
-vi.mock("../../src/handlers/push-recovery.js", () => ({ pushNotesWithReconcile: (input: unknown) => mockPushNotes(input) }));
 
 const mockReconcileErrandPush = vi.fn();
 vi.mock("../../src/lib/errand/index.js", () => ({ reconcileErrandPush: (...args: unknown[]) => mockReconcileErrandPush(...args) }));
@@ -55,12 +43,11 @@ vi.mock("../../src/lib/paths.js", async (importOriginal) => ({
 
 vi.mock("../../src/lib/config/resolved-settings.js", () => ({
   resolveAllSettings: () => Promise.resolve({
-    settings: { "user.notes_push": "on-sync", "session.remote_sync": "enabled", "sync.auto_pull": "false" },
+    settings: { "session.remote_sync": "enabled", "sync.auto_pull": "false" },
     resolved: {
       commitInterlock: { value: "manual", source: "default" },
       pushInterlock: { value: "on-sync", source: "yaml" },
       syncInterlock: { value: "on-handoff", source: "default" },
-      notesPush: { value: "on-sync", source: "default" },
     },
     defaultsApplied: [],
     warnings: [],
@@ -124,7 +111,7 @@ function store(pull: unknown, push: unknown = published()): Store {
 /** An output recording every line in order beside the store and Git events. */
 function recordingOutput(): SyncOutput {
   const line = (level: string) => (message: string) => { events.push(`${level}: ${message}`); };
-  return { jsonMode: true, intro: () => undefined, outro: () => undefined, note: () => undefined, confirm: prompt,
+  return { jsonMode: true, intro: () => undefined, outro: () => undefined, note: () => undefined,
     log: { info: line("info"), warn: line("warn"), error: line("error") },
     spinner: () => ({ start: () => undefined, stop: () => undefined }) };
 }
@@ -176,9 +163,6 @@ describe("arc sync over an off-branch store", () => {
 
   it("runs and reports neither a notes leg nor an Errand leg", async () => {
     const outcome = await syncJson(store(PULLED));
-    expect(mockRunUserSave).not.toHaveBeenCalled();
-    expect(mockRunPairedPush).not.toHaveBeenCalled();
-    expect(mockPushNotes).not.toHaveBeenCalled();
     expect(mockReconcileErrandPush).not.toHaveBeenCalled();
     expect(outcome).not.toHaveProperty("notes");
     expect(outcome).not.toHaveProperty("save");
@@ -343,10 +327,9 @@ it.each([
     error: new WorktreeFetchFailedError("main", "main", makeGitProcessError({
       command: "git", args: ["fetch", "origin", "main"], exitCode: 128, stderr: "Cannot reach origin.",
     })) },
-])("audits the skipped notes leg for an in-repo $reason", async ({ reason, detail, error }) => {
+])("audits only the worktree leg for an in-repo $reason", async ({ reason, detail, error }) => {
   mockInspection.mockRejectedValueOnce(error);
   const target = { ...store(PULLED), capabilities: { stateOffBranch: false } };
   expect(await syncJson(target)).toMatchObject({ reason, exitCode: 1 });
-  expect(auditOutcome()).toEqual({ kind: "sync", cell: reason, exitCode: 1, worktree: `fetch:failed:${detail}`,
-    notes: `skip:skipped:${reason}` });
+  expect(auditOutcome()).toEqual({ kind: "sync", cell: reason, exitCode: 1, worktree: `fetch:failed:${detail}` });
 });

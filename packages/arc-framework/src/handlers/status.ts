@@ -15,7 +15,6 @@ import { runDomainRulesSessionInitStatus } from "../commands/constitution.js";
 import type { SessionInitProbes } from "../commands/status.js";
 import { buildSessionInitStatusSummary, runSessionInitStatus } from "../commands/status.js";
 import { assertSessionInitProbeResult } from "../commands/status/schema.js";
-import { runUserSessionInitStatus } from "../commands/user.js";
 import { createCurrentBaseDriftAdapters, workUnitPathTreatmentContext } from "../lib/base-drift/current-adapters.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { emitCompactionSeed } from "../lib/compaction-seed/emitter.js";
@@ -45,7 +44,7 @@ import {
   type InFlightWarning,
 } from "../lib/git/in-flight-derivation.js";
 import type { GitExec } from "../lib/git/index.js";
-import { filterRosterByIdentity, runIdentityScopedWorktreeRoster, runWorktreeRoster } from "../lib/git/index.js";
+import { filterRosterByIdentity, runWorktreeRoster } from "../lib/git/index.js";
 import { analyzeRecentRemoteBranchesSnapshot } from "../lib/git/recent-remote-branches.js";
 import { readLocalInFlightRefSnapshot } from "../lib/git/remote-ref-reader.js";
 import { analyzeSupersessionSnapshot, emptySupersessionResult } from "../lib/git/supersession.js";
@@ -71,11 +70,8 @@ import {
   composeMaterializableDiscoveryRefreshRemedy,
   findMaterializableWorkUnits,
 } from "../lib/session-init/materializable-work-units.js";
-import { runNotesCompactionSessionAdvisory } from "../lib/session-init/notes-compaction-advisory.js";
 import { runOrphanBranchSweep } from "../lib/session-init/orphan-branch-sweep.js";
 import { runHooksPathSessionAdvisory } from "../lib/session-init/hooks-path-advisory.js";
-import { runPartialPushMarkerSurface } from "../lib/session-init/partial-push-marker-surface.js";
-import { runRetiredSubdirDetection } from "../lib/session-init/retired-subdir-detection.js";
 import { runStaleWorktreeSweep } from "../lib/session-init/stale-worktree-sweep.js";
 import { createGhWorkUnitPrSource } from "../lib/session-init/work-unit-pr-source.js";
 import { runWorkUnitState } from "../lib/session-init/work-unit-state.js";
@@ -102,7 +98,6 @@ import {
   ERRAND_NUDGE_MARKER_RELATIVE,
   errorMessage,
   exactSessionBaseOid,
-  NOTES_COMPACTION_NUDGE_MARKER_RELATIVE,
   parsePositiveInteger,
   readCompactionSeedGitSnapshot,
   readSessionBranch,
@@ -244,7 +239,7 @@ export async function composeSessionInitStatus(
   // caller the whole composite envelope over one unrelated capability.
   // See sessionHandoff branch above for the rationale on caching the
   // resolution promise rather than awaiting eagerly.
-  const resolvedSettingsP = resolveAllSettings({ cwd, exec, readFile: io.readFile });
+  const resolvedSettingsP = resolveAllSettings({ cwd, exec });
   const deliveryPublisher = new RepositoryGitCommonStatePublisher(exec, cwd);
   const deliveryPlans = new RepositoryDeliveryPlanStore(deliveryPublisher, DeliveryPlanV1Codec);
   const deliveryStates = new RepositoryDeliveryStateStore(deliveryPublisher);
@@ -416,12 +411,7 @@ export async function composeSessionInitStatus(
       return getDerivedLocusState(id);
     },
     remoteContext: getRemoteContext,
-    user: async (id) => {
-      if (operational !== null) return getStoreUser();
-      const resolved = await resolvedSettingsP;
-      const remoteSyncEnabled = resolved.settings["session.remote_sync"] === "enabled";
-      return runUserSessionInitStatus({ cwd, io, identity: id, remoteSyncEnabled });
-    },
+    user: getStoreUser,
     worktree: async (context) => {
       const resolved = await resolvedSettingsP;
       const remoteSyncEnabled = resolved.settings["session.remote_sync"] === "enabled";
@@ -694,20 +684,6 @@ export async function composeSessionInitStatus(
       });
       return filterRosterByIdentity(roster, { identity, teamMode });
     },
-    cleanupRoster: async () => {
-      const resolved = await resolvedSettingsP;
-      const teamMode = resolved.settings["team.mode"] === "true";
-      return runIdentityScopedWorktreeRoster({
-        exec,
-        store, cwd,
-        fs: {
-          readdir: (path) => readdir(path),
-          readFile: (path) => readFile(path, "utf8"),
-        },
-        identity,
-        teamMode,
-      });
-    },
     recovery: async (context, roster, currentBranch) => {
       const [resolved, derivedRoster] = await Promise.all([resolvedSettingsP, getOptionalDerivedRoster()]);
       const baseBranch = resolved.settings["branch.base"];
@@ -776,19 +752,6 @@ export async function composeSessionInitStatus(
         exec,
         derivedRoster: frame?.roster ?? null, store, projectId, identity: identity ?? undefined,
         claims: frame?.identityDiscovery.kind === "store" ? frame.identityDiscovery.claims : undefined,
-      });
-    },
-    retiredSubdirs: async (context, id) => {
-      if (stateOffBranch) return { candidates: [] };
-      const resolved = await resolvedSettingsP;
-      return runRetiredSubdirDetection({
-        cwd,
-        identity: id,
-        baseBranch: resolved.settings["branch.base"],
-        baseEvidence: sessionCleanupBaseEvidence(context),
-        exec,
-        readDir: io.readDir,
-        readFile: io.readFile,
       });
     },
     errandSweep: async (id) => {
@@ -923,22 +886,6 @@ export async function composeSessionInitStatus(
     inboxState: async (id) => operational !== null ? operational.inboxState(id) : runInboxState({ content: await readUserInbox(id) }),
     pausedWork: () => operational !== null ? operational.pausedWork() : Promise.resolve(runPausedWork()),
     inboundBackPressure: () => operational !== null ? operational.inboundBackPressure() : Promise.resolve(runInboundBackPressure()),
-    partialPushMarker: (id) => stateOffBranch ? Promise.resolve({ markers: [] }) : runPartialPushMarkerSurface({
-      exec,
-      identity: id,
-      now: new Date().toISOString(),
-    }),
-    compactionAdvisory: stateOffBranch ? undefined : async (id) => runNotesCompactionSessionAdvisory({
-      exec,
-      identity: id,
-      nudge: await resolveNudgeState(
-        cwd,
-        io,
-        id,
-        NOTES_COMPACTION_NUDGE_MARKER_RELATIVE,
-        userSurfacesFor,
-      ),
-    }),
   };
   const workingMemoryPath = identity === null
     ? null

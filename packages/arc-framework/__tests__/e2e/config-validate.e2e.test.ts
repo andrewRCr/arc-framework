@@ -140,6 +140,22 @@ describe("arc config validate", () => {
     expectCleanStderr(result.stderr);
   });
 
+  it.each([
+    ["user.notes_push", "on-sync"],
+    ["session.init_pull.notes", "prompt"],
+    ["session.init_load.notes", "prompt"],
+  ])("loads a config with %s and warns that the key is unknown", (key, value) => {
+    const root = fixtureRoot();
+    writeFileSync(join(root, "selected.yml"), `branch.protection: full\n${key}: ${value}\n`);
+
+    const result = runConfigValidate(root, ["--file", "selected.yml"]);
+
+    expect(result.stdout).toContain("PASS  branch.protection: full");
+    expect(result.stdout).toContain(`WARN  Unknown key: '${key}' (possible typo?)`);
+    expect(result.status).toBe(1);
+    expectCleanStderr(result.stderr);
+  });
+
   it("preserves a whitespace-bearing explicit path token exactly", () => {
     const root = fixtureRoot();
     const selected = " selected.yml ";
@@ -196,7 +212,7 @@ describe("configuration compatibility corpus — process boundaries", () => {
 
   it("validates a corpus config selected through a custom ARC_DIR", () => {
     const fixture = CONFIG_COMPATIBILITY_CASES.find(({ id }) =>
-      id === "git-config-precedes-the-yaml-project-default");
+      id === "valid-values-survive-each-policy-boundary");
     expect(fixture?.config).toBeTypeOf("string");
 
     const root = fixtureRoot();
@@ -215,7 +231,7 @@ describe("configuration compatibility corpus — process boundaries", () => {
 
     expect(result.error).toBeUndefined();
     expect(result.stdout).toContain(`PASS  Config file exists: ${customArcRoot}/system/arc-config.yml`);
-    expect(result.stdout).toContain("PASS  user.notes_push: prompt");
+    expect(result.stdout).toContain("PASS  commit.format: any");
     expect(result.stdout).toContain("PASS  Config validation clean");
     expect(result.stderr).toBe("");
   }, 15_000);

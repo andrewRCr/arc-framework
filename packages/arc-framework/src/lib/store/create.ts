@@ -25,10 +25,10 @@ export function createStore(ports: StorePorts): Store {
  */
 export function selectStore(ports: StorePorts, environment: Readonly<Record<string, string | undefined>> = process.env): Store {
   if ((environment[IN_REPO_STORE_OVERRIDE] ?? "") !== "") {
-    return lazyStore(ports.checkoutRoot, false, () => import("./in-repo/backend.js")
+    return lazyStore(ports.checkoutRoot, { stateOffBranch: false, batchedReads: false }, () => import("./in-repo/backend.js")
       .then(({ createInRepoBackend }) => createInRepoBackend(ports)));
   }
-  return lazyStore(ports.checkoutRoot, true, async () => {
+  return lazyStore(ports.checkoutRoot, { stateOffBranch: true, batchedReads: true }, async () => {
     const refusal = await findTrackedStateRefusal((cmd, args, options) =>
       ports.exec(cmd, args, { ...options, cwd: ports.checkoutRoot }));
     if (refusal !== null) return refusingStore(refusal);
@@ -39,22 +39,27 @@ export function selectStore(ports: StorePorts, environment: Readonly<Record<stri
 
 /** Construct the dark ref backend without consulting any dependency. */
 export function createRefStore(ports: RefStorePorts): Store {
-  return lazyStore(ports.checkoutRoot, true, () => import("./ref/backend.js")
+  return lazyStore(ports.checkoutRoot, { stateOffBranch: true, batchedReads: true }, () => import("./ref/backend.js")
     .then(({ createRefBackend }) => createRefBackend(ports)));
 }
 
 /** Construct a lazy read-only view of one remote's acquired project state. */
 export function createReadSourceStore(ports: RefStorePorts, remote: string): ReadOnlyStore {
-  return lazyReadStore(true, () => import("./ref/backend.js")
+  return lazyReadStore({ stateOffBranch: true, batchedReads: true }, () => import("./ref/backend.js")
     .then(({ createRefReadSourceBackend }) => createRefReadSourceBackend(ports, remote)));
 }
 
-function lazyStore(checkoutRoot: string, stateOffBranch: boolean, construct: () => Promise<Store>): Store {
-  recordComposedStoreCapability(checkoutRoot, stateOffBranch);
+interface LazyStoreOptions {
+  stateOffBranch: boolean;
+  batchedReads: boolean;
+}
+
+function lazyStore(checkoutRoot: string, options: LazyStoreOptions, construct: () => Promise<Store>): Store {
+  recordComposedStoreCapability(checkoutRoot, options.stateOffBranch);
   let backend: Promise<Store> | undefined;
   const get = (): Promise<Store> => backend ??= construct();
   return {
-    ...lazyReadStore(stateOffBranch, get),
+    ...lazyReadStore(options, get),
     write: async (input) => (await get()).write(input),
     batch: async (input) => (await get()).batch(input),
     push: async (input) => (await get()).push(input),
@@ -63,7 +68,7 @@ function lazyStore(checkoutRoot: string, stateOffBranch: boolean, construct: () 
   };
 }
 
-function lazyReadStore(stateOffBranch: boolean, construct: () => Promise<ReadOnlyStore>): ReadOnlyStore {
+function lazyReadStore({ stateOffBranch, batchedReads }: LazyStoreOptions, construct: () => Promise<ReadOnlyStore>): ReadOnlyStore {
   let backend: Promise<ReadOnlyStore> | undefined;
   const get = (): Promise<ReadOnlyStore> => backend ??= construct();
   return {
@@ -74,6 +79,20 @@ function lazyReadStore(stateOffBranch: boolean, construct: () => Promise<ReadOnl
     history: async (input) => (await get()).history(input),
     changes: async (input) => (await get()).changes(input),
     lookup: async (input) => (await get()).lookup(input),
+    ...batchedReads && {
+      readMany: async (input) => {
+        if (input.references.length === 0) return [];
+        const store = await get();
+        if (!store.readMany) throw new Error("The store backend does not implement readMany");
+        return store.readMany(input);
+      },
+      lookupSlugs: async (input) => {
+        if (input.slugs.length === 0) return [];
+        const store = await get();
+        if (!store.lookupSlugs) throw new Error("The store backend does not implement lookupSlugs");
+        return store.lookupSlugs(input);
+      },
+    },
   };
 }
 

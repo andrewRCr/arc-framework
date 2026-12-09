@@ -45,20 +45,22 @@ export interface ResolvedConfigOverride<T extends string> {
   source: ConfigOverrideSource;
 }
 
+/**
+ * The optional yaml tier: a dotted `arc-config.yml` key, which requires the
+ * reader for that file. Omit the key for per-developer-only keys — resolution
+ * then falls through directly from git-config to default.
+ */
+export type YamlTierOptions =
+  | { yamlKey?: undefined; readFile?: (path: string) => Promise<string> }
+  | { yamlKey: ArcConfigKey; readFile: (path: string) => Promise<string> };
+
 /** Options for resolving a git-config-backed arc-config override. */
-export interface ResolveGitConfigOverrideOptions<T extends string> {
+export type ResolveGitConfigOverrideOptions<T extends string> = YamlTierOptions & {
   exec: GitExec;
-  readFile: (path: string) => Promise<string>;
   /** Repo root - used to locate `arc-config.yml`. */
   cwd: string;
   /** Git config key for the per-developer override. */
   gitConfigKey: string;
-  /**
-   * Dotted yaml key in `arc-config.yml`. Omit for per-developer-only keys —
-   * the yaml tier is skipped and resolution falls through directly from
-   * git-config to default.
-   */
-  yamlKey?: ArcConfigKey;
   /** Value returned when neither configured source supplies a valid value. */
   defaultValue: T;
   /** Per-key validator for values read from git config or yaml. */
@@ -67,7 +69,7 @@ export interface ResolveGitConfigOverrideOptions<T extends string> {
   validValues: readonly T[];
   /** Invoked once per invalid value encountered. Defaults to a no-op. */
   warn?: (message: string) => void;
-}
+};
 
 function hasConfiguredValue(value: string | undefined): value is string {
   return value !== undefined && value !== "";

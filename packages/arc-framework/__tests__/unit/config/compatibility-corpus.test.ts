@@ -20,7 +20,6 @@ describe("configuration compatibility corpus", () => {
     for (const fixture of CONFIG_COMPATIBILITY_CASES) {
       expect(fixture.expected).toEqual({
         status: expect.any(Object),
-        resolved: expect.any(Object),
         commitCheck: expect.any(Object),
         worktree: expect.any(Object),
         validator: expect.any(Object),

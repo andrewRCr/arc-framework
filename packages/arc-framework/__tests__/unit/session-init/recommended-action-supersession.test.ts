@@ -16,7 +16,7 @@ describe("superseded commit prompt", () => {
   it.each([false, true])("composes the exact reset question with dirty=%s", dirty => {
     const result = inferSessionInitRecommendations({
       worktree: worktreeSync({ state: "diverged", ahead: 1, behind: 2, branch: "feat/work" }),
-      user: null, worktreePullPolicy: "prompt", notesPullPolicy: "prompt",
+      worktreePullPolicy: "prompt",
       dirty: dirtyState({ state: dirty ? "dirty" : "clean", fileCount: dirty ? 1 : 0 }),
       supersession: supersessionResult({ superseded: true, supersededCommits: ["a".repeat(40)] }),
     });

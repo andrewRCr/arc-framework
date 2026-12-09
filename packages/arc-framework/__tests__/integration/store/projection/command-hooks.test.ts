@@ -108,7 +108,7 @@ describe("projection command hooks", () => {
     expect(events).toEqual(["command output"]);
   });
 
-  it("leaves unopened completed edits unsent under both root save and user save", async () => {
+  it("leaves unopened completed edits unsent under root save", async () => {
     const h = await createEngineFixture(directories, { kind: "work-item/notes",
       path: ".arc/completed/2026-q4/01_work-item-one/notes-work-item-one.md",
       placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } });
@@ -116,10 +116,7 @@ describe("projection command hooks", () => {
     await h.edit("saved archive edit\n");
     const program = new Command("arc").exitOverride();
     program.command("save").action(() => undefined);
-    program.command("user").command("save").action(() => undefined);
     registerProjectionHooks(program, { input: () => ({ store: h.store, checkout: h.checkout }), writeError: () => undefined });
-    await program.parseAsync(["user", "save"], { from: "user" });
-    expect((await h.stored()).content).toBe(h.record.content);
     await program.parseAsync(["save"], { from: "user" });
     expect((await h.stored()).content).toBe(h.record.content);
     expect(await h.file()).toContain("saved archive edit");

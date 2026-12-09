@@ -2415,7 +2415,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       expect(prompt).toContain("Complete passes: 1 of 2");
       expect(prompt).toContain("Correction chain: proven");
       expect(prompt).toContain("Change signals after fixes:");
-      expect(prompt).toContain("Critical and major findings:");
+      expect(prompt).toContain("Critical and major findings, those sharing a cause key counted once:");
       expect(prompt.indexOf("local fix check")).toBeLessThan(prompt.indexOf("Complete passes:"));
       expect(prompt).toContain("What do you recommend, why, and what would change your recommendation?");
       const command = [...prompt.matchAll(/`(arc review status[^`]+)`/gu)]

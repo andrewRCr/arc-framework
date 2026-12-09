@@ -7,12 +7,13 @@ const failed = { ok: false, error: { kind: "runtime", message: "Unavailable" } }
 const stop = { type: "gate", kind: "stop", autoProceed: false };
 const note = { type: "note", surface: "warning", text: "Inspect this condition." };
 const then = { kind: "recompile", argv: ["arc", "agenda", "session-init", "--json"] };
-const exec = { type: "exec", id: "notes:pull", actions: [{ text: "Pull notes", argv: ["arc", "user", "pull"] }], then };
+const exec = { type: "exec", id: "worktree:pull", actions: [{ text: "git pull --ff-only", argv: ["git", "pull", "--ff-only"] }],
+  then };
 const read = (group: number) => ({ type: "read", path: "README.md", readMode: { kind: "full" }, bytes: 120, group });
 const bare = { kind: "bare", label: "Skip", decline: true };
-const accept = { kind: "actions", label: "Accept", accepts: ["notes:pull"], actions: exec.actions, then };
+const accept = { kind: "actions", label: "Accept", accepts: ["worktree:pull"], actions: exec.actions, then };
 const clear = { kind: "signal", label: "Decline", signal: "plan", value: null, decline: true, recompile: then.argv };
-const offer = (choices: unknown[], ask = "now") => ({ type: "offer", id: "notes:pull", text: "Pull?", ask, choices });
+const offer = (choices: unknown[], ask = "now") => ({ type: "offer", id: "worktree:pull", text: "Pull?", ask, choices });
 const agenda = (steps: unknown[]) => ({
   schemaVersion: 1, mode: "agenda", ceremony: "session-init", signals: {},
   answers: { answered: {}, done: [] }, orientation: { shape: "none" },

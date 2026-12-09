@@ -116,19 +116,14 @@ it("preserves the capture when the in-repo backend refuses removal after recordi
   await writeFile(join(h.repo, notes), `# Notes: Example\n\n${disposition}\n`);
   const capture = `# User Inbox\n\n## Work Unit\n\n### \`[ ]\` **${title}**\n\n- WU_Target: example\n`;
   await writeFile(join(h.repo, inbox), capture);
-  const list = async () => {
-    const result = await h.run(["user", "inbox-list", "--target", "example", "--json"]);
-    expect(result.exitCode, result.output).toBe(0);
-    return JSON.parse(result.stdout);
-  };
-  expect(await list()).toMatchObject({ state: "named", entries: [expect.objectContaining({ title })] });
+  expect(await readFile(join(h.repo, inbox), "utf8")).toBe(capture);
 
   const saved = await h.run(["save", "--json"]);
   expect(saved.exitCode, saved.output).toBe(1);
   expect(JSON.parse(saved.stdout)).toMatchObject({ status: "refused", refusal: { code: "unsupported",
     condition: expect.stringContaining("storage backend"), remedy: { text: expect.stringContaining("git commit") } } });
   expect(await git(h.repo, ["show", `HEAD:${notes}`])).not.toContain(disposition);
-  expect(await list()).toMatchObject({ state: "named" });
+  expect(await readFile(join(h.repo, inbox), "utf8")).toBe(capture);
 
   const workflow = await readFile(join(h.repo, ".arc/system/workflows/arc/work-unit-lifecycle/activate-work-unit.md"), "utf8");
   const gate = preconditions(workflow).split("arc user inbox-remove")[0] ?? "";
@@ -143,5 +138,4 @@ it("preserves the capture when the in-repo backend refuses removal after recordi
     "ID removal requires stateOffBranch. Inbox removal is unsupported on the in-repo storage backend.",
   );
   expect(await readFile(join(h.repo, inbox), "utf8")).toBe(capture);
-  expect(await list()).toMatchObject({ state: "named", entries: [expect.objectContaining({ title })] });
 }, LIFECYCLE_TIMEOUT_MS);

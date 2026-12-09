@@ -1,8 +1,8 @@
 /** A fresh accepted follow can account an earlier unrecorded copy without reusing its publication license. */
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
-import { lateFollowFixture } from "../helpers/store/follow.js";
+import { lateFollowFixture, prepareLateFollowFixture } from "../helpers/store/follow.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { createKindRegistry, MigrateReportSchema, type RefStorePorts, type WriteCheck } from "../../src/lib/store/index.js";
@@ -11,12 +11,20 @@ import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-it.each((["push", "read", "off"] as const).flatMap(answer =>
+let restore: Awaited<ReturnType<typeof prepareLateFollowFixture>>;
+
+beforeAll(async () => {
+  restore = await prepareLateFollowFixture();
+}, 60_000);
+
+const cases = (["push", "read", "off"] as const).flatMap(answer =>
   (["original", "changed", "withdrawn"] as const).flatMap(source =>
     (source === "original" ? ["confirmed", "accepted", "unlanded", "unread", "handoff"] as const : source === "withdrawn" && answer === "push" ? ["confirmed", "migrate", "migrate-blocked", "migrate-handoff"] as const : ["confirmed"] as const)
-      .map(boundary => ({ answer, source, boundary })))))(
-  "hands a $boundary old copy to a fresh $answer answer after the source is $source", async ({ answer, source, boundary }) => {
-  const h = await lateFollowFixture(), original = h.follower.ports, root = h.follower.root;
+      .map(boundary => ({ answer, source, boundary }))));
+
+it.each(cases.map((testCase, index) => ({ ...testCase, buildFixture: index === 0 })))(
+  "hands a $boundary old copy to a fresh $answer answer after the source is $source", async ({ answer, source, boundary, buildFixture }) => {
+  const h = await (buildFixture ? lateFollowFixture() : restore()), original = h.follower.ports, root = h.follower.root;
   const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
   const advisory = { condition: "Inspect the follower's combined documents.", remedy: { text: "Save their combined text." } };
   const personal = "refs/arc/user/andrew/personal";

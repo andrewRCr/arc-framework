@@ -20,11 +20,9 @@ import type { ReadFileFn } from "../template/index.js";
 import type { Manifest } from "../types.js";
 import { PRISTINE_FILENAME } from "../constants.js";
 
-/** Reads for baseline resolution: raw bytes for hashing and templates, and the file as the merge will see it. */
+/** Reads for baseline resolution: the file's bytes for hashing, templates, and the comparison with the update. */
 export interface BaselineReads {
   readFile: ReadFileFn;
-  /** Defaults to `readFile`; differs only where the caller migrates a file's content before merging it. */
-  readAsMerged?: ReadFileFn;
 }
 
 /** Baselines the manifest proves, and the customized files left with none. */
@@ -41,7 +39,7 @@ export interface MissingBaselineResolution {
  * @param plan - The change plan over the stored baselines
  * @param manifest - The committed manifest, whose `pristine_hash` records each file's installed content
  * @param arcDir - Absolute path to the `.arc/` directory
- * @param reads - Raw and merge-view reads
+ * @param reads - File reads
  * @param renderCtx - Template rendering context
  * @returns The recovered baselines and the customized files with none
  */
@@ -73,7 +71,7 @@ export async function resolveMissingBaselines(
       : [current, updated].find((side) => hashContent(side) === installedHash);
     if (baseline !== undefined) {
       resolution.recovered[entry.outputPath] = baseline;
-    } else if (await (reads.readAsMerged ?? reads.readFile)(path) !== updated) {
+    } else if (current !== updated) {
       resolution.edits.push(entry.outputPath);
     }
   }

@@ -7,7 +7,6 @@ import { type z } from "zod";
 import { MetaRecordSchema } from "../../../src/lib/active/meta-schema.js";
 import { ArcConfigSchema } from "../../../src/lib/config/schema.js";
 import { AuditEntrySchema } from "../../../src/lib/release/schema.js";
-import { PersistedLocalSyncStateSchema } from "../../../src/lib/user-sync/schema.js";
 import {
   VALIDATION_SURFACE_SCHEMA_IDS,
   createValidationSurfacesRegistry,
@@ -89,12 +88,6 @@ const metaRecord = {
   releaseNotesEntry: [],
 } as const;
 
-const syncBase = {
-  materializedManifestHash: "manifest",
-  sourceCommit: "commit",
-  sourceOperation: "save",
-} as const;
-
 describe("validation-surface projection fidelity", () => {
   it("matches audit-entry runtime acceptance", () => {
     assertAcceptanceParity(VALIDATION_SURFACE_SCHEMA_IDS.auditEntry, AuditEntrySchema, [
@@ -144,18 +137,22 @@ describe("validation-surface projection fidelity", () => {
   const notes = "push:success";
   const state = "pull:success | push:success";
   it.each([
-    { label: "notes alone", cell: "notes-only", legs: { notes }, accepted: true },
+    { label: "worktree alone", cell: "worktree-only", legs: {}, accepted: true },
     { label: "state alone", cell: "state-only", legs: { state }, accepted: true },
-    { label: "neither leg", cell: "state-only", legs: {}, accepted: false },
+    { label: "state beside a worktree move", cell: "state+worktree", legs: { state }, accepted: true },
+    { label: "state cell without its state", cell: "state-only", legs: {}, accepted: false },
+    { label: "state move cell without its state", cell: "state+worktree", legs: {}, accepted: false },
+    { label: "fetch failure with the skipped state", cell: "worktree-fetch-failed", legs: { state }, accepted: true },
+    { label: "fetch failure without a state leg", cell: "worktree-fetch-failed", legs: {}, accepted: true },
+    { label: "retired notes leg", cell: "worktree-only", legs: { notes }, accepted: false },
     { label: "both legs", cell: "state-only", legs: { notes, state }, accepted: false },
-  ])("requires exactly one sync audit leg ($label)", ({ cell, legs, accepted }) => {
+  ])("matches sync audit outcome acceptance ($label)", ({ cell, legs, accepted }) => {
     const entry = {
       ...auditBase,
       command: "sync",
       interlockState: {
         command: "sync",
         pushInterlock: { value: "manual", source: "git-config" },
-        notesPush: { value: "on-sync", source: "yaml" },
         syncInterlock: { value: "on-workflow", source: "default" },
       },
       decision: "proceeded",
@@ -233,31 +230,6 @@ describe("validation-surface projection fidelity", () => {
       },
       { label: "malformed key", value: { "Future-setting": "value" }, accepted: false },
       { label: "non-string unknown value", value: { "future.setting": 1 }, accepted: false },
-    ]);
-  });
-
-  it("matches persisted sync-state runtime acceptance", () => {
-    assertAcceptanceParity(VALIDATION_SURFACE_SCHEMA_IDS.localSyncState, PersistedLocalSyncStateSchema, [
-      ...[2, 3, 4].map((version) => ({
-        label: `version ${String(version)}`,
-        value: { version, ...syncBase },
-        accepted: true,
-      })),
-      {
-        label: "malformed required field",
-        value: { version: 4, ...syncBase, sourceCommit: "" },
-        accepted: false,
-      },
-      {
-        label: "malformed optional extension remains tolerated",
-        value: { version: 4, ...syncBase, partialPush: "legacy" },
-        accepted: true,
-      },
-      {
-        label: "unknown additive field",
-        value: { version: 4, ...syncBase, future: { retained: true } },
-        accepted: true,
-      },
     ]);
   });
 });

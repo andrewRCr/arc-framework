@@ -22,15 +22,20 @@ describe("resolveTimeoutHeadroom", () => {
 describe("substrate-bound share", () => {
   it.each([
     "__tests__/integration/user.test.ts",
-    "__tests__/integration/user-notes-compaction.test.ts",
-    "__tests__/integration/notes-publication-proof.test.ts",
-    "__tests__/integration/sync-state-ref.test.ts",
+    "__tests__/integration/sync-state-leg-refusal.test.ts",
     "__tests__/integration/multi-clone.test.ts",
     "__tests__/e2e/sync-purity.e2e.test.ts",
-    "__tests__/unit/user-sync-compaction.test.ts",
-    "__tests__/unit/git/user-sync.test.ts",
+    "__tests__/unit/user-sync-inbox-writer.test.ts",
     "__tests__/unit/user-sync/schema.test.ts",
   ])("classifies the settled notes/sync/multi-clone rule: %s", (path) => {
+    expect(isSubstrateBoundFile(path)).toBe(true);
+  });
+
+  it.each([
+    "__tests__/unit/git/user-sync.test.ts",
+    "__tests__/integration/branch-bounded-notes-export.test.ts",
+    "__tests__/integration/local-sync-state.test.ts",
+  ])("keeps classifying the removed suite %s, which retained measurements still name", (path) => {
     expect(isSubstrateBoundFile(path)).toBe(true);
   });
 

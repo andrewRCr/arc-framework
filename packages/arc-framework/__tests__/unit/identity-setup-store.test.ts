@@ -17,7 +17,7 @@ function fixture() {
     readFile: async path => path.endsWith("WORKING-MEMORY.md") ? "# Memory\n\n## Memories\n" : "# Inbox\n\n## Work Unit\n",
     writeFile: async (path, content) => { files.set(path, content); }, mkdir: async () => {},
     exec: async (_cmd, args) => { if (args[0] === "config" && args[1] === "--local") config.set(args[2]!, args[3]!); return { stdout: "" }; },
-    readDir: async () => [], writeNote: async () => {}, readNote: async () => null,
+    readDir: async () => [],
   };
   const options = { cwd: root, arcDir: join(root, ".arc"), io, internalTemplateDir: "/templates", identity: "other-person", identityResult: "other-person", store: h.store };
   return { ...h, files, config, options };

@@ -17,7 +17,6 @@ import {
   serializeKernelSchemaBundle,
 } from "../../../src/lib/kernel/schema/generate.js";
 import { AuditEntrySchema } from "../../../src/lib/release/schema.js";
-import { PersistedLocalSyncStateSchema } from "../../../src/lib/user-sync/schema.js";
 import {
   VALIDATION_SURFACE_SCHEMA_IDS,
   createValidationSurfacesRegistry,
@@ -39,12 +38,6 @@ describe("validation-surfaces schema registry", () => {
     expect(registry.meta(VALIDATION_SURFACE_SCHEMA_IDS.metaRecord)).toEqual(strict("meta-record", 1));
     expect(registry.get(VALIDATION_SURFACE_SCHEMA_IDS.arcConfig)).toBe(ArcConfigSchema);
     expect(registry.meta(VALIDATION_SURFACE_SCHEMA_IDS.arcConfig)).toEqual(strict("arc-config", 1));
-    expect(registry.get(VALIDATION_SURFACE_SCHEMA_IDS.localSyncState)).toBe(PersistedLocalSyncStateSchema);
-    expect(registry.meta(VALIDATION_SURFACE_SCHEMA_IDS.localSyncState)).toEqual({
-      id: "local-sync-state",
-      version: 4,
-      migrationPosture: "backward-compatible",
-    });
   });
 
   it("retains kernel vocabulary in deterministic identity order", () => {
@@ -53,7 +46,6 @@ describe("validation-surfaces schema registry", () => {
     expect(registry.ids()).toEqual([
       "arc-config",
       "audit-entry",
-      "local-sync-state",
       "meta-record",
       "priority",
       "remote-evidence",
@@ -117,7 +109,6 @@ describe("validation-surfaces schema registry", () => {
     expect(ids).toEqual([
       "arc-config",
       "audit-entry",
-      "local-sync-state",
       "meta-record",
       "priority",
       "remote-evidence",
