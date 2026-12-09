@@ -1356,6 +1356,18 @@ releases, so the lock figures are a floor):
 Under every variant two of three files clear the draft's 10%, so the session is still built. The figures
 `draft-design.TSCH` received at 8:03 am CT were the first rule's; its decision does not depend on them.
 
+**Decisions at Gate 1 (78 to 82).** The Owner, 2026-12-09, 8:30 am CT, on the five recommendations put at the first
+Gate 1 stop: "ok, agreed, and yes to the review".
+
+- **78.** Decision 76 stands on its corrected footing: the hook-path limit is its own (write admission), and the session
+  closes only at the call's own configuration-changing command, not at each lock (11.0% and 11.5% removable).
+- **79.** The store-suite goal is lower store-suite cost; green comes from the derived time limits.
+- **80.** One new ADR records both the read session and the ref-update session, and supersedes ADR-043, restating the
+  rules that still stand.
+- **81.** View selection's shared load is dropped to the spec's Non-Goals and captured for later; the supplied checkout
+  observation stays.
+- **82.** The independent review pass runs: Codex on a disposable clone, cap 2 at Heavy.
+
 **Agreements with other sessions while the spec was written.**
 
 - `draft-design.FLR` (7:40 am CT): its format floor in `decodeRecord` does not conflict with the read session. The
@@ -1380,8 +1392,8 @@ Under every variant two of three files clear the draft's 10%, so the session is 
 | `7086b310` | inbound  | One file's Windows timing beside the count | § Store-suite cost |
 | `83957ea2` | inbound  | Configuration answers shared across calls  | § Non-Goals        |
 | `65f7ae1d` | inbound  | A write epoch per repository               | § Non-Goals        |
-| `915f593c` | inbound  | View selection's two listings              | § 7                |
-| `7f8cad9b` | personal | The projection-rebuild Errand              | § 7, § 1.2         |
+| `915f593c` | inbound  | View selection's two listings              | § Non-Goals        |
+| `7f8cad9b` | personal | The projection-rebuild Errand              | § 1.2, § Non-Goals |
 
 **Parsers traced for "not kept".** `work-item/cut-map` decodes through `decodeCutMapContent` (a zod wrapper, then
 `decodeCutMap`'s `CutMapSchema` output); `review/integration-boundary` through `decodeReviewIntegrationBoundary`
