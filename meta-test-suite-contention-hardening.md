@@ -4,7 +4,7 @@
 | ---------- | --------- | ---------- | --------- | ------------ |
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
-- **Cohort:** [none]
+- **Cohort:** `test-suite-health`
 - **Depends On:** [none]
 
 - **Origin:** [internal]
