@@ -5319,3 +5319,19 @@
 
 - _Captured during:_ `local-review-default` create-spec, spec review pass 3 (2026-12-08).
 
+### `[ ]` **Keep an integration approval through store writes that leave its settlement plan unchanged**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-09`
+- _Id:_ `b19b3507`
+
+- _Observation:_ `arc integrate merge` refused an approved checkpoint as `settlement-invalidated` (settlement `stale`,
+  no action run). Between that checkpoint and the merge, only the store's state version and the required checks
+  (pending to green) changed; the head, base, disposition sets, and settlement actions were the same. The rerun
+  checkpoint then needed a fresh Owner approval at an unchanged head and base, so any unrelated store write between
+  approval and merge costs another approval round.
+
+- _Approach:_ bind the settlement plan to the records it settles, the disposition sets and their channel state, rather
+  than the store-wide version; or let the merge re-derive the plan and proceed when it equals the approved one.
+
+- _Captured during:_ `cutover-notes-removal` integration (#1491), 2026-12-08: the third integration approval.
+
