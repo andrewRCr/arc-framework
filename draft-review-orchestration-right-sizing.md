@@ -492,24 +492,25 @@ fix check's fourth round left one question open, at 6:28 pm CT):
   a project reports one.
 - The open question (the Owner, 6:28 pm CT, after the fix check's fourth round; `create-spec`'s first decision, made
   with the Owner). What base does a starting point take where base takes one of the change's own commits, so that the
-  head's merge base with base changes without a base merge in the head, while a hosted request, a read or a fix
-  response is in flight? Two readings are undecided, and neither the spec nor another unit takes either by default:
-  that a hosted read is a starting point, and that an accepted stop's starting point takes its base as a read does.
-  Three answers failed. A hosted request and its receipt name the head and no diff base (`HostedTargetSchema`), so the
-  pair ARC records is not known to be the diff the provider read (round 3, finding 4). Requiring the same merge base
-  when the request is made and when its completion is accepted does not witness it either, since base can move and
-  return between the two, and where that test refuses a read a project with only hosted sources has no reader for the
-  difference: `selectDeltaReviewSources` refuses a delta without `delegated-agent` (round 4, findings 1 and 4). And a
-  stop's base observed when its fix response is confirmed takes in a base move made after the Owner's approval (round
-  4, finding 2). Which diff a hosted provider reads is unknown. The cases are the reviewers' histories `hosted-pair`,
-  `hosted-move-and-return`, `hosted-moved-base-previous-read` and `accepted-stop-base-move`. The question is on a
-  stack's ordinary path: a lower member landing while the member above has a read, a hosted request or a fix in flight
-  puts commits its head carries into its base, or retargets its base, which this rule does not address. What the
-  project goes without until it is decided: no rule for that case. It gets one at `create-spec`'s first decision, and
-  that answer has its own narrow adversarial check before the rest of the spec leans on it; no task is generated and
-  nothing is built before that check. That the review loop ended is not the reason for leaving it open: five wordings
-  written at this stage each failed where the code admits a hosted read or a response, and the spec traces those paths
-  with the code in hand.
+  head's merge base with base changes without a base merge in the head, while a hosted request or an accepted stop's
+  fix response is in flight? A concluded local read is not in question: its reader is given the pair, and a base move
+  during it is measured afterwards (above). Two readings are undecided, and neither the spec nor another unit takes
+  either by default: that a hosted read is a starting point, and that an accepted stop's starting point takes its base
+  as a read does. Three answers failed. A hosted request and its receipt name the head and no diff base
+  (`HostedTargetSchema`), so the pair ARC records is not known to be the diff the provider read (round 3, finding 4).
+  Requiring the same merge base when the request is made and when its completion is accepted does not witness it
+  either, since base can move and return between the two, and where that test refuses a read a project with only hosted
+  sources has no reader for the difference: `selectDeltaReviewSources` refuses a delta without `delegated-agent` (round
+  4, findings 1 and 4). And a stop's base observed when its fix response is confirmed takes in a base move made after
+  the Owner's approval (round 4, finding 2). Which diff a hosted provider reads is unknown. The cases are the
+  reviewers' histories `hosted-pair`, `hosted-move-and-return`, `hosted-moved-base-previous-read` and
+  `accepted-stop-base-move`. The question is on a stack's ordinary path: a lower member landing while the member above
+  has a hosted request or a stop's fix in flight puts commits its head carries into its base, or retargets its base,
+  which this rule does not address. What the project goes without until it is decided: no rule for that case. It gets
+  one at `create-spec`'s first decision, and that answer has its own narrow adversarial check before the rest of the
+  spec leans on it; no task is generated and nothing is built before that check. That the review loop ended is not the
+  reason for leaving it open: five wordings written at this stage each failed where the code admits a hosted read or a
+  response, and the spec traces those paths with the code in hand.
 
 **The decisions behind it** (the Owner, 2026-12-08):
 
