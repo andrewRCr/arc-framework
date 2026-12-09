@@ -1,6 +1,6 @@
 /** Landed record mutations between exact saved manifests, grouped across physical refs. */
 import { StoreCreationReceiptReader } from "../commit-creation-receipt.js";
-import type { ChangesInput, HistoryEntry } from "../contract.js";
+import { ChangesInputSchema, type ChangesInput, type HistoryEntry } from "../contract.js";
 import { restartOnVanishedStore } from "./repository.js";
 import type { StoreRefusal, StoreResult } from "../refusal.js";
 import { isCompletedGitFailure, isGitProcessError } from "../../git/process-error.js";
@@ -16,11 +16,15 @@ import type { OwnerIdentity } from "../identity.js";
 import { checkRefKey } from "./path-admission.js";
 import { resolveChangeRestrictions, needsLifecycleWindows, matchesChangeRestriction, restrictedChangeWindow } from "./changes-scope.js";
 import { projectIdentityQueries, projectOwnerFromObjects } from "./project-identity.js";
-import { readBatchObjects } from "./batch-read.js";
+import { readBatchObjects, readRefTips } from "./batch-read.js";
 import type { ChangeWindowReader } from "./changes-graph.js";
 
 /** Compare immutable commit windows and retain each record's post-batch state once. */
 export async function changesRefRecords(context: RefBackendContext, input: ChangesInput): Promise<StoreResult<HistoryEntry[]>> {
+  const limit = ChangesInputSchema.shape.limit.safeParse(input.limit);
+  if (!limit.success) return { status: "refused", refusal: { code: "record-malformed", class: "recoverable", rule: "store.changes",
+    condition: `changes.limit: ${limit.error.issues[0]?.message ?? limit.error.message}`,
+    remedy: { text: "Pass a positive whole number of commits as the limit, or leave it out, then retry the comparison." } } };
   for (const reference of input.references ?? []) {
     const invalid = checkRefKey(reference, context.registry, false);
     if (invalid) return { status: "refused", refusal: invalid };
@@ -45,7 +49,8 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
   input = { ...input, references: restrictions.result };
   const windows: RefChangeWindow[] = [...after].filter(([ref, upper]) => !isArchiveRef(ref) && !isLifecycleRef(ref) && before.get(ref) !== upper
     && (identity !== null || !ref.startsWith("refs/arc/user/"))).map(([ref, upper]) => ({ ref, upper, lower: before.get(ref), version: input.to }));
-  const tooLong = input.limit === undefined ? null : await windowsOverLimit(context, liveRefWindows(before, after, identity), input.limit);
+  const tooLong = input.limit === undefined ? null
+    : await windowsOverLimit(context, await countedWindows(context, before, after, identity), input.limit);
   if (tooLong !== null) return { status: "refused", refusal: tooLong };
   const evidence = new StoreCreationReceiptReader();
   const readWindow = createChangeWindowReader(context, evidence);
@@ -66,11 +71,23 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
   return collectChangeEvents(context, input, selected, readWindow, project.result ?? undefined);
 }
 
-/** Every live ref the interval moved, work and cohort refs included, as its commit range; archive refs are left out. */
-function liveRefWindows(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>,
-  identity: string | null): { upper: string; lower: string | undefined }[] {
-  return [...after].filter(([ref, upper]) => !isArchiveRef(ref) && before.get(ref) !== upper
-    && (identity !== null || !ref.startsWith("refs/arc/user/"))).map(([ref, upper]) => ({ upper, lower: before.get(ref) }));
+/**
+ * Every live ref the interval moved, as its commit range, archive quarter refs left out. A work item or cohort that ended
+ * inside the interval counts from its old live tip to its retained history, so its edits before the end still count. A
+ * reopen inside the interval removes that history ref and no older tip reaches it, so a reopened item counts its whole
+ * retained history: when that exceeds the limit, the caller lays current state once where a short replay would do, with
+ * the same result. Bounding it needs the archived batch that only the end-window scan reads.
+ */
+async function countedWindows(context: RefBackendContext, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>,
+  identity: string | null): Promise<{ upper: string; lower: string | undefined }[]> {
+  const counted = (ref: string): boolean => !isArchiveRef(ref) && (identity !== null || !ref.startsWith("refs/arc/user/"));
+  const moved = [...after].filter(([ref, upper]) => counted(ref) && before.get(ref) !== upper);
+  const ended = [...before].filter(([ref]) => isLifecycleRef(ref) && !after.has(ref));
+  const lifecycle = ended.length > 0 || moved.some(([ref]) => isLifecycleRef(ref) && !before.has(ref));
+  const tips = lifecycle ? await readRefTips(context, { includeHistory: true }) : new Map<string, string>();
+  const retained = (ref: string): string | undefined => isLifecycleRef(ref) ? tips.get(ref.replace("refs/arc/", "refs/arc/history/")) : undefined;
+  return [...moved.map(([ref, upper]) => ({ upper, lower: before.get(ref) ?? retained(ref) })),
+    ...ended.flatMap(([ref, lower]) => { const upper = retained(ref); return upper === undefined || upper === lower ? [] : [{ upper, lower }]; })];
 }
 
 /**

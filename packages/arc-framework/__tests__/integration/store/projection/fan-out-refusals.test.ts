@@ -1,5 +1,6 @@
 /** Advisory fan-out refuses unavailable destinations and leaves each command's recovery path intact. */
 import { PROJECTION_INDEX_FORMAT } from "../../../../src/lib/store/projection/index-schema.js";
+import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -94,6 +95,13 @@ for (const [kind, { applies, ownLaidInPlace, refusal }] of Object.entries(unrepl
   expect(projectionProcessState().diagnostics.some(({ path }) => path === h.sibling.checkout)).toBe(false);
   expect((await h.h.file()).includes("Stored beyond an expired anchor.")).toBe(ownLaidInPlace);
   await endProjection(h.input);
+  const sibling = { store: source.store, checkout: h.sibling.checkout, location: h.sibling.location,
+    ports: () => createProjectionEnginePorts(h.sibling.checkout) };
+  expect(await startProjection(sibling)).toMatchObject({ kind: "ready" });
+  await endProjection(sibling);
+  expect(await h.file()).toContain("Stored beyond an expired anchor.");
+  expect(await readProjectionIndex(h.sibling.location, true)).toMatchObject({ kind: "index",
+    index: { state: success(await h.store.version()) } });
   expect(await startProjection({ ...h.input, store: source.store })).toMatchObject({ kind: "ready" });
   expect(await h.h.file()).toContain("Stored beyond an expired anchor.");
   expect(source.calls("list")).toBeGreaterThan(lists);

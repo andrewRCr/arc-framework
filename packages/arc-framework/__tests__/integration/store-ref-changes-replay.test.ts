@@ -2,6 +2,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { seed, success, update } from "../helpers/store/suite-tools.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
+import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
+import type { StoreRecord } from "../../src/lib/store/read.js";
+import { StoreRefusalSchema } from "../../src/lib/store/refusal.js";
 import type * as Metadata from "../../src/lib/store/ref/metadata.js";
 import type * as Snapshots from "../../src/lib/store/ref/history-snapshots.js";
 import type * as Codec from "../../src/lib/store/ref/codec.js";
@@ -74,6 +78,13 @@ async function personalWindow(records: number, rounds: number) {
   return { f, from, to: await f.settle() };
 }
 
+/** Move a work item to the archive, or back to active work. */
+async function place(f: Awaited<ReturnType<typeof createRefFixture>>, record: StoreRecord, archived: boolean): Promise<StoreRecord> {
+  success(await f.store.write({ ...update(f, record, record.content),
+    placement: archived ? { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } : { kind: "active" } }));
+  return success(await f.store.read({ reference: record.reference }));
+}
+
 describe("change replay over a long window", () => {
   it("reads metadata a number of times that does not grow with the records in the window", async () => {
     const counts: number[] = [];
@@ -94,6 +105,29 @@ describe("change replay over a long window", () => {
       refusal: { code: "window-too-long", class: "recoverable", commits: 6, limit: 5 } });
     expect(metadataReads.count).toBe(0);
     expect(success(await f.store.changes({ from, to, limit: 6 }))).toHaveLength(6);
+  });
+
+  it("refuses a limit that is not a positive whole number as a malformed input", async () => {
+    const { f, from, to } = await personalWindow(2, 3);
+    for (const limit of [0, -1, 1.5]) {
+      const result = await f.store.changes({ from, to, limit });
+      expect(result).toMatchObject({ status: "refused", refusal: { code: "record-malformed", rule: "store.changes" } });
+      if (result.status === "refused") expect(StoreRefusalSchema.safeParse(result.refusal).success).toBe(true);
+    }
+  });
+
+  it("counts an item's edits up to its archive inside the window", async () => {
+    const f = await createRefFixture();
+    const primary = await seed(f, f.reference("work-item/record"));
+    const from = await f.settle();
+    let notes = await seed(f, recordReferences["work-item/notes"](primary.reference.owner), "note 0\n");
+    for (let round = 1; round <= 4; round += 1) {
+      success(await f.store.write(update(f, notes, `note ${String(round)}\n`)));
+      notes = success(await f.store.read({ reference: notes.reference }));
+    }
+    await place(f, success(await f.store.read({ reference: primary.reference })), true);
+    const to = await f.settle();
+    expect(await f.store.changes({ from, to, limit: 2 })).toMatchObject({ status: "refused", refusal: { code: "window-too-long" } });
   });
 
   it.each([
