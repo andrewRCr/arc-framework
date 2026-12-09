@@ -477,4 +477,23 @@ Findings, in the report's order, each with where it is answered:
 - **The two tables** the shaping builds: every way a run can end against every command that then reads it; and, for a
   chunked pass, each role, what it is handed and who can vouch for it.
 
+- **The Owner's decisions in shaping** (2026-12-08, 6:52 pm CT, "yes - agreed", to an ask that showed both tables): the
+  tables frame the design; every stop is remembered on the pending review; a rerun after a separation failure is
+  controlled by method text, with no recorded decision and no refusal of cancel; a head that moved follows the lane's
+  existing route, with no standalone report.
+- **Where each finding of the third loop's last pass is answered:** F1, the missing-disclosure stop and its row in the
+  chunk section's attest rule; F2, the paragraph on what the label covers; F3, the one rule for a successor's earlier
+  findings; F4, the report's shape; F5, the remembered stop and the resume and prepare cells; F6, the "then the head
+  moves" row; F7, the standalone report's scope; F8, the "runner not established" label; F9, the contributor-return
+  step; F10, what runs in a root; F11, the continuation in the printed instruction; F12, the "no local run" row; F13,
+  the ADR disposition.
+- **Traced for the tables:** `resumeLocalReviewFromWorkingState`'s order (target, source, expiry, wait);
+  `replayPendingLocalAdmission` and `replayReadyLocalAdmission` (target, authority, liveness republish through
+  `publishOperation`, launch); `readNextContext`'s early return with no terminal producer; `registerProjectionHooks`;
+  `readLocalReviewLiveContext`. A delegated lookup mapped the four local commands across seven states and could not
+  establish the six downstream commands; those cells rest on the author's reading that they read receipts and lane
+  attempts only.
+- **Not verified:** that Commander answers `--help` and `--version` before any `preAction` hook; it is stated as an
+  assumption and a first-run scenario.
+
 ---
