@@ -339,6 +339,47 @@ The planning and review history of this work unit.
   `a6cb1bece0`; the spec stage re-reads them on main.
 - **Pass 4, over the limit,** launched 10:45 pm CT on the Owner's 10:43 pm approval, on the same runner and clone setup,
   with all three passes' and the three rounds' reports and what was changed for each by locus.
+- **Pass 4, over the limit,** returned 11:00 pm CT: 10 findings (reviewer: 5 major, 5 minor); runner independent; report
+  kept as `ca254050….md`, prompt `003492b4….md`, reviewed draft `b5ed128c….md`, notes `98a111a3….md`. Verified by the
+  primary: 4 material from 4 causes, 6 corrections (one regraded from major). Material by pass under the 7:21 pm bar:
+  10, 9, 3, 4; the reviewer's majors: 16, 9, 5, 5. The pull's skip and the session's core withstood the pass. The
+  session's context was compacted before the Owner answered, and ARC's recovery ran (audit `ready`, locus match).
+- **Pass 4's dispositions, approved whole, with one fix check and then the approval gate** (Owner, 2026-12-09, 6:44 am
+  CT: "yes to both, agreed"). Every action is a fix in place, tagged local correction. S is the report's number:
+    - F1 (S1), material, D8's text from decision 51. **Decision 72**: the session offers neither `readMany` nor
+      `lookupSlugs`, as the shared contract says of a view that pins reads; its callers read item by item from its
+      capture and open reader, which starts no Git process. Set aside: offering them, with an exception recorded in the
+      contract.
+    - F2 (S3), material, decision 47; the third pass to find a gap in what binds an apply (pass 1 F1 and F2, pass 3 F1
+      and F2). **Decision 71** (option 1 of two put to the Owner, withdrawing 47): `arc wu reconcile --apply` guards no
+      transition record, as today; a transition record that changes in the seconds an apply runs is a stated limit,
+      and 47's observations are its route to closing. Set aside: keeping 47 and stating that an apply with nothing to
+      write reports unguarded, as today.
+    - F3 (S4), material, D22's text; the fourth pass with a material finding on what a measured run proves. Cut back
+      to one rule: a measured run passes only when each part it measures ran to completion (the start hook's
+      projection start, ending `ready`; the pull and its merge; the command's own work), and a skip, a refusal or an
+      unavailable note fails it. The observables are for the spec, with today's known early returns listed there.
+    - F4 (S5), material, round 2's line for the spec on the cohort-name read. **Decision 73**: the fixture's current
+      unit belongs to a cohort whose document changes in the freshness note's window, a change the note must show.
+    - F5 (S2), correction (reviewer: major): the sentence that the published identity leaves out no slot it requires
+      is cut. Decision 69 stands; the landed omission is Errand `ea5e814b`'s, and session start's own check of its
+      result before printing (`assertSessionInitProbeResult`) shows it fails the command there.
+    - F6 (S6), correction to the primary's pass 3 fold: the migration's span is stated as today's limit, which the
+      session adds no case to; the route through the `layout` lock is cut.
+    - F7 (S7), correction: the session opens when the pull settles, fulfilled or rejected.
+    - F8 (S8), correction to decision 70's stated limit: its route to closing is a guard that compares the registry
+      entry beside the record's version, as an observation compares conflicts, with no change to the version.
+    - F9 (S9), correction: every caller of the shared merge takes the skip, each copy `prepareRefCopy` prepares
+      included, with a test in a remote re-copy in § For the spec.
+    - F10 (S10), correction: D21's summary, the detailed bullet and the ADR line name both differences from today.
+- **Trend named to the Owner:** sustained non-convergence on two causes, what a measured run proves (four passes) and
+  what binds an apply (three), each answered by a cut-back. The primary recommended one fix check and then the approval
+  gate, naming the residual risk: no complete pass has come back without a major finding. The Owner took that.
+- **Author grounding of pass 4's folds:** one correction that carries out an approved action as approved. F9's fold
+  also names a leave among the re-copy's callers (`leave-source.ts` calls `prepareRemoteReCopy`), found while grounding
+  the remote move and follow. Also folded within the approved actions: F5 names the Errand, F3 moves the per-command
+  assertions it cuts into § For the spec, and the header's Readiness line, § Decided's dates and § Continuity's Next
+  line are brought current.
 
 ## Moved from the draft at its consolidation
 
