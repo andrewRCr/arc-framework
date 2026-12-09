@@ -269,7 +269,7 @@ passes.
 
     - Source literals: `lib/load-set/projection.ts`, `commands/agenda/reads.ts`, `commands/init.ts` and
       `lib/classification.ts`. The `arc-setup` skill, `verify-integrity.sh` in both copies (four paths each), and the
-      briefs selector in `.arc/system/arc-checks.yml` also change.
+      briefs selectors in `.arc/system/arc-checks.yml`, the `lint:arc:read-budget` inputs among them, also change.
     - `briefs/` as a path component naming the folder, such as in `maintain-project-docs.md` and the package
       `README.md`.
     - `AGENT-BRIEF.PROJECT` is Configurable, with a template counterpart: targeted edits in each copy.
@@ -317,6 +317,8 @@ passes.
     - The move, the recipe and the manifest:
         - `in-flight-scope-check.md` moves with the folder and keeps its name. `park-`, `promote-` and
           `reopen-work-unit.md` have no recipe entry and gain none.
+        - The `integrate-work-unit.md` key in `packages/arc-framework/read-budget.json` follows the move, at its recorded
+          size.
     - Source literals and visible text:
         - The loaders: `lib/load-set/projection.ts`, `lib/recover/audit.ts`, `lib/recover/integration-correction.ts` and
           `commands/agenda/cold-start.ts`, with any CLI text naming these workflows.
