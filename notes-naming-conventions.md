@@ -173,14 +173,20 @@ and the tasks stay open until the range's approval closes them by the commits be
 direction, so each phase close's Windows and macOS run is owed until a push is approved. Tasks 3.1 and 3.5 each end a
 session (§ Execution rules 8), so the range resumes in a fresh session from this section.
 
-| Task | Commits      | Close                                                  |
-| ---- | ------------ | ------------------------------------------------------ |
-| 1.1  | none         | `arc task close 1.1 --state-only`                      |
-| 1.2  | `3445bf2408` | `arc task close 1.2 --commit 3445bf2408`               |
-| 1.3  | `54e48c27fe` | `arc task close 1.3.a 1.3.b 1.3.c --commit 54e48c27fe` |
-| 1.4  | `c18ebf3c91` | `arc task close 1.4.a 1.4.b --commit c18ebf3c91`       |
-| 1.5  | `0a9a3400ee` | `arc task close 1.5.a 1.5.b 1.5.c --commit 0a9a3400ee` |
-| 1.6  | `d63a1fdce9` | `arc task close 1.6.a 1.6.b --commit d63a1fdce9`       |
+| Task | Commits                    | Close                                                                      |
+| ---- | -------------------------- | -------------------------------------------------------------------------- |
+| 1.1  | none                       | `arc task close 1.1.a 1.1.b 1.1.c 1.1.d --state-only`                      |
+| 1.2  | `3445bf2408`               | `arc task close 1.2 --commit 3445bf2408`                                   |
+| 1.3  | `54e48c27fe`, `b8216fc208` | `arc task close 1.3.a 1.3.b 1.3.c --commit 54e48c27fe --commit b8216fc208` |
+| 1.4  | `c18ebf3c91`               | `arc task close 1.4.a 1.4.b --commit c18ebf3c91`                           |
+| 1.5  | `0a9a3400ee`               | `arc task close 1.5.a 1.5.b 1.5.c --commit 0a9a3400ee`                     |
+| 1.6  | `d63a1fdce9`               | `arc task close 1.6.a 1.6.b --commit d63a1fdce9`                           |
+| 1.7  | none                       | `arc task close 1.7 --state-only`                                          |
+
+**Owed at the range's approval.** Phase 1's Windows and macOS run (rule 11) needs the branch pushed. Its selection is
+narrowed by `DEV-RULES.PROJECT` § Platform feedback at phase close, since `vitest list --changed 6ba21605e7` selects
+2,418 of 3,065 test files: the phase's changed test files, the tests named for its changed source modules, and the
+tests that import its changed fixtures, 332 files in 24,856 characters at `b8216fc208`.
 
 ## Leftover-term check
 
