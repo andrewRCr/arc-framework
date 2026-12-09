@@ -92,12 +92,12 @@ This unit's own design.
   margin. About four named classes replace the roughly 17 distinct literal values declared today, and each case's
   first class is derived from its measured duration. Per-file factors and per-case derived limits were set aside:
   they buy tighter hang detection, which no goal asks for, at the cost of a derived table and its churn.
-  - This is common practice: Chromium's and web-platform-tests' timeout multipliers per configuration, Bazel's timeout
-    classes and its warnings for over-generous limits, Playwright's `test.slow()`, mochitest's `requestLongerTimeout`.
-    ARC differs in deriving each case's first class and in requiring evidence to move it.
-  - Vitest fixes a case's limit when it collects the case (`options.timeout ?? runner.config.testTimeout` in
-    `@vitest/runner`), and Vitest 4.1.12 has no global multiplier, so every declared limit reaches the factor through
-    one function or wrapper, as `nestedRunLimit` does for nested runs today.
+    - This is common practice: Chromium's and web-platform-tests' timeout multipliers per configuration, Bazel's timeout
+      classes and its warnings for over-generous limits, Playwright's `test.slow()`, mochitest's `requestLongerTimeout`.
+      ARC differs in deriving each case's first class and in requiring evidence to move it.
+    - Vitest fixes a case's limit when it collects the case (`options.timeout ?? runner.config.testTimeout` in
+      `@vitest/runner`), and Vitest 4.1.12 has no global multiplier, so every declared limit reaches the factor through
+      one function or wrapper, as `nestedRunLimit` does for nested runs today.
 - **A limit moves by derivation or by an evidenced class move, never to clear a red run** (Owner, 7:51 am CT,
   refining `6bd28353`'s "not case by case"). A case may move to a slower class in an ordinary reviewed change that
   carries its measured durations: the strong default with an explicit override that the Owner prefers to a hard rule
