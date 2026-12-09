@@ -194,20 +194,25 @@ export async function compileStateFreshness(store: FreshnessStore, baseline: Sta
 }
 
 /**
- * The unit's own owner and, when its meta names one, its cohort's exact owner by UID.
+ * The unit's own owner and, when its meta names one, the exact owner of the cohort the comparison's end holds.
  *
- * The cohort resolves from a current read, since a read at a saved version selects every archived quarter to find
- * it. Only a cohort the current state no longer holds is read at the comparison's end, which may still hold it.
+ * A read by name at a saved version selects every archived quarter, so the current read supplies a candidate UID
+ * and a read bound to that UID confirms it at the comparison's end. The name is read at the end only when the
+ * current state holds no such cohort or the end does not hold the current one.
  */
 async function unitOwners(store: FreshnessStore, unit: OwnerIdentity, cohort: string | null,
   current: StateVersion): Promise<OwnerIdentity[] | Note> {
   const name = cohort?.split("/").at(-1);
   if (name === undefined) return [unit];
   const reference = recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name }));
-  let read = await store.read({ reference });
-  if (read.status === "refused" && read.refusal.code === "not-found") read = await store.read({ reference, asOf: current });
-  if (read.status === "ok") return [unit, read.result.reference.owner];
-  return read.refusal.code === "not-found" ? [unit] : unavailableFreshness(read.refusal);
+  const live = await store.read({ reference });
+  if (live.status === "ok") {
+    const bound = await store.read({ reference: live.result.reference, asOf: current });
+    if (bound.status === "ok") return [unit, bound.result.reference.owner];
+  } else if (live.refusal.code !== "not-found") return unavailableFreshness(live.refusal);
+  const atEnd = await store.read({ reference, asOf: current });
+  if (atEnd.status === "ok") return [unit, atEnd.result.reference.owner];
+  return atEnd.refusal.code === "not-found" ? [unit] : unavailableFreshness(atEnd.refusal);
 }
 
 /**

@@ -125,11 +125,14 @@ it("reports the unit's own cohort record, resolved by exact owner, and no other 
   expect(note?.text).toContain("cohort/document cohort-one");
   expect(note?.text).not.toContain("cohort-two");
   const cohortReads = read.mock.calls.map(([input]) => input).filter(input => input.reference.kind === "cohort/document");
-  expect(cohortReads).toHaveLength(1);
-  expect(cohortReads[0]).not.toHaveProperty("asOf");
+  expect(cohortReads.map(input => input.asOf === undefined ? "current" : "end")).toEqual(["current", "end"]);
+  expect(cohortReads[1]?.reference.owner).toEqual(own.reference.owner);
 });
 
-it("reports the unit's cohort edits when the cohort is removed after the comparison's end is read", async () => {
+it.each([
+  ["removed", false],
+  ["replaced under the same name", true],
+])("reports the unit's cohort edits when the cohort is %s after the comparison's end is read", async (_case, replace) => {
   const f = await createRefFixture();
   const own = await seed(f, f.reference("cohort/document"));
   const item = await seed(f, f.reference("work-item/meta"));
@@ -142,6 +145,7 @@ it("reports the unit's cohort edits when the cohort is removed after the compari
     const captured = await readVersion();
     success(await f.store.write({ action: "remove", reference: edited.reference, expected,
       provenance: { verb: "cohort-remove", lifecycleAction: "remove" } }));
+    if (replace) await seed(f, f.reference("cohort/document"));
     return captured;
   } };
 
