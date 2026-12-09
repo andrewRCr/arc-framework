@@ -192,3 +192,11 @@
 
 - _Captured during:_ `cutover-flip`'s create-spec planning pass (2026-11-10).
 
+### `[ ]` **Drop the frontline review settings from the configuration page**
+- _Shapes:_ `the configuration reference pages.`
+- _Created:_ `2026-12-09`
+- _Id:_ `8f18c0f4`
+
+- _Observation:_ `docs/customization/configuration.md` teaches `review.frontline_sources`, `review.frontline_max_passes` and the frontline lane, which `frontline-lane-removal` removes. The sweep's rewrite should describe one review lane (`standard`) and no frontline settings.
+- _Captured during:_ `frontline-lane-removal`'s design review, pass 1 (finding F12).
+
