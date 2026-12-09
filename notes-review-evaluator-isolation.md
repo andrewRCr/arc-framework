@@ -878,4 +878,20 @@ Findings as verified:
 - **F9** (correction). A superseding response accepts its expected dirty paths (`confirmLocalReviewCorrectionTarget`);
   the clean-checkout requirement is the ordinary response's and the replay's.
 
+Dispositions, the complete set approved on 2026-12-08 at 9:13 pm CT ("ok, agreed"), with the review's end:
+
+- **F1 to F6** (major; `defer`). Listed in the draft under Carried to the spec, each with what the spec states. The
+  draft's other text stays as the third fix check read it.
+- **F7, F8, F9** (minor; `fix`). Corrections, one clause each: the operation record a reread needs, the off-branch
+  condition on the review copy, and the paths a superseding response accepts.
+
+- **The fourth loop's stop reason: Owner-accepted** (9:13 pm CT), an accepted-risk terminus and not a converged result.
+  The ask named the choice as agreed at 8:57 pm: accept the end with the findings listed for the spec, or return to
+  shaping on the stopped-run design. Named apart from the stop reason: four of the six findings sit on the stopped or
+  discarded result the session holds, which drew findings in seven looks.
+- **Author checks at the stage gate:** readiness returned `ready` on its four criteria (decisions made; the first-run
+  scenarios as the success signal; the inbound list's pending count zero; an ADR disposition for every decision, with
+  the 8:57 pm boundary added to the `none` list). Grounding covered every passage changed since the whole-draft read at
+  8:58 pm CT, each claim at the symbol it names.
+
 ---
