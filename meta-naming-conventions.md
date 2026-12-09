@@ -1,25 +1,24 @@
 # Metadata: Naming Conventions
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch**                    | **Class** | **Priority** |
+| --------- | --------- | ----------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `refactor/naming-conventions` | `Heavy`   | `P1`         |
 
 - **Cohort:** `doc-conventions`
-- **Depends On:** `cutover-decompose-removal`, `cutover-documentation`, `cutover-notes-removal`,
-  `cutover-tracked-state-removal`
+- **Depends On:** [none]
 
 - **Origin:** [internal]
 - **Design:** `spec-naming-conventions.md`
 - **Task List:** `tasks-naming-conventions.md`
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** Provisional stub captured from Worktree Foundation planning (2026-05-24): the
   `TYPE.QUALIFIER` convention + scope ladder, inbox collapse, and the `STATUS` / `MEMORY` / `NOTES`
   renames.
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-work-unit Step 1 — pre-condition gate, once the three pending removals reach `main`
+- **Next Action:** activate-work-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `d405599332422eefcf4977a13a1d69a3377f1f71`
 - **Commit at Handoff:** `6ce6ecd1be4fc43b4cbc7098da77d639ade7a460`
