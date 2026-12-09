@@ -144,40 +144,73 @@ reviewed versions.
   (the reviewer graded it major): the replay case in the test inventory needed its preconditions. Fixed in the notes
   only (the Owner, 6:48 pm CT). The rounds converged; pass 2, approved over the limit at 4:57 pm, follows.
 
+### Pass 2
+
+- Approved over the limit at 4:57 pm; under `Heavy`, adopted after it, it is within the cap of 2. Prompt `dfa2878f…`,
+  report `98b42d27…`, reviewed spec `4c26f352…`, notes `211deba4…`. 1 critical, 10 major, 2 minor, all verified.
+- Origins:
+    - D3's recorded-review rule from question A: P2, P4, P5, P6.
+    - The delivery refusal from question B and R5: P7, P8.
+    - The F1 lookup remedy: P9.
+    - D7: P1.
+    - The F16 cut: P10.
+    - Original text: P3, P11, P12, P13.
+  D3's cause reached three looks after the 6:04 pm decision, and delivery four after 4:57 pm. The material count
+  matched pass 1's.
+- **Approved** (the Owner, 7:12 pm CT, "agreed as recommended, yes"):
+    - **D3, option (a).** `[]` turns standard review off at once for every subject, a review under way included,
+      except a work unit with a stored hosted reservation. This reverses question A, and P2 and P4–P6 resolve with it.
+    - **Delivery.** The refusal stays, with the two settings from question B (R5's hosted-only option is reversed),
+      plus P8's criterion.
+    - **D7.** It binds to the isolation contract's labels and refusals (P1).
+    - **Local corrections.** P3 (origin), P9 (lookup remedy), P10 (cancellation boundaries restored), P11 (the `.arc/`
+      copy and parity test), P12 ("changed"), P13 (`mergeFileContents`).
+    - **Class `Heavy`.** Persisted at finalize.
+    - **Fix check round 1 since pass 2.**
+    - Re-entry was declined.
+
 ### Test inventory from the spec review
 
-The paths below were found across the spec review's looks. Success criteria 7 and 9 require tests through the public
+The cases below were found across the spec review's looks. Success criteria 5 to 9 require tests through the public
 commands, not policy helpers; this list is where task generation starts, not a complete one.
 
-- **A subject with standard review recorded keeps today's result with `[]` (criterion 7).**
-    - `arc review local prepare`:
-        - A pending prepare replays.
-        - A same-head retry after a failed attempt, with zero completed passes, is admitted. `prepareLocalReview`
-          filters the failed attempt from its policy inputs, so the recorded-review test reads the store before that
-          filter.
-        - A pass after material fixes at a moved head is admitted. The existing test in
-          `review-status-errand-correction.test.ts` calls `validatePolicyAdmission` directly and does not reach the
-          command.
-        - A work unit holding a stored hosted reservation and no attempt is not refused.
-        - A recorded subject whose bound lookup fails refuses as today, with D4's lookup wording but without the `[]`
-          remedy.
-    - Review status:
-        - An Errand claim with recorded progress and zero completed passes, at a moved head, still reads
-          `review-required`.
-        - An Errand claim whose head moved after earlier completed passes reads as today.
-        - An Errand claim with a terminal result at the current head reads as today.
-    - `arc review pre-publication`:
-        - A stored reservation restores its own sources when the boundary is composed again: from a pending boundary,
-          the newly composed envelope keeps the reservation's sources in order (`applyCarriedStandardReviewReservation`).
-        - A stored publish-ready boundary replays without composing (`readAdvancedPrePublicationReentry`); test it as a
-          separate case, so a replayed reservation does not stand in for the recomposed one. It replays only with a
-          matching Candidate, unchanged readiness and no fresh judgments, so call `arc review pre-publication` that way,
-          and assert `target: null` on the replay and the resolved target on recomposition to show which path ran.
-        - A work unit with a local attempt keeps today's result after the list empties. Today composition rejects the
-          attempt's source, since `[]` no longer lists it.
+- **`arc review local prepare` with `[]` (criterion 5).**
+    - A fresh subject is refused, with no pass recorded.
+    - A subject with a recorded pass after material fixes is refused. The existing test in
+      `review-status-errand-correction.test.ts` ("keeps local prepare's empty-source fallback after material fixes")
+      changes to expect the refusal, and a new test reaches the command rather than `validatePolicyAdmission`.
+    - An operation admitted before the list emptied can still be run and attested, or cancelled.
+    - A work unit holding a stored hosted reservation behaves as today.
+- **Review status with `[]` and an exact open pull request (criterion 6).** Without the open pull request,
+  `createReviewStatusPort` reports `blocked` before reading any obligation.
+    - An Errand claim with no recorded progress reads `settled`.
+    - An Errand claim with recorded progress and zero completed passes at a moved head reads `settled` (today
+      `review-required`).
+    - An Errand claim at its pass ceiling reads `settled` (today `approval-required`, or `blocked` for a mismatched
+      override).
+    - An Errand claim with a terminal result at the current head reads `settled`.
+    - A work unit's boundary settled by pre-publication reads `settled`.
+- **`arc review pre-publication` with `[]` (criteria 6 and 7).**
+    - A work unit that retains a local attempt reaches `candidate-publish-ready` with no reservation. Today composition
+      rejects the attempt's source in `validateConfiguredAttempts`.
+    - A stored hosted reservation restores its own sources when the boundary is composed again: from a pending boundary,
+      the newly composed envelope keeps the reservation's sources in order (`applyCarriedStandardReviewReservation`).
+    - A stored publish-ready boundary replays without composing (`readAdvancedPrePublicationReentry`); test it as a
+      separate case. It replays only with a matching Candidate, unchanged readiness and no fresh judgments, so call
+      `arc review pre-publication` that way, and assert `target: null` on the replay and the resolved target on
+      recomposition to show which path ran.
+- **`arc review resolve` with `[]` (criterion 7).** An Errand with a recorded attempt returns `no-op`. Today it fails
+  in `validateConfiguredAttempts`.
+- **Delivery (criterion 8).**
+    - The default list refuses a private member before any local pass.
+    - A hosted source ahead of `delegated-agent`, whole-target, reaches `candidate-publish-ready` with a reservation
+      bound to the plan; the pass after material fixes keeps `delegated-agent` (`selectMaterialFixReviewSources`).
+    - `[]` at chunked scope reaches `candidate-publish-ready` with no reservation.
 - **The change-request lookup (criterion 9).**
     - A blocked result carries `reason` and `detail`; an ambiguous one carries candidate pull requests and no reason.
     - `host-failure` can come back with no bound repository (`targetRef: null`). Prepare then takes a local target, and
       `publication-spine.e2e.test.ts` runs local prepare with no origin.
+    - `host-failure` can come from a local `git merge-base` error after `gh` returned the pull request (the GitHub
+      port's `isAncestor`; its unit test supplies exit 128, `fatal: bad object`).
 
 ---
