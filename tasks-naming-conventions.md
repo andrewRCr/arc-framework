@@ -76,6 +76,11 @@ and those renamed-path terms, and the tests that pin its literals pass.
 
     - `[ ]` 1.4.b `lib/status/`, `commands/status/`, `lib/recover/`, `lib/handoff/` and `lib/compaction-seed/`
 
+- _Outcome:_ All 109 sites moved: 108 read "design unit", and the recovery page's idle frame says "between work items".
+  The status tables' first column and the empty-tier and dangling-dependency messages, which reach ROADMAP and
+  `STATUS.USER` only through their next render, now read "design unit" too; tests and the render-identity fixture
+  follow. Commit `c18ebf3c91`.
+
 ### `[ ]` **1.5 Visible text: review, delivery and integration — § 2.1, § 1**
 
 - _Goal:_ Every visible literal in review, delivery, integration, errands and decomposition reads in the decided terms,
