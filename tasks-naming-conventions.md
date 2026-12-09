@@ -62,6 +62,11 @@ and those renamed-path terms, and the tests that pin its literals pass.
 
     - `[ ]` 1.3.c `handlers/lifecycle.ts`, `handlers/start.ts`, `commands/start.ts` and `commands/active/`
 
+- _Outcome:_ All 261 sites read "design unit", and the nine 1.3.b "work item" entries notes § Existing uses of the new
+  terms marks become "design unit"; two messages an Errand reaches say "work item". The check reports none left in
+  these areas; the one `"work-unit"` kind compared inside a template is allow-listed. Comments, titles and
+  whitespace-free literals are unchanged (the kept-name guard). Commit `54e48c27fe`.
+
 ### `[ ]` **1.4 Visible text: sessions, status and recovery — § 2.1**
 
 - _Goal:_ Every visible literal in session start, locus selection, status and recovery reads in the decided terms, and
