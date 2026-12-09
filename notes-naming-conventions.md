@@ -164,6 +164,720 @@ mirror it names, and when its search finds no definition, § pointer or fragment
 when the check's path-and-name run finds none of its old names outside the allow-list: each Phase 3 family at its own
 task, and the inboxes at task 2.3, which carries their plain mentions (§ Execution rules 3).
 
+## Deferred review
+
+The Owner's direction, 2026-12-09 at 7:06 am CT: "you can batch all non-verification phases under deferred review (As per
+the protocol), with atomic commits as you go where viable; use /delegate where applicable". The deferred range is
+Phases 1–5 (tasks 1.1–5.5); task 6.1 keeps its own stop. Each task's work commits as it completes, without `--close`,
+and the tasks stay open until the range's approval closes them by the commits below. Pushes are not part of the
+direction, so each phase close's Windows and macOS run is owed until a push is approved. Tasks 3.1 and 3.5 each end a
+session (§ Execution rules 8), so the range resumes in a fresh session from this section.
+
+| Task | Commits | Close |
+| ---- | ------- | ----- |
+| 1.1  | none    | `arc task close 1.1 --state-only` |
+
+## Leftover-term check
+
+The check for spec § 10, kept here and run from a scratch copy at `packages/arc-framework/.scratch/leftover-check.mts`,
+which is never committed (§ Execution rules 9). Run it from `packages/arc-framework` with `npx tsx
+.scratch/leftover-check.mts`. `--class` limits the scan to named surface classes, `--terms vocab|path` to one term
+family, and `--under <prefix>` to one batch's files. `--show-allowed` lists each allow-listed match, and `--new-terms`
+lists existing uses of "work item" and "design unit" for the sense review. Point `--root` at a `git archive` tree and
+`--rev` at its commit to scan an older state.
+
+**Surface classes**, as the script's `classify` assigns them:
+
+- **source:** `.ts`, `.mts` and `.mjs` files under `packages/arc-framework/src/`, read through the compiler API, with
+  import specifiers and comments left out. A literal with whitespace is checked for every term; a literal without
+  whitespace, and a regular expression, for path and name terms only. A template literal is judged on its whole text.
+- **path-building:** each `join` or `resolve` call in source and tests, as its literal arguments joined with `/`,
+  reported only where the joined path matches and no single argument does.
+- **shipped:** `packages/arc-framework/arc/`, `templates/`, `examples/`, `changelog/` and `bin/` (what the package's
+  `files` ships), `init-recipe.json`, the root `README.md`, and the `.arc/` mirror of every package `arc/` file and
+  of `system/.internal/`. Scanned as lines for every term, Markdown with soft-line-break matching.
+- **configuration:** `.markdownlint-cli2.jsonc`, `.arc/system/arc-checks.yml`, `eslint/architecture-imports.ts`, the
+  install manifest, and `read-budget.json`, whose keys are paths (§ Execution rules 12). Path and name terms.
+- **tests:** `packages/arc-framework/__tests__/`, path and name terms only. Code files are read as source, leaving out
+  comments and the title argument of `describe`, `it`, `test` and `suite` calls; other files are fixtures, as lines.
+- **internal-dev:** path and name terms only, as lines. The ADRs, the project strategies, the owned content below, the
+  root `scripts/` and `packages/arc-framework/scripts/`, `eslint/` apart from `architecture-imports.ts`,
+  `eslint.config.js`, `eslint-suppressions.json`, the `tsconfig.shard-*.json` files, `.github/CODEOWNERS`, and the
+  Markdown under `packages/arc-framework/src/`.
+
+**Owned content** takes the internal-dev rule. Reviewed with the allow-list:
+
+- `.arc/system/rules/DEV-RULES.PROJECT.md`, `.arc/reference/QUICK-REFERENCE.md` and the `.arc/` `AGENT-BRIEF.PROJECT.md`:
+  this repository's filled-in copies of Configurable files.
+- `.arc/reference/PROJECT-PRD.md` and `.arc/reference/TECHNICAL-OVERVIEW.md`: Scaffolded, this repository's own
+  documents (§ Execution rules 5).
+- `.arc/reference/strategies/STRATEGY-INDEX.md` § Project Strategies, which this repository writes.
+- The `.override` section of each `.arc/` method whose frontmatter sets `override-active: true`, found at run time:
+  today `assess-boundary-fit` and `testing-standards`.
+
+**Excluded**, and skipped by the coverage search: `docs/` and `mkdocs.yml` (Non-Goals); `.arc/completed/`; the dated
+analyses and research under `.arc/reference/supplemental/`, apart from the shipped READMEs; `packages/arc-framework/audits/`,
+whose manifest names old spellings as search patterns; projected records under `.arc/active/`, `.arc/backlog/` and
+`.arc/user/<identity>/`, which are not tracked; and `package-lock.json`.
+
+**Coverage:** every other tracked file is searched for every term; one with a match is reported, so no file escapes a
+class.
+
+**The allow-list**, as named senses; each allow-listed match is listed by sense with `--show-allowed`:
+
+- a reviewed site, by exact entry (file and line text), added as segments settle them;
+- a stored or machine-read token, where `work-unit` sits inside a kind, code, schema key, flag or JSON value;
+- the module path `lib/work-unit/`;
+- the stored personal-layout key `scratch/work-unit/`;
+- a stored `Current Workflow` value (`prepare-`, `integrate-`, `verify-work-unit`) in the files that read it;
+- the stored ref paths in `lib/store/registry.ts`;
+- the old spellings `SURFACE_NAME` keeps;
+- the kept `USER-INBOX.md` Markdown exclusions;
+- the personal inbox's stored `Work Unit` section name;
+- `test-first` naming the approach or the task-list marker, that is, any match outside the method-name forms;
+- dormant code a later removal deletes: `lib/store/in-repo/` and `lib/user-surface-migration.ts`.
+
+**Proof at `8e7757afc8`** (task 1.1.b), over a `git archive` tree of that commit. Every known instance in spec § 10
+is reported:
+
+- 13 line-broken terms in package prose, among them `DEV-RULES.ARC.md:117` (26 with the mirror);
+- `briefs/` at lines 18, 28, 38 and 62 of `maintain-project-docs.md` and line 27 of the package `README.md`, in both
+  copies;
+- the 23 `# Atomic Inbox` lines, all in `__tests__/integration/`;
+- the four `wu reconcile` command-path literals: `command-input-infrastructure-policies.ts:153`, `reconcile.ts:60` and
+  `:71`, and `cli-help-summaries.ts:33`;
+- the component-joined template paths at `handlers/decompose.ts:271` and `__tests__/e2e/init.e2e.test.ts:123`, beside
+  two single-line joins in `init.e2e.test.ts:121` and `lifecycle.e2e.test.ts:45`;
+- the bare workflow name at `adr-024-cohort-decomposition-model.md:98`, one of 14 bare-name lines in the ADRs and
+  project strategies (11 workflow and 3 method lines; the spec counted 13).
+
+It reports the `"arc wu reconcile dependent --apply --json"` literal in `wu-reconcile.e2e.test.ts:175`, and leaves out
+that file's `describe` title and the `USER-INBOX` comment opening `inbox-state.test.ts`. Coverage is empty, which a
+plain `grep` over the same tree confirms. The source counts differ from spec § 2.1's, whose method is not recorded: 764
+literals with whitespace on 756 lines in 251 files and 642 without, against 738, 729, 254 and 712. Variants of the
+spec's wording (case folding, word boundaries, path terms, raw or cooked whitespace, import specifiers) bracket its
+figures without reproducing them, and the compiler-API scan visits every literal, so the difference is in counting,
+not recall.
+
+At `6ba21605e7`, the segment 1 head, the check reports 5,482 matches outside the allow-list (source 808,
+path-building 3, shipped 3,409, configuration 45, tests 1,134, internal-dev 83), 448 allow-listed, and empty coverage.
+
+```ts
+/**
+ * Leftover-term check for the naming-conventions sweep. Scratch tooling: never committed; its text lives in the
+ * unit's notes. Run from packages/arc-framework:
+ *
+ *   node --experimental-strip-types .scratch/leftover-check.mts [--root <dir>] [--rev <rev>] [--class <a,b>]
+ *        [--terms vocab|path|all] [--under <prefix>]... [--show-allowed] [--new-terms] [--json]
+ *
+ * --root   tree to read (default: the repository root); --rev lists files from that revision (for a `git archive`
+ *          scratch tree, which has no .git); otherwise `git ls-files` in the root lists them.
+ * --class  surface classes to scan: source, path-building, shipped, configuration, tests, internal-dev, coverage.
+ * --under  only report matches in files under these repository-relative prefixes.
+ * --new-terms  list existing "work item" / "design unit" uses instead (source literals with whitespace, and shipped
+ *          prose), for the sense review.
+ */
+
+import ts from "typescript";
+import { execFileSync } from "node:child_process";
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+// ---------------------------------------------------------------------------------------------------------------
+// Arguments
+
+const argv = process.argv.slice(2);
+function opt(name: string): string | undefined {
+  const i = argv.indexOf(name);
+  return i >= 0 ? argv[i + 1] : undefined;
+}
+function opts(name: string): string[] {
+  const out: string[] = [];
+  argv.forEach((a, i) => { if (a === name && argv[i + 1] !== undefined) out.push(argv[i + 1]!); });
+  return out;
+}
+const repoRoot = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+const root = opt("--root") ?? repoRoot;
+const rev = opt("--rev");
+const ALL_CLASSES = ["source", "path-building", "shipped", "configuration", "tests", "internal-dev", "coverage"];
+const classes = new Set((opt("--class") ?? ALL_CLASSES.join(",")).split(","));
+const termFilter = opt("--terms") ?? "all";
+const under = opts("--under");
+const showAllowed = argv.includes("--show-allowed");
+const newTermsMode = argv.includes("--new-terms");
+const asJson = argv.includes("--json");
+
+// ---------------------------------------------------------------------------------------------------------------
+// Terms
+
+type Kind = "vocab" | "path";
+interface Term { name: string; kind: Kind; re: RegExp }
+
+/** A Markdown soft line break: the newline plus the next line's indentation or blockquote markers. */
+const SOFT = String.raw`[ \t]*\r?\n[ \t]*(?:>[ \t]*)*`;
+
+/** Path and name terms, most specific first; an earlier match wins an overlapping span. */
+const PATH_TERMS: Term[] = [
+  { name: "work-unit-lifecycle", kind: "path", re: /work-unit-lifecycle/g },
+  { name: "templates/arc/work-unit", kind: "path", re: /templates\/arc\/work-unit\b/g },
+  {
+    name: "renamed workflow/method",
+    kind: "path",
+    re: /\b(?:activate|archive|deactivate|decompose|integrate|park|prepare|promote|reopen|resume|verify|init|classify|clean)-work-unit\b(?:\.md)?/g,
+  },
+  { name: "work-unit/", kind: "path", re: /(?<![\w.-])work-unit\//g },
+  { name: "reference/briefs", kind: "path", re: /reference\/briefs\b/g },
+  { name: "briefs/", kind: "path", re: /(?<![\w.-])briefs\//g },
+  { name: "USER-INBOX", kind: "path", re: /USER-INBOX/g },
+  { name: "ATOMIC-INBOX", kind: "path", re: /ATOMIC-INBOX/g },
+  { name: "# Atomic Inbox", kind: "path", re: /(?<=^|\n|\\n|[`'"])# Atomic Inbox\b/g },
+  { name: "test-first", kind: "path", re: /\btest-first\b/g },
+  { name: "wu command", kind: "path", re: /\barc wu(?![\w-])(?: reconcile\b)?|(?<![\w-])wu reconcile\b/g },
+];
+
+function vocabTerms(soft: boolean): Term[] {
+  const gap = soft ? `(?:[ \\t]+|-|${SOFT})` : "(?:[ \\t]+|-)";
+  return [
+    { name: "work unit", kind: "vocab", re: new RegExp(String.raw`\bwork${gap}units?\b`, "gi") },
+    { name: "WU", kind: "vocab", re: /\bWUs?\b/g },
+  ];
+}
+
+interface Hit { term: string; kind: Kind; index: number; text: string }
+
+/** Every term match in `text`, path terms first; a later match overlapping an accepted span is dropped. */
+function scanText(text: string, kinds: { vocab: boolean; path: boolean }, soft: boolean): Hit[] {
+  const taken: Array<[number, number]> = [];
+  const hits: Hit[] = [];
+  const terms = [...(kinds.path ? PATH_TERMS : []), ...(kinds.vocab ? vocabTerms(soft) : [])];
+  for (const term of terms) {
+    term.re.lastIndex = 0;
+    for (const m of text.matchAll(term.re)) {
+      const start = m.index ?? 0;
+      const end = start + m[0].length;
+      if (taken.some(([s, e]) => start < e && end > s)) continue;
+      taken.push([start, end]);
+      let name = term.name;
+      if (term.kind === "vocab" && name === "work unit") {
+        name = /\n/.test(m[0]) ? "work unit (line-broken)" : m[0].includes("-") ? "work-unit" : "work unit";
+      }
+      hits.push({ term: name, kind: term.kind, index: start, text: m[0] });
+    }
+  }
+  return hits.sort((a, b) => a.index - b.index);
+}
+
+function wantKinds(all: boolean): { vocab: boolean; path: boolean } {
+  const vocab = all && termFilter !== "path";
+  const path = termFilter !== "vocab";
+  return { vocab, path };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Files
+
+function listFiles(): string[] {
+  const out = rev
+    ? execFileSync("git", ["ls-tree", "-r", "--name-only", "-z", rev], { cwd: repoRoot, encoding: "utf8", maxBuffer: 1 << 28 })
+    : execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+  return out.split("\0").filter(Boolean);
+}
+const files = listFiles();
+const fileSet = new Set(files);
+
+const textCache = new Map<string, string | null>();
+function readText(file: string): string | null {
+  if (textCache.has(file)) return textCache.get(file)!;
+  let text: string | null = null;
+  try {
+    const path = join(root, file);
+    if (statSync(path).isFile()) {
+      const buf = readFileSync(path);
+      text = buf.includes(0) ? null : buf.toString("utf8");
+    }
+  } catch { text = null; }
+  textCache.set(file, text);
+  return text;
+}
+
+function lineStarts(text: string): number[] {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) starts.push(i + 1);
+  return starts;
+}
+function lineOf(starts: number[], index: number): number {
+  let lo = 0, hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (starts[mid]! <= index) lo = mid; else hi = mid - 1;
+  }
+  return lo + 1;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Surface classes
+
+const PKG = "packages/arc-framework/";
+const isCode = (f: string): boolean => /\.(?:ts|mts|cts|js|mjs|cjs)$/.test(f);
+
+/** This repository's filled-in copies of configurable files: internal-dev rule (path and name terms only). */
+const OWNED_FILES: Array<{ re: RegExp; reason: string }> = [
+  { re: /^\.arc\/system\/rules\/DEV-RULES\.PROJECT\.md$/, reason: "this repository's filled-in DEV-RULES.PROJECT" },
+  { re: /^\.arc\/reference\/QUICK-REFERENCE\.md$/, reason: "this repository's filled-in QUICK-REFERENCE" },
+  { re: /^\.arc\/reference\/(?:agent-)?briefs\/AGENT-BRIEF\.PROJECT\.md$/, reason: "this repository's filled-in AGENT-BRIEF.PROJECT" },
+  { re: /^\.arc\/reference\/PROJECT-PRD\.md$/, reason: "this repository's PROJECT-PRD (Scaffolded)" },
+  { re: /^\.arc\/reference\/TECHNICAL-OVERVIEW\.md$/, reason: "this repository's TECHNICAL-OVERVIEW (Scaffolded)" },
+];
+const ownedReason = (f: string): string | undefined => OWNED_FILES.find((o) => o.re.test(f))?.reason;
+
+/** The `.arc/` mirror of shipped package content: each package `arc/` file's counterpart, `.template` stripped. */
+const mirrorOfShipped = new Set(
+  files.filter((f) => f.startsWith(`${PKG}arc/`)).map((f) => `.arc/${f.slice(`${PKG}arc/`.length).replace(/\.template\.md$/, ".md")}`),
+);
+
+const CONFIG_FILES = new Set([
+  ".markdownlint-cli2.jsonc",
+  ".arc/system/arc-checks.yml",
+  `${PKG}eslint/architecture-imports.ts`,
+  ".arc/system/.internal/manifest.json",
+  `${PKG}read-budget.json`,
+]);
+
+/** Paths left out of every class, with the reason; the coverage search skips them too. */
+const EXCLUDED: Array<{ re: RegExp; reason: string }> = [
+  { re: /^docs\//, reason: "docs/ waits for its own rewrite (Non-Goals)" },
+  { re: /^mkdocs\.yml$/, reason: "the docs site's configuration (Non-Goals, docs/)" },
+  { re: /^\.arc\/completed\//, reason: "archived records keep their text (Non-Goals)" },
+  { re: /^\.arc\/reference\/supplemental\/(?!.*README\.md$)/, reason: "dated analyses and research keep their text (Non-Goals)" },
+  { re: /^packages\/arc-framework\/audits\//, reason: "the audit manifest names old spellings as search patterns (allow-list)" },
+  { re: /^\.arc\/(?:active|backlog|user\/[^/]+)\//, reason: "projected records, not tracked source; this unit's own planning records quote old terms" },
+  { re: /^package-lock\.json$/, reason: "generated lockfile" },
+];
+const excludedReason = (f: string): string | undefined => EXCLUDED.find((e) => e.re.test(f))?.reason;
+
+function classify(f: string): string | undefined {
+  if (excludedReason(f)) return undefined;
+  if (CONFIG_FILES.has(f)) return "configuration";
+  if (f.startsWith(`${PKG}src/`)) return isCode(f) ? "source" : "internal-dev";
+  if (f.startsWith(`${PKG}__tests__/`)) return "tests";
+  if (ownedReason(f)) return "internal-dev";
+  if (/^\.arc\/reference\/adr\/adr-/.test(f)) return "internal-dev";
+  if (f.startsWith(".arc/reference/strategies/project/")) return "internal-dev";
+  if (f.startsWith("scripts/") || f.startsWith(`${PKG}scripts/`)) return "internal-dev";
+  if (f.startsWith(`${PKG}eslint/`) || f === `${PKG}eslint.config.js` || f === `${PKG}eslint-suppressions.json`) return "internal-dev";
+  if (/^packages\/arc-framework\/tsconfig\.shard-[^/]*\.json$/.test(f) || f === ".github/CODEOWNERS") return "internal-dev";
+  if (f.startsWith(`${PKG}arc/`) || f.startsWith(`${PKG}templates/`)) return "shipped";
+  if (f.startsWith(`${PKG}examples/`) || f.startsWith(`${PKG}changelog/`) || f.startsWith(`${PKG}bin/`)) return "shipped";
+  if (f === `${PKG}init-recipe.json` || f === "README.md") return "shipped";
+  if (f.startsWith(".arc/") && (mirrorOfShipped.has(f) || f.startsWith(".arc/system/.internal/"))) return "shipped";
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Owned sections inside mirrored files (internal-dev rule)
+
+/** Line ranges [from, to] (1-based, inclusive) of sections this repository owns in a mirrored `.arc/` file. */
+function ownedRanges(file: string, text: string): Array<{ from: number; to: number; reason: string }> {
+  if (!file.startsWith(".arc/")) return [];
+  const lines = text.split("\n");
+  const ranges: Array<{ from: number; to: number; reason: string }> = [];
+  const section = (heading: RegExp, reason: string): void => {
+    const start = lines.findIndex((l) => heading.test(l));
+    if (start < 0) return;
+    const level = /^#+/.exec(lines[start]!)![0].length;
+    let end = lines.length;
+    for (let i = start + 1; i < lines.length; i++) {
+      const m = /^(#+) /.exec(lines[i]!);
+      if (m && m[1]!.length <= level) { end = i; break; }
+    }
+    ranges.push({ from: start + 1, to: end, reason });
+  };
+  if (file === ".arc/reference/strategies/STRATEGY-INDEX.md") {
+    section(/^## Project Strategies\b/, "STRATEGY-INDEX's Project Strategies section, which this repository owns");
+  }
+  if (/^\.arc\/system\/methods\/[^/]+\.md$/.test(file) && /^override-active:\s*true\s*$/m.test(text)) {
+    const name = file.replace(/^.*\//, "").replace(/\.md$/, "");
+    section(new RegExp(`^## ${name.replace(/[-.]/g, "\\$&")}\\.override\\b`), `the active override section of ${name}`);
+  }
+  return ranges;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Matches
+
+interface Match {
+  cls: string;
+  file: string;
+  line: number;
+  term: string;
+  kind: Kind;
+  text: string;
+  context: string;
+  allowed?: string;
+}
+const matches: Match[] = [];
+
+function contextLine(text: string, starts: number[], line: number): string {
+  const s = starts[line - 1] ?? 0;
+  const e = text.indexOf("\n", s);
+  return (e < 0 ? text.slice(s) : text.slice(s, e)).trim();
+}
+
+function scanLines(cls: string, file: string, allTerms: boolean): void {
+  const text = readText(file);
+  if (text === null) return;
+  const md = /\.md$/.test(file);
+  const starts = lineStarts(text);
+  const owned = allTerms ? ownedRanges(file, text) : [];
+  for (const hit of scanText(text, wantKinds(allTerms), md)) {
+    const line = lineOf(starts, hit.index);
+    const inOwned = owned.find((r) => line >= r.from && line <= r.to);
+    if (inOwned && hit.kind === "vocab") continue;
+    matches.push({
+      cls: inOwned ? "internal-dev" : cls, file, line, term: hit.term, kind: hit.kind, text: hit.text,
+      context: contextLine(text, starts, line),
+    });
+  }
+}
+
+const TEST_CALLS = new Set(["describe", "it", "test", "suite"]);
+function rootIdentifier(expr: ts.Expression): string | undefined {
+  let e: ts.Expression = expr;
+  for (;;) {
+    if (ts.isIdentifier(e)) return e.text;
+    if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e) || ts.isCallExpression(e)) { e = e.expression; continue; }
+    if (ts.isTaggedTemplateExpression(e)) { e = e.tag; continue; }
+    return undefined;
+  }
+}
+
+function isModuleSpecifier(node: ts.Node): boolean {
+  const p = node.parent;
+  if (!p) return false;
+  if ((ts.isImportDeclaration(p) || ts.isExportDeclaration(p)) && p.moduleSpecifier === node) return true;
+  if (ts.isExternalModuleReference(p)) return true;
+  if (ts.isLiteralTypeNode(p) && p.parent && ts.isImportTypeNode(p.parent)) return true;
+  if (ts.isCallExpression(p) && p.arguments[0] === node) {
+    if (p.expression.kind === ts.SyntaxKind.ImportKeyword) return true;
+    if (ts.isIdentifier(p.expression) && p.expression.text === "require") return true;
+  }
+  if (ts.isImportAttribute?.(p)) return true;
+  return false;
+}
+
+function hasTemplateAncestor(node: ts.Node): boolean {
+  for (let p = node.parent; p; p = p.parent) if (ts.isTemplateExpression(p)) return true;
+  return false;
+}
+
+interface SourceStats { wsLiterals: number; wsLines: Set<string>; wsFiles: Set<string>; bareLiterals: number }
+const stats: SourceStats = { wsLiterals: 0, wsLines: new Set(), wsFiles: new Set(), bareLiterals: 0 };
+
+interface NewTermUse { file: string; line: number; text: string; context: string }
+const newTermUses: NewTermUse[] = [];
+const NEW_TERMS = /\b(?:work[ -]items?|design[ -]units?)\b/gi;
+
+function scanCode(cls: "source" | "tests", file: string): void {
+  const text = readText(file);
+  if (text === null) return;
+  const kind = /\.(?:js|mjs|cjs)$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  const starts = lineStarts(text);
+  const titles = new Set<ts.Node>();
+
+  const visit = (node: ts.Node): void => {
+    if (cls === "tests" && ts.isCallExpression(node)) {
+      const rootName = rootIdentifier(node.expression);
+      const first = node.arguments[0];
+      if (rootName && TEST_CALLS.has(rootName) && first && (ts.isStringLiteralLike(first) || ts.isTemplateExpression(first))) {
+        titles.add(first);
+      }
+    }
+    if (ts.isCallExpression(node) && classes.has("path-building")) scanPathBuilding(cls, file, node, sf, starts, text);
+    const literal = ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)
+      || ts.isRegularExpressionLiteral(node);
+    if (literal && !isModuleSpecifier(node) && !hasTemplateAncestor(node) && !titles.has(node)) {
+      scanLiteral(cls, file, node, sf, starts, text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+}
+
+function cookedText(node: ts.Node): string {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isTemplateExpression(node)) return node.head.text + node.templateSpans.map((s) => s.literal.text).join("");
+  return node.getText();
+}
+
+function scanLiteral(cls: "source" | "tests", file: string, node: ts.Node, sf: ts.SourceFile, starts: number[], text: string): void {
+  const regex = ts.isRegularExpressionLiteral(node);
+  const cooked = cookedText(node);
+  const whitespace = !regex && /\s/.test(cooked);
+  const raw = node.getText(sf);
+  const base = node.getStart(sf);
+  const allTerms = cls === "source" && whitespace;
+
+  if (cls === "source" && !regex && !newTermsMode) {
+    const any = scanText(raw, { vocab: true, path: false }, true);
+    if (any.length > 0) {
+      if (whitespace) {
+        stats.wsLiterals++;
+        stats.wsFiles.add(file);
+        stats.wsLines.add(`${file}:${lineOf(starts, base)}`);
+      } else stats.bareLiterals++;
+    }
+  }
+  if (newTermsMode) {
+    if (cls === "source" && whitespace) {
+      for (const m of raw.matchAll(NEW_TERMS)) {
+        const line = lineOf(starts, base + (m.index ?? 0));
+        newTermUses.push({ file, line, text: m[0], context: contextLine(text, starts, line) });
+      }
+    }
+    return;
+  }
+  if (!classes.has(cls)) return;
+  const hits = scanText(raw, wantKinds(allTerms), true);
+  if (!regex && cooked === "wu" && termFilter !== "vocab") hits.push({ term: "wu literal", kind: "path", index: 0, text: raw });
+  for (const hit of hits) {
+    const line = lineOf(starts, base + hit.index);
+    matches.push({ cls, file, line, term: hit.term, kind: hit.kind, text: hit.text, context: contextLine(text, starts, line) });
+  }
+}
+
+function scanPathBuilding(cls: "source" | "tests", file: string, node: ts.CallExpression, sf: ts.SourceFile, starts: number[], text: string): void {
+  if (newTermsMode) return;
+  const callee = node.expression;
+  const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined;
+  if (name !== "join" && name !== "resolve") return;
+  const parts = node.arguments.filter((a) => ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)).map((a) => (a as ts.StringLiteral).text);
+  if (parts.length < 2) return;
+  const joined = `${parts.join("/")}/`;
+  const singly = new Set(parts.flatMap((p) => scanText(`${p}/`, { vocab: false, path: true }, false).map((h) => h.term)));
+  for (const hit of scanText(joined, { vocab: false, path: true }, false)) {
+    if (singly.has(hit.term)) continue;
+    if (termFilter === "vocab") continue;
+    const line = lineOf(starts, node.getStart(sf));
+    matches.push({ cls: "path-building", file, line, term: hit.term, kind: "path", text: joined, context: contextLine(text, starts, line) });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The allow-list: named senses, reviewed with the change
+
+const STORED_WORKFLOW_FILES = [
+  "src/commands/status/schema.ts",
+  "src/commands/active/status.ts",
+  "src/lib/active/current-workflow-consistency.ts",
+  "src/lib/recover/audit.ts",
+  "src/lib/delivery/entry-inspection.ts",
+  "src/lib/locus/subject-meta.ts",
+].map((f) => PKG + f);
+const MARKDOWN_EXCLUSION_FILES = [".markdownlint-cli2.jsonc", ".arc/system/arc-checks.yml", `${PKG}src/lib/markdown/selection.ts`, `${PKG}src/lib/markdown/authority.ts`];
+const DORMANT = [/^packages\/arc-framework\/src\/lib\/store\/in-repo\//, /^packages\/arc-framework\/src\/lib\/user-surface-migration\.ts$/];
+
+/** Exact sites a reviewer accepted, each with its sense: `file` plus a substring of the line. */
+const EXACT: Array<{ sense: string; file: string; includes: string }> = [];
+
+const TEST_FIRST_METHOD = /test-first\.md|test-first\.(?:override|default)|name: test-first|^\s*-\s+test-first\s*$|`test-first` method|test-first method|\[test-first\]|methods-tf|methods\/test-first/;
+
+const ALLOW: Array<{ sense: string; test: (m: Match) => boolean }> = [
+  { sense: "reviewed site (exact entry)", test: (m) => EXACT.some((e) => e.file === m.file && m.context.includes(e.includes)) },
+  {
+    sense: "stored or machine-read token: a kind, code, schema key, flag or JSON value carrying the old term",
+    test: (m) => m.kind === "vocab" && m.term === "work-unit" && tokenEmbedded(m),
+  },
+  { sense: "module path lib/work-unit/ (internal identifier)", test: (m) => /lib\/work-unit\//.test(m.context) && m.term === "work-unit/" },
+  { sense: "stored personal-layout key scratch/work-unit/", test: (m) => /scratch\/work-unit/.test(m.context) },
+  {
+    sense: "stored Current Workflow value and the comparisons that read it",
+    test: (m) => STORED_WORKFLOW_FILES.includes(m.file) && /^(?:prepare|integrate|verify)-work-unit$/.test(m.text),
+  },
+  { sense: "stored ref path (lib/store/registry.ts)", test: (m) => m.file === `${PKG}src/lib/store/registry.ts` && /INBOX/.test(m.term) },
+  { sense: "SURFACE_NAME keeps the old spellings", test: (m) => m.file === `${PKG}eslint/architecture-imports.ts` && /INBOX/.test(m.term) },
+  { sense: "kept USER-INBOX.md Markdown exclusion", test: (m) => MARKDOWN_EXCLUSION_FILES.includes(m.file) && m.term === "USER-INBOX" },
+  { sense: "the personal inbox's stored Work Unit section name", test: (m) => m.text === "Work Unit" && /## Work Unit|"Work Unit"|'Work Unit'|section/.test(m.context) },
+  { sense: "test-first naming the approach or the task-list marker", test: (m) => m.term === "test-first" && !TEST_FIRST_METHOD.test(m.context) },
+  { sense: "dormant code a later removal deletes", test: (m) => DORMANT.some((re) => re.test(m.file)) },
+];
+
+function tokenEmbedded(m: Match): boolean {
+  const idx = m.context.indexOf(m.text);
+  if (idx < 0) return false;
+  const before = m.context[idx - 1] ?? "";
+  const after = m.context.slice(idx + m.text.length, idx + m.text.length + 2);
+  return /[\w.\-/]/.test(before) || /^[-_.][\w]/.test(after);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Run
+
+const coverage: Array<{ file: string; terms: string[] }> = [];
+for (const file of files) {
+  const cls = classify(file);
+  if (cls === undefined) {
+    if (!classes.has("coverage") || newTermsMode || excludedReason(file)) continue;
+    const text = readText(file);
+    if (text === null) continue;
+    const hits = scanText(text, { vocab: true, path: true }, /\.md$/.test(file));
+    if (hits.length > 0) coverage.push({ file, terms: [...new Set(hits.map((h) => h.term))] });
+    continue;
+  }
+  if (cls === "source" || cls === "tests") {
+    if (cls === "tests" && !isCode(file)) { if (classes.has("tests") && !newTermsMode) scanLines("tests", file, false); continue; }
+    scanCode(cls, file);
+    continue;
+  }
+  if (newTermsMode) {
+    if (cls === "shipped" && /\.md$/.test(file)) {
+      const text = readText(file);
+      if (text === null) continue;
+      const starts = lineStarts(text);
+      const words = new RegExp(String.raw`\b(?:work(?:[ \t]+|-|${SOFT})items?|design(?:[ \t]+|-|${SOFT})units?)\b`, "gi");
+      for (const m of text.matchAll(words)) {
+        const idx = m.index ?? 0;
+        const before = text[idx - 1] ?? "";
+        const after = text[idx + m[0].length] ?? "";
+        if (/[\w/.-]/.test(before) || /[\w/.-]/.test(after)) continue;
+        const line = lineOf(starts, idx);
+        newTermUses.push({ file, line, text: m[0].replace(/\s+/g, " "), context: contextLine(text, starts, line) });
+      }
+    }
+    continue;
+  }
+  if (!classes.has(cls)) continue;
+  scanLines(cls, file, cls === "shipped");
+}
+
+for (const m of matches) {
+  for (const rule of ALLOW) if (rule.test(m)) { m.allowed = rule.sense; break; }
+}
+const inScope = (m: { file: string }): boolean => under.length === 0 || under.some((p) => m.file.startsWith(p));
+const shown = matches.filter(inScope);
+const reported = shown.filter((m) => !m.allowed);
+const allowed = shown.filter((m) => m.allowed);
+
+if (asJson) {
+  process.stdout.write(`${JSON.stringify({ reported, allowed: showAllowed ? allowed : allowed.length, coverage, newTermUses, stats: {
+    wsLiterals: stats.wsLiterals, wsLines: stats.wsLines.size, wsFiles: stats.wsFiles.size, bareLiterals: stats.bareLiterals,
+  } }, null, 1)}\n`);
+  process.exit(0);
+}
+
+const out: string[] = [];
+if (newTermsMode) {
+  out.push(`== Existing uses of the new terms (${newTermUses.length})`);
+  for (const u of newTermUses) out.push(`${u.file}:${u.line}\t${u.text}\t${u.context}`);
+  process.stdout.write(`${out.join("\n")}\n`);
+  process.exit(0);
+}
+out.push(`== Reported, outside the allow-list (${reported.length})`);
+for (const m of reported) out.push(`${m.cls}\t${m.file}:${m.line}\t${m.term}\t${m.context.slice(0, 160)}`);
+out.push("", "== Counts by class (reported)");
+const byClass = new Map<string, number>();
+for (const m of reported) byClass.set(m.cls, (byClass.get(m.cls) ?? 0) + 1);
+for (const c of ALL_CLASSES) if (byClass.has(c)) out.push(`${c}: ${byClass.get(c)}`);
+out.push("", "== Counts by term (reported)");
+const byTerm = new Map<string, number>();
+for (const m of reported) byTerm.set(m.term, (byTerm.get(m.term) ?? 0) + 1);
+for (const [t, n] of [...byTerm].sort()) out.push(`${t}: ${n}`);
+out.push("", `== Allow-listed by sense (${allowed.length})`);
+const bySense = new Map<string, Match[]>();
+for (const m of allowed) bySense.set(m.allowed!, [...(bySense.get(m.allowed!) ?? []), m]);
+for (const [sense, ms] of bySense) {
+  out.push(`${sense}: ${ms.length}`);
+  if (showAllowed) for (const m of ms) out.push(`  ${m.cls}\t${m.file}:${m.line}\t${m.term}\t${m.context.slice(0, 140)}`);
+}
+if (classes.has("coverage")) {
+  out.push("", `== Coverage: tracked files with an old term in no class (${coverage.length})`);
+  for (const c of coverage.filter(inScope)) out.push(`${c.file}\t${c.terms.join(", ")}`);
+}
+if (classes.has("source")) {
+  out.push("", "== Source literal statistics (vocabulary terms, path terms not split out)",
+    `literals with whitespace: ${stats.wsLiterals} on ${stats.wsLines.size} lines in ${stats.wsFiles.size} files`,
+    `literals without whitespace: ${stats.bareLiterals}`);
+}
+process.stdout.write(`${out.join("\n")}\n`);
+```
+
+## ADR number
+
+The next free ADR number at `6ba21605e7` is 044: the last ADR is `adr-043-reuse-git-answers-within-one-command.md`.
+
+## Existing uses of the new terms
+
+**The CLI at `6ba21605e7`** (task 1.1.c): 113 uses of "work item" or "design unit" in source literals with whitespace,
+all "work item"; no literal says "design unit" yet. A read-only lookup traced which kinds reach each message; its
+verdicts are checked against the guard each cites. Each batch applies the outcome to the entries 1.1.d assigns it.
+
+- **Becomes "design unit"** (20), where only a design unit reaches the message: `cli.ts` 1581;
+  `handlers/lifecycle-publication-boundary.ts` 39, 68; `lib/cli-help-summaries.ts` 16; `lib/decompose/check-homes.ts`
+  27; `lib/decompose/removal-cohorts.ts` 20, 27; `lib/delivery/repository-entry.ts` 68; `lib/inbox/retirement.ts` 25;
+  `lib/layout/schema.ts` 174, 180, 183, 187; `lib/session-init/missing-worktree-store.ts` 36;
+  `lib/store/kinds/lineage/check.ts` 28, 65; `lib/store/kinds/meta/inbound-held-rule.ts` 24;
+  `lib/store/projection/container-ownership.ts` 131; `lib/store/projection/stub-mint.ts` 101;
+  `scripts/review-gate/runtime/hosted-invocation.ts` 44. Among them are the `arc locus release` help in `cli.ts` and
+  `cli-help-summaries.ts`, since release refuses a checkout without a work-unit marker (`runLocusRelease`), and
+  `checkDecomposeHomes`, since `resolveHome` refuses an Errand.
+- **Stays, meaning the family** (20): `cli.ts` 1588, 1600; `handlers/errand.ts` 327, 330, 424;
+  `lib/cli-help-summaries.ts` 14; `lib/decompose/check-written-edges.ts` 88; `lib/git/in-flight-store.ts` 143;
+  `lib/inbox/lists.ts` 107, 119; `lib/layout/schema.ts` 189, 191; `lib/session-init/missing-worktree-store.ts` 30;
+  `lib/store/projection/adoption-claim.ts` 61; `lib/store/projection/desired-paths.ts` 95;
+  `lib/store/projection/view-status.ts` 34, 35; `lib/store/ref/namespace-admission.ts` 55; `lib/store/slug-history.ts`
+  59; `scripts/review-gate/runtime/review-policy-context.ts` 13.
+- **Stays, naming a store concept** (46), a record kind, owner type, primary, generation, UID or folder: `cli.ts` 261,
+  262; `lib/decompose/edge-facts.ts` 81; `lib/decompose/source-facts.ts` 30; `lib/errand/abandon-runtime.ts` 236;
+  `lib/inbox/errand-adoption.ts` 85; `lib/inbox/lists.ts` 54, 120; `lib/inbox/mover.ts` 58; `lib/inbox/retirement.ts`
+  22; `lib/session-init/orphan-store-candidates.ts` 54; `lib/store/commands.ts` 93, 102;
+  `lib/store/kinds/meta/reference-rules.ts` 38; `lib/store/kinds/review/evidence-root-selection/key.ts` 9;
+  `lib/store/lookup.ts` 38; `lib/store/projection/admission-selection.ts` 36; `lib/store/projection/adoption-claim.ts`
+  60; `lib/store/projection/adoption-intent.ts` 35; `lib/store/projection/adoption-target.ts` 54;
+  `lib/store/projection/archived-owners.ts` 19; `lib/store/projection/container-ownership.ts` 98, 99, 102, 103;
+  `lib/store/projection/stub-adoption.ts` 14; `lib/store/projection/view-selection.ts` 115, 127, 128;
+  `lib/store/projection/view-settings.ts` 24; `lib/store/read.ts` 28; `lib/store/ref/write-build.ts` 213, 214;
+  `lib/store/ref/write-rename.ts` 79; `lib/store/review-root-repair-view.ts` 77, 78, 81, 82; `lib/store/slug-history.ts`
+  59; `lib/work-unit/locus-ports.ts` 11; `scripts/integration/checkpoint-composition.ts` 1476;
+  `scripts/integration/merge-composition.ts` 305; `scripts/review-gate/core/in-flight-state-schema.ts` 8;
+  `scripts/review-gate/core/operation-state-schema.ts` 58; `scripts/review-gate/core/review-operation-reference.ts` 13;
+  `scripts/review-gate/runtime/adversarial-record-command.ts` 34.
+- **Stays, reachable by either kind** (23): review records, integration checkpoints, ended owners, and linked branches,
+  which an Errand also holds: `handlers/candidate-mutation-owner.ts` 206; `handlers/review.ts` 3256, 3257;
+  `lib/store/kinds/review/access-shared.ts` 48, 63, 96, 108; `lib/store/kinds/review/decision/check.ts` 25;
+  `lib/store/kinds/review/evidence/result-check.ts` 18, 19; `lib/store/ref/sync-ended-conflicts.ts` 36;
+  `lib/work-unit/verbs/activation-branch-plan.ts` 51; `scripts/integration/checkpoint-store.ts` 174, 193;
+  `scripts/review-gate/hosts/local/in-flight-state-store.ts` 74; `scripts/review-gate/hosts/local/live-context.ts` 38;
+  `scripts/review-gate/hosts/local/stored-result-reader.ts` 47;
+  `scripts/review-gate/policy/pre-publication-composition.ts` 683;
+  `scripts/review-gate/runtime/continuation-invocation.ts` 65; `scripts/review-gate/runtime/hosted-invocation.ts` 33,
+  43; `scripts/review-gate/runtime/review-work-unit.ts` 31.
+- **Stays, dormant** (4): `lib/store/in-repo/backend.ts` 78, 126; `lib/store/in-repo/transient-common.ts` 53.
+
+## Enumerations
+
+**Segment 1 at `6ba21605e7`** (task 1.1.d), from the check's source run with vocabulary terms, plus `wu` command and
+literal sites in source and tests. A literal's path or name term (an inbox, the briefs folder, a renamed workflow or
+method, `test-first`, the moved folders) stays for its Phase 2 or 3 task, so it is not counted here. Allow-listed
+vocabulary matches are kept and not assigned: 30, of which 10 are dormant `lib/store/in-repo/` text, 8 are the `Work
+Unit` section name, and 12 are machine-read tokens such as `--work-unit`.
+
+| Task  | Area                                                                          | Sites | Files | New-term entries |
+| ----- | ----------------------------------------------------------------------------- | ----- | ----- | ---------------- |
+| 1.2   | `wu` command and literals, source and tests                                   | 111   | 44    | 0                |
+| 1.3.a | `lib/work-unit/`                                                              | 125   | 45    | 2                |
+| 1.3.b | `lib/store/`, `lib/layout/`, `lib/active/`                                    | 72    | 36    | 58               |
+| 1.3.c | `handlers/lifecycle.ts`, `handlers/start.ts`, `commands/start.ts`, `commands/active/` | 64 | 5 | 0           |
+| 1.4.a | `lib/session-init/`, `commands/agenda/`, `lib/locus/`                         | 73    | 28    | 3                |
+| 1.4.b | `lib/status/`, `commands/status/`, `lib/recover/`, `lib/handoff/`, `lib/compaction-seed/` | 36 | 16 | 0       |
+| 1.5.a | `scripts/review-gate/`, `scripts/integration/`, `handlers/review.ts`          | 100   | 31    | 20               |
+| 1.5.b | `lib/delivery/`, `lib/git/`, `handlers/release/`, the candidate handlers      | 34    | 14    | 3                |
+| 1.5.c | `lib/errand/`, `lib/decompose/`                                               | 26    | 10    | 7                |
+| 1.6.a | `cli.ts`, `lib/cli-help-summaries.ts`, `lib/cli-help-content.ts`              | 81    | 3     | 7                |
+| 1.6.b | every other file under `src/`                                                 | 100   | 41    | 13               |
+| Total |                                                                               | 822   | 273   | 113              |
+
+A literal that both carries a `wu` site and a vocabulary term counts once per match, under each task that owns it.
+
 ## Design review
 
 The draft's adversarial review loop: design review (`draft-readiness`), cap 2 at `Heavy`, fold verification on. Each
