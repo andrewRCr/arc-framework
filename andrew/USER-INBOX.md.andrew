@@ -4879,6 +4879,18 @@
 
 - _Captured during:_ the load-set size Errand (`beb51aa2`), whose scope stopped at the two JSON results.
 
+### `[ ]` **Give a single-file Markdown lint that does not lint the whole corpus**
+- _Created:_ `2026-12-09`
+- _Id:_ `9252111b`
+
+- _Observation:_ friction, factual. `npx markdownlint-cli2 <file>` appends the configured globs to the path given, so
+  it lints every Markdown file and prints findings for all of them; a session has to filter the output by path to
+  read its own file's result.
+
+- _Approach:_ a `lint:md:file` script that passes `--no-globs`, named in `QUICK-REFERENCE` § Command Patterns.
+
+- _Captured during:_ `review-orchestration-right-sizing`'s draft-design, 2026-12-08.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
