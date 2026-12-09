@@ -139,7 +139,9 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   A later persisted index validated against the store's tips is what holds the bar past the size this design reaches;
   this design leaves it three seams (§ 2.1) and prepays nothing for it.
 - **Cost that grows with live units.** Both fixtures hold the same live state, so the check does not exercise a command
-  whose answer is every live unit (`arc status --project`) as live units grow.
+  whose answer is every live unit (`arc status --project`) as live units grow. Until a persisted index sets its own
+  measure, the project's live-unit count is watched at each inbox drain, against a precautionary threshold of about 250
+  to 300 live units rather than a measured crossing.
 - **The change window's own parse and a projection's long catch-up.** `store.changes` already parses each metadata blob
   once a window (its per-window `HistoricalReadMemo`, created in `collectChangeEvents`), and a far-behind checkout's
   catch-up is unchanged here.
@@ -332,6 +334,11 @@ Every reader the context creates before the session opens reads through the hand
 `readUserInbox` in `createSessionStatusContext` among them. The default sync port that context creates
 (`storeSync`, whose `pull` and `maintain` close over the store) keeps the live store, since it is the pull.
 
+**The compaction seed shares the run's session.** The pre-compaction hook's `arc status --session-init
+--write-compaction-seed` run writes the seed (`emitCompactionSeed`, called from `writeSessionCompactionSeed` in
+`handlers/status.ts`) from that run's own result, its store and its captured state version, so it passes the run's
+session and the seed describes the same snapshot as the result.
+
 #### 2.3 What ends it
 
 Only an event that can move `refs/arc/` or `refs/replace/`: the command's own store write, or a fetch from the store's
@@ -509,9 +516,9 @@ of its own.
 - **Nothing beyond the session.** Nothing is kept in module state or served across the command's own store write.
 
 What still grows with the store: one decode and one metadata parse for each unit a command's listings cover, and a tip
-listing that holds one `refs/arc/history/work/` ref for each ended unit. At the third prototype's level: 0.2–0.25 ms an
-archived unit for a command that asks once, and 0.68 ms for session start. Reading an archived unit without parsing it
-needs validation facts kept across commands, which only a persisted index gives.
+listing that holds one `refs/arc/history/work/` ref for each ended unit. In the prototype with one decode a unit and one
+parse a blob: 0.2–0.25 ms an archived unit for a command that asks once, and 0.68 ms for session start. Reading an
+archived unit without parsing it needs validation facts kept across commands, which only a persisted index gives.
 
 ### 4. Former names from the registry
 
@@ -676,7 +683,8 @@ today.
   materializable work, which run in the primary checkout and in a checkout holding no unit. The other scans keep theirs:
   `resolveBaseCheckoutLocus` (`lib/git/base-branch-sync.ts`), `acquireDerivedLocusEvidence`
   (`lib/locus/derived-evidence.ts`), the roster (`runWorktreeRoster`), the stale-worktree sweep and
-  `resolvePrimaryWorktreePath`, and the fan-out's own observation (`lib/store/projection/fan-out.ts`).
+  `resolvePrimaryWorktreePath`, and the fan-out's own observation (`lib/store/projection/fan-out.ts`). Session start in
+  a unit's checkout ran four `git worktree list` starts at `1c28661657`, none of them `holders`'.
 - **A long catch-up is outside the bar.** On a 2,000-unit store a 1,500-commit catch-up takes minutes; it is the case a
   projection rebuild answers, not this design.
 
