@@ -30,9 +30,18 @@
       owner's newer record is not the reader's, the same rules off the store, and a product contract after release
       (the Owner, 2026-12-09, 7:34 am CT, "agree with your leans").
     - The `state-storage` register carries the boundary's row, owned here (same decision).
-- **Open:** listed under Open; the largest are the on-branch arm and the per-namespace list off the store.
-- **Next:** trace the on-branch arm and the Git-common-directory namespaces this unit and its consumers change; agree
-  the `decodeRecord` seam with the store's read-path owners; then the deletion's open points and the 63 moved exports.
+    - Settled in this draft by trace on 2026-12-09, each reversible and named to the Owner: the on-branch arm's format
+      (rule 5); rule 4's wording, present where it holds something and left out where it is only shown; cleanup never
+      reading "cannot read" as "missing"; no change moving a record an older sweep reads; a newer kind recognized from
+      `formats`; and any change an older parser rejects raising the format.
+    - The store seam, agreed with `store-cross-call-sharing` and `primary.ARC` (Open, The store seam).
+    - What waits for the boundary: narrowing and removal only, with the inventory (Delivery shape), sent to
+      `project-manager.ARC` for its in-force line.
+- **Open:** listed under Open; the largest are the namespaces off the store one by one and the references from outside
+  the review family.
+- **Next:** the Owner's word on the lane field, the removed config keys, the `outcomes` namespace's files and shared
+  personal records; then the namespace list, the outside references and the git read reuse seam by trace; then the
+  63 moved exports' plan and the ADR dispositions, toward readiness.
 
 ## Problem
 
@@ -134,16 +143,18 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
    is not operationally feasible: the new build has no parser for the old shape, and the old shape's saved
    continuations name verbs it no longer has.
 4. **Another owner's newer record is not the reader's to judge.** Within a build that carries the boundary:
-    - A reader that crosses owners skips such a record and never cleans it up. The source sweep keeps the source and
-      its pins when an owner's in-flight record or outcome is newer than its build. `arc status --conflicts`
-      (`readStoreConflicts`) already warns and marks its result incomplete, and stays so.
+    - **Present where it holds something, left out where it is only shown** (wording settled in this draft,
+      2026-12-09). A reader that only shows records leaves such a record out: `arc status --conflicts`
+      (`readStoreConflicts`) already warns and marks its result incomplete, and stays so. A reader for which a
+      record's presence stops or holds an action counts it as present and never releases, overrides or cleans up what
+      it cannot read: a claim that excludes another checkout still excludes it, and the source sweep keeps the source
+      and pins of an owner whose in-flight record or outcome is newer than its build. Skipping there would fail open.
     - The diagnostic's remedy names a newer build instead of the merge base, since before the writer lands no base
       holds that build.
     - A record of the reader's own owner that is newer than its build refuses, as today.
-    - **Cleanup never reads "cannot read" as "missing"** (a refinement in this draft, 2026-12-09). The sweep releases a
-      pin with no record as an orphan, so rule 2's absence must not reach it: it keeps a pin whose owner's record is in
-      an older format as it keeps an unfinished review, until its cleanup expiry, and a newer one until a build that
-      reads it cleans it up.
+    - **Cleanup never reads "cannot read" as "missing."** The sweep releases a pin with no record as an orphan, so
+      rule 2's absence must not reach it: it keeps a pin whose owner's record is in an older format as it keeps an
+      unfinished review, until its cleanup expiry, and a newer one until a build that reads it cleans it up.
     - **A newer kind.** An older build that carries the boundary recognizes another owner's entries of a kind it does
       not register from that ref's `formats` keys, which name each record's kind (`refFormatKey`), and treats them as
       newer records: no malformed-path diagnostic, so the projection's inventory stays complete. A ref whose `formats`
@@ -238,11 +249,11 @@ verified at the cited passages):
   (its spec, the rename rule). `7f8cad9b` writes no store record (`primary.ARC`, 7:41 am CT).
 - **None:** `local-review-default`, `candidate-reroot-recovery-frame`, `ci-cross-platform-hardening`,
   `cli-output-contract`, `decomposition-doctrine`, `test-suite-contention-hardening`, the five Codex Errands of
-  2026-12-08, and guidance Errands 1–4 and 6–10.
-- **Undecided, for their owners:** guidance Errand 5 (entry grammar into `arc route`: whether inbound records' stored
-  shape changes) and 11 (the fresh compaction seed's record); `primary.ARC`'s queued captures named by id only in its
-  queue (`53043086`, `14ea0441`, `345ecbea`, `fbf4bdf4`, `a2387e0e`, `2f79d90a`, `cdbc495c`, `afc28597`, `082a6d4e`,
-  `2ef94a77`, `dce8b4db`, `ac713620`).
+  2026-12-08, and the guidance Errands. Of those, 5 and 11 have landed (#1492, #1481): #1492 changes only the text of
+  an entry field's refusal (`invalidEntryFieldValue`), and #1481 only the recovery audit's result.
+- **Undecided, for their owner:** `primary.ARC`'s queued captures named by id only in its queue (`53043086`,
+  `14ea0441`, `345ecbea`, `fbf4bdf4`, `a2387e0e`, `2f79d90a`, `cdbc495c`, `afc28597`, `082a6d4e`, `2ef94a77`,
+  `dce8b4db`, `ac713620`).
 - **Two additions to check before they build.** `delivery-gates/` renamed to `delivery-checkouts/`: whether an older
   build's cleanup releases what it can no longer find there (rule 5's relocation hazard). `stub-mint-to-launch`'s claim:
   claims are one person's records read by all their checkouts on different builds, so rule 4's "another owner" does not
@@ -295,7 +306,9 @@ raising unit's session checks at its integration that the boundary is in base.
 ### Open
 
 - **The namespaces off the store, one by one.** Which stores apply rule 5 for this unit and its consumers (this unit:
-  `in-flight` and `operations`), and what becomes of the `outcomes` namespace's files once no build reads them.
+  `in-flight` and `operations`). Leaning for the `outcomes` namespace: leave its files in place. No build after the
+  removal reads them, an older build mid-way through a frontline review still can, and they are small machine-local
+  files; deleting them would need a rule for when no build uses them, a mechanism for no stated failure.
 - **The store seam.** Rule 2 changes `decodeRecord` and write admission for create-only kinds. Agreed with
   `store-cross-call-sharing` (its session, 2026-12-09, 7:40 am CT): `decodeRecord` stays the decode site, its
   command-held read session keeps "absent" as an outcome like any other, and its spec runs the oldest-format check
@@ -313,12 +326,19 @@ raising unit's session checks at its integration that the boundary is in base.
   composition" (`checkpoint-composition.ts`), which reads as a race guard behind an earlier `candidate-missing`, still
   to confirm. Delivery's review-fix continuation carries a `dispositionSetId`. Still unread: delivery plans, state and
   authoring, Errand records, and saved actions that name a review verb.
-- **Records one person's checkouts share.** Claims and personal records belong to a person, not a unit, and every
-  checkout of that person reads them on its own build, so rule 4's "another owner" does not reach them. Under the
-  pre-release posture an older checkout stops on a newer one until it merges base. Whether the boundary needs more
-  here, and when: `stub-mint-to-launch`'s claim change is the first case.
-- **The lane field.** `lane` can be flattened out of requests, results and records in the same change, or kept with one
-  value. Either way the kinds above raise.
+- **Records one person's checkouts share.** Claims and personal records belong to a person, and each of that person's
+  checkouts reads them on its own build. Leaning: a stated limit, no more mechanism. A newer claim still holds what it
+  claims (rule 4), and an older checkout stops on a newer personal record, as `malformed` or `unknown-format-version`,
+  until it merges base. Loss: that checkout's command waits. Frequency: only where one person runs checkouts on
+  different builds, which this repository does because each checkout runs its own build; where one installed CLI
+  serves every checkout, an upgrade moves them all. Route to closing: merging base, or upgrading the CLI.
+  `stub-mint-to-launch`'s claim change is the first case.
+- **The lane field.** Leaning: keep `lane` with its one value, `standard`. The word reaches 196 source files (1,458
+  uses, `arc review lane read` and `--lanes` among them), and `review-orchestration-right-sizing`'s spec, which
+  redesigns these requests and verbs next, uses it 36 times; flattening here would roughly double this unit's edit
+  outside the lane's own files and rewrite what that unit is about to rewrite. The project keeps a one-value dimension until a
+  unit flattens it, and none is scheduled to; for the Owner, a scope call: keep it, flatten it here, or route the
+  flattening to `review-orchestration-right-sizing`, whose session would hold it in scope. The kinds raise either way.
 - **Configs that still name the removed keys.** `validateConfigFile` warns on an unknown key and `readConfigSettings`
   ignores it. Leaning: enough under the pre-release posture (rule 7).
 - **How many units pay.** Count the units with live review records at each raise, at readiness.
