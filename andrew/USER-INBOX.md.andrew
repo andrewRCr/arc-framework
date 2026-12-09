@@ -5044,6 +5044,23 @@
 - _Captured during:_ `chunk-scope-binding`'s draft design, 2026-12-09; agreed with the Owner at 8:32 am CT. Its
   pass-1 brief was stored with two such paths, left in place since the same kind of path is already public.
 
+### `[ ]` **Share one snapshot-view load between view selection's two listings**
+- _Created:_ `2026-12-09`
+- _Id:_ `2c9b393d`
+
+- _Observation:_ In the cohort view, or after an incomplete re-plan, `readViewInventory`
+  (`lib/store/projection/view-selection.ts`) takes a version and lists active work units and active Errands at it. Each
+  listing loads that version's snapshot view separately (`listSnapshotRecords` calls `snapshotView`), about 130 ms
+  apiece on a 177-ref store (measured 2026-12-08). `store-cross-call-sharing` dropped this from its spec at Gate 1
+  (decision 81): no measured run reaches the path (the default view is `mine`), and how a `Pick<Store, "list" |
+  "version">` source would hand over one held view is unsettled.
+- _Approach:_ Hold the anchor's loaded view for `readViewInventory`'s own call and list both kinds from it. A listing
+  that finds the store moved reloads it at the new location, as `restartOnVanishedStore` does today. Settle the
+  interface first, for example an optional batched listing on the store contract as `readMany` is offered, and weigh
+  that against about 130 ms in a non-default view. It touches the store contract, so the drain may re-triage it as a
+  work unit.
+- _Captured during:_ `store-cross-call-sharing` create-spec, Gate 1 (2026-12-09).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
