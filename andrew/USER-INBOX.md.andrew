@@ -4878,6 +4878,21 @@
   them all and close removes them all.
 - _Captured during:_ `guidance.ARC`'s guidance queue, item 6, 2026-12-08 (Owner-approved friction capture).
 
+### `[ ]` **Stamp capture and inbound dates by the local calendar, or say they are UTC**
+- _Created:_ `2026-12-09`
+- _Id:_ `22b32a27`
+
+- _Observation:_ `arc route` dated a capture written at 8:31 pm Central on 2026-12-08 as the 9th in its creation
+  field, and the inbound listing's `oldestDate` and age read the same way: `lib/inbox/carry.ts`,
+  `errand-adoption.ts` and `pending.ts` take the day from `toISOString().slice(0, 10)`, which is the UTC day. A writer
+  west of UTC gets tomorrow's date on an evening capture, and a reminder's age (`inbox.remind_after_days`) counts from
+  it.
+
+- _Approach:_ Decide whether stored dates are UTC on purpose, since the store is shared across machines. If they are,
+  say so where the date is shown; if not, stamp the writer's local day.
+
+- _Captured during:_ `review-orchestration-right-sizing`'s `create-spec`, 2026-12-08.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
