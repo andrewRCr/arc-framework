@@ -91,9 +91,9 @@ This unit's own design.
   value times its platform's factor. About four named classes replace the roughly 17 distinct literal values declared
   today. Per-file factors and per-case derived limits were set aside: they buy tighter hang detection, which no goal
   asks for, at the cost of a derived table and its churn.
-    - Linux, where the class values are set, has a factor of 1 (Owner, 8:19 am CT). The macOS and Windows factors are a high percentile of
-      the per-case ratio of that platform's measured duration to Linux's, across the measured nights; Linux durations
-      come from CI's recorded Linux test durations.
+    - Linux, where the class values are set, has a factor of 1 (Owner, 8:19 am CT). The macOS and Windows factors are
+      a high percentile of the per-case ratio of that platform's measured duration to Linux's, across the measured
+      nights; Linux's per-case durations come from the Linux CI jobs (below).
     - A case's first class is the smallest whose value, times each platform's factor, covers the case's slowest
       measured duration on that platform with the stated margin. A case with an unusual platform ratio so lands in a
       higher class instead of raising the factor for everyone.
