@@ -351,7 +351,7 @@ verified at the cited passages):
 | `review-orchestration-right-sizing`          | Its D1.17 table                                     | narrowing |
 | `planning-review-records`                    | `review/adversarial-pass`'s key and typed content   | narrowing |
 | `delivery-rebuild-continuity`, re-scope      | The Candidate record removed                        | removal   |
-| `delivery-rebuild-continuity`, spec          | A `delivery/state` field; `delivery-gates/` renamed | addition  |
+| `delivery-rebuild-continuity`, spec          | A state field, a conflict outcome, plan generations | addition  |
 | `review-evaluator-isolation`                 | A receipt member in `review/outcome` and ledger     | addition  |
 | `chunk-scope-binding`                        | A receipt member, a finding's chunk label; series   | addition  |
 | `stub-mint-to-launch`                        | A `claims/groom` purpose (builder open)             | addition  |
@@ -368,10 +368,13 @@ verified at the cited passages):
 - **Undecided, for their owner:** `primary.ARC`'s queued captures named by id only in its queue (`53043086`,
   `14ea0441`, `345ecbea`, `fbf4bdf4`, `a2387e0e`, `2f79d90a`, `cdbc495c`, `afc28597`, `082a6d4e`, `2ef94a77`,
   `dce8b4db`, `ac713620`).
-- **Two additions to check before they build.** `delivery-gates/` renamed to `delivery-checkouts/`: whether an older
-  build's cleanup releases what it can no longer find there (rule 5's relocation hazard). `stub-mint-to-launch`'s claim:
-  claims are one person's records read by all their checkouts on different builds, so its stop reaches every older
-  checkout of that person, and it takes the boundary's rollout step (Details decided).
+- **`delivery-rebuild-continuity`'s additions** (its session, 2026-12-09, 8:45 am CT, after its re-scope): a Delivery
+  State field for a member review fix's acknowledgement, a per-member conflict-outcome record from its member-authoring
+  driver, and the authoring unit's generation on delivery plans and authoring maps; none lands before it builds. Its
+  `delivery-gates/` rename is dropped.
+- **An addition to check before it builds.** `stub-mint-to-launch`'s claim: claims are one person's records read by
+  all their checkouts on different builds, so its stop reaches every older checkout of that person, and it takes the
+  boundary's rollout step (Details decided).
 
 - **Two additions to one record.** `review-evaluator-isolation` and `chunk-scope-binding` each add an optional member
   to the local review receipt (`publishLocalReviewReceipt`), which the ref arm keeps in `review/outcome`
