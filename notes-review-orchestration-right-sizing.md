@@ -401,7 +401,7 @@ The draft holds each decision, by subject. Settled so far:
 - Fix check, round 4 and last, returned at 6:15 pm CT after 433 seconds: 1 critical, 4 major and 1 minor, gate not met,
   runner independent with no session files loaded. Report look file
   `2fd346339f5ed9722dcc2144d832d6e0f86edd23b6706f9c08970e04ac58f9c8.md`; its probes and its run of the rule over the
-  earlier histories are kept with it. Verified by the author, 6:16 to 6:24 pm CT: all six supported, and its four fresh
+  earlier histories are kept with it. Verified by the author, 6:16 to 6:18 pm CT: all six supported, and its four fresh
   results reproduce. Labels: F1 two equal merge-base observations do not witness the diff a hosted reviewer read
   (critical); F2 the stop's base, observed when the response is confirmed, absorbs a base move made after the Owner's
   approval; F3 the cohort record still states the carry as what the head would land; F4 a hosted read refused as a
