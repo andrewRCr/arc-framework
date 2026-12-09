@@ -860,5 +860,31 @@ The draft holds each decision, by subject. Settled so far:
   C15 to `delivery-rebuild-continuity` as `9bc698b3`, with no direct message, since `project-manager.ARC` briefs that
   unit's re-scope; and capture `a6c357f3` split, its counting half to `planning-review-records` as `fc2a1377` and its
   grading half rewritten in place as a personal capture.
-- **Stop reason:** re-entered (the boundary offer, accepted). The pass record is written at the disposition set's
+- **Stop reason:** re-entered (the boundary offer, accepted).
+- **Dispositions** (the Owner, 2026-12-09, 7:53 am CT, "yes, agreed"), after the author verified all 99 entries
+  against source: 53 local corrections; four decisions as recommended (A2: a stop ends only on a difference in
+  content; B1, A7, S2, S10 and S11: the read-source rule; A12/C25: the partial push's race stays a stated limit, its
+  premise corrected, since a pre-push check of the remote tip would close it with no force flag; B24/C9:
+  `host-policy-evidence` precedes); 13 corrections cut; 11 deferred to `planning-review-records`, 6 routed, and S6
+  left to the Owner's capture `a0b86a2b`. B23 and S15 stayed here and were taken out of entry `796c4af3` in
+  `autonomy-levels`' inbound list. The per-finding verification is kept in the run folder under `spec-review-pass-1`
+  as `verification.md`.
+- **Pass record:** `review/adversarial-pass`, activity `spec-finalization`, number 1, version
+  `sha256:a9b5b6384121db46359721452ea8825677d0f91ba428ce41d95659bd4d76132d`. It binds the stored versions after the
+  split and the two folds, which its report names as changes the Owner approved between reviews; the reviewed copies
+  are named by hash. Rubric `spec-finalization/spec-review+source-grounding+proportionality+design-audit+carry-forward`,
+  digest the SHA-256 of those five files at `3803f2b580`, concatenated in that order.
+- **A1's rule, tested first.** The round-4 evaluator already gives every read the comparison's whole difference
+  (`assess` in `round-4-probes.py`), and all 65 rows hold under that rule; `chain` reads only `A finalfix`. In A1's
+  history the narrowed rule hands the fix's read `A correction` only and the loss leaves the next comparison; the
+  restored rule hands it `A correction` and `D required`. The answer given to `chunk-scope-binding` (a chunked fix read
+  is over whatever range the fix's read is given) needs no correction.
+- **A17's investigation.** The moved-head recomputation came in at `34fd9d06c7` (`delivery-native-stack-composition`,
+  Task 7.4) for a stack member's rewrite proof; its one test has the recomputed merge base equal to the recorded base,
+  where both rules agree. No singleton or Errand case was found; the stack keeps it until the rebuild.
+- **Applied** (spec saved at 8:07 am CT): Part 3 removed except D3.4's first rule (now in D1.2); the extraction and
+  the reason the rest holds whole (the chunked review) in Boundary and build shape; the advance word removed; stack
+  members stated as today until the rebuild; the read-source rule in D2.2; the in-force rule of 7:48 am CT in D1.17
+  and Rollout; and every approved fix and cut. Sources in the run folder under `spec-src`. The author's spec-review of
+  the changed footprint grounded each new code claim at source. The pass record is written at the disposition set's
   approval. The next look is a fresh loop's pass 1 with a fresh cap, given this loop's findings as context.
