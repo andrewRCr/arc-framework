@@ -1,0 +1,43 @@
+findings:
+
+  - title: The isolation property excludes the source the evaluator has to review
+    severity: major
+    locus: D7, Property and Landing test
+    evidence: `review-input/versions/spec-local-review-default.settled.md:184–194` excludes everything the author wrote or altered. `packages/arc-framework/arc/system/methods/code-review-standard.md:19–23,33–39` requires the exact requested change set and governing project context and separately excludes author reasoning. `review-input/walk-evidence/walk-work-unit/brief-eval-1.txt:3` directs the evaluator to inspect the exact author-written diff.
+    rationale: An evaluator that discloses having read the changed source would violate the literal landing property and have its attestation refused. An evaluator that obeys the property cannot review the change. The condition needs to admit the review target and governing context while covering author reasoning and author-altered review reports or summaries at every evaluator handoff.
+    fails: New failure and binding completeness in the S7 repair.
+
+  - title: The work-unit off check still asks for an internal result
+    severity: major
+    locus: D3's work-unit status sentence and Success Criterion 6
+    evidence: `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts:200–205,217–245,418–429` returns `candidate-publish-ready` with `policy: null` and `reservation: null` when the other prerequisites are settled and the standard lane returns `no-op`. With the author check still pending, it returns `candidate-review-pending` before resolving the standard lane. `packages/arc-framework/src/scripts/review-gate/status-unreserved-obligation.ts:15–27` reports `settled` for a settled publication locus and `review-required` for a pending one.
+    rationale: A policy-helper test can assert `no-op` while the public Candidate flow stalls. Check the explicit-empty Candidate through pre-publication with the other prerequisites settled. State the settled-boundary condition on the status claim so absence of a standard-review record alone cannot be read as status settlement.
+    fails: Closure of S5, behavioral grounding, and the approved public-command check.
+
+  - title: The recorded-review inventory assigns pre-publication cases to the wrong commands
+    severity: major
+    locus: Success Criterion 7 and `review-input/notes-test-inventory.md:15–18`
+    evidence: Criterion 7 names `arc review local prepare` and review status. `packages/arc-framework/src/handlers/review.ts:4224–4241` restores the configured source order from a carried reservation in pre-publication, after request composition. `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts:269–279,650–713` composes retained attempts against the current list on that same command. In contrast, prepare's `readReservedWorkUnitObligation` returns only the obligation (`runtime/local-reserved-obligation.ts:53–61` under the review-gate directory), and `validateLocalPolicyAdmission` substitutes `delegated-agent` for the empty list (`runtime/local-prepare-composition.ts:145–166`). Status takes a separate reservation discharge path (`status-composition.ts:525–542` in that directory).
+    rationale: Neither verb named in criterion 7 demonstrates the carried source list or the unreserved local attempt's composition rejection described in the new inventory. Coverage can look complete while missing both work-unit pre-publication cases. Assign those expectations to `arc review pre-publication` and retain the prepare and status checks for their own recorded paths.
+    fails: Propagation and binding completeness of the S6 repair.
+
+  - title: The hosted remedy check can pass with an unusable reservation
+    severity: major
+    locus: D4's private-delivery remedy and Success Criterion 8
+    evidence: `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts:524–557` requires a reservation for the matching delivery plan and work unit, while `policy/pre-publication-procedure.ts:217–245,490–508` binds the chosen source to that target and can persist a reservation even at `candidate-convergence-verification-pending`. `packages/arc-framework/src/handlers/review-pre-publication-persistence.ts:36–63` writes both convergence-pending and publish-ready boundaries. `packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md:200–209` advances only from `candidate-publish-ready`.
+    rationale: Criterion 8 can pass if the expected hosted source is stored against the wrong target or if a fully verified Candidate stays at convergence-pending. The advertised remedy is supposed to let ordinary preparation proceed. For each hosted setting, require the publish-ready envelope for the selected member and the matching delivery reservation in the envelope and durable boundary.
+    fails: Partial closure of S3 and binding completeness of the public-command criterion.
+
+  - title: Recorded-review preservation and the new lookup refusal overlap
+    severity: major
+    locus: D3's preservation rule, D4's host lookup, and Success Criteria 7 and 9
+    evidence: `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:472–541,757–778` sends a same-head retry with recorded progress through policy admission after removing the retrying failure from the policy attempts. `runtime/local-prepare-composition.ts:145–166` still performs `resolveLocalPolicyTarget` with `[]`, and `runtime/local-correction-context.ts:32–40` currently throws the generic authority error for a bound blocked or ambiguous response.
+    rationale: With `[]`, a recorded failed attempt, and a bound origin whose lookup now fails, D3 and criterion 7 require today's result. D4 and criterion 9 require forwarding the lookup result and adding the host remedy on that retry. Qualify the preservation rule so the diagnostic can change while the existing refusal and recorded-review treatment stay in force.
+    fails: New contradiction between the S1–S2 and S5–S6 repairs.
+
+withstood:
+
+  - D4 and criterion 9 distinguish null-target fallback from a bound refusal and let the lookup supply its own fields. `resolveChangeRequest` carries candidates and an optional existing remedy for ambiguity, and `resolveLocalPolicyTarget` falls back to `local/<repositoryId>` when `targetRef` is null.
+  - D4 applies the whole-target condition to the hosted options. D5 and the delivery consequence refer to that rule. `resolveReviewPolicy` returns `no-op` for `[]` with a current scope binding in either mode, and gates the hosted reservation on whole-target scope and source order.
+
+verdict: Material gaps remain in the third `local-review-default` specification fix check. Fold scope, independent runner, no session files loaded. Both specification versions were available. Checked by source trace and supplied walk results. The isolation inbound edit could not be inspected because ARC's state store is absent.
