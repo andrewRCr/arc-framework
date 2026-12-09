@@ -801,4 +801,40 @@ Findings as verified:
   `local-review-default`'s change of the default takes "the non-author boundary across chunking" from this unit and
   would otherwise wait on `chunk-scope-binding`.
 
+Dispositions, the complete set approved on 2026-12-08 at 8:57 pm CT ("ok, agreed"), with a third fix check on the
+changed text and no repair round proposed after it:
+
+- **F1** (major; `withdraw`). The disclosure line on the publish-ready result of `arc review pre-publication` and on
+  `arc review lane read` is withdrawn, reversing the 8:03 and 8:29 pm answers. Showing the line at a work unit's
+  publication ask and an Errand's merge ask is `review-orchestration-right-sizing`'s, routed as `9fb29599`. Holds where
+  state is stored off-branch.
+- **F2** (major; `withdraw`). Answered with F1. Holds on the repository-backed path.
+- **F3** (major; `fix`). The sentence on what the two chunked checks establish is narrowed to reports an evaluator names
+  as handed to it. The checks are unchanged and stay in this unit. Widening the second check to found reports was
+  weighed and not taken.
+- **F4** (major; `fix`). The ordering sentence added at 8:29 pm is replaced: a discarded run's report is taken up only
+  when no review is in flight, and before another pass is prepared.
+- **F5** (major; `fix`). The lost-stop cost for a chunked review distinguishes a stop on the aggregate's own disclosure
+  from one on a contributor's.
+- **F6** (major; `fix`). The wait a session meets through resume is stated beside the rerun's cost.
+- **F7** (major; `fix`). The loss window is stated as running until the discarded findings are presented, with a
+  frequency basis for the part after a rerun is chosen.
+- **F8** (minor; `fix`). Correction. The checkout can hold a staged review copy.
+
+- **Recurrence named in the ask** (working memory `c61e28de`): each of the three causes had drawn findings in five or
+  six of the last six looks, so the ask recommended settling the question or cutting text for each, not another repair.
+- **Route:** `hold review-orchestration-right-sizing`, entry `9fb29599`, `_Shapes:_` "The sequence up to publication —
+  the publication ask reads and shows the disclosure line; an Errand's merge ask too". The target is in planning at
+  `create-spec`, its scope window open, no horizon advisory reported; its session was messaged with the entry id at 8:58
+  pm CT. The loss was put to the Owner more broadly than to the project manager: the line is not repeated at either ask
+  until that unit lands, whether or not the session still holds it.
+- **Not as said at 8:29 pm:** the chunk checks were not recommended for a move to `chunk-scope-binding`. The reviewer
+  marked both checks as holding, and `local-review-default`'s change of the default takes the chunked boundary from this
+  unit.
+- **Author grounding of the repairs:** the response command's own `confirmTarget` is the prepare composition's (the
+  second binding in that file serves the policy step, with the target already confirmed); `exportWorkUnitSpec` returns
+  before staging unless state is off-branch, design documents are tracked as specs and a spec is stored;
+  `code-review.md` § Findings round names the verified-fix replay as the performed response and § Author check the
+  standalone route.
+
 ---
