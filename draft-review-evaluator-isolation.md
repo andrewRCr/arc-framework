@@ -4,17 +4,16 @@
 - **Cohort:** `review-right-sizing`
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   refuse a run the disclosure shows is the author's, and stop ARC's own recovery from handing it the author's notes.
-- **State:** Draft — maturing (2026-12-08). Three design review loops ended as re-entered. The fourth reached its limit
-  of two passes. Three fix checks on its answers were not clean; the third's findings are with the Owner and are not
-  answered in this text.
+- **State:** Draft — formalization-ready (2026-12-08), by the Owner's acceptance of the fourth design review's end at
+  9:13 pm CT. That review did not converge; what it left is under Carried to the spec.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing. The third fix check found 6 material findings and 3 corrections. Its three structural changes
-  held; each material finding is a statement of a limit or a cost that claims more than holds, or a list that misses a
-  case. No repair round is proposed.
+- **Readiness:** formalization-ready. Every decision is made, the first-run scenarios are the success signal, the
+  inbound list is empty, and each decision has its ADR disposition. Six statements of a limit or a cost are carried to
+  the spec with what it must say (Carried to the spec).
 - **Depth and Class:** `high`, re-entered from `medium` at 3:12 pm CT and returned to shaping three times: at 3:50 pm,
   3:57 pm and 6:47 pm CT, each time because a review's findings came mostly from design written in the previous review's
   fixes. `Heavy` on the derivation trigger at this unit's entry read, confirmed by the Owner (2:31 pm CT) and written at
@@ -23,7 +22,7 @@
   fix are one concern: what an evaluator may have loaded and how that counts. Two separate concerns left as planned
   units: `review-root-placement` and `review-evaluator-launch` (Boundary).
 - **Resolved:** everything under Decisions, each with the Owner's words or the time of the ask it answered.
-- **Open:** nothing the Owner has not decided.
+- **Open:** nothing the Owner has not decided. Six statements are carried to the spec.
 - **Review:** three loops ended as re-entered: one pass of 13 findings each in the first two; three passes (12, 13, 13)
   and two fix-check rounds (12, 10) in the third. The fourth loop's two passes found 15 and 11. Under the review bar of
   7:21 pm CT (a wrong claim about today's code is material only where a decision would change; a trend counts causes; a
@@ -32,10 +31,11 @@
   and 2 corrections; the Owner approved the answers at 8:29 pm CT, withdrawing two mechanisms. A second fix check found
   8: 7 material from 3 causes, none new, and 1 correction. Both withdrawals held. The Owner approved the answers at 8:57
   pm CT: the line at the publication ask and an Errand's merge ask went to `review-orchestration-right-sizing`, one
-  sentence was narrowed, one rule replaced, and the cost statements completed. In both checks the repairs that stated a
-  fact or used a route that exists held, and each one that added a mechanism drew findings. The notes keep every record.
-- **Next:** the Owner's decision on how the review ends: accepted with the third check's findings listed for the spec,
-  or a return to shaping on the stopped run.
+  sentence was narrowed, one rule replaced, and the cost statements completed. A third fix check found 9: 6 material and
+  3 corrections, with its three structural changes holding. The fourth loop ended as Owner-accepted at 9:13 pm CT, with
+  the corrections made and the six listed for the spec. Across the checks the repairs that stated a fact or used a route
+  that exists held, and those that added a mechanism or a rule drew findings. The notes keep every record.
+- **Next:** capture, then `create-spec`.
 
 ## Problem / Motivation
 
@@ -245,8 +245,9 @@ Alternatives names what was withdrawn.
   later unit, and sandboxing decided out. It cites ADR-036, whose tenth point and 2026-12-01 amendment record the runner
   rule for planning reviews, and ADR-029's division of review authority.
 - **`none`** for the build's split, the two units that left, `review-checkout-lifecycle`'s retirement, the cohort move,
-  the inbound routing, the rubric's scope call, and leaving delivery members and a moved head to the lane's existing
-  behaviour: planning order or no change, which meets none of the five criteria.
+  the inbound routing, leaving the line at the publication ask and an Errand's merge ask to
+  `review-orchestration-right-sizing`, the rubric's scope call, and leaving delivery members and a moved head to the
+  lane's existing behaviour: planning order or no change, which meets none of the five criteria.
 - **`none`** for appending the instruction in `localReviewerInstructions`, and for which command returns the line at
   each stop: tactical choices of where text is printed.
 - **`none`** for cancelling pending local reviews at landing instead of reading them: a temporary choice under the
@@ -463,12 +464,13 @@ delivery member's review stops the same way; the two moved-head rows are for a w
   approved `arc review respond` call and, where it approved a fix, the commit and its verified-fix replay
   (`code-review.md` § Findings round); or once the review is cancelled, where no replacement will run. The session then
   verifies each finding at source as the head then stands, and presents what the recorded result did not also report. It
-  waits because a work unit's or an Errand's response confirms its target from the checkout and refuses one with
-  uncommitted changes (`confirmResponseTarget`), and a commit under a pending review moves its target.
-  `review-triage.md` words that report as author self-review today; this unit has it say what the report is: an author's
-  run, a run whose runner was not established, a separation failure that was not accepted, or a replaced chunk or seam
-  report. A child report the recorded aggregate incorporated is triaged once, through the aggregate. Whether a run
-  counts and whether its findings are true are separate questions.
+  waits because a work unit's or an Errand's ordinary response and its verified-fix replay confirm their target from the
+  checkout and refuse one with uncommitted changes (`confirmResponseTarget`; a superseding response accepts its own
+  expected fix paths and no others, `confirmLocalReviewCorrectionTarget`), and a commit under a pending review moves its
+  target. `review-triage.md` words that report as author self-review today; this unit has it say what the report is: an
+  author's run, a run whose runner was not established, a separation failure that was not accepted, or a replaced chunk
+  or seam report. A child report the recorded aggregate incorporated is triaged once, through the aggregate. Whether a
+  run counts and whether its findings are true are separate questions.
 - **A head that moved,** for a work unit or an Errand, takes the lane's existing route on either side of the append:
   `stale-target`, and a review of the current head. A finding only the stale run saw is the session's to raise as
   discovered work.
@@ -519,10 +521,12 @@ a history ARC does not record. Each one's cost and expected frequency:
   a reduce, on a clean checkout. So the Owner sees the line once for each local result.
 - **At a work unit's publication ask and an Errand's merge ask** this unit shows nothing. Reading a lane's last local
   result there is `review-orchestration-right-sizing`'s (Decisions; its inbound entry `9fb29599`), and until that unit
-  lands the line is not repeated at either ask. A session that wants it again reads it from resume or reduce on a clean
-  checkout. At a work unit's publication stop the checkout can hold a staged review copy, which both refuse: the
-  convergence attestation stages one where the project tracks design documents and a spec is stored
-  (`exportWorkUnitSpec`), and `prepare-work-unit.md` has nothing committed until `integrate-work-unit.md` Step 1.
+  lands the line is not repeated at either ask. A session that wants it again reads it from resume or reduce, on a clean
+  checkout that holds the review's operation record; on the repository-backed path another clone does not
+  (`LocalReviewOperationStateStore.readOperation`). At a work unit's publication stop the checkout can hold a staged
+  review copy, which both refuse: the convergence attestation stages one where state is stored off-branch, the project
+  tracks design documents as specs and a spec is stored (`exportWorkUnitSpec`), and `prepare-work-unit.md` has nothing
+  committed until `integrate-work-unit.md` Step 1.
 
 ### A void
 
@@ -837,8 +841,8 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
 - **Widen attest's second chunked check to a report an evaluator found for itself** (weighed at 8:57 pm CT). Not taken:
   a found report is named as the evaluator gives it, with no writer's run id for attest to match.
 - **Order a standalone report's fixes against an outstanding response by a rule on the commit** (the 8:29 pm text,
-  replaced at 8:57 pm). An applied, uncommitted fix already blocks the response, which confirms its target from a clean
-  checkout. The report now waits until no review is in flight.
+  replaced at 8:57 pm). An applied, uncommitted fix already blocks the ordinary response and its replay, which confirm
+  their target from a clean checkout. The report now waits until no review is in flight.
 
 ## Unknowns and Assumptions
 
@@ -853,6 +857,42 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
 - A disclosure is the evaluator's own account, relayed by the authoring session. It is as strong as the lane's result,
   which travels the same way, and no stronger. The stops protect against a session that relays honestly and then skips
   the ask. `review-evaluator-launch` is what removes the relay.
+
+## Carried to the spec
+
+The fourth review loop ended by the Owner's acceptance (2026-12-08, 9:13 pm CT), not by converging. Its third fix check
+left six findings on this text, each checked at the code it names. None changes a decision above. The spec states each
+as given here, in place of the passage named.
+
+- **The chunked checks' purpose** (Decisions; In a chunked pass; First-run scenarios). The text says the checks cover
+  every report an evaluator "names as handed to it". They cover a report named as assigned from this pass, which is the
+  defined term. A report of the pass that reached an evaluator any other way needs no writer match: found by the
+  evaluator or loaded by its harness, it shows in the line and the run counts; directed there by the caller, it is a
+  separation failure, which the Owner may accept.
+- **The cost of a contributor that cannot supply a missing answer** (Every way a run ends). One chunk's run holds where
+  no other evaluator has read that contributor's report. Ready scopes may run concurrently in one root
+  (`adversarial-review.md` § Bounded chunk-series carrier mode; `code-review.md` § Chunk gate), so a sibling that read
+  the report, and what read the sibling, are replaced with it.
+- **When a discarded run's report is taken up** (Every way a run ends). The rule is that no review is in flight and no
+  further pass is yet prepared; the three points listed are not the whole of it. A replacement that ends without a
+  receipt, with no further run pending, is one more: attest records a failed result as `terminal-failure`
+  (`attestLocalReviewFromWorkingState`), and cancel answers `terminal-operation` for an attempt already ended
+  (`cancelLocalReviewCommand`).
+- **Findings of a chunk or seam the session replaces before attest** (In a chunked pass, When a contributor returns;
+  Every way a run ends). That replacement reaches no stop. The session holds the replaced report from the replacement
+  until its findings are presented, and the stated loss covers that span too. A report left only in the review root is
+  removed when attest releases the root (`releaseWithinLock` runs `git clean -fdx`), and no record keeps a replaced
+  child's findings.
+- **The cost and frequency of losing a stopped result** (Every way a run ends; Scope boundary). Two cases, priced apart.
+  Lost before the Owner answers: the wait and the rerun, as stated. Lost after a replacement is recorded: resume answers
+  `review-complete / reduce` and nothing is rerun, so the loss is the comparison and any finding the discarded run alone
+  reported. How often a session loses a report it holds is not measured: asks that survived compactions do not bound it.
+- **"Once for each local result"** (Decisions; Where the line is shown; Scope boundary). The line is shown for a local
+  result that reaches a findings ask or a clean report. A result attest records as its target goes stale is returned as
+  `stale-target / prepare-current-target` with its receipt recorded and reaches neither, so its line is not shown.
+
+Three corrections from the same check are made in the text: what a reread through resume or reduce needs, the storage
+condition on the review copy, and the paths a superseding response accepts.
 
 ## Scope boundary (Won't Do)
 
