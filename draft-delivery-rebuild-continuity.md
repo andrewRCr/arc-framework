@@ -113,8 +113,8 @@ addition), `e0d8ddaa` (the bound-reopen end-to-end case on the store), `be3bf08d
 (the applicability stop goes) and `24b22b95` (the Candidate response's index read goes; verify). Admit or return:
 `b082df4c`, `fc876e9d`, `71f74dd2` (fork 3).
 
-**Next:** settle forks 1 and 3 with the Owner; then consolidate the draft around the map, re-derive the spec from it, and
-run a full adversarial pass.
+**Next:** settle forks 1 and 3 with the Owner; then consolidate the draft around the map, re-derive the spec from
+it, and run a full adversarial pass.
 
 ---
 
