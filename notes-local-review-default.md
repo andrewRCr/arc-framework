@@ -264,6 +264,27 @@ reviewed versions.
     - **A5 stated as a consequence,** with no refusal added.
     - **A4 and A6 fixed; A8 and A9 corrected.**
     - **Re-entry declined.** Fix check round 1 since pass 3 is next, then Gate 1.
+- Fix check round 1 since pass 3: prompt `e89019f4…`, report `437eef69…`, settled spec `52ebeeed…`. 4 major and 2
+  minor. B3 and B6 are corrections. The material findings fall under 2 causes: D3's account of a review under way (B1,
+  B2), and the accuracy of the losses accepted at 9:24 pm (B4, B5).
+- **Approved** (the Owner, 2026-12-09, 6:56 am CT): "ok, agreed, so long as you don't think any further findings would
+  invalidate the design, and that any remaining would likely be implementation detail that could be corrected in place
+  during impl".
+    - **The condition, answered at the ask.** No finding since pass 2 challenged the core decisions (D1, D2, D3's off
+      mechanics, D4's delivery refusal), and recent rounds listed them as withstood. Nearly every finding since 7:12 pm
+      was another instance of the emptied-mid-review edge, or a loss stated more broadly than the code bears out. The
+      cut-back states that edge as one limit, so a new instance falls under it. The kind not ruled out is a new
+      consequence of the default flip, like A5; expected to be a consequence to state or a test to add.
+    - **B1 and B2, the cut-back.** D3 states the edge once, as a limit: loss; known places, not a complete list; when;
+      frequency unmeasured; routes to closing (`review-orchestration-right-sizing` within one clone, capture `2018e794`
+      for another). Recovery cost is stated as possibly more than one re-run.
+    - **B4, corrected loss.** The ordinary Errand route does not surface an unresolved host thread.
+    - **B5, corrected loss, stated truthfully.** A failed read is silent on review paths, and an Errand pass admitted
+      then drops. No warning or refusal is added.
+    - **B3 and B6, corrections.**
+    - **The rounds stop here.** This round's repairs are the named residual, covered by finalize's post-settle re-read.
+      The loop ends at pass 3, over the limit and not converged; every fix is a local correction or a stated limit, so
+      the design holds. Next is Gate 1.
 
 ### Test inventory from the spec review
 
@@ -323,8 +344,9 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - A pass that today's prepare admitted under `[]` through its fallback, before the upgrade, is a review under way
       afterwards: the new CLI's pre-publication stops on it while it is pending (the walk's Errand step 25 records
       today's admission under `[]`).
-    - Not tested, a stated limit (D3): another clone of the same work unit does not see a pending pass, which stays in
-      the admitting clone's execution record.
+    - Not tested, stated limits (D3): another clone of the same work unit does not see a pending pass, which stays in
+      the admitting clone's execution record; and a pass admitted after `arc publish` released its lane lock, before a
+      resumed `integrate-work-unit` opens the pull request, is not seen, since the resume starts at the push.
     - A work unit that retains a local attempt reaches `candidate-publish-ready` with no reservation. Today composition
       rejects the attempt's source in `validateConfiguredAttempts`.
     - A stored hosted reservation restores its own sources when the boundary is composed again: from a pending boundary,
@@ -354,8 +376,9 @@ commands, not policy helpers; this list is where task generation starts, not a c
       bound to the plan; the pass after material fixes keeps `delegated-agent` (`selectMaterialFixReviewSources`).
     - `[]` at chunked scope reaches `candidate-publish-ready` with no reservation.
 - **A failed configuration read (Consequences).** With `arc-config.yml` unreadable, `readConfigSettings` warns and
-  applies the catalog default `[delegated-agent]`, so resolve asks for a local pass; once the file reads `[]` again, a
-  pass admitted meanwhile is a review under way.
+  applies the catalog default `[delegated-agent]`, so resolve asks for a local pass, and neither resolve nor prepare
+  reports the read's warning. Once the file reads `[]` again, a pass admitted meanwhile is a review under way: a work
+  unit's pre-publication stops on it, and an Errand's resolve returns `no-op` and its status reads `settled`.
 - **The change-request lookup (criterion 9).**
     - A blocked result carries `reason` and `detail`; an ambiguous one carries candidate pull requests and no reason.
     - `host-failure` can come back with no bound repository (`targetRef: null`). Prepare then takes a local target, and
