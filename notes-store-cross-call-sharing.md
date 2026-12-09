@@ -1364,8 +1364,8 @@ Gate 1 stop: "ok, agreed, and yes to the review".
 - **79.** The store-suite goal is lower store-suite cost; green comes from the derived time limits.
 - **80.** One new ADR records both the read session and the ref-update session, and supersedes ADR-043, restating the
   rules that still stand.
-- **81.** View selection's shared load is dropped to the spec's Non-Goals and captured for later; the supplied checkout
-  observation stays.
+- **81.** View selection's shared load is dropped to the spec's Non-Goals and captured for later (personal `2c9b393d`,
+  an Errand capture); the supplied checkout observation stays.
 - **82.** The independent review pass runs: Codex on a disposable clone, cap 2 at Heavy.
 
 **Agreements with other sessions while the spec was written.**
