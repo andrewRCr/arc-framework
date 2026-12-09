@@ -697,3 +697,17 @@ The draft holds each decision, by subject. Settled so far:
   pm CT. Residual: the 8:51 pm corrections have had no independent read, and the one-rule stop base rests on the
   author's script until the spec's own review. For the measurement the project manager asked for, these were fix-check
   rounds and not a fresh complete pass; the three numbers are owed after the spec's first pass.
+- A second outcome changes under the one-rule stop base, found on the author's walk of the applied text (9:05 pm CT) and
+  not named in the 8:51 pm ask, which said one outcome changes: where base took one of the change's commits before the
+  stop's ask and removes that commit's path afterwards, the stop carries, since that content is base's at the ask (the
+  first limit), where an earlier read's base at that head would have read `D required`. A read concluded at that moment
+  has the same property. Probe kept under `open-question-check-3/` as `author-stops-2.py` (sha256
+  `078ce493b2eeb0fd827a4964bfa5e023ee78ec92b09a304318a9b5988b5ebb12`) with its results
+  (`7eabda19bf78de43f2b2341f0d87194d6ac975b8244c6215dad83fac219e4fbb`). The draft states it under An accepted stop's
+  base and in the acceptance cases, and it goes to the Owner as a correction to the ask.
+- The same walk changed five passages that relied on the stop's earlier base or on the cut lists: the first limit's edge
+  (a stop given in between counts as a starting point), The Owner-accepted stop's statement of where a stop is measured
+  from, the acceptance cases for a stack member's read (carries where admitted on a predecessor's branch that does not
+  move, refused where admitted on the configured base or where that branch advances), the hosted read's two stops (a
+  failed observation at completion records nothing), and the cohort record's sentence naming entry `037c7786`, which now
+  names the decision.
