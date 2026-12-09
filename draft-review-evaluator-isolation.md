@@ -196,14 +196,15 @@ Alternatives names what was withdrawn.
   pm CT). **A report goes from one evaluator to another as its evaluator returned it, and attest refuses a run whose
   seam or aggregate was given anything else about the chunks** (6:08 pm CT, folding inbound entry `fde5ef7d`). The
   chunked-pass rules stay in this unit (6:47 pm CT; moving them to `chunk-scope-binding` was offered then and again at
-  8:29 pm). **Attest's checks on a chunked pass establish one thing, that every report of that pass an evaluator names as handed
-  to it has its writer's disclosure** (8:03 pm CT, after four reviews running each found another case in an exact rule;
-  narrowed at 8:57 pm from "every report which fed the result", which claimed more than the two checks do). A report an
-  evaluator found for itself shows in the line, and attest does not require its writer's disclosure. Whether every chunk
-  ran, every report was read and the list holds every contributor is `chunk-scope-binding`'s. **Earlier findings handed to a successor
-  are assigned on the evaluator's word, and attest checks nothing about them** (8:29 pm CT, withdrawing the lookup in
-  the lane's history added at 7:26 and 8:03 pm, which could check a name the caller supplies and not the text handed
-  over). `review-evaluator-launch` holds ARC handing an evaluator its inputs, as inbound entry `ceddf895`.
+  8:29 pm). **Attest's checks on a chunked pass establish one thing, that every report of that pass an evaluator names
+  as handed to it has its writer's disclosure** (8:03 pm CT, after four reviews running each found another case in an
+  exact rule; narrowed at 8:57 pm from "every report which fed the result", which claimed more than the two checks do).
+  A report an evaluator found for itself shows in the line, and attest does not require its writer's disclosure. Whether
+  every chunk ran, every report was read and the list holds every contributor is `chunk-scope-binding`'s. **Earlier
+  findings handed to a successor are assigned on the evaluator's word, and attest checks nothing about them** (8:29 pm
+  CT, withdrawing the lookup in the lane's history added at 7:26 and 8:03 pm, which could check a name the caller
+  supplies and not the text handed over). `review-evaluator-launch` holds ARC handing an evaluator its inputs, as
+  inbound entry `ceddf895`.
 - **Showing the line at a work unit's publication ask and at an Errand's merge ask is
   `review-orchestration-right-sizing`'s** (8:57 pm CT, reversing the 8:03 and 8:29 pm answers that had `arc review
   pre-publication` add the line to its publish-ready result, and withdrawing the line on `arc review lane read`). That
@@ -861,10 +862,10 @@ Each item names where it lands, or the decision that put it out.
 - Sandboxing an evaluator: decided out (the Owner, 3:50 pm CT; Decisions).
 - Chunk identity, the chunk-series driver, and replacing a run without losing its partition or coverage:
   `chunk-scope-binding`, in its inbound list as `84e06486`. Carrying each contributor's disclosure into the aggregate is
-  that driver's too: its inbound entry `6e3cb941` (the Owner, 3:57 pm CT). So is whether every chunk ran, every
-  report was read and the list holds every contributor, under the same two entries (the Owner, 8:03 pm CT; the project manager read both entries as holding
-  it). Until that unit lands, which plans on 2026-12-09 and builds after this one, completeness and procedure rest on
-  method text.
+  that driver's too: its inbound entry `6e3cb941` (the Owner, 3:57 pm CT). So is whether every chunk ran, every report
+  was read and the list holds every contributor, under the same two entries (the Owner, 8:03 pm CT; the project manager
+  read both entries as holding it). Until that unit lands, which plans on 2026-12-09 and builds after this one,
+  completeness and procedure rest on method text.
 - The limits of the Owner-directed additional pass, a void included: `review-orchestration-right-sizing`, in its inbound
   list as `8a9f78da` (a request made at a findings ask), `5d49a058` (the publish-ready mark to publication) and
   `9021e687` (after the pull request is open) (the Owner, 3:57, 4:13 and 4:49 pm CT).
