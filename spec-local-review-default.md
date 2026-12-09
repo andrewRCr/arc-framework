@@ -63,8 +63,8 @@ ADR: a new ADR (D8).
 
 ### D2 — Code review has no session skip
 
-A project where no evaluator can run turns standard review off with `review.standard_sources: []`, which takes effect
-at once (D3). The shipped texts name that setting and promise no other exit. The standard lane keeps refusing a skip
+A project where no evaluator can run turns standard review off with `review.standard_sources: []`, which applies as D3
+states: work already in flight finishes first. The shipped texts name that setting and promise no other exit. The standard lane keeps refusing a skip
 invocation: `validatePolicyCommandInput` in `review-policy-driver.ts` rejects `invocation: { mode: "skip" }` there
 ("frontline invocation override cannot be applied to the standard lane").
 
@@ -81,37 +81,47 @@ ADR: covered by the new ADR (D8).
 
 ### D3 — `[]` turns standard review off
 
-**The rule.** With `review.standard_sources: []`, no standard review is owed or admitted for a work unit or an Errand
-once nothing is in flight for it. A review under way when the list empties stops being owed once its work in flight
-ends. One case keeps today's behavior in every command: a work unit whose publication boundary holds a standard-review
-reservation, whose reserved sources still apply (`applyCarriedStandardReviewReservation`), since hosted review does not
-change here.
-
-**Work in flight.** Work in flight is an admitted local operation that has not ended, or a findings response not yet
-performed. While either exists for the subject, every command keeps today's result: prepare replays the admitted
-operation, and pre-publication's checks for a pending lane review (`refusePendingLaneReview`) and a pending findings
-response (`projectPrePublicationReview`) stop as they do today. The response itself is performed as today, except that
-its pass assessment reads the live list (`readResponsePassAssessment`) and, with an empty list and no stored
-reservation, reports that no further pass follows; today it counts `delegated-agent` as selectable on an empty list.
-This fails closed rather than carrying the review on. It arises only when a project empties the list during a pass or
-its response, and it costs finishing or cancelling that one operation, or performing that one response.
-
-Once nothing is in flight:
+**The rule.** With `review.standard_sources: []`, no standard review is owed or admitted for a work unit or an Errand.
+Work already in flight keeps the stops the code has for it today, and once it ends nothing more is owed (Work in
+flight, below). One case keeps today's behavior in every command: a work unit whose publication boundary holds a
+standard-review reservation, whose reserved sources still apply (`applyCarriedStandardReviewReservation`), since hosted
+review does not change here.
 
 - **The policy.** With an empty list, `resolveReviewPolicy` resolves the standard lane `no-op` before it checks the
-  request against the list: neither recorded attempts (`validateConfiguredAttempts`) nor a forced source fail it. That
-  settles `arc review resolve` for an Errand, including one whose caller keeps the Owner's forced source, and
-  pre-publication's composition for a work unit, with or without recorded attempts.
+  request against the list, whatever is in flight: neither recorded attempts (`validateConfiguredAttempts`) nor a
+  forced source fail it. Every command therefore reaches its own stops. That settles `arc review resolve` for an
+  Errand, including one whose caller keeps the Owner's forced source, and pre-publication's composition for a work
+  unit, with or without recorded attempts.
 - **Local prepare.** `arc review local prepare` refuses a fresh admission. Its remedy names `review.standard_sources`:
   standard review is off, and adding `delegated-agent` turns local review on. The empty-list fallback to
   `delegated-agent`, in `createLocalPolicyRequest` and `validateLocalPolicyAdmission`, stays only for a work unit
   holding a stored reservation, so that its prepare is today's.
-- **Errand status.** `readErrandRoutedObligation` reports the claim as `settled`, with a detail saying standard review
-  is off. Today an `unrecorded` claim reports `review-required`, and a recorded one reports what its passes and ceiling
-  give.
+- **The findings response.** With an empty list and no stored reservation, the response projects no successor: no
+  next pass and no ceiling decision (`projectFixConsequence`, fed by `readResponsePassAssessment`). Today it counts
+  `delegated-agent` as selectable on an empty list. With a stored reservation, it projects as today.
+- **Errand status.** With an empty list, `readErrandRoutedObligation` reports `settled`, with a detail saying standard
+  review is off, in place of its two "review owed" results, `review-required` and `approval-required`. Every other
+  result stays as today: a pending or response action, a host reply still owed (`pendingHostedSettlement`), and
+  `blocked`. Errand status is the authority on an Errand's review: `arc review resolve` works from the attempts its
+  caller supplies and cannot see work in flight, and `run-errand` reads status at the final head and stops on any
+  pending or response action.
 - **Work-unit status.** No change of its own: with the policy at `no-op`, pre-publication counts the lane settled
   (`isSettledStandard`), so once the Candidate's other prerequisites are settled it settles the publication boundary
   with no reservation, which `readUnreservedObligation` reads as settled.
+
+**Work in flight.** The rule leaves in place every stop the code has today for work under way, and writes no rule to
+carry that work across the change: it fails closed. Work in flight is what those stops already see:
+
+- an admitted local operation, from the moment its lane attempt is recorded. Prepare replays it
+  (`resolveStablePendingLocalReplay` follows the lane attempt), and pre-publication's pending-review check stops on it
+  (`refusePendingLaneReview`). An operation record with no lane attempt is left over from an interrupted prepare and
+  meets the fresh-admission refusal;
+- a findings response not yet performed, which pre-publication's pending-response stop (`projectPrePublicationReview`)
+  and an Errand's response action hold;
+- a hosted request, or a host reply still owed after a response, which Errand status stops on.
+
+This arises only when a project empties the list while a pass, its response or a hosted request is under way. Its
+cost is the existing stop, which names the one piece of work to finish, cancel or perform.
 
 Review status reaches either vehicle's obligation only once an exact pull request is open at the subject's head
 (`createReviewStatusPort`); before then it reports `blocked`, on every source list.
@@ -217,9 +227,10 @@ ADR: none. Placing the texts is a tactical choice that follows from D1.
 
 A config without the key takes the new default as soon as the new CLI runs. When ARC's files are updated,
 `mergeFileContents` replaces a packaged file whose whole content still equals its recorded baseline with the new
-packaged file, and merges one that has diverged, so an existing `review.standard_sources` line can change or stay. A
-project whose own line differs from both the old and the new packaged line gets a merge conflict there, which
-`arc update` reports for it to resolve. ARC has no users beyond its own projects, and the pre-release posture allows
+packaged file, and merges one that has diverged, so an existing `review.standard_sources` line can change or stay.
+Where a baseline is recorded, a project whose own line differs from both the old and the new packaged line gets a
+merge conflict there, which `arc update` reports for it to resolve; with no recorded baseline, `applyMerge` keeps the
+local file. ARC has no users beyond its own projects, and the pre-release posture allows
 the change in place.
 
 ADR: none, temporary under the pre-release posture.
@@ -227,7 +238,13 @@ ADR: none, temporary under the pre-release posture.
 ### D7 — Landing condition: the evaluator is kept a non-author
 
 D1 lands only when the review-evaluator isolation work's contract is on the base branch, or lands in the same change.
-What `arc review local attest` refuses, stops or records under that contract is that work's design.
+At minimum, that contract is expected to guarantee:
+
+- a run that is the author's own never counts as the review;
+- a run whose caller supplied the author's reasoning counts only with the Owner's acceptance of it;
+- `arc review local attest` decides both from the evaluators' disclosures.
+
+How disclosure works, and what counts as the author's reasoning, is that work's design.
 
 One case stays open: a result submitted to `arc review local attest` carries no proof that it came from its evaluator's
 process, so a report or final result altered under its evaluator's name before submission shows in no disclosure. It
@@ -308,7 +325,7 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **Emptying the list drops a review under way.** A project that sets `[]` mid-review owes nothing for that review
   once its work in flight ends, unless a stored hosted reservation holds it (D3).
 - **Silent flip on update.** A project that kept the shipped `[]` can get local review when ARC's files update, with no
-  notice, and one with its own list gets a merge conflict on that line to resolve. This is accepted under D6.
+  notice, and one with its own list can get a merge conflict on that line to resolve. This is accepted under D6.
 - **Tests change with the default.** Tests and fixtures that rely on an unconfigured project resolving the standard
   lane as `no-op` either set `[]` explicitly or expect the local path. The existing test that empties the list after a
   material fix and expects local prepare's fallback changes to expect the refusal (D3). Updating them is part of this
@@ -337,18 +354,21 @@ cases found in review for criteria 5 to 9, each with its command.
    complete pass.
 5. With `review.standard_sources: []` and nothing in flight, `arc review local prepare` refuses a fresh admission for a
    work unit and for an Errand, records no pass, and its remedy names `review.standard_sources`, for a fresh subject
-   and for one with a recorded pass after material fixes. With an admitted operation in flight, it replays that
-   operation as today. For a work unit holding a stored standard-review reservation, it behaves as today.
-6. With `review.standard_sources: []`, nothing in flight and an exact pull request open at the subject's head, review
-   status reports `routedObligation.state` as `settled` for a `full`-protection Errand claim, whether it has no recorded
-   progress, recorded passes at a moved head, or passes at its ceiling. For a work unit with no stored reservation and
+   and for one with a recorded pass after material fixes. With an admitted operation in flight, its lane attempt
+   recorded, it replays that operation as today; an operation record with no lane attempt meets the refusal. For a
+   work unit holding a stored standard-review reservation, it behaves as today.
+6. With `review.standard_sources: []` and an exact pull request open at the subject's head, review status reports
+   `routedObligation.state` as `settled` for a `full`-protection Errand claim in place of `review-required` and
+   `approval-required`, whether it has no recorded progress, recorded passes at a moved head, or passes at its ceiling.
+   A claim with a pending action or a host reply still owed keeps today's result. For a work unit with no stored reservation and
    its other prerequisites settled, including one that retains a local attempt, `arc review pre-publication` returns
    `candidate-publish-ready` with no reservation, and review status, once its pull request is open, reports
    `routedObligation.state` as `settled`. With a findings response pending, pre-publication keeps today's stop until it
    is performed.
 7. With `review.standard_sources: []`, `arc review resolve` for an Errand returns `no-op` for the standard lane, with a
-   recorded attempt and with the Owner's forced source. A findings response to a result admitted before the list
-   emptied reports that no further pass follows. For a work unit holding a stored hosted reservation,
+   recorded attempt and with the Owner's forced source. For a subject with no stored reservation, a findings response
+   to a result admitted before the list emptied, with a material fix in its proposal, projects no successor: no next
+   pass and no ceiling decision. For a work unit holding a stored hosted-first reservation, it projects as today. For a work unit holding a stored hosted reservation,
    `arc review pre-publication` recomposing from a pending boundary returns an envelope whose reservation keeps its
    sources in order.
 8. With the default list, `arc review pre-publication` for a work unit whose selected target is a private delivery
