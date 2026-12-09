@@ -136,6 +136,10 @@ reviewed versions.
 - **Approved** (the Owner, 6:22 pm CT, "yes"): the five fixes, and option (a) for D7. D1 lands on the landing test, with
   the relay case named. `review-evaluator-launch` depends on this unit, so D1 does not wait for it. Fix check round 4
   was approved.
+- Fix check round 4: prompt `818a9ef0…`, report `ea2ab4c3…`, settled spec `b68b12cf…`, notes `acbd9be5…`. 2 major
+  and 1 minor, all in round 3's repairs. The fixes: review status needs an exact open pull request before it reads an
+  obligation; the inventory separates a replayed boundary from a recomposed one; D7's open case is restated, since the
+  evaluator submits to attest itself. Approved by the Owner, 6:34 pm CT, with fix check round 5.
 
 ### Test inventory from the spec review
 
@@ -160,7 +164,10 @@ commands, not policy helpers; this list is where task generation starts, not a c
         - An Errand claim whose head moved after earlier completed passes reads as today.
         - An Errand claim with a terminal result at the current head reads as today.
     - `arc review pre-publication`:
-        - A stored reservation restores its own sources after composition (`applyCarriedStandardReviewReservation`).
+        - A stored reservation restores its own sources when the boundary is composed again: from a pending boundary,
+          the newly composed envelope keeps the reservation's sources in order (`applyCarriedStandardReviewReservation`).
+        - A stored publish-ready boundary replays without composing (`readAdvancedPrePublicationReentry`); test it as a
+          separate case, so a replayed reservation does not stand in for the recomposed one.
         - A work unit with a local attempt keeps today's result after the list empties. Today composition rejects the
           attempt's source, since `[]` no longer lists it.
 - **The change-request lookup (criterion 9).**
