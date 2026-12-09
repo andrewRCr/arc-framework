@@ -4,7 +4,9 @@ import { compileResumeContext, compileStateFreshness } from "../../src/commands/
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import { createRefStore } from "../../src/lib/store/create.js";
-import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
+import { runCohortRename } from "../../src/lib/store/cohort-rename.js";
+import { RecordReferenceSchema, type RecordReference } from "../../src/lib/store/identity.js";
+import type { StoreRecord } from "../../src/lib/store/read.js";
 import { writeMetaOwner, writeMetaSessionContext } from "../../src/lib/store/kinds/meta/writers.js";
 import { createAgendaFixtureInput } from "../helpers/agenda-fixtures.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -125,8 +127,7 @@ it("reports the unit's own cohort record, resolved by exact owner, and no other 
   expect(note?.text).toContain("cohort/document cohort-one");
   expect(note?.text).not.toContain("cohort-two");
   const cohortReads = read.mock.calls.map(([input]) => input).filter(input => input.reference.kind === "cohort/document");
-  expect(cohortReads.map(input => input.asOf === undefined ? "current" : "end")).toEqual(["current", "end"]);
-  expect(cohortReads[1]?.reference.owner).toEqual(own.reference.owner);
+  expect(cohortReads.map(input => input.asOf === undefined ? "current" : "end")).toEqual(["end"]);
 });
 
 it.each([
@@ -151,4 +152,41 @@ it.each([
 
   const note = await compileStateFreshness(store, baseline, item.reference, "cohort-one");
   expect(note?.text).toContain("cohort/document cohort-one");
+});
+
+it("reports the unit's cohort edits when another cohort is renamed to its name after the comparison's end is read", async () => {
+  const { a } = await refSyncFixture();
+  const store = a.store;
+  const edit = { verb: "save", lifecycleAction: "edit" } as const;
+  const cohort = (name: string) => RecordReferenceSchema.parse({ kind: "cohort/document", owner: { type: "cohort", name } });
+  const doc = (name: string, purpose: string) => `# Cohort: \`${name}\`\n\n**Purpose:** ${purpose}\n`;
+  const put = async (reference: RecordReference, content: string, expected: StoreRecord["version"] | null,
+    provenance: { verb: string; lifecycleAction: string } = edit) => {
+    success(await store.write({ action: "put", reference, content, expected: expected ?? null, provenance,
+      ...(reference.kind === "work-item/meta" ? { placement: { kind: "active" as const } } : {}) }));
+    return success(await store.read({ reference }));
+  };
+  const original = await put(cohort("cohort-one"), doc("cohort-one", "Original purpose."), null);
+  const successor = await put(cohort("cohort-two"), doc("cohort-two", "Other purpose."), null);
+  const meta = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "entering" } });
+  const unit = await put(meta, makeMetaFixture("entering", { owner: "andrew", cohort: "cohort-one" }), null,
+    { verb: "start", lifecycleAction: "start" });
+  const baseline = success(await store.version());
+  const edited = await put(original.reference, doc("cohort-one", "Edited purpose."), original.version);
+  const successorOwner = successor.reference.owner;
+  const successorUid = "uid" in successorOwner ? successorOwner.uid : undefined;
+  if (successorUid === undefined) throw new Error("The other cohort has no UID.");
+  const readVersion = store.version.bind(store);
+  const versioned = { ...store, version: async () => {
+    const captured = await readVersion();
+    await put(unit.reference, makeMetaFixture("entering", { owner: "andrew" }), unit.version);
+    success(await store.write({ action: "remove", reference: edited.reference, expected: edited.version ?? null,
+      provenance: { verb: "cohort-remove", lifecycleAction: "remove" } }));
+    const renamed = await runCohortRename(store, successor, { operand: successorUid, targetSlug: "cohort-one" });
+    expect(renamed, JSON.stringify(renamed)).toMatchObject({ status: "renamed" });
+    return captured;
+  } };
+
+  const note = await compileStateFreshness(versioned, baseline, unit.reference, "cohort-one");
+  expect(note?.text).toContain("cohort/document cohort-one by save");
 });

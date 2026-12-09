@@ -194,25 +194,18 @@ export async function compileStateFreshness(store: FreshnessStore, baseline: Sta
 }
 
 /**
- * The unit's own owner and, when its meta names one, the exact owner of the cohort the comparison's end holds.
- *
- * A read by name at a saved version selects every archived quarter, so the current read supplies a candidate UID
- * and a read bound to that UID confirms it at the comparison's end. The name is read at the end only when the
- * current state holds no such cohort or the end does not hold the current one.
+ * The unit's own owner and, when its meta names one, the exact owner of the cohort the comparison's end holds under
+ * that name. Reading the name at that state keeps the selection right when the cohort is removed, replaced or renamed
+ * after it.
  */
 async function unitOwners(store: FreshnessStore, unit: OwnerIdentity, cohort: string | null,
   current: StateVersion): Promise<OwnerIdentity[] | Note> {
   const name = cohort?.split("/").at(-1);
   if (name === undefined) return [unit];
   const reference = recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name }));
-  const live = await store.read({ reference });
-  if (live.status === "ok") {
-    const bound = await store.read({ reference: live.result.reference, asOf: current });
-    if (bound.status === "ok") return [unit, bound.result.reference.owner];
-  } else if (live.refusal.code !== "not-found") return unavailableFreshness(live.refusal);
-  const atEnd = await store.read({ reference, asOf: current });
-  if (atEnd.status === "ok") return [unit, atEnd.result.reference.owner];
-  return atEnd.refusal.code === "not-found" ? [unit] : unavailableFreshness(atEnd.refusal);
+  const read = await store.read({ reference, asOf: current });
+  if (read.status === "ok") return [unit, read.result.reference.owner];
+  return read.refusal.code === "not-found" ? [unit] : unavailableFreshness(read.refusal);
 }
 
 /**
