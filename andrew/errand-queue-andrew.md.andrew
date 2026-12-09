@@ -72,3 +72,8 @@
 - _Rank:_ `aN`
 - _Id:_ `a7c8e31a`
 
+### **Make projection catch-up linear for a long-idle checkout, and add a rebuild**
+- _Inbox:_ `personal`
+- _Rank:_ `a5`
+- _Id:_ `7f8cad9b`
+
