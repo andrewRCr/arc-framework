@@ -1,0 +1,155 @@
+findings:
+  - title: The equal-tip skip changes which state session start and push can see
+    severity: major
+    locus: "Draft lines 457–464, D21, and the ADR disposition at lines 810–811"
+    evidence: >
+      lib/store/ref/sync-merge.ts:mergeCapturedSyncRef restarts when the locked tip differs from the capture.
+      prepareSyncMerge can then fast-forward a local ancestor to the incoming tip. lib/store/ref/push.ts:
+      publishListing leases a live work ref on its tracking tip. A read-only probe of
+      push-listing.ts:pushListingIncludesTracking confirmed that matching tracking and incoming tips bypass
+      the ancestry check on the local tip.
+    rationale: >
+      For a rewind between capture and the old lock, today's pull can restore the incoming tip. With the
+      skip, session start can report the ancestor and push can publish it under the unchanged remote lease.
+      A later pull then has no newer remote tip to restore. The wider-window explanation leaves the draft's
+      same-state and timing-only claims unresolved.
+    fails: "Closure, behavioral grounding, and propagation of D21's third case."
+
+  - title: The Store result types do not provide the immutability that sharing relies on
+    severity: major
+    locus: "Draft lines 289–293 and 673–675, D15 and D22"
+    evidence: >
+      lib/store/contract.ts returns StoreRecord and ListingOutcome from read and list. Their schemas in
+      lib/store/read.ts expose mutable properties and arrays, including conflicts and aliases.
+      lib/store/registry.ts:RecordParser returns unknown, and lib/store/ref/codec.ts:decodeRecord exposes
+      the parsed data in fields. review-evidence/proto4-report.md excluded custom parser results with
+      mutable internal slots, accessors, or cycles from shared semantic fields and full records.
+    rationale: >
+      An ordinary typed caller can change a shared record or array and affect a later read. The proposed
+      rule also leaves no compatible fallback or count treatment for the parser results that the prototype
+      excluded.
+    fails: "Closure, behavioral grounding, and new failure in the replacement for the immutable-result rule."
+
+  - title: Keeper failure does not determine the freshness result
+    severity: major
+    locus: "Draft lines 219–228 and 828–840, D10"
+    evidence: >
+      lib/store/ref/manifest.ts:saveCapturedManifest writes the trees before attempting the keeper update
+      and returns the token even when the transaction reports lost-race. manifest-read.ts:readRefManifest
+      resolves the objects by ID without consulting the keeper. commands/agenda/context.ts:
+      compileStateFreshness returns early on token equality and otherwise calls changes. The source probe
+      exercised both the equality return and a successful comparison after version returned a computed token.
+    rationale: >
+      A keeper failure can leave a usable manifest. D10 says freshness reports unavailable, while For the
+      spec leaves that outcome open. A retention outcome for seed export and a freshness result based on
+      manifest availability are distinct decisions.
+    fails: "Closure, behavioral grounding, and propagation of D10's failure policy."
+
+  - title: The computed session version can escape through the status JSON
+    severity: major
+    locus: "Draft lines 219–228 and 838–840, D10"
+    evidence: >
+      lib/errand/store-discovery.ts:acquire copies Store.version into asOf for both Errands and claims.
+      lib/locus/store-identities.ts:projectStoreIdentityDiscovery preserves that field on complete and absent
+      results. The source probe confirmed both serialize it. commands/status/run.ts returns the frame as
+      derivedLocusState, and handlers/status.ts emits the result as JSON.
+    rationale: >
+      The draft gives the session a computed token even when it cannot retain the corresponding manifest.
+      The current wire projection can export that token as an asOf anchor even when a later invocation
+      cannot resolve it. The export policy covers the seed and leaves these fields unspecified.
+    fails: "Propagation and completeness of D10's version consumers and new failure at the JSON boundary."
+
+  - title: The locus frame still lists project Errands and reports their diagnostics
+    severity: major
+    locus: "Draft lines 397, 407–410 and 428–436, D18"
+    evidence: >
+      lib/locus/derived-evidence.ts:acquireDerivedLocusEvidence calls readStoreIdentityEvidence for a ref-store
+      frame. lib/locus/store-identities.ts calls acquireStoreErrands independently of the Errand slot and
+      preserves its diagnostics in projectStoreIdentityDiscovery. lib/locus/derived-reader.ts includes that
+      discovery in the frame returned by commands/status/run.ts. The source probe preserved a diagnostic
+      for an unrelated Errand.
+    rationale: >
+      Skipping the dedicated Errand slot's acquisition removes one listing. Unit entry still lists active
+      project Errands and can emit an unrelated malformed-record diagnostic in
+      derivedLocusState.identityDiscovery.errands. The inventory needs to account for the frame's use of
+      Errand evidence and its published discovery results.
+    fails: "Closure, behavioral grounding, and propagation and completeness of D18."
+
+  - title: Incremental projection refresh still performs both backend inventory listings
+    severity: major
+    locus: "Draft lines 474–478 and inbound 915f593c at line 872"
+    evidence: >
+      lib/store/projection/refresh-plan.ts calls planOwnerRefresh when a primary changes.
+      refresh-owners.ts:planOwnerRefresh constructs its inventory with input.source as the source.
+      desired-paths.ts passes it to selectProjectionView. The probe of view-selection.ts:readViewInventory
+      issued both listings at the supplied version. record-source.ts:memoizeQuery keys on the full request,
+      so the meta and Errand requests remain distinct.
+    rationale: >
+      Initial materialization and full rebuild can answer both requests from a held family inventory.
+      Incremental refresh, including when the start hook catches up a changed primary, still reaches the
+      backend for each listing. Putting plain status on the command session leaves that caller uncovered.
+    fails: "Closure, behavioral grounding, and completeness of the projection-selection caller inventory."
+
+  - title: The dependency assertion can pass without resolving the seeded names
+    severity: major
+    locus: "Draft lines 530–536 and 551–558, D22–D23"
+    evidence: >
+      lib/status/store-project-dependencies.ts:resolveRetired reports an abandoned target as unsatisfied with
+      a dependency-retired warning. lib/status/project-view.ts:classifyDependencyEdge also marks a missing
+      target unsatisfied when no resolution was supplied. The source probe confirmed equal satisfaction with
+      different warning codes. classifyDependencies and rowOf preserve the same written edge in dependsOn.
+    rationale: >
+      The revised fixture requires lookup-eligible names. It still allows a test to assert the written
+      blocked edges alone. All sixty abandoned edges can pass that assertion with the lookup path omitted.
+      The assertion needs an observable that distinguishes resolution from the fallback for each seeded name.
+    fails: "Closure and completeness of the latency check's workload assertion."
+
+  - title: Carrying the first pull forward leaves a second pull's stop unspecified
+    severity: major
+    locus: "Draft lines 245–253, D12"
+    evidence: >
+      lib/store/ref/pull.ts:pullRefStoreOnce keeps observations per remote within one native pull.
+      lib/store/operational-sync-bindings.ts:projectPull reduces successful results to a status with notices
+      and advisories. lib/store/operational-sync.ts:PullResultSchema has no independent changed flag, and
+      lib/session-init/store-user-pull.ts:describeStorePull uses the result status to derive summary and actions.
+    rationale: >
+      The draft covers a first pull that changed state followed by a second noop. If the second pull instead
+      needs designation or fails in transport, keeping the first status can hide the current stop. Keeping
+      the second status can hide the earlier applied changes. The carry-forward rule leaves that combination
+      undecided.
+    fails: "Closure and new failure behavior of D12's restart."
+
+  - title: An empty refmap still allows the delivery fetch to update tags
+    severity: major
+    locus: "Draft lines 205–217 and D9 at lines 723–725"
+    evidence: >
+      lib/delivery/git-landing-result.ts:observeGitDeliveryLandingResult uses a named remote and leaves tag
+      mode enabled. A Git 2.55 dry run with --refmap= and the remote's configured tagOpt=--tags reported a
+      new tag from a local advertisement. The same probe with default tag mode reported no tag.
+      review-probes/advertise-tags.py served the advertisement, and the ref listing hash stayed identical.
+    rationale: >
+      Empty refmap suppresses configured tracking mappings. The remote's tag mode can still change refs/tags,
+      so the promise that the shared delivery helper writes no ref is too broad.
+    fails: "Behavioral grounding and propagation of D9's fetch claim."
+
+  - title: The underscore loss occurs when the former name is otherwise undiscovered
+    severity: minor
+    locus: "Draft lines 421–425, D20"
+    evidence: >
+      lib/work-unit/store-reconcile-context.ts:artifactAliasCandidates builds one candidate set across all
+      acquired records. lib/work-unit/reference-reconcile.ts:planReferenceReconcile scans each artifact for
+      known transitions, and its slugOffsets accepts underscores. The source probe found the italicized
+      occurrence once an ordinary mention in another artifact supplied the name.
+    rationale: >
+      The repair records the loss for a former name discovered only through an underscore-delimited mention.
+      Its blanket wording also excludes mentions the reconcile can already report when the name is known.
+    fails: "Behavioral grounding and propagation of D20's exception."
+
+withstood:
+  - The personal inbox guard is now described at the pre-write re-read. The batch forwards no transition observations, and the draft explicitly limits both applies' coverage of arrivals after planning.
+  - D6 removes the circular go/no-go and propagates the fixture-first build order. The long-idle case limits its own evidence to starts and parses, and Alternative D leaves tenfold full-command latency to measurement.
+  - Routing the delivery executor through RefOperationScope.invoke reaches the reader reset. The store's cat-file lacks the replacement-disabling flag that copy-key.ts supplies.
+  - The personal-reference membership refusal survives a shared snapshot. The probe returned version-conflict when the lookup selected a cohort outside the authority listing. The primary inbox rebinding rule reaches the closed-over reader used by both relevant slots.
+  - ADR-043 at d0f7a97d37 scopes the decision to in-memory answers. The commit sits on the git-read-reuse branch and is absent from main.
+
+verdict: "Andrew, the fold leaves material findings unresolved and introduces new defects. Scope fold, runner independent, no session files loaded. Both draft versions were available. The notes review-record diff and named state-store records were unavailable."
