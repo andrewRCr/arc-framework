@@ -260,13 +260,9 @@ A mechanics-narrating line no verb covers is a **verb-gap signal** — surface i
 
 ## Commit Conventions (self-hosting)
 
-The universal format lives in the [commit-format][commit-format] and [commit-footer][commit-footer] methods. One
-project-specific adherence rule applies on top, because this repository is ARC:
-
-**`(arc)` is not the default scope here.** It marks edits to installed ARC artifacts, which is no signal in a repo
-where everything is ARC. Prefer the narrowest descriptive locus — `fix(brief)`, `fix(hook)`, `fix(strategy)`,
-`fix(method)`, `chore(backlog)`, `feat(session-init)` — and omit the scope for a genuinely cross-cutting change with
-no narrower home; lifecycle-ceremony commits (`chore(arc): verify/integrate/archive/handoff …`) keep `(arc)`.
+The universal format lives in the [commit-format][commit-format] and [commit-footer][commit-footer] methods. Here
+`(arc)` names no locus, since everything is ARC: the commit-message hook refuses it outside lifecycle-ceremony subjects
+and names the narrower scopes to use.
 
 ## Package-Project Sync
 
