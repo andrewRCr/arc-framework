@@ -911,3 +911,12 @@ The draft holds each decision, by subject. Settled so far:
   7:10 am CT as stated limits, the push race's premise corrected. The decisions of 7:53 am CT are not listed, since
   this pass tests them.
 - **Cap rule:** at this loop's cap the spec is accepted with a carried list (the Owner, 7:17 am CT).
+- **Author correction held for this pass's disposition set** (not applied mid-pass, so the reviewed copy stays the
+  stored one): Delivery boundary says a member's fix propagation "has not been read" in `review-fix-continuation.ts`
+  and `suffix-rematerialization.ts`. Both were read at source on 2026-12-09: the first imports only the
+  `CandidateVerificationApplicability` type and reads no Candidate record, and the second reads none. The sentence
+  becomes a statement that neither reads the record (`delivery-rebuild-continuity`'s session read the same at
+  `0d68965f6e`).
+- **`delivery-rebuild-continuity`'s D1 (8:31 am CT):** this spec states only review's moved-head form in
+  `strategy-integration`; that unit writes the general covered-input sentence and sends its wording before either spec
+  fixes it. Review's form is the content comparison (D1.3), so base movement alone can end a carry.
