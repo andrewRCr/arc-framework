@@ -1,0 +1,109 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. This prompt names none of them.
+
+The repository is checked out read-only at commit `a6cb1bece0`. All paths below are relative to the repository root.
+You may write only under `review-probes/`, for example scratch scripts or probe output. You may run checks, such as a
+single test file with `npm run -s test:file -- <repository-relative-test-path>`, routing heavy runs through
+`arc-offload` when it is available; do not edit any other file.
+
+Rubric:
+
+Apply the `task-audit` method at `full` depth (`.arc/system/methods/task-audit.md`): its grounding floor, which runs
+`source-grounding` at `artifact` scope (`.arc/system/methods/source-grounding.md`), plus its eight-category analysis
+(unexposed assumptions, masked design decisions, codebase drift, ordering and dependency risks, scope ambiguity,
+interface contracts, test strategy gaps, missing acceptance criteria). Scope: the whole task list
+(`tasks-local-review-default.md`), every phase, against its upstream spec and the code it will execute in. Map
+severities per those two methods' severity interpretations into `critical` / `major` / `minor`.
+
+Gate question: is this task list ready for implementation? That is, is every claim it makes about shipped code
+grounded at source, does it cover every decision and success criterion of the spec and every case the spec says its
+notes' test inventory lists, and can each task be executed as written, in its order, to the outcome its Goal names?
+
+Formatting conventions for task lists are in `.arc/reference/strategies/arc/strategy-task-list-formatting.md`; consult
+them only where a format question bears on executability.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/tasks-local-review-default.md` — the task list under review
+- `.arc/active/current/spec-local-review-default.md` — its spec, the upstream authority
+- `.arc/active/current/notes-local-review-default.md` — the work unit's companion notes, which the task list and the
+  spec cite (its test inventory, and the task-generation sections)
+
+Key files, not necessarily complete (all under `packages/arc-framework/` unless noted):
+
+- `src/lib/config/schema.ts`, `src/lib/config/status-reader.ts`, `src/commands/config/validate.ts`
+- `arc/system/arc-config.yml` and the repository's `.arc/system/arc-config.yml`
+- `src/scripts/review-gate/policy/review-policy-driver.ts`, `src/scripts/review-gate/policy/review-policy-evidence.ts`
+- `src/scripts/review-gate/runtime/local-prepare.ts`, `src/scripts/review-gate/runtime/local-prepare-composition.ts`,
+  `src/scripts/review-gate/runtime/local-reserved-obligation.ts`, `src/scripts/review-gate/runtime/local-pending-replay.ts`,
+  `src/scripts/review-gate/runtime/local-correction-context.ts`, `src/scripts/review-gate/change-request.ts`
+- `src/scripts/review-gate/status-errand.ts`, `src/scripts/review-gate/status-composition.ts`
+- `src/scripts/review-gate/runtime/respond-composition.ts`, `src/scripts/review-gate/runtime/fix-consequence.ts`,
+  `src/scripts/review-gate/runtime/provisional-pass-assessment.ts`, `src/scripts/review-gate/runtime/response-report.ts`
+- `src/scripts/review-gate/policy/pre-publication-request.ts`, `src/scripts/review-gate/policy/pre-publication-procedure.ts`,
+  `src/scripts/review-gate/policy/pre-publication-composition.ts`, `src/scripts/review-gate/core/pre-publication-remedy.ts`,
+  `src/scripts/review-gate/core/review-command-envelope.ts`, `src/scripts/review-gate/core/review-command-error-codes.ts`
+- `src/handlers/review.ts`, `src/handlers/review-pre-publication-persistence.ts`
+- `src/commands/init.ts`
+- `arc/system/workflows/arc/initial-setup/01_verify-and-configure.md`, `arc/system/methods/code-review.md`,
+  `arc/system/workflows/arc/supplemental/run-errand.md`, and their copies under the repository's `.arc/system/`
+- tests: `__tests__/e2e/publication-spine.e2e.test.ts`, `__tests__/e2e/errand.e2e.test.ts`,
+  `__tests__/integration/review-gate-workflows.test.ts`, `__tests__/integration/review-status-errand-correction.test.ts`,
+  `__tests__/unit/init.test.ts`, `__tests__/unit/config/schema.test.ts`, `__tests__/unit/config/status-reader.test.ts`
+- `packages/arc-framework/eslint-suppressions.json` (the size-gate baseline) and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  (project quality gates, package-project sync)
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
