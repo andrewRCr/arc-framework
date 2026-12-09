@@ -496,4 +496,69 @@ Findings, in the report's order, each with where it is answered:
 - **Not verified:** that Commander answers `--help` and `--version` before any `preAction` hook; it is stated as an
   assumption and a first-run scenario.
 
+### Fourth loop
+
+#### Pass 1 of 2 (2026-12-08)
+
+- **Version reviewed:** draft `bd1c02236ba04cb6545216b59575c5ef093a04115d4db4358050cc303afd3f42`; notes
+  `b52bf7e4ac1fa0ee427d1df8f864d87895d124924f116b99ef1b577ba53760f8`. The Owner approved the fresh loop at 6:57 pm CT
+  ("yes").
+- **Look:** one fresh reviewer, headless Codex on the registry's review route, on a rebuilt disposable clone at
+  fc3d5274b3, given the ended third loop's findings as context. Runner: independent, no author-side session files
+  loaded. 922 s. Look files: prompt `e27edbe1c4aa96a3facd7786ab09f26e73ff4c54a61bbd2d3b21e663327930f2.md`; report
+  `ae312a910f4575295b85eb6ac7e29dcb7a03a5e0acbee9eb465ccccb436d8ace.md`.
+- **Result:** 15 findings, verified at source as 1 critical, 11 major and 3 minor. By cause: where a stopped run lives
+  (5), chunk contributors (3), what an acceptance is bound to (1), the line at publication (1), recognising a review
+  root (1), delivery members (2), corrections (2).
+- **The author's readiness claim before this pass rested on lint and searches, not a full read;** four of the 15 were
+  inconsistencies a full read would have caught. The whole draft was read end to end after this pass's answers went in,
+  and that read changed the Decisions list, the ADR dispositions and two scenarios.
+- **Review bar:** the Owner's of 7:21 pm CT, relayed by the project manager and confirmed in its binding file: a wrong
+  claim about today's code is material only where a decision would change; a trend counts causes; a rule that would have
+  to hold across a race stops and redoes, with its frequency and cost stated.
+- **Approval:** the complete set, approved on 2026-12-08 at 7:26 pm CT ("ok, agreed"): the fixes; a stop writes nothing,
+  undoing the stored stop of 6:47 pm, with inbound entry `2ab1e147` in `review-evaluator-launch`; delivery members
+  unchanged, with inbound entry `71f74dd2` in `delivery-rebuild-continuity`; pass 2 after a full read. The project
+  manager checked the two narrowings first (the 4:54 pm route-out rule).
+
+Dispositions, in the report's order:
+
+- **F1** (critical; `fix`; Chunk contributors). The prepared state records `scopeMode` (`ReviewScopeModeSchema`), so a
+  chunked result that lists no contributor disclosure is stopped as a missing disclosure. The draft's entry read wrongly
+  said the prepare request has no chunk field.
+- **F2** (major; `fix`; What an acceptance is bound to). `createLocalReviewAdmission`'s operation-id preimage has no
+  native work-item UID. The acceptance digest also covers the work item the operation reference resolves to.
+- **F3** (major; `fix`; Where a stopped run lives). A rerun in flight left the first stop on re-entry. Dissolved: a stop
+  writes nothing (the Owner, 7:26 pm CT, undoing the stored stop of 6:47 pm).
+- **F4** (major; `fix`; Where a stopped run lives). The stored stop against the root's expiry and a rematerializing
+  prepare. Dissolved with the stored stop.
+- **F5** (major; `fix`; Chunk contributors). A successor's earlier findings were checked two ways. One rule: checked
+  against the lane's recorded results only; the missing-disclosure rule applies to this pass's contributors.
+- **F6** (major; `fix`; Where a stopped run lives). A moved head retired the attempt holding the stop. Dissolved with
+  the stored stop.
+- **F7** (major; `route`; Delivery members). `confirmLocalReviewTarget` verifies a member's pins and does not rederive
+  its head. Delivery members are unchanged and not designed here; routed to `delivery-rebuild-continuity` as inbound
+  `71f74dd2`. The draft's claim that every moved head reads `stale-target` is corrected to work units and Errands.
+- **F8** (major; `route`; Delivery members). The lane read cannot select a private member's receipt. Routed with F7 as
+  `71f74dd2`.
+- **F9** (major; `fix`; The line at publication). `readNextContext` takes the last terminal standard attempt across
+  current and inherited owners. The lane read returns the line of the last local result in the lane's history, with the
+  head it reviewed.
+- **F10** (major; `fix`; Chunk contributors). Two remedies for one omitted answer. One rule: the same evaluator supplies
+  it; a rerun is for an answer it cannot give.
+- **F11** (major; `fix`; Where a stopped run lives). A standalone approval before the rerun could repeat. The discarded
+  run's findings are compared after the rerun and go to the Owner in the rerun's own ask.
+- **F12** (major; `fix`; Recognising a review root). A checkout whose path only looks like a root. The match is
+  confirmed against the repository's Git common directory.
+- **F13** (minor; `fix`; Correction). The seed's checkout and the audit's directory are described separately.
+- **F14** (minor; `fix`; Where a stopped run lives). No ADR disposition for the stored stop. Dissolved with it.
+- **F15** (minor; `fix`; Correction). The frontline path's removal is `frontline-lane-removal`'s, not
+  `local-review-default`'s.
+
+- **Author grounding of the repairs:** `scopeMode` in `LocalReviewStateSchema` and in the operation id's preimage
+  (`createLocalReviewAdmission`), which has no work-item UID; `LocalPrepareRequestSchema`'s fields;
+  `LaneAttemptSchema`'s `headSha`, `terminalProducer`, `sourceId` and optional `local`; `resolveRepoRoot` returning the
+  first registered worktree; Commander 15.0.0 answering help before `preAction` hooks and version on its option event;
+  `resumeLocalReviewFromWorkingState` and `replayReadyLocalAdmission` for a pending review.
+
 ---
