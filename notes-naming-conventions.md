@@ -184,11 +184,13 @@ session (§ Execution rules 8), so the range resumes in a fresh session from thi
 | 1.7  | none                       | `arc task close 1.7 --state-only`                                          |
 | 2.1  | none                       | `arc task close 2.1 --state-only`                                          |
 | 2.2  | `151e916ee4`               | `arc task close 2.2 --commit 151e916ee4`                                   |
+| 2.3  | `4679129d4f`               | `arc task close 2.3.a 2.3.b 2.3.c --commit 4679129d4f`                     |
 
 **Owed at the range's approval.** Phase 1's Windows and macOS run (rule 11) needs the branch pushed. Its selection is
 narrowed by `DEV-RULES.PROJECT` § Platform feedback at phase close, since `vitest list --changed 6ba21605e7` selects
 2,418 of 3,065 test files: the phase's changed test files, the tests named for its changed source modules, and the
-tests that import its changed fixtures, 332 files in 24,856 characters at `b8216fc208`.
+tests that import its changed fixtures, 332 files in 24,856 characters at `b8216fc208`. Phase 2's run, from `b8216fc208`, is
+narrowed the same way, since the change selects 2,367 test files: 183 files in 14,056 characters at `4679129d4f`.
 
 ## Leftover-term check
 
@@ -246,6 +248,7 @@ class.
 - a stored `Current Workflow` value (`prepare-`, `integrate-`, `verify-work-unit`) in the files that read it;
 - the stored ref paths in `lib/store/registry.ts`, and in tests that name `<person>/USER-INBOX.md.<person>`;
 - the personal-store keys under `work-unit/` in the store-boundary fixtures;
+- the tests that name an old inbox on purpose (`KEPT_INBOX_TESTS`), and the dated ADR lines that name one;
 - the old spellings `SURFACE_NAME` keeps;
 - the kept `USER-INBOX.md` Markdown exclusions;
 - the personal inbox's stored `Work Unit` section name;
@@ -707,7 +710,37 @@ const EXACT: Array<{ sense: string; file: string; includes: string }> = [
 
 const TEST_FIRST_METHOD = /test-first\.md|test-first\.(?:override|default)|name: test-first|^\s*-\s+test-first\s*$|`test-first` method|test-first method|\[test-first\]|methods-tf|methods\/test-first/;
 
+/** Test files that name an old inbox on purpose, each with its sense; only the two old inbox names are allowed. */
+const KEPT_INBOX_TESTS: Record<string, string> = {
+  "integration/check-projected-selection.test.ts": "an old laid name planted to show it withheld or excluded",
+  "integration/markdown-file-lint.test.ts": "an old laid name planted to show it withheld or excluded",
+  "integration/markdown-fix.test.ts": "an old laid name planted to show it withheld or excluded",
+  "integration/markdown-selection-admission.test.ts": "an old laid name planted to show it withheld or excluded",
+  "integration/markdown-selection-recipes.test.ts": "an old laid name planted to show it withheld or excluded",
+  "integration/markdown-worktree-lint.test.ts": "an old laid name planted to show it withheld or excluded",
+  "integration/store/projection/materialization.test.ts": "an old laid name planted to show it withheld or excluded",
+  "integration/store/projection/status.test.ts": "an old laid name planted to show it withheld or excluded",
+  "unit/markdown/staged-gate.test.ts": "an old laid name planted to show it withheld or excluded",
+  "integration/eslint-architecture-rows.test.ts": "the old spellings the surface-name lint keeps",
+  "unit/eslint-architecture-imports.test.ts": "the old spellings the surface-name lint keeps",
+  "integration/store-ref-key-admission.test.ts": "the store's own key or ref path",
+  "integration/store-ref-personal-paths.test.ts": "the store's own key or ref path",
+  "unit/lib/store/ref-key-admission.test.ts": "the store's own key or ref path",
+  "unit/lib/store/registry.test.ts": "the store's own key or ref path",
+  "unit/lib/store/stored-path.test.ts": "the store's own key or ref path",
+  "unit/lib/store/record-links.test.ts": "a link fixture's file name, which the record-link rule ignores",
+  "integration/teardown.test.ts": "the dormant shapeForFile path",
+  "unit/user-sync-merge.test.ts": "the dormant shapeForFile path",
+  "fixtures/legacy-pull-request-template.txt": "a historical fixture",
+};
+
+/** ADRs whose old inbox names sit in dated statements of what was true then. */
+const DATED_INBOX_ADRS = ["adr-012-adopt-unified-user-directory-model.md", "adr-019-work-unit-lifecycle-reform.md",
+  "adr-021-introduce-errand-work-class.md", "adr-022-managed-operational-state-documents.md"];
+
 const ALLOW: Array<{ sense: string; test: (m: Match) => boolean }> = [
+  { sense: "a dated statement in an ADR naming an old inbox", test: (m) => (m.term === "USER-INBOX" || m.term === "ATOMIC-INBOX") && DATED_INBOX_ADRS.some((f) => m.file === `.arc/reference/adr/${f}`) },
+  { sense: "a test that names an old inbox on purpose (KEPT_INBOX_TESTS)", test: (m) => (m.term === "USER-INBOX" || m.term === "ATOMIC-INBOX") && m.file.startsWith(`${PKG}__tests__/`) && KEPT_INBOX_TESTS[m.file.slice(`${PKG}__tests__/`.length)] !== undefined },
   { sense: "reviewed site (exact entry)", test: (m) => EXACT.some((e) => e.file === m.file && m.context.includes(e.includes)) },
   {
     sense: "stored or machine-read token: a kind, code, schema key, flag or JSON value carrying the old term",
