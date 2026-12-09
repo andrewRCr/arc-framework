@@ -38,19 +38,19 @@ to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base 
   `local-review-default`'s design review). A review under way keeps the stops the code already computes for it: a work
   unit's holds until it is run, cancelled or answered, and an Errand's drops except where one of them applies; a work
   unit's stored hosted reservation keeps its sources (`local-review-default`'s D3 and D4; the Owner, 7:12, 8:01 and 8:31
-  pm CT). Whether an Errand's should hold is `review-orchestration-right-sizing`'s inbound entry `037c7786`. A work
-  unit's Owner-accepted stop is honored before any pass today; an Errand's first pass that cannot run has no stop.
-  `review-orchestration-right-sizing` gives that case an accepted stop at zero passes, at any obligation level and
-  always by the Owner's explicit word at that head (the Owner, 2:29 pm CT). `arc init` states the posture and how to
-  turn it down, as information. The reason: "a reviewer is never the author" is in what must hold, and with empty
-  defaults a new install has no non-author review until someone configures one. Owners: `local-review-default` for code
-  review's default; `review-activity-contracts` for the two audit settings. Not measured: what the posture costs a
-  typical project in tokens. Its reach today is narrower than "on by default" reads: under the shipped
-  `branch.protection: partial` an Errand commits directly to base with no review step (`run-errand` § Ship — partial
-  protection) and has no stored record for a review to bind to, so the default reaches work units and full-protection
-  Errands only. That is not intended (the Owner, 2026-12-08, 12:37 pm CT, in `local-review-default`'s planning).
-  `local-review-default` states the limit in its draft and in `arc init`'s text; `review-orchestration-right-sizing`
-  designs the partial Errand's review (`c968060e`, folded in its draft).
+  pm CT). An Errand's holds too once `review-orchestration-right-sizing` lands (its draft, § Design, The sequence up to
+  publication; the Owner, 8:51 pm CT). A work unit's Owner-accepted stop is honored before any pass today; an Errand's
+  first pass that cannot run has no stop. `review-orchestration-right-sizing` gives that case an accepted stop at zero
+  passes, at any obligation level and always by the Owner's explicit word at that head (the Owner, 2:29 pm CT). `arc
+  init` states the posture and how to turn it down, as information. The reason: "a reviewer is never the author" is in
+  what must hold, and with empty defaults a new install has no non-author review until someone configures one. Owners:
+  `local-review-default` for code review's default; `review-activity-contracts` for the two audit settings. Not
+  measured: what the posture costs a typical project in tokens. Its reach today is narrower than "on by default" reads:
+  under the shipped `branch.protection: partial` an Errand commits directly to base with no review step (`run-errand` §
+  Ship — partial protection) and has no stored record for a review to bind to, so the default reaches work units and
+  full-protection Errands only. That is not intended (the Owner, 2026-12-08, 12:37 pm CT, in `local-review-default`'s
+  planning). `local-review-default` states the limit in its draft and in `arc init`'s text;
+  `review-orchestration-right-sizing` designs the partial Errand's review (`c968060e`, folded in its draft).
 
 ### Soft coordination
 
