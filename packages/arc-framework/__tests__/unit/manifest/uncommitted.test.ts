@@ -33,9 +33,11 @@ describe("plannedWritePaths", () => {
 describe("findUncommittedPaths", () => {
   test("asks with relative paths and reads every uncommitted entry, skipping a rename's source", async () => {
     const exec = vi.fn<GitExec>(async () => ({
+      stdout: "",
+    })).mockResolvedValueOnce({
       stdout: "M  .arc/staged.md\0 M .arc/edited.md\0R  .arc/renamed.md\0.arc/old-name.md\0?? .arc/new.md\0",
       stderr: "",
-    }));
+    });
 
     const dirty = await findUncommittedPaths(exec, "/project", [`${ARC}/staged.md`]);
 
@@ -45,6 +47,20 @@ describe("findUncommittedPaths", () => {
       ["--literal-pathspecs", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".arc/staged.md"],
       { cwd: "/project" },
     );
+  });
+
+  test("adds written paths with either index flag and lists each unsafe path once", async () => {
+    const exec = vi.fn<GitExec>()
+      .mockResolvedValueOnce({ stdout: "M  .arc/staged.md\0", stderr: "" })
+      .mockResolvedValueOnce({
+        stdout: "h .arc/staged.md\0h .arc/assumed [draft].md\0S .arc/skipped.md\0s .arc/both.md\0H .arc/clean.md\0",
+        stderr: "",
+      });
+    const paths = [".arc/staged.md", ".arc/assumed [draft].md", ".arc/skipped.md", ".arc/both.md", ".arc/clean.md"];
+
+    await expect(findUncommittedPaths(exec, "/project", paths)).resolves.toEqual(paths.slice(0, -1));
+    expect(exec).toHaveBeenNthCalledWith(2, "git",
+      ["--literal-pathspecs", "ls-files", "-v", "-z", "--full-name", "--", ...paths], { cwd: "/project" });
   });
 
   test("asks nothing of Git when there are no files to check", async () => {
@@ -63,6 +79,8 @@ describe("uncommittedChangesError", () => {
     expect(err.code).toBe("manifest.uncommitted-changes");
     expect(err.whatHappened).toBe("update would rewrite files that have uncommitted changes");
     expect(err.why).toContain(".arc/system/arc-config.yml, .arc/README.md");
+    expect(err.why).toContain("git update-index --no-assume-unchanged -- <path>");
+    expect(err.why).toContain("git update-index --no-skip-worktree -- <path>");
     expect(err.whatToDo).toBe("Commit or stash these changes, then retry `arc update`.");
   });
 
