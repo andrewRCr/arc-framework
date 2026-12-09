@@ -12,12 +12,12 @@
 - **Task List:** `tasks-git-read-reuse.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** 1.1 - `tasks-git-read-reuse.md`
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 1.1 — The baselines at the work branch's base (1.1.a first)
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `14468c32f3e351671f56b7d59cce4d555c85d0ce`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
