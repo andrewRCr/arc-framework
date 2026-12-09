@@ -21,7 +21,9 @@
   event-store upcasters are the idioms it follows.
 - **Boundary fit:** the forecast crosses the project's 10,000-line mark (`assess-boundary-fit`'s override), so the cut
   is the Owner's. Decided (2026-12-09, 7:34 am CT): design the boundary and the deletion together in this draft, and
-  decide the cut at readiness, leaning toward splitting the boundary into its own unit (Delivery shape).
+  decide the cut at readiness. Decided at readiness (7:56 am CT), after `project-manager.ARC`'s route-out check passed:
+  a cut-map extracting the boundary as `store-format-boundary`, made after the independent review of this whole draft
+  (Delivery shape, The cut).
 - **Resolved:**
     - The lane is removed ("frontline removal = decided, not a lean any longer", the Owner, 2026-12-08, 11:15 am CT).
     - The removal is its own unit, starting with a version boundary and then deleting the lane (3:13 pm CT).
@@ -40,8 +42,8 @@
       project (the Owner, 2026-12-09, 7:48 am CT, on `project-manager.ARC`'s line).
     - The lane field, the removed config keys, the `outcomes` namespace's files and records one person's checkouts
       share (the Owner, 2026-12-09, 7:49 am CT; Details decided).
-- **Open:** the cut, at readiness. Detail under settled rules is carried to the spec with its reasons.
-- **Next:** the readiness check and the owner's pass over inbound `d8f2bc80`, then the cut.
+- **Open:** none; detail under settled rules is carried to the spec with its reasons.
+- **Next:** the independent review of this whole draft, then the cut through `decompose-work-unit`.
 
 ## Problem
 
@@ -243,7 +245,19 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
   prerequisite "One review lane"); for its design it waits on this draft's boundary only.
 - **What the project loses by splitting.** One more review cycle, and the boundary lands proven on fixtures with no
   kind yet raised; the deletion's own raises are its first real crossing.
-- Decided at readiness (Grooming Status).
+- **The cut** (the Owner, 2026-12-09, 7:56 am CT; `project-manager.ARC`'s route-out check passed: order, not size;
+  nothing leaves the cohort). `store-format-boundary` is extracted as a new member of `review-right-sizing`, `Heavy`,
+  holding The version boundary's rules 1–7, its ADR, the rollout step and the `state-storage` register row; this unit
+  keeps the deletion and depends on it; `delivery-rebuild-continuity`'s Candidate removal and `planning-review-records`
+  depend on it; `review-orchestration-right-sizing` keeps its dependency on this unit. Conditions: the register row
+  moves with the rules, and the `state-storage` cohort's shared contracts are asked, by an inbound entry to that
+  record's owner, to cite the boundary; this session takes `store-format-boundary` through `create-spec` first and opens
+  the deletion after it; and the deletion's changed code is measured at its spec, returning to the Owner if it crosses
+  the 10,000-line mark.
+- **The deletion's size, by kind of change** (measured 2026-12-09 at `6ba21605e7`). Removal: about 12,000–13,000 lines,
+  almost all whole lane-named files (4,539 source and 8,607 test lines), less what moves. Changed code: an estimated
+  4,000–7,000 lines, the edits around about 890 lane-naming source lines and 1,100 test lines in other files plus the
+  moved exports; below the mark.
 
 **What waits for the boundary.** Two classes of change, by whether a newer build can still read the older records:
 
@@ -379,6 +393,15 @@ anyway"):
 - **Records one person's checkouts share**: covered by the boundary's ADR, as its stated limit.
 - **The delivery shape and the cut**: `none`; a planning decision, recorded here and in the cohort record.
 
+### Inbound dispositions
+
+| Entry      | Outcome                       | Where folded                                                  |
+| ---------- | ----------------------------- | ------------------------------------------------------------- |
+| `d8f2bc80` | `fold frontline-lane-removal` | ADR dispositions, the lane's removal; Coordination, corrected |
+
+Own-work coverage: the draft records the lane's removal as a new ADR this work delivers (the Owner, 2026-12-09,
+7:56 am CT).
+
 ### Seams agreed
 
 - **The store's read path.** Rule 2 changes `decodeRecord` and write admission for create-only kinds. Agreed with
@@ -409,10 +432,6 @@ Each is detail under a settled rule, where two engineers would build the same th
   records' references, where no reference to a review record was found but the search was not exhaustive.
 - **Whether `review/candidate` embeds a frontline shape,** which decides whether it raises with the others.
 - **The registry field's name and where each store's version check sits,** at the parse sites named above.
-
-### Open
-
-- **The cut** (Delivery shape): decided by the Owner at readiness.
 
 ## Traced
 
