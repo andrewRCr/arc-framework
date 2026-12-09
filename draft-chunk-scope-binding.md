@@ -418,7 +418,7 @@ Disposed at the Owner's pass (2026-12-09, 7:36 am CT: "yes to all, agreed").
 | `6e3cb941` | `fold`                                        | Report stage; Attest bound to the series; Replacing    |
 | `7c67f7a7` | `fold`                                        | Attest bound to the series                             |
 | `5087cd57` | `fold`                                        | Attest bound to the series                             |
-| `104d9860` | split: `fold`; `hold` RORS as `86f00399`      | Attest bound to the series; RORS D2.5                  |
+| `104d9860` | split: `fold`; RORS as `86f00399`, admitted   | Attest bound to the series; RORS D2.5                  |
 | `c134567b` | `fold`                                        | Scope stage, Earlier findings                          |
 | `bbb12236` | `fold`, re-pointed                            | Concurrency                                            |
 
@@ -427,7 +427,7 @@ Disposed at the Owner's pass (2026-12-09, 7:36 am CT: "yes to all, agreed").
 - `104d9860`: a reference to an earlier look is qualified by that look because the identity minted here is. The
   rendering half, the disposition report's positional `F` labels (`reportEntries`) and how the ask refers to an earlier
   look, went to `review-orchestration-right-sizing`'s inbound list as `86f00399` (its session agreed the route at 7:29
-  am CT); that unit's owner's pass settles it, and if it is not admitted there it returns to the Owner as a scope call.
+  am CT). That unit's owner's pass admitted it (the Owner, 7:39 am CT) and folded it into its D2.5.
 - `bbb12236`: re-pointed from the retired `review-checkout-lifecycle` to `review-root-placement`'s placement choice.
   With one root per pass the cap it asked for has nothing to bound. A root per evaluator would return it to the Owner
   as a scope call at that unit's planning, as its inbound entry `79145738` says.
