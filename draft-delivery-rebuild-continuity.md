@@ -102,7 +102,9 @@ recorded beside the original, never edited into agreement.
    verification witness under the head-bound model) and `440a242b` (likely dissolving with the pre-publication rework;
    verify), plus `be3bf08d` (above). Open: both land before right-sizing's model, which this unit's move builds on, so
    neither runs on the head-bound model unless this unit's store-readiness part lands first and its members keep
-   today's review; returned to `project-manager.ARC`.
+   today's review. With the Owner through `project-manager.ARC` (8:33 am CT), which recommends keeping the head-bound
+   condition, so that the first stack follows this unit's move and FLR's deletion and right-sizing land single-branch,
+   over splitting this unit to stack the deletion on today's member review.
 
 **Inbound, proposed.** Fold: `5317dd5d`, `49d45483` (the first stack's run plan), `64e10f25` (a plan field, an
 addition), `e0d8ddaa` (the bound-reopen end-to-end case on the store), `be3bf08d`, `efacf5ba` and `34b2d81e` (D8),
