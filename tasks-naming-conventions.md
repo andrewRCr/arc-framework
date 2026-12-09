@@ -65,7 +65,8 @@ and those renamed-path terms, and the tests that pin its literals pass.
 - _Outcome:_ All 261 sites read "design unit", and the nine 1.3.b "work item" entries notes § Existing uses of the new
   terms marks become "design unit"; two messages an Errand reaches say "work item". The check reports none left in
   these areas; the one `"work-unit"` kind compared inside a template is allow-listed. Comments, titles and
-  whitespace-free literals are unchanged (the kept-name guard). Commit `54e48c27fe`.
+  whitespace-free literals are unchanged (the kept-name guard). Commits `54e48c27fe`, and `b8216fc208` for the three
+  emitter lines a documentation test pins.
 
 ### `[ ]` **1.4 Visible text: sessions, status and recovery — § 2.1**
 
@@ -119,7 +120,11 @@ and those renamed-path terms, and the tests that pin its literals pass.
 - _Goal:_ Phase 1's exit criterion holds at this head, with `arc check segment`: the check's source-literal run, the
   full suite, and a read of `arc --help` together with one help page per command group.
 
-- _Note:_ Phase 1 closes here: start its Windows and macOS runs, or report it has none (notes § Execution rules 11).
+- _Outcome:_ At `b8216fc208` the check's source-literal run finds no vocabulary term and no `wu` command path outside
+  the allow-list, which now names the test folders `lib/local-vitest-runner.ts` lists; its 61 matches are path terms
+  that tasks 2.2–3.5 rename. `arc check segment` passed, as did the integration tier and the store suites over the
+  range. `arc --help` and the help of all 64 command groups name no old term. Phase 1's Windows and macOS run is owed
+  (notes § Deferred review).
 
 ## **Phase 2:** The inboxes' laid names and the index format
 
