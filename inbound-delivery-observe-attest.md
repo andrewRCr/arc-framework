@@ -130,3 +130,17 @@
 
 - _Captured during:_ `seam-delivery-review` draft-design, after adversarial pass 3's fix-check rounds, 2026-10-15.
 
+### `[ ]` **The thin member-authoring driver moved to `delivery-rebuild-continuity`; keep the layer-3 deletion**
+- _Created:_ `2026-12-09`
+- _Id:_ `fbedda92`
+
+- _Observation:_ This draft names two pieces as its own and leaves it to planning whether `delivery-rebuild-continuity`
+  folds in. The Owner decided on 2026-12-09, 8:33 am CT, on DRC's re-scope (its option (i)): DRC takes a thin
+  member-authoring driver that runs Git (`rebase --update-refs` or cherry-pick of the top's commits), stops on a
+  conflict and continues typed, so the first stack gets a typed authoring verb; this unit keeps the deletion of the
+  now-inert projection layer (layer 3) and host-authoritative stack order. The rest of this unit's scope is unchanged.
+- _Approach:_ At this unit's planning pass, drop the driver from Scope and read DRC's design for it; keep the layer-3
+  deletion and stack order in scope. The deletion likely removes stored state, so under the in-force rule of 2026-12-09
+  it lands after `store-format-boundary` is in `main`.
+- _Captured during:_ project-manager.ARC's relay of DRC's re-scope decision, 2026-12-09.
+
