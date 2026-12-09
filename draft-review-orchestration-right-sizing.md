@@ -1608,13 +1608,14 @@ than forecast, the cut returns to the Owner with measured numbers.
 - The question of which base a starting point takes is on a stack's ordinary path, so the re-scope waits until its
   answer has had its check (the Owner, 6:28 pm CT, on the project manager's input). It was decided between 7:09 and 8:51
   pm CT (After the head moves, An accepted stop's base and A hosted read's base) and checked three times, the rounds
-  ending at the Owner's word (The check on those answers). The rebuild inherits the rule and not a reading of the stack:
-  a hosted read's three conditions apply to whichever base the member's request was admitted against, and admission
-  accepts the configured base or the member's own (`resolveHostedProgressContext`); a stop keeps the merge base its ask
-  observed. Which base a member is admitted on, when a landing moves or retargets it (the shipped `teardown-member`
-  retargets an open terminal request to the protected base and then deletes the member branch, as `deliver-stack`
-  describes it), and how often the two stops fall on a stack and what they cost there have no answer here and stay the
-  rebuild's.
+  ending at the Owner's word (The check on those answers). The Owner released the hold at 9:04 pm CT (to the project
+  manager): the re-scope takes up the hosted-read and stop parts last, after this unit's spec has had its first review.
+  The rebuild inherits the rule and not a reading of the stack: a hosted read's three conditions apply to whichever base
+  the member's request was admitted against, and admission accepts the configured base or the member's own
+  (`resolveHostedProgressContext`); a stop keeps the merge base its ask observed. Which base a member is admitted on,
+  when a landing moves or retargets it (the shipped `teardown-member` retargets an open terminal request to the
+  protected base and then deletes the member branch, as `deliver-stack` describes it), and how often the two stops fall
+  on a stack and what they cost there have no answer here and stay the rebuild's.
 - The stack keeps the Candidate record until that unit rebuilds it on the head-bound model; the record is deleted
   then. What the rebuild must replace is narrow: an identity threaded through publication and the terminal claim, the
   recognized head, and the acknowledgement a member's review fix appends. Whether a member's fix propagation needs
