@@ -4,7 +4,7 @@
 | ---------- | --------- | ---------- | --------- | ------------ |
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
-- **Cohort:** [none]
+- **Cohort:** `review-right-sizing`
 - **Depends On:** `frontline-lane-removal`
 
 - **Origin:** [internal]
