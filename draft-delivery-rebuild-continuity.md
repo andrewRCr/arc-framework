@@ -5,9 +5,12 @@
   lifecycle position — the former `delivery-authoring-rebuild` and `delivery-prepublication-evidence-applicability`
   — into the one mechanism they share, plus the ceremony-repetition doctrine row routed at that work unit's
   close-out re-read (2026-09-15).
-- **Purpose:** Make a private delivery chain rebuildable when the base moves under it, and make justified Candidate
-  evidence survive that rebuild, so neither initial authoring nor a correction-time recut forces a ceremony the covered
-  inputs did not change.
+- **Purpose:** Make stacked delivery work on the store and the head-bound review model: Git builds each member from the
+  work unit's own commits through a thin driver and ARC verifies it, each member is reviewed as any change, base
+  movement repeats only the steps whose covered inputs it changed, and the stack's Candidate record goes (the Owner,
+  2026-12-09, 8:44 am CT, "yes, agreed"). It replaces the purpose of 2026-09-14: "Make a private delivery chain
+  rebuildable when the base moves under it, and make justified Candidate evidence survive that rebuild, so neither
+  initial authoring nor a correction-time recut forces a ceremony the covered inputs did not change."
 - **Planning posture:** `Class: Heavy`, `P1`. The failures are proven from captured field incidents; the mechanism
   needs design across authoring, reconstruction, and evidence applicability.
 - **Held (2026-09-24), released (2026-12-09):** at Planning, for the storage-substrate program, which moves planning
@@ -60,7 +63,7 @@ right-sizing's moved-head comparison; convergence by the fix's fresh read and it
 
 **Disposition, proposed.**
 
-- **Purpose:** restated around the store and the head-bound model (open: fork 1).
+- **Purpose:** restated around the store and the head-bound model (the Owner, 8:44 am CT; above).
 - **D1, the covered-input rule:** survives as this unit's. Right-sizing's spec puts only review's moved-head form in
   `strategy-integration` § Review Admission and Head Movement, and its ADR-029 amendment covers review alone
   (`create-spec.RORS`, 2026-12-09, 8:31 am CT). The general sentence must agree with review's form on base-only
