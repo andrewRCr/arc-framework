@@ -10,10 +10,11 @@
 - **Commitment:** planned, P2, Heavy: a command-wide read session with its freshness rules, and a latency check that
   holds on shared runners, are design to author, composed from shipped parts. Depends on `store-operation-git-access`
   (landed); designed on `spec-git-read-reuse.md`.
-- **Readiness:** maturing. Two review loops each ended in a return to shaping, and every place they reopened is decided.
-  This text states the design as decided, once. `notes-store-cross-call-sharing.md` holds the 63 decisions in the order
-  and words they were made, the prototype evidence, the measurement tables and both loops' records. A third loop's four
-  passes and four fix-check rounds (2026-12-08 and 09) were settled by corrections and cuts in place.
+- **Readiness:** formalization-ready, approved 2026-12-09. Two review loops each ended in a return to shaping, and every
+  place they reopened is decided. This text states the design as decided, once. `notes-store-cross-call-sharing.md`
+  holds the 73 decisions in the order and words they were made (1 to 63 in one chain, 64 to 73 in the third loop's
+  record), the prototype evidence, the measurement tables and both loops' records. A third loop's four passes and four
+  fix-check rounds (2026-12-08 and 09) were settled by corrections and cuts in place.
 
 ---
 
@@ -524,9 +525,9 @@ quarter.
   comes after the merge has published the refs after the skipped one, each checked under its own lock as today, and a
   retry that then times out leaves them applied, as a timeout leaves earlier merges today (`pull.ts`); and a ref changed
   and restored within one merge is not seen, below.
-- The sync deadline is tested at a skipped ref as it is today. The lock is where a ref's turn tests it (`bindDeadline`'s
-  lock throws `RefSyncDeadlineError` on entry), so the skip makes the same test in process (`refSyncDeadlineExpired`)
-  and refuses the same way.
+- The sync deadline's test at a ref's turn is kept at a skipped ref, as today. The lock is where a ref's turn tests it
+  (`bindDeadline`'s lock throws `RefSyncDeadlineError` on entry), so the skip makes the same test in process
+  (`refSyncDeadlineExpired`) and refuses the same way.
 - A ref that another process changes between the pull's capture and the capture after its merge restarts the pull, as
   today. That capture comes after the merge's last ref, so it covers a longer span than each ref's own lock did; a ref
   that changes after it is the case today's pull has after its lock. The check compares endpoints, so a ref that another
@@ -767,8 +768,8 @@ checkout and no remote:
 
 ### Decided
 
-Each entry is the decision as it stands, with the numbers it came from in the chain of 63 that the notes keep in full.
-All were decided by the Owner on 2026-12-08 and 2026-12-09.
+Each entry is the decision as it stands, with the numbers it came from in the decisions the notes keep in full: 1 to 63
+in one chain, 64 to 73 in the third review loop's record. All were decided by the Owner on 2026-12-08 and 2026-12-09.
 
 The bar:
 
@@ -969,8 +970,8 @@ Detail this draft leaves to the spec, in one place:
 
 ### Open
 
-Nothing waits on a decision. These parts of § Design were recommended in this draft and not put as their own choice; the
-review of this draft is where they are accepted or changed:
+Nothing waits on a decision. These parts of § Design were recommended in this draft and not put as their own choice;
+they were accepted as recommended at the draft's approval (2026-12-09):
 
 - One supplied checkout observation for `holders`' callers.
 - Identity by composition.
@@ -1055,7 +1056,7 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
   direction; the read session's shape, lifetime, version, guarantee and membership; former names; what a unit's session
   start reports; the pull's skip; the check, its counts, fixtures, placement and override; the build order; the tail's
   rule; the boundary; and every inbound entry.
-- **Open:** § Open, for the review of this draft.
+- **Open:** nothing; § Open's recommendations were accepted at the draft's approval.
 - **Moved to the notes in this consolidation, word for word:** the chain of 63 decisions with each one's date and the
   Owner's words; § Problem / Motivation as first written, with its tables of starts by caller and by probe; § Evidence
   from the prototypes; § Where commands would land (both estimate tables); the list of places the second review loop
@@ -1065,7 +1066,7 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
   keep in the chain; the alternative of leaving the pull as it is, closed by the skip; the Windows probe of a reader
   kept across store calls, which belonged to the sharing D27 closes; and the capture-reuse measurement's breakdown by
   call site, which `analysis-test-suite-cost-baseline.md` holds.
-- **Next:** the workflow's approval gate; the fix check after the fourth pass found nothing material. All three loops'
-  records are in the notes.
+- **Next:** create-spec. The draft was approved on 2026-12-09 after a fix check on the fourth pass found nothing
+  material; all three loops' records are in the notes.
 
 ---
