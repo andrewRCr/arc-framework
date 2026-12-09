@@ -178,6 +178,7 @@ session (§ Execution rules 8), so the range resumes in a fresh session from thi
 | 1.1  | none         | `arc task close 1.1 --state-only`                      |
 | 1.2  | `3445bf2408` | `arc task close 1.2 --commit 3445bf2408`               |
 | 1.3  | `54e48c27fe` | `arc task close 1.3.a 1.3.b 1.3.c --commit 54e48c27fe` |
+| 1.4  | `c18ebf3c91` | `arc task close 1.4.a 1.4.b --commit c18ebf3c91`       |
 
 ## Leftover-term check
 
