@@ -188,8 +188,8 @@ session (§ Execution rules 8), so the range resumes in a fresh session from thi
 
 **Owed at the range's approval.** Phase 1's Windows and macOS run (rule 11) needs the branch pushed. Its selection is
 narrowed by `DEV-RULES.PROJECT` § Platform feedback at phase close, since `vitest list --changed 6ba21605e7` selects
-2,418 of 3,065 test files: the phase's changed test files, the tests named for its changed source modules, and the
-tests that import its changed fixtures, 332 files in 24,856 characters at `b8216fc208`. Phase 2's run, from `b8216fc208`, is
+2,418 of 3,065 test files: the phase's changed test files, the tests named for its changed source modules, and the tests
+that import its changed fixtures, 332 files in 24,856 characters at `b8216fc208`. Phase 2's run, from `b8216fc208`, is
 narrowed the same way, since the change selects 2,367 test files: 183 files in 14,056 characters at `4679129d4f`.
 
 ## Leftover-term check
