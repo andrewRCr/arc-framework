@@ -446,7 +446,8 @@ returns unchanged before the lock when the incoming ref has no route (`options.r
 returns `restart` if any no longer holds its captured tip, as the locked path does for one ref.
 
 - It keeps the endpoint check, which reads both objects through the batch reader and starts no process. The unchanged
-  return comes before the quarter checks and before `onApplied`, so nothing downstream reads the lock or its re-read as evidence.
+  return comes before the quarter checks and before `onApplied`, so nothing downstream reads the lock or its re-read as
+  evidence.
 - A ref whose local tip is ahead of the incoming one keeps the locked path, as does every ref with a route.
   `spec-storage-ref-hardening.md` left dropping a `readSyncRefs` capture inside a sync call out of its own scope and set
   no rule against it.
