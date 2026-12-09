@@ -13,6 +13,7 @@ import { latestRoutingReceipt, listCoordinate, sameRoutingList, type RoutingCoor
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import type { RouteEntryInput } from "./route.js";
 import { entryConflictRefusal } from "./conflicts.js";
+import { templateCommand } from "./route-template.js";
 
 /** Idempotence reports a proven home while writing nothing. */
 export type RoutePreparation = { kind: "move"; plan: PreparedEntryMove } | { kind: "already-home"; entryId: string; destination: RoutingCoordinate };
@@ -35,7 +36,7 @@ async function prepareInsert(input: RouteEntryInput, destination: ResolvedEntryL
   if (input.from !== undefined || input.expectedVersion !== undefined || !input.content?.trim()) return failure("invalid-input", "Insertion needs entry bytes on stdin and no --from or --expected-version.", "Use arc route --to <destination> with one entry on stdin.");
   const document = `## ${section}\n${input.content}`;
   const parsed = parseEntryList(document, destination.kind);
-  if (!parsed.success || parsed.data.entries.length !== 1) return failure("invalid-input", parsed.success ? "Insert exactly one entry." : parsed.error, "Supply one entry with its heading and prose on stdin.");
+  if (!parsed.success || parsed.data.entries.length !== 1) return failure("invalid-input", parsed.success ? "Insert exactly one entry." : parsed.error, `Supply one corrected entry on stdin; ${templateCommand(destination, section)} prints its shape.`);
   const id = parsed.data.entries[0]?.id ?? drawEntryId(new Set(held.map((row) => row.id)), context.random ?? Math.random);
   const stamped = stampEntryIds(document, ENTRY_CONFIGS[destination.kind], () => Number.parseInt(id, 16) / 0x100000000);
   const ready = parseEntryList(stamped, destination.kind);

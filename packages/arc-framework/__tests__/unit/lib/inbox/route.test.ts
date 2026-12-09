@@ -66,7 +66,7 @@ describe("atomic versioned entry routes", () => {
     expect(await routeEntry(input, h.context)).toMatchObject({ state: "refused", remedy: { text: expect.stringContaining("Work Unit") } });
     const routed = await routeEntry({ ...input, section: "Errand" }, h.context);
     expect(routed.state).toBe("routed");
-    if (routed.state === "refused") return;
+    if (routed.state !== "routed") return;
     const receipts = success(await h.context.store.list({ family: "personal", kind: "personal/routing-receipt" }));
     expect(receipts).toMatchObject({ status: "complete", records: [{ fields: { entryId: routed.entryId, source: null } }] });
   });

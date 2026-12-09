@@ -407,10 +407,12 @@ arc teardown <name> [--husk <absolute-path>]
 # Safely fast-forward the configured local base from any worktree
 arc base sync [--json]
 
-# Inboxes — list a personal, project, or work-unit inbox; move a listed entry or insert one from stdin
+# Inboxes — list a personal, project, or work-unit inbox; move a listed entry, print a section's entry template,
+# or insert one from stdin
 arc inbox <personal|project|slug> [--json]
 arc inbox personal --target <slug> [--json]
 arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>]
+arc route --to <destination> [--section <name>] --template
 arc route --to <destination> [--section <name>]
 
 # Errand lifecycle — no meta; `open` exactly resumes an existing eligible identity
