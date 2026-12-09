@@ -481,7 +481,8 @@ The rule each test-bearing task in Phases 2 to 4 follows, from the task-list rev
 
 Class `Heavy` (cap 2). Each look is an independent Codex run on a disposable clone at `a6cb1bece0` with the spec, task
 list and notes copied in, given the artifacts and none of the session's reasoning. Prompts and reports are kept by content
-hash in the identity's scratch folder for this unit, under `adversarial-review/`; reviewed versions under `reviewed/`.
+hash in the identity's scratch folder for this unit, under `adversarial-review/`; reviewed versions are kept locally by
+hash in the identity's internal reviewed-versions folder for this unit.
 
 ### Pass 1
 
@@ -504,6 +505,9 @@ hash in the identity's scratch folder for this unit, under `adversarial-review/`
     - Spec corrections in place: D3's `run-errand` sentence gains review converged at that head (F13), and D4's sixth
       limit says an operation can be run and attested at the head it was admitted for, a committed switch leaving it
       `stale-target` and cancellable (F8). Criterion 10 cites D3's reading and needs no edit.
+    - Fold grounding: 2.1's force-check wording names the standard force check's two refusals; 2.2 and 4.1 name
+      `localPrepareAdmissionRemedy` as the seam mapping the refusal to its remedy, `arc review local prepare -` with
+      the submitted request as stdin.
     - Next: fix check round 1; pass 2, the last within the cap, is decided once the rounds converge.
 
 ## Design context from the draft
