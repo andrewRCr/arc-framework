@@ -336,9 +336,10 @@ raising unit's session checks at its integration that the boundary is in base.
 - **The lane field.** Leaning: keep `lane` with its one value, `standard`. The word reaches 196 source files (1,458
   uses, `arc review lane read` and `--lanes` among them), and `review-orchestration-right-sizing`'s spec, which
   redesigns these requests and verbs next, uses it 36 times; flattening here would roughly double this unit's edit
-  outside the lane's own files and rewrite what that unit is about to rewrite. The project keeps a one-value dimension until a
-  unit flattens it, and none is scheduled to; for the Owner, a scope call: keep it, flatten it here, or route the
-  flattening to `review-orchestration-right-sizing`, whose session would hold it in scope. The kinds raise either way.
+  outside the lane's own files and rewrite what that unit is about to rewrite. The project keeps a one-value dimension
+  until a unit flattens it, and none is scheduled to; for the Owner, a scope call: keep it, flatten it here, or route
+  the flattening to `review-orchestration-right-sizing`, whose session would hold it in scope. The kinds raise either
+  way.
 - **Configs that still name the removed keys.** `validateConfigFile` warns on an unknown key and `readConfigSettings`
   ignores it. Leaning: enough under the pre-release posture (rule 7).
 - **How many units pay.** Count the units with live review records at each raise, at readiness.
