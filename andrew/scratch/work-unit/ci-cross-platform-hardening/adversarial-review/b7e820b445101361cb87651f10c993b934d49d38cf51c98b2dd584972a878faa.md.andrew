@@ -1,0 +1,103 @@
+You are performing one fresh adversarial-review pass.
+
+Goal: attack the design draft `review-input/draft-ci-cross-platform-hardening.md` (a planning artifact for the work unit
+`ci-cross-platform-hardening`) and answer one gate question: is this draft formalization-ready — would two competent
+engineers handed it build materially the same thing, is every mechanism it adds proportionate, does it fit the
+repository and its neighbors, and do its claims about the code and the measurement hold at source?
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric (read each method file before forming findings; paths relative to this clone):
+- `.arc/system/methods/assess-draft-readiness.md` — the four-criterion bar, attacked by its divergence test.
+- `.arc/system/methods/assess-design-proportionality.md` — every material mechanism the draft adds.
+- `.arc/system/methods/design-audit.md` — efficacy, fit and material proportionality.
+- `.arc/system/methods/source-grounding.md` at `artifact` scope — behavior-grade, propagation and reach for every claim
+  about shipped code, tests, workflows and the measurement.
+- Grading bar for this repository's design reviews (binding):
+  (a) a wrong or incomplete claim about today's code is a material finding only where a decision in the draft would
+      change if it were corrected; otherwise report it as `minor` and say it is a correction for the spec and build;
+  (b) name each finding's cause, so distinct causes can be counted; do not split one cause into several findings;
+  (c) where a rule must hold across in-flight races or Git histories the tool cannot witness, the design should stop
+      and re-read (fail closed) rather than write an exact carry rule, stating each stop's frequency and cost; where no
+      observation can witness a window and a re-read would share it, the design states a limit with its loss, frequency
+      and route to closing, and you grade it as a stated limit, checking those three are true.
+- Route-outs: each item the draft routes out must name a receiving unit that holds it in scope, what the project loses
+  meanwhile, and when it returns. Check receivers with `npx arc status <slug>` if the CLI runs here; otherwise read
+  their records under `.arc/backlog/` and `.arc/active/` where present, and say which you could not check.
+
+Artifacts (paths — read them directly before forming any finding):
+- `review-input/draft-ci-cross-platform-hardening.md` — the artifact under audit. It is a stored record copied here; it
+  is not tracked in this clone.
+- Measurement evidence the draft relies on (neutral data, copied here; not tracked):
+  - `review-input/48270535003.cases.json` and `review-input/48028489830.cases.json`: every failing case of the two
+    nightly `full-portability.yml` runs the draft compares (`cases`: platform, shard, file, full name, duration, first
+    failure message; `files`: per-file status and counts). Run 48270535003 is at `326ec46d5b`, 48028489830 at
+    `3803f2b580`.
+  - `review-input/buckets-48270535003.json`: the draft's own per-case assignment of the 12-09 Windows non-timeout cases
+    to its S1–S9 buckets (field `bucket`; `U` = unclassified). It is part of the artifact, not ground truth.
+  - `review-input/timeout-residue-48270535003.md`: the timeout set the draft hands to `test-suite-contention-hardening`.
+- Key files, not necessarily complete: `packages/arc-framework/src/lib/layout/materialization.ts`,
+  `packages/arc-framework/__tests__/helpers/` (`fixture-path.ts`, `restricted-git-path.ts`, `base-advance.ts`,
+  `prepared-repository.ts`, `store/in-repo-fixture.ts`, `store/projection-retirement.ts`,
+  `store/native-delivery-repository.ts`, `store/native-hosted-refusal.ts`, `session-init-wrappers.ts`),
+  `packages/arc-framework/src/lib/local-vitest-runner.ts`, `.github/workflows/ci.yml`,
+  `.github/workflows/full-portability.yml`, `.arc/system/rules/DEV-RULES.PROJECT.md` § Platform feedback at phase close.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: write only under `review-probes/` and the report file; change no tracked file. Checks: focused probes only
+(reading source, `git` history, small scripts over the evidence JSON). Do not run test tiers or the full suite; a single
+test file through `arc-offload npm run -s test:file -- <file>` is allowed where a claim turns on it. Write the report
+early and keep it current, so a stopped run still leaves findings. Do the work yourself; do not delegate. Advisor:
+consult the advisor skill at most once, before writing the verdict.
+
+Return exactly this report shape, as YAML in the report file:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the cause
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner as independent and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
