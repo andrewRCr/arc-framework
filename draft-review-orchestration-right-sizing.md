@@ -13,20 +13,22 @@
 
 ## Grooming Status
 
-- **Readiness:** maturing. The fresh review loop's pass 1 (2026-12-08, 3:19 pm CT) returned 5 critical, 20 major and 3
-  minor findings, all supported at source. The Owner approved, with scope unchanged (3:39 pm CT): 7 fixes settled in
-  five decisions, 14 local corrections, and 7 deferrals to the spec (Carried to the spec). Its fix check, round 1 (4:32
-  pm CT), returned 3 critical, 9 major and 2 minor, all supported; the Owner approved 13 fixes and 1 deferral (4:45 pm
-  CT), with the moved-head rule settled by the question under it, since three looks in a row had broken it. Round 2
-  (5:04 pm CT) returned 1 critical, 6 major and 3 minor, all supported; the Owner approved all ten as fixes (5:08 pm
-  CT). Round 3 (5:20 pm CT) returned 8 major and 2 minor, all supported, seven of the major in design round 2's repairs
-  wrote; the Owner approved all ten as fixes (6:05 pm CT). Round 4 (6:15 pm CT) returned 1 critical, 4 major and 1
-  minor, all supported, three of them material defects in design round 3's repairs wrote, so the stop set ahead fired
-  and no further round ran. The Owner deferred those three as one open question, fixed the other three, and chose to
-  advance as an accepted risk (6:28 pm CT): the fix check did not pass, and the loop ended Owner-accepted with
-  sustained non-convergence at the moved-head rule named (25, 12, 7, 8, 5 material findings across the pass and its
-  four rounds). No further whole-draft pass is planned at this stage. The first loop (6 critical, 14 major, 3 minor)
-  ended as re-entered at 1:18 pm CT. The unit's notes hold all three.
+- **Readiness:** accepted by the Owner for `create-spec` (6:34 pm CT) as not formalization-ready on one gap, the open
+  question under After the head moves; the other three criteria of the readiness bar clear. The fresh review loop's
+  pass 1 (2026-12-08, 3:19 pm CT) returned 5 critical, 20 major and 3 minor findings, all supported at source. The
+  Owner approved, with scope unchanged (3:39 pm CT): 7 fixes settled in five decisions, 14 local corrections, and 7
+  deferrals to the spec (Carried to the spec). Its fix check, round 1 (4:32 pm CT), returned 3 critical, 9 major and 2
+  minor, all supported; the Owner approved 13 fixes and 1 deferral (4:45 pm CT), with the moved-head rule settled by
+  the question under it, since three looks in a row had broken it. Round 2 (5:04 pm CT) returned 1 critical, 6 major
+  and 3 minor, all supported; the Owner approved all ten as fixes (5:08 pm CT). Round 3 (5:20 pm CT) returned 8 major
+  and 2 minor, all supported, seven of the major in design round 2's repairs wrote; the Owner approved all ten as fixes
+  (6:05 pm CT). Round 4 (6:15 pm CT) returned 1 critical, 4 major and 1 minor, all supported, three of them material
+  defects in design round 3's repairs wrote, so the stop set ahead fired and no further round ran. The Owner deferred
+  those three as one open question, fixed the other three, and chose to advance as an accepted risk (6:28 pm CT): the
+  fix check did not pass, and the loop ended Owner-accepted with sustained non-convergence at the moved-head rule named
+  (25, 12, 7, 8, 5 material findings across the pass and its four rounds). No further whole-draft pass is planned at
+  this stage. The first loop (6 critical, 14 major, 3 minor) ended as re-entered at 1:18 pm CT. The unit's notes hold
+  all three.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
 - **Boundary fit:** `cut-map`, an extraction, decided by the Owner on 2026-12-08: three decided, independently
@@ -41,8 +43,9 @@
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
     - For the spec: whether the first chunk can build alongside `frontline-lane-removal` (Coordination).
-- **Next:** `create-spec` on the Owner's acceptance, opening with the open question. The boundary returns to the Owner
-  at the spec, as agreed.
+- **Next:** `create-spec`, opening with the open question. Its entry readiness check reads the same gap, and the
+  Owner's decision of 6:28 pm CT makes it that stage's first decision in place of a return to drafting. The boundary
+  returns to the Owner at the spec, as agreed.
 
 ---
 
@@ -509,7 +512,7 @@ fix check's fourth round left one question open, at 6:28 pm CT):
   which this rule does not address. What the project goes without until it is decided: no rule for that case. It gets
   one at `create-spec`'s first decision, and that answer has its own narrow adversarial check before the rest of the
   spec leans on it; no task is generated and nothing is built before that check. That the review loop ended is not the
-  reason for leaving it open: five wordings written at this stage each failed where the code admits a hosted read or a
+  reason for leaving it open: the answers written at this stage failed where the code admits a hosted read or a
   response, and the spec traces those paths with the code in hand.
 
 **The decisions behind it** (the Owner, 2026-12-08):
