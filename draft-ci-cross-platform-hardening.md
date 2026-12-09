@@ -10,9 +10,9 @@
   then the per-file remainder in parallel, and capture any product defect the failures expose instead of folding it
   into a fixture fix.
 
-- **State:** maturing. Re-measured at the 2026-12-09 nightly; the shape follows the Owner's 2026-12-07 split. Open
-  decisions are listed under **Decisions for the Owner**, each with a recommendation.
-- **Class:** `Heavy`, proposed. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
+- **State:** maturing. Re-measured at the 2026-12-09 nightly. The shape follows the Owner's 2026-12-07 split, and the
+  Owner settled D1–D7 on 2026-12-09 (7:32 am CT). Who runs the per-file Errands is open with `project-manager.ARC`.
+- **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
   resolved-path comparison against Git's worktree listing. Nothing has to be invented, so not `Novel`.
 
@@ -96,9 +96,14 @@ sets.
 2. **Re-measure** at the first nightly after the shared fixes land. Classify the unclassified remainder there, per file,
    since the shared fixes will clear part of it.
 3. **Per-file Errands** on disjoint file sets:
-   - **Overlap check:** cut against every live branch and planned rewrite at cut time.
-   - **Who runs them:** the Codex runner takes fixture-only files outside the store's concurrency surface; `primary.ARC`
-     takes the store suites (38 files, ~198 cases), which the Codex runner's charter excludes.
+   - **Overlap check:** at cut time, against every live branch and every live unit's task list. A file that
+     `naming-conventions`' sweep touches waits for the sweep to land or goes into it.
+   - **Review-area files** are fixed now unless `review-orchestration-right-sizing`'s build deletes the test outright.
+     A test that build rewrites carries the fix with it. Holding them would keep Windows `main` red until that build
+     lands, weeks out.
+   - **Who runs them:** see D8.
+   - **Proof per Errand:** a named-file portability run on its own file set (`portability_files`, sharded by #1493).
+     Only the queue's last Errand waits on the nightly, for D3's three green nights.
    - **Product defects** found in a file are captured, and the Errand fixes only what the test owns.
 4. **S9** gets a decision per case: fix the fixture where Windows can represent the case, or name a platform skip with
    its reason (see D4).
@@ -106,7 +111,7 @@ sets.
 Inbound items folded into this shape:
 
 - the fixture captures `c42fc517` and `edec6112`;
-- `edd3e5b5`'s cleanup half, from `test-suite-contention-hardening` (2026-12-09);
+- `3ebac08b`, the cleanup half of `test-suite-contention-hardening`'s `edd3e5b5`, in S8 (Owner, 7:27 am CT 2026-12-09);
 - the held Windows Errands the nightly now covers: `f6d044f8` (`unit/init.test.ts`, in S2), `7c4b7dde` (`errand.e2e`'s
   fake `gh`, in S3) and `ff895b95` (the anchored E2E files).
 
@@ -119,58 +124,81 @@ The other held Windows Errands are product changes that no failing nightly case 
 - **`naming-conventions`:** Active, and its sweep will edit visible text across `__tests__/`. Its branch has no commits
   yet.
 - **`review-orchestration-right-sizing`:** its Part 1 rewrites or deletes the tests that assert Candidate state on
-  singleton and Errand paths. 42 failing files with ~297 cases are review-area suites.
+  singleton and Errand paths. 42 failing files with ~297 cases are review-area suites. Its build is weeks out, so these
+  are fixed now (step 3).
 - **Planning branches** carry no code.
 
-## Decisions for the Owner
+## Decisions
 
-- **D1 — Delivery shape.** Recommend (a).
-    - **(a)** This unit's pull request carries S1–S8 and the re-measure. Its landing criterion is the shared causes at
-      zero on the first nightly after it lands. The per-file Errands then run as a queue, written at that re-measure,
-      and its last item is a verification Errand that confirms the final criterion below.
-        - Gain: a reviewable change of a few thousand lines lands early, and the Errands start sooner.
-        - Cost: the unit closes before `main` is green, so the queue carries the end goal.
-    - **(b)** The unit stays Active as the goal's owner. Its own pull request lands last, after every Errand, carrying
-      the verification.
-        - Cost: a long-held checkout, and a branch with little of its own content.
-    - **(c)** One pull request for everything. Rejected: it reverses the Owner's parallel split, and its forecast passes
-      the size mark.
-- **D2 — The timeout straddlers.** The 27 + 34 cases above stay here; TSCH agreed (2026-12-09). Recommend keeping them.
-  Each case returns to TSCH only if it still times out after its fix, measured at the re-measure nightly.
-- **D3 — Criteria.** Recommend the following:
+Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
+
+- **D1 — Delivery shape.** This unit's pull request carries S1–S8 and the re-measure. Its landing criterion is the
+  shared causes at zero on the first nightly after it lands. The per-file Errands then run as a queue written at that
+  re-measure. The queue's last item is a verification Errand that confirms D3's criterion.
+    - The gain: a change of a few thousand lines lands early, and the Errands start sooner. The cost: the unit closes
+      before `main` is green, so the queue carries the end goal.
+    - Set aside: keeping the unit Active until every Errand lands, with its own pull request last. That costs a
+      long-held checkout and a branch with little of its own content.
+    - Also set aside: one pull request for everything. It reverses the parallel split, and its forecast passes the size
+      mark.
+    - ADR: `none`, a temporary delivery choice for this unit.
+- **D2 — The timeout straddlers** stay here, as `test-suite-contention-hardening` agreed: the 27 + 34 cases above. Each
+  returns to TSCH only if it still times out after its fix, measured at the re-measure nightly. ADR: `none`, a
+  temporary boundary between two units.
+    - **Hangs come here.** `test-suite-contention-hardening`'s build runs the nightly once with every limit lifted by a
+      large factor. A handed-over case that still does not finish is a hang, a defect, and joins this unit's scope:
+      its inbound list while this unit is open, the per-file Errand queue after it lands. `local-vitest-related`'s 13
+      cases are the likely first: they end at exactly 90 s on Windows, where macOS runs them in about 8 s. They stay
+      with TSCH until that run (agreed with TSCH, 7:57 am CT 2026-12-09).
+    - **Deadlines under load go back.** A failure whose cause is a product deadline under load, such as the
+      twenty-clone burst cases' 120 s sync deadline (`cc741dc1`), returns to TSCH even when its message is not a
+      timeout. TSCH's fix is scaling the case's concurrency to the runner.
+- **D3 — Criteria.**
     - **Pass:** on three consecutive nightlies, Windows and macOS have zero non-timeout failures and zero suite-level
-      failures, and `ci.yml` stays green on Linux.
+      failures, and `ci.yml` stays green on Linux. Three nights matches the 12-07 "steady" definition.
     - **Exclusions:** timeouts (TSCH's) and the cases of each captured product defect, listed by capture until that
       defect is fixed.
     - **Skips:** the platform-skip count changes only by the skips S9 names.
-    - **Proof:** the run IDs. Three nights matches the 12-07 "steady" definition.
-    - **Under D1(a):** this unit's own landing needs S1–S8's cases at zero on one nightly.
-- **D4 — Platform skips.** Recommend skipping only where the filesystem cannot represent the case (a newline in a
-  filename, case-only directory names), each named with its reason.
-    - For unreadability (S7), deny read access with an ACL (`icacls /deny`) instead of skipping, so ARC's
-      unreadable-record handling is exercised on Windows.
-    - Rejected: skipping S7 on Windows, which leaves that handling untested on the platform Gate A adopts.
-- **D5 — Keeping it green.** Recommend composing what exists:
+    - **Proof:** the nightly run IDs.
+    - **This unit's own landing:** S1–S8's cases at zero on one nightly.
+    - ADR: `none`, this unit's own success criteria.
+- **D4 — Platform skips** only where the filesystem cannot represent the case (a newline in a filename, case-only
+  directory names), each named with its reason. For unreadability (S7), the fixture denies read access with an ACL
+  (`icacls /deny`), so ARC's unreadable-record handling runs on Windows. Set aside: skipping S7 on Windows, which leaves
+  that handling untested on the platform Gate A adopts. ADR: `none`, a tactical test-fixture choice, stated in each
+  fixture.
+- **D5 — Keeping it green** composes what exists:
     - the nightly, plus the phase-close platform dispatch that `portability-verdict` (#1493) scripts;
     - once `main` is green, any red case in a dispatch is the branch's own. The attribution procedure in
-      `DEV-RULES.PROJECT` § Platform feedback at phase close can then shrink. That passage's owner
-      (`naming-conventions`' session since its activation) gets the proposal at spec.
-    - Rejected: the whole suite on Windows and macOS for every pull request. It costs about an hour of hosted shards per
-      run; CI cost belongs to `ci-content-aware-depth`, and relevance-gated pre-merge signal to
+      `DEV-RULES.PROJECT` § Platform feedback at phase close can then shrink. Its owner (`naming-conventions`' session
+      since its activation) gets that proposal at spec.
+    - Set aside: the whole suite on Windows and macOS for every pull request. It costs about an hour of hosted shards
+      per run. CI cost belongs to `ci-content-aware-depth`, and relevance-gated pre-merge signal to
       `ci-tiered-portability-gating`.
-- **D6 — The draft's other facets,** at the Owner's pass over the inbound list. Each receiver is confirmed to hold the
-  item in scope before readiness.
+    - ADR: `none`. It keeps the posture #1452 set and changes no structure or contract. The posture is recorded where
+      it lives, in `full-portability.yml` and `DEV-RULES.PROJECT` § Platform feedback at phase close.
+- **D6 — The draft's other facets.**
     - **Supply-chain pinning** is done: every workflow pins its actions to commit SHAs.
     - **`783150ee`** (a review and merge path for app-authored dependency-update pull requests) goes to the
-      `review-protocol-alignment` cohort member that owns host policy evidence, once that member confirms. Meanwhile
-      Dependabot's pull requests stay unconfigured, so the pins stay current only by hand.
+      `review-protocol-alignment` cohort's host-policy member, once that member confirms it holds the item in scope.
+      Meanwhile no updater is configured, so the pins stay current only by hand.
     - **The module-graph gate** (`madge --circular`) goes to an Errand capture. Until it runs, an import cycle can pass
-      every gate, as today. Its first step counts the existing cycles. That count decides whether it stays an Errand or
-      becomes a unit.
-- **D7 — One unit.** Stays one unit:
-    - one concern (platform-correct tests) with one measurement;
-    - its own change set, under D1(a), is forecast at a few thousand lines, below the 10,000-line mark;
-    - the per-file work is a queue of Errands, not a cut.
+      every gate, as today. Its first step counts the existing cycles, and that count decides whether it stays an Errand
+      or becomes a unit.
+    - ADR: `none`, routing rather than design.
+- **D7 — One unit,** `Class: Heavy`.
+    - It covers one concern (platform-correct tests) with one measurement.
+    - Its own change set under D1 is forecast at a few thousand lines, below the 10,000-line mark.
+    - The per-file work is a queue of Errands, not a cut.
+    - ADR: `none`, a planning boundary.
+- **D8 — Who runs the per-file Errands.** Open with the Owner. `project-manager.ARC` recommends (2026-12-09):
+    - the Codex runner takes the fixture-only file sets, once each Errand names its cause and the fix pattern the shared
+      helpers set;
+    - `guidance.ARC` takes the store suites (38 files, ~198 cases, outside the Codex runner's charter) and any set that
+      needs a design call. Its own queue drains before these Errands can start;
+    - `primary.ARC` takes none, so its queue (`store-replay-linear`, then the rebuild and lease renewal) is not
+      delayed;
+    - unclassified sets qualify for the Codex runner only after the re-measure classifies them.
 
 ## Unknowns and Assumptions
 
@@ -178,8 +206,8 @@ The other held Windows Errands are product changes that no failing nightly case 
 | ----------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------- |
 | S5's cause in `helpers/base-advance.ts`                           | This unit                                                        | Spec grounding            |
 | Whether S3b is downstream of S3                                   | This unit                                                        | After S3, a routed run    |
-| Which failing review-area files RORS's Part 1 rewrites or deletes | Ask `review-orchestration-right-sizing`; those files wait for it | Spec                      |
-| When NC's sweep lands, and whether per-file Errands wait for it   | `naming-conventions`' session                                    | Errand cut                |
+| Which failing review-area tests RORS's Part 1 deletes outright    | This unit, reading that spec's Part 1                            | Spec                      |
+| Which failing files NC's sweep touches                            | This unit, against `naming-conventions`' task list               | Errand cut                |
 | The ~365 unclassified cases                                       | This unit, per file                                              | First nightly after S1–S8 |
 
 Assumption: the nightly's Windows and macOS images stay as they are (`windows-latest`, `macos-latest`). An image
@@ -205,7 +233,8 @@ Each item routed out names a receiver that holds it, what the project loses mean
     - the timeout hand-off to `test-suite-contention-hardening`, and the straddler and `edd3e5b5` boundaries with it;
     - the cause map S1–S9 with its fix points;
     - the overlap read.
-- **Open:** D1–D7.
-- **Next:** take D1–D7 to the Owner, run the inbound pass (`route-discovered-work`), then the readiness check.
+    - D1–D7 (Owner, 7:32 am CT 2026-12-09).
+- **Open:** D8; the inbound pass, including `783150ee`'s home.
+- **Next:** run the inbound pass (`route-discovered-work`), then the readiness check.
 - **Dropped in this rewrite:** the 2026-06-27 matrix-generalization plan, which #1452's nightly delivered, and the
   pinning facet's approach text, since the pins landed. Facets 2 and 3 move to D6.
