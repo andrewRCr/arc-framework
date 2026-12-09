@@ -11,6 +11,8 @@
 import { join, dirname } from "node:path";
 import { unlink } from "node:fs/promises";
 
+import { UserFacingError } from "../errors.js";
+
 import type { FileChangePlan, PlannedMerge } from "./plan.js";
 import { hashContent } from "./hash.js";
 import { mergeFileContents } from "./merge.js";
@@ -96,6 +98,27 @@ export async function renderTemplate(
   return raw;
 }
 
+/** Read an installed Configurable copy, treating only ENOENT as absence. */
+export async function readConfigurableCopy(
+  arcDir: string,
+  outputPath: string,
+  readFile: ReadFileFn,
+): Promise<string | undefined> {
+  try {
+    return await readFile(join(arcDir, outputPath));
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    if (code === "ENOENT") return undefined;
+    const message = error instanceof Error ? error.message : String(error);
+    throw new UserFacingError({
+      code: "manifest.configurable-copy-unreadable",
+      whatHappened: `Could not read Configurable file .arc/${outputPath}`,
+      why: typeof code === "string" ? `${code}: ${message}` : message,
+      whatToDo: "Resolve the reported error at that path, for example restore read access, then retry.",
+    });
+  }
+}
+
 /** Delete a file, ignoring ENOENT. */
 export async function safeUnlink(path: string): Promise<void> {
   try {
@@ -150,9 +173,18 @@ export async function applyChangePlan(
       io.readFile,
     );
 
+  // Read Configurable copies before the first write so one unreadable file cannot leave a partially applied plan.
+  const configurableCopies = new Map<string, string | undefined>();
+  for (const entry of plan.merges) {
+    if (entry.classification !== "Framework") {
+      configurableCopies.set(entry.outputPath, await readConfigurableCopy(arcDir, entry.outputPath, io.readFile));
+    }
+  }
+
   for (const entry of plan.merges) {
     await applyMerge(entry, {
       updated: await render(entry.templateFile), arcDir, oldManifest, mergeFn, io, result,
+      configurableCopy: configurableCopies.get(entry.outputPath),
     });
   }
 
@@ -216,13 +248,14 @@ function buildEntry(classification: Classification, content: string): FileEntry 
 
 async function applyMerge(entry: PlannedMerge, context: {
   updated: string;
+  configurableCopy: string | undefined;
   arcDir: string;
   oldManifest: Manifest;
   mergeFn: FileMergeFn;
   io: ApplyIO;
   result: ApplyResult;
 }): Promise<void> {
-  const { updated, arcDir, oldManifest, mergeFn, io, result } = context;
+  const { updated, configurableCopy, arcDir, oldManifest, mergeFn, io, result } = context;
   const currentPath = join(arcDir, entry.outputPath);
 
   // Framework files: wholesale replacement — skip merge, write directly.
@@ -251,14 +284,7 @@ async function applyMerge(entry: PlannedMerge, context: {
   }
 
   // Configurable files: three-way merge preserving adopter customizations
-  let stored: string | undefined;
-  try {
-    stored = await io.readFile(currentPath);
-  } catch {
-    // File missing from disk — will be reinstalled
-  }
-
-  if (stored === undefined) {
+  if (configurableCopy === undefined) {
     await ensureDir(dirname(currentPath), io.mkdir);
     await io.writeFile(currentPath, updated);
     result.newPristineStore[entry.outputPath] = updated;
@@ -267,7 +293,7 @@ async function applyMerge(entry: PlannedMerge, context: {
     return;
   }
 
-  const current = stored;
+  const current = configurableCopy;
 
   // With no stored baseline, the update stands in as the base, so the merge keeps the local content
   const effectiveBase = entry.pristineContent ?? updated;
@@ -277,7 +303,7 @@ async function applyMerge(entry: PlannedMerge, context: {
 
   // Rewriting the bytes already on disk would let a concurrent reader, such as another update's uncommitted-changes
   // check, see the file truncated mid-write
-  if (merged.content !== stored) {
+  if (merged.content !== current) {
     await ensureDir(dirname(currentPath), io.mkdir);
     await io.writeFile(currentPath, merged.content);
   }
