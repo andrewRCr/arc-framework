@@ -978,7 +978,7 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
   keep in the chain; the alternative of leaving the pull as it is, closed by the skip; the Windows probe of a reader
   kept across store calls, which belonged to the sharing D27 closes; and the capture-reuse measurement's breakdown by
   call site, which `analysis-test-suite-cost-baseline.md` holds.
-- **Next:** the Owner's decision on a second complete pass, then the workflow's approval gate. All three loops' records
+- **Next:** the third loop's second complete pass, then the workflow's approval gate. All three loops' records
   are in the notes.
 
 ---
