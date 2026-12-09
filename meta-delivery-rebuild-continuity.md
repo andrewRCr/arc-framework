@@ -13,10 +13,12 @@
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `draft-design`
-- **Blockers:** Held for the storage-substrate program (Owner, 2026-09-24) until the storage cutover; see SESSION-NOTES
+- **Blockers:** [none] — the storage-substrate hold (Owner, 2026-09-24) ended with the storage cutover (#1410,
+  2026-11-30); `main` merged 2026-12-09. The Candidate removal alone waits for `store-format-boundary` in base.
 
-- **Next Action:** After the storage cutover: re-scope D4 and D6 against the storage contract (D1–D3, D8, D9 expected
-  to survive), then create-spec — the next adversarial pass, then Gate 1
+- **Next Action:** Re-scope at `draft-design` from `review-orchestration-right-sizing`'s Delivery Boundary
+  (`ffb58c84`): D4 and D6 against the store and the head-bound model, then create-spec — a full adversarial pass,
+  then Gate 1
 
 - **Commit at Handoff:** `36320b547`
 
@@ -34,6 +36,9 @@
 [none]
 
 ### Additional Context
+
+- **The hold ended (2026-12-09).** The storage cutover landed (#1410, 2026-11-30), and `main` was merged into this
+  checkout on 2026-12-09 at `a51edea99e`; the re-scope reopened `draft-design`. The record of the hold follows.
 
 - **Held for the storage-substrate program (Owner, 2026-09-24).** Planning and operational state — metas, drafts,
   specs, task lists, backlog, completed, and the git-notes user state — moves off tracked branch files into same-repo
@@ -72,6 +77,6 @@
 
 ### Blockers
 
-Held for the storage-substrate program (Owner, 2026-09-24) until the storage cutover; see SESSION-NOTES
+[none] — the storage-substrate hold ended with the storage cutover (#1410, 2026-11-30).
 
 ---
