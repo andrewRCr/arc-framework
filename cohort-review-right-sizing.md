@@ -35,9 +35,9 @@ Errand.
   skipping it would have the session judge whether a check applies to its own commits. Its off value
   (`review.standard_sources: []`) turns code review off for the project: no review is owed, and `arc review local
   prepare` refuses there with a remedy that names the setting (the Owner, 2026-12-08, 1:43 pm CT, in
-  `local-review-default`'s design review). Work already in flight finishes first, and a work unit's stored hosted reservation keeps its
-  sources (`local-review-default`'s D3; the Owner, 7:12 and 8:01 pm CT). A work unit's Owner-accepted stop is honored before any pass today; an
-  Errand's first pass that cannot run has no stop. `review-orchestration-right-sizing` gives that case an accepted stop
+  `local-review-default`'s design review). Work already in flight finishes first, and a work unit's stored hosted
+  reservation keeps its sources (`local-review-default`'s D3; the Owner, 7:12 and 8:01 pm CT). A work unit's
+  Owner-accepted stop is honored before any pass today; an Errand's first pass that cannot run has no stop. `review-orchestration-right-sizing` gives that case an accepted stop
   at zero passes, at any obligation level and always by the Owner's explicit word at that head (the Owner, 2:29 pm CT).
   `arc init` states the posture and how to turn it down, as information. The reason: "a reviewer is never the author"
   is in what must hold, and with empty defaults a new install has no non-author review until someone configures one.
@@ -101,8 +101,8 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
     - `local-review-default` makes hosted review an opt-in. The rule for a source list changed mid-review is
       `review-source-authority`'s inbound entry `a5a53f8e`; until it lands, the project manager times this
       repository's switch to `[delegated-agent]`. Emptying the list is not part of that rule:
-      `local-review-default`'s D3 settles it (the Owner, 7:12 and 7:37 pm CT). Work in flight keeps today's stops
-      until it ends, and then nothing more is owed.
+      `local-review-default`'s D3 settles it (the Owner, 7:12, 7:37 and 8:01 pm CT). Work in flight keeps today's
+      stops until it ends, and then nothing more is owed.
     - No relation to `review-guidance-cut`.
 - `review-activity-contracts`
     - `local-review-default` precedes it and changes two premises. The audit keys are "disabled by default" because
