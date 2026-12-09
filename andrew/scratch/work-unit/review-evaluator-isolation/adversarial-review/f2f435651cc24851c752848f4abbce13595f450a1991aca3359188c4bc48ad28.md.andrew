@@ -1,0 +1,149 @@
+findings:
+  - title: A caller-directed report can be handed to a chunk without its writer’s disclosure
+    severity: major
+    locus: "Draft lines 200–204, 276–294, 350–357, and 688–690"
+    evidence: >-
+      The draft distinguishes a report assigned by the procedure from one the caller hands over outside that
+      procedure. Only an assigned report must name its writer’s `reviewRunId`. This distinction applies to chunks
+      because `.arc/system/methods/code-review-standard.md` assigns chunk and seam reports to the aggregate, while
+      each closure chunk receives its own scope. A chunk handed a sibling report outside its assignment can
+      truthfully disclose it as caller-directed. The aggregate can name the first chunk as assigned and satisfy
+      both writer checks without the sibling’s disclosure.
+    rationale: >-
+      The difference changes what the Owner can accept. The two checks produce an acceptable separation failure
+      in this case, while the stated guarantee implies a missing disclosure for which acceptance is unavailable.
+      Use the defined term “named as assigned from this pass” in the guarantee and scenario. Caller-directed and
+      harness-loaded reports can also appear in the line without a writer match.
+    fails: "Closure and propagation of finding 3. The repair accounts for self-discovery but still equates every handoff with assignment."
+
+  - title: A parallel sibling can already depend on a contributor when its missing answer is caught
+    severity: major
+    locus: "Draft lines 376–380, 483–487, 505–509, and 688–692"
+    evidence: >-
+      `.arc/system/methods/adversarial-review.md` § Bounded chunk-series carrier mode permits concurrent closure
+      chunks. `.arc/system/methods/code-review.md` § Chunk gate gives them the same root, and `verifyCheckout` in
+      `hosts/local/review-materialization.ts` ignores untracked files. The new scenario expressly permits one chunk
+      to find a sibling’s report there. A sibling can therefore read a report before the session receives its
+      writer’s return and discovers that the writer cannot supply a missing answer.
+    rationale: >-
+      The draft requires replacing every report that read the discarded conclusions, yet prices detection on
+      return at one chunk and detection at attest at the contributor, its ancestor seams, and the aggregate.
+      Both estimates omit a dependent sibling. Price the single-chunk case when no other evaluator consumed the
+      report, and include affected siblings and their dependants otherwise. This requires no exact ordering rule.
+    fails: "Propagation and completeness of findings 3 and 5 under the stop-and-redo bar."
+
+  - title: A failed replacement leaves retained findings without a presentation point
+    severity: major
+    locus: "Draft lines 458–465 and 671–674, findings of a run that was not recorded"
+    evidence: >-
+      In `runtime/local-attest-command.ts`, `attestLocalReviewFromWorkingState` records a replacement reporting
+      `failed` as `terminal-failure`, without a receipt. In `runtime/local-cancel-command.ts`,
+      `cancelLocalReviewCommand` returns `terminal-operation` for an already-ended attempt. The draft lists three
+      presentation points for the original findings: a clean replacement, a performed findings response, or a
+      cancellation when no replacement will run. A terminally failed replacement reaches none of them.
+    rationale: >-
+      If no further evaluator runs, the session can still have the original report and a verified defect, yet
+      never reach the prescribed standalone ask. Allow that ask when the replacement has ended without a receipt
+      and no further run is pending. The failed replacement keeps its existing lane outcome.
+    fails: "Propagation and completeness of findings 4 and 7. The new ordering omits a terminal path even when the report survives."
+
+  - title: Findings from a chunk replaced before attest can disappear without any stop
+    severity: major
+    locus: "Draft lines 376–384, 409–414, 479–482, and 680–682"
+    evidence: >-
+      The ordinary contributor-return path replaces a contaminated chunk immediately, before an Owner question or
+      an attest stop exists. `.arc/system/methods/code-review.md` attests only the aggregate.
+      `recordLocalReceiptConclusion` in `lane-progress.ts` records the submitted receipt. It has no discarded child
+      report to recover. A report left only in the shared root can also disappear at successful attest:
+      `attestLocalReviewFromWorkingState` releases the materialization, and `releaseWithinLock` in
+      `hosts/local/source-sweep.ts` cleans untracked files before removing the worktree.
+    rationale: >-
+      The first-run scenario promises the discarded chunk’s unique finding to the Owner. The new loss qualification
+      starts at an attest stop, which this route never reaches. Extend the stated limit from the contributor’s
+      replacement through standalone triage, including the possibility that only the clean aggregate survives.
+      Its frequency can be unknown.
+    fails: "Propagation of finding 7. The post-rerun loss qualification misses the normal contributor-replacement path."
+
+  - title: The loss estimate charges a completed replacement for a pending review’s wait and rerun
+    severity: major
+    locus: "Draft lines 479–500 and 880–882, cost and frequency of losing the stopped result"
+    evidence: >-
+      `resumeLocalReviewFromWorkingState` in `runtime/local-resume-command.ts` takes the TTL wait branch only
+      without a receipt. With a current clean receipt it returns `review-complete / reduce`, as does
+      `resumeEndedLocalReview` on the stored-outcome path. The draft’s own scenario at lines 671–674 allows the
+      discarded report to be lost after that clean replacement. The frequency evidence counts unanswered planning
+      questions surviving compaction. It does not count discarded reports surviving a replacement and response.
+    rationale: >-
+      Before the Owner answers, loss can cost the remaining admission lifetime and a rerun. After the replacement
+      is recorded, loss can instead cost just the comparison and its unique finding. The scope summary charges
+      both cases a wait and rerun. Zero observed dropped asks also establishes no one-in-five upper bound on report
+      loss. State the two costs separately and identify the unmeasured loss rate.
+    fails: "Behavioral grounding and propagation of findings 6 and 7 under the stated-limit grading bar."
+
+  - title: A recorded result can go straight to a new target without either promised disclosure occasion
+    severity: major
+    locus: "Draft lines 209–214, 442–443, 513–522, and 883–886"
+    evidence: >-
+      `attestLocalReviewFromWorkingState` in `runtime/local-attest-command.ts` confirms the target again after
+      publishing the receipt. If the head moved, it returns `stale-target / prepare-current-target` with
+      `receiptRecorded: true`. The fixture “retains the receipt and returns stale-target when the target changes
+      after append” in `runtime/local-attest-command.test.ts` exercises that exact outcome. It dispatches neither
+      a clean-result reduction nor a findings response for that receipt.
+    rationale: >-
+      Even if attest includes the line in its command output, the proposed method tells the session to show it to
+      the Owner only beside a clean result or at a findings ask. Neither occurs on this path. Qualify the
+      once-per-result promise or show the line with the recorded stale result before following the existing
+      new-target action.
+    fails: "Propagation and completeness of the publication withdrawal. The remaining presentation rule does not cover every recorded result it promises."
+
+  - title: A clean checkout alone cannot recover the disclosure in another clone
+    severity: minor
+    locus: "Draft lines 520–525, optional reread through resume or reduce"
+    evidence: >-
+      On the repository-backed path, `LocalReviewOperationStateStore.readOperation` in
+      `hosts/local/operation-state-store.ts` reads the clone’s operation record and returns null when absent.
+      `resumeLocalReviewFromWorkingState` and the reduction adapter in `runtime/reduce-command.ts` refuse an
+      unavailable operation. A clean second clone can therefore lack the result even at the same head.
+    rationale: >-
+      Qualify the optional reread with access to the original operation and receipt. The withdrawal of the
+      mandatory merge-time read still holds.
+    fails: "none: correction, no decision rests on it"
+
+  - title: The spec export also requires off-branch storage
+    severity: minor
+    locus: "Draft lines 523–525, convergence attestation"
+    evidence: >-
+      `exportWorkUnitSpec` in `packages/arc-framework/src/lib/work-unit/design-export.ts` returns immediately
+      when `usesOffBranchState` is false. The in-repo case in `__tests__/unit/work-unit/design-export.test.ts`
+      sets tracking to `specs` and verifies that no review copy is written.
+    rationale: >-
+      The corrected statement that the checkout can contain a staged copy holds. Add the storage condition to
+      the sentence explaining when the export stages one.
+    fails: "none: correction, no decision rests on it"
+
+  - title: A superseding response permits its authorized dirty paths
+    severity: minor
+    locus: "Draft lines 465–467 and 839–841, clean-checkout explanation"
+    evidence: >-
+      `confirmResponseTarget` in `runtime/respond-command.ts` takes a separate path for `supersedes`.
+      `confirmLocalReviewCorrectionTarget` in `hosts/local/repository-target.ts` returns `current` at the reviewed
+      head when all dirty paths occur in `expectedFixPaths`. `.arc/system/methods/review-response.md` directs
+      callers to use that allowance for an uncommitted disposition correction.
+    rationale: >-
+      Attribute the clean-checkout requirement to the ordinary response and committed-fix replay. Waiting to
+      apply the standalone edit still protects both.
+    fails: "none: correction, no decision rests on it"
+
+withstood:
+  - >-
+    Removing the disclosure from both publication-facing reads closes the two original history failures.
+    Neither filtered predecessor findings nor an absent clone-local identity now supplies a claimed last result
+    or a “no local review” assertion at either approval ask.
+  - >-
+    For an ordinary replacement with findings, deferring standalone edits through the approved response, fix
+    commit, and verified-fix replay protects the clean checkout that finding 4 identified.
+  - >-
+    For an unchanged, receiptless pending review, the stated wait is grounded. Resume uses `updatedAt + cleanupTtlMs`,
+    the default is 24 hours, and repeating prepare can return the same admission for immediate launch.
+
+verdict: "Independent fold fix check, with no author-side session files loaded. The publication withdrawal closes its original findings, but the repairs leave material gaps in chunk disclosure, discarded-finding triage, loss costs, and presentation of recorded results."
