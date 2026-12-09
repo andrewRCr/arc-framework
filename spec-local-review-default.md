@@ -63,9 +63,9 @@ ADR: a new ADR (D8).
 
 ### D2 — Code review has no session skip
 
-A project where no evaluator can run turns standard review off with `review.standard_sources: []`, which takes effect as D3
-states. The shipped texts name that setting and promise no other exit. The
-standard lane keeps refusing a skip invocation: `validatePolicyCommandInput` in `review-policy-driver.ts` rejects
+A project where no evaluator can run turns standard review off with `review.standard_sources: []`, which takes effect
+as D3 states. The shipped texts name that setting and promise no other exit. The standard lane keeps refusing a skip
+invocation: `validatePolicyCommandInput` in `review-policy-driver.ts` rejects
 `invocation: { mode: "skip" }` there ("frontline invocation override cannot be applied to the standard lane").
 
 The guidance that runs the local evaluator, `code-review.md` § Local operation, in the package and in this
@@ -157,8 +157,9 @@ By default, code review runs for a work unit delivered as one change and for a c
   an existing requirement earlier rather than adding one. The refusal changes in two ways: it reports what the lookup
   returned, and for a `host-failure` it adds a remedy listing what to check without claiming which one failed: an
   authenticated `gh`, a reachable origin, and the commits the detail names in the local repository; or turning
-  standard review off with `[]`, which D3 qualifies for a review under way and for a stored hosted reservation. A `host-failure` can come from a local Git error as well as from the host: the
-  GitHub port's ancestry check runs `git merge-base` locally.
+  standard review off with `[]`, which D3 qualifies for a review under way and for a stored hosted reservation. A
+  `host-failure` can come from a local Git error as well as from the host: the GitHub port's ancestry check runs
+  `git merge-base` locally.
 - **Errand under `partial` protection (the shipped value).** It is not reviewed. `arc errand open` opens no branch and
   records no claim, so `arc review local prepare` refuses ("No single work unit or Errand is active at this checkout
   to review for."). `run-errand` § Ship — partial protection also has no review step. Nothing is reviewed by default
@@ -358,8 +359,8 @@ cases found in review for criteria 5 to 9, each with its command.
 4. On a project with an origin and `branch.protection: full` and nothing else configured, `arc review resolve` for a
    changed Errand returns `ready / local-prepare` for the standard lane, and `arc review local prepare` then admits a
    complete pass.
-5. With `review.standard_sources: []` and no admitted operation, `arc review local prepare` refuses a fresh admission for a
-   work unit and for an Errand, records no pass, and its remedy names `review.standard_sources`, for a fresh subject
+5. With `review.standard_sources: []` and no admitted operation, `arc review local prepare` refuses a fresh admission
+   for a work unit and for an Errand, records no pass, and its remedy names `review.standard_sources`, for a fresh subject
    and for one with a recorded pass after material fixes. With an admitted operation, its lane attempt recorded, it
    replays that operation as today; an operation record with no lane attempt meets the refusal. For a
    work unit holding a stored standard-review reservation, it behaves as today.
