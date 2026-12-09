@@ -198,13 +198,13 @@
   a look whose findings were all fixed under it, with no critical or major, has no ask before publication. It would add
   an arm to `DEV-RULES.ARC` § Review finding mutation guard and § Review-Increment Invariant and to `review-triage`,
   naming the Owner's word now and a level's grant once this unit defines one. That spec's first review (2026-12-08)
-  found five defects in it: S4, an advance-approved subset has no recoverable binding to the eventual whole disposition
-  set; B9, advance-approved commits can precede the verification task's mandatory close; B5, B23 and S15, three success
-  criteria count asks it does not remove, under a `manual` commit or push stop. The replay in that spec's Evidence: 75
+  found three defects in it: S4, an advance-approved subset has no recoverable binding to the eventual whole disposition
+  set; B9, advance-approved commits can precede the verification task's mandatory close; B5, a success criterion
+  requires the one ask the advance word removes. The replay in that spec's Evidence: 75
   findings in one landing's three disposition sets, and every look held at least one deferral, so approval by exception
   removes no ask; it only lets fixes start sooner.
 
-- _Approach:_ a grant that releases the fix-approval stop is this unit's subject. Design it here with those five
+- _Approach:_ a grant that releases the fix-approval stop is this unit's subject. Design it here with those three
   findings as inputs, or decline it on the replay's measure. `review-orchestration-right-sizing` keeps approval before a
   fix as the rule and adds no advance word.
 
