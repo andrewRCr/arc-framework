@@ -187,6 +187,19 @@ reviewed versions.
     - **Outside this unit.** A hold entry in `review-source-authority`'s inbound list, shaping `a5a53f8e`, and a clause
       in the cohort record.
     - **Next look.** Fix check round 2 since pass 2, with the 7:21 pm bar in the brief.
+- Fix check round 2 since pass 2: prompt `1982b1a1…`, report `bbd5adca…`, settled spec `6071cf9b…`. 7 major and 1
+  minor. W8 is a correction. The rest fall under 3 causes: the work-in-flight rule (W1–W5), D2 and the cohort
+  posture (W6), and D7 (W7).
+- **Approved** (the Owner, 8:01 pm CT, "yes, agreed"):
+    - The work-in-flight rule is cut back to the code's own stops. The list checks yield unconditionally. Errand
+      status is the authority: it changes only `review-required` and `approval-required` to `settled`. Admission
+      begins when the lane attempt is recorded. The response projects no successor with no stored reservation.
+    - D2 points to D3's timing, and the cohort record's posture gets the same qualifier.
+    - D7 states the minimum guarantee from the isolation draft: an author's run never counts, a run carrying the
+      author's reasoning counts only with the Owner's acceptance, and attest decides from the disclosures.
+    - The W8 correction.
+    - Re-entry was declined.
+    - Fix check round 3 since pass 2.
 
 ### Test inventory from the spec review
 
@@ -213,7 +226,11 @@ commands, not policy helpers; this list is where task generation starts, not a c
       override).
     - An Errand claim with a terminal result at the current head reads `settled`.
     - A work unit's boundary settled by pre-publication reads `settled`.
-    - With work in flight, status keeps today's result.
+    - With work in flight, status keeps today's result: a pending or response action, a host reply still owed
+      (`pendingHostedSettlement`, which `review-status-errand-correction.test.ts` already asserts stops status and
+      resolve), or `blocked`.
+    - `arc review resolve` returning `no-op` with `[]` is not the authority, since it cannot see a pending attempt the
+      caller does not supply. The Errand's final-head status read is the authority.
 - **`arc review pre-publication` with `[]` (criteria 6 and 7).**
     - With a pending lane review or a pending findings response, pre-publication keeps today's stop
       (`refusePendingLaneReview`, and the pending-response branch of `projectPrePublicationReview`).
@@ -228,8 +245,12 @@ commands, not policy helpers; this list is where task generation starts, not a c
 - **`arc review resolve` with `[]` (criterion 7).** An Errand with a recorded attempt returns `no-op`; today it fails in
   `validateConfiguredAttempts`. So does one whose caller keeps the Owner's forced source, as `run-errand` directs;
   today the force check in the same validation rejects it.
-- **The findings response with `[]` (criterion 7).** A response to a result admitted before the list emptied reports
-  that no further pass follows. Today `delegatedAgentSelectable` is true on an empty list.
+- **The findings response with `[]` (criterion 7).** Use a proposal that carries a material fix; a record-only
+  response projects no fix and misses the case.
+    - With no stored reservation, the response projects no successor: no next pass and no ceiling decision. Today
+      `delegatedAgentSelectable` is true on an empty list, and `projectFixConsequence` projects a pass or ceiling for a
+      material fix even when it is false.
+    - With a stored hosted-first reservation whose saved route includes `delegated-agent`, it projects as today.
 - **Delivery (criterion 8).**
     - The default list refuses a private member before any local pass.
     - A hosted source ahead of `delegated-agent`, whole-target, reaches `candidate-publish-ready` with a reservation
