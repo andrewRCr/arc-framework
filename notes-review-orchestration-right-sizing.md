@@ -753,3 +753,11 @@ The draft holds each decision, by subject. Settled so far:
   framework, dependency or infrastructure, and `git merge-tree --write-tree --merge-base` is already used
   (`lib/git/merge-tree.ts`). `assess-design-proportionality`: no finding that removes a mechanism; the act that
   witnesses the criteria marks at a head is to be composed from existing substrate, not a new record.
+- The boundary, returned with the measurement (the Owner, 9:19 pm CT, "yes, agreed"): the unit stays one work unit. The
+  head-bound model is reviewed as two chunks (the rule, records and accepted stop; then the Candidate's removal from the
+  singleton and Errand paths with its tests), so four chunks in all, and the spec is written in three parts, each
+  reviewed by its own reader plus one read across the seams. Put to the Owner with it: the author's estimate of 12,000
+  to 25,000 changed lines for the model part and 20,000 to 35,000 for the unit, against a forecast of 10,000 to 20,000;
+  that a model-only unit would need interim sequence glue this unit then deletes; and that the planning pass records are
+  the one clean cut available and were not recommended. `assess-boundary-fit`: stays one work unit, since the model and
+  the sequence are one coupled design and size alone is not the trigger.
