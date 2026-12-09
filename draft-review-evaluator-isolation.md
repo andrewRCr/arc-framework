@@ -887,6 +887,9 @@ as given here, in place of the passage named.
   Lost before the Owner answers: the wait and the rerun, as stated. Lost after a replacement is recorded: resume answers
   `review-complete / reduce` and nothing is rerun, so the loss is the comparison and any finding the discarded run alone
   reported. How often a session loses a report it holds is not measured: asks that survived compactions do not bound it.
+  The project manager keeps the count once this unit lands, from what sessions report of a stopped or discarded result
+  they lost, since ARC records nothing of a stop, and brings `review-evaluator-launch` forward to the Owner if it is
+  more than occasional.
 - **"Once for each local result"** (Decisions; Where the line is shown; Scope boundary). The line is shown for a local
   result that reaches a findings ask or a clean report. A result attest records as its target goes stale is returned as
   `stale-target / prepare-current-target` with its receipt recorded and reaches neither, so its line is not shown.
