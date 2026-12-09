@@ -1044,6 +1044,10 @@ new finding appears.
 **Large sets are shown grouped**, by chunk for a chunked change and otherwise by fix area. One disposition can be
 changed without proposing the set again, and the bound set stays whole.
 
+**Each finding is shown by its stable identity**, or by a label the result maps back to it, and a reference to an
+earlier look's finding names that look (inbound entry `86f00399`). Today `reportEntries` in `disposition-report.ts`
+numbers each look's findings `F1` to `Fn` by position.
+
 **The review terms are shown once.** They come from project policy and are shown at a gate that already exists before
 review: the last task approval for a work unit, the change gate for an Errand. The Owner is asked again only when review
 would leave them.
