@@ -396,11 +396,12 @@ cases found in review for criteria 5 to 9, each with its command.
    `routedObligation.state` as `settled` for a `full`-protection Errand claim in place of `review-required` and
    `approval-required`: with no recorded progress, with recorded passes at a moved head, with a pending or unanswered
    result at its head, including a findings result whose host thread is unsettled, and at its ceiling with no override.
-   A claim whose earlier head's result still owes a host reply keeps today's refusal, and one at its ceiling with a mismatched override keeps any refusal its status path reaches before the policy runs;
-   where the policy runs first, it settles. For a work unit with no stored reservation and its other prerequisites
-   settled, including one that retains a local attempt, `arc review pre-publication` returns `candidate-publish-ready`
-   with no reservation, and review status, once its pull request is open, reports `routedObligation.state` as `settled`.
-   With a findings response pending, pre-publication keeps today's stop until it is performed.
+   A claim whose earlier head's result still owes a host reply keeps today's refusal, and one at its ceiling with a
+   mismatched override keeps any refusal its status path reaches before the policy runs; where the policy runs first, it
+   settles. For a work unit with no stored reservation and its other prerequisites settled, including one that retains a
+   local attempt, `arc review pre-publication` returns `candidate-publish-ready` with no reservation, and review status,
+   once its pull request is open, reports `routedObligation.state` as `settled`. With a findings response pending,
+   pre-publication keeps today's stop until it is performed.
 7. With `review.standard_sources: []`, `arc review resolve` for an Errand returns `no-op` for the standard lane, with a
    recorded attempt that passes the evidence check and with the Owner's forced source; a findings result with no
    approved dispositions keeps today's refusal. For a subject with no stored reservation, a findings response
