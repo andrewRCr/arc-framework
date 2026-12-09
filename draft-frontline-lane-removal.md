@@ -547,18 +547,19 @@ Own-work coverage: the draft records the lane's removal as a new ADR this work d
 ### Seams agreed
 
 - **The store's read path.** Rule 2 changes `decodeRecord`: a record below its kind's oldest readable format returns an
-  outcome of its own, which a reader that only shows leaves out and a reader that acts refuses on (amended 9:45 am; the
-  agreements below were made when that outcome was absence, and are re-confirmed with each session). Agreed with
-  `store-cross-call-sharing` (its session, 2026-12-09, 7:40 am CT): `decodeRecord` stays the decode site, its
-  command-held read session keeps "absent" as an outcome like any other, and its spec runs the oldest-format check
-  before both the full decode and its new validation of records a placement filter excludes, so an excluded older record
-  raises no diagnostic either. A slug lookup still resolves from ref metadata (`captureLookupTrees`) to a reference a
-  read may then find absent, as today; the boundary does not change lookups. Agreed with `primary.ARC` for
-  `store-replay-linear` (#1494; 7:41 am CT): its change replay never calls `decodeRecord`, so a record below the oldest
-  format it reads still appears in `store.changes` with its version and raw content while listings and reads find it
-  absent. Before release that touches only unprojected review and delivery kinds. Git read reuse (#1487) reads records
-  through `decodeRecord` (`readManyRefRecords`, `read-uid.ts`); only its slug lookup reads ref metadata without it, as
-  above, and its in-process lookup capture (`lookup-trees.ts`) predates it and keeps no decoded record.
+  outcome of its own, which a reader that only shows leaves out and a reader that acts refuses on (amended 9:45 am).
+  Agreed with `store-cross-call-sharing` (its session, 2026-12-09, 7:40 am CT; re-confirmed under the older-format
+  outcome, 9:50 am CT): `decodeRecord` stays the decode site, its command-held read session keeps each outcome
+  `decodeRecord` returns, the older-format one included, without folding one into another, and its spec runs the
+  oldest-format check before both the full decode and its new validation of records a placement filter excludes, so an
+  older record a placement filter excludes raises no diagnostic and no left-out note, since the listing would not show
+  it. A slug lookup still resolves from ref metadata (`captureLookupTrees`) to a reference whose read then returns the
+  older-format outcome; the boundary does not change lookups. Agreed with `primary.ARC` for `store-replay-linear`
+  (#1494; 7:41 am CT): its change replay never calls `decodeRecord`, so a record below the oldest format it reads still
+  appears in `store.changes` with its version and raw content while listings and reads find it absent. Before release
+  that touches only unprojected review and delivery kinds. Git read reuse (#1487) reads records through `decodeRecord`
+  (`readManyRefRecords`, `read-uid.ts`); only its slug lookup reads ref metadata without it, as above, and its
+  in-process lookup capture (`lookup-trees.ts`) predates it and keeps no decoded record.
 
 ### Carried to the spec
 
