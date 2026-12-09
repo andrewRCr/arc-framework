@@ -19,7 +19,7 @@
 
 - **Next Action:** create-spec — Resolve depth & Class; first decision: the draft's open question, with the Owner
 
-- **State at Handoff:** `0ea3f2513549faceca2eae63a4ee3db10474dc26`
+- **State at Handoff:** `30c40294407bddd672c9aeff0e80c20dc353971a`
 - **Commit at Handoff:** `3803f2b580a03591c4f0d8625e683643edfdc5d4`
 
 - **PR URL:** [none]
@@ -52,11 +52,8 @@
 - Each look's prompt, report, change account and reviewer-built Git histories are kept in this unit's run folder under
   the host's agents directory (`fix-check-1` to `fix-check-4`, `look-files`, `grounding`); the notes cite them by
   look-file hash.
-- Five friction observations were put to the Owner at this handoff and wait for a yes or no on capturing each: no verb
-  moves a started unit's dependency edge; `markdownlint-cli2 <file>` lints the whole corpus; `arc route` writes an
-  inbound entry whose heading fails lint; a create-only pass record cannot take a later stop reason; `arc set-class`,
-  `arc repoint-design` and `arc set-stage` printed "Other worktrees refresh at their next command; repair the reported
-  destination and retry" while succeeding here, cause unread.
+- Inbound entry `26a42428` (a loop's stop reason has no place in a create-only pass record) was routed to this unit
+  after the Owner accepted the draft, so the draft does not fold it; `create-spec`'s inbound entry check takes it.
 - The cohort record's planning order still says `frontline-lane-removal` "has no place in it yet"; that line is the
   project manager's to settle.
 
