@@ -128,7 +128,7 @@ export function nextPassConsiderations(facts: NextPassFacts, retrigger: ReviewRe
     ...(facts.fixRounds.length === 0 ? [] : [`Change signals after fixes: ${changeSignalText(facts)}. `
       + "Paths changed outside the cited files are a heuristic for new design, and new files may introduce it too; "
       + `either favors ${followingPass}, and their absence alone does not establish local correction.`]),
-    `Critical and major findings, counting a shared cause once: ${criticalMajorText(facts)}. ${successorDefaultText(facts, retrigger)}`
+    `Critical and major findings, those sharing a cause key counted once: ${criticalMajorText(facts)}. ${successorDefaultText(facts, retrigger)}`
       + (retrigger === "full-final" ? " Prefer a different source for a successor pass." : ""),
   ];
 }
