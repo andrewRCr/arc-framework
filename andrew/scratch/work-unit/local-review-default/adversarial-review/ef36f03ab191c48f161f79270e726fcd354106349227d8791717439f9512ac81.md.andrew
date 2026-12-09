@@ -1,0 +1,118 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+Read each method fully at its path, then attack the specification against all three.
+- `.arc/system/methods/assess-design-proportionality.md`
+- `.arc/system/methods/design-audit.md`
+- `.arc/system/methods/spec-review.md`, at the `outline` form: both common reader checks (reader independence and
+  binding completeness), coherence, ADR dispositions, and grounding through
+  `.arc/system/methods/source-grounding.md` at scope `artifact` — every claim about what shipped code, tools,
+  configuration or shipped rules do, and the propagation of every rule, list and changed invariant, checked at source.
+  The spec's form template is `.arc/reference/templates/arc/work-unit/spec/template-spec-outline.md`.
+Grading bar for severity:
+- A wrong or incomplete claim about today's code is a material finding only where a decision in the specification
+  would change if it were corrected. Otherwise report it as a correction: grade it `minor` and say in its rationale
+  that no decision rests on it.
+- Where a rule must hold across in-flight races or Git histories ARC cannot witness, the expected design stops and
+  re-reads (fails closed) rather than writing an exact carry rule, and states each such stop's expected frequency and
+  cost. Judge such places against that standard: a missing exact carry rule is not a finding there, while a stop
+  without its frequency and cost, or a carry rule that does not fail closed, is. This reaches what ARC can observe,
+  and what no observation can witness is a stated limit: grade it as a stated limit and check that what it says about
+  its loss, its frequency and its route to closing is true.
+Gate question: is this specification ready to be finalized as the basis for task generation, meaning it stands without
+planning history, records every binding decision and boundary of the design it formalizes, has success criteria that
+distinguish correct behavior, holds at source, and is proportionate to its problem?
+
+Artifacts (paths — read them directly before forming any finding):
+- `review-input/spec-local-review-default.md` — the specification under review. It is a copy; the original is not
+  tracked in this repository.
+- `review-input/notes-test-inventory.md` — the test inventory that the specification's success criteria point to, as
+  it stands in the work unit's notes. It is under review as part of those criteria.
+- `review-input/draft-local-review-default.md` — the settled design the specification formalizes. Binding content in
+  it that the specification drops is in scope; the draft itself is not under review.
+- `review-input/upstream/` — records the specification must fit, not under review: the cohort record
+  (`cohort-review-right-sizing.md`), the draft that holds the cohort's shared throughline
+  (`draft-review-orchestration-right-sizing.md`), the draft of the unit that removes the frontline lane
+  (`draft-frontline-lane-removal.md`), and the draft of the unit whose evaluator contract D7 depends on
+  (`draft-review-evaluator-isolation.md`). The drafts are in progress. Inbound entries the specification names in
+  other units' lists (`037c7786`, `a5a53f8e`) are in ARC's state store, which this clone does not hold.
+- `review-input/walk-evidence/` — the raw command results and evaluator reports of the end-to-end runs the draft
+  reports under "The Walk", in step order.
+- The repository at this checkout (`a6cb1bece0`) is the source the specification describes. ARC's state store is not
+  in this clone. Key files, not necessarily complete: `packages/arc-framework/src/scripts/review-gate/` (policy,
+  runtime, hosts, the `status*` modules, `lane-progress.ts`, `change-request.ts`),
+  `packages/arc-framework/src/handlers/`, `packages/arc-framework/src/lib/delivery/`,
+  `packages/arc-framework/src/scripts/delivery/hosts/github.ts`, `packages/arc-framework/src/lib/config/`,
+  `packages/arc-framework/src/commands/config/`, `packages/arc-framework/src/commands/init.ts`,
+  `packages/arc-framework/arc/system/arc-config.yml`, `packages/arc-framework/arc/system/methods/code-review.md`,
+  `packages/arc-framework/arc/system/methods/code-review-standard.md`,
+  `packages/arc-framework/arc/system/methods/review-chunking.md`,
+  `packages/arc-framework/arc/system/workflows/arc/initial-setup/01_verify-and-configure.md`,
+  `packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md`,
+  `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md`, `packages/arc-framework/__tests__/`,
+  `.arc/reference/adr/`, `.arc/reference/strategies/arc/strategy-adr-methodology.md`,
+  `.arc/system/rules/DEV-RULES.ARC.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is the specification's pass 3, a complete pass. Pass 1's and pass 2's reports are
+`review-input/prior/pass-1-report.md` and `pass-2-report.md`. Five fix checks followed each pass, each attacking the
+previous look's repairs: `review-input/prior/fix-check-round-1-report.md` to `fix-check-round-5-report.md` after pass
+1, and `fix-check-p2-round-1-report.md` to `fix-check-p2-round-5-report.md` after pass 2. The actions approved after
+each look are in `review-input/prior/approved-actions.md`. They are context, not the search frontier: re-attack the
+repaired loci after reading the whole artifact, and search the whole specification for defects no earlier look found.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Working conditions: this is a read-only review. Write only under `review-probes/`. The clone has no installed
+dependencies, so trace source instead of running it; run no build and no test suite. Do the work yourself; do not
+delegate. Write the report early and keep it current, so a stopped run still leaves findings.
+
+Return exactly this report shape, as Markdown, written to `review-probes/report.md` and also given as your final
+message:
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question; name the scope, the runner
+                #   (author | separation-failure | independent), and any session files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
