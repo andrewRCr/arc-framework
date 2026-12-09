@@ -235,7 +235,9 @@ the live store unpinned (`readDerivedLocusStateSnapshot`); under the session it 
 gone (`restartOnVanishedStore`), which happens when another process migrates the store's layout. A session holding one
 capture cannot restart one operation without mixing two locations. So the command restarts its whole report once: it
 opens a fresh session on the new location and runs its probes again, the pull included. A second disappearance ends in a
-typed, recoverable refusal to run the command again.
+typed, recoverable refusal to run the command again. The refusal alone would be less to build; the restart keeps what a
+reader has today, that a layout move is invisible to it, and follows the project's stop-routing rule that the CLI takes
+what recorded state determines without a stop.
 
 **What stays live (D13).**
 
@@ -395,8 +397,8 @@ trace's starts, and where each goes:
   each renamed or removed unit named in prose. The user-reference scan (`scanProse`) repeats those and adds one case, a
   decomposed unit named in prose, which the reconcile has skipped on purpose since `fd34f0c5be` ("silence terminal
   decomposition prose"). Neither path edits session-context prose. So the personal files are reported in the primary, by
-  a form of the probe that needs no unit, and a unit's checkout has no slot. `commands/status/schema.ts` requires the
-  slot today wherever a single unit is held and the identity is known.
+  a form of the probe that takes no unit, whether or not the primary holds one, and a linked checkout holding a unit has
+  no slot. `commands/status/schema.ts` requires the slot today wherever a single unit is held and the identity is known.
 - Unseen for longer: a stale checkout, an orphan branch, paused work and a stale personal reference, until a session
   opens in the primary.
 - Built ahead of this unit (D7): the freshness note's narrowed window and the three rows whose gates stand alone (the
@@ -794,8 +796,7 @@ Detail this draft leaves to the spec, in one place:
 - A former name that two ended units both held: today's builders refuse on the ambiguity, and keep doing so.
 - The skip's three cases, each tested, and a push whose pull skipped a ref that then changed.
 - The checkout scans that remain after the supplied observation, counted.
-- The user-reference slot's requirement in `commands/status/schema.ts`, and whether the primary's probe takes a unit
-  when the primary itself holds one.
+- The user-reference slot's requirement in `commands/status/schema.ts`, restated for the primary.
 - The tail's two probes on Git for Windows, and an answer for each unresolved behavior.
 
 ### Open
