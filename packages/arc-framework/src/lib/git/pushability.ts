@@ -4,41 +4,17 @@
  *
  * Distinct concern from {@link ./worktree-sync.js | worktree-sync}: that probe
  * answers "what's local-vs-remote?", this one answers "can a push fire right
- * now?" Some conditions (rebase, detached HEAD) are global; others depend on
- * the push target (worktree branch upstream, single-leg alignment).
+ * now?" The session-handoff probe reports these conditions so the workflow
+ * can gate the worktree push.
  *
- * Consumed by `commands/user/push-fetch.ts` before the notes push and by the
- * session-handoff probe envelope so the handoff workflow can gate the
- * worktree push.
- *
- * **Advisory disposition contract (caller refusal).** Conditions surfaced
- * with `disposition: "advisory"` (currently `force-push-required`) are not
- * automatic blocks — callers decide refusal vs. allow. Within the user-sync
- * surface, no automatic push opts into force-push; `arc user push --force`
- * is the explicit escape hatch. The contract is inherited by push wrappers
- * so a wrapper swapping the underlying push call preserves the refusal
- * posture without re-implementing it.
- *
- * **Single-leg / paired refusal asymmetry.** The paired flow refuses
- * `force-push-required` at the orchestrator boundary inside `runPairedPush`,
- * before save fires. Single-leg `runUserPush` (notes-only push) does not
- * refuse the advisory at its call site — divergent pushes instead route
- * through `handlers/push-recovery.ts`'s `[rejected]` branch, which surfaces
- * the conflict and offers force-push only on explicit user selection. Both
- * paths achieve user-facing safety; the asymmetry is intentional and
- * matches the worktree-vs-notes coupling difference (paired-push commits
- * the worktree first, so divergence at that boundary is recoverable; the
- * single-leg notes path runs against arbitrary remote state, so the
- * recovery branch is the natural touch point).
+ * An advisory such as `force-push-required` leaves the refusal decision to
+ * the caller. Conditions with a blocking disposition prevent the push.
  *
  * @module
  */
 
 import type { GitExec } from "./exec.js";
 import type { WorktreeSyncState } from "./worktree-sync.js";
-
-/** Which push target(s) the matrix evaluates. `both` unions worktree and notes conditions. */
-export type PushabilityTarget = "worktree" | "notes" | "both";
 
 /** Discrete condition kinds the matrix can surface. */
 export type PushabilityConditionKind =
@@ -48,7 +24,7 @@ export type PushabilityConditionKind =
   | "force-push-required"
   | "worktree-not-aligned-with-origin";
 
-/** Worktree-vs-origin alignment for the notes-target coherence check. */
+/** Worktree-vs-origin alignment for the worktree push check. */
 export interface WorktreeAlignmentDetail {
   state: "local-ahead" | "behind" | "diverged";
   ahead: number;
@@ -110,83 +86,57 @@ export type AccessFn = (path: string) => Promise<void>;
 export interface RunPushabilityStatusOptions {
   exec: GitExec;
   access: AccessFn;
-  target: PushabilityTarget;
   /**
    * Pre-resolved worktree-sync state for force-push detection. When omitted,
    * force-push detection is skipped (caller can re-probe themselves).
    */
   worktreeSyncState?: WorktreeSyncState;
   /**
-   * Worktree branch name for the alignment probe. When provided with
-   * `target: "notes"` or `target: "worktree"`, the matrix runs a local-only
-   * `git rev-list --left-right --count HEAD...origin/<branch>` to detect
-   * coherence violations:
-   *
-   * - `target: "notes"` — notes would otherwise reference an unpushed or
-   *   stale base commit.
-   * - `target: "worktree"` — single-leg worktree push call sites can refuse
-   *   when local is behind or diverged from origin without re-deriving
-   *   alignment from the worktree-sync state machine. Local-ahead is allowed:
-   *   publishing local-ahead commits is the purpose of a worktree push.
-   *
-   * Suppressed on `target: "both"` — paired-push commits to push the
-   * worktree leg first, resolving alignment by virtue of the flow.
+   * When the worktree branch is provided, a local alignment probe checks
+   * whether the branch is behind or diverged from origin. A local lead is
+   * allowed because a worktree push publishes those commits.
    */
   worktreeBranch?: string;
 }
 
-/**
- * Probe pushability conditions for the requested target(s).
- *
- * Returns the union of detected conditions. Global conditions (rebase,
- * detached HEAD) apply regardless of target. Target-specific conditions
- * (worktree upstream, single-leg alignment) apply only to their target.
- */
+/** Probe pushability conditions for a worktree branch push. */
 export async function runPushabilityStatus(
   options: RunPushabilityStatusOptions,
 ): Promise<PushabilityResult> {
-  const { exec, access, target, worktreeSyncState, worktreeBranch } = options;
+  const { exec, access, worktreeSyncState, worktreeBranch } = options;
   const conditions: PushabilityCondition[] = [];
 
   const rebaseConditions = await detectRebaseInProgress(exec, access);
   conditions.push(...rebaseConditions);
 
-  const evaluatesWorktree = target === "worktree" || target === "both";
-
-  if (evaluatesWorktree) {
-    const branchOrDetached = await detectBranchState(exec);
-    if (branchOrDetached.kind === "detached-head") {
-      conditions.push({
-        kind: "detached-head",
-        disposition: "block",
-        guidance: "Push requires a branch — HEAD is detached. Check out a branch first.",
-      });
-    } else if (branchOrDetached.kind === "no-upstream") {
-      conditions.push({
-        kind: "no-upstream-branch",
-        disposition: "caller-resolvable",
-        branch: branchOrDetached.branch,
-        guidance: `Set upstream first: \`git push -u origin ${branchOrDetached.branch}\``,
-      });
-    }
-    if (worktreeSyncState === "diverged") {
-      conditions.push({
-        kind: "force-push-required",
-        disposition: "advisory",
-        guidance:
-          "Worktree branch has diverged from origin — force-push would be required to publish. "
-          + "Reconcile via rebase or merge before pushing.",
-      });
-    }
+  const branchOrDetached = await detectBranchState(exec);
+  if (branchOrDetached.kind === "detached-head") {
+    conditions.push({
+      kind: "detached-head",
+      disposition: "block",
+      guidance: "Push requires a branch — HEAD is detached. Check out a branch first.",
+    });
+  } else if (branchOrDetached.kind === "no-upstream") {
+    conditions.push({
+      kind: "no-upstream-branch",
+      disposition: "caller-resolvable",
+      branch: branchOrDetached.branch,
+      guidance: `Set upstream first: \`git push -u origin ${branchOrDetached.branch}\``,
+    });
+  }
+  if (worktreeSyncState === "diverged") {
+    conditions.push({
+      kind: "force-push-required",
+      disposition: "advisory",
+      guidance:
+        "Worktree branch has diverged from origin — force-push would be required to publish. "
+        + "Reconcile via rebase or merge before pushing.",
+    });
   }
 
-  // Single-target alignment probe: gate the push on worktree-vs-origin
-  // alignment when the caller is pushing only one leg. Paired-push
-  // (`target: "both"`) suppresses since the paired flow pushes the worktree
-  // leg first, resolving alignment by virtue of the flow.
-  if (target !== "both" && typeof worktreeBranch === "string" && worktreeBranch !== "") {
+  if (typeof worktreeBranch === "string" && worktreeBranch !== "") {
     const alignment = await probeWorktreeAlignment(exec, worktreeBranch);
-    if (alignment !== null && shouldSurfaceAlignmentCondition(target, alignment)) {
+    if (alignment !== null && alignment.state !== "local-ahead") {
       conditions.push({
         kind: "worktree-not-aligned-with-origin",
         disposition: "block",
@@ -198,16 +148,6 @@ export async function runPushabilityStatus(
 
   const allowed = !conditions.some(isRefusalCondition);
   return { allowed, conditions };
-}
-
-function shouldSurfaceAlignmentCondition(
-  target: PushabilityTarget,
-  alignment: WorktreeAlignmentDetail,
-): boolean {
-  if (target === "worktree" && alignment.state === "local-ahead") {
-    return false;
-  }
-  return true;
 }
 
 /**
@@ -317,14 +257,10 @@ function buildAlignmentGuidance(
   branch: string,
 ): string {
   const { state, ahead, behind } = alignment;
-  if (state === "local-ahead") {
-    return `Worktree has ${ahead} unpushed commit(s) on \`${branch}\` — `
-      + `push the worktree first (\`git push origin ${branch}\`), then retry the notes push.`;
-  }
   if (state === "behind") {
     return `Worktree is ${behind} commit(s) behind \`origin/${branch}\` — `
-      + "fast-forward or pull before pushing notes (notes would otherwise reference a stale base).";
+      + "fast-forward or pull before pushing.";
   }
   return `Worktree has diverged from \`origin/${branch}\` (${ahead} ahead, ${behind} behind) — `
-    + "reconcile via rebase or merge before pushing notes.";
+    + "reconcile via rebase or merge before pushing.";
 }

@@ -45,7 +45,13 @@ export function projectPull(result: StorePullResult): PullResult {
       && failures.every(pull => pull.failure.code === "unreachable") && notices.length === 0;
     return { status: transportOnly ? "unreachable" : "incomplete", ...issue, partial: result, ...advised };
   }
-  return { status: result.pulls.some(pull => pull.status === "pulled") ? "pulled" : result.pulls.length ? "noop" : "no-remote", ...extra };
+  return { status: settledStatus(result), ...extra };
+}
+
+function settledStatus(result: StorePullResult): "pulled" | "noop" | "no-remote" {
+  if (result.pulls.some(pull => pull.status === "pulled")) return "pulled";
+  // A store with nothing to fetch is current; only a store that reported no remote is unconfigured.
+  return result.pulls.length || !result.states.some(state => state.status === "no-remote") ? "noop" : "no-remote";
 }
 
 function combineIssues(issues: readonly Issue[]): Issue {

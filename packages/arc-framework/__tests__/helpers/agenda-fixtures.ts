@@ -63,5 +63,5 @@ export function createAgendaFixtureInput(
     read: { exists: unexpectedRead, size: unexpectedRead, read: unexpectedRead, git: unexpectedRead },
     entry: { cwd: "/repo", identity: envelope.identity.identity, readUserInbox: unexpectedRead,
       io: { exec: unexpectedRead, readFile: unexpectedRead, writeFile: unexpectedRead, mkdir: unexpectedRead,
-        readDir: unexpectedRead, writeNote: unexpectedRead, readNote: unexpectedRead } }, ...overrides };
+        readDir: unexpectedRead } }, ...overrides };
 }

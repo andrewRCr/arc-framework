@@ -175,7 +175,6 @@ export async function handleReleaseCommit(
   const settings = await resolveAllSettings({
     cwd,
     exec,
-    readFile: (path) => readFile(path, "utf-8"),
   });
 
   const currentBranch = (await resolveCurrentBranchName(exec)) ?? "";

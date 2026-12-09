@@ -20,7 +20,6 @@
  * @module
  */
 
-import { readFile } from "node:fs/promises";
 
 import {
   RELEASE_OPTED_IN_GIT_CONFIG_KEY,
@@ -281,7 +280,6 @@ export async function handleReleaseStatus(
   const settings = await resolveAllSettings({
     cwd,
     exec,
-    readFile: (path) => readFile(path, "utf-8"),
     warn: (message) => {
       process.stderr.write(`${message}\n`);
     },

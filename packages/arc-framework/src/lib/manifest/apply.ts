@@ -33,8 +33,6 @@ export interface ApplyIO {
   readFile: ReadFileFn;
   writeFile: WriteFileFn;
   mkdir: MkdirFn;
-  /** Rewrite a Configurable file's stored content, keyed by its absolute path, before the three-way merge. */
-  migrate?: (path: string, content: string) => string;
 }
 
 /** Rendering context needed to render templates during apply. */
@@ -269,7 +267,7 @@ async function applyMerge(entry: PlannedMerge, context: {
     return;
   }
 
-  const current = io.migrate?.(currentPath, stored) ?? stored;
+  const current = stored;
 
   // With no stored baseline, the update stands in as the base, so the merge keeps the local content
   const effectiveBase = entry.pristineContent ?? updated;

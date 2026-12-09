@@ -78,8 +78,6 @@ function fakeIo(): UserIOContext {
     writeFile: vi.fn(async () => undefined),
     mkdir: vi.fn(async () => undefined),
     readDir: vi.fn(async () => []),
-    writeNote: vi.fn(async () => undefined),
-    readNote: vi.fn(async () => null),
   } as unknown as UserIOContext;
 }
 

@@ -22,9 +22,9 @@ the retained operation. The fixture clock declares four contended sync attempts 
 
 Personal and transient records sit outside branch state versions. Personal files have no history; transient history
 returns ref commit messages. Neither substrate persists batch IDs in an observable history. Named sync exclusions retain
-the existing producers: notes saves and Errand pushes can report `pushed` repeatedly, unequal same-key transient entries
-conflict, and reconciled notes do not refresh personal working files. Direct remote tests verify those outcomes, distinct
-transient entry reconciliation, both merged notes manifests, and publication of every served personal and transient role.
+the existing producers: Errand pushes can report `pushed` repeatedly, and unequal same-key transient entries conflict.
+Direct remote tests verify those outcomes, distinct transient entry reconciliation, and publication of every served
+transient role.
 
 The import guard scans production source for references to this directory. After `npm run build`, the build guard checks
 the raw bundle metafile and every output's input attribution. Planted import and metafile fixtures prove both guards

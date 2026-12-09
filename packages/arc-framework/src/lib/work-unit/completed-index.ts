@@ -10,9 +10,8 @@
  *   while {@link readShippedWorkUnitsFromRef} scans a base ref's archive. Both
  *   produce WU-name slugs; {@link branchToWorkUnitSlug} normalizes a branch
  *   (`feat/foo` / `plan/foo` → `foo`) to that key; {@link isShippedWorkUnit} joins
- *   the two. Shared by every shipped-WU consumer (the main-worktree stale-worktree
- *   sweep, retired-subdir reconciliation, user-sync reconciliation) so the
- *   normalization is defined once.
+ *   the two. Shared by every shipped-WU consumer (among them the main-worktree
+ *   stale-worktree and orphan-branch sweeps) so the normalization is defined once.
  * - **Write side** — {@link computeArchiveDestination} computes the dated/numbered
  *   destination an `archive` sweep relocates into: the quarter from an injected
  *   clock and the next completion-order `NN` from a scan of that quarter.

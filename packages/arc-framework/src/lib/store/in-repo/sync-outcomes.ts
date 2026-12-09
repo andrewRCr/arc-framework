@@ -1,31 +1,12 @@
 /** Map producer-owned publication facts onto the storage contract's outcomes. */
 import { ArcError } from "../../kernel/errors.js";
 import type { RemotePublicationFailure } from "../../git/publication-failure.js";
-import type { NotesPushOutcome } from "../../../commands/user/push-fetch.js";
 import type { ErrandPushOutcome } from "../../errand/merge.js";
 import type { PushResult } from "../sync.js";
 import type { FamilyId } from "../catalog.js";
 import type { StoreRefusal } from "../refusal.js";
 
 type Publish = PushResult["publishes"][number];
-/** Translate one notes publish, preserving local failures as thrown errors.
- * @param outcome - Existing producer's result with boundary-owned failure facts.
- * @param waitedMs - Elapsed injected-clock time.
- * @returns The personal-files publication result.
- */
-export function notesPublish(outcome: NotesPushOutcome, waitedMs: number): Publish {
-  const families: FamilyId[] = ["personal"];
-  if (outcome.kind === "pushed" || outcome.kind === "noop" || outcome.kind === "reconciled") return { status: outcome.kind, families, retryCount: 0, waitedMs };
-  if (outcome.kind === "no-local-notes") return { status: "noop", families, retryCount: 0, waitedMs };
-  if (outcome.kind === "failed" || outcome.kind === "no-remote") {
-    if (outcome.remoteFailure === undefined) throw new ArcError(outcome.error?.message ?? "Notes publication returned no remote failure facts", "store.sync-failed", { cause: outcome.error });
-    return failed(families, outcome.remoteFailure, waitedMs);
-  }
-  const status = outcome.kind === "refused" ? outcome.reason : outcome.kind;
-  const condition = outcome.kind === "blocked" ? outcome.conditions.map((entry) => entry.guidance).join("; ")
-    : outcome.message;
-  return { status, families, condition, remedy: { text: "Repair the reported notes condition, then run arc sync again." } };
-}
 /** Translate the independent Errand and claims publish.
  * @param outcome - Existing identity-ref producer's result.
  * @param waitedMs - Elapsed injected-clock time.

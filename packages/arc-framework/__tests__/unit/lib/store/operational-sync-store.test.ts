@@ -50,7 +50,7 @@ const readPulled = { ...pulled, remote: "upstream", role: "read" };
 it.each([
   { value: { states: [unfinished], pulls: [pulled] }, expected: { status: "pulled", advisories: [advisory] } },
   { value: { states: [unfinished], pulls: [{ ...pulled, status: "noop" }] }, expected: { status: "noop", advisories: [advisory] } },
-  { value: { states: [unfinished], pulls: [] }, expected: { status: "no-remote", advisories: [advisory] } },
+  { value: { states: [{ status: "no-remote" }, unfinished], pulls: [] }, expected: { status: "no-remote", advisories: [advisory] } },
   { value: { states: [unfinished], pulls: [{ ...pulled, notices: [notice] }] },
     expected: { status: "pulled", notices: [notice], advisories: [advisory] } },
 ])("reports an unfinished move beside a synchronized $expected.status pull as advisory, never incomplete", async ({ value, expected }) => {

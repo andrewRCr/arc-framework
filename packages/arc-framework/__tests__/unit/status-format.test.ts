@@ -27,34 +27,6 @@ import type {
 } from "../../src/commands/status.js";
 import type { ActiveStatusResult } from "../../src/commands/active/types.js";
 import type { ConfigStatusResult } from "../../src/commands/config/types.js";
-import type { UserStatusResult } from "../../src/commands/user/types.js";
-
-function okUser(): Probe<UserStatusResult> {
-  return {
-    ok: true,
-    value: {
-      identity: "andrew",
-      spineState: "clean",
-      headline: "git note up to date",
-      remoteStatus: "in sync",
-      diskStatus: "current",
-      summary: "andrew: git note up to date",
-      actionHint: null,
-      detailLines: [],
-      remoteChecked: true,
-      refState: "same",
-      diskState: "same",
-      savedCommit: null,
-      savedFromAncestor: false,
-      ancestorDistance: 0,
-      savedAtRelative: null,
-      unsavedDirection: null,
-      backupFiles: [],
-      remoteIdentities: [],
-    },
-  };
-}
-
 
 function okConfig(): Probe<ConfigStatusResult> {
   return {
@@ -88,14 +60,11 @@ function okConfig(): Probe<ConfigStatusResult> {
         "team.mode": "false",
         "session.remote_sync": "enabled",
         "session.init_pull.worktree": "prompt",
-        "session.init_pull.notes": "prompt",
         "session.init_pull.base": "prompt",
-        "session.init_load.notes": "prompt",
         "sync.auto_pull": "false",
         "archive.cadence": "with-integration",
         "storage.track_design_docs": "specs",
         "layout.active": "nested",
-        "user.notes_push": "on-sync",
         "inbox.remind_after_days": "1",
         "inbound.retriage_after_entries": "10",
         "inbound.retriage_after_days": "30",
@@ -121,7 +90,6 @@ function makeFullResult(overrides: Partial<StatusResult> = {}): StatusResult {
   return {
     mode: "full",
     identity: { identity: "andrew", role: "maintainer" },
-    user: okUser(),
     config: okConfig(),
     active: okActive(),
     projection: { ok: true, value: { kind: "disabled" } },
@@ -142,19 +110,7 @@ function makeSessionInitResult(
       cleanup: [],
       diagnostics: [],
     },
-    user: {
-      ok: true,
-      value: {
-        identity: "andrew",
-        state: "clean",
-        summary: "andrew: session-init remote state clean",
-        detailLines: ["Remote notes match local notes."],
-        actionHint: null,
-        shouldPromptToPull: false,
-        recommendedAction: "skip",
-        recommendedPromptText: "",
-      },
-    },
+    user: { ok: true, value: describeStorePull({ status: "no-remote" }) },
     worktree: {
       ok: true,
       value: {
@@ -213,7 +169,6 @@ function makeSessionInitResult(
     },
     dirty: { ok: true, value: { state: "clean", fileCount: 0 } },
     loadSet: { ok: true, value: { manifestVersion: LOAD_SET_MANIFEST_VERSION, entries: [] } },
-    recommendedCombinedPrompt: null,
     config: {
       ok: true,
       value: {
@@ -221,10 +176,7 @@ function makeSessionInitResult(
         settings: {
           "session.remote_sync": "enabled",
           "session.init_pull.worktree": "prompt",
-          "session.init_pull.notes": "prompt",
           "session.init_pull.base": "prompt",
-          "session.init_load.notes": "prompt",
-          "user.notes_push": "on-sync",
           "branch.protection": "partial",
           "pm.mode": "none",
           "commit.format": "conventional",
@@ -293,7 +245,7 @@ describe("buildStatusSummary — full mode", () => {
   it("shows an unavailable projection alongside the healthy status sections", () => {
     const text = buildStatusSummary(makeFullResult({ projection: { ok: false,
       error: { kind: "runtime", message: "Projection cannot be read." } } }));
-    for (const value of ["Projection", "Projection cannot be read.", "User", "Config", "Active"]) expect(text).toContain(value);
+    for (const value of ["Projection", "Projection cannot be read.", "Config", "Active"]) expect(text).toContain(value);
   });
 
   it("omits the retired probe heading", () => {
@@ -305,12 +257,10 @@ describe("buildStatusSummary — full mode", () => {
     const lines = summary.split("\n");
     const idxOfLine = (label: string): number => lines.findIndex((l) => l === label);
     const identityIdx = idxOfLine("Identity:");
-    const userIdx = idxOfLine("User:");
     const configIdx = idxOfLine("Config:");
     const activeIdx = idxOfLine("Active:");
     expect(identityIdx).toBeGreaterThanOrEqual(0);
-    expect(userIdx).toBeGreaterThan(identityIdx);
-    expect(configIdx).toBeGreaterThan(userIdx);
+    expect(configIdx).toBeGreaterThan(identityIdx);
     expect(activeIdx).toBeGreaterThan(configIdx);
   });
 
@@ -330,10 +280,8 @@ describe("buildStatusSummary — full mode", () => {
 
   it("delegates each slot to its probe's formatter", () => {
     const summary = buildStatusSummary(makeFullResult());
-    // User formatter output: "andrew: git note up to date"
-    expect(summary).toContain("andrew: git note up to date");
     // Config formatter: "N agent-consumable settings"
-    expect(summary).toContain("41 agent-consumable settings");
+    expect(summary).toContain("38 agent-consumable settings");
     // Active formatter: "0 active work units"
     expect(summary).toContain("0 active work units");
   });
@@ -349,20 +297,6 @@ describe("buildStatusSummary — full mode", () => {
     // Other slots still render
     expect(summary).toContain("Config:");
     expect(summary).toContain("Active:");
-  });
-
-  it("renders the identity-missing marker for a user slot short-circuit", () => {
-    const summary = buildStatusSummary(
-      makeFullResult({
-        identity: { identity: null, role: null },
-        user: {
-          ok: false,
-          error: { kind: "identity-missing", message: "no arc.identity" },
-        },
-      }),
-    );
-    expect(summary).toContain("User:");
-    expect(summary).toContain("(unavailable) no arc.identity");
   });
 });
 
@@ -409,11 +343,10 @@ describe("buildSessionInitStatusSummary — scoped mode", () => {
 
   it("delegates each slot to its session-init formatter", () => {
     const summary = buildSessionInitStatusSummary(makeSessionInitResult());
-    expect(summary).toContain("session-init remote state clean");
+    expect(summary).toContain("No state remote is configured.");
     expect(summary).toContain("clean (in sync with origin)");
     expect(summary).toContain("Init-gating settings");
     expect(summary).toContain("session.remote_sync: enabled");
-    expect(summary).toContain("user.notes_push: on-sync");
     expect(summary).toContain("taskCommit: raw");
     expect(summary).toContain("workflowCommit: raw");
     expect(summary).toContain("workflowPush: raw");

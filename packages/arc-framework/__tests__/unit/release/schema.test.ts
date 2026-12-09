@@ -38,7 +38,6 @@ const pushInterlocks = {
 const syncInterlocks = {
   command: "sync",
   pushInterlock: { value: "on-workflow", source: "git-config" },
-  notesPush: { value: "on-sync", source: "yaml" },
   syncInterlock: { value: "on-workflow", source: "default" },
 } as const;
 
@@ -46,7 +45,6 @@ const syncOutcome = {
   kind: "sync",
   cell: "clean",
   worktree: "ran",
-  notes: "ran",
   exitCode: 0,
 } as const;
 

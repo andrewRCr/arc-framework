@@ -1,5 +1,5 @@
 /**
- * Handlers for `arc user` subcommands: add, save, load, push, pull.
+ * Handlers for `arc user` subcommands.
  *
  * @module
  */
@@ -12,49 +12,28 @@ import { runStoreUserReferenceReconcileCommand } from "./user-reference-store.js
 import type { StoreRefusal } from "../lib/store/refusal.js";
 
 
-import { refuseWriteIfStoreImported } from "../lib/store/store-imported.js";
 import type { InboxHandlerPorts } from "./inbox-runtime.js";
-import { access } from "node:fs/promises";
-
 import * as p from "../lib/terminal.js";
 import { z } from "zod";
 import { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-inbox-remove-input.js";
 
 export { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-inbox-remove-input.js";
 
-import {
-  runUserCompact,
-  runUserSave, runUserLoad, runUserAdd, runUserPush, runUserFetch, runUserPull,
-  runUserSessionInitStatus, runUserStatus,
-  buildSaveSummary, buildLoadSummary, buildUserCompactSummary,
-  buildUserSessionInitStatusSummary, buildUserStatusSummary,
-  hasLocalNotes,
-  hasSaveWarnings,
-  UserPushBlockedError,
-  type UserCompactResult,
-} from "../commands/user.js";
-import { isRefusalCondition } from "../lib/git/index.js";
+import { runUserAdd } from "../commands/user.js";
 import { normalizeCommandIdentity } from "../lib/command-input/identity.js";
-import { assertNever, SlugSchema } from "../lib/kernel/index.js";
+import { SlugSchema } from "../lib/kernel/index.js";
 import {
   declareCliOptionSite,
-  declarePromptSite,
   type CommandInputDeclaration,
 } from "../lib/command-input/declaration.js";
-import { prompt } from "../lib/command-input/prompter.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import { resolveReconcileCurrentWorkUnit } from "./user-reference-current-work-unit.js";
 import type { Store } from "../lib/store/contract.js";
-import { resolveCurrentWuName } from "../lib/user-sync/index.js";
-import { formatError, UserFacingError } from "../lib/errors.js";
-import { type ArcErrorCode } from "../lib/kernel/errors.js";
-import { getInternalTemplatePath, resolveArcRoot } from "../lib/paths.js";
+import { getInternalTemplatePath } from "../lib/paths.js";
 import { createGitExec, createRawGitExec, createUserIOContext } from "../lib/io-context.js";
 import {
-  resolveProcessInteractionContext,
   type InteractionContext,
 } from "../lib/command-input/interaction-context.js";
-import { createSyncOutput, type SyncOutput } from "../lib/sync-output.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import { userAddIdentityInUsePromptSite } from "../prompts/identity-prompt-sites.js";
 import { confirmPersonalIdentity } from "./identity-setup.js";
@@ -68,17 +47,10 @@ import {
   type UserReferenceEvidenceAuthorityResult,
 } from "../lib/user-reference-reconcile.js";
 import type { GitExec } from "../lib/git/exec.js";
-import { pushNotesWithReconcile } from "./push-recovery.js";
-import { gitFailureText } from "../lib/git/process-error.js";
 import {
-  runWithSpinner, isHandledError,
-  requireArcProjectRoot, resolveUserIdentity, isRemoteError,
-  resolveCurrentBranchName, ARC_PROJECT_ROOT_ERROR,
-  isUserFetchOutcome, isUserFetchSuccess, reportUserFetchOutcome,
+  isHandledError,
+  requireArcProjectRoot, resolveUserIdentity,
 } from "./shared.js";
-
-/** Uniform overwrite-confirm prompt copy. */
-const OVERWRITE_CONFIRM_MESSAGE = "Local notes will be overwritten by remote. Continue?";
 
 /** CLI options for `arc user reconcile-references`. */
 export interface UserReconcileReferencesOptions {
@@ -213,8 +185,6 @@ export async function handleUserAdd(
   p.outro("Done.");
 }
 
-export { handleUserInboxList, type UserInboxListCommandOptions } from "./user-inbox-list.js";
-
 /** Remove a personal inbox entry by ID and version on the ref store. */
 export async function handleUserInboxRemove(
   opts: UserInboxRemoveOptions,
@@ -223,290 +193,6 @@ export async function handleUserInboxRemove(
 ): Promise<void> {
   await handleStoreInboxRemove(opts, context, ports);
 }
-
-// --- Save ---
-
-export async function handleUserSave(): Promise<void> {
-  p.intro("arc user save");
-  const output = createSyncOutput(false);
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-  const io = createUserIOContext();
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-
-  try {
-    const currentWuName = await resolveCurrentWuName(cwd, io.exec);
-    const result = await runWithSpinner(
-      output,
-      "Saving user directory...",
-      () => runUserSave({ cwd, io, identity, currentWuName }),
-      "Save complete.",
-    );
-    p.note(buildSaveSummary(result), "Saved");
-
-    if (hasSaveWarnings(result)) {
-      p.log.warn("Save completed with warnings (see details above).");
-    }
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  p.outro("Done.");
-}
-
-// --- Load ---
-
-export interface UserLoadOptions {
-  yes?: boolean;
-  /** Override the auto-derived current WU name. Absent → derive from active-meta / branch. */
-  currentWuName?: string;
-}
-
-export async function handleUserLoad(
-  opts: UserLoadOptions = {},
-  suppliedContext?: InteractionContext,
-): Promise<void> {
-  const context = suppliedContext ?? resolveProcessInteractionContext({
-    noInput: false,
-    machineReadable: false,
-    yes: opts.yes === true ? "compatibility" : "absent",
-  });
-  p.intro("arc user load");
-  const output = createSyncOutput(false);
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-  const io = createUserIOContext(context.subprocess);
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-  const spinner = output.spinner();
-  spinner.start("Loading user directory...");
-
-  let result;
-  try {
-    const currentWuName = opts.currentWuName ?? await resolveCurrentWuName(cwd, io.exec);
-    result = await runUserLoad({
-      cwd,
-      io,
-      identity,
-      currentWuName,
-    });
-  } catch (err) {
-    spinner.stop("Load failed.");
-    if (err instanceof UserFacingError) {
-      p.log.error(formatError(err));
-      return;
-    }
-    throw err;
-  }
-
-  if (!result) {
-    spinner.stop("No note found.");
-    p.log.warn("No saved user directory found on HEAD or any reachable ancestor.");
-    return;
-  }
-
-  spinner.stop("Load complete.");
-  p.note(buildLoadSummary(result), "Loaded");
-
-  p.outro("Done.");
-}
-
-// --- Push ---
-
-export interface UserPushOptions {
-  force?: boolean;
-}
-
-/**
- * Handle `arc user push`.
- *
- * Default path runs through `pushNotesWithReconcile`, which gates on the
- * pushability pre-check, surfaces no-op detection, and auto-reconciles a
- * non-fast-forward (a concurrent worktree pushed first) losslessly via
- * `git notes merge` before re-pushing — no prompt. Block-disposition
- * conditions (rebase in progress, detached HEAD) refuse the push; advisory
- * `force-push-required` is not refused at this site — divergence reconciles
- * automatically (see `commands/user/push-fetch.ts`).
- *
- * **`--force` escape hatch.** Explicit user opt-in bypasses both the
- * pushability pre-check (block-disposition conditions still throw via
- * `UserPushBlockedError`) and the reconcile entirely, executing
- * `git push --force` against the notes ref. By-design unguarded — matches
- * `git push --force` semantics. Automatic pushes never reach this branch:
- * `arc sync`, the handoff cascade, and any other internal caller leaves
- * `force` unset, so the I7 advisory-refusal contract still covers every
- * non-explicit push.
- */
-export async function handleUserPush(
-  opts: UserPushOptions,
-  context?: InteractionContext,
-): Promise<void> {
-  p.intro("arc user push");
-  const output = createSyncOutput(false);
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-  const io = createUserIOContext(context?.subprocess);
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-
-  const worktreeBranch = await resolveCurrentBranchName(io.exec) ?? undefined;
-
-  // Explicit --force: bypass recovery prompt, push forcibly.
-  if (opts.force) {
-    try {
-      await runWithSpinner(
-        output,
-        "Force-pushing user notes...",
-        () => runUserPush({ cwd, io, identity, force: true, access, worktreeBranch }),
-        "Force push complete.",
-      );
-      p.outro("Done.");
-    } catch (err) {
-      if (isHandledError(err)) return;
-      if (err instanceof UserPushBlockedError) {
-        p.log.error(err.message);
-        process.exitCode = 1;
-        return;
-      }
-      const msg = gitFailureText(err) || String(err);
-      if (isRemoteError(msg)) {
-        p.log.error("No remote configured. Push requires a remote repository.");
-        p.log.info("Set up a remote with: git remote add origin <url>");
-        process.exitCode = 1;
-        return;
-      }
-      throw err;
-    }
-    return;
-  }
-
-  const outcome = await pushNotesWithReconcile({
-    io, identity, cwd, access, worktreeBranch, output,
-  });
-  switch (outcome.kind) {
-    case "pushed":
-    case "reconciled":
-    case "noop":
-      p.outro("Done.");
-      return;
-    case "no-local-notes":
-      p.log.info("No local user notes to push.");
-      p.outro("Done.");
-      return;
-    case "no-remote":
-      p.log.error("No remote configured. Push requires a remote repository.");
-      p.log.info("Set up a remote with: git remote add origin <url>");
-      process.exitCode = 1;
-      return;
-    case "refused":
-      p.log.error(outcome.message);
-      process.exitCode = 1;
-      return;
-    case "blocked":
-      for (const condition of outcome.conditions.filter(isRefusalCondition)) {
-        p.log.error(condition.guidance);
-      }
-      process.exitCode = 1;
-      return;
-    case "conflict":
-      p.log.error(outcome.message);
-      process.exitCode = 1;
-      return;
-    case "failed":
-      if (isHandledError(outcome.error)) return;
-      throw outcome.error;
-  }
-}
-
-// --- Fetch ---
-
-export interface UserFetchOptions {
-  identity?: string;
-}
-
-/** Validated input for selecting an optional notes identity. */
-export const UserFetchInputSchema = z.object({ identity: SlugSchema.optional() }).strict();
-
-export async function handleUserFetch(
-  opts: UserFetchOptions,
-  context?: InteractionContext,
-): Promise<void> {
-  p.intro("arc user fetch");
-  const output = createSyncOutput(false);
-
-  let identity: string;
-  if (opts.identity) {
-    const normalizedIdentity = normalizeCommandIdentity(opts.identity);
-    const parsed = UserFetchInputSchema.safeParse({ identity: normalizedIdentity });
-    if (!parsed.success) {
-      p.log.error("Invalid identity — must contain at least one alphanumeric character.");
-      process.exitCode = 1;
-      return;
-    }
-    identity = parsed.data.identity ?? "";
-    p.log.info(`Fetching notes for identity: ${identity}`);
-  } else {
-    try {
-      identity = await resolveUserIdentity(createGitExec());
-    } catch (err) {
-      if (isHandledError(err)) return;
-      throw err;
-    }
-  }
-  const io = createUserIOContext(context?.subprocess);
-
-  const spinner = output.spinner();
-  spinner.start("Fetching user notes...");
-
-  let result;
-  try {
-    result = await runUserFetch({ cwd: resolveArcRoot(process.cwd()) ?? process.cwd(), io, identity });
-  } catch (err) {
-    // A running spinner holds the process open, so a refusal thrown beneath it stops it before it is reported.
-    spinner.stop("Fetch failed.");
-    throw err;
-  }
-  if (!isUserFetchSuccess(result)) {
-    spinner.stop(result.kind === "remote-unavailable" ? "Fetch failed." : "Fetch skipped.");
-    reportUserFetchOutcome(result, identity, "fetch");
-    return;
-  }
-
-  spinner.stop("Fetch complete.");
-  p.outro("Done.");
-}
-
-// --- Pull ---
-
-export interface UserPullOptions {
-  identity?: string;
-  yes?: boolean;
-  /** Override the auto-derived current WU name. Absent → derive from active-meta / branch. */
-  currentWuName?: string;
-}
-
-/** Validated optional identity selector for user pull. */
-export const UserPullInputSchema = z.object({ identity: SlugSchema.optional() }).strict();
 
 /** Registry contributions owned by schema-bearing user commands. */
 export const userCommandInputRegistrations = [
@@ -519,37 +205,11 @@ export const userCommandInputRegistrations = [
       "option.expected-version": "expectedVersion",
     },
   },
-  { commandPath: "user fetch", schema: UserFetchInputSchema, schemaFields: { "option.identity": "identity" } },
-  { commandPath: "user pull", schema: UserPullInputSchema, schemaFields: { "option.identity": "identity" } },
 ] as const satisfies readonly CommandInputRegistration[];
-
-/** Authority required before replacing local user notes. */
-export const userPullOverwritePromptSite = declarePromptSite("prompt.user-pull.overwrite", "confirm",
-  { file: "handlers/user.ts", symbol: "userPullOverwritePromptSite" }, {
-    acquisition: "protected-confirmation", schemaOwnership: "none", cancellation: "stop",
-    automation: { noInput: "require-authority", flags: ["--yes"], acceptedSyntax: ["--yes"] },
-    mutationBoundary: "local notes overwrite", subprocess: "none",
-  });
 
 /** Command-owned policy that syntax cannot express for user-state acquisition. */
 export const userCommandInputPolicyDeclarations = [{
   commandPath: "user add", aliases: [], sites: [userAddIdentityInUsePromptSite],
-}, {
-  commandPath: "user pull",
-  aliases: [],
-  sites: [declareCliOptionSite("yes", {
-    acquisition: "protected-confirmation", schemaOwnership: "none", cancellation: "not-applicable",
-    automation: { noInput: "require-authority", flags: ["--yes"], acceptedSyntax: [] },
-    mutationBoundary: "user pull handler", subprocess: "none",
-  }), userPullOverwritePromptSite],
-}, {
-  commandPath: "user compact",
-  aliases: [],
-  sites: [declareCliOptionSite("json", {
-    acquisition: "machine-mode", schemaOwnership: "none", cancellation: "not-applicable",
-    automation: { noInput: "same", flags: ["--json"], acceptedSyntax: [] },
-    mutationBoundary: "output selection", subprocess: "none",
-  })],
 }, {
   commandPath: "user reconcile-references",
   aliases: [],
@@ -558,288 +218,4 @@ export const userCommandInputPolicyDeclarations = [{
     automation: { noInput: "same", flags: ["--json"], acceptedSyntax: [] },
     mutationBoundary: "output selection", subprocess: "none",
   })],
-}, {
-  commandPath: "user status",
-  aliases: [],
-  sites: (["json", "session-init"] as const).map((option) => declareCliOptionSite(option, {
-    acquisition: "machine-mode", schemaOwnership: "none", cancellation: "not-applicable",
-    automation: { noInput: "same", flags: [`--${option}`], acceptedSyntax: [] },
-    mutationBoundary: "output selection", subprocess: "none",
-  })),
 }] satisfies readonly CommandInputDeclaration[];
-
-export async function handleUserPull(
-  opts: UserPullOptions,
-  context: InteractionContext,
-): Promise<void> {
-  p.intro("arc user pull");
-  const output = createSyncOutput(false);
-
-  let identity: string;
-  if (opts.identity) {
-    const normalizedIdentity = normalizeCommandIdentity(opts.identity);
-    const parsed = UserPullInputSchema.safeParse({ identity: normalizedIdentity });
-    if (!parsed.success) {
-      p.log.error("Invalid identity — must contain at least one alphanumeric character.");
-      process.exitCode = 1;
-      return;
-    }
-    identity = parsed.data.identity ?? "";
-    p.log.info(`Pulling notes for identity: ${identity}`);
-  } else {
-    try {
-      identity = await resolveUserIdentity(createGitExec());
-    } catch (err) {
-      if (isHandledError(err)) return;
-      throw err;
-    }
-  }
-
-  const io = createUserIOContext(context.subprocess);
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-  // Retired notes refuse before the overwrite question, which would otherwise ask about a pull that cannot run.
-  await refuseWriteIfStoreImported(cwd, io.exec, "sync");
-  const hasLocal = await hasLocalNotes(io, identity);
-
-  if (hasLocal) {
-    const answer = await prompt(userPullOverwritePromptSite, context, {
-      message: OVERWRITE_CONFIRM_MESSAGE, initialValue: true,
-    });
-    if (answer.kind === "refused") {
-      p.log.error("Local notes would be overwritten; re-run with --yes to authorize the pull.");
-      process.exitCode = 1;
-      return;
-    }
-    if (answer.kind !== "answered" || !answer.value) {
-      p.log.info("Pull cancelled.");
-      return;
-    }
-  }
-
-  const spinner = output.spinner();
-  spinner.start("Pulling user notes...");
-
-  let result;
-  try {
-    const currentWuName = opts.currentWuName ?? await resolveCurrentWuName(cwd, io.exec);
-    result = await runUserPull({
-      cwd,
-      io,
-      identity,
-      currentWuName,
-    });
-  } catch (err) {
-    spinner.stop("Pull failed.");
-    if (err instanceof UserFacingError) {
-      p.log.error(formatError(err));
-      return;
-    }
-    throw err;
-  }
-
-  if (isUserFetchOutcome(result)) {
-    spinner.stop(result.kind === "remote-unavailable" ? "Pull failed." : "Pull skipped.");
-    reportUserFetchOutcome(result, identity, "pull");
-    return;
-  }
-
-  if (!result) {
-    spinner.stop("No note found.");
-    p.log.warn("No saved user directory found on HEAD or any reachable ancestor.");
-    process.exitCode = 1;
-    return;
-  }
-
-  spinner.stop("Pull complete.");
-  p.note(buildLoadSummary(result), "Pulled");
-  p.outro("Done.");
-}
-
-// --- Compact ---
-
-export interface UserCompactHandlerOptions {
-  json?: boolean;
-}
-
-export async function handleUserCompact(
-  opts: UserCompactHandlerOptions = {},
-  context?: InteractionContext,
-): Promise<void> {
-  const json = Boolean(opts.json);
-  const output = createSyncOutput(json);
-  output.intro("arc user compact");
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (err instanceof UserFacingError) {
-      emitStatusError(json, output, err.code, err.message, err);
-      process.exitCode = 1;
-      return;
-    }
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  const cwd = json ? resolveArcRoot(process.cwd()) : requireArcProjectRoot();
-  if (!cwd) {
-    if (json) {
-      emitStatusError(json, output, "NOT_IN_ARC_PROJECT", ARC_PROJECT_ROOT_ERROR);
-      process.exitCode = 1;
-    }
-    return;
-  }
-
-  const io = createUserIOContext(context?.subprocess);
-  const result = await runWithSpinner(
-    output,
-    "Compacting user notes...",
-    () => runUserCompact({ cwd, io, identity }),
-    "Compaction check complete.",
-  );
-
-  if (json) {
-    process.stdout.write(`${JSON.stringify(toJsonSafeCompactResult(result))}\n`);
-  } else {
-    output.note(buildUserCompactSummary(result), "Compact");
-    output.outro(isUserCompactFailure(result) ? "Failed." : "Done.");
-  }
-
-  if (isUserCompactFailure(result)) {
-    process.exitCode = 1;
-  }
-}
-
-function isUserCompactFailure(result: UserCompactResult): boolean {
-  if (result.kind === "compacted" && result.marker === "failed") return true;
-  return result.kind === "lease-declined"
-    || result.kind === "conflict"
-    || result.kind === "no-remote"
-    || result.kind === "failed";
-}
-
-function toJsonSafeCompactResult(result: UserCompactResult): object {
-  switch (result.kind) {
-    case "lease-declined":
-      return {
-        ...result,
-        error: { message: result.error.message },
-      };
-    case "no-remote":
-    case "failed":
-      return {
-        ...result,
-        error: { message: result.error.message },
-      };
-    case "compacted":
-    case "nothing-to-prune":
-    case "conflict":
-      return result;
-    default:
-      return assertNever(result);
-  }
-}
-
-// --- Status ---
-
-export interface UserStatusOptions {
-  offline?: boolean;
-  all?: boolean;
-  sessionInit?: boolean;
-  verbose?: boolean;
-  json?: boolean;
-}
-
-export async function handleUserStatus(
-  opts: UserStatusOptions,
-  context?: InteractionContext,
-): Promise<void> {
-  const json = Boolean(opts.json);
-  const output = createSyncOutput(json);
-  output.intro("arc user status");
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (err instanceof UserFacingError) {
-      emitStatusError(json, output, err.code, err.message, err);
-      process.exitCode = 1;
-      return;
-    }
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  const io = createUserIOContext(context?.subprocess);
-  const cwd = json ? resolveArcRoot(process.cwd()) : requireArcProjectRoot();
-  if (!cwd) {
-    if (json) {
-      emitStatusError(json, output, "NOT_IN_ARC_PROJECT", ARC_PROJECT_ROOT_ERROR);
-      process.exitCode = 1;
-    }
-    return;
-  }
-
-  if (opts.sessionInit) {
-    const { settings } = await readConfigSettings(cwd);
-    const remoteSyncEnabled = settings["session.remote_sync"] === "enabled";
-    const result = await runUserSessionInitStatus({
-      cwd,
-      io,
-      identity,
-      remoteSyncEnabled,
-    });
-    if (json) {
-      process.stdout.write(`${JSON.stringify(result)}\n`);
-      return;
-    }
-    output.note(buildUserSessionInitStatusSummary(result), "Session Init");
-    output.outro("Done.");
-    return;
-  }
-
-  const { settings } = await readConfigSettings(cwd);
-  const remoteSyncEnabled = settings["session.remote_sync"] === "enabled";
-  const result = await runUserStatus({
-    cwd,
-    io,
-    identity,
-    offline: opts.offline,
-    all: opts.all,
-    remoteSyncEnabled,
-    verbose: Boolean(opts.verbose),
-  });
-
-  if (json) {
-    process.stdout.write(`${JSON.stringify(result)}\n`);
-    return;
-  }
-
-  output.note(buildUserStatusSummary(result), "Status");
-  output.outro("Done.");
-}
-
-/**
- * Surface a status-handler error in the format appropriate for the active
- * mode. Under `--json`, writes a single envelope `{ error: { code, message } }`
- * to stdout — keeps the JSON pipe contract intact (every return path emits an
- * envelope) and avoids contaminating stdout with clack output. In human mode,
- * routes the formatted error through the SyncOutput log sink.
- */
-function emitStatusError(
-  json: boolean,
-  output: SyncOutput,
-  code: ArcErrorCode,
-  message: string,
-  formatSource?: Error,
-): void {
-  if (json) {
-    const envelope = { error: { code, message } };
-    process.stdout.write(`${JSON.stringify(envelope)}\n`);
-    return;
-  }
-  output.log.error(formatSource ? formatError(formatSource) : message);
-}

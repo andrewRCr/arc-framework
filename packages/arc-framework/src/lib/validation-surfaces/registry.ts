@@ -4,13 +4,11 @@ import { MetaRecordSchema } from "../active/meta-schema.js";
 import { ArcConfigSchema } from "../config/schema.js";
 import { createKernelRegistry, type KernelRegistry } from "../kernel/index.js";
 import { AuditEntrySchema } from "../release/schema.js";
-import { PersistedLocalSyncStateSchema } from "../user-sync/schema.js";
 
 /** Stable identities for registered durable validation-surface roots. */
 export const VALIDATION_SURFACE_SCHEMA_IDS = {
   arcConfig: "arc-config",
   auditEntry: "audit-entry",
-  localSyncState: "local-sync-state",
   metaRecord: "meta-record",
 } as const;
 
@@ -34,11 +32,6 @@ export function createValidationSurfacesRegistry(): KernelRegistry {
     id: VALIDATION_SURFACE_SCHEMA_IDS.auditEntry,
     version: 2,
     migrationPosture: "strict-current",
-  });
-  registry.register(PersistedLocalSyncStateSchema, {
-    id: VALIDATION_SURFACE_SCHEMA_IDS.localSyncState,
-    version: 4,
-    migrationPosture: "backward-compatible",
   });
   registry.register(MetaRecordSchema, {
     id: VALIDATION_SURFACE_SCHEMA_IDS.metaRecord,

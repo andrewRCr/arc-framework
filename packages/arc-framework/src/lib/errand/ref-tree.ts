@@ -10,13 +10,12 @@
 import {
   readRefTip,
   readTreeEntries,
-  readTreeEntriesDiscriminating,
   hashBlob,
   writeTreeCommit as writeRefTreeCommit,
 } from "../git/ref-tree.js";
 import type { GitExec, GitExecInput } from "../git/exec.js";
 
-export { readRefTip, readTreeEntries, readTreeEntriesDiscriminating, hashBlob };
+export { readRefTip, readTreeEntries, hashBlob };
 export type { GitExecInput };
 
 /** Orphan state-ref namespace for errand records; `{identity}` is appended. */

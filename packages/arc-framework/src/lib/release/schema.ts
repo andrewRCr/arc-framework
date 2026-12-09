@@ -7,7 +7,6 @@ import { createResolvedConfigOverrideSchema } from "../config/resolve-override.j
 export const CommitInterlockSchema = z.enum(["manual", "on-task-approval", "on-workflow"]);
 export const PushInterlockSchema = z.enum(["manual", "on-sync", "on-workflow"]);
 const SyncInterlockSchema = z.enum(["manual", "on-handoff", "on-workflow"]);
-const NotesPushPolicySchema = z.enum(["manual", "prompt", "on-sync"]);
 
 /** Audit-log JSONL command discriminator. */
 export const AuditCommandSchema = z.enum(["release-commit", "release-push", "sync"]);
@@ -42,7 +41,6 @@ const PushInterlockStateSchema = z.strictObject({
 const SyncInterlockStateSchema = z.strictObject({
   command: z.literal("sync"),
   pushInterlock: createResolvedConfigOverrideSchema(PushInterlockSchema),
-  notesPush: createResolvedConfigOverrideSchema(NotesPushPolicySchema),
   syncInterlock: createResolvedConfigOverrideSchema(SyncInterlockSchema),
 });
 
@@ -57,14 +55,14 @@ const CommitOutcomeSchema = z.strictObject({ kind: z.literal("commit"), hash: z.
 const PushOutcomeSchema = z.strictObject({ kind: z.literal("push"), refStatus: z.string() });
 const syncOutcomeShape = {
   kind: z.literal("sync"),
-  cell: z.string(),
   worktree: z.string(),
   exitCode: z.number(),
 };
+// A cell naming the state leg (`state-only`, `state+…`) always records that leg's result.
 const SyncOutcomeSchema = z.union([
-  z.strictObject({ ...syncOutcomeShape, notes: z.string() }),
+  z.strictObject({ ...syncOutcomeShape, cell: z.string().regex(/^(?!state[+-])/u) }),
   // Off-branch state records the pull's token, then the push's, joined by ` | `.
-  z.strictObject({ ...syncOutcomeShape, state: z.string() }),
+  z.strictObject({ ...syncOutcomeShape, cell: z.string(), state: z.string() }),
 ]);
 const HookFailedOutcomeSchema = z.strictObject({
   kind: z.literal("hook-failed"),

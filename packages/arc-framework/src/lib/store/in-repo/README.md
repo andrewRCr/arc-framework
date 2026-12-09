@@ -25,8 +25,8 @@ basis. Writes use the existing complete-basis transaction, checking expected ver
 Stale writes leave caller changes unapplied while landing the reconciled basis. History preserves raw ref commit
 messages; claims and canonical Errand branches resolve through local records.
 
-Sync saves and reconciles personal notes before pushing the independent transient ref, without pushing the branch.
-Returned notes outcomes allow the second publish; a thrown local failure ends sync before it. Configured remote Git
-failures carry structured publication facts, while local failures retain their original causes. Producer behavior
-includes repeated `pushed` results, same-key transient conflicts, and notes reconciliation without loading working files.
-Batches spanning substrates refuse before changing files, notes, refs or the index; retry them separately in order.
+Sync publishes only the transient identity refs, the work-item and claims families, without pushing the branch, and
+pulls nothing; personal files stay in the checkout. Configured remote Git failures carry structured publication facts,
+while local failures retain their original causes. Producer behavior includes repeated `pushed` results and same-key
+transient conflicts. Batches spanning substrates refuse before changing files, refs or the index; retry them separately
+in order.

@@ -86,11 +86,6 @@ describe("repository command-input inventory", () => {
         schemaField: "teamMode",
       }),
       expect.objectContaining({
-        identity: "user sync:prompt.user-sync.conflict",
-        acquisition: "safe-default",
-        noInput: "use-default",
-      }),
-      expect.objectContaining({
         identity: "delivery plan from-tasks:option.design-inventory",
         acquisition: "handler-required",
         schemaOwnership: "owned",

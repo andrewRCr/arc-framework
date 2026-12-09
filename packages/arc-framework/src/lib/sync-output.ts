@@ -11,11 +11,10 @@
  *   errors still route to stderr because they carry recovery guidance not
  *   reconstructible from envelope result codes (partial-publish, force-push,
  *   identity-absent). Stdout stays pure for the JSON envelope; stderr stays
- *   useful for the consumer who reads it. Confirmation answers come from the
- *   caller's declared policy and invocation context.
+ *   useful for the consumer who reads it.
  *
  * Info-level suppression rationale: every `output.log.info` site duplicates
- * data already in the JSON envelope (`worktree.result`, `notes.result`,
+ * data already in the JSON envelope (`worktree.result`,
  * `interlockState`, etc.). A consumer parsing the envelope reconstructs the
  * same signal; an info-level line on stderr is redundant chatter that turns
  * `2>&1 | jq` into a foot-gun.
@@ -24,9 +23,6 @@
  */
 
 import * as p from "./terminal.js";
-import { prompt, type ConfirmQuestion, type PromptOutcome } from "./command-input/prompter.js";
-import type { PromptSite } from "./command-input/declaration.js";
-import type { InteractionContext } from "./command-input/interaction-context.js";
 
 export interface SyncOutputSpinner {
   start(message?: string): void;
@@ -44,8 +40,6 @@ export interface SyncOutput {
   };
   note(message: string, title?: string): void;
   spinner(): SyncOutputSpinner;
-  confirm(site: PromptSite<"confirm">, context: InteractionContext,
-    opts: ConfirmQuestion): Promise<PromptOutcome<boolean>>;
 }
 
 function writeStderr(prefix: string, message: string): void {
@@ -65,7 +59,6 @@ export function createSyncOutput(jsonMode: boolean): SyncOutput {
       },
       note: (message, title) => { p.note(message, title); },
       spinner: () => p.spinner(),
-      confirm: (site, context, question) => prompt(site, context, question),
     };
   }
   return {
@@ -79,6 +72,5 @@ export function createSyncOutput(jsonMode: boolean): SyncOutput {
     },
     note: () => undefined,
     spinner: () => ({ start: () => undefined, stop: () => undefined }),
-    confirm: (site, context, question) => prompt(site, context, question),
   };
 }

@@ -28,7 +28,6 @@ function buildSettings(
       commitInterlock: { value: "manual", source: "default" },
       pushInterlock: { value: "manual", source: "default" },
       syncInterlock: { value: "on-handoff", source: "default" },
-      notesPush: { value: "on-sync", source: "default" },
       releaseOptedIn,
     },
     defaultsApplied: [],

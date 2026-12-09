@@ -110,7 +110,6 @@ async function runRecordCommit(input: {
   const settings = authorizeMachineOwnedRecordEffects(await resolveAllSettings({
     cwd: input.cwd,
     exec: input.exec,
-    readFile: (path) => readFile(path, "utf8"),
   }));
   const baseSpawn = createSpawnGit(input.interaction, false);
   const retryStore = createRealCommitMessageRetryStore(input.exec);
@@ -185,7 +184,6 @@ async function runRecordPush(input: {
   const settings = authorizeMachineOwnedRecordEffects(await resolveAllSettings({
     cwd: input.cwd,
     exec: input.exec,
-    readFile: (path) => readFile(path, "utf8"),
   }));
   const worktree = await runMaterializingWorktreeInspection({ exec: input.exec, cwd: input.cwd });
   if (worktree.branch !== input.branch) {
@@ -224,7 +222,6 @@ async function runRecordPush(input: {
     runPushability: () => runPushabilityStatus({
       exec: input.exec,
       access,
-      target: "worktree",
       worktreeBranch: input.branch,
       worktreeSyncState: worktree.state,
     }),

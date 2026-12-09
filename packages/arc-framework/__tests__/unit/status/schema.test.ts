@@ -1,10 +1,11 @@
+import { readFileSync } from "node:fs";
 import { fixtureHuskProof } from "../../helpers/worktree-husk-fixture.js";
 /** Full session-slot contracts and evidence-qualified envelope routing. */
 
 import { ErrandStateResultSchema } from "../../../src/lib/session-init/errand-state-schema.js";
 import { WorkUnitStateResultSchema } from "../../../src/lib/session-init/work-unit-state-schema.js";
 import { StaleWorktreeSweepResultSchema } from "../../../src/lib/session-init/stale-worktree-sweep-schema.js";
-import { SessionInitUserValueSchema, UserSessionInitStatusResultSchema } from "../../../src/commands/user/session-init-schema.js";
+import { SessionInitUserValueSchema } from "../../../src/commands/user/session-init-schema.js";
 import { describe, expect, it } from "vitest";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../helpers/schema-assertion.js";
 import { buildBaseDistanceNotApplicable } from "../../../src/lib/git/base-distance.js";
@@ -12,7 +13,7 @@ import { buildBaseDistanceNotApplicable } from "../../../src/lib/git/base-distan
 import {
   SessionInitBaseBranchSyncValueViewSchema,
   SessionInitBaseDistanceValueSchema,
-  SessionInitRetiredSubdirsValueViewSchema,
+  SessionInitProbeResultSchema,
 } from "../../../src/commands/status/schema.js";
 
 describe("shared git routing views", () => {
@@ -63,6 +64,40 @@ describe("shared git routing views", () => {
 
 });
 
+describe("session-init envelope view", () => {
+  const orient = JSON.parse(readFileSync(new URL("../../fixtures/session-envelope/session-init-orient.json", import.meta.url), "utf8")
+    .replaceAll(/<DATE_\d+>/gu, "2026-01-02").replaceAll(/<OID_\d+>/gu, "a".repeat(40))) as Record<string, unknown>;
+  const identityMissing = JSON.parse(readFileSync(new URL("../../fixtures/session-envelope/session-init-identity-missing.json", import.meta.url), "utf8")
+    .replaceAll(/<DATE_\d+>/gu, "2026-01-02").replaceAll(/<OID_\d+>/gu, "a".repeat(40))) as Record<string, unknown>;
+
+  it("accepts the narrowed envelope with an empty store user result", () => {
+    const value = { ...orient, user: { ok: true, value: null } };
+    assertSchemaAccepts(SessionInitProbeResultSchema, value);
+  });
+
+  it.each([
+    ["partialPushMarker", { ok: true, value: { markers: [] } }],
+    ["compactionAdvisory", { ok: true, value: { historyCommitCount: 0, threshold: 2000, shouldSuggest: false,
+      nudge: { shouldNudge: true, markerPath: "kept", today: "2026-01-02" } } }],
+    ["retiredSubdirs", { ok: true, value: { candidates: [], recommendedAction: "skip", recommendedPromptText: "" } }],
+    ["recommendedCombinedPrompt", null],
+  ] as const)("refuses the removed %s slot", (key, slot) => {
+    const result = SessionInitProbeResultSchema.safeParse({ ...orient, [key]: slot });
+    expect(result.error?.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "unrecognized_keys", keys: [key] }),
+    ]));
+  });
+
+  it("requires paused work exactly when the identity is known", () => {
+    assertSchemaAccepts(SessionInitProbeResultSchema, orient);
+    assertSchemaAccepts(SessionInitProbeResultSchema, identityMissing);
+    const missing = { ...orient };
+    delete missing.pausedWork;
+    assertSchemaRefuses(SessionInitProbeResultSchema, missing);
+    assertSchemaRefuses(SessionInitProbeResultSchema, { ...identityMissing, pausedWork: orient.pausedWork });
+  });
+});
+
 describe("user and recommendation routing views", () => {
   const user = {
     identity: "test-user", state: "clean", summary: "Current", actionHint: null, shouldPromptToPull: false,
@@ -72,25 +107,7 @@ describe("user and recommendation routing views", () => {
     loadNeeded: false, detailLines: ["kept"],
   };
 
-  it("pins mapped user fields and retains sync detail payloads", () => {
-    expect(UserSessionInitStatusResultSchema.parse(user)).toEqual(user);
-  });
-
   it.each([
-    { ...user, state: "unknown" },
-    { ...user, refState: "unknown" },
-    { ...user, contentRelation: "unknown" },
-    { ...user, coherenceState: "unknown" },
-    { ...user, qualifier: "unknown" },
-    { ...user, localNoteFreshness: { state: "unknown" } },
-    { ...user, notesDrift: { direction: "unknown" } },
-    { ...user, loadNeeded: "yes" },
-  ])("rejects a malformed user routing field", (value) => {
-    expect(UserSessionInitStatusResultSchema.safeParse(value).success).toBe(false);
-  });
-
-  it.each([
-    [SessionInitUserValueSchema, user],
     [SessionInitBaseDistanceValueSchema, { verdict: "clean" }],
     [
       SessionInitBaseBranchSyncValueViewSchema,
@@ -102,26 +119,11 @@ describe("user and recommendation routing views", () => {
         checkout: { kind: "not-checked-out" },
       },
     ],
-    [SessionInitRetiredSubdirsValueViewSchema, { candidates: [] }],
   ] as const)("rejects a corrupted recommendation action", (schema, value) => {
-    if (schema === SessionInitUserValueSchema) {
-      expect(
-        schema.safeParse({
-          ...value,
-          recommendedAction: "guess",
-          recommendedPromptText: "kept",
-        }).success,
-      ).toBe(false);
-    } else {
-      assertSchemaRefuses(schema, {
-        ...value,
-        recommendedAction: "guess",
-        recommendedPromptText: "kept",
-      });
-    }
+    assertSchemaRefuses(schema, { ...value, recommendedAction: "guess", recommendedPromptText: "kept" });
   });
 
-  it("pins drift-surface routing while preserving detail text", () => {
+  it("refuses a notes-shaped session-init user value", () => {
     const value = {
       ...user,
       notesDriftSurface: {
@@ -131,22 +133,11 @@ describe("user and recommendation routing views", () => {
       recommendedAction: "surface",
       recommendedPromptText: "verbatim text",
     };
-    expect(SessionInitUserValueSchema.parse(value)).toEqual(value);
+    assertSchemaRefuses(SessionInitUserValueSchema, value);
   });
 });
 
 describe("deep advisory routing views", () => {
-  const passthroughUser = {
-    state: "clean",
-    refState: "same",
-    contentRelation: "equal",
-    coherenceState: "partial-push",
-    qualifier: "clean-at-current-head",
-    localNoteFreshness: { state: "current-head" },
-    notesDrift: { direction: "modified" },
-    loadNeeded: false,
-  };
-
   it("pins stale-worktree report and cleanup decision discriminants", () => {
     const value = {
       remoteEvidence: "exact",
@@ -362,31 +353,6 @@ describe("deep advisory routing views", () => {
           evidence: { retained: true },
         },
         nudge: { shouldNudge: false, evidence: { retained: true } },
-        evidence: { deep: { retained: true } },
-      },
-    ],
-    [
-      UserSessionInitStatusResultSchema,
-      {
-        ...passthroughUser,
-        localNoteFreshness: {
-          state: "current-head",
-          evidence: { retained: true },
-        },
-        evidence: { deep: { retained: true } },
-      },
-    ],
-    [
-      SessionInitUserValueSchema,
-      {
-        ...passthroughUser,
-        recommendedAction: "surface",
-        recommendedPromptText: "kept",
-        notesDriftSurface: {
-          direction: "edits",
-          register: "expected",
-          evidence: { retained: true },
-        },
         evidence: { deep: { retained: true } },
       },
     ],

@@ -44,12 +44,6 @@ vi.mock("../../../src/lib/release/wu-resolution.js", () => ({
   resolveOriginatingMetaPath: async () => undefined,
 }));
 
-vi.mock("../../../src/lib/user-sync/index.js", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../../../src/lib/user-sync/index.js")>(),
-  clearErrandPartialPushMarker: vi.fn(),
-  recordErrandPartialPushMarker: vi.fn(),
-}));
-
 vi.mock("../../../src/lib/work-unit/lifecycle-index.js", () => ({
   buildLifecycleIndex: async () => ({ entries: [] }),
 }));

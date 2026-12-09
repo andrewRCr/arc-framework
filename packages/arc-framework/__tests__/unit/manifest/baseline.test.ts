@@ -116,22 +116,6 @@ describe("resolveMissingBaselines", () => {
 
     expect(resolution).toEqual({ recovered: {}, edits: [] });
   });
-
-  test("compares the file as the merge will read it, and hashes its bytes as installed", async () => {
-    const raw = "v1 with a legacy key\n";
-    const files = onDisk(raw, "v2\n");
-    const readAsMerged = async (path: string) => (path === `${ARC}/${PATH}` ? "v2\n" : reader(files)(path));
-
-    const matchingUpdate = await resolveMissingBaselines(
-      planWith([merge(PATH)]), makeManifest({}), ARC, { readFile: reader(files), readAsMerged }, renderCtx,
-    );
-    const unedited = await resolveMissingBaselines(
-      planWith([merge(PATH)]), installed(raw), ARC, { readFile: reader(files), readAsMerged }, renderCtx,
-    );
-
-    expect(matchingUpdate).toEqual({ recovered: {}, edits: [] });
-    expect(unedited).toEqual({ recovered: { [PATH]: raw }, edits: [] });
-  });
 });
 
 describe("missingBaselineError", () => {

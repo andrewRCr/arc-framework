@@ -107,11 +107,6 @@ export type {
 } from "./base-drift-types.js";
 
 export {
-  filterCommitsReachableFromHead,
-  reduceCommitsToCausallyMaximal,
-} from "./ancestry.js";
-
-export {
   analyzeSupersessionSnapshot,
   detectSupersession,
   type AnalyzeSupersessionSnapshotOptions,
@@ -203,14 +198,11 @@ export {
 } from "./in-flight-derivation.js";
 
 export {
-  isRefusalCondition,
   runPushabilityStatus,
-  type AccessFn,
   type PushabilityCondition,
   type PushabilityConditionKind,
   type PushabilityDisposition,
   type PushabilityResult,
-  type PushabilityTarget,
   type RunPushabilityStatusOptions,
 } from "./pushability.js";
 
@@ -219,8 +211,6 @@ export {
   type HeadHashResult,
   type RunHeadHashStatusOptions,
 } from "./head-hash.js";
-
-export { shortHash } from "./short-hash.js";
 
 export {
   resolveWorktreeLocation,
@@ -291,15 +281,4 @@ export {
   type ResolveWriteContextOptions,
 } from "./write-context.js";
 
-export {
-  isAllowedFile,
-  isExcludedFile,
-  isSafeManifestPath,
-  serialize,
-  deserialize,
-  MAX_FILE_SIZE,
-  type DirEntry,
-  type SyncManifest,
-  type SerializeResult,
-  type SkipWarning,
-} from "./user-sync.js";
+export type { DirEntry } from "./user-sync.js";

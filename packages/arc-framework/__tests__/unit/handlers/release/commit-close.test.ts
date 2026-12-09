@@ -29,7 +29,7 @@ function harness() {
     cwd, identity: "test-user", argv: ["-m", "feat: work"], currentBranch: "feat/work",
     settings: { settings: Object.fromEntries(ARC_CONFIG_FIELDS.map((field) => [field.key, field.defaultValue])) as ConfigSettings,
       resolved: { commitInterlock: { value: "on-task-approval", source: "git-config" }, pushInterlock: { value: "manual", source: "default" },
-        syncInterlock: { value: "on-handoff", source: "default" }, notesPush: { value: "on-sync", source: "default" }, releaseOptedIn: { value: "true", source: "git-config" } },
+        syncInterlock: { value: "on-handoff", source: "default" }, releaseOptedIn: { value: "true", source: "git-config" } },
       defaultsApplied: [], warnings: [] },
     spawnGit: async () => { committed = true; return { exitCode: 0, stdout: "", stderr: "" }; }, resolveHead: async () => (committed ? "a" : "b").repeat(40),
     listRemoteRefsContainingHead: async () => [],

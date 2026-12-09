@@ -1,6 +1,6 @@
-/** Real notes, identity refs, locks and remote failures for Store sync scenarios. */
-import { mkdir, writeFile, unlink } from "node:fs/promises";
-import { dirname, join } from "node:path";
+/** Real personal files, identity refs, locks and remote failures for Store sync scenarios. */
+import { writeFile, unlink } from "node:fs/promises";
+import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { setupMultiClone } from "../multi-clone.js";
 import { makeGitExec, makeGitExecInput } from "../integration.js";
@@ -15,7 +15,6 @@ import { success } from "./suite-tools.js";
 import type { Store } from "../../../src/lib/store/contract.js";
 
 export const syncIdentity = "andrew";
-export const syncNotesRef = "refs/notes/arc/user/andrew";
 export const syncErrandRef = errandsRef(syncIdentity);
 export const syncProvenance = { verb: "user", lifecycleAction: "save" };
 export const syncInbox = recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: syncIdentity }));
@@ -51,8 +50,7 @@ async function syncCheckout(root: string, openStore: typeof createStore) {
   const lockPath = await getNotesLockPath(exec, root, syncIdentity);
   ports.locks.notes = (operation) => withAdvisoryLock(lockPath, operation, { maxWaitMs: 100 });
   const store = openStore(ports);
-  return { root, exec, execInput, ports, store, lockPath,
-    async file(key: string, content: string) { const path = join(root, ".arc/user/andrew", key); await mkdir(dirname(path), { recursive: true }); await writeFile(path, content); },
+  return { root, exec, execInput, ports, store,
     async inbox(content = "# User Inbox\n\nPersonal content.\n") {
       const existing = await store.read({ reference: syncInbox });
       const expected = existing.status === "refused" && existing.refusal.code === "not-found" ? null : success(existing).version;

@@ -25,7 +25,7 @@ function currentHuskSurface(input: AgendaCompileInput): OrientationSurface | nul
   if (!slot?.ok || slot.value === null) return null;
   const { subject, branch, stamp, worktreePath } = slot.value;
   if (stamp.kind === "manual-only") return { id: "husk", steps: [{ type: "render", surface: "husk",
-    text: `**Husk:** ${stamp.reason}. ${manualHuskCleanup(worktreePath, saveCommand(input))}` }] };
+    text: `**Husk:** ${stamp.reason}. ${manualHuskCleanup(worktreePath, savesProjection(input))}` }] };
   const argv = ["arc", "teardown", subject.uid ?? subject.name, "--husk", worktreePath];
   const command = `${workUnitTeardownAction(subject.uid ?? subject.name).text} --husk ${quoteShellArgument(worktreePath)}`;
   const authorization = stamp.authorization;
@@ -126,7 +126,7 @@ function staleWorktreeSurface(input: AgendaCompileInput): OrientationSurface | n
   const lines = [`**Stale worktrees:** ${reports.length} shipped worktree(s) or stamped husk(s) linger:`];
   const choices: OfferChoice[] = [];
   for (const report of reports) {
-    lines.push(worktreeReportLine(report, saveCommand(input)));
+    lines.push(worktreeReportLine(report, savesProjection(input)));
     choices.push(...worktreeCommands(report).map(action => cleanupChoice(input, action)));
   }
   return cleanupSurface("stale-worktrees", lines.join("\n"), choices);
@@ -142,29 +142,32 @@ function worktreeCommands(report: WorktreeReport): PublishedCommand[] {
   return worktreeRemedies(report).flatMap(action => action.argv === undefined ? [] : [{ ...action, argv: action.argv }]);
 }
 
-function worktreeReportLine(report: WorktreeReport, save: string): string {
+function worktreeReportLine(report: WorktreeReport, saves: boolean): string {
   const external = report.decision.action === "external";
   const remedies = worktreeRemedies(report).map(action => external && action.checkout !== undefined
     ? `\`${action.text}\` in \`${action.checkout}\`` : `\`${action.text}\``).join(external ? " or " : "; ");
   const manual = report.kind === "husk" && (report.stamp.kind === "manual-only" || report.decision.action === "outside"
     || report.subject.kind === "errand");
   return `- ${worktreeLabel(report)} — ${worktreeDisposition(report)}${remedies === "" ? "" : `; ${remedies}`}`
-    + (manual ? `; ${manualHuskCleanup(report.worktreePath, save)}` : "");
+    + (manual ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
 }
 
-function manualHuskCleanup(worktreePath: string, save: string): string {
+function manualHuskCleanup(worktreePath: string, saves: boolean): string {
   const path = quoteShellArgument(worktreePath);
-  return `Inspect this husk before making a manual decision to remove it. Before manual cleanup, run \`${save}\``
-    + " in the husk; it saves only the records projected there, and if it refuses there, copy out by hand the files you"
-    + ` want. List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit only`
+  const preserve = saves
+    ? "Before manual cleanup, run `arc save` in the husk; it saves only the records projected there, and if it refuses"
+      + " there, copy out by hand the files you want."
+    : "Before manual cleanup, copy out by hand the files you want; this storage backend has no save for them.";
+  return `Inspect this husk before making a manual decision to remove it. ${preserve}`
+    + ` List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit only`
     + ` its HEAD holds with \`git -C ${path} log --oneline HEAD --not --branches --remotes\`, and keep any you want, a`
     + " commit by creating a branch for it, before removing it. Then from the primary checkout have its lock's owner run "
     + `\`git worktree unlock ${path}\` if locked, followed by \`git worktree remove ${path}\`.`;
 }
 
-/** The personal-state save the active backend accepts; the retired notes command refuses once state lives in the store. */
-function saveCommand(input: AgendaCompileInput): string {
-  return input.entry.store?.capabilities.stateOffBranch === true ? "arc save" : "arc user save";
+// Only a store that keeps state off the branch can save a husk's projected records.
+function savesProjection(input: AgendaCompileInput): boolean {
+  return input.entry.store?.capabilities.stateOffBranch === true;
 }
 
 /** An ARC-marked checkout publishes its own commands, which are alternatives; only an unmarked one is left to manual removal. */

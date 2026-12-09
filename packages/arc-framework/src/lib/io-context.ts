@@ -419,35 +419,7 @@ export function createIOContext(interaction?: InteractionContext["subprocess"]):
 }
 
 /**
- * Write content to a git note ref on a commit, piping via stdin.
- * Uses `-F -` to read from stdin (avoids ARG_MAX limits for large manifests).
- */
-async function writeGitNote(
-  ref: string,
-  content: string,
-  commit: string,
-): Promise<void> {
-  await gitExecInput(["notes", "--ref", ref, "add", "-f", "-F", "-", commit], content);
-}
-
-/**
- * Read content from a git note ref on a commit.
- * Returns null if no note exists on the commit.
- */
-async function readGitNote(
-  ref: string,
-  commit: string,
-): Promise<string | null> {
-  try {
-    const { stdout } = await candidateGitExec("git", ["notes", "--ref", ref, "show", commit]);
-    return stdout.trimEnd();
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Read directory entries with name and size for user directory serialization.
+ * Read directory entries with name and size from a user directory.
  * Recurses into subdirectories — entries use relative paths (e.g., `drafts/idea.md`).
  * Skips dot-directories (infrastructure, not user content).
  */
@@ -494,8 +466,7 @@ export async function readUserDir(dirPath: string): Promise<DirEntry[]> {
 
 /**
  * Real stdin-fed git executor for batch object reads, reachability proofs,
- * and orphan-state-ref blob/tree plumbing. Mirrors {@link writeGitNote}'s
- * spawn-with-stdin shape.
+ * and orphan-state-ref blob/tree plumbing.
  */
 export const gitExecInput: GitExecInput = createExecaGitExecInput();
 
@@ -506,7 +477,7 @@ export function createGitExecInput(interaction?: InteractionContext["subprocess"
     : createExecaGitExecInput(MAX_GIT_OUTPUT_BYTES, interaction);
 }
 
-/** Real UserIOContext for user sync operations. */
+/** Real UserIOContext for personal commands. */
 export function createUserIOContext(interaction?: InteractionContext["subprocess"]): UserIOContext {
   const exec: GitExec = interaction === undefined
     ? gitExec
@@ -519,7 +490,5 @@ export function createUserIOContext(interaction?: InteractionContext["subprocess
     writeFile: atomicWriteFile,
     mkdir: (path, opts) => mkdir(path, opts).then(() => undefined),
     readDir: readUserDir,
-    writeNote: writeGitNote,
-    readNote: readGitNote,
   };
 }

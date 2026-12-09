@@ -422,7 +422,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
     );
     expect(config).toContain("team.mode: false");
     expect(config).toContain("session.remote_sync: enabled");
-    expect(config).toContain("user.notes_push: on-sync");
+    expect(config).not.toContain("user.notes_push");
   });
 
   it("renders session.init_pull.* keys with defaults and inline comments", async () => {
@@ -431,10 +431,10 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
       "utf-8",
     );
     expect(config).toContain("session.init_pull.worktree: prompt");
-    expect(config).toContain("session.init_pull.notes: prompt");
+    expect(config).toContain("session.init_pull.base: prompt");
     // Comment block precedes the keys (each key has at least one introductory comment line).
     expect(config).toMatch(/# Worktree pull policy[\s\S]*?session\.init_pull\.worktree: prompt/);
-    expect(config).toMatch(/# Notes pull policy[\s\S]*?session\.init_pull\.notes: prompt/);
+    expect(config).toMatch(/# Base-branch pull policy[\s\S]*?session\.init_pull\.base: prompt/);
   });
 
   it("renders archive.cadence with default and inline comments", async () => {
@@ -539,7 +539,7 @@ describe("init integration (fresh mode, team_mode=true)", () => {
     );
     expect(config).toContain("team.mode: true");
     expect(config).toContain("session.remote_sync: enabled");
-    expect(config).toContain("user.notes_push: prompt");
+    expect(config).not.toContain("user.notes_push");
 
     const message = buildPostInitMessage(result!);
     expect(message).toContain("Team mode enabled");

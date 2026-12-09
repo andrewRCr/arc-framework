@@ -24,7 +24,6 @@ export interface RecoverStatusProbeOptions {
   dirty: () => Promise<DirtyStateResult>;
   exec: GitExec;
   execInput: GitExecInput;
-  readFile: (path: string) => Promise<string>;
   store?: Store;
   sync?: StoreSyncPort;
 }
@@ -38,8 +37,8 @@ export interface RecoverStatusProbes extends SessionRecoverProbes {
 export function createRecoverStatusProbes(
   options: RecoverStatusProbeOptions,
 ): RecoverStatusProbes {
-  const { cwd, dirty, exec, execInput, readFile } = options;
-  const resolvedSettingsP = resolveAllSettings({ cwd, exec, readFile });
+  const { cwd, dirty, exec, execInput } = options;
+  const resolvedSettingsP = resolveAllSettings({ cwd, exec });
   const snapshots = new Map<string, ReturnType<typeof readDerivedLocusStateSnapshot>>();
   const snapshot = (identity: string): ReturnType<typeof readDerivedLocusStateSnapshot> => {
     let pending = snapshots.get(identity);

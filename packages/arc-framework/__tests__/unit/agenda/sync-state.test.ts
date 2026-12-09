@@ -1,7 +1,7 @@
 /** Sync decisions suppress repeat work and retain unsettled channel facts. */
 import { describe, expect, it } from "vitest";
 import { createAgendaFixtureInput } from "../../helpers/agenda-fixtures.js";
-import { activeSessionInit, baseBranchSync, configSessionInit, sessionInitFixture, userSessionInit, worktreeSync } from "../../helpers/session-init-fixtures.js";
+import { activeSessionInit, baseBranchSync, configSessionInit, sessionInitFixture, worktreeSync } from "../../helpers/session-init-fixtures.js";
 import { projectUserReferenceSessionResult } from "../../../src/lib/user-reference-reconcile.js";
 import { compileSyncPrefix } from "../../../src/commands/agenda/prefix.js";
 import { compileSyncState } from "../../../src/commands/agenda/sync-state.js";
@@ -9,12 +9,12 @@ import { compileSyncState } from "../../../src/commands/agenda/sync-state.js";
 async function prompted() {
   return createAgendaFixtureInput(await sessionInitFixture({
     worktree: async () => worktreeSync({ state: "remote-ahead", behind: 2 }),
-    user: async () => userSessionInit({ state: "remote-ahead", refState: "remote-ahead", shouldPromptToPull: true }),
+    user: async () => null,
   }));
 }
 
 describe("agenda synchronization decisions", () => {
-  it("prunes an answered worktree pull, and offers nothing for the notes pull the probe publishes", async () => {
+  it("prunes an answered worktree pull", async () => {
     const value = await prompted();
     value.answers.answered["worktree:pull"] = "decline";
     expect(compileSyncPrefix(value)).toEqual([]);

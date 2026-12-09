@@ -2,8 +2,7 @@
  * Worktree sync state probe — non-destructive comparison of local HEAD
  * against `origin/<current-branch>`.
  *
- * Pure git plumbing. Branch-scoped, not identity-scoped — distinct from
- * `commands/user/sync-status.ts` which probes user-notes refs.
+ * Pure git plumbing, branch-scoped rather than identity-scoped.
  *
  * Named passive and materializing adapters select acquisition policy around
  * the shared snapshot analyzer; the legacy fetch-owning entry point remains

@@ -1,6 +1,6 @@
 /** Shared-corpus compatibility checks for tolerant and precedence-aware config readers. */
 
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -24,16 +24,10 @@ async function materializeConfig(content: string | null): Promise<string> {
   return root;
 }
 
-function gitConfigExec(values: Readonly<Record<string, string>>) {
-  return scriptGitExec([{
-    match: { prefix: ["config", "--get"] },
-    responses: [({ args }) => {
-      const key = args[2];
-      const value = key === undefined ? undefined : values[key];
-      return value === undefined ? { failure: { exitCode: 1 } } : { stdout: `${value}\n` };
-    }],
-  }]).exec;
-}
+const noGitConfigExec = scriptGitExec([{
+  match: { prefix: ["config", "--get"] },
+  responses: [{ failure: { exitCode: 1 } }],
+}]).exec;
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
@@ -68,15 +62,14 @@ describe("configuration compatibility — resolved settings", () => {
       const root = await materializeConfig(fixture.config);
       const result = await resolveAllSettings({
         cwd: root,
-        exec: gitConfigExec(fixture.gitConfig),
-        readFile: (path) => readFile(path, "utf8"),
+        exec: noGitConfigExec,
       });
 
-      expect(result.resolved.notesPush).toEqual(fixture.expected.resolved.notesPush);
-      for (const text of fixture.expected.resolved.warningIncludes) {
+      expect(result.settings).toMatchObject(fixture.expected.status.settings);
+      for (const text of fixture.expected.status.warningIncludes) {
         expect(result.warnings).toEqual(expect.arrayContaining([expect.stringContaining(text)]));
       }
-      if (fixture.expected.resolved.warningIncludes.length === 0) {
+      if (fixture.expected.status.warningIncludes.length === 0) {
         expect(result.warnings).toEqual([]);
       }
     });

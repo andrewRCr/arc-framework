@@ -1,7 +1,7 @@
 /**
  * Type contracts for `arc status` — the composite probe orchestrator.
  *
- * Full status combines user, config, active, and projection probes. Session-specific
+ * Full status combines config, active, and projection probes. Session-specific
  * results carry their own scoped probe sets.
  *
  * Each probe slot is wrapped in a {@link Probe} discriminated union so
@@ -13,7 +13,7 @@
 import type { PausedWorkResult } from "../../lib/session-init/paused-work.js";
 import type { ProjectionStatus } from "../../lib/store/projection/status.js";
 import type { InboundBackPressureResult } from "../../lib/session-init/inbound-back-pressure.js";
-import { SessionInitUserValueSchema, SessionUserValueSchema } from "../user/session-init-schema.js";
+import { SessionInitUserValueSchema } from "../user/session-init-schema.js";
 import { z } from "zod";
 
 import type {
@@ -30,10 +30,6 @@ import type {
   ConfigStatusResult,
 } from "../config/types.js";
 import type { DomainRulesSessionInitResult } from "../constitution/types.js";
-import type {
-  UserSessionInitStatusResult,
-  UserStatusResult,
-} from "../user/types.js";
 import type { DirtyStateResult } from "../../lib/git/dirty-state.js";
 import type { HeadHashResult } from "../../lib/git/head-hash.js";
 import type { PushabilityResult } from "../../lib/git/pushability.js";
@@ -60,12 +56,9 @@ import type {
 import type { StaleWorktreeSweepResult } from "../../lib/session-init/stale-worktree-sweep.js";
 import type { CurrentHuskAdvisory } from "../../lib/session-init/current-husk-advisory.js";
 import type { OrphanBranchSweepResult } from "../../lib/session-init/orphan-branch-sweep.js";
-import type { RetiredSubdirDetectionResult } from "../../lib/session-init/retired-subdir-detection.js";
 import type { ErrandStalenessSweepResult } from "../../lib/session-init/errand-staleness-sweep.js";
 import type { ErrandStateResult } from "../../lib/session-init/errand-state.js";
 import type { HooksPathSessionAdvisory } from "../../lib/session-init/hooks-path-advisory.js";
-import type { PartialPushMarkerSurfaceResult } from "../../lib/session-init/partial-push-marker-surface.js";
-import type { NotesCompactionSessionAdvisoryResult } from "../../lib/session-init/notes-compaction-advisory.js";
 import type { DeliveryPositionView } from "../../lib/session-init/delivery-position.js";
 import type {
   MaterializableWorkUnitDiscoveryResult,
@@ -154,34 +147,11 @@ export type SessionInitBaseBranchSyncValue = BaseBranchSnapshotAnalysisResult & 
   recommendedPromptText: string;
 };
 
-/**
- * User slot shape shared by the session-scoped envelopes. Extends the
- * standalone probe result with the finalized clean-arm notes/disk drift
- * advisory (D3), resolved from the raw `notesDrift` signal.
- */
-export type SessionUserValue = z.infer<typeof SessionUserValueSchema>;
-
-/**
- * User slot in the session-init envelope. Extends the shared session-user
- * result with the same recommendation pair as the worktree slot.
- */
+/** Store pull value in the session-init envelope. */
 export type SessionInitUserValue = z.infer<typeof SessionInitUserValueSchema>;
 
-/** Raw selected-backend user evidence before legacy recommendation enrichment. */
-export type SessionInitUserProbeValue = UserSessionInitStatusResult
-  | import("../../lib/session-init/store-user-pull.js").StoreSessionInitUserValue | null;
-
-/**
- * Retired-subdir slot in the session-init envelope. Extends the raw detection
- * result with the config-gated reconcile recommendation (`session.init_load.notes`):
- * `pull` fires `arc user load` (auto-reconcile), `prompt` offers it, `surface`
- * warns only, `skip` when no candidates linger. `recommendedPromptText` carries
- * the offer when `recommendedAction ∈ {prompt}`; empty string otherwise.
- */
-export interface SessionInitRetiredSubdirsValue extends RetiredSubdirDetectionResult {
-  recommendedAction: RecommendedAction;
-  recommendedPromptText: string;
-}
+/** User evidence from the selected store. */
+export type SessionInitUserProbeValue = SessionInitUserValue;
 
 /** Git-config pointers resolved in the composite handler (not a probe). */
 export type StatusIdentity = z.infer<typeof StatusIdentitySchema>;
@@ -225,7 +195,6 @@ export type CompactionSeedWriteStatus = z.infer<typeof CompactionSeedWriteStatus
 export interface StatusResult {
   mode: "full";
   identity: StatusIdentity;
-  user: Probe<UserStatusResult>;
   config: Probe<ConfigStatusResult>;
   active: Probe<ActiveStatusResult>;
   projection: Probe<ProjectionStatus>;
@@ -324,16 +293,6 @@ export interface SessionInitProbeResult {
    */
   orphanBranchSweep?: Probe<OrphanBranchSweepResult>;
   /**
-   * Pre-computed retired-subdir detection — lingering retired-WU user subdirs
-   * (shipped + carrying no unpushed drift) under `user/{identity}/`. Enriched
-   * with the config-gated reconcile recommendation (`session.init_load.notes`):
-   * the reconcile (with `.internal/` backup) fires inside `arc user load`,
-   * triggered by session-init's notes-load dispatch when `loadNeeded` OR these
-   * candidates are present. Present whenever identity resolved (a cheap
-   * always-on slot); omitted only when identity is absent.
-   */
-  retiredSubdirs?: Probe<SessionInitRetiredSubdirsValue>;
-  /**
    * Pre-computed errand-staleness sweep — errands pending past the configured
    * threshold (`inbox.remind_after_days`, default 1), surfaced for
    * execute-or-demote. Advisory only. Present when identity resolved on the
@@ -378,25 +337,6 @@ export interface SessionInitProbeResult {
    */
   inboxState?: Probe<InboxStateResult>;
   /**
-   * Pre-computed partial-push-marker surface — the cohort sibling's live,
-   * non-expired sync-state markers, each a notes push that has not yet arrived
-   * at origin (lag, not loss). Entry compilation carries an advisory alongside
-   * base-ref context and never auto-resolves it. Present whenever identity resolved (the ref is
-   * identity-scoped); omitted only when identity is absent. An empty `markers`
-   * array means the ref was read and nothing is live (or the ref is absent —
-   * degrade-silent).
-   */
-  partialPushMarker?: Probe<PartialPushMarkerSurfaceResult>;
-  /**
-   * Pre-computed user-notes compaction advisory — local notes-ref history size
-   * compared to the internal threshold, plus a once-per-calendar-day nudge
-   * marker. Present when identity resolved on the primary worktree and the
-   * optional probe is supplied; omitted when identity is absent, the session is
-   * a linked worktree, or the probe is not supplied. Entry compilation carries
-   * offer-only guidance and never auto-runs compaction.
-   */
-  compactionAdvisory?: Probe<NotesCompactionSessionAdvisoryResult>;
-  /**
    * Pre-computed plate-balance signal — the resolved `Class` composition
    * (`Novel` / `Heavy` / `Light` counts) of the in-flight work units the roster
    * surfaces, with `[TBD]` / field-absent rows excluded from the tally. Present
@@ -432,13 +372,6 @@ export interface SessionInitProbeResult {
    * seed path from envelope fields.
    */
   compactionSeedWrite?: CompactionSeedWriteStatus;
-  /**
-   * Per-channel offer text composed when both the worktree and user slots
-   * resolve to `recommendedAction === "prompt"`. Null when only one channel
-   * (or neither) prompts. Entry compilation carries this text into its combined
-   * offer rather than composing another prompt.
-   */
-  recommendedCombinedPrompt: string | null;
 }
 
 /** Worktree slot in the recover envelope. No sync recommendations are attached. */
@@ -471,12 +404,6 @@ export interface SessionRecoverProbeResult {
 
 /** Probe functions in full mode — bound to cwd and any required I/O. */
 export interface StatusProbes {
-  /**
-   * User-sync probe. Receives `identity` at call time so the composite can
-   * short-circuit the user slot when no identity resolves from `arc.identity` or Git `user.name` without ever
-   * invoking this function.
-   */
-  user: (identity: string) => Promise<UserStatusResult>;
   config: () => Promise<ConfigStatusResult>;
   active: () => Promise<ActiveStatusResult>;
   projection: () => Promise<ProjectionStatus>;
@@ -520,11 +447,11 @@ export type SessionHandoffWorktreeValue = WorktreeSnapshotAnalysisResult & {
  *
  * Self-contained: arc-handoff is skill-invoked and shouldn't depend on
  * session-init context still being intact. Slots cover dirty-state, worktree
- * sync vs origin, notes sync (user), the sync-interlock gate, the resolved
+ * sync vs origin, the sync-interlock gate, the resolved
  * active status file, current HEAD short-hash for the `Commit at Handoff`
  * anchor, inbox state for the between-WUs housekeep offer, and pushability
- * pre-checks gating the worktree push. Push-interlock and notes-push policy
- * are owned by `arc sync` internally; the handoff workflow doesn't read them.
+ * pre-checks gating the worktree push. Push-interlock policy is owned by
+ * `arc sync` internally; the handoff workflow doesn't read it.
  *
  * `branch` is sourced from the worktree probe slot (where it's already
  * resolved internally) so the Confirm Handoff header and the pre-computed
@@ -553,16 +480,15 @@ export interface SessionHandoffResult {
   branch: string | null;
   dirty: Probe<DirtyStateResult>;
   worktree: Probe<SessionHandoffWorktreeValue>;
-  user: Probe<SessionUserValue | import("../../lib/session-init/store-user-pull.js").StoreSessionInitUserValue | null>;
+  user: Probe<SessionInitUserProbeValue>;
   syncInterlock: Probe<HandoffSyncInterlock>;
   active: Probe<ActiveSessionInitResult>;
   head: Probe<HeadHashResult>;
   /**
-   * Pushability pre-check matrix for the worktree push leg. Probed with
-   * `target: "worktree"` (the worktree push is what the handoff workflow
-   * gates on this slot). Worktree-vs-origin divergence is conveyed by the
-   * `worktree` slot; the consumer cross-references both for the full
-   * picture.
+   * Pushability pre-check matrix for the worktree push leg, the push the
+   * handoff workflow gates on this slot. Worktree-vs-origin divergence is
+   * conveyed by the `worktree` slot; the consumer cross-references both for
+   * the full picture.
    */
   pushability: Probe<PushabilityResult>;
   /**
@@ -726,15 +652,6 @@ export interface SessionInitProbes {
     worktreeIdentity: WorktreeIdentity,
   ) => Promise<OrphanBranchSweepResult>;
   /**
-   * Retired-subdir detection resolver. Receives the resolved identity and reads
-   * `user/{identity}/` + `.arc/completed/` (cheap) plus a gated recent-notes
-   * read. Fired in the eager phase whenever identity resolved; read-only.
-   */
-  retiredSubdirs: (
-    context: SessionRemoteContext,
-    identity: string,
-  ) => Promise<RetiredSubdirDetectionResult>;
-  /**
    * Errand-staleness sweep resolver. Receives the resolved identity; the handler
    * resolves the candidate entries and the `inbox.remind_after_days` threshold,
    * then ages them. Fired only on the primary worktree when identity resolved;
@@ -783,15 +700,6 @@ export interface SessionInitProbes {
    * worktrees. Advisory, read-only.
    */
   inboxState: (identity: string) => Promise<InboxStateResult>;
-  /**
-   * Partial-push-marker surface resolver. Receives the resolved identity; the
-   * handler binds the git executor and reference time, reads the local
-   * sync-state ref, and selects the live, non-expired markers. Fired in the
-   * eager phase whenever identity resolved; read-only, network-free.
-   */
-  partialPushMarker: (identity: string) => Promise<PartialPushMarkerSurfaceResult>;
-  /** User-notes compaction advisory resolver. Fired on the primary worktree when identity resolved. */
-  compactionAdvisory?: (identity: string) => Promise<NotesCompactionSessionAdvisoryResult>;
 }
 
 /** Probe functions in recover mode — the lean subset recovery needs. */
@@ -832,7 +740,7 @@ export interface RunStatusOptions {
 }
 
 export interface RunSessionInitStatusOptions {
-  /** Selected operational backend controls notes-policy retirement. */
+  /** Whether operational state lives off branch. */
   stateOffBranch?: boolean;
   identity: string | null;
   role: string | null;

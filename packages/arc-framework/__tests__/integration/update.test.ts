@@ -665,30 +665,29 @@ describe("update integration — merge scenarios", () => {
   });
 });
 
-describe("update integration — arc-config migration", () => {
+describe("update integration — changeset advisory thresholds", () => {
   let tempDir: string;
   let templateDir: string;
 
   const configPath = "system/arc-config.yml";
-  const installConfig = (teamMode = false) => ({
+  const installConfig = {
     project_name: "Test Project",
     pm_mode: "none",
-    team_mode: teamMode,
+    team_mode: false,
     tools: [],
-  });
+  };
 
   async function runArcConfigUpdate(
     currentConfig: string,
-    templateConfig = "user.notes_push: on-sync\n",
-    teamMode = false,
-    pristineConfig = currentConfig,
+    templateConfig: string,
+    pristineConfig: string,
   ): Promise<UpdateResult> {
     await setupInitialState(
       tempDir,
       {
         [configPath]: { content: pristineConfig, classification: "Configurable" },
       },
-      installConfig(teamMode),
+      installConfig,
     );
     await writeFile(join(tempDir, ".arc", configPath), currentConfig);
     templateDir = await createTemplateDir({ [configPath]: templateConfig });
@@ -712,53 +711,6 @@ describe("update integration — arc-config migration", () => {
     }
   });
 
-  it("migrates legacy user.sync_push: always to user.notes_push: on-sync", async () => {
-    const legacyConfig = "user.sync_push: always\n";
-    const updatedConfig = "user.notes_push: on-sync\n";
-
-    const result = await runArcConfigUpdate(legacyConfig, updatedConfig);
-
-    expect(result.conflicts).toEqual([]);
-    expect(result.migrated).toEqual([configPath]);
-    expect(await readFile(join(tempDir, ".arc", configPath), "utf-8")).toBe(
-      updatedConfig,
-    );
-  });
-
-  it.each(["prompt", "manual"] as const)(
-    "carries legacy user.sync_push: %s forward under the new key",
-    async (value) => {
-      const result = await runArcConfigUpdate(`user.sync_push: ${value}\n`);
-
-      expect(result.conflicts).toEqual([configPath]);
-      const content = await readFile(join(tempDir, ".arc", configPath), "utf-8");
-      expect(content).toContain(`user.notes_push: ${value}`);
-      expect(content).not.toContain("user.sync_push");
-    },
-  );
-
-  it("removes the legacy user.sync_push key after migration", async () => {
-    await runArcConfigUpdate("user.sync_push: always\n");
-
-    const content = await readFile(join(tempDir, ".arc", configPath), "utf-8");
-    expect(content).not.toContain("user.sync_push");
-  });
-
-  it("is idempotent for already-migrated config", async () => {
-    const migratedConfig = [
-      "user.notes_push: on-sync",
-      "",
-    ].join("\n");
-
-    const result = await runArcConfigUpdate(migratedConfig, migratedConfig);
-
-    expect(result.migrated).toEqual([]);
-    expect(result.conflicts).toEqual([]);
-    expect(await readFile(join(tempDir, ".arc", configPath), "utf-8")).toBe(
-      migratedConfig,
-    );
-  });
-
   it("preserves changeset advisory threshold overrides", async () => {
     const pristineConfig = [
       "review.frontline_sources: []",
@@ -779,7 +731,6 @@ describe("update integration — arc-config migration", () => {
         "changeset.advisory_threshold_files: 0",
         "",
       ].join("\n"),
-      false,
       pristineConfig,
     );
 
@@ -802,7 +753,7 @@ describe("update integration — arc-config migration", () => {
       "",
     ].join("\n");
 
-    const result = await runArcConfigUpdate(formerConfig, templateConfig, false, formerConfig);
+    const result = await runArcConfigUpdate(formerConfig, templateConfig, formerConfig);
 
     expect(result.conflicts).toEqual([configPath]);
     const content = await readFile(join(tempDir, ".arc", configPath), "utf-8");
@@ -812,66 +763,6 @@ describe("update integration — arc-config migration", () => {
     expect(content).toContain("changeset.advisory_threshold_files: 0");
   });
 
-  it("migrates the last (effective) legacy entry when duplicates are present", async () => {
-    const currentConfig = [
-      "user.sync_push: manual",
-      "user.sync_push: on-sync",
-      "",
-    ].join("\n");
-
-    const result = await runArcConfigUpdate(currentConfig);
-
-    expect(result.migrated).toEqual([configPath]);
-    expect(result.conflicts).toEqual([]);
-    expect(result.migrationWarnings).toHaveLength(1);
-    expect(result.migrationWarnings[0]).toContain("multiple user.sync_push entries");
-    const content = await readFile(join(tempDir, ".arc", configPath), "utf-8");
-    expect(content).toContain("user.notes_push: on-sync");
-    expect(content).not.toContain("user.notes_push: manual");
-    expect(content).not.toContain("user.sync_push");
-  });
-
-  it("preserves user.notes_push and warns when both notes-push keys are present", async () => {
-    const currentConfig = [
-      "user.sync_push: manual",
-      "user.notes_push: prompt",
-      "",
-    ].join("\n");
-
-    const result = await runArcConfigUpdate(
-      currentConfig,
-      "user.notes_push: prompt\n",
-      true,
-    );
-
-    expect(result.conflicts).toEqual([]);
-    expect(result.migrationWarnings).toHaveLength(1);
-    expect(result.migrationWarnings[0]).toContain("both user.sync_push and user.notes_push");
-    expect(await readFile(join(tempDir, ".arc", configPath), "utf-8")).toBe(
-      "user.notes_push: prompt\n",
-    );
-  });
-
-  it("preserves invalid legacy user.sync_push values under the new key", async () => {
-    const result = await runArcConfigUpdate("user.sync_push: garbage\n");
-
-    expect(result.conflicts).toEqual([configPath]);
-    const content = await readFile(join(tempDir, ".arc", configPath), "utf-8");
-    expect(content).toContain("user.notes_push: garbage");
-    expect(content).not.toContain("user.sync_push");
-  });
-
-  it("surfaces a value conflict after migrating a customized legacy notes-push value", async () => {
-    const result = await runArcConfigUpdate("user.sync_push: prompt\n");
-
-    expect(result.conflicts).toEqual([configPath]);
-    const content = await readFile(join(tempDir, ".arc", configPath), "utf-8");
-    expect(content).toContain("<<<<<<<");
-    expect(content).toContain("user.notes_push: prompt");
-    expect(content).toContain("=======");
-    expect(content).toContain("user.notes_push: on-sync");
-    expect(content).toContain(">>>>>>>");
-  });
 });
 
 describe("update integration — file add/remove", () => {
@@ -1461,7 +1352,6 @@ describe("buildUpdateSummary", () => {
   const baseResult: UpdateResult = {
     checkBootstrap: null,
     updated: 0,
-    migrated: [],
     conflicts: [],
     pristineRebuilt: [],
     added: [],
@@ -1474,7 +1364,6 @@ describe("buildUpdateSummary", () => {
     previousVersion: "0.1.0",
     currentVersion: "0.1.0",
     skillWarnings: [],
-    migrationWarnings: [],
     pristineStoreError: null,
     hookUpgrade: { files: [], warnings: [], instructions: [] },
   };
@@ -1556,18 +1445,6 @@ describe("buildUpdateSummary", () => {
     };
     const output = buildUpdateSummary(result);
     expect(output).not.toContain("Skill warnings");
-  });
-
-  it("shows migrated count and migration warnings when present", () => {
-    const result: UpdateResult = {
-      ...baseResult,
-      migrated: ["system/arc-config.yml"],
-      migrationWarnings: ["arc-config.yml contains both user.sync_push and user.notes_push."],
-    };
-    const output = buildUpdateSummary(result);
-    expect(output).toContain("1 migrated");
-    expect(output).toContain("Migration warnings:");
-    expect(output).toContain("both user.sync_push and user.notes_push");
   });
 
   it("shows version change when versions differ", () => {

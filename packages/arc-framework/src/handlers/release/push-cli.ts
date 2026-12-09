@@ -3,16 +3,15 @@
  *
  * Resolves real I/O (identity, ARC root, settings, current branch,
  * worktree-sync state) and delegates to the pure {@link runReleasePush}
- * orchestrator. Wires `runPushabilityStatus` with `target: "worktree"`,
- * the resolved `worktreeBranch` (alignment probe), and the pre-resolved
- * `worktreeSyncState` (force-push detection) so the matrix surfaces every
- * blocking condition the orchestrator can refuse on.
+ * orchestrator. Wires `runPushabilityStatus` with the resolved
+ * `worktreeBranch` (alignment probe) and the pre-resolved `worktreeSyncState`
+ * (force-push detection) so the matrix surfaces every blocking condition the
+ * orchestrator can refuse on.
  *
  * @module
  */
 
 import { access } from "node:fs/promises";
-import { readFile } from "node:fs/promises";
 
 import { resolveAllSettings } from "../../lib/config/resolved-settings.js";
 import { formatError, UserFacingError } from "../../lib/errors.js";
@@ -93,7 +92,6 @@ export async function handleReleasePush(
   const settings = await resolveAllSettings({
     cwd,
     exec,
-    readFile: (path) => readFile(path, "utf-8"),
   });
 
   const worktreeSync = await inspectReleasePushWorktree({ exec, cwd, identity, argv: opts.args, settings });
@@ -110,7 +108,6 @@ export async function handleReleasePush(
       runPushabilityStatus({
         exec,
         access,
-        target: "worktree",
         worktreeBranch: currentBranch,
         worktreeSyncState: worktreeSync.state,
       }),

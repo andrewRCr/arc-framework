@@ -116,7 +116,6 @@ interface SessionInitEnvelope {
   };
   domainRules?: unknown;
   hooksPath?: { ok: boolean; value?: Record<string, unknown> };
-  recommendedCombinedPrompt?: unknown;
   active: {
     ok: boolean;
     value?: {
@@ -554,7 +553,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     expect(envelope.baseDistance).toBeUndefined();
     expect(envelope.baseBranchSync).toBeUndefined();
     expect(envelope.domainRules).toBeUndefined();
-    expect(envelope.recommendedCombinedPrompt).toBeUndefined();
+    expect(envelope).not.toHaveProperty("recommendedCombinedPrompt");
     expect(envelope.active).toBeUndefined();
     expect(envelope.derivedLocusState?.ok).toBe(true);
     expect(envelope).not.toHaveProperty("locusState");
@@ -1175,6 +1174,7 @@ describe("session-init E2E — request-scoped remote acquisition", () => {
       });
       expect(allHeadsReads).toHaveLength(1);
       expect(availabilityBatches).toHaveLength(1);
+      expect(commands.filter((fields) => argsFor(fields).join(" ").includes("refs/notes/"))).toEqual([]);
       const batchOids = (await readFile(trace.batchInputPath, "utf8")).trim().split("\n").sort();
       expect(batchOids).toEqual([mainOid, topicOid].sort());
 
@@ -1182,6 +1182,10 @@ describe("session-init E2E — request-scoped remote acquisition", () => {
       const codeRepositoryMutations = commands.filter((fields) => inCodeRepository(fields)
         && argsFor(fields).some((arg) => ["fetch", "prune", "update-ref", "symbolic-ref"].includes(arg)));
       expect(codeRepositoryMutations).toEqual([]);
+
+      const handoff = await runArc(["status", "--session-handoff", "--json"], repo);
+      expect(handoff.exitCode, handoff.stdout + handoff.stderr).toBe(0);
+      expect(JSON.parse(handoff.stdout)).toMatchObject({ user: { ok: true, value: null } });
     } finally {
       await Promise.all([
         cleanupTempDir(repo),
@@ -1534,8 +1538,8 @@ describe("session-init E2E — base-ref pull recommendation under session.init_p
     const content = await readFile(cfgPath, "utf8");
     const next = content.replace(/^session\.init_pull\.base:.*$/mu, `session.init_pull.base: ${value}`);
     await writeFile(cfgPath, next);
-    // Commit the config edit so the working tree stays clean for other channels
-    // (notes-load / worktree) that still gate on dirtiness.
+    // Commit the config edit so the working tree stays clean for the worktree
+    // channel, which still gates on dirtiness.
     await execFileAsync("git", ["commit", "--no-verify", "-am", `set base policy ${value}`], { cwd: repo });
   }
 
@@ -1710,8 +1714,7 @@ describe("session-init E2E — in-repo store arms", () => {
   });
 
   it("uses one all-heads generation and one local availability batch without code-ref mutation", async () => {
-    // The notes and Errand identity-ref reads are the in-repo store's; the store case above covers the generation and
-    // the availability batch.
+    // This arm also checks the in-repo store's Errand identity-ref reads.
     const bareDir = await mkdtemp(join(tmpdir(), "arc-session-init-generation-origin-"));
     const trace = await createGitTraceHarness();
     try {
@@ -1743,6 +1746,7 @@ describe("session-init E2E — in-repo store arms", () => {
       });
       expect(result.exitCode, result.stdout + result.stderr).toBe(0);
       const envelope = parseJsonEnvelope(result.stdout);
+      expect(envelope.user).toEqual({ ok: true, value: null });
       expect(envelope.active.value?.resolution).toBe("single");
       expect(envelope.userReferenceReconcile).toMatchObject({
         ok: true,
@@ -1760,6 +1764,7 @@ describe("session-init E2E — in-repo store arms", () => {
       });
       expect(allHeadsReads).toHaveLength(1);
       expect(availabilityBatches).toHaveLength(1);
+      expect(commands.filter((fields) => argsFor(fields).join(" ").includes("refs/notes/"))).toEqual([]);
       const batchOids = (await readFile(trace.batchInputPath, "utf8")).trim().split("\n").sort();
       expect(batchOids).toEqual([mainOid, topicOid].sort());
 
@@ -1769,9 +1774,6 @@ describe("session-init E2E — in-repo store arms", () => {
           || command.includes("refs/arc/tmp/transient-discovery/");
       });
       expect(transientOperations.length).toBeGreaterThan(0);
-      expect(commands.some((fields) =>
-        argsFor(fields).join(" ") === "ls-remote origin refs/notes/arc/user/test-user"
-      )).toBe(true);
 
       const codeRepositoryMutations = commands.filter((fields) => {
         const args = argsFor(fields);
@@ -1781,6 +1783,10 @@ describe("session-init E2E — in-repo store arms", () => {
         return args.some((arg) => ["fetch", "prune", "update-ref", "symbolic-ref"].includes(arg));
       });
       expect(codeRepositoryMutations).toEqual([]);
+
+      const handoff = await runArc(["status", "--session-handoff", "--json"], repo);
+      expect(handoff.exitCode, handoff.stdout + handoff.stderr).toBe(0);
+      expect(JSON.parse(handoff.stdout)).toMatchObject({ user: { ok: true, value: null } });
     } finally {
       await Promise.all([
         removeGitBackedDir(bareDir),
