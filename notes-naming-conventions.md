@@ -179,6 +179,7 @@ session (§ Execution rules 8), so the range resumes in a fresh session from thi
 | 1.2  | `3445bf2408` | `arc task close 1.2 --commit 3445bf2408`               |
 | 1.3  | `54e48c27fe` | `arc task close 1.3.a 1.3.b 1.3.c --commit 54e48c27fe` |
 | 1.4  | `c18ebf3c91` | `arc task close 1.4.a 1.4.b --commit c18ebf3c91`       |
+| 1.5  | `0a9a3400ee` | `arc task close 1.5.a 1.5.b 1.5.c --commit 0a9a3400ee` |
 
 ## Leftover-term check
 
@@ -681,7 +682,15 @@ const MARKDOWN_EXCLUSION_FILES = [".markdownlint-cli2.jsonc", ".arc/system/arc-c
 const DORMANT = [/^packages\/arc-framework\/src\/lib\/store\/in-repo\//, /^packages\/arc-framework\/src\/lib\/user-surface-migration\.ts$/];
 
 /** Exact sites a reviewer accepted, each with its sense: `file` plus a substring of the line. */
-const EXACT: Array<{ sense: string; file: string; includes: string }> = [];
+const EXACT: Array<{ sense: string; file: string; includes: string }> = [
+  { sense: "a test asserting the old command is refused", file: `${PKG}__tests__/e2e/wu-reconcile.e2e.test.ts`, includes: 'runArc(["wu"], repo)' },
+  { sense: "the commit-subject identity fallback `wu` (commit-format), not the command", file: `${PKG}__tests__/integration/commit-check-corpus.test.ts`, includes: '"wu"' },
+  { sense: "a fixture slug `wu`, not the command", file: `${PKG}__tests__/unit/scripts/review-gate/core/contracts.test.ts`, includes: 'workUnitId: "wu"' },
+  { sense: "a fixture slug `wu`, not the command", file: `${PKG}__tests__/unit/status/render.test.ts`, includes: 'workUnit: "wu"' },
+  { sense: "the stored kind value \"work-unit\" compared inside a template", file: `${PKG}src/lib/store/kinds/meta/pause-section.ts`, includes: 'waitsOn.kind === "work-unit"' },
+  { sense: "the Git worktree lock reason each checkout stores, compared to recognize ARC's own locks", file: `${PKG}src/lib/git/worktree-removal.ts`, includes: "PROJECTION_LOCK_REASON = " },
+  { sense: "the Last Completed value promotion seeds into a stored meta, compared byte for byte on retry", file: `${PKG}src/lib/errand/promote-runtime.ts`, includes: 'lastCompleted: "Errand promoted to work unit"' },
+];
 
 const TEST_FIRST_METHOD = /test-first\.md|test-first\.(?:override|default)|name: test-first|^\s*-\s+test-first\s*$|`test-first` method|test-first method|\[test-first\]|methods-tf|methods\/test-first/;
 
@@ -765,16 +774,12 @@ if (asJson) {
   process.stdout.write(`${JSON.stringify({ reported, allowed: showAllowed ? allowed : allowed.length, coverage, newTermUses, stats: {
     wsLiterals: stats.wsLiterals, wsLines: stats.wsLines.size, wsFiles: stats.wsFiles.size, bareLiterals: stats.bareLiterals,
   } }, null, 1)}\n`);
-  process.exit(0);
-}
-
+} else if (newTermsMode) {
+  const lines = [`== Existing uses of the new terms (${newTermUses.length})`];
+  for (const u of newTermUses) lines.push(`${u.file}:${u.line}\t${u.text}\t${u.context}`);
+  process.stdout.write(`${lines.join("\n")}\n`);
+} else {
 const out: string[] = [];
-if (newTermsMode) {
-  out.push(`== Existing uses of the new terms (${newTermUses.length})`);
-  for (const u of newTermUses) out.push(`${u.file}:${u.line}\t${u.text}\t${u.context}`);
-  process.stdout.write(`${out.join("\n")}\n`);
-  process.exit(0);
-}
 out.push(`== Reported, outside the allow-list (${reported.length})`);
 for (const m of reported) out.push(`${m.cls}\t${m.file}:${m.line}\t${m.term}\t${m.context.slice(0, 160)}`);
 out.push("", "== Counts by class (reported)");
@@ -802,6 +807,7 @@ if (classes.has("source")) {
     `literals without whitespace: ${stats.bareLiterals}`);
 }
 process.stdout.write(`${out.join("\n")}\n`);
+}
 ```
 
 ## ADR number
