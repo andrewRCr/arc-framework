@@ -387,8 +387,8 @@ check.
 - **A stop writes nothing:** no receipt, no state, and no lane attempt beyond the pending one prepare recorded
   (`recordPreparedLocalAdmission`). The review stays prepared and its root stays in place. The stopped result is held by
   the session. `code-review.md` has it keep the attest request it sent, in the identity's scratch folder as a file named
-  by the operation id, before it asks the Owner or reruns, and remove the file once a result is recorded for that review
-  or the review is cancelled. It also has a session look for that file before it launches from `ready / launch-review`,
+  by the operation id, before it asks the Owner or reruns, and remove the file when that run's findings are settled or
+  the review is cancelled. It also has a session look for that file before it launches from `ready / launch-review`,
   whose payload carries the operation id whether the prepare was new or repeated (`replayReadyLocalAdmission`): a file
   found means a stop is waiting. Both sentences are a workaround, removed when `review-evaluator-launch` lands (its
   inbound entry `2ab1e147`).
@@ -656,8 +656,8 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
 - A successor pass, chunked or not, is given the earlier pass's findings as reported, named by producer id, and a list
   of where fixes were made: attest finds the id in the lane's history, the first is assigned, the second a neutral
   pointer, and the run counts. No disclosure is asked of the earlier run. A rerun's evaluator handed the stopped run's
-  report as earlier findings names an id the lane's history does not hold: the report counts as caller-directed and
-  attest stops as a separation failure.
+  report as earlier findings names an id that is no terminal producer of the lane: the report counts as caller-directed
+  and attest stops as a separation failure.
 - A complete successor is prepared after a fix round: its instructions list the fixed findings' locations, no titles,
   and no mention of listed defect classes.
 - A fork of the authoring session reviews the change and reports a real defect: attest stops and offers no acceptance,
