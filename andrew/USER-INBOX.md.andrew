@@ -5096,26 +5096,6 @@
 
 - _Captured during:_ `adopter-install-authority`'s verification author check (2026-12-07, finding 13).
 
-### `[ ]` **Ask once for applicability when one movement needs both a Candidate and a hosted-pass selection**
-- _WU_Target:_ `review-orchestration-right-sizing (planned)`
-- _Shapes:_ `` the applicability default that needs no Owner stop (inbound entry `0c9a1d94`). ``
-- _Created:_ `2026-12-08`
-- _Id:_ `600cd5ae`
-
-- _Observation:_ After a clean hosted pass, a test-only fix pushed on an open singleton PR stopped twice for the same
-  movement. `arc review status` first returned `candidate-applicability-required`
-  (`covered | targeted-check | changed`). Once that was resolved, status returned `resolve-review-applicability` for the
-  hosted contribution (`covered | review-required`) over the identical one-file residual. The first stop's text gives no
-  sign the second follows, so an ask answering "the pass still covers the new head" covers only the first, and the
-  Owner is asked again.
-
-- _Approach:_ Offer both selections in one stop, or derive the contribution choice from the Candidate selection when the
-  residual and projection digests match, and say in the first stop's text when a second selection will follow.
-
-
-- _Captured during:_ `cutover-tracked-state-removal` integration, PR #1461, 2026-12-07 (Owner approved the capture,
-  6:06 pm CT).
-
 ### `[ ]` **Leave the unit's notes out of a fix-check round's supplied artifacts**
 - _WU_Target:_ `review-orchestration-right-sizing`
 - _Created:_ `2026-12-08`
