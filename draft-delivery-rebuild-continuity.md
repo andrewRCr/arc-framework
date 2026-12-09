@@ -99,14 +99,13 @@ recorded beside the original, never edited into agreement.
 3. **Three scope admissions** (the Owner's call): `b082df4c` (whole-target review scope for a member), `fc876e9d`
    (a cross-file fix at the authoring rebind), `71f74dd2` (a member's disclosure line; a rebuilt member's stale route).
    Lean: admit all three, since a member is reviewed as any change.
-4. **The first stack's name.** `project-manager.ARC` (8:31 am CT) names `frontline-lane-removal`'s deletion, then
-   right-sizing, with prerequisites `store-format-boundary` in base, `cb29dc56` (CI on member pull requests, the
-   verification witness under the head-bound model) and `440a242b` (likely dissolving with the pre-publication rework;
-   verify), plus `be3bf08d` (above). Open: both land before right-sizing's model, which this unit's move builds on, so
-   neither runs on the head-bound model unless this unit's store-readiness part lands first and its members keep
-   today's review. With the Owner through `project-manager.ARC` (8:33 am CT), which recommends keeping the head-bound
-   condition, so that the first stack follows this unit's move and FLR's deletion and right-sizing land single-branch,
-   over splitting this unit to stack the deletion on today's member review.
+4. **The first stack.** Decided (the Owner, 8:35 am CT, "yes", relayed by `project-manager.ARC`): the first delivery
+   after this unit's move to the head-bound model, which lands after right-sizing. `frontline-lane-removal`'s deletion
+   and right-sizing land single-branch, with chunked review for their size, and this unit is not split by landing.
+   Prerequisites: `store-format-boundary` in base, `cb29dc56` (CI on member pull requests, the verification witness
+   under the head-bound model), `440a242b` (likely dissolving with the pre-publication rework; verify), and `be3bf08d`
+   (above). `project-manager.ARC` names the unit when the order is clearer. What the project loses: stacked delivery's
+   first run on the store waits for this unit's move, after right-sizing's build.
 
 **Inbound, proposed.** Fold: `5317dd5d`, `49d45483` (the first stack's run plan), `64e10f25` (a plan field, an
 addition), `e0d8ddaa` (the bound-reopen end-to-end case on the store), `be3bf08d`, `efacf5ba` and `34b2d81e` (D8),
@@ -114,7 +113,7 @@ addition), `e0d8ddaa` (the bound-reopen end-to-end case on the store), `be3bf08d
 (the applicability stop goes) and `24b22b95` (the Candidate response's index read goes; verify). Admit or return:
 `b082df4c`, `fc876e9d`, `71f74dd2` (fork 3).
 
-**Next:** settle forks 1–3 with the Owner; then consolidate the draft around the map, re-derive the spec from it, and
+**Next:** settle forks 1 and 3 with the Owner; then consolidate the draft around the map, re-derive the spec from it, and
 run a full adversarial pass.
 
 ---
