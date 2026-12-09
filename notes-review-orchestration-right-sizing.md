@@ -441,3 +441,48 @@ The draft holds each decision, by subject. Settled so far:
   advanced the unit to `create-spec`. No consolidation rewrite was made, on the author's recommendation: the spec
   formalizes the draft, and a rewrite would be text no reviewer had read. The post-settle reread corrected one
   overstated sentence in the open question and updated Grooming Status.
+
+### Spec stage
+
+#### Entry and the open question (2026-12-08)
+
+- Entry reads (7:00 pm CT). Depth `high`, so a `detailed` spec; `Heavy` holds and nothing calls for `Novel`. Boundary:
+  stays one work unit on the Owner's 12:27 pm decision, with no new size evidence since; it returns to the Owner if the
+  spec measures the model part far above forecast. Readiness: not ready on the one known gap, the open question.
+- Inbound pass (the Owner, 7:09 pm CT, "yes - sounds reasonable to me"). Four entries named this unit: the inbound entry
+  `26a42428` and the personal captures `bfd12b39`, `600cd5ae` and `34a93ee9`. Three fold; `34a93ee9` (leave the unit's
+  notes out of a fix-check round's supplied artifacts) is Errand-shaped on all four record questions and stays in the
+  personal inbox as a deferred Errand capture. `adversarial-review` still supplies the notes to a round. The draft's
+  Inbound Sort holds the dispositions table.
+- The open question, traced at `3803f2b580` before any answer was worded. The hosted path: `HostedTargetSchema` holds a
+  repository, a pull request and a head; `CodexHostedAdapter.request` and `CodeRabbitHostedAdapter.request` call
+  `readHead` and post the provider's command; `observeSince` accepts a review or a clean comment that names the head;
+  `summaryCompletesHead` keeps the right end of CodeRabbit's reported range and drops the left; `observeHostedReview`
+  returns `stale-target` for a moved head. A hosted admission does store a `ReviewTarget` with a diff base
+  (`HostedAdmissionPreimageSchema`), which for a singleton comes from the Candidate's attestation
+  (`deriveHostedReviewTarget`, `singletonDiffBase`); the provider is given none of it. The response path:
+  `confirmResponseTarget` calls `confirmLocalReviewTarget`, which derives the target again from `refs/heads/<base>`
+  (`deriveFromCheckout`), and `resolveVerifiedFixTarget` takes the stale reading's current target as the changed target
+  that `persistVerifiedReviewFix` stores. `OwnerAcceptedReviewTerminusSchema` holds a lane, who accepted and a pass
+  count, and no head or base.
+- Candidates scored on Git histories in a scratch repository, hosted readers modeled as in the reviewers' probes. For a
+  stop: the local-branch base, the base at confirmation, and the base pinned at the ask. `accepted-stop-base-move`:
+  carry, carry, read `D required`. Round 3's lagging-local control: read `gate`, carry, carry. A hand-resolved merge
+  made after the ask: read `gate`, carry, read `gate`. For a hosted read: the base at the request, equal bases or
+  refusal, and the base at completion with a refusal where the completion's tip does not descend from the request's. On
+  every forward-only history the completion base credits nothing the modeled provider was not shown; the request base
+  credits `required` unread wherever the provider read after base took it; equal-or-refuse refuses each of them. A
+  rewound base that does not return is refused by the completion base alone. On `hosted-move-and-return`, `hosted-pair`
+  after its rewind, and a rewind followed by an advance, all three credit `required` unread. The script, its helper and
+  its results are kept in the run folder under `open-question/` (script sha256
+  `7850fb44bea68f8e2135cf1ad88b5cefa3e634ca06e4dec43470ad717132681a`, results
+  `c2b828f7568590cc58b7bc30adafcffe64210a15397605384608fc04dd6f5f9c`).
+- Decision (the Owner, 7:09 pm CT, "yes - sounds reasonable to me"): a stop keeps the diff base its ask stated; a hosted
+  read is a starting point with the merge base observed at completion, refused where the base tip was observed rewound;
+  and a base rewound and returned during a hosted pass is the rule's fourth limit. Told to the Owner with it: a hosted
+  read widens the first limit by its window; the rule assumes a provider reads the head against base as it stood at some
+  moment in the window; the Errand's hosted admission was traced only as far as `errandFirstPassHostedRequest` sending
+  the head alone; GitHub's schema lists `BASE_REF_FORCE_PUSHED_EVENT`, unprobed and not taken. Written into the draft
+  (After the head moves; The Owner-accepted stop; the cases table; Carried to the spec; Delivery Boundary; Grooming
+  Status) and the cohort record's Coordination paragraph. This is the author's scoring, not an independent verification;
+  the narrow adversarial check follows, and no spec text is written before it returns.
