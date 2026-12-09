@@ -180,6 +180,7 @@ session (§ Execution rules 8), so the range resumes in a fresh session from thi
 | 1.3  | `54e48c27fe` | `arc task close 1.3.a 1.3.b 1.3.c --commit 54e48c27fe` |
 | 1.4  | `c18ebf3c91` | `arc task close 1.4.a 1.4.b --commit c18ebf3c91`       |
 | 1.5  | `0a9a3400ee` | `arc task close 1.5.a 1.5.b 1.5.c --commit 0a9a3400ee` |
+| 1.6  | `d63a1fdce9` | `arc task close 1.6.a 1.6.b --commit d63a1fdce9`       |
 
 ## Leftover-term check
 
