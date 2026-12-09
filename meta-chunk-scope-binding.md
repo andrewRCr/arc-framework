@@ -2,10 +2,10 @@
 
 | **State**  | **Owner** | **Branch** | **Class** | **Priority** |
 | ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P3`         |
+| `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
 - **Cohort:** [none]
-- **Depends On:** `review-chunking`
+- **Depends On:** `review-chunking`, `review-evaluator-isolation`
 
 - **Origin:** [internal]
 - **Design:** `draft-chunk-scope-binding.md`
