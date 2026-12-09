@@ -372,13 +372,12 @@ cases found in review for criteria 5 to 9, each with its command.
 6. With `review.standard_sources: []` and an exact pull request open at the subject's head, review status reports
    `routedObligation.state` as `settled` for a `full`-protection Errand claim in place of `review-required` and
    `approval-required`: with no recorded progress, with recorded passes at a moved head, with a pending or unanswered
-   result at its head, at its ceiling with no override, and at its ceiling with a mismatched override whose earlier result
-   is readable. A claim with a host reply still owed, or at its ceiling with a mismatched override whose earlier result
-   is unavailable, keeps today's result. For a work unit with no stored
-   reservation and its other prerequisites settled, including one that retains a local attempt,
-   `arc review pre-publication` returns `candidate-publish-ready` with no reservation, and review status, once its pull
-   request is open, reports `routedObligation.state` as `settled`. With a findings response pending, pre-publication
-   keeps today's stop until it is performed.
+   result at its head, at its ceiling with no override, and at its ceiling with a mismatched override whose earlier
+   result is readable. A claim with a host reply still owed, or at its ceiling with a mismatched override whose earlier
+   result is unavailable, keeps today's result. For a work unit with no stored reservation and its other prerequisites
+   settled, including one that retains a local attempt, `arc review pre-publication` returns `candidate-publish-ready`
+   with no reservation, and review status, once its pull request is open, reports `routedObligation.state` as `settled`.
+   With a findings response pending, pre-publication keeps today's stop until it is performed.
 7. With `review.standard_sources: []`, `arc review resolve` for an Errand returns `no-op` for the standard lane, with a
    recorded attempt that passes the evidence check and with the Owner's forced source; a findings result with no
    approved dispositions keeps today's refusal. For a subject with no stored reservation, a findings response
