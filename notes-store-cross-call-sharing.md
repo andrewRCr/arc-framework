@@ -384,6 +384,11 @@ The planning and review history of this work unit.
   disposable clone at `a6cb1bece0` with `9b622b2c03` available. Supplied: both kept versions of the draft (pass 4's
   `b5ed128c….md` and the settled `f736cf56….md`), the notes extract, the upstream chain, pass 4's report and what was
   changed for each finding by locus. Prompt kept as `5cf12005….md`; settled notes kept as `3a6a2622….md`.
+- **Decision 71's route to closing has a home** (Owner, 2026-12-09, 6:56 am CT: "yes", on `project-manager.ARC`'s
+  request under the in-force route-out rule): personal § Errand capture `85ae5d05`, "Have `arc wu reconcile --apply`
+  observe the transition records its plan relied on", holding decision 47's text, the no-write case and decision 70's
+  registry-only limit. The project loses nothing against today and gains the guard when the capture is built. The
+  draft names it at D17 and in "What binds an apply" after the fix check returns, as a change the Owner approved.
 
 ## Moved from the draft at its consolidation
 
