@@ -430,7 +430,7 @@ describe("arc rename", () => {
     const renamed = await runArcNoTty(["rename", "old-name", "new-name"], fixture.repo);
 
     expect(renamed.exitCode).toBe(1);
-    expect(renamed.stdout + renamed.stderr).toContain("Could not completely expand remote work-unit candidates");
+    expect(renamed.stdout + renamed.stderr).toContain("Could not completely expand remote design-unit candidates");
     expect(await exists(join(fixture.repo, oldArtifactDir))).toBe(true);
     expect(await exists(join(fixture.repo, newArtifactDir))).toBe(false);
   }, 30_000);

@@ -63,7 +63,7 @@ async function descriptionFor(slug: string, context: InboxContext): Promise<Inbo
     const primary = existing.result.primary;
     if (primary?.placement?.kind === "completed") return historyDescription(slug, [primary.reference], context);
     return existing.result.kind === "work-item/description" ? existing
-      : failure("invalid-destination", `${slug} is a work unit.`, "Choose an Errand slug.");
+      : failure("invalid-destination", `${slug} is a design unit.`, "Choose an Errand slug.");
   }
   if (existing.refusal.code === "ambiguous-match") {
     const tie = existing.refusal.provenance;

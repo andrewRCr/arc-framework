@@ -32,7 +32,7 @@ async function resolveOperand(store: Store, name: string): Promise<TeardownSubje
   }
   const reference = selected.result.reference;
   if (reference.kind !== "work-item/meta") throw new StoreRefusalError({ code: "record-malformed", class: "recoverable",
-    reference, rule: "lifecycle.work-unit", condition: `UID ${uid} identifies an Errand rather than a work unit.`,
-    remedy: { text: "Use the Errand's own cleanup commands, or name a work-unit slug or UID." } });
+    reference, rule: "lifecycle.work-unit", condition: `UID ${uid} identifies an Errand rather than a design unit.`,
+    remedy: { text: "Use the Errand's own cleanup commands, or name a design-unit slug or UID." } });
   return { kind: "owner", owner: reference.owner };
 }

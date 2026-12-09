@@ -293,7 +293,7 @@ describe("arc wu reconcile", () => {
     expect(JSON.parse(result.stdout)).toMatchObject({
       status: "conflict",
       slug: "successor",
-      reason: "work unit `successor` is not owned by branch `main`",
+      reason: "design unit `successor` is not owned by branch `main`",
     });
     expect(await readFile(dependentPath, "utf8")).toBe(beforeDependent);
     expect(await readFile(successorPath, "utf8")).toBe(beforeSuccessor);
@@ -573,7 +573,7 @@ describe("arc wu reconcile on the store", () => {
     expect(JSON.parse(result.stdout)).toMatchObject({
       status: "conflict",
       slug: "successor",
-      reason: "The requested work unit does not match the checkout's work-unit identity.",
+      reason: "The requested design unit does not match the checkout's design-unit identity.",
     });
     expect(await f.read()).toEqual(before);
     expect(await f.read(successor)).toEqual(successorBefore);

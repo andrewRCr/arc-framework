@@ -115,6 +115,6 @@ export const NO_INPUT_MATRIX: readonly NoInputMatrixCase[] = Object.freeze([
   { commandPath: "teardown", args: ["teardown", "matrix"], expected: { exitCode: 1 } },
   { commandPath: "update", args: ["update", "--quiet"], expected: { exitCode: 0, outputIncludes: "Update complete" } },
   { commandPath: "user reconcile-references", args: ["user", "reconcile-references", "--json"], expected: { exitCode: 0 } },
-  { commandPath: "view", args: ["view"], expected: { exitCode: 1, outputIncludes: "No work-unit claim resolved for this checkout." } },
+  { commandPath: "view", args: ["view"], expected: { exitCode: 1, outputIncludes: "No design-unit claim resolved for this checkout." } },
   { commandPath: "design-unit reconcile", args: ["design-unit", "reconcile", "--json"], expected: { exitCode: 1 } },
 ]);

@@ -106,7 +106,7 @@ it.each(["missing", "errand"] as const)("keeps a %s subject on the ordinary unkn
   }
   const result = await runView({ cwd: f.cwd, project: false, identity: "alice", kind: "meta", forSlug: "fix-it" }, {
     resolveArtifact: input => resolveViewArtifact(input, f.deps), readFile: f.deps.readFile });
-  expect(result).toEqual({ stdout: "", stderr: 'Work unit "fix-it" is unavailable in this checkout.\n', exitCode: 1 });
+  expect(result).toEqual({ stdout: "", stderr: 'Design unit "fix-it" is unavailable in this checkout.\n', exitCode: 1 });
 });
 
 it("retains malformed metadata's repair evidence and resolves after repair", async () => {
@@ -127,7 +127,7 @@ it.each(["none", "errand"] as const)("names the explicit target remedy for a %s 
   const result = await runView({ cwd: f.cwd, project: false, identity: "alice", kind: "meta" }, {
     resolveArtifact: input => resolveViewArtifact(input, f.deps), readFile: f.deps.readFile });
   expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain("No work-unit claim resolved for this checkout.");
+  expect(result.stderr).toContain("No design-unit claim resolved for this checkout.");
   expect(result.stderr).toContain("arc view <kind> --for <slug>");
 });
 

@@ -577,7 +577,7 @@ async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestComma
     }
   } else {
     const lines = [
-      `Work unit: ${result.locus.workUnit}`,
+      `Design unit: ${result.locus.workUnit}`,
       `Candidate: ${result.locus.candidateId}`,
       `Locus:     ${result.locus.locus}`,
     ];
@@ -598,7 +598,8 @@ async function permitUnpausedPublication(store: Store | undefined, target: strin
   if (pause.status === "clear") return true;
   const remedy = pause.remedy ?? pause.refusal?.remedy;
   const rejected = { status: "rejected", reason: pause.reason,
-    remedy: spineRemedy(pause.reason, remedy?.text ?? "Repair the work unit before publishing", remedy?.argv ?? ["arc", "status", target, "--json"]),
+    remedy: spineRemedy(pause.reason, remedy?.text ?? "Repair the design unit before publishing",
+      remedy?.argv ?? ["arc", "status", target, "--json"]),
     ...(pause.refusal === undefined ? {} : { refusal: pause.refusal }) };
   if (json) { process.stdout.write(`${JSON.stringify(rejected)}\n`); process.exitCode = 1; }
   else refuse(pause.reason, pause.refusal, remedy);
@@ -739,7 +740,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
       process.stdout.write(`${JSON.stringify(result)}\n`);
     } else {
       p.note(
-        `Work unit: ${target}\nLocus:     ${result.boundary.locus}\nNext:      ${result.boundary.nextAction.command}`,
+        `Design unit: ${target}\nLocus:     ${result.boundary.locus}\nNext:      ${result.boundary.nextAction.command}`,
         "Submission unchanged",
       );
     }
@@ -778,7 +779,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     process.stdout.write(`${JSON.stringify(result)}\n`);
     return;
   }
-  reportOutcome("Integrating", [`Work unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome("Integrating", [`Design unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
 }
 
 /** Refuse ordinary reopen as missing delivery evidence. */

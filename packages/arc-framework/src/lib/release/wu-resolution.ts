@@ -69,7 +69,9 @@ async function resolveBranch(store: Store, candidate: CurrentWorkUnitCandidate, 
   const read = await store.read({ reference: candidate.reference });
   if (read.status === "refused") throw new StoreRefusalError(read.refusal, true);
   if (read.result.conflicts.length > 0) throw new Error(
-    `The work-unit primary has unresolved conflicts: ${read.result.conflicts.map(reference => JSON.stringify(reference)).join(", ")}. Resolve the named conflict records, then retry work-unit resolution.`);
+    "The design-unit primary has unresolved conflicts: "
+    + `${read.result.conflicts.map(reference => JSON.stringify(reference)).join(", ")}. `
+    + "Resolve the named conflict records, then retry design-unit resolution.");
   const selected = selectWorkBranchLink(read.result, { repository });
   if (selected.kind === "ambiguous") throw new Error(selected.reason);
   return selected.kind === "linked" ? workBranchName(selected.link.ref) : null;

@@ -206,7 +206,7 @@ describe("arc view", () => {
 
     const invalid = await runArcNoTty(["view", "meta", "--for", "../bad"], cwd);
     expect(invalid.exitCode).toBe(1);
-    expect(invalid.stderr).toContain("Invalid work-unit slug");
+    expect(invalid.stderr).toContain("Invalid design-unit slug");
   });
 
   it.each([

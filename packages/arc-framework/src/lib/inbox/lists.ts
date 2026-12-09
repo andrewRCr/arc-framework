@@ -49,13 +49,15 @@ export async function resolveWorkItemList(selector: string, context: InboxContex
   if (primary.status === "refused") return primary;
   const value = primary.result;
   if (value.reference.kind === "cohort/document") return failure("record-malformed",
-    `\`${selector}\` resolves to a cohort rather than a work unit.`, "Use the cohort's own commands, or name a work unit.");
+    `\`${selector}\` resolves to a cohort rather than a design unit.`,
+    "Use the cohort's own commands, or name a design unit.");
   if (value.conflicts.length > 0) return failure("record-conflicted",
     `The work-item primary has unresolved conflicts: ${value.conflicts.map(reference => JSON.stringify(reference)).join(", ")}.`,
     "Resolve the named conflict records, then retry the entry command.");
   if (value.reference.kind === "work-item/meta") {
     const fields = ParsedMetaRecordSchema.safeParse(value.fields);
-    if (!fields.success || !WorkUnitStateSchema.safeParse(fields.data.state).success) return failure("record-malformed", `Work unit ${selector} has no readable lifecycle fields.`, "Repair its metadata and retry.");
+    if (!fields.success || !WorkUnitStateSchema.safeParse(fields.data.state).success) return failure("record-malformed",
+      `Design unit ${selector} has no readable lifecycle fields.`, "Repair its metadata and retry.");
     return readList({ selector, reference: recordReferences["work-item/inbound"](value.reference.owner), kind: "work-item/inbound", primary: value, owner: fields.data.owner, state: fields.data.state, inbox: null }, context);
   }
   const fields = decodeErrand(value);

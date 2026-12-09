@@ -166,7 +166,8 @@ export async function handleStoreReconcile(store: Store, cwd: string, input: z.i
   if (current.status === "unbound") { emitConflict(input, input.slug ?? "", current.unbound.reason); return; }
   const selected = await storeReconcilePrimary(store, current, cwd);
   if (selected === undefined) {
-    emitConflict(input, input.slug ?? "", current.warnings.join("; ") || "The checkout does not hold exactly one matching work unit.");
+    emitConflict(input, input.slug ?? "",
+      current.warnings.join("; ") || "The checkout does not hold exactly one matching design unit.");
     return;
   }
   const meta = selected.record;
@@ -190,7 +191,7 @@ async function requestedReconcileConflict(store: Store, primary: StoreRecord, re
   const read = await readWorkUnit(store, requested);
   if (read.status === "refused") return { reason: read.refusal.condition, refusal: read.refusal };
   return sameOwner(read.result.reference.owner, primary.reference.owner)
-    ? undefined : { reason: "The requested work unit does not match the checkout's work-unit identity." };
+    ? undefined : { reason: "The requested design unit does not match the checkout's design-unit identity." };
 }
 
 async function resolveOwnedTarget(
@@ -223,7 +224,7 @@ async function resolveOwnedTarget(
     }
     return {
       slug: requested,
-      reason: `work unit \`${requested}\` is not owned by branch \`${currentBranch}\``,
+      reason: `design unit \`${requested}\` is not owned by branch \`${currentBranch}\``,
     };
   }
   const [only] = matches;
@@ -232,8 +233,8 @@ async function resolveOwnedTarget(
     : {
         slug: "",
         reason: matches.length === 0
-          ? `branch \`${currentBranch}\` owns no work unit`
-          : `branch \`${currentBranch}\` owns multiple work units; pass an explicit slug`,
+          ? `branch \`${currentBranch}\` owns no design unit`
+          : `branch \`${currentBranch}\` owns multiple design units; pass an explicit slug`,
       };
 }
 
@@ -278,11 +279,11 @@ function emitConflict(opts: WuReconcileOptions, slug: string, reason: string, re
 function emitHuman(envelope: ReconcileEnvelope): void {
   emitHeldDependencies(envelope.dependency.held);
   if (envelope.status === "clean") {
-    p.log.success(`Work unit \`${envelope.slug}\` has no pending reconcile.`);
+    p.log.success(`Design unit \`${envelope.slug}\` has no pending reconcile.`);
     return;
   }
   if (envelope.status === "conflict") {
-    p.log.error(`Work unit \`${envelope.slug}\` reconcile refused: ${envelope.reason ?? "conflict"}.`);
+    p.log.error(`Design unit \`${envelope.slug}\` reconcile refused: ${envelope.reason ?? "conflict"}.`);
     const remedy = envelope.remedy ?? envelope.refusal?.remedy;
     if (remedy !== undefined) p.log.info(`${remedy.text}${remedy.argv === undefined ? "" : ` ${remedy.argv.map((part) => JSON.stringify(part)).join(" ")}`}`);
     return;

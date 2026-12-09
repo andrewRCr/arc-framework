@@ -19,7 +19,7 @@ it.each([false, true])("reports the clashed operand with its complete refusal, j
   if (json) expect(result.result).toMatchObject({ status: "conflict", slug: "example", refusal: expected.refusal });
   else {
     const text = result.stdout + result.stderr;
-    expect(text).toContain("ambiguous-match"); expect(text).toContain("work unit `example`");
+    expect(text).toContain("ambiguous-match"); expect(text).toContain("design unit `example`");
     if (primary.reference.owner.type === "person" || other.reference.owner.type === "person") throw new Error("Expected work-item identities");
     expect(text).toContain(primary.reference.owner.uid); expect(text).toContain(other.reference.owner.uid);
     expect(text).toContain(`arc rename ${primary.reference.owner.uid} <new-slug>`);

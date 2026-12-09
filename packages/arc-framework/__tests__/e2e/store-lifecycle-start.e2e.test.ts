@@ -38,7 +38,7 @@ it("cold-starts on the protected base with one Planning primary and ignored chec
 
   const started = await h.run(["start", "--here", "--yes"]);
 
-  expectLifecycleResult(started, 0, /Cold-started[\s\S]*Work unit:\s+main/u);
+  expectLifecycleResult(started, 0, /Cold-started[\s\S]*Design unit:\s+main/u);
   const subject = await expectPlanningClaim(h.repo, h.repo, "main");
   expect(await readLifecycleInventory(h.repo)).toMatchObject([{ reference: { kind: "work-item/meta",
     owner: { name: "main", uid: subject.uid } }, fields: { state: "Planning" } }]);

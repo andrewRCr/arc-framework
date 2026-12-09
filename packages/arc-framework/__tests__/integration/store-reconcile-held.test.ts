@@ -22,7 +22,7 @@ it.each([false, true])("reports a held edge with both typed holders and the repa
   else {
     const text = result.stdout + result.stderr;
     expect(text).toContain("Held dependency `target`");
-    expect(text).toContain("work unit `target`"); expect(text).toContain("cohort `target`");
+    expect(text).toContain("design unit `target`"); expect(text).toContain("cohort `target`");
     if (target.reference.owner.type === "person" || cohort.reference.owner.type === "person") throw new Error("Expected named holder identities");
     expect(text).toContain(target.reference.owner.uid); expect(text).toContain(cohort.reference.owner.uid);
     expect(text).toContain(`arc rename ${cohort.reference.owner.uid} <new-slug>`);

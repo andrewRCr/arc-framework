@@ -177,7 +177,7 @@ it("wu reconcile refuses unbound ownership and finds no current unit after unnam
   const released = await repairCli(invocation, ["locus", "release"], { store: h.store });
   expect(released.exitCode ?? 0, released.stdout + released.stderr).toBe(0);
   const empty = await repairCli(invocation, ["design-unit", "reconcile", "--apply", "--json"], { store: h.store });
-  expect(empty.result).toMatchObject({ status: "conflict", reason: expect.stringContaining("does not hold exactly one matching work unit") });
+  expect(empty.result).toMatchObject({ status: "conflict", reason: expect.stringContaining("does not hold exactly one matching design unit") });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(await readWorktreeMarker(h.path)).toEqual({ kind: "absent" });
 }, 30_000);

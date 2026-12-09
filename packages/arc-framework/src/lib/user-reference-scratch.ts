@@ -73,14 +73,18 @@ async function planFolder(store: Store, root: string, name: string, plan: Scratc
   const lookup = slug.success ? await store.lookup({ kind: "slug", slug: slug.data }) : null;
   if (lookup === null || (lookup.status === "refused" && lookup.refusal.code === "not-found")) {
     if (slug.success && await hasTerminalLineage(store, slug.data)) plan.advisories.push(endedAdvisory(path, name));
-    else plan.advisories.push({ path, reason: "missing", text: `No work unit resolves from scratch folder ${path}. Inspect this folder; its contents remain yours.` });
+    else plan.advisories.push({ path, reason: "missing",
+      text: `No design unit resolves from scratch folder ${path}. Inspect this folder; its contents remain yours.` });
     return;
   }
   if (lookup.status === "refused") throw new Error(`${lookup.refusal.condition} ${lookup.refusal.remedy.text}`);
   const read = await store.read({ reference: lookup.result.reference });
   if (read.status === "refused") throw new Error(`${read.refusal.condition} ${read.refusal.remedy.text}`);
   const record = read.result;
-  if (record.reference.kind !== "work-item/meta" || record.conflicts.length > 0) throw new Error(`Scratch folder ${path} resolves to an unresolved work-unit record. Repair the record, then retry.${describeRecordConflicts(record.conflicts)}`);
+  if (record.reference.kind !== "work-item/meta" || record.conflicts.length > 0) throw new Error(
+    `Scratch folder ${path} resolves to an unresolved design-unit record. `
+    + `Repair the record, then retry.${describeRecordConflicts(record.conflicts)}`,
+  );
   const fields = ParsedMetaRecordSchema.parse(record.fields);
   if (record.placement?.kind === "completed" || fields.state === "Shipped") {
     plan.advisories.push(endedAdvisory(path, record.reference.owner.name));
@@ -106,7 +110,8 @@ async function directoryExists(path: string): Promise<boolean> {
 }
 
 function endedAdvisory(path: string, name: string): ScratchReconcilePlan["advisories"][number] {
-  return { path, reason: "ended", text: `Work unit '${name}' has ended. Remove scratch folder ${path} once nothing in it is wanted.` };
+  return { path, reason: "ended",
+    text: `Design unit '${name}' has ended. Remove scratch folder ${path} once nothing in it is wanted.` };
 }
 async function hasTerminalLineage(store: Store, origin: string): Promise<boolean> {
   const lookup = await store.lookup({ kind: "lineage", origin });
@@ -128,7 +133,10 @@ async function terminalAliasRecord(store: Store, origin: string): Promise<StoreR
   const aliases = await readTerminalReferenceAliases(store, records);
   if (aliases.status === "refused") throw new Error(`${aliases.refusal.condition} ${aliases.refusal.remedy.text}`);
   const targets = aliases.result.get(origin) ?? [], target = targets[0];
-  if (targets.length > 1) throw new Error(`Ambiguous terminal history for scratch folder '${origin}': ${targets.join(", ")}. Name the intended work unit, then retry.`);
+  if (targets.length > 1) throw new Error(
+    `Ambiguous terminal history for scratch folder '${origin}': ${targets.join(", ")}. `
+    + "Name the intended design unit, then retry.",
+  );
   if (target === undefined) return null;
   const candidates = records.filter(record => record.reference.owner.name === target), candidate = candidates[0];
   if (candidates.length !== 1 || candidate === undefined) throw new Error(`Ambiguous terminal generation for scratch folder '${origin}'. Repair its lineage history, then retry.`);

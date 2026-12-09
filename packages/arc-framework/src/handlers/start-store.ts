@@ -35,7 +35,10 @@ export async function handleStoreStart(input: Input, ctx: StoreStartContext): Pr
   const store = ctx.executor.store;
   if (store === undefined) throw new Error("Store start requires an operational store");
   if (input.here && input.name === undefined && ctx.admitColdStart !== undefined) { await ctx.admitColdStart(input); return; }
-  if (input.name === undefined) { refuse("Store-backed start requires a work-unit name; supply arc start <name>."); return; }
+  if (input.name === undefined) {
+    refuse("Store-backed start requires a design-unit name; supply arc start <name>.");
+    return;
+  }
   const view = await readLifecycleView(ctx.cwd, store);
   if (view.status === "refused") { refuse(view.refusal.condition, view.refusal); return; }
   try { requireCompleteInventory(store, view.result.listing); }
@@ -51,7 +54,7 @@ export async function handleStoreStart(input: Input, ctx: StoreStartContext): Pr
       refuse(await startedPlanningReason(view.result.entries, selected, ctx) ?? dispatch.reason);
       return;
     }
-    case "resume": refuse("Use arc materialize for an in-flight work unit."); return;
+    case "resume": refuse("Use arc materialize for an in-flight design unit."); return;
     case "create-new": await create(selectedInput, ctx); return;
     case "graduate": await graduate(selectedInput, ctx); return;
   }
@@ -87,7 +90,8 @@ async function resolveStartName(store: Store, requested: string): Promise<{ name
     refuse(lookup.refusal.condition, lookup.refusal); return null;
   }
   if (lookup.result.reference.kind === "cohort/document") {
-    refuse(`\`${requested}\` resolves to a cohort rather than a work unit. Use the cohort's own commands, or name a work unit.`);
+    refuse(`\`${requested}\` resolves to a cohort rather than a design unit. `
+      + "Use the cohort's own commands, or name a design unit.");
     return null;
   }
   if (lookup.result.reference.kind !== "work-item/meta") { refuse(`${requested} resolves to an Errand; use its Errand verb.`); return null; }
@@ -115,13 +119,13 @@ async function create(input: Input, ctx: StoreStartContext): Promise<void> {
       { name: input.name, worktreePath: ctx.cwd, identity: ctx.identity, baseRef }),
     (r) => r.ok, "Spawn failed.");
   if (!result.ok) { warnSpawnLock(result.worktreePath, result.spawnLock); refuse(result.reason); return; }
-  p.note(`Work unit: ${input.name}\nCheckout: detached\nWorktree: ${result.value.worktreePath}`, "Started");
+  p.note(`Design unit: ${input.name}\nCheckout: detached\nWorktree: ${result.value.worktreePath}`, "Started");
   if (result.value.postCreateNotice !== undefined) p.log.info(result.value.postCreateNotice);
   warnSpawnLock(result.value.worktreePath, result.value.spawnLock);
   p.outro("Done.");
 }
 async function graduate(input: Input, ctx: StoreStartContext): Promise<void> {
-  if (input.from !== undefined) { refuse("--from is only valid when starting a new work unit."); return; }
+  if (input.from !== undefined) { refuse("--from is only valid when starting a new design unit."); return; }
   const { name } = input;
   if (name === undefined) throw new Error("Graduation requires its dispatched name");
   const { settings } = await readConfigSettings(ctx.cwd);
@@ -137,7 +141,8 @@ async function graduate(input: Input, ctx: StoreStartContext): Promise<void> {
     () => runGraduate(ctx.executor, { name, cls: input.class, spawningIdentity: ctx.identity, ...params }),
     (r) => r.status === "graduated", "Graduation failed.");
   if (result.status !== "graduated") { refuse(result.reason, result.status === "rejected" ? result.refusal : undefined); return; }
-  p.note(`Work unit: ${input.name}\nPrevious Owner: ${result.previousOwner ?? "[none]"}\nOwner: ${ctx.identity}\nWorktree: ${result.worktreePath ?? ctx.cwd}`, "Started in Planning");
+  p.note(`Design unit: ${input.name}\nPrevious Owner: ${result.previousOwner ?? "[none]"}\n`
+    + `Owner: ${ctx.identity}\nWorktree: ${result.worktreePath ?? ctx.cwd}`, "Started in Planning");
   if (result.postCreateNotice !== undefined) p.log.info(result.postCreateNotice);
   warnSpawnLock(result.worktreePath, result.spawnLock);
   p.outro("Done.");

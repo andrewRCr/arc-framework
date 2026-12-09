@@ -45,8 +45,8 @@ describe("ARC help", () => {
     applyArcHelp(root);
     const lines = review.helpInformation().split("\n");
     const row = lines.findIndex((line) => /^\s+pre-publication\b/u.test(line));
-    expect(lines[row]).toMatch(/pre-publication \[options\] <name>\s+Resolve a work unit's pre-publication review$/u);
-    expect(lines[row + 1]).toMatch(/^\s+procedure$/u);
+    expect(lines[row]).toMatch(/pre-publication \[options\] <name>\s+Resolve a design unit's pre-publication$/u);
+    expect(lines[row + 1]).toMatch(/^\s+review procedure$/u);
     expect(lines.slice(row, row + 2).every((line) => line.length <= 80)).toBe(true);
   });
 

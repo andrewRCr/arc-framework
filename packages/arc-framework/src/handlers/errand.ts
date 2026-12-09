@@ -418,7 +418,7 @@ function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings:
   p.intro("arc errand check");
   const caveats = formatErrandCheckCaveats(result);
   if (result.overlaps.length === 0 && caveats.length === 0) {
-    p.note("No in-flight work unit or Errand touches the target — proceed without a caveat.", "Advisory");
+    p.note("No in-flight work item touches the target — proceed without a caveat.", "Advisory");
   } else {
     const lines = result.overlaps.map(
       (o) => `${o.branch ?? o.workItem ?? "unknown work item"}  touches  ${o.matchedPaths.join(", ")}  (${formatOverlapLocation(o)})`,

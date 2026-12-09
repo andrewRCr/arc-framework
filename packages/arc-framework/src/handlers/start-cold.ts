@@ -41,9 +41,9 @@ export async function runColdStartArm(
   const onProtectedBase = !offBranch && isProtectedBranch(settings, branch);
 
   const previewName = deriveColdStartWuName(name, branch) ?? "(name from branch)";
-  const prompt = offBranch ? `Cold-start work unit "${previewName}" in checkout ${ctx.cwd}?` : onProtectedBase
+  const prompt = offBranch ? `Cold-start design unit "${previewName}" in checkout ${ctx.cwd}?` : onProtectedBase
     ? `Protected base '${branch}' — cut plan/${previewName} and cold-start "${previewName}" onto it?`
-    : `Cold-start work unit "${previewName}" on branch ${branch} in this worktree?`;
+    : `Cold-start design unit "${previewName}" on branch ${branch} in this worktree?`;
   const confirmation = await promptForColdStart(ctx.interaction, prompt);
   if (confirmation.kind !== "answered" || !confirmation.value) {
     p.log.info("Cold-start cancelled.");
@@ -67,8 +67,8 @@ export async function runColdStartArm(
   }
 
   const r = outcome.value;
-  const lines = offBranch ? [`Work unit: ${r.wuName}`, `Checkout:  ${r.worktreePath}`] : [
-    `Work unit: ${r.wuName}`,
+  const lines = offBranch ? [`Design unit: ${r.wuName}`, `Checkout:  ${r.worktreePath}`] : [
+    `Design unit: ${r.wuName}`,
     `Branch:    ${r.branch}${r.cutFromBase ? ` (cut off protected base ${r.cutFromBase})` : ""}`,
     `Meta:      ${await workItemArtifactPath(r.worktreePath, r.wuName, "meta", { kind: "active" }, null)}`,
   ];
@@ -76,7 +76,7 @@ export async function runColdStartArm(
   if (r.passthrough) {
     lines.push(
       `Spec input (${r.passthrough.kind}): ${r.passthrough.value}`,
-      "  → read as input to the work unit’s own draft during planning",
+      "  → read as input to the design unit’s own draft during planning",
     );
   }
   p.note(lines.join("\n"), "Cold-started");
