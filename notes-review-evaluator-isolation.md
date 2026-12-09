@@ -790,5 +790,15 @@ Findings as verified:
   be lost before its findings are compared, and nothing prompts the comparison.
 - **F8** (correction). The attestation stages a review copy only when design documents are tracked and a stored spec
   exists (`exportWorkUnitSpec`); "can hold a staged copy" is the true statement.
+- **Author grounding of the findings:** `confirmResponseTarget` calls `confirmTarget`, which the response composition
+  binds to the prepare composition's (F4); `resumeLocalReviewFromWorkingState` answers `suspended / wait` for a pending
+  review with no receipt until `updatedAt + cleanupTtlMs`, then `expired / rerun-review` (F6); `readResolvedLane` uses
+  empty progress where `readRepositoryIdentity` returns null (F2).
+- **The project manager's check** (8:46 pm CT), before any of this reached the Owner: moving the line at a work unit's
+  publication ask and an Errand's merge ask to `review-orchestration-right-sizing` passes the route-out line where its
+  reason is merit (that unit removes the result this one would build on, and designs the asks), with a stated frequency
+  and a routed hold entry carrying the traced facts; keeping the chunk checks here is right, since
+  `local-review-default`'s change of the default takes "the non-author boundary across chunking" from this unit and
+  would otherwise wait on `chunk-scope-binding`.
 
 ---
