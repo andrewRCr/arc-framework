@@ -4891,6 +4891,18 @@
 
 - _Captured during:_ `review-orchestration-right-sizing`'s draft-design, 2026-12-08.
 
+### `[ ]` **Make `arc route` write an inbound entry that passes Markdown lint**
+- _Created:_ `2026-12-09`
+- _Id:_ `f0a910d8`
+
+- _Observation:_ friction, factual. An entry `arc route --to <unit>` inserts from standard input lands with no blank
+  line after its heading, so the unit's inbound list fails MD022 and MD032 until the spacing is fixed by hand or the
+  entry is removed.
+
+- _Approach:_ normalize blank lines around the heading and list when the entry is inserted.
+
+- _Captured during:_ `review-orchestration-right-sizing`'s draft-design, 2026-12-08.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
