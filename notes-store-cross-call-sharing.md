@@ -251,6 +251,10 @@ The planning and review history of this work unit.
   at `a6cb1bece0` with the landed `9b622b2c03` available. Supplied: the settled draft, the notes extract, the upstream
   chain, pass 1's and the three rounds' reports with what was changed for each by locus, and both ended loops'
   findings as background. Its brief carries the 7:21 pm bar.
+- **Pass 1 recorded** with `arc review adversarial record` as `draft-readiness` 3 (`sha256:6e800d8b…`), with its
+  three fix-check rounds and no stop reason, since the loop continues. Pass 2's first launch at 8:18 pm did not start:
+  the clone's copy of the draft predated the store's stamp line, which the launch's own guard caught; it started on
+  the corrected copy the same minute (reviewed draft `62508e50….md`, notes `7b4624ed….md`, prompt `adefc087….md`).
 
 ## Moved from the draft at its consolidation
 
