@@ -48,6 +48,14 @@ Because ARC holds no chunk, what a chunked pass should guarantee rests on method
 - that the chunks' union covers the change set (`review-chunking.md`: `change-set − union(chunks) = empty`);
 - that a replaced run took every report that read it along with it.
 
+## Success signal
+
+A chunked local review of a real change runs end to end through `arc review chunk` with no per-round script. The
+partition is accepted after the guard, every scope's instructions come from ARC, a contributor replaced mid-pass takes
+the reports that read it with it, and attest records the contributor list, the coverage proof and each finding's chunk,
+which the look's ask groups by. Attest refuses a chunked review with no complete series. The first user is expected to
+be `review-orchestration-right-sizing`'s own four-chunk review.
+
 ## Entry Read (2026-12-09)
 
 Traced at source unless marked.
@@ -152,6 +160,22 @@ By the Owner at 7:31 am CT ("yes, approved on all"), on the detail leans:
 - **One finding identity** is minted at the series-bound attest and used unchanged through the disposition set and the
   commit body (`5087cd57`). The ask's rendering of labels by look goes to `review-orchestration-right-sizing`, subject
   to that unit holding it (`104d9860`; Coordination).
+
+### ADR dispositions
+
+- **A new ADR, delivered by this unit,** records one decision: a chunked local review is a series ARC holds, and the
+  aggregate's attest is bound to it. It covers one series per prepared chunked review with only the aggregate attested,
+  per-chunk receipts withdrawn, the series as the only chunked path, the closure guard as a command the project
+  declares, whole files as the unit of ownership, the finding identity and chunk label minted at attest, and what ARC
+  vouches for while the session relays reports. It meets criteria 1, 2, 4 and 5 and cites `review-evaluator-isolation`'s
+  new ADR and ADR-029's division of review authority.
+- **`none`** for where the series lives: it follows where review operations already live, under the Git common
+  directory, and meets none of the five criteria.
+- **`none`** for the verb names, the report's `--schema`, and the outcome member changed in place: tactical, a
+  convention every review verb follows, and a temporary choice under the pre-release posture.
+- **`none`** for a head that moves mid-series, the vehicles served, and concurrency: each leaves today's behaviour
+  unchanged and adds no mechanism.
+- **`none`** for the seam with `review-orchestration-right-sizing`: an interface agreement that unit's spec records.
 
 ## Design (direction)
 
@@ -270,9 +294,12 @@ The aggregate's instructions arrive from `next` once every chunk and seam report
 ### Where the series lives
 
 Machine-local operation state, beside the prepared review's own state under the Git common directory, where review
-operations live today (the state-storage register keeps operations machine-local and stores only the durable review
-facts). It is removed when the review ends: at attest's release, at a cancel and at the expiry sweep. What must outlive
-it goes into the stored outcome at attest.
+operations live today: both arms write there through `GitCommonStatePublisher`, the repository-backed records in the
+`operations` namespace (`operation-state-store.ts`) and the native store's working state in `in-flight`
+(`in-flight-state-store.ts`). The state-storage register keeps them machine-local and stores only the durable review
+facts. A series is removed when its review ends: at attest's release (`releaseWithinLock`), at a cancel, and when the
+source sweep removes the review (`sweepLocalReviewSources`). What must outlive it goes into the stored outcome at
+attest.
 
 ### Replacing a run
 
