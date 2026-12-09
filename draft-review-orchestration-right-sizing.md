@@ -20,8 +20,13 @@
   CT), with the moved-head rule settled by the question under it, since three looks in a row had broken it. Round 2
   (5:04 pm CT) returned 1 critical, 6 major and 3 minor, all supported; the Owner approved all ten as fixes (5:08 pm
   CT). Round 3 (5:20 pm CT) returned 8 major and 2 minor, all supported, seven of the major in design round 2's repairs
-  wrote; the Owner approved all ten as fixes (6:05 pm CT). No further whole-draft pass is planned at this stage. The
-  first loop (6 critical, 14 major, 3 minor) ended as re-entered at 1:18 pm CT. The unit's notes hold all three.
+  wrote; the Owner approved all ten as fixes (6:05 pm CT). Round 4 (6:15 pm CT) returned 1 critical, 4 major and 1
+  minor, all supported, three of them material defects in design round 3's repairs wrote, so the stop set ahead fired
+  and no further round ran. The Owner deferred those three as one open question, fixed the other three, and chose to
+  advance as an accepted risk (6:28 pm CT): the fix check did not pass, and the loop ended Owner-accepted with
+  sustained non-convergence at the moved-head rule named (25, 12, 7, 8, 5 material findings across the pass and its
+  four rounds). No further whole-draft pass is planned at this stage. The first loop (6 critical, 14 major, 3 minor)
+  ended as re-entered at 1:18 pm CT. The unit's notes hold all three.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
 - **Boundary fit:** `cut-map`, an extraction, decided by the Owner on 2026-12-08: three decided, independently
@@ -29,16 +34,15 @@
   read of what remained: stays one work unit, by the Owner's decision (12:27 pm CT), with its reason under Boundary.
 - **Resolved:** every decision not listed under Open is under Design, by subject.
 - **Open:**
-    - The fix check's round 3 repairs are written, and a fourth and last round reads them, with its stop set ahead (the
-      Owner, 6:05 pm CT): if it finds material defects in design these repairs wrote, no further round runs, and the
-      Owner chooses a return to shaping the moved-head rule or advancing to `create-spec` as an accepted risk with the
-      non-convergence signal named.
+    - Unsettled design: the open question under After the head moves, The rule. It is `create-spec`'s first decision,
+      made with the Owner, and its answer has its own narrow adversarial check before the rest of the spec leans on it;
+      no task generation or build before that. Round 4's dispositions were read by no reviewer.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
     - For the spec: whether the first chunk can build alongside `frontline-lane-removal` (Coordination).
-- **Next:** the fix check's fourth and last round, then readiness and `create-spec` on the Owner's acceptance. The
-  boundary returns to the Owner at the spec, as agreed.
+- **Next:** `create-spec` on the Owner's acceptance, opening with the open question. The boundary returns to the Owner
+  at the spec, as agreed.
 
 ---
 
@@ -394,7 +398,8 @@ rule is binding design here, and its amendment to ADR-029 is delivered by this u
 stands until then.
 
 **The rule** (the Owner, 4:45 pm CT, "ok, agreed", after the fix check's findings 1, 3 and 10, with its second and
-third rounds' repairs approved at 5:08 and 6:05 pm CT; it replaces the wordings of 12:54, 1:45 and 4:14 pm CT):
+third rounds' repairs approved at 5:08 and 6:05 pm CT; it replaces the wordings of 12:54, 1:45 and 4:14 pm CT, and the
+fix check's fourth round left one question open, at 6:28 pm CT):
 
 - One comparison decides, and it asks whether the last read still describes the change. The last concluded read was
   admitted on a pair: a diff base and a head. The CLI re-applies that pair's change onto the remote base branch's tip,
@@ -410,13 +415,10 @@ third rounds' repairs approved at 5:08 and 6:05 pm CT; it replaces the wordings 
   `assertLocalReviewTargetBase`), and confirming a read derives the whole target again (`confirmLocalReviewTarget`), so
   a base ref that moves during a read makes it stale. Both change: admission records the observed tip's merge base, and
   confirming a read checks the head only. So a base move during a read does not void it and is measured afterwards like
-  any other, while a head that moved during the read is a stale target, as now. Every starting point takes its diff
-  base this way, the accepted stop's included (fix check round 3, finding 3). A hosted read's request and receipt name
-  the head and no diff base (`HostedTargetSchema`), so a hosted read becomes a starting point only where the head's
-  merge base with the remote base tip is the same when the request is made and when its completion is accepted (the
-  Owner, 6:05 pm CT, after that round's finding 4). Otherwise the earlier starting point stands and the difference from
-  it is read; where there is none, the pass runs again. Nothing else is kept: no record of what earlier reads covered,
-  and no verdict. A head that only passed the comparison is never a starting point.
+  any other, while a head that moved during the read is a stale target, as now. This settles a concluded local read.
+  Whether a hosted read is a starting point, and what base an accepted stop's starting point takes, are undecided (The
+  open question, below). Nothing else is kept: no record of what earlier reads covered, and no verdict. A head that
+  only passed the comparison is never a starting point.
 - Otherwise nobody, session or Owner, judges the head covered, and a fresh read is given exactly what differs between
   the two would-land trees. A re-application that conflicts always gets a read, with the conflicted paths named, since
   a conflict resolved to what Git kept shows no difference. The commits since the last read are context. The reader is
@@ -455,8 +457,8 @@ third rounds' repairs approved at 5:08 and 6:05 pm CT; it replaces the wordings 
   normal path reachable. Where the reviewed commits cannot be recovered, the look no longer describes the head, and the
   ask offers a new look or an accepted stop.
 - It has two consumers: a review pass, and an Owner-accepted stop (The Owner-accepted stop, below). The stop has its
-  own starting point: the head its approved fixes were made at, where no read concluded, with its diff base taken as
-  for a read.
+  own starting point: the head its approved fixes were made at, where no read concluded; its diff base is undecided
+  (The open question, below).
 - The first limit: content base already held at the last read is base's (the Owner, 4:45 pm CT). If base later removes
   it, nothing unread lands and nothing is read; the tests named under the second limit are the guard. Base's own change
   is not one: it may have had no review, where code review is off or a stop was accepted at zero passes (fix check
@@ -488,6 +490,26 @@ third rounds' repairs approved at 5:08 and 6:05 pm CT; it replaces the wordings 
   and loses nothing; a project that lands by rebase or relies on a local merge driver can land a tree that no read and
   no run before the merge saw. No unit is planned to close that and nobody measures it; it returns to the Owner if such
   a project reports one.
+- The open question (the Owner, 6:28 pm CT, after the fix check's fourth round; `create-spec`'s first decision, made
+  with the Owner). What base does a starting point take where base takes one of the change's own commits, so that the
+  head's merge base with base changes without a base merge in the head, while a hosted request, a read or a fix
+  response is in flight? Two readings are undecided, and neither the spec nor another unit takes either by default:
+  that a hosted read is a starting point, and that an accepted stop's starting point takes its base as a read does.
+  Three answers failed. A hosted request and its receipt name the head and no diff base (`HostedTargetSchema`), so the
+  pair ARC records is not known to be the diff the provider read (round 3, finding 4). Requiring the same merge base
+  when the request is made and when its completion is accepted does not witness it either, since base can move and
+  return between the two, and where that test refuses a read a project with only hosted sources has no reader for the
+  difference: `selectDeltaReviewSources` refuses a delta without `delegated-agent` (round 4, findings 1 and 4). And a
+  stop's base observed when its fix response is confirmed takes in a base move made after the Owner's approval (round
+  4, finding 2). Which diff a hosted provider reads is unknown. The cases are the reviewers' histories `hosted-pair`,
+  `hosted-move-and-return`, `hosted-moved-base-previous-read` and `accepted-stop-base-move`. The question is on a
+  stack's ordinary path: a lower member landing while the member above has a read, a hosted request or a fix in flight
+  puts commits its head carries into its base, or retargets its base, which this rule does not address. What the
+  project goes without until it is decided: no rule for that case. It gets one at `create-spec`'s first decision, and
+  that answer has its own narrow adversarial check before the rest of the spec leans on it; no task is generated and
+  nothing is built before that check. That the review loop ended is not the reason for leaving it open: five wordings
+  written at this stage each failed where the code admits a hosted read or a response, and the spec traces those paths
+  with the code in hand.
 
 **The decisions behind it** (the Owner, 2026-12-08):
 
@@ -965,29 +987,30 @@ From the inbound entries:
   opted into, say) does not end the stop; it is verified and brought as its own dispositions ask. The record keeps the
   head and pass count the stop was given at as provenance and reads as accepted risk, never as a clean result. Where it
   is measured from (the Owner, 12:38 pm CT; reworded at 2:06 pm CT after the design review's finding 5): from the head
-  its approved fixes were made at, as the performed response records it (`newTarget`), with as its diff base that
-  head's merge base with the remote base tip observed when the response is confirmed, as for any starting point; where
-  the ask approved no fix, from the head it was accepted at, with its base taken the same way. Today the response's
-  target takes its base from the local base branch (`confirmLocalReviewTarget`), so a stop given with a fix to a
-  hand-resolved merge would end on its own fix (fix check round 3, finding 3). This is the rule's one starting point
-  that is not a read: only the session's response record says that head holds just the approved fixes, and the ask
-  names that as part of the risk accepted. From there the rule under After the head moves applies: where the head would
-  land what the stop accepted, the stop holds; any difference ends it and the session asks once; and a comparison that
-  could not run is a retry. A stop accepts what was read, so content is what it needs witnessed, not who moved the
-  head. What it covers for verification (2:06 pm CT, after finding 7): given with fixes, it accepts the criteria
-  unconfirmed for those fixes as well as the fixes unread, in one stop with one record (After the head moves). At an
-  unmoved head the same comparison decides, since base can remove accepted content there; `arc base drift`'s `movement:
-  disjoint` no longer serves alone (`b6355673`). At zero passes (the Owner, 2:29 pm CT, after the design review's
-  finding 8 and `local-review-default`'s): a stop may be given before any pass, whatever the obligation level, a
-  `required` review included. It is always the Owner's explicit word at that head, recorded as accepted risk with no
-  review run, and the session never skips a review by itself. Part of this exists today (fresh loop, finding 21): a
-  work unit's standard-lane stop is honored at zero passes (`CompletedReviewPassCountSchema` admits zero and
-  `resolveReviewPolicy` checks a bound terminus before it selects a source), and `code-review` lets an Errand's Owner
-  accept a verified provider completion whose reviewed commit is unproved, while claiming no pass. What is new is the
-  Errand whose first source cannot run, which has no stop today, and one rule for every vehicle; `bda801cf` asked for
-  zero passes only at a `recommended` obligation. It differs from project routing, which may only raise an obligation
-  (`applyProjectPromotion`): a setting lowers the floor for every change, and this accepts a risk for one head. Turned
-  down: no zero-pass stop at `required`, leaving a reviewer made available as the only exit.
+  its approved fixes were made at, as the performed response records it (`newTarget`); where the ask approved no fix,
+  from the head it was accepted at. That starting point's diff base is undecided (After the head moves, The open
+  question). Two answers failed: the response's target takes it from the local base branch today
+  (`confirmLocalReviewTarget`), so a stop given with a fix to a hand-resolved merge would end on its own fix; and the
+  remote tip's merge base observed when the response is confirmed takes in a base move made after the Owner's approval
+  (fix check rounds 3 and 4). This is the rule's one starting point that is not a read: only the session's response
+  record says that head holds just the approved fixes, and the ask names that as part of the risk accepted. From there
+  the rule under After the head moves applies: where the head would land what the stop accepted, the stop holds; any
+  difference ends it and the session asks once; and a comparison that could not run is a retry. A stop accepts what was
+  read, so content is what it needs witnessed, not who moved the head. What it covers for verification (2:06 pm CT,
+  after finding 7): given with fixes, it accepts the criteria unconfirmed for those fixes as well as the fixes unread,
+  in one stop with one record (After the head moves). At an unmoved head the same comparison decides, since base can
+  remove accepted content there; `arc base drift`'s `movement: disjoint` no longer serves alone (`b6355673`). At zero
+  passes (the Owner, 2:29 pm CT, after the design review's finding 8 and `local-review-default`'s): a stop may be given
+  before any pass, whatever the obligation level, a `required` review included. It is always the Owner's explicit word
+  at that head, recorded as accepted risk with no review run, and the session never skips a review by itself. Part of
+  this exists today (fresh loop, finding 21): a work unit's standard-lane stop is honored at zero passes
+  (`CompletedReviewPassCountSchema` admits zero and `resolveReviewPolicy` checks a bound terminus before it selects a
+  source), and `code-review` lets an Errand's Owner accept a verified provider completion whose reviewed commit is
+  unproved, while claiming no pass. What is new is the Errand whose first source cannot run, which has no stop today,
+  and one rule for every vehicle; `bda801cf` asked for zero passes only at a `recommended` obligation. It differs from
+  project routing, which may only raise an obligation (`applyProjectPromotion`): a setting lowers the floor for every
+  change, and this accepts a risk for one head. Turned down: no zero-pass stop at `required`, leaving a reviewer made
+  available as the only exit.
 
 From the inbound entries:
 
@@ -1237,6 +1260,7 @@ By the other things that vary:
 | An older checkout, a newer record  | the version boundary                                | `frontline-lane-removal` |
 | State kept on the branch           | the archive's commit; each record change's form     | spec                     |
 | A rebase landing; a local driver   | not modeled: the rule's third limit                 | here                     |
+| Base takes a change's own commits  | undecided: the rule's open question                 | spec, its first decision |
 | The stack as a whole               | its own continuation and stops                      | the rebuild              |
 
 Grouping a chunked change's ask by chunk is designed here; the driver that runs a chunk series is
@@ -1276,14 +1300,15 @@ to another unit.
   `readDurableHostedRequestReplay` returns `ambiguous-delivery` for an admitted entry whose operation is gone and
   `null` where no entry exists. The spec says when replay protection ends and who keeps or deletes the entry.
 - **Where a starting point's pair is recorded, and the rule's acceptance cases** (the rule under After the head moves).
-  A look's target stores `diffBaseSha` and `headSha` today; the spec says how admission records the observed remote
-  tip's merge base there on every path, a hosted read's and an accepted stop's included. The acceptance cases are the
-  probe's 40 histories and the three fix-check rounds' histories, each with its expected outcome under this rule (fix
-  check round 2, finding 7): `K1` carries; `chain` is read for its last fix and is not shown the earlier loss; the five
-  merge cases of the second limit carry; a kept conflict and a restored path settle on the second comparison; a base
-  that lags locally settles on the observed base, for a read and for a stop given with a fix; a hosted read whose merge
-  base moved between request and completion is not a starting point; the rebase and local-driver histories carry, under
-  the third limit; and the partial push's window history lands, as the stated race.
+  A look's target stores `diffBaseSha` and `headSha` today; the spec says how admission of a local read records the
+  observed remote tip's merge base there. A hosted read's pair and an accepted stop's wait on the open question. The
+  acceptance cases are the probe's 40 histories and the four fix-check rounds' histories, each with its expected
+  outcome under this rule (fix check round 2, finding 7): `K1` carries; `chain` is read for its last fix and is not
+  shown the earlier loss; the five merge cases of the second limit carry; a kept conflict and a restored path settle on
+  the second comparison; a base that lags locally settles on the observed base; round 2's rebase history and round 3's
+  unchanged one carry, and round 3's fixed one is read for `A fix` (fix check round 4, finding 5); the local-driver
+  history carries, the host's landing being the third limit's; and the partial push's window history lands, as the
+  stated race. The open question's four histories are its cases and have no expected outcome yet.
 - **State kept on the branch** (fix check, finding 12; the Owner, 4:45 pm CT: in scope, for the spec). Case: under
   `archive.cadence: with-integration` the archive is then a commit in the pull request, made after the reads, so it
   moves the head (`runArchive` takes its store path only for off-branch state). The spec says how that head is carried
@@ -1325,12 +1350,11 @@ From the inbound entries:
   that only a clean base move happened. `applicability-by-head-movement` reproduced a session commit resolved to base's
   side that still reports `mechanical-reapply`, and two clean base merges that report `contribution-diverged`. That
   needs facts about the range, and the nearest shipped proof, `proveReviewDeltaRange`, proves the opposite shape. Until
-  it returns, the project pays one merge approval asked again each time a base update makes a new head after an
-  approval was given; a reconcile before the first approval costs none. Reopen when a project's host requires a current
-  base, which `host-policy-evidence`'s host read reports, or when merge approvals asked again after a base update
-  recur. `project-manager.ARC`'s integration timings count these per landing from this unit's landing on, and go to the
-  Owner after the first five landings and whenever a count reaches three; the threshold is the Owner's read (agreed
-  with the project manager, 3:50 pm CT).
+  it returns, a merge approval already given is asked again after a base update that makes a new head. Reopen when a
+  project's host requires a current base, which `host-policy-evidence`'s host read reports, or when merge approvals
+  asked again after a base update recur. `project-manager.ARC`'s integration timings count these per landing from this
+  unit's landing on, and go to the Owner after the first five landings and whenever a count reaches three; the
+  threshold is the Owner's read (agreed with the project manager, 3:50 pm CT).
 - Hosted CI standing in for the local new-head check (`7d37c13d`; the Owner, 2:34 pm CT). After an overlapping
   reconcile the same tree is verified by host CI and by `arc check new-head --from <pre-merge head>`. No seam accepts
   host evidence: pass keys include runtime fingerprints and host jobs are coarser than check IDs. Accepting it changes
@@ -1411,6 +1435,10 @@ than forecast, the cut returns to the Owner with measured numbers.
   the rule for a moved head (After the head moves). Nothing in review is specific to a stack. Until the rebuild, a
   moved member keeps its applicability stop and records its selection through `arc candidate applicability resolve`,
   which stays for it.
+- The open question under After the head moves is on a stack's ordinary path, so the re-scope waits until `create-spec`
+  has decided it and the answer has had its check (the Owner, 6:28 pm CT, on the project manager's input). A lower
+  member landing puts commits the member above carries into that member's base, or retargets its base; which ref a
+  member's base tip is has no answer here either.
 - The stack keeps the Candidate record until that unit rebuilds it on the head-bound model; the record is deleted
   then. What the rebuild must replace is narrow: an identity threaded through publication and the terminal claim, the
   recognized head, and the acknowledgement a member's review fix appends. Whether a member's fix propagation needs
