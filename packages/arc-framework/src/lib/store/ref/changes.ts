@@ -10,6 +10,7 @@ import { lifecycleChangeWindows } from "./changes-lifecycle.js";
 import { isArchiveRef } from "./archive-read.js";
 import { createChangeWindowReader, type RefChangeWindow } from "./changes-graph.js";
 import { changeWindowReferences, changeWindowEvents, groupChangeBatches, type RefChangeEvent } from "./changes-records.js";
+import { HistoricalReadMemo } from "./history-snapshots.js";
 import type { OwnerIdentity } from "../identity.js";
 import { checkRefKey } from "./path-admission.js";
 import { resolveChangeRestrictions, needsLifecycleWindows, matchesChangeRestriction, restrictedChangeWindow } from "./changes-scope.js";
@@ -68,10 +69,11 @@ async function collectChangeEvents(context: RefBackendContext, input: ChangesInp
   for (const window of windows) {
     const captured = await readWindow(window);
     if (captured.status === "refused") return captured;
-    const references = await changeWindowReferences(context, captured.result, projectOwner);
+    const memo = new HistoricalReadMemo();
+    const references = await changeWindowReferences(context, captured.result, projectOwner, memo);
     if (references.status === "refused") return references;
     const selected = input.references ? references.result.filter((reference) => input.references?.some((requested) => matchesChangeRestriction(requested, reference))) : references.result;
-    const changes = await changeWindowEvents(context, captured.result, selected, window.placements);
+    const changes = await changeWindowEvents(context, captured.result, selected, window.placements, memo);
     if (changes.status === "refused") return changes;
     events.push(...changes.result);
   }

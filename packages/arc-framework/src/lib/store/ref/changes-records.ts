@@ -11,8 +11,8 @@ import { changeCommitMessage } from "./changes-graph.js";
 import { viewRefFamily } from "./view-state.js";
 import { rootFamily, refOwner, decodeReference } from "./codec.js";
 import { refPrototype } from "./read.js";
-import { historicalMetadataFailure, readRefMetadata } from "./metadata.js";
-import { historicalState, type HistoricalState } from "./history-snapshots.js";
+import { historicalMetadataFailure } from "./metadata.js";
+import { HistoricalReadMemo, historicalState, type HistoricalState } from "./history-snapshots.js";
 import type { ReadPlacement } from "../placement.js";
 import type { FamilyId } from "../catalog.js";
 import type { RefMetadata } from "./metadata.js";
@@ -24,6 +24,14 @@ import { missingHistoryRefs } from "./missing-history.js";
 /** Keep the record's location and prior version until cross-ref batch grouping is complete. */
 export interface RefChangeEvent { entry: HistoryEntry; before: RecordVersion | null; revision: string; ref: string; order: number }
 
+/**
+ * Let timers run between steps of a long replay. Without it the replay holds the event loop for its whole length, and
+ * the projection lease, renewed by a timer, lapses partway through a large catch-up.
+ */
+function yieldToTimers(): Promise<void> {
+  return new Promise<void>(resolve => setImmediate(resolve));
+}
+
 /** Stable logical identity retains exact key strings and normalizes a UID primary's two roles. */
 function changeRecordKey(reference: RecordReference): string {
   const owner = reference.owner;
@@ -33,7 +41,8 @@ function changeRecordKey(reference: RecordReference): string {
 }
 
 /** Enumerate references from every captured state, including records removed by the upper tip. */
-export async function changeWindowReferences(context: RefBackendContext, captured: CapturedChangeWindow, projectOwner?: OwnerIdentity): Promise<StoreResult<RecordReference[]>> {
+export async function changeWindowReferences(context: RefBackendContext, captured: CapturedChangeWindow, projectOwner?: OwnerIdentity,
+  memo = new HistoricalReadMemo()): Promise<StoreResult<RecordReference[]>> {
   const liveRef = captured.window.ref.replace("refs/arc/history/", "refs/arc/");
   const family = viewRefFamily(liveRef);
   if (!family) throw new Error("A record window has no registered family");
@@ -43,7 +52,8 @@ export async function changeWindowReferences(context: RefBackendContext, capture
   for (const entries of captured.trees.values()) {
     const records = entries.filter(({ path }) => path !== home.metadataPath && path !== home.manifestPath.slice(0, -1) && !path.startsWith(home.manifestPath));
     if (!records.length) continue;
-    const loaded = await changeTreeMetadata(context, captured, entries, home.metadataPath);
+    await yieldToTimers();
+    const loaded = await changeTreeMetadata(context, captured, entries, home.metadataPath, memo);
     if (loaded.status === "refused") return loaded;
     const metadata = loaded.result;
     const storedOwner = refOwner(liveRef, family, metadata);
@@ -59,9 +69,8 @@ export async function changeWindowReferences(context: RefBackendContext, capture
 }
 
 async function changeTreeMetadata(context: RefBackendContext, captured: CapturedChangeWindow,
-  entries: readonly RefTreeEntry[], metadataPath: string): Promise<StoreResult<RefMetadata>> {
-  const metadataEntry = entries.find(({ path }) => path === metadataPath);
-  const read = readRefMetadata(captured.window.ref, metadataEntry, captured.objects);
+  entries: readonly RefTreeEntry[], metadataPath: string, memo: HistoricalReadMemo): Promise<StoreResult<RefMetadata>> {
+  const read = memo.metadataRead(captured.window.ref, memo.entry(entries, metadataPath), captured.objects);
   if (read.kind !== "parsed") return { status: "refused", refusal: refObjectFault(captured.window.ref,
     read.kind === "absent" ? "no-metadata" : read.kind, { saved: true,
       historyRefs: read.kind === "missing" ? await missingHistoryRefs(context, [captured.window.ref]) : undefined,
@@ -83,10 +92,11 @@ function changeEntryReference(context: RefBackendContext, captured: CapturedChan
 
 /** Filter each record by its own version, using ordered state for merge commits and each bound's read placement. */
 export async function changeWindowEvents(context: RefBackendContext, captured: CapturedChangeWindow, references: readonly RecordReference[],
-  placements?: ReadonlyMap<string, ReadPlacement>): Promise<StoreResult<RefChangeEvent[]>> {
+  placements?: ReadonlyMap<string, ReadPlacement>, memo = new HistoricalReadMemo()): Promise<StoreResult<RefChangeEvent[]>> {
   const events: RefChangeEvent[] = [];
   for (const reference of references) {
-    const own = await recordWindowEvents(context, captured, reference, placements);
+    await yieldToTimers();
+    const own = await recordWindowEvents(context, captured, reference, memo, placements);
     if (own.status === "refused") return own;
     events.push(...own.result);
   }
@@ -94,9 +104,9 @@ export async function changeWindowEvents(context: RefBackendContext, captured: C
 }
 
 async function recordWindowEvents(context: RefBackendContext, captured: CapturedChangeWindow, reference: RecordReference,
-  placements?: ReadonlyMap<string, ReadPlacement>): Promise<StoreResult<RefChangeEvent[]>> {
+  memo: HistoricalReadMemo, placements?: ReadonlyMap<string, ReadPlacement>): Promise<StoreResult<RefChangeEvent[]>> {
   const events: RefChangeEvent[] = [];
-  const loaded = await recordWindowStates(context, captured, reference, placements);
+  const loaded = await recordWindowStates(context, captured, reference, memo, placements);
   if (loaded.status === "refused") return loaded;
   const states = loaded.result;
   let previous: HistoricalState | undefined;
@@ -117,12 +127,12 @@ async function recordWindowEvents(context: RefBackendContext, captured: Captured
 }
 
 async function recordWindowStates(context: RefBackendContext, captured: CapturedChangeWindow, reference: RecordReference,
-  placements?: ReadonlyMap<string, ReadPlacement>): Promise<StoreResult<Map<string, HistoricalState>>> {
+  memo: HistoricalReadMemo, placements?: ReadonlyMap<string, ReadPlacement>): Promise<StoreResult<Map<string, HistoricalState>>> {
   const home = { ...expandStoredPath(reference, { registry: context.registry }), ref: captured.window.ref };
   const states = new Map<string, HistoricalState>();
   for (const [revision, entries] of captured.trees) {
     const state = await historicalState(context, reference, home, entries, captured.objects, placements?.get(revision),
-      captured.recordFree.has(revision));
+      captured.recordFree.has(revision), undefined, memo);
     if (state.status === "refused") return state;
     states.set(revision, state.result);
   }
