@@ -172,6 +172,21 @@ reviewed versions.
     - **Class `Heavy`.** Persisted at finalize.
     - **Fix check round 1 since pass 2.**
     - Re-entry was declined.
+- Fix check round 1 since pass 2: prompt `0f1a40aa…`, report `b6d7414a…`, settled spec `37cf2cda…`. 8 major and 2
+  minor. Under the 7:21 pm bar, Q9 and Q10 are corrections. The rest fall under 5 causes:
+    - work in flight (Q1, Q4, Q5);
+    - the force check (Q2);
+    - the reach of the reservation exception (Q3, Q6);
+    - D7 (Q7);
+    - the installed copies (Q8).
+- **Approved** (the Owner, 7:37 pm CT, "yes, agreed"):
+    - **The eight fixes.** They include the work-in-flight rule under the Owner's rule (c): it fails closed, arises
+      only when a project empties the list during a pass or its response, and costs one operation or response.
+      They also cut D7 to the dependency.
+    - **The two corrections.**
+    - **Outside this unit.** A hold entry in `review-source-authority`'s inbound list, shaping `a5a53f8e`, and a clause
+      in the cohort record.
+    - **Next look.** Fix check round 2 since pass 2, with the 7:21 pm bar in the brief.
 
 ### Test inventory from the spec review
 
@@ -183,8 +198,12 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - A subject with a recorded pass after material fixes is refused. The existing test in
       `review-status-errand-correction.test.ts` ("keeps local prepare's empty-source fallback after material fixes")
       changes to expect the refusal, and a new test reaches the command rather than `validatePolicyAdmission`.
+    - With an admitted operation in flight, prepare replays it, so a lost reply stays recoverable. Stable replay runs
+      before fresh admission (`resolveStablePendingLocalReplay`, through the lane owner). An interrupted write that
+      admitted the operation but never recorded the lane attempt meets the fresh-admission refusal.
     - An operation admitted before the list emptied can still be run and attested, or cancelled.
-    - A work unit holding a stored hosted reservation behaves as today.
+    - A singleton work unit holding a stored hosted reservation keeps the empty-list fallback, so its prepare is
+      today's. `readReservedWorkUnitObligation` supplies the obligation only, not the sources.
 - **Review status with `[]` and an exact open pull request (criterion 6).** Without the open pull request,
   `createReviewStatusPort` reports `blocked` before reading any obligation.
     - An Errand claim with no recorded progress reads `settled`.
@@ -194,7 +213,10 @@ commands, not policy helpers; this list is where task generation starts, not a c
       override).
     - An Errand claim with a terminal result at the current head reads `settled`.
     - A work unit's boundary settled by pre-publication reads `settled`.
+    - With work in flight, status keeps today's result.
 - **`arc review pre-publication` with `[]` (criteria 6 and 7).**
+    - With a pending lane review or a pending findings response, pre-publication keeps today's stop
+      (`refusePendingLaneReview`, and the pending-response branch of `projectPrePublicationReview`).
     - A work unit that retains a local attempt reaches `candidate-publish-ready` with no reservation. Today composition
       rejects the attempt's source in `validateConfiguredAttempts`.
     - A stored hosted reservation restores its own sources when the boundary is composed again: from a pending boundary,
@@ -203,8 +225,11 @@ commands, not policy helpers; this list is where task generation starts, not a c
       separate case. It replays only with a matching Candidate, unchanged readiness and no fresh judgments, so call
       `arc review pre-publication` that way, and assert `target: null` on the replay and the resolved target on
       recomposition to show which path ran.
-- **`arc review resolve` with `[]` (criterion 7).** An Errand with a recorded attempt returns `no-op`. Today it fails
-  in `validateConfiguredAttempts`.
+- **`arc review resolve` with `[]` (criterion 7).** An Errand with a recorded attempt returns `no-op`; today it fails in
+  `validateConfiguredAttempts`. So does one whose caller keeps the Owner's forced source, as `run-errand` directs;
+  today the force check in the same validation rejects it.
+- **The findings response with `[]` (criterion 7).** A response to a result admitted before the list emptied reports
+  that no further pass follows. Today `delegatedAgentSelectable` is true on an empty list.
 - **Delivery (criterion 8).**
     - The default list refuses a private member before any local pass.
     - A hosted source ahead of `delegated-agent`, whole-target, reaches `candidate-publish-ready` with a reservation
