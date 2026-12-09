@@ -4955,6 +4955,23 @@
 
 - _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
 
+### `[ ]` **Make the test-run checks' failures say what to do, then cut their rule text**
+- _Created:_ `2026-12-09`
+- _Id:_ `76167879`
+
+- _Observation:_ `test:changed`'s `no evidence` names the empty selection with no remedy. A passing Vitest or source
+  type check does not say test files went unchecked, so the rule must say to run both. A worker error beside a green
+  case summary prints no repair step, and `test:file`'s errors do not say tier filters stay package-relative. These keep
+  § Quality Gates' type-check, `test:changed` and completed-cases bullets and § Test execution's first paragraph.
+
+- _Approach:_ Add the remedies to those failures, then cut what they then say. Cuts up to 964 bytes from what every
+  session loads.
+
+- _Sequencing:_ After `naming-conventions` lands and after #1495, which changes `lib/checks/`. It edits
+  `DEV-RULES.PROJECT`, so it runs one at a time with the other check-text captures.
+
+- _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
