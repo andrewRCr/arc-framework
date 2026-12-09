@@ -5,15 +5,16 @@
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   refuse a run the disclosure shows is the author's, and stop ARC's own recovery from handing it the author's notes.
 - **State:** Draft — maturing (2026-12-08). Three design review loops ended as re-entered. The fourth reached its limit
-  of two passes. Two fix checks on its answers were not clean; the second's answers are in the text, and a third fix
-  check has not run.
+  of two passes. Three fix checks on its answers were not clean; the third's findings are with the Owner and are not
+  answered in this text.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing until the third fix check reports. The second found 7 material findings from 3 causes already
-  named: where the line is read, the chunk checks, and the stopped result the session holds.
+- **Readiness:** maturing. The third fix check found 6 material findings and 3 corrections. Its three structural changes
+  held; each material finding is a statement of a limit or a cost that claims more than holds, or a list that misses a
+  case. No repair round is proposed.
 - **Depth and Class:** `high`, re-entered from `medium` at 3:12 pm CT and returned to shaping three times: at 3:50 pm,
   3:57 pm and 6:47 pm CT, each time because a review's findings came mostly from design written in the previous review's
   fixes. `Heavy` on the derivation trigger at this unit's entry read, confirmed by the Owner (2:31 pm CT) and written at
@@ -33,8 +34,8 @@
   pm CT: the line at the publication ask and an Errand's merge ask went to `review-orchestration-right-sizing`, one
   sentence was narrowed, one rule replaced, and the cost statements completed. In both checks the repairs that stated a
   fact or used a route that exists held, and each one that added a mechanism drew findings. The notes keep every record.
-- **Next:** a third fix check on the changed text, with no repair round proposed after it, then the Owner's decision on
-  how the review ends.
+- **Next:** the Owner's decision on how the review ends: accepted with the third check's findings listed for the spec,
+  or a return to shaping on the stopped run.
 
 ## Problem / Motivation
 
