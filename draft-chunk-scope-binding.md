@@ -298,9 +298,18 @@ Machine-local operation state, beside the prepared review's own state under the 
 operations live today: both arms write there through `GitCommonStatePublisher`, the repository-backed records in the
 `operations` namespace (`operation-state-store.ts`) and the native store's working state in `in-flight`
 (`in-flight-state-store.ts`). The state-storage register keeps them machine-local and stores only the durable review
-facts. A series is removed when its review ends: at attest's release (`releaseWithinLock`), at a cancel, and when the
-source sweep removes the review (`sweepLocalReviewSources`). What must outlive it goes into the stored outcome at
-attest.
+facts. The series is a new kind in a namespace of its own, so no build from before this unit, and no sweep that reads
+the `operations` or `in-flight` namespaces, ever reads it. A series is removed when its review ends: at attest's
+release (`releaseWithinLock`), at a cancel, and when the source sweep removes the review (`sweepLocalReviewSources`).
+What must outlive it goes into the stored outcome at attest.
+
+### Stored formats: additions only
+
+Every stored format this unit changes is an addition, as the project's hold on stored shapes requires until
+`frontline-lane-removal`'s version boundary is in `main` (the Owner, 2026-12-09, 7:48 am CT): the outcome's optional
+member, the stored finding's optional chunk label, and the series as a new kind. Nothing is narrowed or removed, and no
+record an older build's sweep reads moves. An older checkout fails closed on a newer outcome or finding until it merges
+base, as it does on `review-evaluator-isolation`'s receipt member.
 
 ### Replacing a run
 
@@ -412,8 +421,8 @@ Each item names where it lands, or the decision that put it out.
   `79145738`).
 - **`review-request-contracts`:** its inbound entry `8b383867` adds `review.chunk_guard` to the review-governing
   inputs its `cf6a71da` reads from the base branch.
-- **`frontline-lane-removal`:** none in order. The outcome's new member is changed in place under the pre-release
-  posture and does not wait on that unit's version boundary (Decisions).
+- **`frontline-lane-removal`:** none in order. Every stored format change here is an addition (Stored formats), so
+  none waits on that unit's version boundary; its inventory classes the outcome member as one.
 - **`guidance.ARC`** owns the rule files until `naming-conventions` activates. This unit changes method text only:
   `review-chunking.md`, `code-review.md`, `code-review-standard.md` and `adversarial-review.md`.
 
