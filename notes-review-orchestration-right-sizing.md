@@ -896,3 +896,18 @@ The draft holds each decision, by subject. Settled so far:
   unchanged on that path. `review-operation-state-isolation` holds residue isolation through its inbound entries
   `a225ce0c` and `0429c9b8`. The pass record is written at the disposition set's approval. The next look is a fresh
   loop's pass 1 with a fresh cap, given this loop's findings as context.
+
+#### Spec review, loop 2, pass 1 of 2 (2026-12-09)
+
+- **Artifact:** `spec-review-orchestration-right-sizing.md`, sha256
+  `32ff5b637e9a22b9e0d873d5e5fd6e4663785786b418530c8562d264fe672dcc`, with the draft as context (sha256
+  `a08e48f578ea732575dcc0dad6cb0cb8dc2e9c02962898612630def10e56559a`); both kept in this unit's run folder under
+  `spec-review-loop-2-pass-1`, with the four prompts and the launch script.
+- **Look:** launched 8:16 am CT. The spec's own partition, as the Owner set it at 9:19 pm CT on 2026-12-08 for the
+  first loop: chunk 1A (D1.1 to D1.14), chunk 1B (D1.15 to D1.20) with the frame, and chunk 2 (D2.1 to D2.14), one
+  fresh reader each, then one for the seams and the aggregate; Codex gpt-6.2-astra (xhigh), headless on a disposable
+  clone at `3803f2b580`. Same rubric as loop 1. Each brief carries the ended loop's 99 findings as raised (title,
+  severity, locus and rationale, with no dispositions or destinations) as context, and the Owner's five rulings of
+  7:10 am CT as stated limits, the push race's premise corrected. The decisions of 7:53 am CT are not listed, since
+  this pass tests them.
+- **Cap rule:** at this loop's cap the spec is accepted with a carried list (the Owner, 7:17 am CT).
