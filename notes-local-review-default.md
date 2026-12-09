@@ -124,6 +124,18 @@ reviewed versions.
     - The report-authorship gap went to that unit's inbound list, with a message to its session.
     - Re-entry was declined.
     - Fix check round 3 was approved.
+- Fix check round 3: prompt `3eb87d19…`, report `3e3b0007…`, settled spec `7ca5c1a7…`, notes `ad62935b…`. 5 findings,
+  all major, all in the cut-back's text. The fixes:
+    - D7's property excluded the change itself;
+    - the work-unit off check and criterion 1 asserted internal results;
+    - criterion 7 missed pre-publication;
+    - the hosted delivery check could pass with an unusable reservation;
+    - D3's preservation contradicted D4's refusal wording.
+- `review-evaluator-isolation`'s session folded `fde5ef7d` (6:08 pm CT). Its contract cannot detect a report or result
+  altered under its evaluator's name before the authoring session relays it; `review-evaluator-launch` closes that.
+- **Approved** (the Owner, 6:22 pm CT, "yes"): the five fixes, and option (a) for D7. D1 lands on the landing test, with
+  the relay case named. `review-evaluator-launch` depends on this unit, so D1 does not wait for it. Fix check round 4
+  was approved.
 
 ### Test inventory from the spec review
 
@@ -131,18 +143,26 @@ The paths below were found across the spec review's looks. Success criteria 7 an
 commands, not policy helpers; this list is where task generation starts, not a complete one.
 
 - **A subject with standard review recorded keeps today's result with `[]` (criterion 7).**
-    - A pending prepare replays.
-    - A same-head retry after a failed attempt, with zero completed passes, is admitted. `prepareLocalReview` filters
-      the failed attempt from its policy inputs, so the recorded-review test reads the store before that filter.
-    - A pass after material fixes at a moved head is admitted through `arc review local prepare`. The existing test in
-      `review-status-errand-correction.test.ts` calls `validatePolicyAdmission` directly and does not reach the command.
-    - An Errand claim with recorded progress and zero completed passes, at a moved head, still reads `review-required`.
-    - An Errand claim whose head moved after earlier completed passes reads as today.
-    - An Errand claim with a terminal result at the current head reads as today.
-    - A work unit holding a stored hosted reservation and no attempt is not refused, and its reservation keeps its own
-      sources (`applyCarriedStandardReviewReservation`).
-    - A work unit with a local attempt keeps today's result after the list empties. Today composition rejects the
-      attempt's source, since `[]` no longer lists it.
+    - `arc review local prepare`:
+        - A pending prepare replays.
+        - A same-head retry after a failed attempt, with zero completed passes, is admitted. `prepareLocalReview`
+          filters the failed attempt from its policy inputs, so the recorded-review test reads the store before that
+          filter.
+        - A pass after material fixes at a moved head is admitted. The existing test in
+          `review-status-errand-correction.test.ts` calls `validatePolicyAdmission` directly and does not reach the
+          command.
+        - A work unit holding a stored hosted reservation and no attempt is not refused.
+        - A recorded subject whose bound lookup fails refuses as today, with D4's lookup wording but without the `[]`
+          remedy.
+    - Review status:
+        - An Errand claim with recorded progress and zero completed passes, at a moved head, still reads
+          `review-required`.
+        - An Errand claim whose head moved after earlier completed passes reads as today.
+        - An Errand claim with a terminal result at the current head reads as today.
+    - `arc review pre-publication`:
+        - A stored reservation restores its own sources after composition (`applyCarriedStandardReviewReservation`).
+        - A work unit with a local attempt keeps today's result after the list empties. Today composition rejects the
+          attempt's source, since `[]` no longer lists it.
 - **The change-request lookup (criterion 9).**
     - A blocked result carries `reason` and `detail`; an ambiguous one carries candidate pull requests and no reason.
     - `host-failure` can come back with no bound repository (`targetRef: null`). Prepare then takes a local target, and
