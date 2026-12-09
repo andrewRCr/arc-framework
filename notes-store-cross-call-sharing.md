@@ -255,6 +255,14 @@ The planning and review history of this work unit.
   three fix-check rounds and no stop reason, since the loop continues. Pass 2's first launch at 8:18 pm did not start:
   the clone's copy of the draft predated the store's stamp line, which the launch's own guard caught; it started on
   the corrected copy the same minute (reviewed draft `62508e50….md`, notes `7b4624ed….md`, prompt `adefc087….md`).
+- **Rule (c) of the review bar was scoped** (Owner, 8:29 pm CT, relayed by `project-manager.ARC` at 8:36 pm and read
+  in the in-force rules): it reaches what ARC can observe. Where no observation ARC can make witnesses a window, and
+  a re-read would have the same window, the design states a limit with its loss, its frequency and its route to
+  closing, and a reviewer grades it as a stated limit, checking those three. Pass 2's brief went out at 8:18 pm
+  without it, so it is applied at pass 2's triage and carried by any later brief. The draft's stated limits to check
+  against it then: a rename before the registry kept former names (D16), a record that arrives after an apply's
+  plan (D17), a record created and removed inside the freshness note's window (D19), and a ref that changes after
+  the skip's re-read (D21).
 
 ## Moved from the draft at its consolidation
 
