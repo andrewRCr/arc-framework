@@ -350,8 +350,8 @@ verified at the cited passages):
 | This unit                                    | Four kinds narrow; the review family retires        | narrowing |
 | `review-orchestration-right-sizing`          | Its D1.17 table                                     | narrowing |
 | `planning-review-records`                    | `review/adversarial-pass`'s key and typed content   | narrowing |
-| `delivery-rebuild-continuity`, re-scope      | The Candidate record removed                        | removal   |
-| `delivery-rebuild-continuity`, spec          | A state field, a conflict outcome, plan generations | addition  |
+| `delivery-rebuild-continuity`, D12           | Candidate removed; evidence and boundary narrowed   | removal   |
+| `delivery-rebuild-continuity`, earlier       | Five additions (below)                              | addition  |
 | `review-evaluator-isolation`                 | A receipt member in `review/outcome` and ledger     | addition  |
 | `chunk-scope-binding`                        | A receipt member, a finding's chunk label; series   | addition  |
 | `stub-mint-to-launch`                        | A `claims/groom` purpose (builder open)             | addition  |
@@ -368,10 +368,18 @@ verified at the cited passages):
 - **Undecided, for their owner:** `primary.ARC`'s queued captures named by id only in its queue (`53043086`,
   `14ea0441`, `345ecbea`, `fbf4bdf4`, `a2387e0e`, `2f79d90a`, `cdbc495c`, `afc28597`, `082a6d4e`, `2ef94a77`,
   `dce8b4db`, `ac713620`).
-- **`delivery-rebuild-continuity`'s additions** (its session, 2026-12-09, 8:45 am CT, after its re-scope): a Delivery
-  State field for a member review fix's acknowledgement, a per-member conflict-outcome record from its member-authoring
-  driver, and the authoring unit's generation on delivery plans and authoring maps; none lands before it builds. Its
+- **`delivery-rebuild-continuity`'s changes** (its session, 2026-12-09, 8:45 and 9:01 am CT, from its schemas after
+  its re-scope). Its last deliverable (D12), behind the boundary, retires the Candidate kind and narrows two others:
+  `review/evidence`'s `candidate-member` binding arm and `candidateId` in `review/integration-boundary`'s shared
+  identity, the delivery arm `review-orchestration-right-sizing`'s D1.17 does not change. Before it, five additions: a
+  Delivery State field for a member review fix's acknowledgement, a per-member conflict-outcome record, the authoring
+  unit's generation on delivery plans and authoring maps, a private-plan review admission for a member before
+  publication, and a member's persisted whole-target review scope choice; none lands before it builds. Its
   `delivery-gates/` rename is dropped.
+- **Three retirements of the review family.** This unit's deletion, `review-orchestration-right-sizing`'s D1.17 and
+  `delivery-rebuild-continuity`'s D12 each retire the code review family (rule 2) and raise
+  `review/integration-boundary` and `review/evidence` among others, so they land one at a time (rule 6), in the order
+  `project-manager.ARC` keeps; `review-orchestration-right-sizing` already follows this unit.
 - **An addition to check before it builds.** `stub-mint-to-launch`'s claim: claims are one person's records read by
   all their checkouts on different builds, so its stop reaches every older checkout of that person, and it takes the
   boundary's rollout step (Details decided).
