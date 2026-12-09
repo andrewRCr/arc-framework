@@ -7,7 +7,7 @@
  * `createContentMergeFn` temp file lifecycle bridge.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { chmod, mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
@@ -929,6 +929,41 @@ describe("update integration — missing merge baseline", () => {
     await writePristineStore(tempDir, Object.fromEntries(Object.entries(fullStore).filter(([key]) => key !== path)));
     return fullStore;
   }
+
+  it.each(["stored", "missing"] as const)("refuses an unreadable Configurable file with a %s baseline and retries", async (baseline) => {
+    await setupInitialState(tempDir, {
+      [FRAMEWORK_FILE]: { content: CONTENT, classification: "Framework" },
+      [CONFIGURABLE_FILE]: { content: CONTENT, classification: "Configurable" },
+    });
+    if (baseline === "missing") await dropBaseline(CONFIGURABLE_FILE);
+    templateDir = await createTemplateDir({ [FRAMEWORK_FILE]: V2_CONTENT, [CONFIGURABLE_FILE]: V2_CONTENT });
+    const path = join(tempDir, ".arc", CONFIGURABLE_FILE);
+    const manifestBefore = await readFile(manifestPath(tempDir), "utf8");
+    const io = makeIOContext(tempDir);
+    const readInstalled = io.readFile;
+    let readable = false;
+    io.readFile = async (requested) => {
+      if (requested === path && !readable) throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+      return readInstalled(requested);
+    };
+    const writeInstalled = vi.spyOn(io, "writeFile");
+    const options = { cwd: tempDir, io, templateDir, recipe: updateClaims([FRAMEWORK_FILE, CONFIGURABLE_FILE]) };
+    await commitAll(tempDir);
+
+    await expect(runUpdate(options)).rejects.toMatchObject({
+      code: "manifest.configurable-copy-unreadable",
+      whatHappened: expect.stringContaining(CONFIGURABLE_FILE),
+      why: expect.stringContaining("EACCES"),
+      whatToDo: expect.stringMatching(/restore read access.*retry/iu),
+    });
+    expect(writeInstalled).not.toHaveBeenCalled();
+    expect(await readFile(path, "utf8")).toBe(CONTENT);
+    expect(await readFile(manifestPath(tempDir), "utf8")).toBe(manifestBefore);
+
+    readable = true;
+    expect(await runUpdate(options)).toMatchObject({ updated: 2, conflicts: [] });
+    expect(await readFile(path, "utf8")).toBe(V2_CONTENT);
+  });
 
   it("missing pristine store, file unedited since install → takes the new version and restores its baseline", async () => {
     await setupInitialState(tempDir, {
