@@ -423,4 +423,58 @@ Dispositions, by verified grade and then the report's order:
   the terminal result; `adversarial-review.md` § Context provisioning and `code-review-standard.md` § Carrier delivery
   boundary for the successor's inputs; `review-chunking.md` on child summaries, which names no writer.
 
+#### Third loop, pass 3 (2026-12-08; over limit; ended as re-entered)
+
+- **Version reviewed:** draft `ca85db3f59ebf1c57e91057db5eec21e1aa1f1a9af1f31ff82b276eb82646d99`; notes
+  `7de23deae633d54691ec9897ada5ae21d1f7096bdf16ff70062358a6c3ec2636`. The Owner approved the pass over the limit at 6:25
+  pm CT ("yes, go ahead").
+- **Look:** one fresh reviewer, headless Codex on the registry's review route, on a rebuilt disposable clone at
+  fc3d5274b3. Runner: independent, no author-side session files loaded. 608 s. Look files: prompt
+  `f1ab015e609b280455f08c3ca9645df77a9fecfac410e68aa9d50e5069a04aad.md`; report
+  `b844b8cd28c65021dd5255f10d092d7c4355caf36355a1bb04256d0a8a25f10b.md`.
+- **Result:** 13 findings, verified at source as 1 critical, 11 major and 1 minor, as reported.
+- **Signal:** sustained non-convergence. Critical and major findings per look: 11, 12, 12, 11, 9, 11, 12. Twelve of the
+  13 land on text written in the 5:01 and 6:08 pm repairs. The author's claim at 5:20 pm that that ask's decisions were
+  the shaping did not hold.
+- **Approval and stop:** the Owner accepted the return to shaping on 2026-12-08 at 6:47 pm CT ("yes"): build two tables
+  and answer all 13 findings from them, none deferred or cut; remember a stop on the pending review; keep the
+  chunked-pass rules in this unit (the split to `chunk-scope-binding` was offered and not recommended). The loop ends as
+  re-entered.
+
+Findings, in the report's order, each with where it is answered:
+
+- **F1** (critical). A report named as assigned whose run has no disclosure in the list is classed a separation failure,
+  which the Owner can accept; an author's run could count that way. Chunk table. Origin: the 6:08 pm check that an
+  assigned report belongs to a contributor.
+- **F2** (major). A successor can read author reasoning in a printed location and be labelled independent. The limit is
+  to be stated where the label is defined. Origin: the 6:08 pm decision to print the location as written.
+- **F3** (major). The general rule admits an earlier recorded result of the lane; the chunked rule requires a current
+  contributor. Chunk table. Origin: the 6:08 pm rule defining assigned.
+- **F4** (major). `adversarial-review.md`'s report shape (findings, withstood, verdict) has no place for either. Chunk
+  table. Origin: the five statements in each report, and the 6:08 pm child-written summary.
+- **F5** (major). Prepare already recorded a pending attempt, so resume waits and a repeated prepare relaunches. The
+  Owner's direction: the pending review remembers a stop. Run table. Origin: the stop that writes nothing (3:12 and 3:40
+  pm).
+- **F6** (major). A result recorded just before the head moved has a receipt and no ordinary response at the new head.
+  Run table. Origin: the 5:01 pm rule routing findings by receipt.
+- **F7** (major). A successful chunk's report has no receipt of its own; read literally its findings are triaged twice.
+  Run table. Origin: the 5:01 pm rule routing findings by receipt.
+- **F8** (major). A run that never answered the fifth statement has no truthful runner label. Run table. Origin: the
+  6:08 pm "cannot say" answer and standalone label.
+- **F9** (major). A contributor's "cannot say" is not met when the contributor returns. Chunk table. Origin: the 6:08 pm
+  "cannot say" answer.
+- **F10** (major). A `--schema` request runs inside the action, after the projection hook has read the store. The
+  exception narrows to what Commander serves before any hook. Origin: the root check's exception for schema output (5:01
+  and 6:08 pm).
+- **F11** (major). With the primary checkout read-only the fallback marker cannot be written and Codex injects nothing.
+  The printed instruction must carry the continuation. Origin: the 5:01 pm post-compaction account.
+- **F12** (major). A Candidate can be ready to publish with no terminal local result; `readNextContext` returns before
+  reading one. Run table. Origin: the 6:08 pm lane-read line.
+- **F13** (minor). No ADR disposition for the upgrade decision. Origin: the 6:08 pm withdrawal of the marker.
+
+### Shaping after the third re-entry
+
+- **The two tables** the shaping builds: every way a run can end against every command that then reads it; and, for a
+  chunked pass, each role, what it is handed and who can vouch for it.
+
 ---
