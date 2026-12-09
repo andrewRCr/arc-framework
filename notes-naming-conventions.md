@@ -192,6 +192,22 @@ narrowed by `DEV-RULES.PROJECT` § Platform feedback at phase close, since `vite
 that import its changed fixtures, 332 files in 24,856 characters at `b8216fc208`. Phase 2's run, from `b8216fc208`, is
 narrowed the same way, since the change selects 2,367 test files: 183 files in 14,056 characters at `4679129d4f`.
 
+
+**Operating notes for the range.**
+
+- Scratch tools, untracked in `packages/arc-framework/.scratch/` and run from that folder: `leftover-check.mts` (the
+  check, as in § Leftover-term check); `assign-sites.py <check --terms path --json output>` (assigns segment 2's sites to
+  tasks and writes `sites-<task>.tsv` into `$SITES_DIR`); `occurrences.py [git diff args]` (rule 4's occurrence list,
+  run from the repository root); `install-hashes.mts [--write <entries>]` (rule 6's manifest hashes);
+  `kept-guard.mts [<rev>]` (comments, test titles and whitespace-free literals unchanged since a revision);
+  `brief-pattern.md` (a builder brief to adapt).
+- Hold `.scratch/` outside the checkout during a routed integration or file run, and edit nothing in the checkout until
+  it ends: a captured root stages untracked files (capture `8e5ce019`), and an edit mid-run leaves a shard unable to
+  run.
+- After each batch, run the changed integration and end-to-end test files by name and
+  `arc check run test:integration:content --range`, beside `arc check increment` and the related tests; at a phase
+  close, run the whole end-to-end tier, since `--changed` selects end-to-end tests by changed test files.
+- Lint the notes and task list before `arc save`, and save only on a clean result.
 ## Leftover-term check
 
 The check for spec § 10, kept here and run from a scratch copy at `packages/arc-framework/.scratch/leftover-check.mts`,
