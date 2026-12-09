@@ -4,15 +4,15 @@
 - **Cohort:** `review-right-sizing`
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   refuse a run the disclosure shows is the author's, and stop ARC's own recovery from handing it the author's notes.
-- **State:** Draft — maturing (2026-12-08). Three design review loops ended as re-entered. The fourth is open: its first
-  pass found 15, their answers are in the text, and its second pass has not run.
+- **State:** Draft — maturing (2026-12-08). Three design review loops ended as re-entered. The fourth reached its limit
+  of two passes: the second found 11, and their answers are with the Owner.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing until the fourth loop's second pass reports. The decisions are settled; the author has read
-  the whole text after the last changes.
+- **Readiness:** maturing. The fourth loop's second pass was not clean, and three of its causes have now drawn findings
+  in three or more looks running.
 - **Depth and Class:** `high`, re-entered from `medium` at 3:12 pm CT and returned to shaping three times: at 3:50 pm,
   3:57 pm and 6:47 pm CT, each time because a review's findings came mostly from design written in the previous review's
   fixes. `Heavy` on the derivation trigger at this unit's entry read, confirmed by the Owner (2:31 pm CT) and written at
@@ -27,7 +27,7 @@
   corrections, and the Owner approved their answers at 7:26 pm CT under the review bar of 7:21 pm CT (a wrong claim
   about today's code is material only where a decision would change; a trend counts causes; a rule that would have to
   hold across a race stops and redoes instead). The notes keep every record.
-- **Next:** pass 2 of the fourth loop, then the capture.
+- **Next:** the Owner's answer on the second pass's findings and on how the review ends.
 
 ## Problem / Motivation
 
