@@ -85,13 +85,24 @@ recorded beside the original, never edited into agreement.
 
 **Open forks.**
 
-1. **D4's replacement under an append-only top** (the Owner's call). (a) No constructor: members are authored with
-   Git (`rebase --update-refs` or cherry-pick of the top's commits onto the base), by the agent or a thin driver that
-   stops on conflict, and ARC verifies through D2 and D3. (b) Wait for `history-policy`, so members are interior refs of
-   a rewritten top. (c) A narrowed ARC constructor. Lean (a): it is the observe-and-attest posture without waiting for
-   the top's rewrite. Loss: a conflict the top's base merge already resolved is resolved again per member (about a third
-   of recorded refresh and absorption merges carried a resolution), partly recovered by `rerere`; it returns once the
-   top is rewritable (`history-policy`).
+1. **D4's replacement under an append-only top.** Decided (the Owner, 8:38 am CT, "ok, yes", on `project-manager.ARC`'s
+   read and two conditions): no ARC constructor. Members are authored with Git (`rebase --update-refs` or cherry-pick of
+   the top's commits onto the base) through the thin driver of fork 2, which stops on conflict and continues typed, and
+   ARC verifies through D2 and D3. Turned down: waiting for `history-policy` (planned, `P2`, no session, a stub with
+   three open questions and ten inbound entries), which gives the first stack no date; and a narrowed constructor,
+   which rebuilds the mechanism fifteen passes did not converge on, on the layer `delivery-observe-attest` deletes, and
+   reverses `delivery-native-stack-composition`'s non-goal. Conditions:
+    - **`rerere` on by default** in the member checkout, so a resolution recorded once replays; the override is the
+      project's or the operator's. Whether to seed it from the top's base merges (`rerere-train`) is the spec's.
+    - **Each conflict counted.** The driver records, per member, whether a conflict replayed from `rerere` or took a new
+      resolution. `project-manager.ARC` reads the count at each drain and brings `history-policy` forward to the Owner
+      when new resolutions per stack are more than occasional. Members go through the driver by default; a member
+      built by hand with Git is not observed and not counted.
+
+   What the project loses: a conflict the top's base merge already resolved is resolved again per member where `rerere`
+   holds no match (about a third of recorded refresh and absorption merges carried a resolution) — reduced, not gone. It
+   comes back when `history-policy` makes the top rewritable, so members become interior refs, on the trigger above.
+
 2. **Where the driver and the inert projection layer go.** Decided (the Owner, 8:33 am CT, "yes, ok, agreed", relayed by
    `project-manager.ARC`): this unit takes a thin member-authoring driver, which runs Git, stops on conflict and
    continues typed; `delivery-observe-attest` keeps the inert projection layer's deletion and host-authoritative stack
@@ -113,7 +124,7 @@ addition), `e0d8ddaa` (the bound-reopen end-to-end case on the store), `be3bf08d
 (the applicability stop goes) and `24b22b95` (the Candidate response's index read goes; verify). Admitted and folded:
 `b082df4c`, `fc876e9d`, `71f74dd2` (fork 3).
 
-**Next:** settle fork 1 with the Owner; then consolidate the draft around the map, re-derive the spec from
+**Next:** consolidate the draft around the map, re-derive the spec from
 it, and run a full adversarial pass.
 
 ---
