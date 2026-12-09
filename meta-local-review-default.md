@@ -8,16 +8,16 @@
 - **Depends On:** [none]
 
 - **Origin:** [internal]
-- **Design:** `draft-local-review-default.md`
+- **Design:** `spec-local-review-default.md`
 - **Task List:** [none]
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** create-spec — begin at its entry read, with `draft-local-review-default.md` as the settled design
+- **Next Action:** [begin current workflow]
 
 - **State at Handoff:** `24c68ae669ba187929dc0d6f7066e2fcf37bb07f`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
