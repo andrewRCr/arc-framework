@@ -1,0 +1,36 @@
+findings:
+
+  - title: Native Errand status checks a mismatched override before reading the earlier result
+    severity: major
+    locus: D3 What stays, criterion 6, and the ceiling cases in `review-input/notes-test-inventory.md:24–29`
+    evidence: `packages/arc-framework/src/scripts/review-gate/status-errand.ts:804–824` reads pass grants before entering `readUnreviewedErrandHead`. On the off-branch store, `runtime/native-errand-grants.ts:45–65` resolves the native judgment. `runtime/native-extra-pass.ts:131–139` calls `requestedExtraPasses`, and `runtime/native-extra-pass-input.ts:24–36` rejects a full override for the wrong head or lane. `readErrandRoutedObligation` converts that error to `blocked` at lines 948–950. The in-repo route forwards the override unchanged, so it can reach the historical-result distinction in `status-errand.ts:568–603,644–682`.
+    rationale: For an exact open PR at a moved head with a readable predecessor and an override for the old head, the native path blocks before the empty-list reducer runs. Criterion 6 requires settlement for that case. One implementation could preserve the native authority check and another could bypass it to satisfy the criterion. The two predecessor fixtures can both pass on the in-repo backend and leave that difference untested. The readable fixture also needs a head where `readCarriedErrandReview` returns no carry at `status-errand.ts:583–594`, since an existing carry can settle the claim before it reaches the reducer.
+    fails: Y2 closure, behavioral grounding, and propagation across the Errand status storage backends.
+
+  - title: The pre-publication retry depends on which read sees the new attempt
+    severity: major
+    locus: D3 What stays and the added pre-publication case in `review-input/notes-test-inventory.md:36–40`
+    evidence: `packages/arc-framework/src/handlers/review.ts:4499–4502` snapshots readiness before composition. During composition, `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-lane-preparation.ts:24–35,66–86` reads lane progress and refuses on a pending attempt. Only a `candidate-publish-ready` result reaches the locked `lane-moved` comparison in `packages/arc-framework/src/handlers/review-pre-publication-persistence.ts:36–52`. `handlers/review.ts:4411–4426,4516–4519,4743–4747` exposes the write-guard failure as `invalid-input` with a pre-publication retry remedy and emits a separate pending-operation refusal.
+    rationale: If the attempt lands after the readiness snapshot and before composition reads lane progress, the original call sees the pending operation. The extra pre-publication call is needed when composition missed the attempt and the locked recheck finds changed progress. That retry can stop on the operation if it is still pending. The inventory needs to place admission after the composition read to exercise the write guard.
+    fails: Y3 closure, behavioral grounding, and completeness of the race stop's frequency, cost, and verification.
+
+  - title: An attempt admitted after the readiness write can stop publication itself
+    severity: major
+    locus: D3's retained stops and retry cost, criterion 6, and the pre-publication inventory
+    evidence: `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:774–808,902–910` holds the lane lock through policy admission and attempt recording. `runtime/local-reserved-obligation.ts:18–29,53–61` allows prepare to read a matching publish-ready boundary, and `runtime/local-prepare-composition.ts:109–125,145–158` reads the sources and supplies an explicit additional-pass grant to policy. `packages/arc-framework/src/handlers/lifecycle-delivery-review.ts:680–704` later takes that Candidate's standard-lane lock for `arc publish`. `packages/arc-framework/src/lib/work-unit/verbs/publish.ts:94–97,131–141` compares live progress with the saved boundary, by version or digest, and directs a mismatch back to pre-publication.
+    rationale: A Candidate can already be publish-ready after a complete clean pass. If a prepare for an Owner-authorized additional pass reads the old list, the project empties it, and the attempt is recorded before publication of that same Candidate, `arc publish` refuses on changed progress. The cost is a refused publish, a fresh pre-publication read, and a publish retry. If the operation is still pending at the first re-entry, readiness needs another read after the pending work clears. D3 accounts for the earlier window ending at the readiness write.
+    fails: Y3 propagation and completeness of the fail-closed stop list, frequency condition, and retry cost.
+
+  - title: D4's closing note calls a newly specified refusal current behavior
+    severity: minor
+    locus: D4's fourth limit and closing ADR note
+    evidence: `review-input/spec-local-review-default.md:171–190,202–203` specifies a private-member refusal before local prepare and labels the first five limits current behavior. Today `projectPrePublicationReview` projects a nonsettled standard policy action at `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts:217–225,376–385`. `packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md:159–160` dispatches its `ready / local-prepare` action. D4 itself says the prescribed early stop changes today's empty-list path, and criterion 8 tests the change.
+    rationale: The local-member admission limit is current, while the earlier refusal is specified work. No decision rests on the baseline label because D4 and criterion 8 specify the change.
+    fails: Y4 behavioral grounding of the closing note.
+
+withstood:
+
+  - Y1 now preserves both routes. A fresh `no-op` completes the Errand lane in `run-errand.md:237–240`. A ready prepare reply can still launch through `run-errand.md:255–267` and `code-review.md:79–89`. `resolveStablePendingLocalReplay` follows the recorded lane attempt and `replayReadyLocalAdmission` can return the same launch action. `attestLocalReviewFromWorkingState` checks that saved admission at `runtime/local-attest-command.ts:190–210`.
+  - The two Y2 outcomes are distinct on the in-repo moved-head route. `missingHistoricalResultObligation` checks a mismatched override directly. When a matching predecessor is readable and its review does not carry, `nextErrandPassObligation` passes the empty list to `resolveReviewPolicy`, whose `no-op` precedes the reducer's override check.
+
+verdict: Material gaps remain in the fifth fix check after complete pass 2 for the `local-review-default` outline and test inventory. Fold scope, independent runner, no session files loaded. Compared both kept version pairs and checked the supplied walk evidence against source at `a6cb1bece0`.
