@@ -1,9 +1,11 @@
 /** Shared include-file, post-create, and registered-harness setup for linked worktrees. */
 
+import { statSync } from "node:fs";
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { GitExec } from "./exec.js";
+import { resolveHooksPathVerdict } from "./hooks-path.js";
 import { parseRegisteredHarnessDirs } from "./worktree-harness-dirs.js";
 import { copyWorktreeIncludes, type WorktreeIncludeFs } from "./worktree-include.js";
 import { resolvePrimaryWorktreePath } from "./worktree-roster.js";
@@ -58,6 +60,17 @@ export async function setupLinkedWorktree(
     const { command, args } = postCreateShellCommand(postCreateScript);
     try {
       await context.exec(command, args, { cwd: options.worktreePath });
+      const hooks = await resolveHooksPathVerdict(
+        options.worktreePath,
+        (command, args, opts) => context.exec(command, [...args], opts),
+        (path) => statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false,
+      );
+      if (hooks.kind === "missing" && hooks.configured !== null) {
+        throw new Error(
+          `Configured core.hooksPath '${hooks.configured}' has no directory at '${hooks.resolvedPath}' after setup. `
+          + `Repair the setup command '${postCreateScript}' so it creates the hooks directory, or correct core.hooksPath, then retry.`,
+        );
+      }
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       throw new Error(`worktree.post_create failed: ${detail}`, { cause: error });

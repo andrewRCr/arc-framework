@@ -52,6 +52,27 @@ it("labels clean and findings looks and marks the proposed material count provis
   ]);
 });
 
+it("counts the material findings the triage gave one cause once in a look's count", async () => {
+  const fixture = await laneWithDelta("findings");
+  const producer = await fixture.resultReader.readResult(fixture.delta.operationId);
+  const record = approvedRecord(producer, [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix" }]);
+  const { dispositionSetId, ...fields } = currentApprovedDispositionNode(record).approvedDisposition.dispositionSet;
+  void dispositionSetId;
+  const [base] = fields.findings;
+  if (base === undefined) throw new Error("expected a recorded finding");
+  const finding = (findingId: string, verifiedSeverity: "critical" | "major" | "minor", cause?: string) => ({ ...base,
+    findingId, sourceVerification: "verified" as const, verifiedSeverity, disposition: "fix" as const,
+    ...(cause === undefined ? {} : { cause }) });
+  const proposed = proposeDispositionSet(createDispositionSet({ ...fields, findings: [
+    finding("F1", "major", "record-gap"), finding("F2", "major", "record-gap"), finding("F3", "critical", "record-gap"),
+    finding("F4", "major"), finding("F5", "major"), finding("F6", "minor", "lookup-race"), finding("F7", "major", "lookup-race"),
+  ] }));
+  const facts = await deriveNextPassFacts({ progress: fixture.progress(), dispositions: [record], proposed,
+    nextPassContext: { completePasses: 1, convergence: "unconverged", responseDue: false, incremental: null },
+    target: fixture.currentTarget(), ceiling: 4, exec: async () => { throw new Error("Git unavailable"); } });
+  expect(facts.materialTrend.at(-1)).toMatchObject({ producerId: producer.producerId, materialCount: 4, provisional: true });
+});
+
 it.each([true, false])("reports the proven chain and its range against the target: admitted=%s", async admitted => {
   const fixture = await laneWithDelta();
   const root = await fixture.resultReader.readResult(fixture.original.operationId);
@@ -162,7 +183,7 @@ it("reports the trend as each complete pass's critical and major counts, without
       reading: { kind: "converging", rationale: "One major finding is left, in the new pass's own code." } },
   });
   expect(text).toContain("\n\n---\n\n**Trend:** converging — One major finding is left, in the new pass's own code.\n\n"
-    + "Critical and major findings, each full pass then its fix checks:\n- Standard pass 1: 0 → 0\n"
+    + "Critical and major findings, those sharing a cause key counted once, each full pass then its fix checks:\n- Standard pass 1: 0 → 0\n"
     + "- Standard pass 2: 1 (this look)\n\n"
     + "**Decisions**");
   for (const absent of ["Looks:", "Origins:", "Round ", "forecast", "material", "provisional"]) {
@@ -191,7 +212,7 @@ it("marks a current fix check as this look, labels a look before the first pass 
         successorRecommendation: "Check the repair.", reading },
     }).dispositionReportText;
   };
-  const series = "Critical and major findings, each full pass then its fix checks:\n";
+  const series = "Critical and major findings, those sharing a cause key counted once, each full pass then its fix checks:\n";
   expect(render(facts)).toContain(`${series}- Standard pass 1: 0 → 1 (this look)\n\n`);
   expect(render(facts, { kind: "baseline", rationale: "The first pass found none; its fix check found one." }))
     .toContain("**Trend:** baseline — The first pass found none; its fix check found one.\n\n"

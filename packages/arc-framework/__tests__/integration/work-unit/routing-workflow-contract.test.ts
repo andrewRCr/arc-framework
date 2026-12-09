@@ -254,7 +254,7 @@ describe("routing workflow contract", () => {
   it("explains who can write and read personal captures when retaining or adding them", async () => {
     const [workflow, capture] = await Promise.all([shipped(drain), shipped(inboxSkill)]);
     const retention = section(workflow, "- **Retain (escape-hatch)**", "- **Execute-now atomic**");
-    const writing = section(capture, "5. Write it.");
+    const writing = section(capture, "3. Write the entry.");
 
     expect.soft(retention).not.toContain("private-until-vetted");
     expect.soft(writing).not.toMatch(softWrappedProse("The personal inbox is yours alone"));

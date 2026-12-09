@@ -118,6 +118,11 @@ Author each finding's narrative so the report stands without the raw review:
 - `rationale` — how the finding was verified: the source check, probe, or search behind the verdict.
 - `openQuestions` — what remains for the approver, when anything does.
 
+Give the verified findings one cause explains ([review-model § Shared causes][shared-causes]) the same `cause`: a short
+lowercase key, such as `cohort-selection`, on each of its instances in the set. A look's trend counts a cause's critical
+and major instances as one finding, and each instance's status line shows the key. Leave it out where no cause is
+shared.
+
 The command renders `payload.dispositionReportText` and `payload.dispositionEvidenceText` in the
 [disposition-report][disposition-report] shape. Emit the report verbatim unless a configured `disposition-report`
 override replaces or extends presentation. Show it as text in your reply to the approver — never a file path, link, or

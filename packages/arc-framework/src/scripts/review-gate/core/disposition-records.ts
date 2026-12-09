@@ -16,6 +16,8 @@ const ReferenceSchema = z.string().trim().min(1);
 export const DispositionTitleSchema = z.string().trim().min(1).max(160);
 /** The reviewer's claim in plain words, stated before ARC's verdict on it. */
 export const DispositionIssueSchema = z.string().trim().min(1).max(1024);
+/** A short key the triage gives every finding of one cause, so a look's trend counts the cause once. */
+export const DispositionCauseSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/u);
 
 const DispositionReportItemFieldsSchema = z.strictObject({
   findingId: ReviewFindingIdentitySchema,
@@ -35,6 +37,7 @@ const VerifiedDispositionSchema = DispositionReportItemFieldsSchema.extend({
   sourceVerification: z.literal("verified"),
   verifiedSeverity: ReviewSeveritySchema,
   verifiedNit: z.literal(true).optional(),
+  cause: DispositionCauseSchema.optional(),
   disposition: FindingDispositionSchema,
   gating: z.enum(["blocking", "record-only"]),
 });

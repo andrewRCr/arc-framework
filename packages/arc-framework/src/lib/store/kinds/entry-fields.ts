@@ -5,6 +5,21 @@ export { drawId as drawEntryId } from "../concurrency/stamp.js";
 
 /** Fields owned by the shared entry grammar, including compatibility-only disposition. */
 export const ENTRY_FIELDS = ["Id", "Created", "Remind", "Hold", "WU_Target", "Shapes", "Cites", "Disposition", "Inbox", "Rank"] as const;
+/** A field owned by the shared entry grammar. */
+export type EntryField = (typeof ENTRY_FIELDS)[number];
+/** What each managed field's value must be, as refusals and entry templates state it. */
+export const ENTRY_FIELD_GRAMMAR: Readonly<Record<EntryField, string>> = {
+  Id: "eight lowercase hexadecimal digits, which arc route stamps on a new entry",
+  Created: "a date as YYYY-MM-DD, which arc route stamps",
+  Remind: "`true`, or leave the field out",
+  Hold: "`true`, or leave the field out",
+  WU_Target: "a work-unit slug, the slug followed by (planned) or (provisional), or TBD",
+  Shapes: "one line naming the decision or section the entry shapes",
+  Cites: "the cited entry's Id: eight lowercase hexadecimal digits",
+  Disposition: "a non-empty value",
+  Inbox: "personal or project",
+  Rank: "a non-empty value",
+};
 /** Personal captures retain these fields when moved into an Errand description. */
 export const PERSONAL_FIELDS = ["Created", "Remind", "Hold", "WU_Target", "Shapes"] as const;
 /** The capture gates' exact top-level target spellings; the managed field reads with or without a backticked value. */
@@ -92,7 +107,7 @@ export function writeEntryFields(raw: string, changes: Readonly<Record<string, s
   if (identity !== undefined) existing.Id = identity;
   const fields = { ...existing, ...changes };
   for (const [field, value] of Object.entries(fields)) {
-    if (value !== undefined && !validEntryFieldValue(field, value)) throw new Error(`Invalid ${field} entry value: ${value}`);
+    if (value !== undefined && !validEntryFieldValue(field, value)) throw new Error(invalidEntryFieldValue(field, value));
   }
   const kept = attachTrailingEntryComments(initial.header, withoutVisibleLines(initial.body, (line) => fieldOnLine(line) !== undefined), newline);
   const body = kept.body.split("\n");
@@ -185,6 +200,15 @@ export function entryVersion(entry: { section: string; bytes: string }): string 
   return `v1:${createHash("sha256").update(entry.section).update("\0").update(entry.bytes).digest("hex").slice(0, 16)}`;
 }
 
+/** State a malformed field value with the grammar its field takes.
+ * @param field - Field label.
+ * @param value - Decoded value the grammar refuses.
+ * @returns The refusal's condition.
+ */
+export function invalidEntryFieldValue(field: string, value: string): string {
+  const grammar = (ENTRY_FIELD_GRAMMAR as Readonly<Record<string, string>>)[field];
+  return `Invalid ${field} entry value: ${value}${grammar === undefined ? "" : ` — ${field} takes ${grammar}.`}`;
+}
 /** Validate the value shape owned by one managed field.
  * @param field - Field label.
  * @param value - Decoded value.

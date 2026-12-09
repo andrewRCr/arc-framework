@@ -295,6 +295,8 @@ describe("reconcileWorkUnitWorktree — spawn", () => {
       ["git", "worktree", "add", expectedPath, "-b", "plan/demo-wu", "main"],
       ["git", "worktree", "list", "--porcelain", "-z"],
       postCreateCommand,
+      ["git", "rev-parse", "--path-format=absolute", "--git-path", "hooks"],
+      ["git", "config", "--get", "core.hooksPath"],
       ["git", "rev-parse", "--git-path", "info/exclude"],
     ]);
   });
@@ -369,6 +371,8 @@ describe("reconcileWorkUnitWorktree — spawn", () => {
     expect(events).toEqual([
       ["git", "worktree", "add", expectedPath, "-b", "plan/demo-wu", "main"],
       postCreateCommand,
+      ["git", "rev-parse", "--path-format=absolute", "--git-path", "hooks"],
+      ["git", "config", "--get", "core.hooksPath"],
       ["exists", join(primaryPath, ".codex")],
       ["copy", join(primaryPath, ".codex"), join(expectedPath, ".codex")],
       ["exists", join(primaryPath, ".claude")],

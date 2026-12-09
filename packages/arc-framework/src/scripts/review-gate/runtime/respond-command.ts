@@ -43,6 +43,7 @@ import {
   type ErrandReviewBinding,
 } from "../core/advisory-records.js";
 import {
+  DispositionCauseSchema,
   DispositionIssueSchema,
   DispositionTitleSchema,
   type DispositionSourceContext,
@@ -140,6 +141,7 @@ const AuthorDispositionSchema = z.union([
     sourceVerification: z.literal("verified"),
     verifiedSeverity: ReviewSeveritySchema,
     verifiedNit: z.literal(true).optional(),
+    cause: DispositionCauseSchema.optional(),
     disposition: z.enum(["fix", "defer", "reject"]),
   }),
   AuthorDispositionFieldsSchema.extend({
