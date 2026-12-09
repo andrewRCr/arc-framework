@@ -94,6 +94,11 @@ and those renamed-path terms, and the tests that pin its literals pass.
         - `checkDecomposeHomes` (`lib/decompose/check-homes.ts`) tells people to allocate content to "a design unit or
           member", since `resolveHome` refuses an Errand (§ 1).
 
+- _Outcome:_ 152 sites read "design unit". Six that an Errand also reaches read "work item": review selection, hosted
+  invocation, the owning-checkout binding and the base-drift locus refusal. Two are kept under spec § Non-Goals and
+  allow-listed in the check: the Git worktree lock reason and the Last Completed value promotion seeds, which stored
+  state carries and code compares. Commit `0a9a3400ee`.
+
 ### `[ ]` **1.6 Visible text: the command surface, help and personal records — § 2.1**
 
 - _Goal:_ Every remaining visible literal reads in the decided terms: `arc --help`, each command's help and option text,
