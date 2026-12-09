@@ -108,16 +108,19 @@ computes for one:
 
 - prepare replays an admitted operation, following its lane attempt (`resolveStablePendingLocalReplay`);
 - pre-publication stops on a pending lane review (`refusePendingLaneReview`) and on a pending findings response
-  (`projectPrePublicationReview`);
+  (`projectPrePublicationReview`), and refuses with `lane-moved` when a lane attempt lands between its readiness read
+  and its write (`persistPrePublicationOutcome`);
 - the evidence check refuses a findings result with no approved dispositions (`bindReviewPolicyEvidence`);
 - Errand status refuses while a host reply is still owed (`pendingHostedSettlement`), and returns `blocked` for a
-  mismatched ceiling override;
+  mismatched ceiling override where the earlier result is unavailable (`missingHistoricalResultObligation`). Where it
+  is readable, an empty list resolves `no-op` before the override is checked, as it does today, and the claim settles;
 - the host's own review verdict, which `run-errand` surfaces at the final head.
 
 A work unit's review under way therefore holds until it is run, cancelled or answered, at the cost of that one piece
 of work. An Errand's drops except where one of these stops applies (D4). A prepare that read the list before it emptied
-and records its lane attempt afterwards counts as admitted and falls under the same stops. All of this arises only
-when a project empties the list during a review.
+and records its lane attempt afterwards counts as admitted and falls under the same stops. If that attempt lands during
+a pre-publication call, the `lane-moved` refusal costs one more pre-publication call, which then stops on the pending
+review. All of this arises only when a project empties the list during a review.
 
 Review status reaches either vehicle's obligation only once an exact pull request is open at the subject's head
 (`createReviewStatusPort`); before then it reports `blocked`, on every source list.
@@ -190,11 +193,13 @@ By default, code review runs for a work unit delivered as one change and for a c
 - **An Errand's review under way when the list empties.** It drops: `arc review resolve` returns `no-op` from the
   attempts its caller supplies, `run-errand` completes the lane on that result, and Errand status settles a pending or
   unanswered result at the exact head. What still holds it is D3's list of what stays, and the Owner's integration
-  approval. A prepared local operation for it stays recorded and is never run. This arises only when a project empties
+  approval. An operation admitted before the switch can still be run and attested from its prepare reply or a replay;
+the Errand's lane no longer waits on it, and nothing is added to stop it. This arises only when a project empties
   the list during an Errand's review. Whether it should hold is decided where the Errand's review route is designed,
   in `review-orchestration-right-sizing` (inbound `037c7786`).
 
-ADR: none, temporary. Each limit is current behavior that later work may change.
+ADR: none, temporary. The first five limits are current behavior that later work may change. The sixth follows from D3
+and is `review-orchestration-right-sizing`'s to change (`037c7786`).
 
 ### D5 — What the shipped texts say
 
@@ -367,8 +372,9 @@ cases found in review for criteria 5 to 9, each with its command.
 6. With `review.standard_sources: []` and an exact pull request open at the subject's head, review status reports
    `routedObligation.state` as `settled` for a `full`-protection Errand claim in place of `review-required` and
    `approval-required`: with no recorded progress, with recorded passes at a moved head, with a pending or unanswered
-   result at its head, and at its ceiling with no override. A claim with a host reply still owed, or at its ceiling with
-   a mismatched override, keeps today's result. For a work unit with no stored
+   result at its head, at its ceiling with no override, and at its ceiling with a mismatched override whose earlier result
+   is readable. A claim with a host reply still owed, or at its ceiling with a mismatched override whose earlier result
+   is unavailable, keeps today's result. For a work unit with no stored
    reservation and its other prerequisites settled, including one that retains a local attempt,
    `arc review pre-publication` returns `candidate-publish-ready` with no reservation, and review status, once its pull
    request is open, reports `routedObligation.state` as `settled`. With a findings response pending, pre-publication
