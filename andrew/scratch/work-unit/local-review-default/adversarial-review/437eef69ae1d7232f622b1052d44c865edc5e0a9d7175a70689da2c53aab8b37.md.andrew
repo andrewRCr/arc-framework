@@ -1,0 +1,52 @@
+findings:
+
+  - title: D3 no longer gives the frequency and full recovery cost of its observable race stops
+    severity: major
+    locus: review-input/spec-local-review-default.md:112–131 and review-input/notes-test-inventory.md:44–58.
+    evidence: `review.ts:4499–4502` snapshots progress before composing. `pre-publication-lane-preparation.ts:29–32,66–85` stops on a pending attempt seen in composition. `review-pre-publication-persistence.ts:43–51` compares the snapshot again under the lane lock, and `review.ts:4411–4423` maps the internal `lane-moved` result to a public `invalid-input` refusal with a pre-publication remedy. `publish.ts:94–97,131–141` adds a separate stale-readiness refusal after persistence. The inventory distinguishes those windows. D3 gives the publish retry sequence and the frequency of the two stated limits, but gives no frequency for the observable stops and omits the extra reread and possible pending-review stop after the locked check refuses.
+    rationale: A pass seen in composition requires handling the operation and re-entering pre-publication. A pass first seen at the readiness write costs a fresh pre-publication call, which can stop while the same operation is still pending. A pass first seen at publish adds a publish retry. State the triggering conditions, expected frequency and cost of each stop. A fresh additional pass after the readiness write also needs an admission that can actually succeed, such as one under a nonempty list before it is emptied. Authorization alone cannot admit a fresh unreserved pass against live `[]` under D3.
+    fails: Closure of A3 and the supplied frequency-and-cost standard for fail-closed rereads.
+
+  - title: The singleton publication handoff can miss a newly admitted pass in the same clone
+    severity: major
+    locus: review-input/spec-local-review-default.md:112–131 and review-input/notes-test-inventory.md:47–60.
+    evidence: `handlers/lifecycle-delivery-review.ts:697–730` holds the lane lock for the `arc publish` transition, then releases it. Local prepare still resolves an Integrating work unit by its branch and gets Candidate lineage from its boundary (`hosts/local/live-context.ts:53–85,114–118`, `runtime/local-review-subject.ts:46–52`). `lib/delivery/entry-inspection.ts:728–760` returns `not-applicable` for the no-plan route. `integrate-work-unit.md:75–83,116–143` resumes an Integrating singleton with no PR at the push and PR-creation steps, without repeating `arc publish` or pre-publication. For the in-repo backend, even a repeat publish on the already-transitioned boundary returns or finalizes before the progress check (`lib/work-unit/verbs/publish.ts:366–410`).
+    rationale: An otherwise admissible additional pass can record its attempt after `arc publish` releases the lock and before the resumed workflow opens the PR. If the list is then emptied, the ordinary continuation can publish while that pass is pending in the same clone with the same CLI. The inventory's after-write case only holds when the attempt lands before publication's last progress check. State the remaining interval as a limit, including its triggering conditions, the loss and the route to closing it. `draft-review-orchestration-right-sizing.md` § After the head moves assigns a fresh closure read to resumed publication.
+    fails: Closure of A2 and A3, propagation across the publication retry and resume paths, and completeness of the stated limits.
+
+  - title: D3 attributes the saved source list to local prepare's empty-list fallback
+    severity: minor
+    locus: review-input/spec-local-review-default.md:85–99 and review-input/notes-test-inventory.md:19–20.
+    evidence: `runtime/local-reserved-obligation.ts:53–62` returns a singleton reservation's obligation. `runtime/local-prepare-composition.ts:101–111,145–167` reads the live list and, when it is empty, forces `delegated-agent` by default and supplies a one-source list to policy. Delivery-member prepare separately validates its reserved source and status action and bypasses ordinary policy admission (`runtime/local-prepare-delivery-admission.ts:13–41`, `runtime/local-prepare.ts:486–496`). `status-singleton.ts:50` and hosted request admission in `handlers/review.ts:3487–3489` do use the saved list.
+    rationale: The repair's summary of existing behavior conflates the reserved obligation with the fallback list. The prepare bullet and the test inventory already specify the current singleton fallback, so no decision rests on the incorrect summary.
+    fails: Behavioral grounding of the reservation's readers.
+
+  - title: D4 counts an unresolved host thread as a remaining ordinary Errand stop
+    severity: major
+    locus: review-input/spec-local-review-default.md:202–213, especially the safeguards stated after a same-head drop.
+    evidence: In both copies of `run-errand.md`, Step 5 at lines 434–443 reads and surfaces `hostReview` for all full Errands. Its instruction to inspect unresolved conversations at lines 445–450 belongs to the Owner-directed stop, and the dismissal path at lines 438–441 checks threads only for dismissal. The GitHub reader at `hosts/github/host-review.ts:12–18,63–77` queries the review decision and writer reviews, with no thread query, and returns `clear` for an approved or absent review verdict. `errand-merge.ts:800–802` delegates the merge to the host. The same-head status branch in `status-errand.ts:895–899` gives D3 the `review-required` result it maps to `settled`, while `respond-command.ts:2611–2626` can still offer settlement.
+    rationale: An ordinary Errand can report settled at its exact head while a provider thread is open and the host verdict is clear. A host rule that requires thread resolution can still block the merge. ARC can also expose the thread if the session separately reaches settlement. D4 overstates the safeguards that bound the accepted loss. Distinguish the surviving ARC paths from host enforcement and state that the ordinary route can leave the thread open.
+    fails: Closure of A1, behavioral grounding of shipped workflow behavior, and accuracy of the stated loss.
+
+  - title: A failed settings read can leave an Errand pass pending at landing
+    severity: major
+    locus: review-input/spec-local-review-default.md:202–213 and 359–363, and review-input/notes-test-inventory.md:89–91.
+    evidence: `lib/config/status-reader.ts:119–139,155–159` substitutes the catalog default and returns a warning to its caller. `runtime/local-prepare-composition.ts:145–166` and `handlers/review.ts:1519–1532` take the settings and discard that warning. Once an explicit `[]` is readable again, `run-errand.md:237–239` closes the lane on `no-op` and the current-head pending attempt takes the `review-required` branch in `status-errand.ts:895–899` that D3 changes to `settled`.
+    rationale: With a file that always says `[]`, a transient admission read error can allow a new pass after the upgrade. Once the file is readable the ordinary Errand route can proceed without running or cancelling it. The repaired consequences price a run or cancel once the file reads again, and D4's trigger omits this case. The review commands also supply no settings-read warning on these paths. State when recovery holds a pass and when the review can drop, with the frequency of this trigger described as unmeasured if it is unknown.
+    fails: Closure of A5, propagation into D4, and accuracy of the cost and frequency of the stated limit.
+
+  - title: The retained missing-dispositions refusal emits no recovery command
+    severity: minor
+    locus: review-input/spec-local-review-default.md:114–118 and criterion 7.
+    evidence: `policy/review-policy-evidence.ts:382–396` throws a plain error when a terminal findings producer has no approved disposition record. `handlers/review.ts:1882–1889` uses `reviewResolveError` and `reviewResolveRemedy`, whose cases in `runtime/review-policy-remedy.ts:227–253,276–288` supply no remedy for that error. `handlers/review-handler-errors.ts:99–109` omits the remedy when no handler provided one.
+    rationale: Direct Errand resolve fails closed on this input and emits the condition without an owning command. Criterion 7 already asks to preserve that refusal, so no decision rests on the general claim that every retained stop names a recovery command.
+    fails: Behavioral grounding of the stop's public result.
+
+withstood:
+
+  - The current-head and historical-producer Errand status cases are distinct. The verified-fix fixture at `review-status-errand-correction.test.ts:843–857` checks the historical refusal, and the new current-head test case calls for asserting settled status and the still-available `settle-hosted` response independently.
+  - The pending pass is clone-local on the off-branch backend. `NativeReviewInFlightStateStore.readOperation` composes the local execution record with portable outcome and evidence records, and `readReviewReadinessBinding` takes pending attempts from that local view. The supplied Errand walk also records an admission under `[]` on the old CLI, which supports the upgrade exposure independently of a list edit.
+  - The base-reconcile instruction and criterion 10 name both matching copies of `run-errand`. The direct reserved work-unit resolve case correctly uses live settings, and the pre-publication recomposition case separately tests the saved order. The repository-switch condition matches the draft and the origin sentence now distinguishes the workflow route from the direct command.
+  - D7 names the three disclosure limits and leaves the default's landing condition on the isolation contract. The evaluator-isolation draft's “In a chunked pass” and “Scope boundary” support the input, output, and contributor-coverage handoffs named there.
+
+verdict: Material gaps remain in the Pass 3 repairs to the local-review-default outline and test inventory at fold scope. Runner independent. No session files loaded. Both kept version pairs were compared, with source traced at `a6cb1bece0` and the supplied walk evidence checked. ARC's state store and the separate capture and inbound entries were unavailable in this clone.
