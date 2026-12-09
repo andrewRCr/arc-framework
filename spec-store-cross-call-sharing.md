@@ -143,9 +143,14 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   whose answer is every live unit (`arc status --project`) as live units grow. Until a persisted index sets its own
   measure, the project's live-unit count is watched at each inbox drain, against a precautionary threshold of about 250
   to 300 live units rather than a measured crossing.
-- **The change window's own parse and a projection's long catch-up.** `store.changes` already parses each metadata blob
-  once a window (its per-window `HistoricalReadMemo`, created in `collectChangeEvents`), and a far-behind checkout's
-  catch-up is unchanged here.
+- **The change window's own parse.** `store.changes` already parses each metadata blob once a window (its per-window
+  `HistoricalReadMemo`, created in `collectChangeEvents`).
+- **View selection's two listings.** `readViewInventory` (`lib/store/projection/view-selection.ts`) lists active work
+  units and active Errands at one version only in the cohort view or after an incomplete re-plan, which no measured run
+  reaches (the default view is `mine`). Each listing loads that version's snapshot view (`snapshotView`), about 130 ms
+  apiece on a 177-ref store as measured on 2026-12-08. Sharing that load is left to a later change.
+- **A projection's long catch-up.** On a 2,000-unit store a 1,500-commit catch-up takes minutes; it is the case a
+  projection rebuild answers.
 - **The review commands' reads** (`arc review local prepare`, `attest` and their movement checks).
 - **Delivery.** `deliveryPosition` keeps its own stores and movement checks. The one change in delivery code is the
   landing fetch's empty refmap (§ 2.3).
@@ -335,8 +340,9 @@ store, never through the session. In a command with no pull, the session opens a
 
 The handle passes a write to the live store, ending the session first (§ 2.3). Every reader the context creates before
 the session opens reads through the handle, not the store it was given: `readUserInbox` in `createSessionStatusContext`
-among them. The default sync port that context creates (`storeSync`, whose `pull` and `maintain` close over the store)
-keeps the live store, since it is the pull.
+among them, and the status command's projection view status (`readProjectionViewStatus`) reads through it too. The
+default sync port that context creates (`storeSync`, whose `pull` and `maintain` close over the store) keeps the live
+store, since it is the pull.
 
 **The compaction seed shares the run's session.** The pre-compaction hook's `arc status --session-init
 --write-compaction-seed` run writes the seed (`emitCompactionSeed`, called from `writeSessionCompactionSeed` in
@@ -671,34 +677,16 @@ today. That needs another ARC command in a checkout of the same repository to wr
 expected rarely, and it costs the pull's restart. The check adds no Git start, since the capture is one the pull takes
 today.
 
-### 7. Command start and fan-out
+### 7. One checkout observation for `holders`' callers
 
-- **View selection's two listings share one load.** `readViewInventory` (`lib/store/projection/view-selection.ts`) lists
-  active work units and active Errands at one version, the anchor it takes from its source. It runs at a full rebuild,
-  which answers both from the projection's held inventory (`readProjectionInventory`), and at an incremental refresh in
-  the cohort view or whose re-planned listings came back incomplete (`desiredProjectionPaths` passes a scope only for a
-  complete, non-cohort re-plan). There each listing at the anchor loads that version's snapshot view
-  (`listSnapshotRecords` calls `snapshotView` for each), about 130 ms apiece on a 177-ref store as measured on
-  2026-12-08. The two listings share one load: `readViewInventory` holds the anchor's loaded view for its own call, an
-  explicit object obtained from the ref backend beside the read session, and lists both kinds from it. A listing that
-  finds the bound store gone reloads the view at the new location, as `restartOnVanishedStore` restarts a listing today,
-  and the reload replaces the held view, so no listing mixes two locations. This is no read session: it captures no
-  tips, retains no version and adds no refusal. A source with no such view, the in-repository backend's, lists as today.
-  The anchor does not change: at the start hook it is taken after the write-back, which `startUnderLease` runs before
-  the refresh, and in a fan-out it is the round's one version, which `runProjectionFanOut` takes once and
-  `refreshTarget` passes to the writer and each sibling. The status command's own view read (`view-status.ts`) reads
-  through the command's session.
-- **One supplied checkout observation for `holders`' callers.** `holders` already serves a supplied
-  `CheckoutObservation` without another scan (`lib/locus/lifecycle-ports.ts`), and the session binding constructs its
-  locus ports without one (`handlers/status/store-session.ts`), so each qualifying item can start `git worktree list`.
-  The command supplies one observation to those callers: the store-backed in-flight derivation, paused work and
-  materializable work, which run in the primary checkout and in a checkout holding no unit. The other scans keep theirs:
-  `resolveBaseCheckoutLocus` (`lib/git/base-branch-sync.ts`), `acquireDerivedLocusEvidence`
-  (`lib/locus/derived-evidence.ts`), the roster (`runWorktreeRoster`), the stale-worktree sweep and
-  `resolvePrimaryWorktreePath`, and the fan-out's own observation (`lib/store/projection/fan-out.ts`). Session start in
-  a unit's checkout ran four `git worktree list` starts at `1c28661657`, none of them `holders`'.
-- **A long catch-up is outside the bar.** On a 2,000-unit store a 1,500-commit catch-up takes minutes; it is the case a
-  projection rebuild answers, not this design.
+`holders` already serves a supplied `CheckoutObservation` without another scan (`lib/locus/lifecycle-ports.ts`), and the
+session binding constructs its locus ports without one (`handlers/status/store-session.ts`), so each qualifying item can
+start `git worktree list`. The command supplies one observation to those callers: the store-backed in-flight derivation,
+paused work and materializable work, which run in the primary checkout and in a checkout holding no unit. The other
+scans keep theirs: `resolveBaseCheckoutLocus` (`lib/git/base-branch-sync.ts`), `acquireDerivedLocusEvidence`
+(`lib/locus/derived-evidence.ts`), the roster (`runWorktreeRoster`), the stale-worktree sweep and
+`resolvePrimaryWorktreePath`, and the fan-out's own observation (`lib/store/projection/fan-out.ts`). Session start in a
+unit's checkout ran four `git worktree list` starts at `1c28661657`, none of them `holders`'.
 
 ### 8. The ref-update session
 
@@ -756,12 +744,12 @@ Build order:
    show it measures each part (§ 1.3). That first Linux-leg run records where hosted Linux stands against the bar before
    anything is built.
 2. The read session (§ 2), reads sized by need (§ 3), former names (§ 4) and identity by composition (§ 2.10).
-3. The unit-scoped user-reference slot (§ 5), the pull's skip (§ 6) and command start's changes (§ 7).
+3. The unit-scoped user-reference slot (§ 5), the pull's skip (§ 6) and the supplied checkout observation (§ 7).
 4. The ref-update session (§ 8).
 5. The bounds set from the fixture's measurements, and the two decision records below.
 
 Review chunks: the check and fixture; the read session with reads sized by need and identity; former names; session
-start's report scope; the pull's skip; command start and fan-out; the ref-update session.
+start's report scope with the supplied checkout observation; the pull's skip; the ref-update session.
 
 ### 10. Decision records
 
@@ -782,7 +770,7 @@ start's report scope; the pull's skip; command start and fan-out; the ref-update
 - **The state-storage cohort's shared contracts** (`cohort-state-storage.md` § Shared contracts) gain the transition
   record's `aliases`.
 - **No ADR:** the pull's skip (a tactical choice inside the merge, whose results and refusals keep their shape);
-  identity by composition, the supplied checkout observation and view selection's one capture (obvious from the code);
+  identity by composition and the supplied checkout observation (obvious from the code);
   the unit reconcile's apply (it keeps today's guards); the boundary, the build order and the dropped capture reuse
   (temporary planning choices).
 
@@ -868,8 +856,7 @@ scope awaits it before removing directories (§ 8, condition 4).
 - **The pull's skip,** in the pull and in a remote re-copy: an equal tip is skipped with no lock taken; a ref moved
   during the merge restarts the pull; the expected final value of a route's source, a routed destination and a rebuilt
   quarter; the deadline test at a skipped ref; a held lock on a skipped ref neither refuses nor times out the pull.
-- **View selection:** an incremental refresh in the cohort view loads the anchor's snapshot view once for both listings,
-  and a store moved between the two listings reloads it at the new location.
+
 - **The ref-update session:** consecutive transactions share one process; a failed transaction ends it with today's
   refusal and the next opens a new process; a directory event closes it; the scope awaits the process on success,
   refusal, error and interrupt; a configuration-changing command in the call closes it; admission past the clock end
