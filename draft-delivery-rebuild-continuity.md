@@ -92,8 +92,10 @@ recorded beside the original, never edited into agreement.
    the top's rewrite. Loss: a conflict the top's base merge already resolved is resolved again per member (about a third
    of recorded refresh and absorption merges carried a resolution), partly recovered by `rerere`; it returns once the
    top is rewritable (`history-policy`).
-2. **Where the driver and the inert projection layer go** (scope, through `project-manager.ARC`): this unit, or
-   `delivery-observe-attest`, whose draft asks to decide at planning whether this unit folds in.
+2. **Where the driver and the inert projection layer go.** Decided (the Owner, 8:33 am CT, "yes, ok, agreed", relayed by
+   `project-manager.ARC`): this unit takes a thin member-authoring driver, which runs Git, stops on conflict and
+   continues typed; `delivery-observe-attest` keeps the inert projection layer's deletion and host-authoritative stack
+   order, and holds both through an inbound entry `project-manager.ARC` routed there. It presumes fork 1(a).
 3. **Three scope admissions** (the Owner's call): `b082df4c` (whole-target review scope for a member), `fc876e9d`
    (a cross-file fix at the authoring rebind), `71f74dd2` (a member's disclosure line; a rebuilt member's stale route).
    Lean: admit all three, since a member is reviewed as any change.
