@@ -1,0 +1,30 @@
+findings:
+
+  - title: The off check promises public status before its host precondition
+    severity: major
+    locus: D3's status paragraph and success criterion 6
+    evidence: `packages/arc-framework/src/scripts/review-gate/status-composition.ts:785–818` requires an exact open change request before target status reads the routed obligation. The `--work-unit` route only accepts a `delivery-status-required` boundary (`status-composition.ts:905–927`). `status-unreserved-obligation.ts:15–19` settles the routed obligation, and `status.ts:1662–1677` can report pending or failed checks independently. The existing pre-publication status test supplies an exact open request in its host stub (`packages/arc-framework/__tests__/integration/review-status-base-movement.test.ts:166–178,406–419`).
+    rationale: An explicit-empty singleton can reach `candidate-publish-ready` with `reservation: null` and still get `blocked` from public review status while its branch has no pull request. An Errand with no exact open pull request cannot reach its obligation reader either. Require an exact open change request for the status step and assert `routedObligation.state`. Otherwise the criterion can drive a change to status routing or a test that bypasses the host precondition.
+    fails: Closure of T2, behavioral grounding, and binding completeness of the public-command check.
+
+  - title: The reservation check can pass by replaying a boundary without recomposing it
+    severity: major
+    locus: Success criterion 7 and `review-input/versions/notes-test-inventory.settled.md:23–26`
+    evidence: `packages/arc-framework/src/handlers/review.ts:4451–4465` can return a stored boundary before `compose` runs. `packages/arc-framework/src/handlers/review-pre-publication-progress.ts:59–82` replays it when the Candidate and readiness binding still match. That binding hashes review records and in-flight attempts (`packages/arc-framework/src/lib/store/kinds/review/integration-boundary/readiness.ts:31–53`). Source restoration runs after successful composition in `handlers/review.ts:4224–4241`. The E2E case at `packages/arc-framework/__tests__/e2e/publication-spine.e2e.test.ts:1527–1568` exercises recomposition from a `candidate-review-pending` boundary and observes the ordered reservation in the new publish-ready envelope.
+    rationale: Changing the live list to `[]` while keeping the Candidate and progress current can return the saved reservation on replay even if recomposition stops restoring it. The inventory needs separate cases for replay and recomposition, with the latter asserting the retained source order in the newly composed envelope. This also distinguishes a recorded local attempt that reaches composition and is rejected from one whose settled boundary replays.
+    fails: Closure of T3 and binding completeness of the public-command check.
+
+  - title: D7 overstates who relays a local evaluator's result today
+    severity: minor
+    locus: D7, final sentence of the landing exception
+    evidence: `packages/arc-framework/arc/system/methods/code-review.md:79–87` directs the evaluator to submit its result to `arc review local attest -`. `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts:44–51,195–210,389–408` validates the supplied result against the admitted operation and checkout authority regardless of which session submits it. The supplied walk keeps the evaluator report, evaluator command log and attestation request separately under `review-input/walk-evidence/walk-work-unit/`. The evaluator command log contains no attestation invocation.
+    rationale: The residual case depends on caller-supplied results lacking process provenance. The statement about every local review turns an available relay path into a universal account of the current handoff. Describe the retained result-submission boundary so the prerequisite does not prescribe an authoring-session relay where the evaluator can submit directly.
+    fails: Behavioral grounding of a shipped-behavior claim added by T1. The accepted residual case still exists.
+
+withstood:
+
+  - D7 admits the exact change and governing context and extends the author-report restriction to any contributing evaluator. That reaches the chunk and seam reports consumed by the aggregate under `code-review-standard.md:46–59`. The landing test is stated as an expected prerequisite, and the deferred relay-integrity case is explicit.
+  - Criterion 8 checks both hosted remedies at the boundary the workflow uses. `resolveReviewPolicy` can reserve a hosted-only or hosted-first source for a whole-target private member. `projectPrePublicationReview` binds the reservation to the delivery plan, and `persistPrePublicationOutcome` writes it before `candidate-publish-ready` is reported.
+  - D3's exception preserves the refusal outcome when the recorded same-head retry reaches a bound lookup failure. The T5 inventory checks that case with the host remedy and omits the fresh-subject `[]` alternative. `resolveSettlementPolicyAdmission` and `resolveLocalPolicyTarget` distinguish that retry from replay and a coordinate-free local fallback.
+
+verdict: The fourth local-review-default fix check found material gaps in the public status and recorded-reservation acceptance checks. Fold scope, independent runner, no session files loaded. Traced source at `a6cb1bece0` and read supplied walk evidence.
