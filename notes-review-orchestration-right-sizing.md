@@ -920,3 +920,12 @@ The draft holds each decision, by subject. Settled so far:
 - **`delivery-rebuild-continuity`'s D1 (8:31 am CT):** this spec states only review's moved-head form in
   `strategy-integration`; that unit writes the general covered-input sentence and sends its wording before either spec
   fixes it. Review's form is the content comparison (D1.3), so base movement alone can end a carry.
+- **Result (returned 8:52 am CT).** The seam report holds 75 findings (9 critical, 47 major, 19 minor) and carries all
+  58 scoped entries; merging 10 overlaps leaves 65 distinct. Every reviewer probe reproduced when rerun. The
+  `frontline-lane-removal` draft was missing from the review clone (it sits under `active/in-flight/`), so the reviewers
+  left claims resting on it ungraded; the session checked the three findings that touch it against that draft. Look
+  files, by hash: prompts `ffbc50ac9472`, `317fc4480927`, `a048e6fa1db9`, `81673e11637e`; reports `b07452e0f09f`,
+  `651a3e85e4b4`, `77d775886c3e`, `56ca2384dff4`; ended-loop findings `9da82d4ac8e9`.
+- **Where the material findings land.** Of the 47 distinct critical and major findings, 28 sit on text written by loop
+  1's fixes, including 7 of the 8 critical ones; about a quarter of the spec's sentences are new since loop 1. The
+  hosted fallback of the read-source rule draws findings in a third consecutive look.
