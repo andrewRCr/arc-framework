@@ -86,8 +86,8 @@ One case keeps today's behavior: a work unit whose publication boundary holds a 
 reserved sources where the code applies them today: in pre-publication's composition
 (`applyCarriedStandardReviewReservation`), the singleton's review status, the hosted request's admission and the
 findings response, since hosted review does not change here. A reserved singleton's prepare keeps the empty-list
-fallback (Local prepare, below). Direct `arc review resolve` for a work unit reads the live list, today and after this change, so
-with an empty list it returns `no-op` for a reserved work unit too; today it fails the list check.
+fallback (Local prepare, below). Direct `arc review resolve` for a work unit reads the live list, today and after this
+change, so with an empty list it returns `no-op` for a reserved work unit too; today it fails the list check.
 
 - **The policy.** With an empty list, `resolveReviewPolicy` resolves the standard lane `no-op` before it checks the
   request against the list: neither recorded attempts (`validateConfiguredAttempts`) nor a forced source fail it. That
@@ -213,14 +213,14 @@ By default, code review runs for a work unit delivered as one change and for a c
   respond` still offers that thread's `ready-to-settle / settle-hosted` action. What still stops it: a host reply that
   an earlier head's result owes (`pendingHostedSettlement`), a mismatched ceiling override where status refuses before
   the policy runs, the other stops D3 keeps, the host's own review verdict, which `run-errand` surfaces at the final
-  head, and the Owner's integration approval. The ordinary route does not surface an unresolved host thread: it can
-  stay open, and it blocks the merge only where the host itself requires threads to be resolved. An operation admitted before the switch can still be run
-  and attested from its prepare reply or a replay; the Errand's lane no longer waits on it, and nothing is added to stop
-  it. It needs a project to empty the list during an Errand's review, a pass admitted under `[]` before the upgrade,
-  or a pass admitted on a failed configuration read.
-  `review-orchestration-right-sizing` makes it hold: its closure reads the looks recorded at the head, not the list
-  as it stands (its draft, § Design, The sequence up to publication; folded from `037c7786`, the Owner, 8:51 pm CT).
-  Until that unit lands, the loss is as stated here.
+  head, and the Owner's integration approval. The ordinary route does not surface an unresolved host thread: it can stay
+  open, and it blocks the merge only where the host itself requires threads to be resolved. An operation admitted before
+  the switch can still be run and attested from its prepare reply or a replay; the Errand's lane no longer waits on it,
+  and nothing is added to stop it. It needs a project to empty the list during an Errand's review, a pass admitted under
+  `[]` before the upgrade, or a pass admitted on a failed configuration read. `review-orchestration-right-sizing` makes
+  it hold: its closure reads the looks recorded at the head, not the list as it stands (its draft, § Design, The
+  sequence up to publication; folded from `037c7786`, the Owner, 8:51 pm CT). Until that unit lands, the loss is as
+  stated here.
 
 ADR: none, temporary. The limits describe behavior after this change. The fourth's refusal and the sixth limit come from
 this change, the sixth from D3 until `review-orchestration-right-sizing` lands; the rest are current
