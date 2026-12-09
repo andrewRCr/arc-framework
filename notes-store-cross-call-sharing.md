@@ -134,6 +134,40 @@ The planning and review history of this work unit.
     - Kept files: the reviewed draft as `140c167f….md` and notes as `86973ac6….md` under the identity's
       `reviewed-versions/store-cross-call-sharing/`; the prompt `dd8ec91b….md` under the work unit's scratch
       `adversarial-review/`.
+- **Pass 1 returned** 6:56 pm CT: 19 findings (reviewer: 2 critical, 14 major, 3 minor); runner independent. Each was
+  verified at source by the primary. Verified: 11 major, 8 minor. Report kept as `6429b089….md`.
+- **Dispositions, approved whole** (Owner, 7:11 pm CT: "ok, agreed, and yes to the fix check"). Every action is a fix
+  in place tagged local correction; none adds a mechanism. Label, the report's number, verified grade, origin, account:
+    - F1 (R2), major, decision 47: the unit apply's observations miss a record that arrives after planning. The limit
+      is stated (Q1, option b).
+    - F2 (R3), major, decision 46: the personal apply's check runs before its write. Sentence corrected (Q1, b).
+    - F3 (R4), major, decision 54: the go/no-go rested on bounds set after the build. **Decision 64** (Q2, option a):
+      the check and fixture are built first and the build is not conditional. Lost: skipping the build if the check
+      already passed, which 842 against 23,351 starts say cannot arise.
+    - F4 (R5), major, decision 56: the fixture's dependency names must each need a lookup.
+    - F5 (R6), major, decision 63: the unit reconcile misses a name between underscores. Decision 63 stands with that
+      second named loss (Q3, a); Errand capture `2ded3220` for the pattern.
+    - F6 (R7), major, decision 48: the session's reader closes before delivery's fetch and reopens (Q4, b).
+    - F7 (R8), major, decision 25: the Errand probe's project-wide listing leaves a unit's checkout; its warnings
+      show in the primary.
+    - F8 (R9), major, decision 49: `version()` returns the computed version; a read at it comes from the capture.
+    - F9 (R11), major, the draft's own recommendation: results are shared by reference under read-only types, with no
+      freeze claimed (Q5).
+    - F10 (R13), major, decision 50: the restart carries the first pull's result (Q6, b).
+    - F11 (R15), major, the draft's fold of inbound `915f593c`: view selection's own session is cut; the command's
+      session covers the direct caller (Q7).
+    - F12 (R1), minor (reviewer: critical), decision 57: the sentence about push is corrected; the skip stays for
+      every caller (Q8, a). No lock spans push's pull and its listing today, so the skip adds no outcome.
+    - F13 (R10), F14 (R12), F16 (R16), F17 (R17), F19 (R19), minor: over-stated claims cut. F15 (R14), minor: a line
+      for the spec. F18 (R18), minor: ADR-043 cited at `d0f7a97d37`.
+- **Trend named to the Owner:** sustained non-convergence. Former names and apply guards, delivery's fetch, the
+  go/no-go and stated lists each drew a material finding in all three loops; nine of this pass's findings sit in
+  text from decisions 46 to 63.
+- **Author grounding of the folds:** one correction. The fold for F9 first cited `kinds/meta/line-reading.ts` as a
+  parser result holding maps; that type is a table location, not shown to be in the parser's result, so the sentence
+  now rests on `RecordParser` returning `unknown`. The same wrong detail was in the report to the Owner.
+- **Fix check, round 1 since pass 1,** launched 7:14 pm CT (Owner, 7:11 pm). The pass is recorded with
+  `arc review adversarial record` once the round resolves and the Owner decides what follows.
 
 ## Moved from the draft at its consolidation
 
