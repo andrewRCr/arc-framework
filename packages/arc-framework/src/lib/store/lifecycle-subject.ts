@@ -35,7 +35,9 @@ async function readStoreSubject(checkoutRoot: string, store: Store, slug: string
   if (record.status === "refused" && record.refusal.code !== "not-found") return record;
   if (record.status === "ok" && record.result.conflicts.length > 0) {
     return { status: "refused", refusal: { code: "record-malformed", class: "recoverable", reference: record.result.reference,
-      rule: "lifecycle.meta-conflict", condition: `The named work-unit primary has unresolved conflicts: ${record.result.conflicts.map(reference => JSON.stringify(reference)).join(", ")}.`,
+      rule: "lifecycle.meta-conflict",
+      condition: "The named design-unit primary has unresolved conflicts: "
+        + `${record.result.conflicts.map(reference => JSON.stringify(reference)).join(", ")}.`,
       remedy: { text: "Resolve the named conflict records, then retry this status query." } } };
   }
   return { status: "ok", result: { backend: "store", view: view.result, record,

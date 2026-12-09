@@ -102,7 +102,7 @@ describe("rename request guards", () => {
       entry: entry("old-name"),
       dirty: false,
       prUrl: "[none]",
-    })).toThrow(/work-unit/iu);
+    })).toThrow(/design-unit/iu);
     expect(() => assertRenameSubjectPreconditions({
       subject: { kind: "work-unit", name: "old-name" },
       entry: entry("old-name", "completed"),

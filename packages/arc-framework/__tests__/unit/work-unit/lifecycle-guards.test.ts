@@ -110,7 +110,7 @@ describe("makeWorktreeOccupancyGuard", () => {
     const result = await guard(guardCtx(index, "demo", inPlaceInputs("feat/demo")));
     expect(result).toMatchObject({ ok: false });
     if (result.ok) return;
-    expect(result.message).toMatch(/already holds an active work unit `other`.*Active/i);
+    expect(result.message).toMatch(/already holds an active design unit `other`.*Active/i);
   });
 
   it("does NOT reject a fresh re-attach spawn (resume / start@parked) when the base checkout is occupied", async () => {
@@ -159,7 +159,7 @@ describe("makeWorktreeOccupancyGuard", () => {
     const result = await guard(guardCtx(index, "demo", createSpawn));
     expect(result).toMatchObject({ ok: false });
     if (result.ok) return;
-    expect(result.message).toMatch(/already holds an active work unit `other`.*Active/i);
+    expect(result.message).toMatch(/already holds an active design unit `other`.*Active/i);
   });
 
   it("passes when the only occupant is the target work unit itself (in-place)", async () => {

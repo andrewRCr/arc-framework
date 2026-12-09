@@ -181,8 +181,8 @@ export interface PublishParams {
 }
 
 const NOT_ACTIVE_REMEDY = (name: string): SpineRemedy => spineRemedy(
-  "Submission runs only from an Active work unit.",
-  "Confirm the work unit's lifecycle state",
+  "Submission runs only from an Active design unit.",
+  "Confirm the design unit's lifecycle state",
   ["arc", "status", name, "--json"],
 );
 
@@ -200,7 +200,7 @@ const PRE_PUBLICATION_REMEDY = (name: string): SpineRemedy => spineRemedy(
 
 const RECONCILE_REMEDY = (name: string): SpineRemedy => spineRemedy(
   "Tracked references reconcile before the publication boundary is written.",
-  "Apply the current work unit's reconcile",
+  "Apply the current design unit's reconcile",
   ["arc", "design-unit", "reconcile", name, "--apply", "--json"],
 );
 
@@ -211,7 +211,7 @@ const LAST_COMPLETED_REMEDY = (name: string): SpineRemedy => spineRemedy(
 );
 
 const PUBLISH_RESUME_REMEDY = (name: string): SpineRemedy => spineRemedy(
-  "A refused submission leaves the work unit resumable at the same boundary.",
+  "A refused submission leaves the design unit resumable at the same boundary.",
   "Resolve the reported failure, then re-run",
   ["arc", "publish", name],
 );
@@ -312,7 +312,7 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
   if (!slug.success) {
     return {
       status: "rejected",
-      reason: `\`${name}\` is not an active WU — nothing to publish.`,
+      reason: `\`${name}\` is not an active design unit — nothing to publish.`,
       remedy: NOT_ACTIVE_REMEDY(name),
     };
   }
@@ -327,7 +327,7 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
     if (meta.state !== "Active" && meta.state !== "Integrating") {
       return {
         status: "rejected",
-        reason: `\`${name}\` is not an active WU — nothing to publish.`,
+        reason: `\`${name}\` is not an active design unit — nothing to publish.`,
         remedy: NOT_ACTIVE_REMEDY(name),
       };
     }
@@ -345,14 +345,14 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
   } catch {
     return {
       status: "rejected",
-      reason: `\`${name}\` is not an active WU — nothing to publish.`,
+      reason: `\`${name}\` is not an active design unit — nothing to publish.`,
       remedy: NOT_ACTIVE_REMEDY(name),
     };
   }
   if (branch === null) {
     return {
       status: "rejected",
-      reason: `Cannot publish \`${name}\`: the active work unit does not name its branch.`,
+      reason: `Cannot publish \`${name}\`: the active design unit does not name its branch.`,
       remedy: NOT_ACTIVE_REMEDY(name),
     };
   }
@@ -381,7 +381,7 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
     if (resolvedLastCompleted === null) {
       return {
         status: "rejected",
-        reason: `Cannot publish \`${name}\`: no completed task is readable from the work unit's task list.`,
+        reason: `Cannot publish \`${name}\`: no completed task is readable from the design unit's task list.`,
         remedy: LAST_COMPLETED_REMEDY(name),
       };
     }
@@ -436,7 +436,7 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
     if (resolvedLastCompleted === null) {
       return {
         status: "rejected",
-        reason: `Cannot publish \`${name}\`: no completed task is readable from the work unit's task list.`,
+        reason: `Cannot publish \`${name}\`: no completed task is readable from the design unit's task list.`,
         remedy: LAST_COMPLETED_REMEDY(name),
       };
     }
@@ -463,7 +463,7 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
   if (resolvedLastCompleted === null) {
     return {
       status: "rejected",
-      reason: `Cannot publish \`${name}\`: no completed task is readable from the work unit's task list.`,
+      reason: `Cannot publish \`${name}\`: no completed task is readable from the design unit's task list.`,
       remedy: LAST_COMPLETED_REMEDY(name),
     };
   }
@@ -471,7 +471,7 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
   if (reconcile.status === "conflict") {
     return {
       status: "rejected",
-      reason: `Cannot publish \`${name}\`: current-WU reconcile refused (${reconcile.reason}).`,
+      reason: `Cannot publish \`${name}\`: current design-unit reconcile refused (${reconcile.reason}).`,
       remedy: RECONCILE_REMEDY(name),
     };
   }
@@ -492,7 +492,7 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
     return {
       status: "reconcile-pending",
       reason:
-        `Cannot publish \`${name}\`: current-WU reconcile has `
+        `Cannot publish \`${name}\`: current design-unit reconcile has `
         + `${advisories.length} advisory reference(s) requiring review.`,
       remedy: RECONCILE_REMEDY(name),
       metaPath,

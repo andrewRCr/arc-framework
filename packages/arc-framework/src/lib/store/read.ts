@@ -28,7 +28,7 @@ export const StoreRecordSchema = z.strictObject({
     context.addIssue({ code: "custom", message: "Work-item records require placement" });
   }
   if (value.reference.kind === "work-item/meta" && !WorkUnitReadPlacementSchema.safeParse(value.placement).success) {
-    context.addIssue({ code: "custom", message: "Invalid work-unit read placement" });
+    context.addIssue({ code: "custom", message: "Invalid design-unit read placement" });
   }
   if (value.reference.kind === "work-item/record" && !ErrandReadPlacementSchema.safeParse(value.placement).success) {
     context.addIssue({ code: "custom", message: "Invalid Errand read placement" });

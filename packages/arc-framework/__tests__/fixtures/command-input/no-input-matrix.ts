@@ -104,7 +104,7 @@ export const NO_INPUT_MATRIX: readonly NoInputMatrixCase[] = Object.freeze([
   { commandPath: "set-class", args: ["set-class", "invalid"], expected: { exitCode: 1 } },
   { commandPath: "set-stage", args: ["set-stage", "invalid"], expected: { exitCode: 1 } },
   { commandPath: "start", promptSite: "prompt.start.create-new", args: ["start", "matrix", "--new"], setup: "reachable-origin", store: "in-repo", expected: { exitCode: 0, outputIncludes: "Ceremony committed and pushed." } },
-  { commandPath: "start", upstreamRefusalFor: "safety.indeterminate-lifecycle", args: ["start", "matrix", "--new"], setup: "unreachable-origin", preservesWorktree: true, store: "in-repo", expected: { exitCode: 1, outputIncludes: "could not completely expand remote work-unit candidates; retry `arc start`." } },
+  { commandPath: "start", upstreamRefusalFor: "safety.indeterminate-lifecycle", args: ["start", "matrix", "--new"], setup: "unreachable-origin", preservesWorktree: true, store: "in-repo", expected: { exitCode: 1, outputIncludes: "could not completely expand remote design-unit candidates; retry `arc start`." } },
   { commandPath: "status", args: ["status", "--json"], expected: { exitCode: 0, outputIncludes: "\"mode\":\"full\"" } },
   { commandPath: "store conflict", args: ["store", "conflict", "11111111-1111-4111-8111-111111111111", "work-item/conflict-record", "absent", "--json"], fixture: "bare", expected: { exitCode: 0, outputIncludes: '"status":"absent"' } },
   { commandPath: "store repair-review-roots", args: ["store", "repair-review-roots", "-"], stdin: "{}\n", fixture: "bare", expected: { exitCode: 1, outputIncludes: "review.evidence-root-selection.request" } },

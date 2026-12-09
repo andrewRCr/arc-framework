@@ -70,7 +70,7 @@ it.each(["missing", "errand", "unreadable"] as const)("reports a %s work-unit re
   expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "invalid", payload: { facts: [{
     code: fault === "missing" ? "missing-artifact" : fault === "errand" ? "malformed-artifact" : "unreadable-artifact",
     path: "work-item/meta:example", message: fault === "errand"
-      ? "`example` resolves to an Errand rather than a work unit. Use the Errand verb for `example`, or name a work unit."
+      ? "`example` resolves to an Errand rather than a design unit. Use the Errand verb for `example`, or name a design unit."
       : `${refusal.condition} ${refusal.remedy.text}` }] } });
   h.store.lookup = lookup;
   h.store.read = read;
@@ -277,7 +277,7 @@ it("reports a planned work unit's unreadable metadata fields as their fact befor
   };
   expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "invalid", payload: {
     facts: [{ code: "malformed-artifact", path: "work-item/meta:example",
-      message: "Metadata fields for `example` could not be read. Repair the work unit's metadata fields, then retry." }] } });
+      message: "Metadata fields for `example` could not be read. Repair the design unit's metadata fields, then retry." }] } });
   faulty = false;
   expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "ready" });
 });
@@ -295,7 +295,7 @@ it.each([["unreadable fields", "fields"], ["unresolved conflicts", "conflicts"]]
     };
     expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "invalid", payload: {
       facts: [{ code: "malformed-artifact", message: fault === "fields"
-        ? "Metadata fields for `example` could not be read. Repair the work unit's metadata fields, then retry."
+        ? "Metadata fields for `example` could not be read. Repair the design unit's metadata fields, then retry."
         : `The stored work-unit metadata has unresolved conflicts.${describeRecordConflicts([h.primary.reference])}` }] } });
     faulty = false;
     expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "ready" });

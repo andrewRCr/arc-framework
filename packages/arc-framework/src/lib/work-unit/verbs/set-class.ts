@@ -23,10 +23,13 @@ export async function runSetClass(context: SetClassContext, params: { name?: str
     const current = await resolveCurrentWorkUnit({ cwd: context.cwd, store: context.store });
     if (current.status === "unbound") return { status: "rejected", reason: current.unbound.reason };
     if (current.status !== "resolved") return { status: "rejected",
-      reason: `arc set-class needs exactly one current work unit; name a stub or another work unit explicitly. ${current.warnings.join(" ")}`.trim() };
+      reason: ("arc set-class needs exactly one current design unit; name a stub or another design unit explicitly. "
+        + current.warnings.join(" ")).trim() };
     name = current.candidate.reference.owner.name;
   }
-  if (!SlugSchema.safeParse(name).success) return { status: "rejected", reason: "Class changes require a work-unit slug." };
+  if (!SlugSchema.safeParse(name).success) return {
+    status: "rejected", reason: "Class changes require a design-unit slug.",
+  };
   const read = await readWorkUnit(context.store, name);
   if (read.status === "refused") return { status: "rejected", reason: read.refusal.condition, refusal: read.refusal };
   const result = await batchLifecycleWrites(context.store,

@@ -179,7 +179,7 @@ describe("runMaterialize", () => {
 
     expect(result.status).toBe("rejected");
     if (result.status !== "rejected") return;
-    expect(result.reason).toMatch(/already holds an active work unit `other`/i);
+    expect(result.reason).toMatch(/already holds an active design unit `other`/i);
     expect(calls).not.toContain("worktree:spawn:in-place");
     expect(worktreeOps).toEqual([]);
   });

@@ -11,7 +11,9 @@ import type { StoreView } from "../../write-check.js";
 import type { Slug } from "../../../kernel/index.js";
 
 const rule = "work-item.slug-edges";
-const remedy = "The dependent's owner settles Depends On with arc design-unit reconcile --apply from its checkout, after arc resume for a parked work unit, or edits Depends On if reconcile refuses. Anyone may edit a stub's edge; otherwise choose another slug. Restore unavailable state and retry.";
+const remedy = "The dependent's owner settles Depends On with arc design-unit reconcile --apply from its checkout, "
+  + "after arc resume for a parked design unit, or edits Depends On if reconcile refuses. "
+  + "Anyone may edit a stub's edge; otherwise choose another slug. Restore unavailable state and retry.";
 
 /** Resolve the previous owner whose dependency slots name a newly acquired slug. */
 export async function priorTarget(view: StoreView, slug: Slug): Promise<RuleObservation<OwnerIdentity | null>> {

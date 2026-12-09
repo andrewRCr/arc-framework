@@ -124,7 +124,8 @@ async function readLinkedHistoricalCandidate(input: { cwd: string; workUnit: str
   if (record.attestation.candidateId !== expectedId) return null;
   if (record.attestation.workUnit !== input.workUnit) {
     throw new CandidateSupersessionResolutionError(
-      `Superseded Candidate at ${revision} belongs to another work unit. Repair the record history, then retry the command.`,
+      `Superseded Candidate at ${revision} belongs to another design unit. `
+      + "Repair the record history, then retry the command.",
     );
   }
   return record;

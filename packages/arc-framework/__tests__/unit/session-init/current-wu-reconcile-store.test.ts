@@ -63,7 +63,7 @@ it("reports an incomplete artifact group using the prepared acquisition's repair
       ? { status: "ok", result: { ...result.result, missed: true } } : result;
   });
   expect(await runCurrentWuReconcileSessionProbe({ store: h.store }, op)).toMatchObject({ status: "unavailable",
-    condition: "The whole artifact group could not be read completely.", actions: [{ text: "Read the complete work-unit artifact group again, prepare against its current versions, then retry." }] });
+    condition: "The whole artifact group could not be read completely.", actions: [{ text: "Read the complete design-unit artifact group again, prepare against its current versions, then retry." }] });
 });
 it("retains a store refusal's condition and text remedy without offering an executable repair", async () => {
   const h = await fixture(), op = h.op, list = h.store.list.bind(h.store);

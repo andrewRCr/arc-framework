@@ -25,7 +25,7 @@ describe("pre-flip steps", () => {
   it("handoff write names the meta commit and the session notes it writes", () => {
     const step = handoffWriteStep();
     expect(step).toContain("Last Completed, Next Task, and Next Action and commit it");
-    expect(step).toContain("SESSION-NOTES.md in the work unit's personal workspace");
+    expect(step).toContain("SESSION-NOTES.md in the design unit's personal workspace");
     expect(step).toContain("Commit at Handoff");
     expect(step).not.toContain("arc user save");
     expect(step).not.toMatch(/existing|workflow/u);
@@ -62,10 +62,10 @@ describe("pre-flip steps", () => {
   });
 
   it.each([
-    { activity: "draft-readiness", place: "Append this approved pass by hand to ADVERSARIAL-PASSES.md in work unit `example`'s personal workspace" },
-    { activity: "task-generation", place: "Append this approved pass by hand to ADVERSARIAL-PASSES.md in work unit `example`'s personal workspace" },
-    { activity: "verification", place: "Keep this approved pass by hand with work unit `example`'s criteria report" },
-    { activity: "criteria", place: "Keep this approved pass by hand with work unit `example`'s criteria report" },
+    { activity: "draft-readiness", place: "Append this approved pass by hand to ADVERSARIAL-PASSES.md in design unit `example`'s personal workspace" },
+    { activity: "task-generation", place: "Append this approved pass by hand to ADVERSARIAL-PASSES.md in design unit `example`'s personal workspace" },
+    { activity: "verification", place: "Keep this approved pass by hand with design unit `example`'s criteria report" },
+    { activity: "criteria", place: "Keep this approved pass by hand with design unit `example`'s criteria report" },
   ] as const)("adversarial record names the $activity record's place and the entry it holds", ({ activity, place }) => {
     const step = adversarialRecordStep(activity, "example");
     expect(step.startsWith(place)).toBe(true);
@@ -74,9 +74,9 @@ describe("pre-flip steps", () => {
   });
 
   it("names the in-repo steps for resume and handover and refuses inbox removal", () => {
-    expect(resumeParkedStep("example")).toBe("Resume the parked work unit with arc resume example, which restores its"
+    expect(resumeParkedStep("example")).toBe("Resume the parked design unit with arc resume example, which restores its"
       + " preserved branch.");
-    expect(handoverStep()).toBe("Edit Owner in the work unit's meta and commit the edit.");
+    expect(handoverStep()).toBe("Edit Owner in the design unit's meta and commit the edit.");
     expect(inboxRemoveByIdStep()).toBe("Inbox removal is unsupported on the in-repo storage backend.");
   });
 });

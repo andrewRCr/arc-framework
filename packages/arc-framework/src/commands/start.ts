@@ -150,12 +150,13 @@ export function resolveStartDispatch(
     case "planning":
       return {
         arm: "refuse",
-        reason: `\`${name}\` is already started (a planning WU on its branch) — resume work in its worktree, not \`start\`.`,
+        reason: `\`${name}\` is already started (a planning design unit on its branch) — `
+          + "resume work in its worktree, not `start`.",
       };
     case "active":
       return {
         arm: "refuse",
-        reason: `\`${name}\` is occupied — it is already Active. One active work unit per worktree.`,
+        reason: `\`${name}\` is occupied — it is already Active. One active design unit per worktree.`,
       };
     case "integrating":
       return {
@@ -165,7 +166,7 @@ export function resolveStartDispatch(
     case "shipped":
       return {
         arm: "refuse",
-        reason: `\`${name}\` has shipped — begin new work as a fresh origin-linked WU, not \`start\`.`,
+        reason: `\`${name}\` has shipped — begin new work as a fresh origin-linked design unit, not \`start\`.`,
       };
   }
 }
@@ -208,12 +209,12 @@ export function buildStartSessionNotesSeed(params: StartSessionNotesSeedParams):
   const metaFile = `meta-${params.wuName}.md`;
   const action =
     params.kind === "create-new"
-      ? "Created a new planning work unit with `arc start`."
+      ? "Created a new planning design unit with `arc start`."
       : "Graduated the backlog stub into this planning worktree with `arc start`.";
   return `# Session Notes
 
-> _Personal context for this work unit — written at handoff, read at next session-init.
-> Keep this scoped to the work unit's local resume context._
+> _Personal context for this design unit — written at handoff, read at next session-init.
+> Keep this scoped to the design unit's local resume context._
 
 ## Handoff Metadata
 
@@ -611,10 +612,10 @@ async function coldStartOccupancyRefusal(worktreePath: string): Promise<string |
   const existing = active.status === "resolved" ? active.candidate.reference.owner.name
     : (await Promise.all(active.candidates.map(candidate => workItemArtifactPath(worktreePath, candidate.reference.owner.name, "meta",
       { kind: "active" }, candidate.record?.cohort ?? null)))).join(", ");
-  const occupancy = active.status === "resolved" ? "an active work unit" : "multiple active work units";
+  const occupancy = active.status === "resolved" ? "an active design unit" : "multiple active design units";
   return `worktree already has ${occupancy} (${existing}); `
-    + "resolve the existing work-unit occupancy before retrying; "
-    + "cold-start is for a worktree with no ARC work unit";
+    + "resolve the existing design-unit occupancy before retrying; "
+    + "cold-start is for a worktree with no ARC design unit";
 }
 
 /**
@@ -636,7 +637,7 @@ export async function runColdStart(
     return {
       ok: false,
       reason:
-        `could not derive a clean work-unit name from branch '${params.branch}'; `
+        `could not derive a clean design-unit name from branch '${params.branch}'; `
         + "pass an explicit name with arc start <slug> --new --here",
     };
   }
@@ -697,7 +698,7 @@ export async function runColdStart(
     // Surface a scaffolding failure as a refusal so the no-throw contract holds
     // end to end (symmetric with runCreateNew's spawn guard).
     const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, reason: `could not scaffold the work unit: ${message}` };
+    return { ok: false, reason: `could not scaffold the design unit: ${message}` };
   }
 
   return { ok: true, value: { worktreePath: params.worktreePath, branch, wuName, origin, passthrough, cutFromBase } };
@@ -789,7 +790,7 @@ export async function runCreateNew(
   if (!wuName) {
     return {
       ok: false,
-      reason: "create-new requires a work-unit name (`arc start <name>`)",
+      reason: "create-new requires a design-unit name (`arc start <name>`)",
     };
   }
 
@@ -920,7 +921,7 @@ async function rejectCreateNewScaffold(ctx: SpawnWorktreeContext, spawn: {
   } else await rollbackSpawnedWorktree(ctx.io.exec, spawn.worktreePath, spawn.branch);
   const message = spawn.offBranch ? describeWorktreePreparationFailure(failure, ["arc", "start", spawn.wuName, "--new"])
     : failure instanceof Error ? failure.message : String(failure);
-  return { ok: false, reason: `could not scaffold the work unit: ${message}` };
+  return { ok: false, reason: `could not scaffold the design unit: ${message}` };
 }
 
 /**

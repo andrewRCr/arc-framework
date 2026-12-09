@@ -695,7 +695,7 @@ describe("runAttest", () => {
       candidateId: fixture.state().storedRecord!.attestation.candidateId,
       delta: { added: [], removed: [], changed: ["packages/arc-framework/src/example.ts"] },
       nextAction: "establish-new-root",
-      recommendedActionText: "Run full work-unit verification, then establish a new Candidate lineage root.",
+      recommendedActionText: "Run full design-unit verification, then establish a new Candidate lineage root.",
       continuation: {
         argv: [
           "arc",

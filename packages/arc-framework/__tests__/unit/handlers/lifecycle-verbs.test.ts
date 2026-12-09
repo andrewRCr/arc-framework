@@ -530,7 +530,7 @@ beforeEach(async () => {
     readQuality: "reachable",
   });
   mockResolveSlugState.mockReturnValue("active");
-  mockPlanAbandon.mockReturnValue({ legal: true, lines: ["Artifacts: remove the work unit's artifact set"] });
+  mockPlanAbandon.mockReturnValue({ legal: true, lines: ["Artifacts: remove the design unit's artifact set"] });
   const candidateId = `sha256:${"a".repeat(64)}`;
   const boundary = {
     schemaVersion: 1,
@@ -1149,11 +1149,11 @@ describe("handlePublish", () => {
   it("surfaces every pending reconcile advisory and refuses phase entry", async () => {
     mockRunPublish.mockResolvedValueOnce({
       status: "reconcile-pending",
-      reason: "Cannot publish `foo`: current-WU reconcile has 2 advisory reference(s) requiring review.",
+      reason: "Cannot publish `foo`: current design-unit reconcile has 2 advisory reference(s) requiring review.",
       remedy: {
         invariant: "Tracked references reconcile before the publication boundary is written.",
         text: "Tracked references reconcile before the publication boundary is written. "
-          + "Apply the current work unit's reconcile: `arc design-unit reconcile foo --apply --json`.",
+          + "Apply the current design unit's reconcile: `arc design-unit reconcile foo --apply --json`.",
         argv: ["arc", "design-unit", "reconcile", "foo", "--apply", "--json"],
       },
       metaPath: ".arc/active/meta-foo.md",
@@ -1206,9 +1206,9 @@ describe("handlePublish", () => {
         + "remove-or-retarget. Context: `notes-retired-beta.md`",
     ]);
     expect(mockLogError).toHaveBeenCalledWith(
-      "Cannot publish `foo`: current-WU reconcile has 2 advisory reference(s) requiring review.\n"
+      "Cannot publish `foo`: current design-unit reconcile has 2 advisory reference(s) requiring review.\n"
       + "Tracked references reconcile before the publication boundary is written. "
-      + "Apply the current work unit's reconcile: `arc design-unit reconcile foo --apply --json`.",
+      + "Apply the current design unit's reconcile: `arc design-unit reconcile foo --apply --json`.",
     );
     expect(process.exitCode).toBe(1);
     expect(mockNote).not.toHaveBeenCalled();

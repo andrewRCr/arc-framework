@@ -121,7 +121,7 @@ it("refuses an occupied target or incomplete inventory before invoking any physi
   const git = scriptGitExec([]), ctx = { store: h.store, cwd: "/repo", exec: git.exec, baseBranch: "main", locusPorts };
   const result = await runStoreRename(ctx, { operand: "source", targetSlug: "target" });
   expect(result).toMatchObject({ status: "rejected", refusal: { code: "record-malformed", rule: "lifecycle.rename",
-    condition: expect.stringContaining("live work unit 'target'"), remedy: { text: expect.stringMatching(/choose another name/iu) } } });
+    condition: expect.stringContaining("live design unit 'target'"), remedy: { text: expect.stringMatching(/choose another name/iu) } } });
   if (holder.reference.owner.type !== "work-item" || holder.reference.owner.uid === undefined) throw new Error("Expected holder UID");
   expect(JSON.stringify(result)).toContain(holder.reference.owner.uid);
   const saved = h.store.state.records.get(recordKey(primary.reference)); if (saved === undefined) throw new Error("Missing fixture record");
@@ -137,7 +137,7 @@ it("names the current holder when the rename target is its former slug", async (
   const before = lifecycleSuccess(await h.store.version());
   const result = await runStoreRename(ctx, { operand: "source", targetSlug: "target" });
   expect(result).toMatchObject({ status: "rejected", refusal: { rule: "lifecycle.rename",
-    condition: expect.stringContaining("live work unit 'current-holder'"), remedy: { text: "Choose another name." } } });
+    condition: expect.stringContaining("live design unit 'current-holder'"), remedy: { text: "Choose another name." } } });
   if (holder.reference.owner.type !== "work-item" || holder.reference.owner.uid === undefined) throw new Error("Expected holder UID");
   expect(JSON.stringify(result)).toContain(holder.reference.owner.uid);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
@@ -160,7 +160,7 @@ it("renders every tied target holder as rename admission instead of a clash repa
     if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected target UID");
     expect(JSON.stringify(result)).toContain(owner.uid);
   }
-  expect(JSON.stringify(result)).toContain("work unit"); expect(JSON.stringify(result)).toContain("cohort");
+  expect(JSON.stringify(result)).toContain("design unit"); expect(JSON.stringify(result)).toContain("cohort");
   expect(JSON.stringify(result)).not.toContain("arc rename");
   expect(lifecycleSuccess(await h.store.version())).toBe(before); expect(git.calls).toEqual([]);
 });

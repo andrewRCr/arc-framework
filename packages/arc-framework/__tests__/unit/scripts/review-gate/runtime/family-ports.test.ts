@@ -47,7 +47,7 @@ describe("review family binding", () => {
     expect(unbound).toThrow(ReviewOwnerSelectionError);
     expect(unbound).toThrow(expect.objectContaining({ code: "invalid-input",
       condition: "Binding stored review ports needs the invocation's exact work item.",
-      remedy: { text: "Run the command from the work unit's checkout, or continue it from the reference its producer emitted." } }));
+      remedy: { text: "Run the command from the work item's checkout, or continue it from the reference its producer emitted." } }));
     const bound = bindReviewFamilyPorts({ store: harness.store, owner, publisher, repository });
     expect(bound.mode === "stored" && await bound.ports.dispositions.readDispositionRecord(original.operationId))
       .toEqual(await evidence.readDispositionRecord(original.operationId));

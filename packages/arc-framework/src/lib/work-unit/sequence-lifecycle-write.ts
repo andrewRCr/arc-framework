@@ -65,7 +65,9 @@ async function rollback(steps: readonly LifecycleGitStep[], incomplete?: Incompl
   }
   return failures.length === 0 ? undefined : { kind: "rollback", failures,
     inspect: [["arc", "locus", "--json"], ["git", "worktree", "list", "--porcelain"]],
-    repair: "Have the checkout owner inspect the stored work-unit state, checkout paths, branch, local edits, and ownership claim. Preserve all work and changed marker generations. The owner must restore the pre-operation checkout/branch/claim or finish the conflicting work before retrying.",
+    repair: "Have the checkout owner inspect the stored design-unit state, checkout paths, branch, local edits, "
+      + "and ownership claim. Preserve all work and changed marker generations. The owner must restore the "
+      + "pre-operation checkout/branch/claim or finish the conflicting work before retrying.",
     retryAfterRepair: [...retries.values()] };
 }
 function describeRecovery(recovery: LifecycleRollbackRecovery): string {

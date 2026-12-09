@@ -70,7 +70,7 @@ it.each(["malformed", "wrong-owner"])("rejects %s boundary content returned by t
     raw.content = valid;
     await expect(readSubmissionBoundaryVersioned("/unavailable", "example", { store: h.store, owner }))
       .resolves.toEqual({ boundary: IntegrationBoundaryLocusV2Schema.parse(boundaryV2Fixture()), version: stored.version });
-  } else await expect(read).rejects.toThrow(/belongs to work unit `another`, not `example`/u);
+  } else await expect(read).rejects.toThrow(/belongs to design unit `another`, not `example`/u);
 });
 
 it("rejects native boundary content its schema refuses as a malformed record naming the issue", async () => {
@@ -140,7 +140,7 @@ it("refuses natively a bound work item's boundary naming another work unit, nami
   await h.seed(recordReferences["review/integration-boundary"](other), JSON.stringify({ ...value, workUnit: "other" }));
   await h.seed(recordReferences["review/integration-boundary"](owner), JSON.stringify(value));
   await expect(readSubmissionBoundaryVersioned("/unavailable", "example", { store: h.store, owner: other })).rejects.toMatchObject({
-    code: "invalid-input", condition: "The bound work item's submission boundary belongs to work unit `other`, not `example`." });
+    code: "invalid-input", condition: "The bound work item's submission boundary belongs to design unit `other`, not `example`." });
   expect((await readSubmissionBoundaryVersioned("/unavailable", "example", { store: h.store, owner })).boundary).toEqual(value);
 });
 
@@ -149,7 +149,7 @@ it("refuses a boundary put under a selected work item another work unit names, a
   const other = (await h.seedMeta("other")).reference.owner, { owner } = (await h.seedMeta("example")).reference;
   const value = IntegrationBoundaryLocusV2Schema.parse(boundaryV2Fixture());
   expect(() => prepareSubmissionBoundaryPut(value, null, other)).toThrow(expect.objectContaining({
-    code: "invalid-input", condition: "The selected work item `other` cannot hold work unit `example`'s review record." }));
+    code: "invalid-input", condition: "The selected work item `other` cannot hold design unit `example`'s review record." }));
   await expect(writeSubmissionBoundary("/unavailable", value, null, { store: h.store, owner: other }))
     .rejects.toMatchObject({ code: "invalid-input" });
   expect(prepareSubmissionBoundaryPut(value, null, owner).reference)
@@ -165,7 +165,7 @@ it("writes a boundary selected under a work item's earlier name to the work unit
   const value = IntegrationBoundaryLocusV2Schema.parse(boundaryV2Fixture());
   await expect(writeSubmissionBoundary("/unavailable", value, null, { store: h.store, owner: stranger }))
     .rejects.toMatchObject({ code: "invalid-input",
-      condition: "The selected work item `former` cannot hold work unit `example`'s review record." });
+      condition: "The selected work item `former` cannot hold design unit `example`'s review record." });
   await writeSubmissionBoundary("/unavailable", value, null, { store: h.store, owner: earlier });
   expect((await readSubmissionBoundaryVersioned("/unavailable", "example", { store: h.store, owner })).boundary).toEqual(value);
 });

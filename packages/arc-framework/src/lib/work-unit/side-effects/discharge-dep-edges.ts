@@ -398,7 +398,7 @@ async function resolveRetiredEdge(
         evidence,
         drops: [{
           retiredSubject: subject,
-          reason: "retired work unit was abandoned",
+          reason: "retired design unit was abandoned",
           evidence,
         }],
       };
@@ -594,7 +594,7 @@ export async function applyPreparedCurrentWuReconcile(
     }
     if (rollbackFailures.length > 0) {
       throw new Error(
-        `current-WU reconcile failed: ${errorMessage(error)}. `
+        `current design-unit reconcile failed: ${errorMessage(error)}. `
         + `Rollback was incomplete: ${rollbackFailures.join("; ")}.`,
         { cause: error },
       );

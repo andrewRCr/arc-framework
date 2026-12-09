@@ -13,7 +13,7 @@ it("names a cohort when a work-unit reader refuses its slug", async () => {
     "# Cohort: group\n\n**Purpose:** Coordinate members.\n");
   expect.soft(await readWorkUnit(h.store, "group")).toMatchObject({ status: "refused", refusal: {
     code: "record-malformed", rule: "lifecycle.work-unit", reference: cohort.reference,
-    condition: "`group` resolves to a cohort rather than a work unit.",
+    condition: "`group` resolves to a cohort rather than a design unit.",
     remedy: { text: expect.stringContaining("cohort") },
   } });
   expect(await resolveWorkItemList("group", { store: h.store, identity: "test-user", now: () => new Date(0) }))

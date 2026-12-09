@@ -79,7 +79,7 @@ export async function runReopen(
     return { status: "rejected", reason: "reopened task orientation must not be empty." };
   }
   const parsedName = SlugSchema.safeParse(name);
-  if (!parsedName.success) return { status: "rejected", reason: `Invalid work-unit name: ${name}` };
+  if (!parsedName.success) return { status: "rejected", reason: `Invalid design-unit name: ${name}` };
   const taskAuthority = await resolveReopenTaskAuthority(ctx, parsedName.data, executionTask);
   if (taskAuthority !== null) return { status: "rejected", reason: taskAuthority };
 

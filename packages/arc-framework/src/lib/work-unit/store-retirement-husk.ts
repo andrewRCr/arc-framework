@@ -59,7 +59,11 @@ async function readHusk(input: HuskInput, worktrees: readonly RegisteredWorktree
   const checkout = matches[0];
   if (matches.length !== 1 || checkout === undefined || checkout.primary || !checkout.detached) throw Error(`No exact registered detached linked husk matches ${input.path}; inspect git worktree list and retry with its absolute path.`);
   const marker = await (input.ctx.readMarker ?? readWorktreeMarker)(checkout.path);
-  if (marker.kind !== "present" || marker.marker.husk === undefined || !nativeHuskOwnerMatches(marker.marker, input.evidence)) throw Error("The selected husk does not carry the current work unit's exact owner UID in both its marker and terminal stamp; repair the exact subject/marker evidence, then retry.");
+  if (marker.kind !== "present" || marker.marker.husk === undefined
+    || !nativeHuskOwnerMatches(marker.marker, input.evidence)) {
+    throw Error("The selected husk does not carry the current design unit's exact owner UID in both its marker and "
+      + "terminal stamp; repair the exact subject/marker evidence, then retry.");
+  }
   const decoded = decodeWorktreeHuskStamp(marker.marker.husk, { stateOffBranch: true });
   if (decoded.kind !== "current" || !await huskEvidenceMatches(input, decoded.evidence)) throw Error("The selected husk's retirement evidence does not match the exact selected store version; repair its trusted lineage reference/version/digest, then retry.");
   const clean = await isWorktreeClean({ exec: input.ctx.exec, cwd: checkout.path });

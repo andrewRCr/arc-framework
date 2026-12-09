@@ -19,8 +19,8 @@ export async function acquireLifecycleRecords(store: Pick<Store, "read" | "list"
   if (listing.status === "refused") return listing;
   const missing = (): StoreResult<never> => ({ status: "refused", refusal: {
     code: "not-found", class: "recoverable", reference,
-    condition: "The selected owner's artifact group has no work-unit metadata.",
-    remedy: { text: "Select an existing work-unit generation, then acquire its complete artifact group again." },
+    condition: "The selected owner's artifact group has no design-unit metadata.",
+    remedy: { text: "Select an existing design-unit generation, then acquire its complete artifact group again." },
   } });
   if (listing.result.status === "absent") return missing();
   if (listing.result.status !== "complete" || listing.result.missed || listing.result.diagnostics.length > 0) {
@@ -48,7 +48,9 @@ export async function applyPreparedLifecycleWrite(store: Store, prepared: Prepar
 }
 function incomplete(reference: RecordReference, condition: string): StoreRefusal {
   return { code: "record-malformed", class: "recoverable", reference, rule: "lifecycle.prepared-write", condition,
-    remedy: { text: "Read the complete work-unit artifact group again, prepare against its current versions, then retry." } };
+    remedy: {
+      text: "Read the complete design-unit artifact group again, prepare against its current versions, then retry.",
+    } };
 }
 
 /** Validate every acquired input even when the prepared plan contains no edits. */

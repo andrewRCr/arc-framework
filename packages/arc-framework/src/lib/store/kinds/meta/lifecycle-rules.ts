@@ -67,7 +67,7 @@ function holderRepair(reference: RecordReference): string {
   const holder = holderUid(reference) ?? "<uid>";
   return reference.kind === "work-item/record" ? `close the Errand holder with \`arc errand close ${holder}\``
     : reference.kind === "cohort/document" ? `rename the cohort holder with \`arc rename --cohort ${holder} <new-slug>\``
-      : `rename the work-unit holder with \`arc rename ${holder} <new-slug>\``;
+      : `rename the design-unit holder with \`arc rename ${holder} <new-slug>\``;
 }
 function holderUid(reference: RecordReference): string | undefined {
   return reference.owner.type === "person" ? undefined : reference.owner.uid;

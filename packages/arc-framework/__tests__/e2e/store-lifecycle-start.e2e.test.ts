@@ -101,8 +101,8 @@ it("requires a name on detached HEAD and cold-starts there after a corrupt marke
 }, LIFECYCLE_TIMEOUT_MS);
 
 it.each([
-  { holder: "held work unit", message: /work unit 'reserved'[\s\S]*current name/iu },
-  { holder: "former name", message: /work unit 'renamed'[\s\S]*former name/iu },
+  { holder: "held work unit", message: /design unit 'reserved'[\s\S]*current name/iu },
+  { holder: "former name", message: /design unit 'renamed'[\s\S]*former name/iu },
   { holder: "Errand", message: /Errand 'reserved'[\s\S]*current name/iu },
 ])("refuses a name held by a $holder and starts under an available name", async ({ holder, message }) => {
   const h = await lifecycleRepository();

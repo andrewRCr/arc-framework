@@ -181,7 +181,8 @@ export const DEFAULT_GUARD_VALIDATORS: Partial<Record<GuardId, GuardValidator>> 
     // meta locally and strand a half-done reopen.
     if (inputs.prMerged === false) return { ok: true };
     return inputs.prMerged === true
-      ? { ok: false, message: "the PR has already merged — back out via a new origin-linked WU, not `reopen`." }
+      ? { ok: false,
+        message: "the PR has already merged — back out via a new origin-linked design unit, not `reopen`." }
       : {
           ok: false,
           message:
@@ -904,7 +905,7 @@ export async function resumeTransitionFinalization(
 /** Compose the rejection message for a `(verb, from)` cell with no legal edge. */
 export function transitionLookupRejection(verb: Verb, position: LifecyclePosition | null): string {
   if (position === null) {
-    return `\`${verb}\` has no edge from a nonexistent work unit — it requires an existing one.`;
+    return `\`${verb}\` has no edge from a nonexistent design unit — it requires an existing one.`;
   }
   const illegal = MARKED_ILLEGAL.find(
     (cell) => cell.verb === verb && positionsEqual(cell.from, position),

@@ -142,7 +142,8 @@ export async function runArchive(ctx: ArchiveContext, params: ArchiveParams): Pr
 
   const slug = SlugSchema.safeParse(name);
   if (!slug.success) {
-    return { status: "rejected", reason: `\`${name}\` is not a started WU in \`active/\` — nothing to archive.` };
+    return { status: "rejected",
+      reason: `\`${name}\` is not a started design unit in \`active/\` — nothing to archive.` };
   }
   const sourceMetaPath = resolveArcPath({
     kind: "work-unit-artifact",
@@ -154,7 +155,8 @@ export async function runArchive(ctx: ArchiveContext, params: ArchiveParams): Pr
   try {
     record = parseMetaRecord(await executor.indexFs.readFile(join(executor.cwd, sourceMetaPath)));
   } catch {
-    return { status: "rejected", reason: `\`${name}\` is not a started WU in \`active/\` — nothing to archive.` };
+    return { status: "rejected",
+      reason: `\`${name}\` is not a started design unit in \`active/\` — nothing to archive.` };
   }
 
   const destination = await computeArchiveDestination({ cwd: executor.cwd, fs, clock, name });

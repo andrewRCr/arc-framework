@@ -158,7 +158,7 @@ describe("current-WU dependency reconcile planning", () => {
       dependency: {
         after: ["member"],
         drops: [
-          { retiredSubject: "abandoned", reason: "retired work unit was abandoned" },
+          { retiredSubject: "abandoned", reason: "retired design unit was abandoned" },
           { retiredSubject: "dropped", reason: "not retained" },
         ],
         conflicts: [],
@@ -240,7 +240,7 @@ describe("current-WU dependency reconcile planning", () => {
         status: "unique",
         disposition: { kind: "abandoned" },
       } satisfies TransitionDispositionQueryResult,
-      reason: "retired work unit was abandoned",
+      reason: "retired design unit was abandoned",
     },
   ])("drops an edge retired by $label while surfacing its reason", async ({ resolution, reason }) => {
     const result = await planDependencyReconcile({
@@ -356,7 +356,7 @@ describe("current-WU dependency reconcile planning", () => {
       dependency: {
         after: [],
         drops: [{
-          reason: "retired work unit was abandoned",
+          reason: "retired design unit was abandoned",
           evidence: [
             { subject: "origin" },
             { subject: "renamed" },
@@ -482,7 +482,7 @@ describe("current-WU dependency reconcile planning", () => {
         }],
         drops: [{
           retiredSubject: "second",
-          reason: "retired work unit was abandoned",
+          reason: "retired design unit was abandoned",
         }],
         conflicts: [],
       },

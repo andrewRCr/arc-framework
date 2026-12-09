@@ -121,7 +121,7 @@ export async function runResume(ctx: ParkContext, params: ResumeParams): Promise
     ?? await buildLifecycleIndex({ cwd: ctx.executor.cwd, fs: ctx.executor.indexFs });
   const entry = index.get(name);
   if (entry === undefined || entry.location !== "planned") {
-    return { status: "rejected", reason: `\`${name}\` is not a parked WU — nothing to resume.` };
+    return { status: "rejected", reason: `\`${name}\` is not a parked design unit — nothing to resume.` };
   }
   const sourceMetaPath = ctx.composed === undefined
     ? entry.path
@@ -137,7 +137,7 @@ export async function runResume(ctx: ParkContext, params: ResumeParams): Promise
   try {
     record = parseMetaRecord(await ctx.executor.indexFs.readFile(join(ctx.executor.cwd, sourceMetaPath)));
   } catch {
-    return { status: "rejected", reason: `\`${name}\` is not a parked WU — nothing to resume.` };
+    return { status: "rejected", reason: `\`${name}\` is not a parked design unit — nothing to resume.` };
   }
 
   // A parked record must carry the preserved branch to re-attach. A null / `[none]`

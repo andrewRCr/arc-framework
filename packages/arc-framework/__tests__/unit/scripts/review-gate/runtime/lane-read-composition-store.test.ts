@@ -107,8 +107,8 @@ it("refuses a stored boundary naming another work unit under its own code and re
   const h = await fixture("work-unit", true, "other");
   if (h.boundary === undefined) throw new Error("Expected the seeded boundary");
   expect(await h.run()).toMatchObject({ state: "refused", payload: { code: "invalid-input",
-    detail: "The bound work item's submission boundary belongs to work unit `other`, not `example`.",
-    remedy: { text: expect.stringContaining("Name work unit `other`, or run the command from `example`'s checkout."),
+    detail: "The bound work item's submission boundary belongs to design unit `other`, not `example`.",
+    remedy: { text: expect.stringContaining("Name design unit `other`, or run the command from `example`'s checkout."),
       argv: ["arc", "review", "lane", "read", "-"], stdin: { schemaVersion: 1 } } } });
   lifecycleSuccess(await h.store.write({ action: "put", reference: h.boundary.reference, expected: h.boundary.version,
     content: h.boundary.content.replace('"workUnit":"other"', '"workUnit":"example"'),

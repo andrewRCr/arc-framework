@@ -79,8 +79,8 @@ function missingArchive(path: string): Extract<AdoptionReference, { kind: "refus
 }
 
 function missingCohort(name: string): Extract<AdoptionReference, { kind: "refused" }> {
-  return { kind: "refused", mark: { reason: `No live cohort ${name} is established by this checkout's work-unit membership and the cohort's Parent.`,
-    remedy: { text: "Apply the edit in the cohort's canonical file, or repair the work unit's Cohort field and the cohort's live record and Parent, then retry." } } };
+  return { kind: "refused", mark: { reason: `No live cohort ${name} is established by this checkout's design-unit membership and the cohort's Parent.`,
+    remedy: { text: "Apply the edit in the cohort's canonical file, or repair the design unit's Cohort field and the cohort's live record and Parent, then retry." } } };
 }
 
 function missingLiveCohort(name: string, parent: string | null): Extract<AdoptionReference, { kind: "refused" }> {

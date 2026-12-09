@@ -697,27 +697,27 @@ export const MARKED_ILLEGAL: readonly IllegalCell[] = [
   ...illegalCells(
     "activate",
     [PROVISIONAL, PLANNED, ACTIVE, INTEGRATING, PARKED, SHIPPED],
-    "activate raises a planning WU to Active; only `(Planning, active)` qualifies",
+    "activate raises a planning design unit to Active; only `(Planning, active)` qualifies",
   ),
   ...illegalCells(
     "deactivate",
     [PROVISIONAL, PLANNED, PLANNING, INTEGRATING, PARKED, SHIPPED],
-    "deactivate undoes a premature activation; only an `active` WU qualifies",
+    "deactivate undoes a premature activation; only an `active` design unit qualifies",
   ),
   ...illegalCells(
     "publish",
     [PROVISIONAL, PLANNED, PLANNING, INTEGRATING, PARKED, SHIPPED],
-    "publish schedules publication for an active WU; only an `active` WU qualifies",
+    "publish schedules publication for an active design unit; only an `active` design unit qualifies",
   ),
   ...illegalCells(
     "reopen",
     [PROVISIONAL, PLANNED, PLANNING, ACTIVE, PARKED, SHIPPED],
-    "reopen withdraws an integrating WU from review; only an `integrating` WU qualifies",
+    "reopen withdraws an integrating design unit from review; only an `integrating` design unit qualifies",
   ),
   ...illegalCells(
     "resume",
     [PROVISIONAL, PLANNED, PLANNING, ACTIVE, INTEGRATING, SHIPPED],
-    "resume re-attaches a parked WU; only `parked` qualifies",
+    "resume re-attaches a parked design unit; only `parked` qualifies",
   ),
   ...illegalCells(
     "promote",
@@ -727,51 +727,51 @@ export const MARKED_ILLEGAL: readonly IllegalCell[] = [
   ...illegalCells(
     "demote",
     [PROVISIONAL, PLANNING, ACTIVE, INTEGRATING, PARKED, SHIPPED],
-    "demote lowers a planned WU to provisional; only `planned` qualifies",
+    "demote lowers a planned design unit to provisional; only `planned` qualifies",
   ),
   ...illegalCells(
     "stub",
     [PROVISIONAL, PLANNED, PLANNING, ACTIVE, INTEGRATING, PARKED, SHIPPED],
-    "stub creates a new WU from nothing; it never applies to an existing one",
+    "stub creates a new design unit from nothing; it never applies to an existing one",
   ),
   ...illegalCells(
     "start",
     [PLANNING],
-    "the WU is already started (a planning WU on its branch)",
+    "the design unit is already started (a planning design unit on its branch)",
   ),
   ...illegalCells(
     "start",
     [ACTIVE],
-    "occupied — the WU is already Active (worktree-occupancy)",
+    "occupied — the design unit is already Active (worktree-occupancy)",
   ),
   ...illegalCells(
     "start",
     [INTEGRATING],
-    "the WU is in review — resume work via reopen, not start",
+    "the design unit is in review — resume work via reopen, not start",
   ),
   ...illegalCells(
     "start",
     [SHIPPED],
-    "shipped is terminal — begin new work as a fresh origin-linked WU",
+    "shipped is terminal — begin new work as a fresh origin-linked design unit",
   ),
   ...illegalCells(
     "decompose",
     [ACTIVE, INTEGRATING, PARKED, SHIPPED],
-    "decompose restructures a Planning-phase WU before work begins",
+    "decompose restructures a Planning-phase design unit before work begins",
   ),
   ...illegalCells(
     "archive",
     [PROVISIONAL, PLANNED, PLANNING, PARKED, SHIPPED],
-    "archive sweeps an Active/Integrating WU to completed; no other state qualifies",
+    "archive sweeps an Active/Integrating design unit to completed; no other state qualifies",
   ),
   ...illegalCells(
     "abandon",
     [INTEGRATING],
-    "withdraw the PR via reopen first; post-merge, back out via a new follow-up WU",
+    "withdraw the PR via reopen first; post-merge, back out via a new follow-up design unit",
   ),
   ...illegalCells(
     "abandon",
     [SHIPPED],
-    "shipped is terminal — back out via a new revert WU, not a mutation of the sink",
+    "shipped is terminal — back out via a new revert design unit, not a mutation of the sink",
   ),
 ];

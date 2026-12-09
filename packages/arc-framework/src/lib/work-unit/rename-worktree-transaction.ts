@@ -22,7 +22,7 @@ import { digestBytes } from "../kernel/index.js";
 import type { AdvisoryLockOptions } from "../advisory-lock.js";
 import { withWorktreeOperationLock } from "./worktree-operation-lock.js";
 
-const DIAGNOSTIC = "cannot rename work-unit checkout";
+const DIAGNOSTIC = "cannot rename design-unit checkout";
 
 /** One physical move and its inverse, both supplied by the worktree mutator. */
 export interface RenameWorktreeMove {
