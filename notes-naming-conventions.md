@@ -182,6 +182,7 @@ session (§ Execution rules 8), so the range resumes in a fresh session from thi
 | 1.5  | `0a9a3400ee`               | `arc task close 1.5.a 1.5.b 1.5.c --commit 0a9a3400ee`                     |
 | 1.6  | `d63a1fdce9`               | `arc task close 1.6.a 1.6.b --commit d63a1fdce9`                           |
 | 1.7  | none                       | `arc task close 1.7 --state-only`                                          |
+| 2.1  | none                       | `arc task close 2.1 --state-only`                                          |
 
 **Owed at the range's approval.** Phase 1's Windows and macOS run (rule 11) needs the branch pushed. Its selection is
 narrowed by `DEV-RULES.PROJECT` § Platform feedback at phase close, since `vitest list --changed 6ba21605e7` selects
@@ -239,15 +240,16 @@ class.
 - a reviewed site, by exact entry (file and line text), added as segments settle them;
 - a stored or machine-read token, where `work-unit` sits inside a kind, code, schema key, flag or JSON value;
 - the module path `lib/work-unit/`, and the test folders `__tests__/unit/work-unit/` and `__tests__/integration/work-unit/`
-  that `lib/local-vitest-runner.ts` lists;
+  wherever a test list or a relative import names them;
 - the stored personal-layout key `scratch/work-unit/`;
 - a stored `Current Workflow` value (`prepare-`, `integrate-`, `verify-work-unit`) in the files that read it;
-- the stored ref paths in `lib/store/registry.ts`;
+- the stored ref paths in `lib/store/registry.ts`, and in tests that name `<person>/USER-INBOX.md.<person>`;
+- the personal-store keys under `work-unit/` in the store-boundary fixtures;
 - the old spellings `SURFACE_NAME` keeps;
 - the kept `USER-INBOX.md` Markdown exclusions;
 - the personal inbox's stored `Work Unit` section name;
 - `test-first` naming the approach or the task-list marker, that is, any match outside the method-name forms;
-- dormant code a later removal deletes: `lib/store/in-repo/` and `lib/user-surface-migration.ts`.
+- dormant code a later removal deletes: `lib/store/in-repo/` and `lib/user-surface-migration.ts`, with their tests;
 
 **Proof at `8e7757afc8`** (task 1.1.b), over a `git archive` tree of that commit. Every known instance in spec § 10
 is reported:
@@ -687,7 +689,8 @@ const STORED_WORKFLOW_FILES = [
   "src/lib/locus/subject-meta.ts",
 ].map((f) => PKG + f);
 const MARKDOWN_EXCLUSION_FILES = [".markdownlint-cli2.jsonc", ".arc/system/arc-checks.yml", `${PKG}src/lib/markdown/selection.ts`, `${PKG}src/lib/markdown/authority.ts`];
-const DORMANT = [/^packages\/arc-framework\/src\/lib\/store\/in-repo\//, /^packages\/arc-framework\/src\/lib\/user-surface-migration\.ts$/];
+const DORMANT = [/^packages\/arc-framework\/src\/lib\/store\/in-repo\//, /^packages\/arc-framework\/src\/lib\/user-surface-migration\.ts$/,
+  /^packages\/arc-framework\/__tests__\/unit\/user-surface-migration\.test\.ts$/, /^packages\/arc-framework\/__tests__\/helpers\/store\/in-repo-substrates\.ts$/];
 
 /** Exact sites a reviewer accepted, each with its sense: `file` plus a substring of the line. */
 const EXACT: Array<{ sense: string; file: string; includes: string }> = [
@@ -697,6 +700,7 @@ const EXACT: Array<{ sense: string; file: string; includes: string }> = [
   { sense: "a fixture slug `wu`, not the command", file: `${PKG}__tests__/unit/status/render.test.ts`, includes: 'workUnit: "wu"' },
   { sense: "the stored kind value \"work-unit\" compared inside a template", file: `${PKG}src/lib/store/kinds/meta/pause-section.ts`, includes: 'waitsOn.kind === "work-unit"' },
   { sense: "the Git worktree lock reason each checkout stores, compared to recognize ARC's own locks", file: `${PKG}src/lib/git/worktree-removal.ts`, includes: "PROJECTION_LOCK_REASON = " },
+  { sense: "shapeForFile keeps the old laid name for the dormant migration", file: `${PKG}src/lib/user-sync/parser.ts`, includes: 'base === "USER-INBOX.md"' },
   { sense: "the Last Completed value promotion seeds into a stored meta, compared byte for byte on retry", file: `${PKG}src/lib/errand/promote-runtime.ts`, includes: 'lastCompleted: "Errand promoted to work unit"' },
 ];
 
@@ -709,7 +713,9 @@ const ALLOW: Array<{ sense: string; test: (m: Match) => boolean }> = [
     test: (m) => m.kind === "vocab" && m.term === "work-unit" && tokenEmbedded(m),
   },
   { sense: "module path lib/work-unit/ (internal identifier)", test: (m) => /lib\/work-unit\//.test(m.context) && m.term === "work-unit/" },
-  { sense: "test-tree folder __tests__/{unit,integration}/work-unit/ (internal identifier)", test: (m) => m.term === "work-unit/" && m.file === `${PKG}src/lib/local-vitest-runner.ts` },
+  { sense: "test-tree folder __tests__/{unit,integration}/work-unit/ (internal identifier)", test: (m) => m.term === "work-unit/" && (m.file === `${PKG}src/lib/local-vitest-runner.ts` || /__tests__\/(unit|integration)\/work-unit\/|"work-unit\/[a-z0-9-]+-(contract|boundary|namespace)"|\.\.\/work-unit\//.test(m.context)) },
+  { sense: "personal-store keys under work-unit/ in the store-boundary fixtures", test: (m) => m.term === "work-unit/" && /"work-unit\/(\.internal|one)\//.test(m.context) },
+  { sense: "stored ref path <person>/USER-INBOX.md.<person> in tests", test: (m) => m.term === "USER-INBOX" && m.file.startsWith(`${PKG}__tests__/`) && /USER-INBOX\.md\.[a-z<$]|<person>\/USER-INBOX|reference\("personal\/inbox"\)/.test(m.context) },
   { sense: "stored personal-layout key scratch/work-unit/", test: (m) => /scratch\/work-unit/.test(m.context) },
   {
     sense: "stored Current Workflow value and the comparisons that read it",
@@ -895,6 +901,32 @@ Unit` section name, and 12 are machine-read tokens such as `--work-unit`.
 | Total |                                                                                           | 822   | 273   | 113              |
 
 A literal that both carries a `wu` site and a vocabulary term counts once per match, under each task that owns it.
+
+**Segment 2 at `b8216fc208`** (task 2.1), from the check's path-and-name run over every surface class. Each site goes to
+the task that owns its family, which applies spec § 1 and § 7 occurrence by occurrence and lists what it keeps
+(§ Execution rules 4). Allow-listed path matches are kept and not assigned: 316, of which 26 joined at this enumeration:
+the test folders and store-key fixtures under `work-unit/`, the stored ref paths and dormant-code tests that name
+`USER-INBOX.md`, and `shapeForFile`.
+
+| Task  | Family                                                                                  | Sites | Files |
+| ----- | --------------------------------------------------------------------------------------- | ----- | ----- |
+| 2.2   | the inboxes' laid names in layout, setup, view and status source, and the tests of them | 195   | 84    |
+| 2.3.a | inbox error and help text, and the tests that pin it                                    | 22    | 10    |
+| 2.3.b | § USER-INBOX and its pointers                                                           | 9     | 7     |
+| 2.3.c | the other inbox references, `# Atomic Inbox` and the fixtures                           | 92    | 37    |
+| 3.1   | `reference/briefs/` and `briefs/`                                                       | 139   | 62    |
+| 3.2   | `test-first` naming the method                                                          | 43    | 16    |
+| 3.3   | `classify-work-unit` and `clean-work-unit`                                              | 264   | 47    |
+| 3.4   | `templates/arc/work-unit/`                                                              | 46    | 27    |
+| 3.5   | `work-unit-lifecycle/` and the lifecycle workflow names                                 | 1,579 | 278   |
+| Total |                                                                                         | 2,389 | 463   |
+
+- 2.2's 187 test sites include tests that name the store's own key `USER-INBOX.md`, which stays with the stored ref
+  path, beside those that open or list a laid inbox; 2.2 decides each.
+- 384 of 3.5's sites are bare workflow names in source and tests, most of them stored `Current Workflow` values or
+  recorded workflow IDs that keep their spelling; 3.5 decides each.
+- Internal-dev lines: 23 for 2.3, 2 for 3.1, 6 for 3.2, 3 for 3.3 and 49 for 3.5. A name inside a dated statement stays
+  (spec § 7).
 
 ## Design review
 
