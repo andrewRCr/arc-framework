@@ -1322,31 +1322,6 @@ One list for the decisions above. Each ADR file is written with the build, in th
   version boundary for stored review state, which `frontline-lane-removal` designs and disposes at its own readiness.
   This unit's use of that boundary is recorded in the new ADR (fresh loop, finding 24).
 
-### Pass records
-
-A phase of this unit's build. From the inbound entries:
-
-- `86a2b659`, `d9aee54d`: a pass is one `review/adversarial-pass` record of its own shape, written by
-  `arc review adversarial record` in one call at the disposition approval; the CLI derives artifact versions and the
-  pass number. Measure its calls and time against appending to a file.
-- One record per look (the Owner, 2:34 pm CT, after the design review's finding 17). A complete pass and each fix-check
-  round are each written once, at their own disposition approval, and a round's record names the pass whose fixes it
-  checks. The kind stays create-only (`registry.ts`); what a record cannot hold when it is written is carried to the
-  spec (finding 18, with `26a42428`); `adversarial-review` § Pass record, which attaches a round's set to its pass's
-  record, changes with it. Turned down: keeping one record per pass with later rounds in the unit's notes, which leaves
-  a resuming session unable to take its history from the records (`bdcccc8f`); and delaying the record to successor
-  launch, which leaves the last pass unwritten.
-- From the design review's finding 4: `recordApprovedAdversarialPass` reads the checkout's `HEAD` and the stored
-  artifact versions when it records, and `readArtifactVersions` requires one `work-item/spec`, which a layered design
-  lacks. The record takes the head and the design parts from the launch that bound them (The head-bound model), a
-  layered design's parts included.
-- `11aa9224`: the record admits fix-check finding sets with rounds, each finding's origin, fold tags and the author's
-  grounding corrections, or recording moves to successor launch; decided above as one record per look. Stored passes
-  hold rounds inconsistently today.
-- `438f2bfe`: a neutral render verb takes typed finding judgments and returns the report and evidence texts, reusing
-  code review's renderer and none of its records.
-- `bdcccc8f`: nothing lists or shows a stored pass, so a resuming session cannot take its history from the records.
-
 ### What each decision covers
 
 Which cases each core decision designs here, leaves as it is today, leaves to the spec, or leaves to another unit. A
