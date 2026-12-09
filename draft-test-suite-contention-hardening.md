@@ -132,7 +132,8 @@ This unit's own design.
   breaches. Until it lands, the list sits in the nightly summary, where only someone looking finds it; it reaches
   sessions when `test-cost-budgets`, ranked right behind this unit, ships.
 - **The lifted-limit run separates slow cases from hung ones** (Owner, 7:57 am CT; agreed by
-  `ci-cross-platform-hardening` at 7:58 am CT; its conditions approved by the Owner at 8:36 am CT). A case that finishes
+  `ci-cross-platform-hardening` at 7:58 am CT; the conditions below were relayed by that unit as approved by the Owner
+  in its session at 8:36 am CT, and are not yet confirmed here). A case that finishes
   under the lifted limit is slow, and this unit derives its class. One that does not finish is a hang, a defect. Before
   routing it, the run names the timer that ended it: the case limit, a helper's process limit, or the shard's 150-minute
   job limit. A hang goes to `ci-cross-platform-hardening`'s inbound list while that unit is open; one found after its
@@ -157,8 +158,9 @@ This unit's own design.
   deadline (`REF_SYNC_DEADLINE_MS`) is product behavior that test limits cannot move. The twenty-clone burst cases
   passed all five nights, at 129 to 251 s on Windows. If the deadline is hit again it shows as a non-timeout failure in
   `ci-cross-platform-hardening`'s triage, which hands it back here, and the case then scales its concurrency to the
-  runner on the platform where it nears the deadline only; Linux and macOS keep twenty simultaneous publishers, so that
-  coverage stays (a condition the Owner approved at 8:36 am CT).
+  runner on the platform where it nears the deadline only. Where twenty simultaneous publishers stay covered is open
+  (relayed by `ci-cross-platform-hardening`): macOS's nightly runs the bursts, but Linux runs them only on a dispatched
+  portability job (`ARC_STORE_BURSTS`).
 - **Linux per-case durations come from the Linux CI jobs** (Owner, 8:19 am CT). Today those jobs keep only per-file
   durations (Vitest's `results.json` cache), and only the unit job writes a per-case report; the integration, store and
   E2E jobs gain the per-case JSON report, so every push to `main` records Linux durations. Setting the classes on macOS
