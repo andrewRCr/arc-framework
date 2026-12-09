@@ -58,10 +58,11 @@ to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base 
   after three design review loops there showed the removal is not mostly deletion, which was the reason one unit could
   hold it: stored review records are suspended work a newer CLI has to resume, and the store has no version boundary.
   `frontline-lane-removal` (`Heavy`) starts with that boundary, then deletes the lane, about 13,400 gross lines.
-  `local-review-default` (`Light`) keeps the shipped default and the off value, with no migration and no notice, since
-  ARC has no users beyond its own projects. Neither depends on the other; both change `arc-config.yml` and the setup
-  workflow's review-sources text, so whichever lands second re-reads the other's change there. Nothing replaces the
-  frontline lane: a second reviewer is a non-goal with a trigger in `local-review-default`'s draft.
+  `local-review-default` (`Heavy`, the Owner, 7:12 pm CT, for the review gate's surface a correct build has to
+  navigate) keeps the shipped default and the off value, with no migration and no notice, since ARC has no users beyond
+  its own projects. Neither depends on the other; both change `arc-config.yml` and the setup workflow's review-sources
+  text, so whichever lands second re-reads the other's change there. Nothing replaces the frontline lane: a second
+  reviewer is a no-go with a trigger in `local-review-default`'s spec.
 - `review-orchestration-right-sizing` lands after `frontline-lane-removal` (its `Depends On`; the Owner, 3:15 pm CT),
   since its model assumes one lane. Its record changes go behind that unit's version boundary, and it withdrew its
   "stored review shapes only gain" rule (3:49 pm CT).
