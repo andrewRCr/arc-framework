@@ -180,7 +180,7 @@ export async function compileStateFreshness(store: FreshnessStore, baseline: Sta
   const current = await store.version();
   if (current.status === "refused") return unavailableFreshness(current.refusal);
   if (current.result === baseline) return null;
-  const owners = await unitOwners(store, metaReference.owner, cohort);
+  const owners = await unitOwners(store, metaReference.owner, cohort, current.result);
   if (!Array.isArray(owners)) return owners;
   const references = await unitReferences(store, owners, [baseline, current.result]);
   if (!Array.isArray(references)) return references;
@@ -196,13 +196,16 @@ export async function compileStateFreshness(store: FreshnessStore, baseline: Sta
 /**
  * The unit's own owner and, when its meta names one, its cohort's exact owner by UID.
  *
- * The cohort resolves from a current read: a read at a saved version selects every archived quarter to find it.
+ * The cohort resolves from a current read, since a read at a saved version selects every archived quarter to find
+ * it. Only a cohort the current state no longer holds is read at the comparison's end, which may still hold it.
  */
-async function unitOwners(store: FreshnessStore, unit: OwnerIdentity, cohort: string | null): Promise<OwnerIdentity[] | Note> {
+async function unitOwners(store: FreshnessStore, unit: OwnerIdentity, cohort: string | null,
+  current: StateVersion): Promise<OwnerIdentity[] | Note> {
   const name = cohort?.split("/").at(-1);
   if (name === undefined) return [unit];
   const reference = recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name }));
-  const read = await store.read({ reference });
+  let read = await store.read({ reference });
+  if (read.status === "refused" && read.refusal.code === "not-found") read = await store.read({ reference, asOf: current });
   if (read.status === "ok") return [unit, read.result.reference.owner];
   return read.refusal.code === "not-found" ? [unit] : unavailableFreshness(read.refusal);
 }

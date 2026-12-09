@@ -128,3 +128,23 @@ it("reports the unit's own cohort record, resolved by exact owner, and no other 
   expect(cohortReads).toHaveLength(1);
   expect(cohortReads[0]).not.toHaveProperty("asOf");
 });
+
+it("reports the unit's cohort edits when the cohort is removed after the comparison's end is read", async () => {
+  const f = await createRefFixture();
+  const own = await seed(f, f.reference("cohort/document"));
+  const item = await seed(f, f.reference("work-item/meta"));
+  const baseline = await f.settle();
+  const edited = success(await f.store.write(update(f, own)));
+  const expected = edited.version;
+  if (expected === undefined) throw new Error("The cohort edit returned no version.");
+  const readVersion = f.store.version.bind(f.store);
+  const store = { ...f.store, version: async () => {
+    const captured = await readVersion();
+    success(await f.store.write({ action: "remove", reference: edited.reference, expected,
+      provenance: { verb: "cohort-remove", lifecycleAction: "remove" } }));
+    return captured;
+  } };
+
+  const note = await compileStateFreshness(store, baseline, item.reference, "cohort-one");
+  expect(note?.text).toContain("cohort/document cohort-one");
+});
