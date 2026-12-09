@@ -4613,30 +4613,6 @@
 
 - _Captured during:_ `git-read-reuse`, the Windows check of its late-follow fixture reuse.
 
-### `[ ]` **Run the stale-worktree, orphan-branch and paused-work probes in the primary checkout only**
-- _Created:_ `2026-12-08`
-- _Id:_ `1d0fb77d`
-
-- _Decision:_ `store-cross-call-sharing`'s decision 25 (the Owner, 3:08 pm CT 2026-12-08: "a unit session shouldn't be
-  reporting on any other session/unit to begin with IMO; it's noise for the agent and the user both. leave that stuff
-  to the primary checkout instead"; agreed as applied at 3:16 pm). Its three separable parts run now beside `39a1bb42`
-  (the Owner, 3:23 pm, "yes", on `project-manager.ARC`'s line that they go early if small and separable, which
-  `draft-design.SCCS` confirmed at 3:24 pm). The user-reference report, the fourth part, stays with that unit's build.
-
-- _Approach:_ all three gates are in `packages/arc-framework/src/commands/status/run.ts`.
-  - Stale-worktree sweep: in a linked checkout drop the `cleanupRoster` slot (gated on `worktreeIdentity.kind ===
-    "linked"`), so `sweep` runs only on the primary's `roster`.
-  - Orphan-branch sweep: its gate is `worktreeIdentity.kind === "primary" || identity !== null`; make it primary only.
-  - Paused work: `probeDormantSessionState` runs `pausedWork` whenever an identity is known; make it primary only. In a
-    unit's checkout `pausedWork` is the only consumer of `deriveStoreInFlight` and `findMarkerlessWorkUnitCheckouts`
-    (`createStoreSessionProbes`, `handlers/status/store-session.ts`), so both leave with it. `probeDormantSessionState`
-    is called before the worktree-identity slot is read, so the gate needs that slot. `inboundBackPressure` shares it
-    and stays: it reports the entering unit.
-  - About 67 of 1,995 traced Git starts and four of the eight whole-store listings a unit's session start makes. About
-    20 test files name these probes; the agenda's `cleanup.ts` and `orientation.ts` consume them.
-
-- _Captured during:_ `project-manager.ARC`, from `draft-design.SCCS`'s report, 2026-12-08.
-
 ### `[ ]` **Say in `arc decompose` that `direct-member` placement means no cohort**
 - _Created:_ `2026-12-08`
 - _Id:_ `2f41eed5`
