@@ -140,6 +140,9 @@ reviewed versions.
   and 1 minor, all in round 3's repairs. The fixes: review status needs an exact open pull request before it reads an
   obligation; the inventory separates a replayed boundary from a recomposed one; D7's open case is restated, since the
   evaluator submits to attest itself. Approved by the Owner, 6:34 pm CT, with fix check round 5.
+- Fix check round 5: prompt `5599e600…`, report `d893295f…`, settled spec `4c26f352…`. One finding, graded minor here
+  (the reviewer graded it major): the replay case in the test inventory needed its preconditions. Fixed in the notes
+  only (the Owner, 6:48 pm CT). The rounds converged; pass 2, approved over the limit at 4:57 pm, follows.
 
 ### Test inventory from the spec review
 
@@ -167,7 +170,9 @@ commands, not policy helpers; this list is where task generation starts, not a c
         - A stored reservation restores its own sources when the boundary is composed again: from a pending boundary,
           the newly composed envelope keeps the reservation's sources in order (`applyCarriedStandardReviewReservation`).
         - A stored publish-ready boundary replays without composing (`readAdvancedPrePublicationReentry`); test it as a
-          separate case, so a replayed reservation does not stand in for the recomposed one.
+          separate case, so a replayed reservation does not stand in for the recomposed one. It replays only with a
+          matching Candidate, unchanged readiness and no fresh judgments, so call `arc review pre-publication` that way,
+          and assert `target: null` on the replay and the resolved target on recomposition to show which path ran.
         - A work unit with a local attempt keeps today's result after the list empties. Today composition rejects the
           attempt's source, since `[]` no longer lists it.
 - **The change-request lookup (criterion 9).**
