@@ -1342,7 +1342,7 @@ userCmd
 userCmd
   .command("reconcile-references")
   .description("Inspect or apply protection-aware managed user-reference repairs")
-  .option("--apply", "Apply exact managed USER-INBOX repairs under the notes lock")
+  .option("--apply", "Apply exact managed INBOX.USER repairs under the notes lock")
   .option("--json", "Emit the typed result as JSON")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },

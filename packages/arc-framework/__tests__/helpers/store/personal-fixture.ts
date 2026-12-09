@@ -12,7 +12,7 @@ import type { KindId } from "../../../src/lib/store/catalog.js";
 import { inRepoStore } from "./in-repo-ports.js";
 
 export const personalProvenance = { verb: "user", lifecycleAction: "Update personal content" };
-export const inboxBytes = "# USER-INBOX\r\n\r\n## Errand\r\n\r\n### **First capture**\r\n\r\n- _Description:_ Do the first thing.\r\n\r\n### **Second capture**\r\n\r\n- _Description:_ Do the next thing.\r\n\r\n## Work Unit\r\n\r\n";
+export const inboxBytes = "# User Inbox\r\n\r\n## Errand\r\n\r\n### **First capture**\r\n\r\n- _Description:_ Do the first thing.\r\n\r\n### **Second capture**\r\n\r\n- _Description:_ Do the next thing.\r\n\r\n## Work Unit\r\n\r\n";
 
 export function personalDigest(content: string) { return RecordVersionSchema.parse(digestBytes(Buffer.from(content))); }
 

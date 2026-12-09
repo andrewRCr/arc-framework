@@ -25,14 +25,14 @@ how the store, the checkout, and synchronization fit together.
 
 ## What It Installs
 
-ARC seeds `USER-INBOX.md` and `WORKING-MEMORY.md` for a resolved identity during setup in every PM mode. The planning
+ARC seeds `INBOX.USER.md` and `WORKING-MEMORY.md` for a resolved identity during setup in every PM mode. The planning
 module uses the personal inbox for live capture, the project inbox for deferred atomics, and backlog stubs for work
 with a durable home. Paths below are relative to `.arc/`.
 
 | Surface        | Path or command                         | Scope    | Use                                 |
 | -------------- | --------------------------------------- | -------- | ----------------------------------- |
-| Personal inbox | `user/<identity>/USER-INBOX.md`         | Personal | Live capture in Errand or Work Unit |
-| Project inbox  | `backlog/ATOMIC-INBOX.md`               | Project  | Deferred atomics without a home     |
+| Personal inbox | `user/<identity>/INBOX.USER.md`         | Personal | Live capture in Errand or Work Unit |
+| Project inbox  | `backlog/INBOX.PROJECT.md`              | Project  | Deferred atomics without a home     |
 | Work-unit stub | `backlog/{planned,provisional}/<slug>/` | Project  | Meta and any planning companions    |
 | ROADMAP        | `arc status --project`                  | Project  | Readiness and sequencing            |
 
@@ -47,15 +47,15 @@ for the source of truth and readiness rules.
 The capture surfaces split by **ownership** (personal vs. project-shared) and **work character**
 (atomic vs. multi-step):
 
-- **Personal** — ARC projects the current identity's `user/<identity>/USER-INBOX.md` in each eligible checkout.
-  The identity can capture whenever a concern surfaces. See [Session Operations][session-operations] § USER-INBOX
+- **Personal** — ARC projects the current identity's `user/<identity>/INBOX.USER.md` in each eligible checkout.
+  The identity can capture whenever a concern surfaces. See [Session Operations][session-operations] § INBOX.USER
   for the lifecycle and entry grammar.
-- **Project-shared atomic** — ARC projects the shared inbox record at `backlog/ATOMIC-INBOX.md`. Multi-step work
+- **Project-shared atomic** — ARC projects the shared inbox record at `backlog/INBOX.PROJECT.md`. Multi-step work
   routes to a work-unit home.
 
 § How Work Flows Through covers the routing choices.
 
-### `backlog/ATOMIC-INBOX.md` — project-shared atomic capture
+### `backlog/INBOX.PROJECT.md` — project-shared atomic capture
 
 This queue holds deferred Errand-class concerns without a work-unit home. Read it with `arc inbox project`. Housekeep
 routes a deferred atomic entry here after confirmation. An atomic concern can also be queued for Errand execution or
@@ -66,13 +66,12 @@ as Errands. The Errand workflow moves the source entry at start under full prote
 start reads it, and removes it at completion under partial protection if its version still matches. The store records
 deletions, and routing receipts record moves into and out of the inboxes. Spec-worthy work routes to a work unit.
 
-**Entry shape:** H3 with a `[ ]` checkbox and bold title, followed by italic-descriptor bullets
-— `_Observation:_`, `_Proposed action:_`, `_Scope:_`, `_Branch:_`, `_Captured during:_` (and
-others as the entry warrants). Entries sit under a `## Inbox` H2 wrapper (the H2 layer below the
-file H1). `USER-INBOX` shares the shape but splits into `## Errand` / `## Work Unit` in lieu of
-`## Inbox`, and its multi-step entries carry the `WU_Target` grammar — see
-`strategy-session-operations.md` § USER-INBOX. Multi-line bullets within an entry separate with
-blank lines (loose-list per `strategy-task-list-formatting.md` § Blank-Line Discipline).
+**Entry shape:** H3 with a `[ ]` checkbox and bold title, followed by italic-descriptor bullets — `_Observation:_`,
+`_Proposed action:_`, `_Scope:_`, `_Branch:_`, `_Captured during:_` (and others as the entry warrants). Entries sit
+under a `## Inbox` H2 wrapper (the H2 layer below the file H1). `INBOX.USER` shares the shape but splits into
+`## Errand` / `## Work Unit` in lieu of `## Inbox`, and its multi-step entries carry the `WU_Target` grammar — see
+`strategy-session-operations.md` § INBOX.USER. Multi-line bullets within an entry separate with blank lines
+(loose-list per `strategy-task-list-formatting.md` § Blank-Line Discipline).
 
 Off-WU work is committed with the `standalone (...)` footer; browse that history with
 `arc log standalone`.

@@ -1,7 +1,7 @@
 # User Inbox
 
 > _Personal capture surface for items to handle later. Drain destination depends on the project's PM mode.
-> See `strategy-session-operations.md` § USER-INBOX. Capture via the `arc-inbox` skill._
+> See `strategy-session-operations.md` § INBOX.USER. Capture via the `arc-inbox` skill._
 
 ## Errand
 

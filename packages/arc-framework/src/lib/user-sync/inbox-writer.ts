@@ -323,7 +323,7 @@ export function mutateInboxEntries(
   mutations: readonly InboxEntryMutation[],
 ): MutateInboxEntriesResult {
   const titles = mutations.map((mutation) => mutation.title.trim());
-  if (new Set(titles).size !== titles.length) throw new Error("Duplicate USER-INBOX mutation title.");
+  if (new Set(titles).size !== titles.length) throw new Error("Duplicate INBOX.USER mutation title.");
   const lines = content.split("\n");
   const entries = locateInboxEntries(lines);
   const actions: Array<{
@@ -354,7 +354,7 @@ export function mutateInboxEntries(
     if (unboundDigest(lines, entry) !== mutation.sourceDigest) {
       throw new InboxMutationConflictError(
         "source-digest-changed",
-        `USER-INBOX source digest changed for '${title}'.`,
+        `INBOX.USER source digest changed for '${title}'.`,
       );
     }
     if (mutation.kind === "unmark" && mark === null) {
@@ -465,7 +465,7 @@ function removeInboxEntryGeneration(
     if (matches.length !== 1) throw new Error(`Duplicate ${PERSONAL_INBOX_LABEL} entry title '${target}'.`);
     const entry = matches[0] as LocatedInboxEntry;
     if (unboundDigest(lines, entry) !== expectedSourceDigest) {
-      throw new Error(`USER-INBOX source digest changed for '${target}'.`);
+      throw new Error(`INBOX.USER source digest changed for '${target}'.`);
     }
     const kept = [...lines.slice(0, entry.start), ...lines.slice(entry.end)];
     return { content: kept.join("\n"), removed: true };

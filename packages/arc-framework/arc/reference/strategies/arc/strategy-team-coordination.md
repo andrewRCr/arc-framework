@@ -42,13 +42,13 @@ shapes the framework's evolution.
 
 Solo and team workflows use the same record layout. Team workflows coordinate those records across identities.
 
-| Aspect          | Solo (default)                          | Team mode                                 |
-| --------------- | --------------------------------------- | ----------------------------------------- |
-| Session handoff | Session Context in the meta             | Context travels with the work unit        |
-| Work status     | Stored meta and task list               | Shared through the store                  |
-| Personal inbox  | `user/<identity>/USER-INBOX.md`         | One record per identity                   |
-| Project inbox   | `backlog/ATOMIC-INBOX.md` in arc-in-git | Same shared atomic queue                  |
-| Branching       | Work branch at activation               | Same lifecycle across parallel work units |
+| Aspect          | Solo (default)                           | Team mode                                 |
+| --------------- | ---------------------------------------- | ----------------------------------------- |
+| Session handoff | Session Context in the meta              | Context travels with the work unit        |
+| Work status     | Stored meta and task list                | Shared through the store                  |
+| Personal inbox  | `user/<identity>/INBOX.USER.md`          | One record per identity                   |
+| Project inbox   | `backlog/INBOX.PROJECT.md` in arc-in-git | Same shared atomic queue                  |
+| Branching       | Work branch at activation                | Same lifecycle across parallel work units |
 
 Atomic tasks as a concept (task list sections for off-plan work) are Core and always available.
 

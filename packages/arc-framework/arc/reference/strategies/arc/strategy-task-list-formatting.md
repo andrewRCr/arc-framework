@@ -315,7 +315,7 @@ Blank lines required:
 - Loose-list rendering for any list of distinct items containing multi-line items — when at
   least one item spans 2+ lines, every item in that list separates from its neighbors with a
   blank line. Lists where every item is single-line stay tight. Applies to lists of
-  independently-trackable items — subtasks, atomic-file items, ATOMIC-INBOX entries,
+  independently-trackable items — subtasks, atomic-file items, INBOX.PROJECT entries,
   success-criteria items. Root descriptor clusters follow their own semantic spacing rule below.
 
 - Before and after multi-paragraph descriptor blocks within a phase preamble

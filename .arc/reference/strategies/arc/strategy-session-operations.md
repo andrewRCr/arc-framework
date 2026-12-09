@@ -681,7 +681,7 @@ current task cursor for execution and the handoff snapshot for context needed at
 ## User Workspace Directory
 
 The store projects an identity's personal records under `.arc/user/<identity>/` in eligible checkouts.
-`USER-INBOX.md` and `WORKING-MEMORY.md` are identity-scoped records. Freeform personal documents can live under
+`INBOX.USER.md` and `WORKING-MEMORY.md` are identity-scoped records. Freeform personal documents can live under
 `scratch/` and be saved with `arc save`. Use the paths resolved for the checkout, such as the handoff probe's
 working-memory path, because eligible worktrees can project the same record.
 
@@ -728,7 +728,7 @@ loads working memory when available. At handoff, review each entry and remove th
 whose information is carried in project state. The remaining entries persist in the identity's record.
 
 - **Session Context** gives the next session a snapshot of the work unit in its meta.
-- **USER-INBOX** captures deferred work and drains during between-work-units housekeep.
+- **INBOX.USER** captures deferred work and drains during between-work-units housekeep.
 - **WORKING-MEMORY** keeps cross-work-unit context until its removal trigger is met.
 
 The eviction-trigger convention is what makes WORKING-MEMORY work as persistent context without
@@ -736,9 +736,9 @@ accumulating into noise — the trigger is the commitment that keeps the file ac
 
 ---
 
-## USER-INBOX
+## INBOX.USER
 
-`USER-INBOX.md` is the projection of the developer's personal inbox record at `.arc/user/<identity>/USER-INBOX.md`.
+`INBOX.USER.md` is the projection of the developer's personal inbox record at `.arc/user/<identity>/INBOX.USER.md`.
 Capture Errand-class items in `## Errand` and spec-worthy concerns in `## Work Unit`. Accept captures at any time
 and drain them in the between-work-units housekeep flow.
 
@@ -764,7 +764,7 @@ follows, where a managed field appears only at its non-default value. Flagged en
 tool-stamped `_Created:_` date descriptor (value backtick-delimited) as the aging anchor;
 `inbox.remind_after_days` (default 1) sets the delay before the first nudge (never the same day), and the nudge is
 rate-limited to once per calendar day until a housekeep drain clears the entry. The reminder is
-personal-`USER-INBOX`-only — the shared `ATOMIC-INBOX` permits the same field grammar but is never nudged (it has no
+personal-`INBOX.USER`-only — the shared `INBOX.PROJECT` permits the same field grammar but is never nudged (it has no
 singular owner). How `arc-inbox` constructs the field and stamps the date lives with that skill; this surface documents
 the grammar and the behavior.
 
@@ -786,7 +786,7 @@ file.
 between-WUs housekeep flow — _not_ at the integration ceremony; destinations vary by PM mode:
 
 - **`pm.mode: arc-in-git`** — housekeep routes every capture through the drain's routing gate. Every
-  Errand-shaped item takes the homeless-atomic route — execution, shared `backlog/ATOMIC-INBOX.md` deferral, or
+  Errand-shaped item takes the homeless-atomic route — execution, shared `backlog/INBOX.PROJECT.md` deferral, or
   explicit Owner retention — since none has a work-unit home. Work-unit-shaped concerns take the gate's existing
   or new stub outcome; `WU_Target` remains a candidate, and there is no shared Work-Unit inbox. See
   `strategy-planning-module.md` § Inbox Family and § Shared-Inbox Write Discipline for operational

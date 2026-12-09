@@ -61,7 +61,7 @@ settings for that agent platform.
 ### User Workspace
 
 Setup seeds the working-memory and personal-inbox records. After the status command, confirm `WORKING-MEMORY.md`
-and `USER-INBOX.md` are projected into your gitignored `.arc/user/{identity}/` workspace. Read personal captures with
+and `INBOX.USER.md` are projected into your gitignored `.arc/user/{identity}/` workspace. Read personal captures with
 `arc inbox personal`. A work unit's session context lives in its meta, written at session handoff.
 
 Confirm identity is set:
@@ -242,7 +242,7 @@ Confirm that `arc init` set up the local environment:
 - **Identity** — `git config arc.identity` is set. This determines your personal
   workspace directory (`user/{identity}/`).
 - **User workspace** — setup seeds any missing personal records. Run `arc status --json` to project them, then
-  confirm `WORKING-MEMORY.md` and `USER-INBOX.md` in `.arc/user/{identity}/`.
+  confirm `WORKING-MEMORY.md` and `INBOX.USER.md` in `.arc/user/{identity}/`.
 
 ### Configuration Review
 

@@ -77,7 +77,7 @@ account for edits made elsewhere. Leave the generated base stamp and notices in 
   Add individual slugs with one `arc.inflightPin` entry per item.
 - **Backlog.** A work unit's folder is under `.arc/backlog/planned/` or `.arc/backlog/provisional/`, following any
   cohort path in its placement. Live cohort documents are under the planned backlog, and the project inbox is
-  `.arc/backlog/ATOMIC-INBOX.md`.
+  `.arc/backlog/INBOX.PROJECT.md`.
 - **Archive.** Completed work units are under `.arc/completed/<quarter>/<sequence>_<slug>/`. Cohort closeouts and
   archived Errand descriptions also appear under their quarter.
 - **Personal files.** The current identity's projected personal documents, including its inbox and working memory,

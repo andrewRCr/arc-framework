@@ -185,7 +185,7 @@ describe("mutateInboxEntries", () => {
     expect(() => mutateInboxEntries(INBOX, [
       { kind: "remove", title: "First atomic", sourceDigest },
       { kind: "unmark", title: "First atomic", sourceDigest },
-    ])).toThrow(/Duplicate USER-INBOX mutation title/);
+    ])).toThrow(/Duplicate INBOX\.USER mutation title/);
   });
 
   it("applies mixed mutations without shifting a later entry", () => {

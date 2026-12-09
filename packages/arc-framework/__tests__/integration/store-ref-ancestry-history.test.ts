@@ -35,7 +35,7 @@ describe.each(["default", "separate"] as const)("rewritten retained history in t
     success(await h.a.store.write({ action: "put", reference: made.reference, expected: current.version,
       content: `${current.content}\nThird revision.\n`, placement: { kind: "completed", quarter }, provenance }));
     const inbox = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
-    const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent update.\n";
+    const content = "# Project Inbox\n\n## Inbox\n\nIndependent update.\n";
     success(await h.a.store.write({ action: "put", reference: inbox, expected: null, content, provenance }));
     await h.a.git(["push", h.remoteName, `refs/arc/archive/${quarter}:refs/arc/archive/${quarter}`, "refs/arc/project/inbox:refs/arc/project/inbox"]);
     await h.remote("git", ["update-ref", history, first, second]);

@@ -65,6 +65,6 @@ inline / message / errand-now / defer call. `arc-housekeep` drains captures; `ar
      subject to the drain's Owner stop; or `TBD`, undecided. An optional `_Shapes:_` records capture-time coupling
      evidence, which the drain validates against the target's current design.
    - Set an Errand capture's `_Remind:_` only when the developer asks not to forget it; session-init then nudges after
-     `inbox.remind_after_days` (`strategy-session-operations.md § USER-INBOX`).
+     `inbox.remind_after_days` (`strategy-session-operations.md § INBOX.USER`).
    - An Errand capture has no work-unit home: the next drain places it. Never write the project inbox from capture,
      and leave existing entries in place for the between-WUs `arc-housekeep` drain.

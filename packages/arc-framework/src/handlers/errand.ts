@@ -2154,7 +2154,7 @@ async function resolveLiveInboxAdoption(options: {
   const transaction = await withLockedUserInbox(options, ({ content }) => {
     if (content === null) {
       throw new Error(
-        `USER-INBOX is missing — cannot adopt capture '${title}'. Create the inbox or drop --from-inbox.`,
+        `INBOX.USER is missing — cannot adopt capture '${title}'. Create the inbox or drop --from-inbox.`,
       );
     }
     return { result: inspectInboxEntry(content, title) };

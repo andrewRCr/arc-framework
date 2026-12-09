@@ -82,7 +82,7 @@
     },
     "reference/strategies/arc/strategy-planning-module.md": {
       "classification": "Framework",
-      "pristine_hash": "bbf52f1e47b7372b31d9e394885bc7c6a767355b5d149eed6b7c3567f3222940"
+      "pristine_hash": "945189b54316c2ce9a813b3f9c0f166afce1529a574d079917c440cd08860c25"
     },
     "reference/strategies/arc/strategy-quality-gates.md": {
       "classification": "Framework",
@@ -90,19 +90,19 @@
     },
     "reference/strategies/arc/strategy-session-operations.md": {
       "classification": "Framework",
-      "pristine_hash": "cbce0d3b249a4388b5de99ecd8d1ef8b1ec0242ae866ff7de27fbf0a2a35e6c2"
+      "pristine_hash": "7a664389adf6e524b6ba74f6ae1245f19c8ec9a75ad75cd0400e44419b54a3bb"
     },
     "reference/strategies/arc/strategy-state-storage.md": {
       "classification": "Framework",
-      "pristine_hash": "18f8f3b3cebc03245c91b5f9de27d8acf4fd85b228e819769ef996f776b7e4ae"
+      "pristine_hash": "5224ac805c06686fbf9bb2f39111a9e58f967b299aef5e49e82a2717f6f80e1d"
     },
     "reference/strategies/arc/strategy-task-list-formatting.md": {
       "classification": "Framework",
-      "pristine_hash": "f2050b4de10354aa4a76724349820bb556c395ac2f69ab140bfabdf5ad2de242"
+      "pristine_hash": "457fc3e232f1664e1bde083d624e25ef555273140410b01f1af52a6934cfc834"
     },
     "reference/strategies/arc/strategy-team-coordination.md": {
       "classification": "Framework",
-      "pristine_hash": "a6be4e39deeac3421b3ee4cf9edb9a20006ad2be121eb55cd45a5f1e9d1be38d"
+      "pristine_hash": "699a8fdd58c5596369913be420303496d87507220f8abefb88fc2966499358d5"
     },
     "reference/strategies/arc/strategy-work-organization.md": {
       "classification": "Framework",
@@ -286,7 +286,7 @@
     },
     "system/.internal/skills/arc-inbox/SKILL.md": {
       "classification": "Framework",
-      "pristine_hash": "cefb9ad73cfafe84f4dcc0bc62bbfcf3eb1f7d9006cfdb16bec2f535675fa7aa"
+      "pristine_hash": "62ee1d32b2fd695e4c84e4308d9a92561af9a0b50b4cbe6a51982a76b97cc209"
     },
     "system/.internal/skills/arc-plan/SKILL.md": {
       "classification": "Framework",
@@ -510,7 +510,7 @@
     },
     "system/workflows/arc/initial-setup/01_verify-and-configure.md": {
       "classification": "Framework",
-      "pristine_hash": "a8e3230c25d57afcd4a1d7cf0486f7d214d4a4aaa504d279512dbdc785f581fa"
+      "pristine_hash": "d13c3fa69e4f9a3b69280c3a66601df4c841459ccecfddeded1ed87d1e2c0561"
     },
     "system/workflows/arc/initial-setup/02_define-project.md": {
       "classification": "Framework",
