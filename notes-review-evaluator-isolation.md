@@ -714,4 +714,42 @@ Findings as verified:
 - **F12** (correction). Resume returns `respond-to-findings / respond` for a recorded result with findings and no
   approved disposition; the table says "complete".
 
+Dispositions, the complete set approved on 2026-12-08 at 8:29 pm CT ("ok, agreed"), with one more fix check on the
+changed text:
+
+- **F1** (major; `fix`). The report the aggregate must name is one of its own pass.
+- **F2** (major; `withdraw`). The lookup in the lane's history is withdrawn (a narrowing; the project manager's check
+  passed). Earlier findings handed to a successor are assigned on the evaluator's statement and attest checks nothing
+  about them. Routed as `ceddf895` to `review-evaluator-launch`.
+- **F3** (major; `withdraw`). Answered with F2: with no lookup, nothing is reclassified at attest.
+- **F4** (major; `withdraw`). The rules for the session's kept file are withdrawn under the review bar's stop-and-redo
+  rule (the project manager read it so, on condition that the frequency carries an estimate with its basis). The loss is
+  stated with cost by kind of review and that estimate. `2ab1e147` holds what brings it back.
+- **F5** (major; `withdraw`). Answered with F4.
+- **F6** (major; `fix`). `arc review pre-publication` adds the line each time it writes a publish-ready result, composed
+  or repeated from the saved boundary, reading the lane's complete owners as `readReviewLaneHistory` does, and stores
+  nothing (the Owner's decision; storing it on the boundary was the alternative).
+- **F7** (major; `fix`). `run-errand.md` has the session read the line from the lane read at the merge stop and present
+  it.
+- **F8** (major; `fix`). No fix from a standalone report is committed while a response to the recorded result is
+  outstanding at that head.
+- **F9** (major; `fix`). The lost-stop cost is stated by kind of review; the contributor cost names two ways an answer
+  is lost and claims no only cause.
+- **F10** (major; `fix`). A target also moves when base moves; that redo's frequency is stated as not measured.
+- **F11** (minor; `fix`). Correction. A rebuilt member can be refused where attest resolves its authority.
+- **F12** (minor; `fix`). Correction. Resume keeps the state and action it returns today and adds the line.
+
+- **The project manager's check** (8:21 pm CT): withdrawing the file rules is the review bar's stop-and-redo rule, given
+  an estimated frequency; withdrawing the lookup is a narrowing that passes with an entry whose `_Shapes:_` names the
+  receiving unit's scope.
+- **Route:** `hold review-evaluator-launch`, entry `ceddf895`, `_Shapes:_` "Scope boundary — In: the inputs ARC hands a
+  launched evaluator, a successor's prior findings among them". The target is planned, its scope window open, no horizon
+  advisory reported, no live session.
+- **Author grounding of the repairs:** `readAdvancedPrePublicationReentry` answering an unchanged ready Candidate from
+  the saved boundary; `readLaneProgressAcrossLineage` keeping the current head's attempts; `readReviewLaneHistory`
+  reading each lane's inherited and current owners; `resolveResponsePosition` refusing a first response once the
+  Candidate's subject is no longer current; `authenticateMember` and `stateMemberMatches`; `adversarial-review.md`'s
+  `prior-findings` input as the one place a method hands a successor earlier findings;
+  `createLocalReviewSubjectResolver` resolving an Errand's claim.
+
 ---
