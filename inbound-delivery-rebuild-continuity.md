@@ -336,3 +336,22 @@
 
 - _Captured during:_ `local-review-default` create-spec, spec review fix check round 1 (approved by the Owner, 2026-12-08, 5:14 pm CT).
 
+### `[ ]` **Show a delivery member's review disclosure at publication, and give a rebuilt member a stale route**
+- _Shapes:_ `§ What publication reads`
+- _Created:_ `2026-12-09`
+- _Id:_ `71f74dd2`
+
+- _Observation:_ `review-evaluator-isolation` puts an evaluator's disclosure on a local review's receipt and has
+  `arc review lane read` return its line at the stop before publication. It designs that for a work unit and an
+  Errand only, since delivery is paused. Two cases are a delivery member's. First, the lane read resolves the work
+  unit's vehicle or a member head without a delivery admission (`readResolvedLane`), and `authenticateMember` refuses a
+  final-member selector without one, so a publisher cannot read the line of a receipt that belongs to a private
+  member. Second, `confirmLocalReviewTarget` verifies a member's two pinned commits and does not rederive its head, so
+  a rebuilt member whose pins still resolve reads as current where a work unit would read `stale-target`. Until this
+  lands, a stack member's review shows no disclosure line at publication, and a rebuilt member keeps today's route.
+
+- _Approach:_ Needs this unit's re-scope to admit review scope; its scope text excludes it today. If the re-scope does
+  not admit it, it returns to the Owner as a scope call (the project manager's read, 2026-12-08, 7:23 pm CT).
+
+- _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; route confirmed by the Owner at 7:26 pm CT.
+
