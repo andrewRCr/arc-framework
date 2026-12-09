@@ -89,8 +89,9 @@ For a subject with no standard review recorded:
 - **Errand status.** `readErrandRoutedObligation` reports the claim as `settled`, with a detail saying standard review
   is off, where today its `unrecorded` branch reports `review-required`. A work unit needs no change: the policy returns
   `no-op`, which pre-publication counts as settled (`isSettledStandard`), so once the Candidate's other prerequisites
-  are settled, pre-publication settles the publication boundary with no reservation. Review status then reads that
-  boundary as settled (`readUnreservedObligation`).
+  are settled, pre-publication settles the publication boundary with no reservation, and `readUnreservedObligation`
+  reads that boundary as settled. Review status reaches either obligation only once an exact pull request is open at
+  the subject's head (`createReviewStatusPort`); before then it reports `blocked` on every source list.
 - **Local prepare.** `arc review local prepare` refuses before it admits or records a pass. Its remedy names
   `review.standard_sources`: standard review is off, and adding `delegated-agent` turns local review on.
 
@@ -191,11 +192,11 @@ non-authors:
   the project's governing context.
 - **Landing test.** `arc review local attest` refuses a run whose evaluators' disclosures show the property broken.
 
-D1 lands when that contract passes the landing test. One case stays open: a report or final result altered under its
-evaluator's name before the authoring session relays it shows in no disclosure. It closes when ARC takes results from
-the evaluator's own process, which `review-evaluator-launch` builds; that unit depends on this one, so D1 does not wait
-for it (the Owner, 2026-12-08). Until then, the authoring session relays results as it does for every local review
-configured today.
+D1 lands when that contract passes the landing test. One case stays open: a result submitted to
+`arc review local attest` carries no proof that it came from its evaluator's process, so a report or final result
+altered under its evaluator's name before submission shows in no disclosure. It closes when ARC takes results from the
+evaluator's own process, which `review-evaluator-launch` builds; that unit depends on this one, so D1 does not wait for
+it (the Owner, 2026-12-08).
 
 The contract must be on the base branch when D1 lands, or land in the same change. What it is made of is that work's
 design. D2 to D6 and D8 do not depend on it. No success criterion below claims that contract's behavior.
@@ -288,10 +289,11 @@ Each criterion is checked by an automated test unless it says otherwise.
    `ready / local-prepare` for the standard lane, and `arc review local prepare` then admits a complete pass.
 5. With `review.standard_sources: []`, `arc review local prepare` refuses for a work unit and for an Errand with no
    standard review recorded, records no pass, and its remedy names `review.standard_sources`.
-6. With `review.standard_sources: []`, review status for a `full`-protection Errand claim with no standard review
-   recorded reports `settled`. For a work unit with no standard review recorded and its other prerequisites settled,
-   `arc review pre-publication` returns `candidate-publish-ready` with no reservation, and review status then reports
-   `settled`.
+6. With `review.standard_sources: []` and an exact pull request open at the subject's head, review status reports
+   `routedObligation.state` as `settled` for a `full`-protection Errand claim with no standard review recorded. For a
+   work unit with no standard review recorded and its other prerequisites settled, `arc review pre-publication` returns
+   `candidate-publish-ready` with no reservation, and review status, once its pull request is open, reports
+   `routedObligation.state` as `settled`.
 7. With `review.standard_sources: []`, a subject with standard review recorded gets today's result from
    `arc review pre-publication`, `arc review local prepare` and review status on each recorded path the code
    distinguishes, tested through those commands rather than through policy helpers. `notes-local-review-default.md`
