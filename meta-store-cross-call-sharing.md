@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
 - **Cohort:** [none]
-- **Depends On:** `store-operation-git-access`
+- **Depends On:** [none]
 
 - **Origin:** [internal]
 - **Design:** `draft-store-cross-call-sharing.md`
