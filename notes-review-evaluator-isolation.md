@@ -752,4 +752,43 @@ changed text:
   `prior-findings` input as the one place a method hands a successor earlier findings;
   `createLocalReviewSubjectResolver` resolving an Errand's claim.
 
+#### Second fix check (2026-12-08; not clean)
+
+- **Version reviewed:** draft `488c19985aeb618cfc7402b6da9052be8411d0c087cb367faadf22846a372bef`, against the draft the
+  first fix check read (`c5cdee5d…`); notes `9876f3dbcd5dd3cb297cb3af128f557a3b67450367c500254f846a0f8f9bf629`.
+- **Look:** one fresh reviewer on the same route, on a rebuilt clone holding both versions, given the first fix check's
+  findings as reported and the approved actions by locus. Runner: independent, no author-side session files loaded. 569
+  s. Its brief carried the review bar as worded at 7:21 pm CT; the Owner's narrowing of the third rule (8:29 pm CT,
+  relayed by the project manager at 8:36 pm and read in its binding file) arrived after launch. Look files: prompt
+  `ffd2c361e2708ef8174ef03b3e6f0fb2f3dc5a6bbd2d77085344db16ce8d61b3.md`; report
+  `72c5034bcea71036be957750ba65ede492c1394e724fb250e93ed358f5c04c58.md`.
+- **Result:** 8 findings, verified at source: 7 material and 1 correction. Three causes, none new: where the line is
+  read (F1, F2; five of the last six looks), the chunk checks (F3; sixth look running), the session-held stop and its
+  costs (F4 to F7; sixth look running). Causes by look in this loop: 6, 7, 4, 3.
+- **Withstood:** the aggregate's minimum no longer met by a historical report, and the lookup's withdrawal; the two ways
+  the publish-ready result is written, both able to carry a line that is not stored; the stale-acceptance correction,
+  the member authority correction and resume's action.
+
+Findings as verified:
+
+- **F1** (major). On the off-branch store `inheritedCandidateOwner` drops a superseded Candidate's attempts whose
+  outcome is `findings`, `partial` or `ambiguous-delivery`, so `readReviewLaneHistory`'s inherited owners can omit the
+  last local result. Holds on that store only.
+- **F2** (major). On the repository-backed path `readRepositoryIdentity` reads a record local to the clone; where it is
+  absent `readResolvedLane` uses empty progress, so an Errand resumed on another machine reads as having no local
+  review. Holds on that path only; the off-branch store uses the project identity.
+- **F3** (major). The purpose sentence says every report of the pass that fed the result has its writer's disclosure;
+  the two checks cover reports named as assigned. A sibling report an evaluator found itself, whose writer is not in the
+  list, passes both. The draft's own answer to that case is that it is disclosed as found, shows in the line and counts.
+- **F4** (major). The ordering sentence bars a commit; an applied, uncommitted standalone fix dirties the checkout, and
+  a response confirms its target from the checkout first (`confirmResponseTarget`, through `confirmTarget`).
+- **F5** (major). With every report kept, an aggregate-only rerun inherits a contributor's separation failure; that case
+  costs the chunk, its seams and the aggregate.
+- **F6** (major). A session that follows resume's `suspended / wait` waits out the pending review's lifetime
+  (`cleanupTtlMs`; `DEFAULT_LOCAL_REVIEW_FRESHNESS_MS` is 24 hours) unless it repeats prepare.
+- **F7** (major). The loss window runs past the Owner's answer: after a rerun is chosen the discarded report can still
+  be lost before its findings are compared, and nothing prompts the comparison.
+- **F8** (correction). The attestation stages a review copy only when design documents are tracked and a stored spec
+  exists (`exportWorkUnitSpec`); "can hold a staged copy" is the true statement.
+
 ---
