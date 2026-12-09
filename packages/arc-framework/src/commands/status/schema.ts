@@ -519,7 +519,7 @@ const SessionInitProbeResultRuntimeSchema =
       context.addIssue({
         code: "custom",
         path: ["derivedLocusState", "value", "active", "context", "integrationBoundary", "workUnit"],
-        message: "must match the owning work-unit subject",
+        message: "must match the owning design-unit subject",
       });
     }
     if (value.active.ok) {
@@ -582,7 +582,7 @@ const SessionInitProbeResultRuntimeSchema =
     context.addIssue({
       code: "custom",
       path: ["deliveryPosition", "value", "workUnitId"],
-      message: "must match the owning work-unit subject",
+      message: "must match the owning design-unit subject",
     });
   }
   requireExactPresence(
@@ -603,7 +603,7 @@ const SessionInitProbeResultRuntimeSchema =
     hasOwn(value, "inFlightComposition")
     && !(value.active.ok && value.active.value.resolution === "none" && rosterSuccessful)
   ) {
-    addPresenceIssue(context, "inFlightComposition", "requires no active work unit and a successful roster");
+    addPresenceIssue(context, "inFlightComposition", "requires no active design unit and a successful roster");
   }
 
   if (
@@ -613,7 +613,7 @@ const SessionInitProbeResultRuntimeSchema =
       && typeof value.active.value.path === "string"
       && value.active.value.path.trim().length > 0)
   ) {
-    addPresenceIssue(context, "cohortDocPath", "requires one active work unit with a path");
+    addPresenceIssue(context, "cohortDocPath", "requires one active design unit with a path");
   }
 
   const taskListPath = value.active.ok ? value.active.value.taskListPath : null;

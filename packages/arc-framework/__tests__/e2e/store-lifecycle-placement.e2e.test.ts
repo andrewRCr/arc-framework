@@ -40,7 +40,7 @@ it("refuses graduation into an interrupted claim and graduates the same stub aft
   const args = ["start", "planned-work", "--here", "--yes"];
 
   const refused = await h.run(args);
-  expectLifecycleResult(refused, 1, /unbound work-unit marker[\s\S]*arc locus release/iu);
+  expectLifecycleResult(refused, 1, /unbound design-unit marker[\s\S]*arc locus release/iu);
   expect(await lifecycleSnapshot(h.repo)).toEqual(before);
   expect(await readLifecycleMeta(h.repo, "planned-work")).toEqual(stub);
 

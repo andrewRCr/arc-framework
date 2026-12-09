@@ -23,7 +23,7 @@ export const NO_INPUT_MATRIX: readonly NoInputMatrixCase[] = Object.freeze([
   { commandPath: "agenda", args: ["agenda", "session-init", "--json"], fixture: "arc-project", expected: { exitCode: 0, outputIncludes: "\"mode\":\"agenda\"" } },
   { commandPath: "inbox", args: ["inbox", "personal", "--json"], fixture: "arc-project", expected: { exitCode: 0, outputIncludes: "\"state\":\"listed\"" } },
   { commandPath: "route", args: ["route", "--to", "project"], stdin: "", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "\"code\":\"invalid-input\"" } },
-  { commandPath: "locus release", args: ["locus", "release"], fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "has no work-unit marker to release" } },
+  { commandPath: "locus release", args: ["locus", "release"], fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "has no design-unit marker to release" } },
   { commandPath: "errand queue", args: ["errand", "queue", "--json"], fixture: "arc-project", expected: { exitCode: 0, outputIncludes: "\"state\":\"listed\"" } },
   { commandPath: "errand queue set", args: ["errand", "queue", "set", "-"], stdin: "{}\n", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "\"code\":\"invalid-input\"" } },
   { commandPath: "handoff write", args: ["handoff", "write", "-"], stdin: "{}\n", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "\"code\":\"invalid-handoff-request\"" } },

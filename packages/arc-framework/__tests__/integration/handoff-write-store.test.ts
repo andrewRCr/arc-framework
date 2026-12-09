@@ -129,7 +129,7 @@ it("preserves a refusing version's repair, then succeeds once that read is repai
 });
 it("names the work-unit checkout when no current work unit is held, then succeeds there", async () => {
   const h = await fixture(false);
-  expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "refused", refusal: { remedy: { text: expect.stringContaining("work unit's checkout") } } });
+  expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "refused", refusal: { remedy: { text: expect.stringContaining("design unit's checkout") } } });
   await writeWorktreeMarker(h.cwd, { createdFor: boundWorkUnitSubject(h.meta), spawningIdentity: "test-user", spawnedByArc: false, createdAt: "2026-10-16T00:00:00Z" });
   expect((await runHandoffWrite({ ...h, request })).status).toBe("written");
 });

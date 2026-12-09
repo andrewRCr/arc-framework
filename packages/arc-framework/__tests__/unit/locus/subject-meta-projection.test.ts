@@ -821,7 +821,7 @@ describe("checkout subject projection", () => {
     expect(result).toEqual({
       kind: "unresolved",
       code: "candidate-re-root-required",
-      message: `Candidate target requires deliberate replacement-root attestation. Resume the work unit outside `
+      message: `Candidate target requires deliberate replacement-root attestation. Resume the design unit outside `
         + `recovery, complete full verification for the current target, then run \`arc attest demo --new-root `
         + `--expected-candidate ${candidate.candidateId} --expected-subject `
         + `${RE_ROOT_SUBJECT.subjectDigest} --json\`; rerun recovery afterward.`,

@@ -260,7 +260,8 @@ export async function runStaleWorktreeSweep(
   if (options.store?.capabilities.stateOffBranch) {
     const completed = await readStoreCompletedEvidence(options.store);
     shipped = completed.status === "unavailable" ? new Set() : new Set(completed.records.keys());
-    if (completed.status !== "available") storeWarnings.push("Completed work-unit inventory is incomplete; repair the store and retry cleanup.");
+    if (completed.status !== "available")
+      storeWarnings.push("Completed design-unit inventory is incomplete; repair the store and retry cleanup.");
   }
   // Incomplete advertised-base evidence leaves `shipped` empty, so no entry
   // qualifies and the sweep reports nothing. Enumerating the whole roster here

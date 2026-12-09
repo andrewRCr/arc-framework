@@ -126,13 +126,13 @@ function guidanceNotes(recover: Recover): string[] {
 }
 
 function resumeTarget(frame: RecoveryLocusFrame): string {
-  if (frame.kind === "none") return "no work is open in this checkout (between work units)";
+  if (frame.kind === "none") return "no work is open in this checkout (between work items)";
   if (frame.subject.kind === "work-unit") {
-    return `${frame.workflow} for work unit ${frame.subject.key}`
+    return `${frame.workflow} for design unit ${frame.subject.key}`
       + (frame.sessionType === null ? "" : ` (${frame.sessionType})`);
   }
   return `${frame.workflow} for ${frame.subject.kind} ${frame.subject.key}`
-    + (frame.parentCheckoutPath === null ? "" : `, before its parent work unit at ${frame.parentCheckoutPath}`);
+    + (frame.parentCheckoutPath === null ? "" : `, before its parent design unit at ${frame.parentCheckoutPath}`);
 }
 
 function frameLines(frame: RecoveryLocusFrame): string[] {

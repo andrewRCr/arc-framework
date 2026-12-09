@@ -38,14 +38,15 @@ function workUnitRoutes(input: AgendaCompileInput): OrientationSurface[] {
   if (degraded !== null) return [{ id: "degraded-slot", steps: [degraded] }];
   if (!slot?.ok || (slot.value.candidates.length === 0 && slot.value.refreshRemedy === null)) return [];
   const candidates = slot.value.candidates;
-  const text = [`**Work units available to materialize:** ${candidates.length}`,
+  const text = [`**Design units available to materialize:** ${candidates.length}`,
     ...candidates.map(item => `- \`${item.name}\`${item.branch === undefined ? "" : ` (\`${item.branch}\`)`} — materialize and resume?`)].join("\n");
   const choices: OfferChoice[] = candidates.flatMap(item => item.actions ?? []).flatMap(action => action.argv === undefined ? []
     : [compileRouteChoice(input, { ...action, argv: action.argv })]);
   if (slot.value.refreshRemedy !== null) choices.push(compileRouteChoice(input, slot.value.refreshRemedy));
   const refresh = slot.value.refreshRemedy === null ? "" : `\n${slot.value.refreshRemedy.text}`;
   return [routeSurface("materializable-work-units", text + refresh,
-    agendaQuestionKey("materialize", candidates.map(item => item.name).sort().join(",")), "Materialize and resume a work unit?", choices)];
+    agendaQuestionKey("materialize", candidates.map(item => item.name).sort().join(",")),
+    "Materialize and resume a design unit?", choices)];
 }
 
 function errandRoutes(input: AgendaCompileInput): OrientationSurface[] {
@@ -69,7 +70,8 @@ function housekeepRoutes(input: AgendaCompileInput): OrientationSurface[] {
   if (!slot?.ok || !slot.value.housekeepNeeded) return [];
   const inbox = basename(resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse(input.entry.identity ?? "identity") } }), ".md");
   return [{ id: "housekeep", steps: [{ type: "offer", id: agendaQuestionKey("housekeep", "drain"), ask: "orientation",
-    text: `**Housekeep:** no active WU; \`${inbox}\` has ${slot.value.routableCount} pending capture(s) — housekeep?`,
+    text: `**Housekeep:** no active design unit; \`${inbox}\` has ${slot.value.routableCount}`
+      + " pending capture(s) — housekeep?",
     choices: [{ kind: "signal", label: "Housekeep", signal: "housekeep", value: true,
       recompile: buildAgendaArgv(input.signals, input.answers, { signal: { signal: "housekeep", value: true }, dropNext: true }) }],
   }] }];

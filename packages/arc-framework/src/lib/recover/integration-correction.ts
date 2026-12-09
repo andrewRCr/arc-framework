@@ -99,7 +99,7 @@ export async function projectIntegrationCorrectionRecovery(
   if (candidate === null) return { status: "not-applicable" };
   const exact = exactIntegrationContext(input);
   if (exact === null) {
-    return { status: "refused", message: "integration correction changed work-unit or entering-checkout context" };
+    return { status: "refused", message: "integration correction changed design-unit or entering-checkout context" };
   }
 
   if (candidate === "verification-to-public") {

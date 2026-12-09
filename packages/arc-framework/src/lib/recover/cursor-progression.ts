@@ -59,7 +59,7 @@ export async function explainTaskCursorProgression(input: {
   }
   const taskListPath = seedTaskListPath(seed, recover);
   if (taskListPath === null || seed.activeWorkUnit === null) {
-    return { status: "unexplained", message: "the seed's work unit is not this checkout's own" };
+    return { status: "unexplained", message: "the seed's design unit is not this checkout's own" };
   }
   if (input.resolveTaskListEvidence === undefined) {
     return { status: "unexplained", message: "task-list history is unavailable to recovery" };

@@ -34,8 +34,8 @@ describe("assembleStatusUserView", () => {
     expect(view.source).toBe("rendered");
     expect(view.output).toContain("## In Flight");
     expect(view.output).toContain("## Ready");
-    expect(view.output).toContain("No in-flight work units for `andrew`.");
-    expect(view.output).toContain("No ready work units for `andrew`.");
+    expect(view.output).toContain("No in-flight design units for `andrew`.");
+    expect(view.output).toContain("No ready design units for `andrew`.");
   });
 
   it("short-circuits when no identity is resolved (the view is identity-scoped)", async () => {

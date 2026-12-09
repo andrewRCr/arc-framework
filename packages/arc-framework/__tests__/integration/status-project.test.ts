@@ -343,8 +343,8 @@ describe("arc status --project", () => {
     const output = await runProjectWithDiagnostics(repo, { project: true, local: true });
 
     expect(output.stdout).not.toContain("## Warnings");
-    expect(output.stdout).not.toContain("depends on missing work unit");
-    expect(output.stderr).toContain("warning: `warning-source` depends on missing work unit `missing-dependency`");
+    expect(output.stdout).not.toContain("depends on missing design unit");
+    expect(output.stderr).toContain("warning: `warning-source` depends on missing design unit `missing-dependency`");
   });
 });
 

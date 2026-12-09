@@ -182,7 +182,8 @@ async function storeMaterializableCandidate(options: FindStoreMaterializableWork
   const read = await readWorkUnit(options.store, entry.name);
   if (read.status === "refused") throw new Error(`${read.refusal.condition} ${read.refusal.remedy.text}`);
   const record = read.result;
-  if (record.conflicts.length > 0) throw new Error(`The work unit has conflicting records.${describeRecordConflicts(record.conflicts)}`);
+  if (record.conflicts.length > 0)
+    throw new Error(`The design unit has conflicting records.${describeRecordConflicts(record.conflicts)}`);
   const fields = ParsedMetaRecordSchema.parse(record.fields);
   if (fields.pause !== null || fields.owner !== options.identity || record.placement?.kind !== "active" || !["Planning", "Active", "Integrating"].includes(fields.state ?? "")) return null;
   const name = SlugSchema.parse(record.reference.owner.name);

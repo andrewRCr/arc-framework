@@ -494,7 +494,7 @@ async function auditLoadSet(
   } else if (archivalRelocation !== null) {
     explainedDrift.push({
       kind: "load-set-archival-relocation",
-      message: "the integrating work unit's exact meta moved from active to its completed archive",
+      message: "the integrating design unit's exact meta moved from active to its completed archive",
       detail: archivalRelocation,
     });
   } else if (prepublicationProjection !== null) {

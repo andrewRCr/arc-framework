@@ -44,13 +44,16 @@ export async function resolveRecoveryTaskListEvidence(input: {
       const sync = input.sync ?? bindStoreSyncPort(store);
       const checkout = taskListCheckout(input.cwd, input.taskListPath, input.recover);
       const identified = identifyWorkUnitArtifactPath(input.taskListPath, await readCheckoutLayoutContext(checkout));
-      if (identified === null || identified.artifact !== "tasks") throw new Error(`No task-list record corresponds to ${input.taskListPath}. Repair the work unit's Task List reference and retry.`);
+      if (identified === null || identified.artifact !== "tasks") throw new Error(
+        `No task-list record corresponds to ${input.taskListPath}.`
+        + " Repair the design unit's Task List reference and retry.");
       if (input.stateVersion === null || input.stateVersion === undefined) throw new Error("The recovery seed has no state version. Rebuild the seed from current operational state and retry recovery.");
       const stateVersion = input.stateVersion;
       const current = input.currentStateVersion === undefined ? await readStateHistory(() => store.version(), sync) : input.currentStateVersion;
       if (current === null) throw new Error("Recovery has no current operational snapshot. Repair state availability and retry recovery.");
       const resolved = await readStateHistory(() => store.lookup({ kind: "slug", slug: SlugSchema.parse(identified.slug) }), sync);
-      if (resolved.reference.kind !== "work-item/meta") throw new Error(`${identified.slug} is not a work unit. Resume recovery in the work unit's checkout.`);
+      if (resolved.reference.kind !== "work-item/meta") throw new Error(
+        `${identified.slug} is not a design unit. Resume recovery in the design unit's checkout.`);
       const reference = recordReferences["work-item/task-list"](resolved.reference.owner);
       const fresh = await readStateHistory(() => store.read({ reference, asOf: current }), sync);
       const seed = await readStateHistory<StoreRecord | null>(async () => {

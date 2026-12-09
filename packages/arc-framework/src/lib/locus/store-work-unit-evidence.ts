@@ -40,7 +40,7 @@ export async function readStoreWorkUnitEvidence(input: StoreWorkUnitInput): Prom
     WorkUnitStateSchema.parse(fields.state);
     const branch = await readWorkUnitBranch(input, record);
     const subject = workUnitSubject(input.store, record);
-    if (record.placement === undefined) throw new Error("The marker's work-unit record has no lifecycle placement.");
+    if (record.placement === undefined) throw new Error("The marker's design-unit record has no lifecycle placement.");
     const completed = record.placement.kind === "completed";
     const retired = completed && await completedWorkUnitRetired(input, record);
     const expectedTopology = retired || branch === null ? {} : { branch, detached: false };
@@ -66,15 +66,20 @@ async function readClaimedWorkUnit(store: Store, slug: string, uid?: string): Pr
   const lookup = unwrap(result);
   if (lookup.reference.kind !== "work-item/meta") throw new Error("The marker claim resolved to a non-work-unit record.");
   const record = unwrap(await store.read({ reference: lookup.reference }));
-  if (record.conflicts.length > 0) throw new Error(`The marker's work-unit record has unresolved conflicts.${describeRecordConflicts(record.conflicts)}`);
+  if (record.conflicts.length > 0) throw new Error("The marker's design-unit record has unresolved conflicts."
+    + describeRecordConflicts(record.conflicts));
   return record;
 }
 async function readRemovedWorkUnit(input: StoreWorkUnitInput): Promise<StoreWorkUnitEvidence> {
   let lineage: StoreRecord | null;
   try { lineage = await readWorkUnitLineage(input.store, input.uid ?? input.slug); }
   catch (error) { throw new SubjectClaimUnavailable(error instanceof Error ? error.message : String(error), { cause: error }); }
-  if (lineage === null) throw new MissingWorkUnitRecord(`Work unit '${input.slug}' has no primary or authenticated terminal lineage. Restore its record or repair the marker's subject, then retry.`);
-  if (parseLineageRecord(lineage.content)?.kind === "rename") throw new SubjectClaimUnavailable(`Work unit '${input.slug}' has rename lineage but no current primary. Restore its current record or repair the marker, then retry.`);
+  if (lineage === null) throw new MissingWorkUnitRecord(
+    `Design unit '${input.slug}' has no primary or authenticated terminal lineage.`
+    + " Restore its record or repair the marker's subject, then retry.");
+  if (parseLineageRecord(lineage.content)?.kind === "rename") throw new SubjectClaimUnavailable(
+    `Design unit '${input.slug}' has rename lineage but no current primary.`
+    + " Restore its current record or repair the marker, then retry.");
   const subject = workUnitSubject(input.store, lineage);
   return { kind: "terminal", subject, lifecycle: { kind: "present", subject, state: "retired", expectedTopology: {} } };
 }
@@ -105,9 +110,11 @@ async function terminalLineageRetires(store: Store, record: StoreRecord): Promis
   if (lineage.status === "refused" && lineage.refusal.code === "not-found") return false;
   const read = unwrap(await store.read({ reference: unwrap(lineage).reference }));
   if (read.conflicts.length > 0) throw new Error(
-    `The work-unit lineage has unresolved conflicts: ${read.conflicts.map(reference => JSON.stringify(reference)).join(", ")}. Resolve the named conflict records, then retry session entry.`);
+    "The design-unit lineage has unresolved conflicts: "
+    + `${read.conflicts.map(reference => JSON.stringify(reference)).join(", ")}.`
+    + " Resolve the named conflict records, then retry session entry.");
   const terminal = parseLineageRecord(read.content);
-  if (terminal === null) throw new Error("The work-unit lineage record is unreadable.");
+  if (terminal === null) throw new Error("The design-unit lineage record is unreadable.");
   return terminal.kind === "decompose" || terminal.kind === "abandon";
 }
 async function resolveLandingBase(exec: GitExec, baseBranch: string): Promise<string | null> {

@@ -45,7 +45,8 @@ export function createLocusPorts(input: { cwd: string; exec: GitExec; store: Sto
         if (parsed.success) { state = parsed.data.state; owner = parsed.data.owner; }
       }
     }
-    const location = `Checkout ${holder.path} already holds work unit '${holder.name}' in ${resolveWorktreeMarkerPath(holder.path)}.`;
+    const location = `Checkout ${holder.path} already holds design unit '${holder.name}'`
+      + ` in ${resolveWorktreeMarkerPath(holder.path)}.`;
     const repair = state === "Integrating"
       ? "Work there to finish integration, then run teardown there."
       : state === "Planning" || state === "Active"
@@ -119,5 +120,6 @@ function requireSingleHolder(request: HolderLookupRequest, matches: readonly Hol
   if (matches.length <= 1) return;
   const name = request.kind === "owner" ? request.names.current : request.slug;
   const details = matches.map(({ holder, result }) => `${holder.path} (${resolveWorktreeMarkerPath(holder.path)})${result.kind === "unbound" ? `: ${result.reason}` : ""}`);
-  throw new Error(`Work unit '${name}' has multiple marker holders: ${details.join(", ")}. Inspect them, then repair or remove the stray marker, or remove its checkout.`);
+  throw new Error(`Design unit '${name}' has multiple marker holders: ${details.join(", ")}.`
+    + " Inspect them, then repair or remove the stray marker, or remove its checkout.");
 }

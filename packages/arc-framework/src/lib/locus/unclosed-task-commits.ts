@@ -29,7 +29,8 @@ export async function computeUnclosedTaskCommits(input: ComputeUnclosedTaskCommi
   const meta = claimed.status === "refused" ? claimed : await store.read({ reference: claimed.result.reference });
   if (meta.status === "refused") return projectRefusal(input, storeRefusal(meta.refusal));
   const fields = ParsedMetaRecordSchema.safeParse(meta.result.fields);
-  if (!fields.success) return projectRefusal(input, refuseTask("Work-unit metadata does not read.", "Repair the work-unit metadata, then retry."));
+  if (!fields.success) return projectRefusal(input,
+    refuseTask("Design-unit metadata does not read.", "Repair the design-unit metadata, then retry."));
   if (fields.data.state !== "Active" || meta.result.placement?.kind !== "active") return null;
   const tasks = await store.read({ reference: recordReferences["work-item/task-list"](meta.result.reference.owner) });
   if (tasks.status === "refused") return projectRefusal(input, storeRefusal(tasks.refusal));
