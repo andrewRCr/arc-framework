@@ -124,8 +124,9 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
     it starts a Windows and macOS run of the phase's changed and affected tests, or reports that the phase has none.
     Phase 2 closes inside segment 2, at 2.3, so its run starts there rather than waiting for 3.6.
 12. **Held files do not grow.** `lint:arc:read-budget`, a commit-gate check, holds each workflow or method over its
-    39,000-byte budget at the size `packages/arc-framework/read-budget.json` records for it: today `integrate-work-unit`,
-    with 74 bytes of headroom, and `generate-tasks`, `run-errand`, `deliver-stack` and `adversarial-review`, with none.
+    39,000-byte budget at the size `packages/arc-framework/read-budget.json` records for it: today
+    `integrate-work-unit`, with 74 bytes of headroom, and `generate-tasks`, `run-errand`, `deliver-stack` and
+    `adversarial-review`, with none.
     A change that grows a held file frees at least as many bytes in that file, in both copies and in the same commit,
     with trims that leave every instruction's meaning unchanged, such as a filler word or a restated clause. It never
     raises a record. The completion report lists each trim beside the substitutions it offsets (rule 4). A file the
