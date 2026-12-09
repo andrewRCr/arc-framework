@@ -121,8 +121,8 @@ This unit's own design.
   file and in the run summary. `test-cost-budgets` holds the carry in scope (its inbound `ab78103a`) beside its own
   breaches. Until it lands, the list sits in the nightly summary, where only someone looking finds it; it reaches
   sessions when `test-cost-budgets`, ranked right behind this unit, ships.
-- **The lifted-limit run separates slow cases from hung ones** (Owner, 7:57 am CT; agreed with
-  `ci-cross-platform-hardening`). A case that finishes under the lifted limit is slow, and this unit derives its class.
+- **The lifted-limit run separates slow cases from hung ones** (Owner, 7:57 am CT; proposed to
+  `ci-cross-platform-hardening`, whose answer is pending). A case that finishes under the lifted limit is slow, and this unit derives its class.
   One that does not finish is a hang, a defect for that unit. `local-vitest-related`'s 13 cases that end at exactly
   90 s on Windows every night, where macOS runs them in about 8 s, are the likely first.
 - **Helper process limits take the same class and factor** (Owner, 7:57 am CT): `CALL_LIMIT`, the integrity script
