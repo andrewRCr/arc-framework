@@ -580,3 +580,14 @@
 
 - _Captured during:_ `local-review-default` draft-design, design review pass 1, 2026-12-08.
 
+### `[ ]` **Leave emptying the source list out of the changed-list rule: `local-review-default` settles it**
+- _Shapes:_ `` inbound entry `a5a53f8e` ("Keep a review in flight valid when its source leaves the configured list"), and the rule it holds for a source list changed mid-review. ``
+- _Created:_ `2026-12-09`
+- _Id:_ `ff3a7670`
+
+- _Observation:_ `local-review-default` makes `[delegated-agent]` the shipped default. Its D3 decides what `review.standard_sources: []` does to a review under way: work in flight keeps today's stops until it ends, and then nothing more is owed. Work in flight is an admitted local operation that has not ended, or a findings response not yet performed. The exception is a work unit holding a stored hosted reservation, which keeps its reserved sources. That D3 decides this was set by the Owner at 7:12 pm CT on 2026-12-08, and the work-in-flight rule at 7:37 pm CT, applying the Owner's 7:21 pm rule (c): where a rule must hold across in-flight races, fail closed instead of writing a carry rule.
+
+- _Approach:_ Scope `a5a53f8e`'s rule to source-list changes other than emptying the list, and keep it consistent with D3 where the two meet. One such place is a source leaving a list that does not become empty.
+
+- _Captured during:_ `local-review-default` create-spec, spec review after pass 2.
+
