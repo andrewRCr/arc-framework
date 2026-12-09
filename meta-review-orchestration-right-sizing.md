@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** create-spec — begin at Resolve depth & Class; the first decision is the open question under After the head moves, made with the Owner
+- **Next Action:** create-spec — Resolve depth & Class; first decision: the draft's open question, with the Owner
 
-- **State at Handoff:** `1c14d4f809855cc8e24e8405841470dbf239b0aa`
+- **State at Handoff:** `0ea3f2513549faceca2eae63a4ee3db10474dc26`
 - **Commit at Handoff:** `3803f2b580a03591c4f0d8625e683643edfdc5d4`
 
 - **PR URL:** [none]
