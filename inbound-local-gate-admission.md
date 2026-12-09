@@ -14,3 +14,19 @@
 - _Approach:_ decide whether admission keeps several plans and allocation-heavy unit runs from sharing one runner,
   or whether allocation-heavy suites need worker recycling.
 - _Captured during:_ `test-suite-contention-hardening` draft-design, 2026-12-09.
+
+### `[ ]` **Keep end-to-end subprocess limits from failing on a machine loaded by concurrent runs**
+- _Shapes:_ `the Purpose: local admission weighs what each check uses`
+- _Created:_ `2026-12-09`
+- _Id:_ `65e1a9fe`
+
+- _Observation:_ the local half of `test-suite-contention-hardening`'s folded `be0aa18d`. On the Mac mini guest, two of
+  36 E2E jobs failed their subprocess limit when three anchors ran concurrently (a 1.90x slowdown), while 13 solo,
+  8 two-slot and 16 four-slot jobs passed. The CLI was correct every time, only slow. That cap held the Mac mini at two
+  runner slots instead of three. The self-hosted runner, loaded, also timed out an `errand.e2e.test.ts` case at
+  Vitest's per-test limit (PR #588). Hosted limits come from `test-suite-contention-hardening`'s derivation with Linux
+  at a factor of 1, so a loaded local machine is outside what they cover (Owner, 8:19 am CT 2026-12-09). Until this
+  unit lands, an overloaded local machine keeps failing these limits.
+- _Approach:_ admission that keeps concurrent heavy runs on one machine below the slowdown at which limits fail.
+- _Captured during:_ `test-suite-contention-hardening` draft-design, 2026-12-09.
+
