@@ -1,0 +1,16 @@
+findings:
+
+  - title: A saved publish-ready boundary does not guarantee replay
+    severity: major
+    locus: `review-input/versions/notes-test-inventory.settled.md:26–29` and success criterion 7
+    evidence: `packages/arc-framework/src/handlers/review.ts:4446–4465` checks advanced re-entry before request composition. `packages/arc-framework/src/handlers/review-pre-publication-progress.ts:59–82` requires a matching Candidate and unchanged readiness for replay. Changed progress can send even a plain re-entry back to composition, and supplying fresh judgments on the unchanged boundary can produce a refusal. `packages/arc-framework/__tests__/unit/handlers/review-pre-publication-store.test.ts:495–514` exercises the same publish-ready boundary after a new standard outcome and expects composition. The replay helper emits `target: null`, while `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts:418–429` emits the composed request target. The supplied work-unit walk records a fresh-judgment refusal in `review-input/walk-evidence/walk-work-unit/26-probe-list.json`.
+    rationale: The new inventory separates replay from recomposition, but the saved locus alone allows a refusal or recomposition. A test that checks only the returned reservation can miss which path ran. Use a matching Candidate with unchanged readiness and invoke `arc review pre-publication <unit>` without fresh judgments. With a resolvable target in the fixture, assert `target: null` on replay and the resolved target on recomposition.
+    fails: Behavioral grounding and binding completeness of the U2 replay case.
+
+withstood:
+
+  - D3 and criterion 6 put the exact open pull request before the public status assertion for both vehicles. `createReviewStatusPort` checks the host before reading either obligation on the `--target` route, and `resolveReviewStatus` carries `routedObligation.state` alongside independent check and base states.
+  - The U2 pending-boundary case exercises source restoration in the new envelope. The handler applies `applyCarriedStandardReviewReservation` after composition, and `createStandardReviewReservation` takes the resulting source list in order. The test in `publication-spine.e2e.test.ts:1527–1568` illustrates that observable path.
+  - D7 places the remaining provenance gap at `arc review local attest`. The command validates the supplied result against the admitted operation and its authority, and `LocalReviewEvaluatorResultSchema` carries caller-supplied evaluator and run IDs. That boundary holds when the evaluator submits directly as described in `code-review.md` and when a caller submits the result as in the supplied walk.
+
+verdict: The fifth `local-review-default` specification fix check found a remaining gap in the replay acceptance case. Fold scope, independent runner, no session files loaded. Verified by source trace at `a6cb1bece0` and supplied walk results.
