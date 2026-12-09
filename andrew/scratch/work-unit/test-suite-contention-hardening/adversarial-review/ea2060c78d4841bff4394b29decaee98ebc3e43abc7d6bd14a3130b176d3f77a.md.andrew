@@ -1,0 +1,147 @@
+```yaml
+findings:
+  - title: The proposed Linux jobs do not supply the baseline the derivation requires
+    severity: critical
+    locus: "Hosted time limits, lines 95–100, 119–125 and 160–166"
+    evidence: >-
+      In `.github/workflows/ci.yml`, the `integration` and `e2e` job conditions exclude pushes. The `unit` job also skips light pushes. The store job runs on eligible pushes, but the ordinary Linux jobs do not enable `ARC_STORE_BURSTS`. The nightly action enables it and sends two timing files to a separate job. The receiving cross-platform draft explicitly uses a Linux dispatch at the nightly head and records the missing Linux timing leg.
+    rationale: >-
+      The design equates adding a reporter with executing the required population. Adding JSON output leaves entire tiers without a Linux denominator on most nightly heads. Settle which Linux run supplies comparable measurements, who obtains it, and how to handle cases that run on only one platform. `store-ref-publication.test.ts` contains a Windows-only case, so even a complete Linux dispatch cannot supply every denominator.
+    fails: "Source grounding, design-audit mechanism validity, and draft-readiness divergence."
+
+  - title: The nightly report does not measure the clocks the design proposes to size
+    severity: critical
+    locus: "Hosted time limits, lines 98–100, 126–147 and 181–185"
+    evidence: >-
+      Vitest 4.1.12's `JsonReporter.onTestRunEnd` emits a case duration and failure text. It omits the effective case timeout and individual hook and subprocess durations. In `@vitest/runner/dist/chunk-artifact.js`, `withTimeout` bounds the callback, while `runTest` records elapsed time through hooks and cleanup. The handover's `markdown-file-lint` row has a 10-second hook limit, no duration and 25 skipped cases. `src/lib/test-cost/capture.ts` can read `test.options.timeout`, but rejects a failed module. `__tests__/helpers/test-cost-timeout.ts` records a minimum CLI limit and call count, without elapsed time per invocation.
+    rationale: >-
+      The underlying cause is a mismatch between the interval measured and the interval bounded. A passing case can include several short calls or one nearly expired call with the same total duration. A passing `beforeAll` has no case duration of its own. Specify what evidence records each effective guard and its elapsed interval, or settle a conservative assignment rule for guards without measurements. This also determines what the near-limit list can truthfully flag.
+    fails: "Design-audit efficacy and draft-readiness success signal."
+
+  - title: Lifting every helper timeout changes behavior that a test explicitly asserts
+    severity: critical
+    locus: "Hosted time limits, lines 119–124 and 141–150, and folded entry be0aa18d"
+    evidence: >-
+      `__tests__/e2e/anchored-sequence.e2e.test.ts:18` supplies a 2-second subprocess timeout, keeps a child alive for 12 seconds, expects `timedOut` to be true and requires return within 9 seconds. A fivefold lift breaks the asserted timing relationship. Conversely, `__tests__/helpers/run-cli.ts` has a genuine 10-second watchdog, and `command-input-no-input.e2e.test.ts` still supplies explicit 10-second overrides to helpers whose default is now `CALL_LIMIT`.
+    rationale: >-
+      The design defines scope by timeout syntax. The same helper argument can be a hang guard or the stimulus that makes a timeout test exercise its subject. Define which use the multiplier and lint rule govern, preserve deliberately induced timeouts and their assertions, and include genuine helper overrides in the migration. The folded entry's conclusion that only per-test limits remain would miss its original subprocess exposure.
+    fails: "Source-grounding propagation and proportionality adequacy regression against the strict-assertion goal."
+
+  - title: The same measurements admit materially different class tables and acceptance windows
+    severity: major
+    locus: "Hosted time limits, lines 87–100, 179–185 and 201–205"
+    evidence: >-
+      The draft specifies a high percentile, about four classes and a margin, but gives no selection rule for the Linux class boundaries or the number of qualifying nights. `review-probes/evidence/ratio.py` excludes pairs with macOS time below two seconds. `stability.py` measures spread only for cases passing all five nights with a minimum of three seconds. The draft does not say whether the production calculation uses those populations, how it combines nights, or what false-timeout rate the margin must cover.
+    rationale: >-
+      Several choices described as numbers to be measured are policy choices. Two engineers can produce different class boundaries, factors and qualifying streaks from identical reports, and both scripts can reproduce their own tables. Settle the eligible population, fitting rule and acceptance criterion, leaving the resulting numbers to measurement.
+    fails: "Draft-readiness divergence and design-audit load-bearing assumptions."
+
+  - title: Re-derivation has no settled way to change an individual case's class
+    severity: major
+    locus: "Hosted time limits, lines 98–100, 107–129 and 148–150"
+    evidence: >-
+      `__tests__/helpers/store/suite-tools.ts:29` registers many generated cases through one `it(name, test, CASE_TIMEOUT_MS)`. `store-ref-copy-journal-exits.test.ts:27` registers sixteen combinations with one timeout expression. The draft assigns the smallest fitting class to each measured case, requires the class at the call site, and says the recurring script rewrites the shared class and factor table. It also promises that re-derivation lowers the limits of store cases that get cheaper.
+    rationale: >-
+      The unit of measurement is a case, while the editable declaration can govern a whole family. Changing a shared table cannot selectively lower one improved family's limits while preserving unrelated cases in its class. Settle how defaults and generated families receive classes, what re-derivation changes besides the shared table, and how it treats a reviewed class move. This determines whether implementation needs family assignments, individual exceptions or source edits.
+    fails: "Draft-readiness divergence and design-audit mechanism validity."
+
+  - title: The lifted run can produce outcomes that fit neither side of the slow-or-hung rule
+    severity: critical
+    locus: "Hosted time limits, lines 135–140, and the hang exception at lines 181–182"
+    evidence: >-
+      `__tests__/helpers/vitest-controller-fixture.ts:63` catches a terminated child and can return ordinary exit code 1 without a timeout discriminator. Its caller in `local-vitest-related.test.ts` also has an outer timer. The handover records cases switching between timeout and assertion failure. The receiver's `draft-ci-cross-platform-hardening.md`, D2, requires the sender to identify the terminating timer and gives a third destination, a ranked personal capture, after the verification Errand closes.
+    rationale: >-
+      Completion under the lifted limit includes early assertion failures, which provide no successful runtime. Non-completion can also mean a helper or the job ended before the case could finish. The binary rule can therefore size a case from an early failure or exempt it as a hang without evidence the receiver accepts. Distinguish an executed pass, an ordinary failure, an identified expired guard and an inconclusive run. Re-read ambiguous results before routing and carry the receiver's full handoff lifecycle.
+    fails: "Design-audit failure behavior, route-out agreement, and draft-readiness success signal."
+
+  - title: More shards cannot guarantee that the lifted dispatch finishes
+    severity: major
+    locus: "Hosted time limits, lines 164–166"
+    evidence: >-
+      `HeavyFirstSequencer.shard` in `__tests__/helpers/heavy-first-sequencer.ts:123` assigns whole files. The thirteen affected cases in `local-vitest-related.test.ts` run sequentially and use 90 seconds each on Windows. If all reach an eightfold lifted cap, that file alone takes 156 minutes before setup. `.github/workflows/full-portability.yml` gives the entire job 150 minutes, and `JsonReporter` writes at run end.
+    rationale: >-
+      The proposed fallback changes file placement but cannot divide the longest file. Eightfold is a counterexample to the claimed guarantee, not a prediction of the chosen factor. Specify a bounded way to recover measurements for such a file and what a lost report costs. A capped shard cannot establish which individual cases hung.
+    fails: "Design-audit mechanism validity and failure modes."
+
+  - title: A nightly can appear clear while a previously timed-out case never executes
+    severity: critical
+    locus: "Success signal, lines 179–185, and re-derivation over the last nightly reports"
+    evidence: >-
+      `review-probes/evidence/nights.py:14–25` accepts the shard files it finds, keys observations by file and full name, and reads assertion results only. The actual `markdown-file-lint` hook timeout appears as 25 skipped assertions. The separate timing reports have a different filename. Between the last two Windows records in `cases.json.gz`, 650 keys appear and 2,052 disappear. The receiver's Evidence section requires all shards and timing reports, an executed pass for clearance, and a fresh read for renamed cases.
+    rationale: >-
+      Absence of a timeout row can result from missing evidence, a failed hook, an intentional skip or a changed test. Define a complete qualifying run and bind carried hang exceptions to the observed failure. For changed or ambiguous cases, re-read the current test and obtain fresh execution where needed. State the expected frequency and cost of those stops. The supplied records already show identity churn between adjacent nights.
+    fails: "Draft-readiness success signal, source-grounding completeness, and the project's fail-closed review bar."
+
+  - title: The shard-composition deferral has no measurement that can reopen it on its stated cause
+    severity: major
+    locus: "Problem / Motivation, lines 51–59, and Hosted time limits, lines 151–154"
+    evidence: >-
+      `review-probes/evidence/stability.py:50–63` correlates normalized case duration with summed shard duration, which includes the case itself. It records neither execution overlap with lifecycle files nor a run with different neighbors. Entry `bde1c40b` concerns that specific overlap. The proposed near-limit file records a passing case's share of its limit.
+    rationale: >-
+      A correlation with total shard time cannot identify how much store/lifecycle co-location caused the slowdown. A sufficiently generous factor can also empty the near-limit list while the co-location cost persists. Keeping the present layout is a defensible choice. Give the deferral a measurable trigger and an owner for a comparison that distinguishes composition from general runner speed, or state the loss and the limit of the available observation.
+    fails: "Design-audit load-bearing assumptions and the project's deferral criterion."
+
+  - title: The product-deadline fallback leaves twenty-publisher coverage unassigned
+    severity: major
+    locus: "Hosted time limits, lines 155–159, and folded entry cc741dc1"
+    evidence: >-
+      `__tests__/integration/store-ref-bursts.test.ts` creates twenty clients, waits for every writer to become ready, releases them together, and checks that every clone converged. `src/lib/store/ref/sync-deadline.ts` bounds one sync operation at 120 seconds. The receiver's D2 explicitly assigns this unit responsibility for stating where twenty simultaneous publishers remain covered.
+    rationale: >-
+      Scaling down concurrency changes the workload being verified even if every assertion still runs. The two layouts passing all five nights supports deferring a change today. It does not settle what happens on recurrence. Name where the full workload remains exercised, or record the coverage lost, its restoration condition and who takes the handback if this unit has closed.
+    fails: "Design-audit goal coverage, proportionality adequacy, and the receiver's route-out condition."
+
+  - title: The store profiling step cannot recover the promised setup split from the lifted report
+    severity: major
+    locus: "Hosted time limits, lines 172–175, and folded entry 913378b3, lines 476–487"
+    evidence: >-
+      In `__tests__/helpers/store/suite-tools.ts`, `assertion` calls `context.registration.create()` inside the case callback before running the behavior. Its JSON assertion row has one combined duration. The folded entry also asks for subprocess counts. The optional `profileWrite` in `store-ref-timing.test.ts` traces a particular write, and the ordinary full-portability shard excludes that timing file.
+    rationale: >-
+      Ranking expensive families is possible from elapsed times. Attributing their cost to fixture setup, behavior and Git starts requires observations at those boundaries. Settle whether the lifted run collects them or a focused profile follows the ranking. Preserve the subprocess-count question or explicitly account for its deferral, so the resulting Errands have evidence about what to change.
+    fails: "Design-audit goal coverage and fidelity to the folded inbound."
+
+  - title: The placement cuts name a project and a review date without a receiving unit or recovery point
+    severity: major
+    locus: "Scope boundary and Inbound dispositions, especially c724324a, e089c239, f13db13e and db4fbb2c"
+    evidence: >-
+      The draft names `arc-homelab` and says its backlog will be reviewed on December 15. The copied `local-gate-admission` and `test-cost-budgets` drafts each send the placement portions out of their own scope. Neither identifies an arc-homelab work unit or inbound entry that accepts them. The supplied receiver records also do not include the `store-cross-call-sharing` draft or inbound list against which to verify the separate latency-gate route.
+    rationale: >-
+      The record treats delivery to a project backlog as acceptance by a receiving unit. A backlog review date establishes when ranking is considered, not when the capability returns. Identify the accepting records and state the interim loss and restoration event. The missing receiver-side evidence leaves acceptance unverified and does not establish that the receiver rejected the work.
+    fails: "The project's route-out and loss/restoration criteria."
+
+  - title: The statistical summaries omit their populations and substitute elapsed time for the declared limit
+    severity: minor
+    locus: "Problem / Motivation, lines 48–53"
+    evidence: >-
+      `stability.py` counts a case as steady on four or more observed nights. `cases.json.gz` has 89 timeouts on all five, one on all four observed nights and nine always timed out on fewer nights. The 67% and 85% figures use 263 cases with a pass and divide by the maximum observed timeout duration. The 1.55× spread uses 5,288 cases lasting at least three seconds on every night. `ratio.py` computes 2.57× on 4,467 paired passes taking at least two seconds on macOS.
+    rationale: >-
+      The prose drops the scripts' eligibility filters and presents a proxy as the configured limit. Qualify each statistic and account for the nine cases. No decision changes from correcting these baseline descriptions.
+    fails: "Source grounding under project bar (a), factual correction."
+
+  - title: The estimate for the two files changed by PR 1487 uses a suite-wide count
+    severity: minor
+    locus: "Problem / Motivation, lines 38–43"
+    evidence: >-
+      `review-probes/evidence/timeout-residue-48270535003.md` describes about 34 timeout-to-other-failure transitions across Windows. Its breakdown assigns 20 to `store-ref-follow-copy-handoff` and five to `store-ref-copy-journal-exits`. It assigns additional transitions to other files.
+    rationale: >-
+      The passage attributes the aggregate to two files and then uses that aggregate to estimate the change's effect. Report the two-file subtotal under the named classifier and leave causal attribution open. No decision changes, since the draft already calls for a fresh measurement.
+    fails: "Source grounding under project bar (a), factual correction."
+
+  - title: Local runners across all operating systems are described as using Linux values
+    severity: minor
+    locus: "Hosted time limits, lines 95–97 and 167–171"
+    evidence: >-
+      `__tests__/helpers/call-limit.ts:nestedRunLimit` branches on `process.platform === "win32"` independently of CI. The draft's replacement rule likewise assigns a factor per platform, and the routed local evidence includes macOS machines.
+    rationale: >-
+      The closing sentence conflates the Linux reference factor with the separate fact that hosted measurements do not cover local overload. Under the stated per-platform rule, an overloaded local Windows or macOS runner uses its platform value. No decision changes for local admission ownership.
+    fails: "Source grounding under project bar (a), scope correction."
+
+withstood:
+  - >-
+    The local-overload and near-limit notification handoffs have receiving records. `local-gate-admission` entries `39a3b9bb` and `65e1a9fe` accept the two local concerns. `test-cost-budgets` entry `ab78103a` accepts delivery of the nightly list to sessions. The selection sibling's draft also holds reach-based integration and E2E selection in scope.
+  - >-
+    Vitest 4.1.12 resolves an explicit timeout ahead of the project default during collection. The draft's decision to cover explicit declarations as well as defaults addresses real runner behavior. The clone lacks `node_modules`, so I verified the runner and JSON reporter against the host installation matching both versions in the clone's `package-lock.json`.
+  - >-
+    The supplied active inbound list contains no pending entries. The core hang-detector policy, reviewed class moves and lint enforcement have an explicit new-ADR disposition. The evidence supports retaining the 120-second product deadline independently of test guards.
+
+verdict: "Andrew, the draft at 6ba21605e7 is not ready to formalize. Its Linux sampling plan, timer measurements and clearance rule cannot yet establish the promised outcome. Independent artifact-scope review using the supplied meta and no session context."
+```
