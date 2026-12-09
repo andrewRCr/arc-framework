@@ -196,7 +196,22 @@ export async function runSessionInitStatus(
     && derivedLocusState.value.active?.subject.kind === "work-unit"
       ? derivedLocusState.value.active.subject.key
       : null;
-  const dormantState = await probeDormantSessionState(probes, identity, owningWorkUnitId);
+  // Worktree identity is non-critical and always-on: a failed probe degrades
+  // to "primary" (surface nothing) rather than masking the whole worktree slot.
+  const worktreeIdentity: WorktreeIdentity = worktreeIdentitySlot.ok
+    ? worktreeIdentitySlot.value
+    : { kind: "primary" };
+
+  // The scans across other checkouts, branches, and paused work are primary-only: a unit's or Errand's checkout
+  // reports on itself. They follow the published worktree identity, as the envelope's presence rules do, so a failed
+  // worktreeIdentity probe runs them on its `{ kind: "primary" }` coerce rather than publishing an envelope that
+  // omits slots its own identity requires.
+  const primaryCheckout = worktree.ok && worktreeIdentity.kind === "primary";
+  // Identity-global hygiene is primary-only too, so session-init neither reads USER-INBOX nor consumes the
+  // once-per-day nudge markers in a linked worktree. It requires a successfully resolved primary identity and
+  // must not leak onto that coerce.
+  const primaryIdentity = identity !== null && primaryCheckout && worktreeIdentitySlot.ok ? identity : null;
+  const dormantState = await probeDormantSessionState(probes, primaryCheckout ? identity : null, owningWorkUnitId);
   const deliveryPositionProbe = probes.deliveryPosition;
   const deliveryPosition = owningWorkUnitId === null
     ? undefined
@@ -207,23 +222,6 @@ export async function runSessionInitStatus(
           (context) => deliveryPositionProbe(context, { workUnitId: owningWorkUnitId }),
         );
 
-  // Worktree identity is non-critical and always-on: a failed probe degrades
-  // to "primary" (surface nothing) rather than masking the whole worktree slot.
-  const worktreeIdentity: WorktreeIdentity = worktreeIdentitySlot.ok
-    ? worktreeIdentitySlot.value
-    : { kind: "primary" };
-
-  // Identity-global between-WU hygiene is primary-only. Linked worktrees omit
-  // these slots so session-init neither reads USER-INBOX nor consumes the
-  // once-per-day nudge markers. Require a successfully resolved primary
-  // identity: a failed worktreeIdentity probe still degrades to `{ kind:
-  // "primary" }` for roster/sweep, and must not leak hygiene onto that coerce.
-  const primaryIdentity = identity !== null
-    && worktree.ok
-    && worktreeIdentitySlot.ok
-    && worktreeIdentity.kind === "primary"
-    ? identity
-    : null;
   const compactionAdvisoryProbe = options.stateOffBranch ? undefined : probes.compactionAdvisory;
   const [errandSweep, inboxState, compactionAdvisory] = primaryIdentity === null
     ? [undefined, undefined, undefined]
@@ -392,13 +390,7 @@ export async function runSessionInitStatus(
     (active.ok && active.value.resolution === "none") ||
     worktreeIdentity.kind === "primary";
   const rosterTask = gatedSlot(rosterGated, "roster", () => probes.roster());
-  const cleanupRosterTask = gatedSlot(
-    worktreeIdentity.kind === "linked",
-    "cleanupRoster",
-    () => (probes.cleanupRoster ?? probes.roster)(),
-  );
   const roster = rosterTask === undefined ? undefined : await rosterTask;
-  const cleanupRoster = cleanupRosterTask === undefined ? undefined : await cleanupRosterTask;
 
   // Roster consumers — recovery, sweep, errand-state — thread the resolved
   // roster value (and other narrowed slots) as input, so they stay as inline
@@ -423,22 +415,19 @@ export async function runSessionInitStatus(
       dirty.ok ? dirty.value : { state: "dirty", fileCount: 0 },
     ));
 
-  // Residue sweep — consumes the public roster in the primary worktree and the
-  // private cleanup-only roster in a linked worktree. The private value never
-  // reaches recovery, completion state, or the returned envelope.
-  const sweepRoster = worktreeIdentity.kind === "primary" ? roster : cleanupRoster;
+  // Residue sweep — consumes the roster in the primary worktree only.
   const sweep =
-    sweepRoster?.ok
+    primaryCheckout && roster?.ok
       ? await remote.run(
         "sweep",
-        (context) => probes.sweep(context, sweepRoster.value, worktreeIdentity),
+        (context) => probes.sweep(context, roster.value, worktreeIdentity),
       )
       : undefined;
 
-  // Orphan-branch sweep — local branch hygiene from primary or identity-known
-  // linked sessions. It consumes no roster and performs no network operation.
+  // Orphan-branch sweep — local branch hygiene from the primary worktree only.
+  // It consumes no roster and performs no network operation.
   const orphanBranchSweep =
-    (worktreeIdentity.kind === "primary" || identity !== null)
+    primaryCheckout
       ? await remote.run(
         "orphanBranchSweep",
         (context) => probes.orphanBranchSweep(context, worktreeIdentity),
@@ -906,12 +895,12 @@ function composeHandoffPathSet(options: {
 
 async function probeDormantSessionState(
   probes: SessionInitProbes,
-  identity: string | null,
+  checkoutIdentity: string | null,
   workUnitId: string | null,
 ): Promise<Pick<SessionInitProbeResult, "pausedWork" | "inboundBackPressure">> {
   const [pausedWork, inboundBackPressure] = await Promise.all([
-    identity === null ? undefined : safeProbe("pausedWork", () =>
-      probes.pausedWork === undefined ? Promise.resolve(runPausedWork()) : probes.pausedWork(identity)),
+    checkoutIdentity === null ? undefined : safeProbe("pausedWork", () =>
+      probes.pausedWork === undefined ? Promise.resolve(runPausedWork()) : probes.pausedWork(checkoutIdentity)),
     workUnitId === null ? undefined : safeProbe("inboundBackPressure", () =>
       probes.inboundBackPressure === undefined ? Promise.resolve(runInboundBackPressure()) : probes.inboundBackPressure(workUnitId)),
   ]);

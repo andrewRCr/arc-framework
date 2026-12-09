@@ -2,9 +2,7 @@
  * Stale-worktree sweep — candidate enumeration.
  *
  * In the main worktree, the sweep cross-references the in-flight roster against
- * the base ref's `completed/` archive. In identity-known linked worktrees, a
- * private cleanup roster enables a local sibling-husk scan without widening
- * general discovery or completion consumers.
+ * the base ref's `completed/` archive.
  *
  * {@link findStaleWorktreeCandidates} selects *which* worktrees are shipped-WU
  * candidates; {@link runStaleWorktreeSweep} then gathers each candidate's

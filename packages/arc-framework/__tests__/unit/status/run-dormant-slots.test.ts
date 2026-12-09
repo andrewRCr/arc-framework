@@ -6,6 +6,7 @@ import { runSessionInitStatus, type SessionInitProbes } from "../../../src/comma
 import { SessionInitProbeResultSchema } from "../../../src/commands/status/schema.js";
 import { DerivedLocusFrameSchema } from "../../../src/lib/locus/derived-schema.js";
 import { createSessionEnvelopeRegistry } from "../../../src/lib/session-envelope/registry.js";
+import { sessionInitProbes, worktreeSync } from "../../helpers/session-init-fixtures.js";
 
 async function unavailable(): Promise<never> { throw new Error("unrelated probe unavailable"); }
 function probes(scenario = "active-resume", overrides: Partial<SessionInitProbes> = {}): SessionInitProbes {
@@ -26,18 +27,29 @@ function probes(scenario = "active-resume", overrides: Partial<SessionInitProbes
   };
 }
 
+/** The primary checkout, which alone reports paused work, with no current work unit. */
+function primaryProbes(overrides: Partial<SessionInitProbes> = {}): SessionInitProbes {
+  return probes("orient", { remoteContext: sessionInitProbes().remoteContext, worktree: async () => worktreeSync({ state: "clean" }),
+    worktreeIdentity: async () => ({ kind: "primary" }), ...overrides });
+}
+
+/** A linked checkout entering its work unit, which reports that unit's inbound figures and no paused work. */
+function linkedProbes(overrides: Partial<SessionInitProbes> = {}): SessionInitProbes {
+  return probes("active-resume", { worktreeIdentity: async () => ({ kind: "linked", path: "/redacted/worktree" }), ...overrides });
+}
+
 describe("dormant session slots", () => {
-  it("emits empty paused and inbound slots for an identified current work unit", async () => {
-    const result = await runSessionInitStatus({ identity: "test-user", role: "maintainer", probes: probes() });
-    expect(result.pausedWork).toEqual({ ok: true, value: { items: [] } });
+  it("emits the inbound slot for an identified current work unit and leaves paused work to the primary", async () => {
+    const result = await runSessionInitStatus({ identity: "test-user", role: "maintainer", probes: linkedProbes() });
     expect(result.inboundBackPressure).toEqual({ ok: true, value: null });
+    expect(result).not.toHaveProperty("pausedWork");
     expect(SessionInitProbeResultSchema.safeParse(result).success).toBe(true);
     const registry = createSessionEnvelopeRegistry();
     expect(registry.get("paused-work")?.safeParse({ items: [] }).success).toBe(true);
     expect(registry.get("inbound-back-pressure")?.safeParse(null).success).toBe(true);
   });
-  it("omits inbound figures when no work unit is current", async () => {
-    const result = await runSessionInitStatus({ identity: "test-user", role: "maintainer", probes: probes("orient") });
+  it("emits paused work and omits inbound figures in the primary checkout with no current work unit", async () => {
+    const result = await runSessionInitStatus({ identity: "test-user", role: "maintainer", probes: primaryProbes() });
     expect(result.pausedWork).toEqual({ ok: true, value: { items: [] } });
     expect(result).not.toHaveProperty("inboundBackPressure");
     expect(SessionInitProbeResultSchema.safeParse(result).success).toBe(true);
@@ -47,16 +59,15 @@ describe("dormant session slots", () => {
     expect(result).not.toHaveProperty("pausedWork");
     expect(result).not.toHaveProperty("inboundBackPressure");
   });
-  it.each(["pausedWork", "inboundBackPressure"] as const)("isolates %s composition failure", async (slot) => {
-    const result = await runSessionInitStatus({ identity: "test-user", role: "maintainer",
-      probes: probes("active-resume", { [slot]: async () => { throw new Error("slot unavailable"); } }),
+  it.each([["pausedWork", primaryProbes], ["inboundBackPressure", linkedProbes]] as const)("isolates %s composition failure",
+    async (slot, checkout) => {
+      const result = await runSessionInitStatus({ identity: "test-user", role: "maintainer",
+        probes: checkout({ [slot]: async () => { throw new Error("slot unavailable"); } }),
+      });
+      expect(result[slot]).toMatchObject({ ok: false });
+      expect(result.derivedLocusState.ok).toBe(true);
+      expect(SessionInitProbeResultSchema.safeParse(result).success).toBe(true);
     });
-    expect(result[slot]).toMatchObject({ ok: false });
-    const other = slot === "pausedWork" ? "inboundBackPressure" : "pausedWork";
-    expect(result[other]).toMatchObject({ ok: true });
-    expect(result.derivedLocusState.ok).toBe(true);
-    expect(SessionInitProbeResultSchema.safeParse(result).success).toBe(true);
-  });
 });
 
 it.each([
@@ -74,8 +85,9 @@ it.each([
   expect(schema.safeParse(value).success).toBe(true);
 });
 
-it.each(["pausedWork", "inboundBackPressure"] as const)("requires the eligible %s slot at the output boundary", async (slot) => {
-  const result = await runSessionInitStatus({ identity: "test-user", role: "maintainer", probes: probes() });
-  const incomplete = Object.fromEntries(Object.entries(result).filter(([key]) => key !== slot));
-  expect(SessionInitProbeResultSchema.safeParse(incomplete).success).toBe(false);
-});
+it.each([["pausedWork", primaryProbes], ["inboundBackPressure", linkedProbes]] as const)(
+  "requires the eligible %s slot at the output boundary", async (slot, checkout) => {
+    const result = await runSessionInitStatus({ identity: "test-user", role: "maintainer", probes: checkout() });
+    const incomplete = Object.fromEntries(Object.entries(result).filter(([key]) => key !== slot));
+    expect(SessionInitProbeResultSchema.safeParse(incomplete).success).toBe(false);
+  });

@@ -21,7 +21,7 @@ export const ORIENTATION_SURFACE_ORDER = [
   "header", "delivery-position", "locus", "degraded-slot", "worktree-diverged", "superseded", "branch-gone",
   "local-ahead", "worktree-behind", "worktree-remote-unavailable", "base-drift", "stale-base", "current-wu-reconcile",
   "user-references", "hooks-path", "store-sync", "no-upstream", "husk", "detached-head", "no-remote", "dirty",
-  "retirements", "rename-moves", "stale-worktrees", "missing-folders", "branch-orphans", "cleanup-residues", "reminder",
+  "retirements", "rename-moves", "stale-worktrees", "missing-folders", "branch-orphans", "reminder",
   "in-flight-work-units",
   "materializable-work-units", "materializable-errands", "housekeep", "concurrent-workload",
 ] as const;

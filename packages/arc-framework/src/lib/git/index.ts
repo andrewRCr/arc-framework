@@ -122,7 +122,6 @@ export {
 
 export {
   runWorktreeRoster,
-  runIdentityScopedWorktreeRoster,
   scanRegisteredWorktrees,
   filterRosterByIdentity,
   isInFlightWorkUnitRosterEntry,
