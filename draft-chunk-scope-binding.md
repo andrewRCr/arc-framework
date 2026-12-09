@@ -337,10 +337,15 @@ as a scope call at that unit's planning, which is where the placement is chosen.
 ### Limits
 
 - **A head that moves mid-series.** The prepared review's target is stale and the whole series is redone. Cost: one
-  complete chunked pass; `storage-ref-backend`'s ran 61 fresh contexts in one complete pass (`c134567b`). Frequency:
-  low, since the session does not commit under a pending review, and a base move no longer voids a read once
-  `review-orchestration-right-sizing` lands (its D1.4). Reuse across heads is not designed.
-- **A partition changed mid-series** discards the series' reports. Cost: whatever had run.
+  complete chunked pass; `storage-ref-backend`'s fourth ran 61 fresh contexts (`c134567b`). Frequency: not measured,
+  and expected to be low, since the session does not commit under a pending review, and once
+  `review-orchestration-right-sizing` lands a base move during a read no longer voids it. Route to closing: reusing
+  accepted reports across a moved head is captured as personal § Work Unit `9ce486c9`, and each redo is countable from
+  the store: `retireStalePendingAdmission` records a `stale-target` ended outcome for the chunked review it retires.
+  `project-manager.ARC` reads that count at each drain and brings the capture to the Owner when it is more than
+  occasional.
+- **A partition changed mid-series** discards the series' reports. Cost: whatever had run. Frequency: only when the
+  session itself submits a different partition.
 - **A guard the change under review edits** governs its own review until review-governing inputs are read from the base
   branch (`review-request-contracts`' inbound `cf6a71da`). Loss: a change can weaken its own closure check. Frequency:
   only a change that edits the guard's declaration, which shows in the diff under review.
@@ -386,8 +391,12 @@ Each item names where it lands, or the decision that put it out.
 - **The disclosure, its label and attest's refusals:** `review-evaluator-isolation`. This unit composes them.
 - **The ask, its dispositions and the lane's records:** `review-orchestration-right-sizing`. This unit supplies each
   finding's chunk.
-- **Hosted review in chunks, and a chunk as a merge unit:** the `chunked-delivery` cohort. A hosted read stays whole.
-- **Reusing chunk reports across a moved head:** not designed (Limits).
+- **Hosted review in chunks, and a chunk as a merge unit:** decided out here. A hosted read stays whole, and a delivery
+  member, not a chunk, is the merge unit: the `chunked-delivery` cohort's record has delivery consume chunk identity
+  "without making every chunk a merge boundary". Nothing is lost, since a hosted read is whole today. A chunked hosted
+  read would be a new scope call for the Owner.
+- **Reusing chunk reports across a moved head:** captured as personal § Work Unit `9ce486c9`, with its measurer
+  (Limits).
 - **Reading the guard's declaration from the base branch:** `review-request-contracts`, as its inbound entry
   `8b383867` beside `cf6a71da`. Until it lands, a change can weaken its own closure check (Limits).
 
@@ -403,7 +412,8 @@ Each item names where it lands, or the decision that put it out.
   `79145738`).
 - **`review-request-contracts`:** its inbound entry `8b383867` adds `review.chunk_guard` to the review-governing
   inputs its `cf6a71da` reads from the base branch.
-- **`frontline-lane-removal`:** its version boundary is one of the two options for the outcome member (Open).
+- **`frontline-lane-removal`:** none in order. The outcome's new member is changed in place under the pre-release
+  posture and does not wait on that unit's version boundary (Decisions).
 - **`guidance.ARC`** owns the rule files until `naming-conventions` activates. This unit changes method text only:
   `review-chunking.md`, `code-review.md`, `code-review-standard.md` and `adversarial-review.md`.
 
