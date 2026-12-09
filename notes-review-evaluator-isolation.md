@@ -893,5 +893,9 @@ Dispositions, the complete set approved on 2026-12-08 at 9:13 pm CT ("ok, agreed
   scenarios as the success signal; the inbound list's pending count zero; an ADR disposition for every decision, with
   the 8:57 pm boundary added to the `none` list). Grounding covered every passage changed since the whole-draft read at
   8:58 pm CT, each claim at the symbol it names.
+- **Pass record:** the stop reason and the three fix-check rounds are stored as entry 8 of the `draft-readiness` records
+  (`sha256:217b442fc81fc56bbf069bca58da1076fca0d7056384f818abffb114e45a3705`). The command appends, so entry 7 remains
+  as the same pass at its first approval, with no stop reason. The kept reviewed copies and the review clone were
+  removed once it was recorded; the look files stay.
 
 ---
