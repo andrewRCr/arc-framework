@@ -199,7 +199,7 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
 
 | Unit                                | What crosses                                              | Arm           |
 | ----------------------------------- | --------------------------------------------------------- | ------------- |
-| This unit                           | Four kinds; `in-flight`, `operations`, dispositions       | raise, retire |
+| This unit                           | Four kinds; `in-flight`, `operations`, `evidence`         | raise, retire |
 | `review-orchestration-right-sizing` | The kinds in its D1.17 table, on both store arms          | raise, retire |
 | `planning-review-records`           | `review/adversarial-pass`'s key and typed content         | raise, retire |
 | `delivery-rebuild-continuity`       | The Candidate record                                      | removed kind  |
@@ -211,25 +211,30 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
   `review/integration-boundary` (two `FrontlineResolveRequestSchema` values and a reservation holding routing reasons),
   `review/outcome` (`FrontlineOutcomeBindingSchema`) and `review/decision` (the `lane-skip` choice). Whether
   `review/candidate` embeds a frontline shape is unread.
-- **This unit's records off the store** (traced 2026-12-09). Three stores change; the receipt ledger, `sources` and
-  `identity` carry no frontline shape and stay as they are, and no build reads `outcomes` after the removal.
+- **This unit's records off the store** (traced 2026-12-09). Three Git-common-directory stores change; the receipt
+  ledger, `sources` and `identity` carry no frontline shape and stay as they are, and no build reads `outcomes` after
+  the removal. On the ref arm a disposition is composed from `review/evidence` records (`createReviewEvidencePort`),
+  one of the four kinds above; the on-branch arm keeps its own in `evidence` (`LocalApprovedDispositionRecordStore`).
 
-  | Store                   | Frontline shapes                                      | Read across owners       |
-  | ----------------------- | ----------------------------------------------------- | ------------------------ |
-  | `in-flight`             | `frontline-run`, its `responseBinding`, lane progress | `parseCleanupRecord`     |
-  | `operations`            | the same, `frontline-phase`, lane-attempt authority   | `readOperationSnapshot`  |
-  | `evidence` dispositions | `frontline` source, `frontlineBinding`, a policy lane | `listDispositionRecords` |
+  | Store        | Arm       | Frontline shapes                                      | Read across owners       |
+  | ------------ | --------- | ----------------------------------------------------- | ------------------------ |
+  | `in-flight`  | ref       | `frontline-run`, its `responseBinding`, lane progress | `parseCleanupRecord`     |
+  | `operations` | on-branch | the same, `frontline-phase`, lane-attempt authority   | `readOperationSnapshot`  |
+  | `evidence`   | on-branch | `frontline` source, `frontlineBinding`, a policy lane | `listDispositionRecords` |
 
-  Each store's own reads (`NativeReviewInFlightStateStore.parse`, the operations store's `parseRecord`,
-  `parseApprovedDispositionRecord`) take rule 2 for an older record; the cross-owner reads take rule 4, the sweep's as
-  a holder, and disposition enumeration, which only selects and already skips a record it cannot parse, as one shown.
+  Each store's own reads (`NativeReviewInFlightStateStore.parse`, the operations and disposition stores' `parseRecord`)
+  take rule 2 for an older record. The cross-owner reads hold, so they take rule 4's holder arm: the sweep's; the
+  operations snapshot's, which already reports itself incomplete on a record it cannot parse; and disposition
+  enumeration's (`parseEnumeratedRecord`), which today skips such a record while settlement and delivery select from
+  what it returns (`candidate-response-confirmation.ts`, `lineage-review-composition.ts`, `delivery-execution.ts`).
 - **What a unit in the middle of its review pays at a raise.** It loses the raised records and redoes its review from
   where they began: at most re-attestation and a fresh review, and a hosted request again where its source is hosted.
   Both refusals it meets are recovered by attesting today (`arc publish`'s "The current Candidate identity is absent
   or stale; re-attest it.", the integration checkpoint's `candidate-missing`). The boundary landing alone raises
   nothing, so no unit pays then.
-- **Who pays, today.** On 2026-12-09 two items hold review records other than planning passes, both Errands:
-  `portability-verdict` and `increment-related-tests` (a read of the store's work-item refs). A unit at its
+- **Who pays, today.** On 2026-12-09 two live items hold review records other than planning passes, both Errands:
+  `portability-verdict` and `increment-related-tests` (a read of the store's `refs/arc/work/` refs; history and
+  archive refs, which hold earlier units' records, are not live work). A unit at its
   integration checkpoint also loses a stored settlement plan's references: settlement marks an action whose
   disposition or source record is missing as `missing` and stops, naming it. Each raising unit counts who pays at its
   own integration (the rollout step).
@@ -431,6 +436,8 @@ Each is detail under a settled rule, where two engineers would build the same th
   remedy, a publication boundary's saved `nextAction.interactionText` naming a removed verb, and delivery and Errand
   records' references, where no reference to a review record was found but the search was not exhaustive.
 - **Whether `review/candidate` embeds a frontline shape,** which decides whether it raises with the others.
+- **Disposition enumeration under rule 4.** Whether each caller selects only its own owner's records, so that a
+  skipped newer record is never one it needed, or the enumeration refuses as the operations snapshot does.
 - **The registry field's name and where each store's version check sits,** at the parse sites named above.
 
 ## Traced
