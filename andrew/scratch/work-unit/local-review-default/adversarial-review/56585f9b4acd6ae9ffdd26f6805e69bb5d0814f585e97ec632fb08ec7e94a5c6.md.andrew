@@ -1,0 +1,183 @@
+You are performing one fresh adversarial-review fix check: round 1 after pass 1.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. This prompt names none of them.
+
+The repository is checked out read-only at commit `a6cb1bece0`. All paths below are relative to the repository root.
+You may write only under `review-probes/`, for example scratch scripts or probe output. You may run checks, such as a
+single test file with `npm run -s test:file -- <repository-relative-test-path>`, routing heavy runs through
+`arc-offload` when it is available; do not edit any other file.
+
+Rubric (four axes):
+
+- **closure** — does each fix resolve its finding?
+- **behavioral grounding** — `source-grounding` at `fold` scope (`.arc/system/methods/source-grounding.md`),
+  probe-backed: every claim the changed text makes about what shipped code does holds at source.
+- **propagation and completeness** — `source-grounding`'s propagation sweep: every place the corrected claim or
+  mechanism reaches (other tasks, success criteria, the spec, the notes) agrees with it.
+- **new failure** — did a fix introduce a defect: a task that can no longer execute as written, in its order, to the
+  outcome its Goal names; a contradiction with the spec or with shipped code; or a case the change drops?
+
+Map severities into `critical` / `major` / `minor` per `source-grounding`'s severity interpretation.
+
+Gate question: were the pass-1 findings fixed, and did the fixes introduce any defect?
+
+Formatting conventions for task lists are in `.arc/reference/strategies/arc/strategy-task-list-formatting.md`; consult
+them only where a format question bears on executability.
+
+Artifacts (paths — read them directly before forming any finding). Each touched artifact has two kept versions: the
+version pass 1 reviewed, and the settled version after its fixes.
+
+- Task list: `review-inputs/pass1/tasks-local-review-default.md` (reviewed) →
+  `.arc/active/current/tasks-local-review-default.md` (settled)
+- Spec, the task list's upstream authority: `review-inputs/pass1/spec-local-review-default.md` (reviewed) →
+  `.arc/active/current/spec-local-review-default.md` (settled)
+- Companion notes, which the task list and spec cite: `review-inputs/pass1/notes-local-review-default.md` (reviewed) →
+  `.arc/active/current/notes-local-review-default.md` (settled)
+- Pass 1's report, with the findings as reported: `review-inputs/pass1/report.md`
+
+Key files, not necessarily complete (all under `packages/arc-framework/` unless noted):
+
+- `src/lib/config/schema.ts`, `src/lib/config/status-reader.ts`
+- `arc/system/arc-config.yml` and the repository's `.arc/system/arc-config.yml`
+- `src/scripts/review-gate/policy/review-policy-driver.ts`, `src/scripts/review-gate/policy/review-policy-evidence.ts`
+- `src/scripts/review-gate/runtime/local-prepare.ts`, `src/scripts/review-gate/runtime/local-prepare-composition.ts`,
+  `src/scripts/review-gate/runtime/review-policy-remedy.ts`, `src/scripts/review-gate/runtime/local-attest-command.ts`,
+  `src/scripts/review-gate/runtime/local-cancel-command.ts`, `src/scripts/review-gate/change-request.ts`,
+  `src/scripts/review-gate/hosts/github/change-request.ts`, `src/scripts/review-gate/hosts/local/repository-target.ts`
+- `src/scripts/review-gate/status-errand.ts`, `src/scripts/review-gate/status-composition.ts`
+- `src/scripts/review-gate/runtime/respond-composition.ts`, `src/scripts/review-gate/runtime/fix-consequence.ts`,
+  `src/scripts/review-gate/runtime/provisional-pass-assessment.ts`,
+  `src/scripts/review-gate/core/provisional-pass-assessment.ts`, `src/scripts/review-gate/runtime/response-report.ts`
+- `src/scripts/review-gate/policy/pre-publication-procedure.ts`, `src/scripts/review-gate/policy/pre-publication-composition.ts`,
+  `src/scripts/review-gate/policy/pre-publication-contract.ts`, `src/scripts/review-gate/core/pre-publication-remedy.ts`,
+  `src/scripts/review-gate/core/review-command-envelope.ts`, `src/scripts/integration/spine-refusal.ts`
+- `src/handlers/review.ts`
+- `arc/system/methods/code-review.md`, `arc/system/workflows/arc/supplemental/run-errand.md`,
+  `arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md`, and their copies under the repository's
+  `.arc/system/`
+- tests: `__tests__/e2e/publication-spine.e2e.test.ts`, `__tests__/e2e/errand.e2e.test.ts`,
+  `__tests__/e2e/publication-post-ready-pass.e2e.test.ts`, `__tests__/e2e/review-candidate-supersession.e2e.test.ts`,
+  `__tests__/integration/review-status-errand-correction.test.ts`,
+  `__tests__/unit/scripts/review-gate/core/review-command-envelope.test.ts`
+- `.arc/system/rules/DEV-RULES.PROJECT.md` (project quality gates and engineering standards)
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes (the account). Pass 1's findings, in its report's order, each with its approved action and
+what changed:
+
+1. "The response envelope rejects the material-fix result Task 3.2 requires" — fix. Task 3.2: a new fix-consequence
+   kind, `review-off`, returned by `projectFixConsequence` when no source can take a next pass (an empty configured
+   list with no stored reservation); `ProvisionalPassAssessmentSchema`'s refinement admits `review-off` with a material
+   fix on the standard lane, `lane-closes` still rejects one; `fixConsequenceText` and `nextActivityText` describe it;
+   behaviors added for the envelope schema. Notes: the section stating no new kind is needed is replaced by a decision
+   record of the new kind.
+2. "Task 2.1 disables attempt-integrity checks along with source-list checks" — fix. Task 2.1's approach: only the
+   list checks give way (the order-and-membership check and the standard force check's two refusals);
+   `validateConfiguredAttempts`'s non-fall-through and eligibility checks still run; a behavior added for an invalid
+   attempt sequence still refused.
+3. "The named Errand fixture rejects both queries needed to admit the default pass" — fix. Task 1.1.a: both the
+   work-unit and Errand cases use `attachOriginWithoutPr`.
+4. "The default-test sweep misses both a failing review test and helpers that stay green" — fix. Task 1.1.b: find
+   every writer of the list by search; a category for a test isolating another review behavior, such as the author
+   self-review, sets `[]`; the rewrite category covers helpers the flip leaves dead or failing. Notes, Default-dependent
+   tests: which helpers throw and which go silently dead corrected; the self-review resume test added.
+5. "The workflows do not dispatch local prepare's operator-repair result as claimed" — fix, with a changed decision
+   approved by the Owner: local prepare's refusals (review off in 2.2; the lookup's `host-failure` in 4.1) become a
+   remedial `invalid-input` error carrying a typed `remedy`, replacing `unavailable / operator-repair`. Tasks 2.2 and
+   4.1 approaches; notes decision record replaced.
+6. "Task 2.2 bases the reservation exception on a snapshot taken before the admission lock" — fix. Task 2.2: the
+   exception reads the locked admission check's `currentProjection`; a behavior added for a reservation appearing
+   between the two reads.
+7. "The same-head replay and attestation tests need a way to change settings without changing the target" — fix.
+   Task 3.3: the two same-head routes change the config read through a seam and assert the same head, target and
+   operation ID; the ordinary route (a commit emptying the list) asserts `stale-target` at attest and cancel still
+   ending the operation. Spec D4 (an Errand's review under way): "can still be run and attested" narrowed to the head
+   it was admitted for, with the committed-switch case added. Notes test inventory narrowed the same way.
+8. "The post-readiness race lacks an admissible event order and stops short of recovery" — fix. Task 3.3: each route
+   states its event order and the call that sees an enabled list or failed read; each asserts the public refusal and
+   remedy and re-enters pre-publication to show the stop on the still-pending pass.
+9. "The delivery-member refusal can preempt a carried reservation or an earlier review action" — fix. Task 4.2: the
+   refusal binds to the standard lane's effective `ready / local-prepare` after reservation restoration and after the
+   author review, frontline and pending-response stops; the code passes through the composition refusal type and the
+   handler's emitter; behaviors added for the public `error.code`, a pending response winning, and a carried hosted
+   reservation under different live settings.
+10. "Two required public-command cases can pass without exercising their regressions" — fix. Task 2.1: the reserved
+    work unit's direct resolve carries a forced standard source. Task 2.2: the post-fix refusal split into an
+    unreserved work unit and an Errand.
+11. "The new prepare refusals lack a public retry after repair" — fix. Tasks 2.2 and 4.1: a behavior each re-running
+    the remedy's `argv` after repair, asserting the refusal recorded no pass and the retry admits exactly one.
+12. "The integration check does not verify the combined change on the co-landing route" — fix. Task 5.4: checks the
+    revision that will land, the base branch or the combined change, and repeats when that revision changes. Task 5.2's
+    note: re-read the other unit's change at start and again before integration if it has landed since. Phase 5 exit
+    criterion reworded to match.
+13. "Errand status can settle from a review completed at the reconciled head itself" — fix. Task 3.1.c: a `settled`
+    result completes the lane at that head for the reason its detail gives (carried, converged at that head, or review
+    off). Spec D3's `run-errand` sentence changed the same way.
+14. "Task 3.1.a misstates what the size gate records and leaves the named reader's contract ambiguous" — fix. Task
+    3.1.a: size-gate clause removed; `readErrandRoutedObligation` owns the mapping as a thin wrapper over today's body.
+
+Corrections made while grounding the fixes:
+
+- Task 2.1's approach: the force-check wording names the standard force check's two refusals.
+- Tasks 2.2 and 4.1's approaches: name `localPrepareAdmissionRemedy` as the mapping from the refusal to its remedy,
+  whose `argv` is `arc review local prepare -` with the submitted request as stdin.
+
+Other changes since pass 1's versions:
+
+- Notes: a "Test discipline" section stating the rules each test-bearing task in Phases 2 to 4 follows, cited from
+  those tasks' Additional Context lines; a "Task-list review" section recording pass 1.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question, naming the runner label
+                # (independent | author | separation-failure) by source-grounding's rule
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
