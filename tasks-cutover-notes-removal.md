@@ -435,47 +435,71 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
 
 ### `[ ]` **7.1 Complete verification** — load and follow `verify-work-unit.md`
 
+- _Quality gates:_ The forced merge gate passed at `a4a0afcfe1`: 22 checks, among them the build, both type checks,
+  ESLint, the Markdown and link audits, and the unit, store, contract, and retirement-release tests, with the
+  integration, E2E, and portability tiers left to CI. Hosted run `48195329429` at `a4a0afcfe1`, dispatched with no
+  diagnostic inputs, passed on its first attempt: the build, lint and type checks, and the unit, integration, E2E,
+  and store suites.
+
+- _Success criteria:_ 13 criteria: 13 met, 3 with deviation notes (the census and readiness against a moved `main`,
+  and the reference search's further classes). The independent criteria review ran three passes, the third over the
+  Heavy limit with the Owner's approval, and converged at pass 3 with minor findings only. Its fixes landed in
+  `dacb9dfb70`, `7f90e4bd07`, and `a4a0afcfe1`; one finding became personal Errand `2d21784a`, and the conflicts
+  with the moved `main` go to integration.
+
 ---
 
 ## Success Criteria
 
-- `[ ]` The census, redone at the verified head with `main` merged in, places every caller into the deletion set in a
+- `[x]` The census, redone at the verified head with `main` merged in, places every caller into the deletion set in a
   class of § 1 and finds no member no rule covers.
+    - **Deviation:** `main` was merged in at `3803f2b580`, the tracked-state removal's landing, and has since moved
+      to `2de9a195fd`; the importers into the deletion set are identical at both. At `a4a0afcfe1` the census holds
+      37 outside callers, each a § 3 survivor or a § 4 shared piece. The independent criteria review found further
+      leftovers the sweep missed, removed in `dacb9dfb70`, `7f90e4bd07`, and `a4a0afcfe1`.
 
-- `[ ]` `arc user --help` lists none of `save`, `load`, `push`, `fetch`, `pull`, `compact`, `status`, `sync`, or
+- `[x]` `arc user --help` lists none of `save`, `load`, `push`, `fetch`, `pull`, `compact`, `status`, `sync`, or
   `inbox-list`; `arc status` and `arc status --json` carry no user section; `arc sync --help` shows no `-y`; and
   `arc sync --json` carries no `notesPush` in its interlock state.
 
-- `[ ]` `arc status --session-init --json` carries no `partialPushMarker`, `compactionAdvisory`, `retiredSubdirs`, or
+- `[x]` `arc status --session-init --json` carries no `partialPushMarker`, `compactionAdvisory`, `retiredSubdirs`, or
   `recommendedCombinedPrompt`, and its `user` slot is the store's value or `null`; its `config` slot, the
   session-recover envelope's, `arc agenda session-init`'s `residual.config`, and `arc config status` carry none of the
   three retired keys.
 
-- `[ ]` `arc config validate` warns that a set retired key is unknown, nothing in source reads any of the three keys or
+- `[x]` `arc config validate` warns that a set retired key is unknown, nothing in source reads any of the three keys or
   `arc.notesPush`, and neither the shipped template nor this repository's configuration carries them.
 
-- `[ ]` A search of `packages/arc-framework/src/` finds no read or write of a `refs/notes/` ref or of the sync-state
+- `[x]` A search of `packages/arc-framework/src/` finds no read or write of a `refs/notes/` ref or of the sync-state
   ref.
 
-- `[ ]` The store's default ports and the projection's engine ports take the machine ID from `lib/store/machine-id.ts`,
+- `[x]` The store's default ports and the projection's engine ports take the machine ID from `lib/store/machine-id.ts`,
   and no source reads a legacy machine ID from a checkout-local `.machine-id` or from `.sync-state.json`.
 
-- `[ ]` `arc rename`'s in-repo workspace move still refuses once the store is imported, still takes the notes lock, and
+- `[x]` `arc rename`'s in-repo workspace move still refuses once the store is imported, still takes the notes lock, and
   still moves the directory, with no notes save.
 
-- `[ ]` The survivors' suites pass unchanged: inbox state and reminders, `arc inbox`, the Errand execution offers, the
+- `[x]` The survivors' suites pass unchanged: inbox state and reminders, `arc inbox`, the Errand execution offers, the
   reference reconcile, and the inbox writer.
 
-- `[ ]` A search of the repository's tracked files outside `docs/` finds a removed command, option, key, slot, exported
+- `[x]` A search of the repository's tracked files outside `docs/` finds a removed command, option, key, slot, exported
   symbol, or file path only in the changelog entry, the point-in-time records § 1 exempts, tests that assert a removed
   surface is absent, the dormant code § Non-Goals keeps, and the shared pieces § 4 keeps for their last caller.
+    - **Deviation:** The search also finds terms in classes the list leaves out: surviving surfaces that share a
+      term (`arc status --user`'s `handleUserStatus`, the store's state leg and machine-ID module); the test-cost
+      classifier's names for deleted suites, which `lib/test-cost/retained.ts` still needs to validate measurements
+      retained from before the removal, and the test that pins them; the agenda's `notes:pull` answer keys, from the
+      flip's module; and `arc join`'s notes message, which § Non-Goals leaves to `cutover-documentation`.
 
-- `[ ]` Once Task 6.3 has run, no clone of the owner's holds a notes-era ref in any namespace, a notes-era machine-local
+- `[x]` Once Task 6.3 has run, no clone of the owner's holds a notes-era ref in any namespace, a notes-era machine-local
   file, or the `arc.notesPush` setting, and `git ls-remote origin` lists no notes-era ref.
 
-- `[ ]` `strategy-user-notes-concurrency.md` and its `STRATEGY-INDEX.md` entry govern only the notes lock, and the
+- `[x]` `strategy-user-notes-concurrency.md` and its `STRATEGY-INDEX.md` entry govern only the notes lock, and the
   strategy names no surface this change removes.
 
-- `[ ]` All quality gates pass: the build, both type checks, the unit, integration, and E2E tiers, and the link audit.
+- `[x]` All quality gates pass: the build, both type checks, the unit, integration, and E2E tiers, and the link audit.
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
+    - **Deviation:** `main` has moved past the merge base, and two recovery-audit goldens and
+      `command-surface-documentation.test.ts` conflict with it as text. Integration's behind-base step reconciles
+      them, and recomputes the manifest's `system/arc-config.yml` hash if `main`'s template moved.
