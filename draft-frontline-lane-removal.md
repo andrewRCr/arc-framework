@@ -35,13 +35,14 @@
       reading "cannot read" as "missing"; no change moving a record an older sweep reads; a newer kind recognized from
       `formats`; and any change an older parser rejects raising the format.
     - The store seam, agreed with `store-cross-call-sharing` and `primary.ARC` (Open, The store seam).
-    - What waits for the boundary: narrowing and removal only, with the inventory (Delivery shape), sent to
-      `project-manager.ARC` for its in-force line.
+    - What waits for the boundary: narrowing and removal only, with the inventory (Delivery shape); in force for the
+      project (the Owner, 2026-12-09, 7:48 am CT, on `project-manager.ARC`'s line).
+    - The lane field, the removed config keys, the `outcomes` namespace's files and records one person's checkouts
+      share (the Owner, 2026-12-09, 7:49 am CT; Details decided).
 - **Open:** listed under Open; the largest are the namespaces off the store one by one and the references from outside
   the review family.
-- **Next:** the Owner's word on the lane field, the removed config keys, the `outcomes` namespace's files and shared
-  personal records; then the namespace list, the outside references and the git read reuse seam by trace; then the
-  63 moved exports' plan and the ADR dispositions, toward readiness.
+- **Next:** the namespace list, the outside references and the git read reuse seam by trace; then the 63 moved
+  exports' plan and the ADR dispositions, toward readiness.
 
 ## Problem
 
@@ -304,12 +305,39 @@ narrowing checks at its integration that the boundary is in base (in force, the 
   exists, and `frontlineActive` on every standard record never drains.
 - **A store-wide epoch** and **a per-format directory off the store** (The version boundary, rules 1 and 5).
 
+### Details decided
+
+The Owner, 2026-12-09, 7:49 am CT ("agreed as recommended - yes. we want to keek lane for potential expansion later,
+anyway"):
+
+- **The lane field stays,** with its one value, `standard`, kept for a later lane. The word reaches 196 source files
+  (1,458 uses, `arc review lane read` and `--lanes` among them), and `review-orchestration-right-sizing`'s spec, which
+  redesigns these requests and verbs next, uses it 36 times. The kinds raise either way, for the frontline shapes they
+  lose.
+- **Configs that still name the removed keys** keep today's handling: `validateConfigFile` warns on an unknown key and
+  `readConfigSettings` ignores it, which is enough under the pre-release posture (rule 7).
+- **The `outcomes` namespace's files stay in place.** No build after the removal reads them, an older build mid-way
+  through a frontline review still can, and they are small machine-local files; deleting them would need a rule for
+  when no build uses them, a mechanism for no stated failure.
+- **Records one person's checkouts share are a stated limit,** with no more mechanism. Claims and personal records
+  belong to a person, and each of that person's checkouts reads them on its own build.
+    - A newer claim holds what it claims. An older build fails closed on it: claim discovery counts a claim it cannot
+      parse as missed (`acquireStoreClaims`), and the locus checks refuse an incomplete inventory
+      (`marker-occupancy.ts`, `unbound-marker.ts`, `derived-evidence.ts`, `store-terminal-basis.ts`). So while a claim
+      in a newer format exists, every older checkout of that person that resolves its locus stops until it merges base.
+    - An older checkout stops on a newer personal record, as `malformed` or `unknown-format-version`, until it merges
+      base.
+    - Loss: those checkouts' commands wait. Frequency: only where one person runs checkouts on different builds, which
+      this repository does because each checkout runs its own build; where one installed CLI serves every checkout, an
+      upgrade moves them all. Route to closing: merging base, or upgrading the CLI.
+    - A change to the claims store is an addition or a narrowing like any other (Delivery shape). Because its stop
+      reaches every older checkout of the person, an addition there takes the same rollout step as the boundary.
+      `stub-mint-to-launch`'s new `claims/groom` purpose is the first case.
+
 ### Open
 
 - **The namespaces off the store, one by one.** Which stores apply rule 5 for this unit and its consumers (this unit:
-  `in-flight` and `operations`). Leaning for the `outcomes` namespace: leave its files in place. No build after the
-  removal reads them, an older build mid-way through a frontline review still can, and they are small machine-local
-  files; deleting them would need a rule for when no build uses them, a mechanism for no stated failure.
+  `in-flight` and `operations`).
 - **The store seam.** Rule 2 changes `decodeRecord` and write admission for create-only kinds. Agreed with
   `store-cross-call-sharing` (its session, 2026-12-09, 7:40 am CT): `decodeRecord` stays the decode site, its
   command-held read session keeps "absent" as an outcome like any other, and its spec runs the oldest-format check
@@ -327,22 +355,6 @@ narrowing checks at its integration that the boundary is in base (in force, the 
   composition" (`checkpoint-composition.ts`), which reads as a race guard behind an earlier `candidate-missing`, still
   to confirm. Delivery's review-fix continuation carries a `dispositionSetId`. Still unread: delivery plans, state and
   authoring, Errand records, and saved actions that name a review verb.
-- **Records one person's checkouts share.** Claims and personal records belong to a person, and each of that person's
-  checkouts reads them on its own build. Leaning: a stated limit, no more mechanism. A newer claim still holds what it
-  claims (rule 4), and an older checkout stops on a newer personal record, as `malformed` or `unknown-format-version`,
-  until it merges base. Loss: that checkout's command waits. Frequency: only where one person runs checkouts on
-  different builds, which this repository does because each checkout runs its own build; where one installed CLI
-  serves every checkout, an upgrade moves them all. Route to closing: merging base, or upgrading the CLI.
-  `stub-mint-to-launch`'s claim change is the first case.
-- **The lane field.** Leaning: keep `lane` with its one value, `standard`. The word reaches 196 source files (1,458
-  uses, `arc review lane read` and `--lanes` among them), and `review-orchestration-right-sizing`'s spec, which
-  redesigns these requests and verbs next, uses it 36 times; flattening here would roughly double this unit's edit
-  outside the lane's own files and rewrite what that unit is about to rewrite. The project keeps a one-value dimension
-  until a unit flattens it, and none is scheduled to; for the Owner, a scope call: keep it, flatten it here, or route
-  the flattening to `review-orchestration-right-sizing`, whose session would hold it in scope. The kinds raise either
-  way.
-- **Configs that still name the removed keys.** `validateConfigFile` warns on an unknown key and `readConfigSettings`
-  ignores it. Leaning: enough under the pre-release posture (rule 7).
 - **How many units pay.** Count the units with live review records at each raise, at readiness.
 - **The ADRs.** The boundary's own ADR (rule 7), and the lane removal's disposition (inbound `d8f2bc80`).
 
