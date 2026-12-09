@@ -173,9 +173,10 @@ and the tasks stay open until the range's approval closes them by the commits be
 direction, so each phase close's Windows and macOS run is owed until a push is approved. Tasks 3.1 and 3.5 each end a
 session (§ Execution rules 8), so the range resumes in a fresh session from this section.
 
-| Task | Commits | Close                             |
-| ---- | ------- | --------------------------------- |
-| 1.1  | none    | `arc task close 1.1 --state-only` |
+| Task | Commits      | Close                                    |
+| ---- | ------------ | ---------------------------------------- |
+| 1.1  | none         | `arc task close 1.1 --state-only`        |
+| 1.2  | `3445bf2408` | `arc task close 1.2 --commit 3445bf2408` |
 
 ## Leftover-term check
 
