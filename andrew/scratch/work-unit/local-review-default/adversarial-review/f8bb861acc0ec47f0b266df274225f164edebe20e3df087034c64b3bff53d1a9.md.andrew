@@ -1,0 +1,37 @@
+findings:
+
+  - title: An admitted Errand review can still launch after the list is emptied
+    severity: major
+    locus: D4's sixth limit, D3 What stays, criterion 5, and the prepare inventory
+    evidence: `review-input/spec-local-review-default.md:191–195` says a prepared Errand operation is never run. D3 at lines 110–121 preserves replay and counts a prepare that records its attempt after the switch, and `review-input/notes-test-inventory.md:11–15` says that operation can run and attest. In `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:237–240,255–267`, a fresh resolve's `no-op` completes the lane, while a ready prepare reply goes directly to Local operation. `packages/arc-framework/arc/system/methods/code-review.md:79–89` launches from that reply. `replayReadyLocalAdmission` in `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:419–447` can return the same launch action after a lost reply.
+    rationale: Emptying the list before a fresh resolve can drop the obligation. Emptying it between admission and launch can still leave a runnable action, including when admission finishes after the switch. An implementer could keep replay and dispatch as required by D3 and criterion 5, or add a launch check to enforce D4's promise. Those choices change the workflow and the work lost at the switch.
+    fails: Closure of X1, X2 and X4, and propagation of the Errand exception through prepare replay and launch.
+
+  - title: The preserved ceiling refusal misses the readable-producer route
+    severity: major
+    locus: D3 What stays, criterion 6, and the two ceiling cases in the inventory
+    evidence: In `packages/arc-framework/src/scripts/review-gate/status-errand.ts:299–329,568–603`, an unavailable historical result reaches `missingHistoricalResultObligation`, which checks override coordinates directly. A readable earlier result at a moved head that cannot carry instead reaches `nextErrandPassObligation`, which supplies configured sources to the reducer and falls back to `review-required` on `no-op` (lines 644–682). On the in-repo store, `readErrandStatusPassGrants` forwards the caller's override (`runtime/native-errand-grants.ts:24–35,51–52` under review-gate). With `[]`, `resolveReviewPolicy` returns `no-op` before checking an unspent override's target or lane (`policy/review-policy-driver.ts:740–777,1032–1047`).
+    rationale: A moved-head claim at its ceiling can have a readable predecessor and an unspent override for the wrong head. Today the empty-list reducer skips that mismatch. Implementing D3 by converting the resulting `review-required` to `settled` passes both ceiling tests if they use the missing-producer fixture, while violating the stated `blocked` outcome on the readable branch. The outline needs to define whether that branch gains a refusal or the retained refusal has narrower reach.
+    fails: Closure of X5 and behavioral grounding and propagation across the two ceiling routes.
+
+  - title: The overlapping prepare case omits the publication readiness retry
+    severity: major
+    locus: D3 What stays and criteria 5–6
+    evidence: `prepareLocalReview` holds its lane lock through settlement and lane-attempt recording in `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:774–808,908–910,1000–1015`. `handleReviewPrePublication` snapshots readiness before composition and uses that snapshot for a publish-ready result (`packages/arc-framework/src/handlers/review.ts:4499–4502,4734–4747`). `persistPrePublicationOutcome` rechecks under the lane lock and returns `lane-moved` before writing on a mismatch (`packages/arc-framework/src/handlers/review-pre-publication-persistence.ts:35–52`). `emitLaneMovedRefusal` supplies the pre-publication retry (`handlers/review.ts:4411–4422`).
+    rationale: After the switch, pre-publication can observe no attempt and compose `no-op` while a prepare proceeds on its old source read. If the attempt lands before the readiness write, the existing guard stops and asks for another pre-publication call before that call can surface the pending review. D3 names the subsequent cost of finishing or cancelling a pass but omits this stop, its frequency condition of a readiness observation straddling admission, and its cost of rereading and recomposing readiness. The guard supplies the fail-closed behavior without a new configuration carry rule.
+    fails: Completeness of X4 under the rubric's race stop, frequency, and cost requirement.
+
+  - title: D4 describes the new Errand status result as current behavior
+    severity: minor
+    locus: D4's sixth limit and closing ADR note
+    evidence: `review-input/spec-local-review-default.md:191–198` adds settlement of a pending or unanswered exact-head result and then calls each limit current behavior. `readErrandRoutedObligation` returns bare `review-required` for those outcomes in `packages/arc-framework/src/scripts/review-gate/status-errand.ts:895–899`. The settled inventory at `review-input/notes-test-inventory.md:27–28` distinguishes the old and new results.
+    rationale: The blanket note misstates the baseline for the sixth limit. No decision rests on it because D3 and criterion 6 specify the intended change.
+    fails: Behavioral grounding of the revised limits list.
+
+withstood:
+
+  - The ordinary Errand route can complete on a fresh `no-op` without taking the final status read as an ARC review gate. `run-errand.md:434–450` surfaces the host verdict and limits its instruction to stop on ARC status refusals or pending or response actions to the Owner-directed stop route. The walk's `walk-errand/24-resolve-off.json` records the empty-list `no-op`.
+  - Criterion 7 preserves producer evidence binding. `bindReviewPolicyEvidence` derives the terminal signal before parsing the configured-source request and refuses a findings producer without approved dispositions. Work-unit pre-publication supplies `allowUnapprovedFindings` for its pending response and `projectPrePublicationReview` dispatches that response before testing standard-lane settlement.
+  - The revised inventory keeps the absent lane-attempt case distinct from lost-reply recovery. `resolveStablePendingLocalReplay` follows the lane owner's pending attempt before using the operation record, so the interrupted write alone cannot authorize a replay.
+
+verdict: Material gaps remain in the fourth fix check after specification pass 2 at scope fold (independent runner, no session files loaded). Compared both kept version pairs, traced source at `a6cb1bece0`, and checked the supplied walk results. ARC's state store and the separate inbound entry were unavailable in this clone.
