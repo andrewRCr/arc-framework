@@ -769,3 +769,17 @@
 
 - _Captured during:_ `project-manager.ARC`, placing `draft-design.REI`'s capture, 2026-12-08.
 
+### `[ ]` **Read the chunk guard's declaration from the base branch with the other review-governing inputs**
+- _Shapes:_ `cf6a71da's Approach: which review-governing inputs bind from the base`
+- _Created:_ `2026-12-09`
+- _Id:_ `8b383867`
+
+- _Observation:_ `chunk-scope-binding` adds `review.chunk_guard`, an optional setting naming a command that checks a
+  chunked review's partition for closure: a changed consumer whose changed declaration sits in another chunk without an
+  annotation refuses the partition. Read from the preparing checkout's `arc-config.yml`, a change that edits the
+  setting governs its own review's closure check, the class `cf6a71da` names for the rubric, `review.root_commands` and
+  method activity. The edit shows in the reviewed diff.
+- _Approach:_ add `review.chunk_guard` to the inputs `cf6a71da` binds from the base branch, under the same default and
+  override.
+- _Captured during:_ `chunk-scope-binding`'s draft design, 2026-12-09, routed at the Owner's pass (7:36 am CT).
+
