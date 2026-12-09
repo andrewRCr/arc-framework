@@ -486,3 +486,64 @@ The draft holds each decision, by subject. Settled so far:
   (After the head moves; The Owner-accepted stop; the cases table; Carried to the spec; Delivery Boundary; Grooming
   Status) and the cohort record's Coordination paragraph. This is the author's scoring, not an independent verification;
   the narrow adversarial check follows, and no spec text is written before it returns.
+
+#### Narrow check of the answer, and the 7:21 pm review bar (2026-12-08)
+
+- The review bar changed at 7:21 pm CT (the Owner, in the project manager's session; relayed at 7:23 pm CT and read in
+  the project's in-force list): (a) a wrong or incomplete claim about today's code is material only where a decision
+  would change if it were corrected, and is otherwise a correction, fixed and listed for the spec and build and left out
+  of the trend and of readiness; (b) a round's trend counts the distinct causes the triage names; (c) where a rule must
+  hold across in-flight races or Git histories ARC cannot witness, the design stops and reads again, and states each
+  such stop's expected frequency and cost. Reviewer briefs carry (a) and (c) as the grading bar. Owed to the project
+  manager after this unit's next fresh complete pass: material findings, distinct causes, and code-claim corrections no
+  decision rests on.
+- Narrow check 1 of the answer, launched at 7:17 pm CT and returned at 7:25 pm CT after 458 seconds: one independent
+  reviewer, headless Codex (gpt-6.2-sol, xhigh), on a disposable clone at `3803f2b580`. Given: the draft as the stage
+  closed (sha256 `5d8498c6529e3f3113ca252a4de01c5a6d3bb5f0302940bbab4ca5872313cb35`, taken from the store's history) and
+  as it stood (`b5279f8d12baa5bd774030b63ca8f6aaacaf9370efc1c3454da52e4df57336e4`); the cohort record the same way
+  (`06b9119328778fdae940976d2dca838481e8458f59310c8becef890c09d10165`,
+  `4c1848d9ddeaa62aa42a849c0be982cf28ca2bf49594ed982218601f0a40836c`); rounds 3 and 4's reports and probe scripts; and
+  an account of the change. Not given: these notes, the author's scoring, or its reasoning. The brief predates the 7:21
+  pm bar. Prompt look file `60858957b1c425d49a5fdc3f406fb10821606029af1c327ae2d1e49f5e938924.md`; report look file
+  `67f178a50c7ba98ac8da0d3beecfe74a138ba9d1a59551cf97c063f316df9eee.md`; its probe script and results are kept with them
+  in the run folder under `open-question-check/`.
+- Its result: 1 critical and 4 major, gate not met, runner independent with no session files loaded. Verified by the
+  author, 7:26 to 7:31 pm CT: all five supported. F1 (critical): a forward-only base advance credits a deletion the
+  hosted reader never saw; reproduced with the author's own history, where the head adds `policy` and removes it, the
+  request pair reads `D policy` at landing and the completion pair carries. F2: retargeting a pull request and returning
+  reproduces the fourth limit with no push, and branch protection can allow a force push (`resolveHostedProgressContext`
+  measures against the configured base and keeps no history of the pull request's base). F3: a stop offered after a
+  refused hosted pass has no defined base. F4: the refusal does not say what happens to a held additional complete pass
+  (`recordHostedAwaitAttempt` sets `consumedPass` for a clean or findings result). F5: the cohort record's restatement
+  drops the observed-rewind refusal. It withstood the pinned stop base on all four stop histories and reproduced the ten
+  acceptance outcomes.
+- Triage under the 7:21 pm bar: five findings from four causes, none a correction no decision rests on. The causes: the
+  completion-time base as an exact carry rule (F1); the fourth limit's stated precondition (F2); the standing of a
+  hosted completion refused as a starting point (F3, F4); and the cohort record restating the rule, which has now drawn
+  a finding in three looks (fix check round 1's seventh, round 4's third, this fifth). Origins: F1 in design written at
+  7:09 pm CT; F2 in a claim the author made to the Owner and wrote; F3 and F4 in a gap that text left; F5 in
+  propagation. Signal: sustained non-convergence at the hosted read's base, where each exact rule broke at the next look
+  (round 3's, round 4's, this). Two statements the author made to the Owner before the 7:09 pm decision are refuted and
+  were named in the dispositions ask: that the completion base never credits content the provider was not shown, and
+  that a protected base cannot produce the fourth limit.
+- Dispositions (the Owner, 7:37 pm CT, "ok, agreed; yes to the narrow check"): all five fixed. F1, new design: a hosted
+  read is a starting point only where the head's merge base with the remote base tip is the same at the request and at
+  completion and the completion's tip descends from the request's; otherwise it is refused and a fresh read follows. F3
+  and F4, new design at one cause: a refused completion is a completed look that gives no coverage; a stop's base is the
+  last starting point's, and only where none stands the one its ask's command observes; a held additional pass stays
+  held until a complete pass concludes as a starting point or a stop named against it. F2 and F5, local corrections: the
+  limit names a rewind or a retarget that returns and claims no host setting against it; the cohort record names the
+  rule and no longer restates it. Decided with them: the stop keeps its pinned base, where the project manager's relay
+  read the 7:21 pm rule as also ending a stop when base took a commit during the fix response; the hidden window stays a
+  stated limit, and reading GitHub's two base events at completion is not taken; and a second narrow check of the
+  rewritten answer runs, with its stop set ahead: a material defect in the fail-closed rule itself returns to the Owner
+  as a shaping question, not another repair. Proportionality of the new design, read inline: `proportionate`, since it
+  removes the completion-time crediting and the wider first limit and adds one equality test over two observations the
+  earlier answer already introduced.
+- The refusal's expected frequency, measured for the draft: of 700 pull-request landings on `main` from 2026-10-02 to
+  2026-12-08, none had a merge base with `main` off `main`'s first-parent line. It is a lower bound, since a branch that
+  later merged base is not counted.
+- Author grounding of the folds, 7:40 pm CT: `selectDeltaReviewSources` refuses a delta without `delegated-agent`;
+  `recordHostedAwaitAttempt` and `consumedPass` as above; `BASE_REF_CHANGED_EVENT` and `BASE_REF_FORCE_PUSHED_EVENT` are
+  both in GitHub's timeline enum, read from its schema. The draft and cohort record were searched for the replaced
+  wording, and none remains.
