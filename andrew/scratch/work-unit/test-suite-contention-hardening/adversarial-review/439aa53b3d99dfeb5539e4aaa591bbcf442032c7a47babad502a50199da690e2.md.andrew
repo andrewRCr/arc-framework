@@ -1,0 +1,118 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+This checkout is a disposable read-only clone at commit 6ba21605e7. Write only under `review-probes/`. Some files were
+copied in because they are not tracked in Git; they are named below. Paths are relative to the clone's root.
+
+Rubric:
+
+Gate question: is the settled design in the draft ready to formalize into a spec?
+
+Apply each of these rubric methods (read each file):
+- `.arc/system/methods/assess-draft-readiness.md` — the divergence test: where would two competent engineers given this
+  draft build materially different things? Also its success-signal and ADR-disposition criteria.
+- `.arc/system/methods/assess-design-proportionality.md` — unsupported machinery, missed composition, disproportionate
+  rigor, speculative capability, adequacy regression.
+- `.arc/system/methods/design-audit.md` — efficacy (goal coverage, mechanism validity, load-bearing assumptions, failure
+  modes) and fit (optimality, system coherence, forward compatibility), at the draft audit point.
+- `.arc/system/methods/source-grounding.md` — every claim the draft makes about what shipped code, CI or tooling does
+  holds at source; rules and complete-list claims hold across everything they govern.
+
+The project's review bar, which binds this review and its grading:
+- (a) A wrong or incomplete claim about today's code is a material finding only where a decision would change if it
+  were corrected. Otherwise report it as a correction at `minor`, saying that no decision changes.
+- (b) Name each finding's underlying cause in its rationale, so findings sharing one cause can be counted once.
+- (c) Where a rule must hold across in-flight races or Git histories ARC cannot witness, the design should stop and
+  re-read (fail closed) rather than write an exact carry rule, and state each such stop's expected frequency and cost.
+  Where no observation ARC can make witnesses a window, and a re-read would have the same window, the design states it
+  as a limit, with its loss, its frequency and its route to closing; grade such a statement as a stated limit, checking
+  that those three are true.
+- Route-outs: each item the draft routes out (a cut, a split, a non-goal naming another unit) names a receiving unit,
+  and that unit's draft or inbound list holds it in scope, not as its own non-goal. Every cut, split, narrowing or
+  deferral states what the project loses and when it gets it back. A deferral reading "reopen when X" names who
+  measures X.
+
+Artifacts (paths — read them directly before forming any finding):
+- Under audit: `.arc/active/current/draft-test-suite-contention-hardening.md` (copied in). Its "Folded inbound entries"
+  subsections are verbatim copies of earlier capture entries, kept as evidence; audit the design against them.
+- Its meta: `.arc/active/current/meta-test-suite-contention-hardening.md` (copied in).
+- Receivers of this draft's route-outs, for the route-out check (copied in):
+  - `.arc/backlog/planned/test-suite-health/` — the cohort record and three sibling units' drafts, metas and inbound
+    lists.
+  - `review-probes/neighbors/ci-cross-platform-hardening/` — that unit's current draft and inbound list.
+- Measurement evidence behind the draft's numbers (copied in, under `review-probes/evidence/`):
+  - `timeout-residue-48270535003.md` and `.json` — the handover list of timed-out cases from nightly run 48270535003.
+  - `nights.py`, `stability.py`, `ratio.py` — the scripts that produced the five-night counts and ratios;
+    `results.txt` — their output; `cases.json.gz` — the per-case Windows records for the five nights they read
+    (keyed by run ID, then "file::full test name").
+
+Key files (not necessarily complete):
+- `packages/arc-framework/vitest.config.ts`
+- `packages/arc-framework/__tests__/helpers/call-limit.ts`
+- `packages/arc-framework/__tests__/helpers/run-script.ts`
+- `packages/arc-framework/__tests__/helpers/store/ref-process.ts`
+- `packages/arc-framework/__tests__/helpers/store/suite-tools.ts`
+- `packages/arc-framework/__tests__/helpers/heavy-first-sequencer.ts`
+- `packages/arc-framework/src/lib/local-test-admission.ts`
+- `packages/arc-framework/src/lib/test-cost/`
+- `packages/arc-framework/src/lib/store/ref/sync-deadline.ts`
+- `.github/workflows/ci.yml`, `.github/workflows/full-portability.yml`,
+  `.github/actions/full-portability-shard/action.yml`
+- `.arc/system/arc-checks.yml`
+- `node_modules/@vitest/runner/dist/` (the installed Vitest runner)
+- `.arc/reference/strategies/arc/strategy-adr-methodology.md`, `.arc/reference/strategies/arc/strategy-quality-gates.md`,
+  `.arc/reference/strategies/project/strategy-testing-methodology.md`
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as Markdown containing one YAML block:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the underlying cause
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
