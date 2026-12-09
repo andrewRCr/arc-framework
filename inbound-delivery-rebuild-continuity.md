@@ -355,3 +355,24 @@
 
 - _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; route confirmed by the Owner at 7:26 pm CT.
 
+### `[ ]` **Give a stack member the head-bound review behavior when the stack is rebuilt**
+- _Shapes:_ `The re-scope: the stack on the head-bound model`
+- _Created:_ `2026-12-09`
+- _Id:_ `9bc698b3`
+
+- _Observation:_ `review-orchestration-right-sizing` leaves a stack member as it is today until this unit's rebuild: it
+  keeps the Candidate record, its applicability stop and today's review outcomes (the Owner, 2026-12-09, 7:10 am CT).
+  That unit's first spec review (2026-12-08) found three places where its design reached a stack member anyway. B26: its
+  fix rules change the minor-fix outcome a stack test expects (`respond-command.test.ts`, "a delivery member's minor
+  fix", expects `lane-closes`), while its Testing requires a stack member's tests to pass unmodified. C14: its goals and
+  coverage tables promise the accepted-stop and movement behavior a stack keeps until the rebuild. C15: criteria records
+  bound to a launch, which a stack member's verification workflow does not have.
+
+- _Approach:_ when this unit moves the stack onto the head-bound model, it takes for a member what
+  `review-orchestration-right-sizing` builds for an Errand and a singleton: the movement rule and the Owner-accepted
+  stop, the fix and lane-end outcomes, and criteria and verification records bound to a launch. Until then a member
+  stays as it is.
+
+- _Captured during:_ `review-orchestration-right-sizing` `create-spec`, after its first spec review (the Owner,
+  2026-12-09, 7:10 am CT; the route, 7:42 am CT).
+
