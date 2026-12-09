@@ -5,8 +5,8 @@
 - **Purpose:** Make `main`'s whole suite run on hosted Windows and macOS without timeouts, by deriving each case's time
   limit per platform from measured hosted durations. The timeouts come mostly from limits sized for Linux and macOS,
   not from contention between concurrent runs (§ Problem / Motivation).
-- **Readiness:** rough. The boundary, the role of a limit and the order with neighbors are decided; the derivation
-  itself is open (§ Hosted time limits).
+- **Readiness:** maturing. Every settle-able decision is recorded in § Hosted time limits; the draft's review and
+  the Owner's readiness approval are pending.
 
 ---
 
@@ -83,23 +83,25 @@ This unit's own design.
 
 ### Decided
 
-- **A limit is a hang detector** (Owner, 7:20 am CT 2026-12-09). Each case's limit is derived per platform from its
-  measured hosted durations with a stated margin wide enough for the nightly spread, so a slow night changes a margin
-  and not a verdict. A case whose passing time nears its limit is flagged to be sped up, split, or moved up a class
+- **A limit is a hang detector** (Owner, 7:20 am CT 2026-12-09). Limits are derived from measured hosted durations
+  with a stated margin wide enough for the nightly spread, so a slow night changes a margin and not a verdict. A case whose passing time nears its limit is flagged to be sped up, split, or moved up a class
   with evidence (below). A stage getting slower surfaces through `test-cost-budgets`, not through case limits.
 - **One factor per platform, over a few named classes** (Owner, 7:51 am CT 2026-12-09). Each limit is its class's
-  value times its platform's derived factor: the smallest factor that covers the slowest measured night, plus a stated
-  margin. About four named classes replace the roughly 17 distinct literal values declared today, and each case's
-  first class is derived from its measured duration. Per-file factors and per-case derived limits were set aside:
-  they buy tighter hang detection, which no goal asks for, at the cost of a derived table and its churn. Linux, where
-  the class values are set, has a factor of 1. A case's first class is the smallest whose value, times each
-  platform's factor, covers the case's slowest measured duration on that platform with the margin.
+  value times its platform's factor. About four named classes replace the roughly 17 distinct literal values declared
+  today. Per-file factors and per-case derived limits were set aside: they buy tighter hang detection, which no goal
+  asks for, at the cost of a derived table and its churn.
+    - Linux, where the class values are set, has a factor of 1. The macOS and Windows factors are a high percentile of
+      the per-case ratio of that platform's measured duration to Linux's, across the measured nights; Linux durations
+      come from CI's recorded Linux test durations.
+    - A case's first class is the smallest whose value, times each platform's factor, covers the case's slowest
+      measured duration on that platform with the stated margin. A case with an unusual platform ratio so lands in a
+      higher class instead of raising the factor for everyone.
     - This is common practice: Chromium's and web-platform-tests' timeout multipliers per configuration, Bazel's timeout
       classes and its warnings for over-generous limits, Playwright's `test.slow()`, mochitest's `requestLongerTimeout`.
       ARC differs in deriving each case's first class and in requiring evidence to move it.
     - Vitest fixes a case's limit when it collects the case (`options.timeout ?? runner.config.testTimeout` in
-      `@vitest/runner`), and Vitest 4.1.12 has no global multiplier, so every declared limit reaches the factor through
-      one function or wrapper, as `nestedRunLimit` does for nested runs today.
+      `@vitest/runner`), and Vitest 4.1.12 has no global multiplier, so every declared limit reaches the factor
+      through a function its call site names, as `nestedRunLimit` does for nested runs today.
 - **A limit moves by derivation or by an evidenced class move, never to clear a red run** (Owner, 7:51 am CT,
   refining `6bd28353`'s "not case by case"). A case may move to a slower class in an ordinary reviewed change that
   carries its measured durations: the strong default with an explicit override that the Owner prefers to a hard rule
@@ -508,17 +510,15 @@ The arc-homelab rows reached its backlog through `project-manager.HL` at 7:22 am
 
 ## Continuity
 
-- **Readiness:** rough.
-- **Resolved:** the boundary (§ Boundary decision); a limit is a hang detector; the review and candidate suites are
-  derived now; the store-suite order with `store-cross-call-sharing`; the dividing line with
-  `ci-cross-platform-hardening`.
+- **Readiness:** maturing; the draft's review and the Owner's readiness approval are pending.
+- **Resolved:** the boundary (§ Boundary decision) and every decision in § Hosted time limits § Decided, with the
+  dividing lines agreed with `ci-cross-platform-hardening` and `store-cross-call-sharing`.
 - **Dropped from the 2026-08-10 draft, on purpose:** contention as the cause, which § Problem / Motivation replaces;
   reproducing contention with concurrent suites, whose local half `local-gate-admission` holds; the choice among
   serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
   failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays in § Decided.
-- **Open:** § Hosted time limits § Open.
-- **Next:** shape the derivation from the measured residue (§ Hosted time limits § Open). The split landed on
-  2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in
-  `test-suite-health`.
+- **Open:** only the numbers the build measures (§ Hosted time limits § Open).
+- **Next:** the draft's review and readiness approval, then create-spec. The split landed on 2026-12-09:
+  `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in `test-suite-health`.
 
 ---
