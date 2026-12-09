@@ -42,6 +42,22 @@ it("links every canonical skill into each harness folder that exists, and nothin
   expect(await link(root)).toEqual({ stdout: "", stderr: "" });
 });
 
+it("preserves an unprefixed harness skill with only SKILL.md", async () => {
+  const root = await checkout([".claude", ".codex"]);
+  const source = join(root, canonical, "project-skill");
+  const existing = join(root, ".claude", "skills", "project-skill");
+  await mkdir(source);
+  await writeFile(join(source, "SKILL.md"), "# Canonical namesake\n");
+  await mkdir(existing, { recursive: true });
+  await writeFile(join(existing, "SKILL.md"), "# Project skill\n");
+
+  await link(root);
+
+  expect((await lstat(existing)).isSymbolicLink()).toBe(false);
+  expect(await readFile(join(existing, "SKILL.md"), "utf8")).toBe("# Project skill\n");
+  expect(await readdir(join(root, ".codex", "skills"))).toEqual(["arc-alpha", "arc-beta"]);
+});
+
 it("replaces a copied skill folder holding only generated files, and a link that resolves elsewhere", async () => {
   const root = await checkout([".codex"]);
   await mkdir(join(root, ".codex", "skills", "arc-alpha", "agents"), { recursive: true });
