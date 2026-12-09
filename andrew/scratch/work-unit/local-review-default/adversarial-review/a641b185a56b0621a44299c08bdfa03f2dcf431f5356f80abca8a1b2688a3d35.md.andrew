@@ -1,0 +1,101 @@
+findings:
+
+  - title: D7 and its prerequisite give opposite verdicts on a disclosed preferred fix
+    severity: critical
+    locus: D7, Property and Landing test, lines 188–203
+    evidence: `review-input/upstream/draft-review-evaluator-isolation.md:246–275` counts a preferred fix the evaluator finds in working memory as independent. Its scenario at lines 486–488 counts a harness-loaded preferred fix too. Lines 313–325 allow a caller-supplied preferred fix to count on resubmission with the Owner’s acceptance of the digest. The shipped `.arc/system/methods/source-grounding.md`, Runner, also distinguishes incidental exposure from caller input.
+    rationale: An honest disclosure of the harness-loaded fix passes the proposed prerequisite and fails D7’s landing test. This requires neither a forged report nor missing provenance. The landing condition needs one expected result for incidental exposure and one for an accepted separation failure.
+    fails: Design-audit mechanism validity and forward compatibility, and spec-review’s requirement for a defined prerequisite.
+
+  - title: The installer gives the wrong deadline for opting out of a reserved review
+    severity: major
+    locus: D2 lines 64–65, D5 point 3 and criterion 10
+    evidence: D3 counts a stored reservation as recorded review. `projectPrePublicationReview` in `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts:219–244` can reserve a hosted source before any pass is prepared. On recomposition, `applyCarriedStandardReviewReservation` in `policy/pre-publication-request.ts:125–151` restores the saved sources. Criterion 7’s inventory requires this behavior with `[]`.
+    rationale: A project can set `[]` before the first prepare, exactly as the installer instructs, and still owe review. The installer, config comments, setup guidance and criterion 10 need D3’s recorded-review boundary.
+    fails: Spec-review coherence and propagation of the off-value precondition.
+
+  - title: The normal work-unit path requires origin coordinates before it can offer local prepare
+    severity: major
+    locus: D1’s rationale, D4’s host lookup, Consequences and criterion 2
+    evidence: `requireSetupGitRepo` in `packages/arc-framework/src/handlers/shared.ts:305–318` permits a checkout without an origin. Work-unit composition calls `resolveTarget` before either lane in `src/scripts/review-gate/policy/pre-publication-request.ts:515–517`. Its adapter in `policy/pre-publication-composition.ts:806–838` refuses missing origin coordinates and already probes a resolvable origin with the current empty list. The no-origin test in `__tests__/e2e/publication-spine.e2e.test.ts:614–623` enters through direct prepare, whose `resolveLocalPolicyTarget` permits a local target.
+    rationale: A verified singleton in that checkout cannot reach criterion 2’s action through pre-publication. With a resolvable origin, the default exposes local prepare’s existing refusal when the host lookup fails. State the prerequisites for each entry point so the direct-prepare test cannot stand in for the workflow.
+    fails: Source-grounding of the public command path and spec-review’s checkable success criteria.
+
+  - title: The recorded-operation rule misses both sides of the lane boundary
+    severity: major
+    locus: D3 lines 81–96, the frontline no-go and criterion 7’s inventory
+    evidence: `ReviewOperationStateSchema` in `packages/arc-framework/src/scripts/review-gate/core/operation-state-schema.ts:730–748` includes frontline runs and phase closures. `persistFrontlineRunPending` writes a subject-bound operation in `policy/frontline-operation.ts:139–169`. Conversely, `settleLocalPreparation` in `runtime/local-prepare.ts:807–808` admits a standard operation before recording its lane attempt. `__tests__/unit/scripts/review-gate/runtime/local-prepare-member.test.ts:783–841` interrupts that write and recovers with only the local operation present. With no lane owner, `readLaneProgress` returns `unrecorded` and `readErrandRoutedObligation` ordinarily reports `review-required`.
+    rationale: Counting any review operation lets frontline activity defeat the standard off value. Counting only standard lane progress and reservations strands an interrupted standard prepare and can mark its Errand settled. Define which operations count and exercise both cases with `[]` through public prepare and the applicable status route.
+    fails: Spec-review binding completeness and source-grounding of the recorded-review predicate.
+
+  - title: D3 leaves a successor Candidate with only inherited passes on both sides of the rule
+    severity: major
+    locus: D3’s definition of records held “for” a Candidate and criteria 5–7
+    evidence: `laneSubjectOwnerMatches` in `packages/arc-framework/src/scripts/review-gate/core/lane-admission.ts:44–54` distinguishes Candidate IDs. Yet `policy/pre-publication-composition.ts:889–910` returns `status: "recorded"` on a successor with no record of its own when an ancestor contributes completed passes. `runtime/local-prepare.ts:514–536` also passes the inherited counts into admission. `__tests__/unit/scripts/review-gate/runtime/local-prepare-member.test.ts:38–78` shows a successor with one completed pass and no attempts of its own.
+    rationale: A lookup by Candidate ID classifies the successor as fresh. A reader of composed progress classifies it as recorded. With `[]` that decides whether direct prepare must refuse or preserve existing admission. State which history counts and pin the public outcome for this fixture.
+    fails: Spec-review coherence and binding completeness of a subject’s identity across supersession.
+
+  - title: Criterion 7 gives no expected status for a moved Errand head with spent passes
+    severity: major
+    locus: Criterion 7 and `review-input/notes-test-inventory.md:18–22`
+    evidence: Both the criterion and the inventory say this case reads “as today.” In `packages/arc-framework/src/scripts/review-gate/status-errand.ts:299–329,552–577`, an unavailable historical result yields `review-required` below the complete-pass ceiling, `approval-required` at the ceiling without an override, and `blocked` for a mismatched override.
+    rationale: A test that checks only that the claim still needs attention can pass after the Owner’s approval requirement disappears. Put the public outcomes and distinguishing inputs in the criterion, leaving fixture details in the inventory.
+    fails: Spec-review reader independence and success criteria that distinguish correct behavior.
+
+  - title: A hosted-only delivery reservation cannot run the ordinary fix check
+    severity: major
+    locus: D4’s private-member remedy, D5 point 5 and criterion 8
+    evidence: `createStandardReviewReservation` in `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts:490–506` saves the full configured list. `policy/hosted-reservation-discharge.ts:687,730` uses that list for subsequent policy. `selectMaterialFixReviewSources` in `policy/review-source-eligibility.ts:69–80` refuses without `delegated-agent`, and `runtime/local-prepare-delivery-admission.ts:13–24` requires the local source in the saved reservation. The shipped config and `01_verify-and-configure.md:203–206` already warn about this stop.
+    rationale: Both hosted choices can get the member to publication. Only the hosted-first list containing `delegated-agent` retains the local path after material fixes. Choosing hosted-only from the new setup advice can commit the project to a reservation that a later config edit cannot repair. Qualify the two choices at selection time.
+    fails: Design-audit failure-mode coverage and source-grounding of the delivery remedy.
+
+  - title: Criterion 8 does not exercise the private-member off value at chunked scope
+    severity: major
+    locus: D4 lines 138–145 and criteria 6 and 8
+    evidence: `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts:534–558` composes private delivery targets separately. `resolveReviewPolicy` in `policy/review-policy-driver.ts:740–751` returns `no-op` for an empty list at either scope. `projectPrePublicationReview` creates a reservation only for `awaiting-change-request`. Criterion 8 tests the default refusal and two whole-target hosted reservations. Criterion 6 can pass on a singleton.
+    rationale: A guard that refuses every chunked private member passes those checks while breaking D4’s explicit remedy. Include a fresh private member with `[]` and chunked scope whose other prerequisites have settled, and assert publish-ready with no reservation.
+    fails: Spec-review binding completeness and verification of the stated scope boundary.
+
+  - title: A bound host-failure can require a local Git repair
+    severity: major
+    locus: D4’s host-failure remedy and criterion 9
+    evidence: `resolveChangeRequest` in `packages/arc-framework/src/scripts/review-gate/change-request.ts:250–255,329–336` catches ancestry errors as `host-failure`. The GitHub port in `hosts/github/change-request.ts:55–65` checks ancestry locally. Its test in `__tests__/unit/scripts/review-gate/hosts/github/change-request.test.ts:126–135` supplies a `merge-base` exit 128 with `fatal: bad object` after both commit lookups succeed.
+    rationale: A reachable origin and authenticated `gh` can already have returned the PR when this fails. For a recorded subject the off value is unavailable too. Keep the returned diagnostic actionable and qualify the connectivity advice so criterion 9 does not require an inapplicable remedy.
+    fails: Source-grounding of failure behavior and design-audit remedy validity.
+
+  - title: The cancellation no-go drops the accepted stop and conditional-approval boundaries
+    severity: major
+    locus: Scope boundary line 248 and Consequences & Risks
+    evidence: `review-input/draft-local-review-default.md:124–132,279–280` separately defers the reach of an Owner-accepted stop and the fate of conditional approval consumed by a cancelled pass. `runtime/local-cancel-command.ts:98–115` records an unconsumed terminal failure. `policy/review-policy-driver.ts:799–815,878` handles that failure before the terminus or next source. `review-input/walk-evidence/walk-errand/23-resolve-terminus.json` shows `blocked / stop` on the hand-composed request carrying that failure and an accepted terminus.
+    rationale: “No change for a prepared local review cancelled before it ran” omits the two authority decisions and the known consequence accepted with the default. A reader cannot tell why another source or an accepted stop fails at that head. Preserve the boundaries and consequence without assigning their implementation here.
+    fails: Spec-review binding completeness against the settled design and design-audit treatment of known failures.
+
+  - title: The setup-text change omits its self-hosted copy and existing default-off assertion
+    severity: major
+    locus: D5, criterion 10 and the repository-setting no-go
+    evidence: `.arc/system/workflows/arc/initial-setup/01_verify-and-configure.md:199,307` repeats the old default-off rule. `packages/arc-framework/__tests__/integration/review-gate-workflows.test.ts:947–959` compares that copy with the package and asserts default-off wording. `.arc/reference/strategies/project/strategy-package-project-sync.md:41–71` requires framework text to propagate to the installed copy and config comments to be updated while preserving project values.
+    rationale: All four adopter-facing texts can satisfy criterion 10 while the project copy still teaches the old default and the parity test fails. Carry the text change through both copies and update the assertion to distinguish standard review from the settings that still default off. The project’s explicit source list stays a separate choice.
+    fails: Source-grounding’s propagation sweep across governed readers and assertions.
+
+  - title: The installer promises review for full-protection Errands that close without shipping
+    severity: minor
+    locus: D4 lines 114–115 and 147–148, D5 point 2 and criterion 10
+    evidence: `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:192–196` sends a clean full-protection Errand with no tracked change straight to `arc errand close` when the branch and both bases agree. It skips the push and review. The Cost paragraph and criterion 4 already say “changed.”
+    rationale: The unqualified D5 wording propagates a different promise into each installer and setup text. Apply the existing “changed” qualifier consistently.
+    fails: Source-grounding of the shipped workflow and spec-review coherence.
+
+  - title: The upgrade claim leaves its merge behavior unattributed
+    severity: minor
+    locus: D6 lines 180–182 and the silent-flip consequence
+    evidence: `applyMerge` in `packages/arc-framework/src/lib/manifest/apply.ts:278` calls `mergeFileContents`. In `src/lib/manifest/merge.ts:45–68`, equality of the whole current file and its baseline takes the new packaged file. Divergent edits can go through a three-way merge.
+    rationale: “Handled like any other packaged config change” leaves readers to locate the actor and discover which comparison permits a silent flip. Name the merge actor and its baseline condition without promising the outcome for a customized file.
+    fails: Source-grounding’s named-actor requirement. The qualified claim that the line can change holds.
+
+withstood:
+
+  - The two default sites reuse existing configuration machinery. `readConfigSettings` supplies the catalog value for an absent key and `resolveConfiguredLanePolicy` preserves an explicit standard source order. The change of default itself needs no new setting or stored record format.
+  - The corrected inventory distinguishes replay from recomposition. `readAdvancedPrePublicationReentry` checks Candidate identity, unchanged readiness and the re-entry inputs, and its publish-ready replay emits `target: null`. A fresh composition carries the resolved target.
+  - D8 and criterion 11 agree on the lasting decisions recorded in the ADR. The frontline-removal draft still assigns the removal decision to this ADR at line 222. The supplied `review-input/prior/approved-actions.md` records the correction sent to that unit. Its receipt cannot be verified in this clone without the state store.
+  - The supplied walk reaches `candidate-publish-ready` after the work-unit fix check and convergence attestation, and `pass-complete` after the full-protection Errand’s fix check. The final command results are `review-input/walk-evidence/walk-work-unit/25-prepub.json` and `review-input/walk-evidence/walk-errand/17-resolve.json`.
+
+verdict: The local-review-default outline and criterion 7 inventory are not ready to finalize for task generation. Artifact scope, independent runner, no session files loaded. Reviewed by source trace at `a6cb1bece0` and the supplied walk evidence.
