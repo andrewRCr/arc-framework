@@ -1334,3 +1334,64 @@ on Linux with Git 2.55.0.
   still updated tags under `tagOpt = --tags`.
 
 The counter, the probes and their logs are kept in this unit's run folder under `remeasure/`.
+
+### After the spec's first write (2026-12-09)
+
+**The ref-update session's configuration rule, recounted.** The first count closed a call's session only at a failed
+transaction, a directory event or the call's end. `RefOperationScope.remember` reuses a remembered answer only when it
+began after the newest lock the scope holds, so a retained process that outlived a lock acquisition would have been
+staler than the scope's rule, and decision 76's premise ("the same staleness the operation scope already accepts") did
+not hold for it. The spec now closes the session at a lock acquired after the process began and at the call's own
+configuration-changing command, which makes the premise true. Recounted on the same recorded rows (`removable.mjs
+--config --lock`; the rows record acquisitions, not releases, so the figures are a floor):
+
+| File                               | Starts | Removable, first rule | With both closures | Locks | Configuration changes |
+| ---------------------------------- | ------ | --------------------- | ------------------ | ----- | --------------------- |
+| `store-ref-follow-copy-handoff`    | 12,051 | 1,362 (11.3%)         | 1,288 (10.7%)      | 324   | 369                   |
+| `store-ref-copy-journal-exits`     | 10,841 | 1,273 (11.7%)         | 1,196 (11.0%)      | 372   | 341                   |
+| `store-ref-withdraw-entry-inverse` | 33,727 | 1,934 (5.7%)          | 1,118 (3.3%)       | 7,210 | 1,564                 |
+
+Two of three files still clear the draft's 10%, so the session is still built. The figures `draft-design.TSCH` received
+at 8:03 am CT were the first rule's (11.3%, 11.7%, 5.7%); its decision does not depend on them.
+
+**Agreements with other sessions while the spec was written.**
+
+- `draft-design.FLR` (7:40 am CT): its format floor in `decodeRecord` does not conflict with the read session. The
+  session keeps "absent" as an outcome like any other, and the floor also runs on the excluded-record validation that
+  placement-before-decoding adds (spec § 3.2). A slug lookup can still resolve an older-format record's name to a
+  reference a read finds absent, as today's lookup does.
+- `primary.ARC` (7:55 am CT): an optional `limit` on `store.changes` with a recoverable `window-too-long` refusal, for
+  the projection-rebuild Errand (personal `7f8cad9b`), does not collide. `limit` stays a field of `ChangesInput`, which
+  the session's `changes` forwards whole; `compileStateFreshness` passes none; the check's long-idle checkout, 250
+  commits behind, stays under the refresh's 500 (spec § 1.2). Its landing note for #1494 also records that namespace
+  validation still parses metadata once per revision and that the end-window scan is synchronous (personal `ea0f10f0`).
+- `draft-design.TSCH` (8:03 am CT): neither unit waits for the other. TSCH's derived limits make the store suites green
+  on hosted Windows (114 store-suite timeouts at nightly `48270535003`); this unit's store-suite goal is lower cost, and
+  TSCH's next scheduled re-derivation lowers the limits after the ref-update session lands.
+
+**Capture IDs the spec leaves out** (the spec states their substance instead):
+
+| ID         | Kind     | What it is                                 | Spec               |
+| ---------- | -------- | ------------------------------------------ | ------------------ |
+| `56c3c8fa` | inbound  | The ref-update session                     | § 8                |
+| `6fc9f9d9` | inbound  | Sync-ref capture reuse within one call     | § Non-Goals        |
+| `7086b310` | inbound  | One file's Windows timing beside the count | § Store-suite cost |
+| `83957ea2` | inbound  | Configuration answers shared across calls  | § Non-Goals        |
+| `65f7ae1d` | inbound  | A write epoch per repository               | § Non-Goals        |
+| `915f593c` | inbound  | View selection's two listings              | § 7                |
+| `7f8cad9b` | personal | The projection-rebuild Errand              | § 7, § 1.2         |
+
+**Parsers traced for "not kept".** `work-item/cut-map` decodes through `decodeCutMapContent` (a zod wrapper, then
+`decodeCutMap`'s `CutMapSchema` output); `review/integration-boundary` through `decodeReviewIntegrationBoundary`
+(`parseIntegrationBoundaryLocus` for format 1, `IntegrationBoundaryLocusV2Schema` for format 2). Neither schema file has
+a transform, and their `Set`s live inside refinements, so both return plain values. The bounds table starts with no
+kind named; the check names any it finds.
+
+**Grounding status.** Every backticked symbol and file the spec names exists at `1c28661657` (194 checked, none
+missing). Behavior was re-traced at `1c28661657` for the operation scope's lock and configuration rules, the deadline
+admission, view selection's inventory read and the snapshot listing, the compaction seed's store use, the session-start
+gates, `storeAtVersion` and the session context, and the two parsers above. The rest is carried from the draft's
+grounding at `a6cb1bece0` plus #1483, with the corrections noted at this stage: § 1.3's list of ways a part ends early,
+§ 2.4's retention path, § 2.8's comparison checks, § 4's registry history and limits, § 5's known differences, and § 6's
+merge internals. Three delegated inventories (writes, reads and kinds) each reported themselves partial; the spec cites
+none of their claims of absence.
