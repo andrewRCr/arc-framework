@@ -76,12 +76,20 @@ Traced at `6ba21605e7`.
 - **Older than the build: no rule.** The current parser reads it. A parser receives only the content.
 - **Readers stop on a diagnostic.** `createReviewFactAccess`, `deriveReviewReadinessBinding` and `observeRecords`
   (behind `checkReviewOutcome`) treat a listing with any diagnostic as incomplete, and the write checks then refuse.
-- **A removed kind becomes malformed paths.** A path under a ref that decodes to no registered kind is a `malformed`
-  diagnostic, "The stored path does not name an admitted record" (`decodeCapturedEntry` in `lib/store/ref/read.ts`).
+- **A removed or unknown kind becomes malformed paths.** A path under a ref that decodes to no registered kind is a
+  `malformed` diagnostic, "The stored path does not name an admitted record" (`decodeCapturedEntry` in
+  `lib/store/ref/read.ts`), raised before the listing's kind filter; `companionProblem` reserves `review/` paths, so no
+  companion absorbs one. Every listing of that ref's family reports it, the projection's inventory among them, which
+  then counts itself incomplete (`projectionListingDiagnostics`). A new kind written by a newer build reads the same way
+  to an older build.
 - **Pulls mostly carry formats without parsing.** `reconcileSyncRecords` reads and reinstalls each side's format number
   without `decodeRecord`; a kind with a registered check parses through `observeSyncChecks`.
-- **The on-branch arm has no format number.** The in-repo backend returns `formatVersion: 1` for every record
-  (`in-repo/read.ts`, `in-repo/list.ts`).
+- **The on-branch arm has no format number.** The in-repo backend, chosen only when `ARC_IN_REPO_STORE` is set
+  (`lib/store/selection.ts`), returns `formatVersion: 1` for every record (`in-repo/read.ts`, `in-repo/list.ts`). Only
+  `review/candidate` and `review/integration-boundary` have homes there, as tracked files under
+  `.arc/system/.internal/candidates/` whose content carries `schemaVersion: 1`; the other six review kinds are unhomed,
+  so reads find nothing and writes refuse `unsupported`. That arm keeps its review operations in the Git common
+  directory's `operations` namespace (`LocalReviewOperationStateStore`), where the ref arm uses `in-flight`.
 - **Off the store.** Six `review-gate` namespaces (`evidence`, `identity`, `in-flight`, `operations`, `outcomes`,
   `sources`) and three `delivery` namespaces (`plans`, `state`, `authoring`) sit under `<Git common directory>/arc/`
   (`GitCommonStatePublisher`), shared by every worktree of the clone whatever build it runs. Each record carries an
@@ -89,6 +97,16 @@ Traced at `6ba21605e7`.
   `outcomes` namespace holds frontline outcomes only (`frontline-outcome-store.ts`). Review pins live at
   `refs/arc/review/local/<operation>` and `refs/arc/review/local-scope/<operation>/`, built in
   `review-materialization.ts` and released by `source-sweep.ts`.
+- **One bad record blocks little off the store.** A locked update reads only its named file. The in-flight snapshot
+  ignores another owner's bad record, the operations snapshot reports itself incomplete, and disposition enumeration
+  skips one; the receipt ledger is one shared file, so a bad ledger blocks every append.
+- **The source sweep releases what it cannot find.** It runs in `arc review local prepare` and `arc review local
+  resume`. A pinned operation with no in-flight record for any owner is released as an orphan
+  (`createNativeLocalSourceSweepRecords`, then `local-source-sweep.ts`): its materialization worktree, scope refs and
+  pin go. An in-flight record it cannot parse throws before anything is released; an outcome it cannot read stops the
+  sweep; an absent outcome keeps the pin until its cleanup expiry. The operations arm behaves the same way.
+- **Strict shapes.** Most stored schemas are strict objects, so adding a field is as breaking to an older parser as
+  removing one, and today it shows as `malformed` rather than as a newer format.
 - **In-content versions already dispatch.** `decodeReviewIntegrationBoundary` reads both `schemaVersion: 1` and `2`
   integration boundaries; the store's format number for that kind stayed 1.
 
@@ -101,6 +119,8 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
     - One number per kind is the whole mechanism. A kind that keeps reading an older format tells the formats apart
       itself, by its content version, as `decodeReviewIntegrationBoundary` does. Handing the format number to a parser
       waits for a kind that needs it, such as a Markdown kind after release.
+    - Any change an older build's parser would reject raises the format: with strict shapes, adding a field does.
+      Otherwise an older build sees the change as a malformed record, not a newer one.
     - A store-wide epoch was turned down: it would retire metas, drafts and inboxes with the review state.
 2. **A record older than the oldest format its kind reads is absent.** It raises no diagnostic in a listing, and a
    point read finds nothing. It still holds its key, and a write at that key, a create-only kind's included, replaces
@@ -120,10 +140,23 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
     - The diagnostic's remedy names a newer build instead of the merge base, since before the writer lands no base
       holds that build.
     - A record of the reader's own owner that is newer than its build refuses, as today.
-5. **The same rules off the store.** In the Git common directory each record's own `schemaVersion` is its format. Each
-   namespace store whose shape changes applies the two rules to its own records; nothing generic is built ahead of a
-   store that needs it. A per-format directory was turned down: it would hide an older build's in-flight review from a
-   newer build's sweep, which could then release a source still in use.
+    - **Cleanup never reads "cannot read" as "missing"** (a refinement in this draft, 2026-12-09). The sweep releases a
+      pin with no record as an orphan, so rule 2's absence must not reach it: it keeps a pin whose owner's record is in
+      an older format as it keeps an unfinished review, until its cleanup expiry, and a newer one until a build that
+      reads it cleans it up.
+    - **A newer kind.** An older build that carries the boundary recognizes another owner's entries of a kind it does
+      not register from that ref's `formats` keys, which name each record's kind (`refFormatKey`), and treats them as
+      newer records: no malformed-path diagnostic, so the projection's inventory stays complete. A ref whose `formats`
+      name no unknown kind reports an unadmitted path as today.
+5. **The same rules off the store, and on the branch.** In the Git common directory each record's own `schemaVersion`
+   is its format. Each namespace store whose shape changes applies the two rules to its own records; nothing generic is
+   built ahead of a store that needs it. A per-format directory was turned down: it would hide an older build's
+   in-flight review from a newer build's sweep, which could then release a source still in use. On the on-branch arm
+   the two homed kinds' content `schemaVersion` is their format, the only marker a tracked file has; a sidecar format
+   file would be a new mechanism for the same answer (settled by trace, 2026-12-09). Kinds unhomed there change nothing
+   there when they raise. A change never moves or renames a record an older build's sweep reads to find a pin's
+   holder: that sweep releases a pin whose record it cannot find, so a moved record would cost another worktree its
+   review in progress.
 6. **It reaches `main` before any kind's format is raised.** A build that carries rule 4 is the older reader every later
    raise relies on; one PR cannot put it in base ahead of its own first raise.
     - **Stated limit: a build from before the boundary.** Its sweep stops on another owner's newer record until its
@@ -174,6 +207,54 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
   kind yet raised; the deletion's own raises are its first real crossing.
 - Decided at readiness (Grooming Status).
 
+**What waits for the boundary.** Two classes of change, by whether a newer build can still read the older records:
+
+- **Narrowing or removal** — a field, value or kind taken away, which leaves older records unreadable to the newer
+  build. Without the boundary its own readers meet them as malformed and stop. These wait for the boundary.
+- **Addition** — an optional member or a new variant, which a newer build reads in older records too (rule 3's
+  override arm). A build from before the change stops on the newer record, as `malformed`, until it merges base: it
+  fails closed, which `review-evaluator-isolation`'s draft already states as its limit. Landed before the boundary, the
+  addition is part of the baseline every boundary build reads; landed after it, it raises the kind's format and keeps
+  the older one readable, so a boundary build applies rule 4 instead of reporting a malformed record.
+
+Inventory of in-flight units and queued Errands (2026-12-09, from their planning documents by three delegated lookups,
+verified at the cited passages):
+
+| Work                                         | Stored change                                       | Class     |
+| -------------------------------------------- | --------------------------------------------------- | --------- |
+| This unit                                    | Frontline shapes out of four kinds, two namespaces  | narrowing |
+| `review-orchestration-right-sizing`          | Its D1.17 table                                     | narrowing |
+| The planning-pass records unit               | `review/adversarial-pass`'s key and typed content   | narrowing |
+| `delivery-rebuild-continuity`, re-scope      | The Candidate record removed                        | removal   |
+| `delivery-rebuild-continuity`, spec          | A `delivery/state` field; `delivery-gates/` renamed | addition  |
+| `review-evaluator-isolation`                 | A receipt member in `review/outcome` and ledger     | addition  |
+| `chunk-scope-binding`                        | An outcome member; series state (shape open)        | addition  |
+| `stub-mint-to-launch`                        | A `claims/groom` purpose (builder open)             | addition  |
+| `naming-conventions`; `decaa049`; `7f8cad9b` | Only the checkout-local projection index            | outside   |
+| `local-review-default`, seven others, queues | None                                                | none      |
+
+- **Outside, and why.** The projection index is per checkout and derived: an older build reads an index in another
+  format as unusable and rebuilds it. `naming-conventions` keeps every stored key, kind id, ref path and enum spelling
+  (its spec, the rename rule). `7f8cad9b` writes no store record (`primary.ARC`, 7:41 am CT).
+- **None:** `local-review-default`, `candidate-reroot-recovery-frame`, `ci-cross-platform-hardening`,
+  `cli-output-contract`, `decomposition-doctrine`, `test-suite-contention-hardening`, the five Codex Errands of
+  2026-12-08, and guidance Errands 1–4 and 6–10.
+- **Undecided, for their owners:** guidance Errand 5 (entry grammar into `arc route`: whether inbound records' stored
+  shape changes) and 11 (the fresh compaction seed's record); `primary.ARC`'s queued captures named by id only in its
+  queue (`53043086`, `14ea0441`, `345ecbea`, `fbf4bdf4`, `a2387e0e`, `2f79d90a`, `cdbc495c`, `afc28597`, `082a6d4e`,
+  `2ef94a77`, `dce8b4db`, `ac713620`).
+- **Two additions to check before they build.** `delivery-gates/` renamed to `delivery-checkouts/`: whether an older
+  build's cleanup releases what it can no longer find there (rule 5's relocation hazard). `stub-mint-to-launch`'s claim:
+  claims are one person's records read by all their checkouts on different builds, so rule 4's "another owner" does not
+  reach them (Open).
+
+**Rollout once the boundary lands.** Live worktrees on older builds need not merge base before the first raise to stay
+safe: every path a pre-boundary build takes on a newer record fails closed — `unknown-format-version` before parsing,
+`malformed` for an addition, a sweep that throws before releasing anything, a projection that keeps files for an owner
+it cannot list completely. Merging base is the remedy when one stops, and works then, since base holds the boundary.
+`project-manager.ARC` tells live sessions at the boundary's merge to merge `main` before their next local review; each
+raising unit's session checks at its integration that the boundary is in base.
+
 ### What goes
 
 - The `arc review frontline resolve` and `arc review frontline run` verbs; the frontline half of `--lanes` and of every
@@ -213,18 +294,29 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
 
 ### Open
 
-- **The on-branch arm.** Records there have no format number, and `review-orchestration-right-sizing` needs to know how
-  an on-branch store refuses another format. Candidates: the content's `schemaVersion` as the format there, or a format
-  kept beside the tracked file. Where the Candidate and boundary are tracked files (`.arc/system/.internal/candidates/`)
-  and operations sit in a shared directory (`LocalReviewOperationStateStore.readOperationSnapshot`). This repository is
-  not on that arm.
-- **The namespaces off the store, one by one.** Which stores apply rule 5 for this unit and its consumers, and what
-  becomes of the `outcomes` namespace's files once no build reads them.
-- **The store seam.** Rule 2 changes `decodeRecord` and write admission for create-only kinds. Agree it with the
-  store's read-path owners: `store-cross-call-sharing` (parse-once reads), `primary.ARC`'s `store-replay-linear`, and
-  the landed git read reuse.
-- **References from outside the review family.** The meta's `Candidate` field holds a Candidate id; whether delivery or
-  Errand records point at review records is unread.
+- **The namespaces off the store, one by one.** Which stores apply rule 5 for this unit and its consumers (this unit:
+  `in-flight` and `operations`), and what becomes of the `outcomes` namespace's files once no build reads them.
+- **The store seam.** Rule 2 changes `decodeRecord` and write admission for create-only kinds. Agreed with
+  `store-cross-call-sharing` (its session, 2026-12-09, 7:40 am CT): `decodeRecord` stays the decode site, its
+  command-held read session keeps "absent" as an outcome like any other, and its spec runs the oldest-format check
+  before both the full decode and its new validation of records a placement filter excludes, so an excluded older
+  record raises no diagnostic either. A slug lookup still resolves from ref metadata (`captureLookupTrees`) to a
+  reference a read may then find absent, as today; the boundary does not change lookups. Agreed with `primary.ARC` for
+  `store-replay-linear` (#1494; 7:41 am CT): its change replay never calls `decodeRecord`, so a record below the oldest
+  format it reads still appears in `store.changes` with its version and raw content while listings and reads find it
+  absent. Before release that touches only unprojected review and delivery kinds. Still to check at source: the landed
+  git read reuse.
+- **References from outside the review family.** Partly traced (2026-12-09): with the Candidate record absent,
+  `arc publish` refuses and points to `arc attest`; status warns and withholds the integration boundary; applicability
+  resolution returns `candidate-unavailable`; delivery's entry adapter reads it as none and its inspector compares that
+  with the boundary. The checkpoint's composition throws "The managed Candidate record disappeared during checkpoint
+  composition" (`checkpoint-composition.ts`), which reads as a race guard behind an earlier `candidate-missing`, still
+  to confirm. Delivery's review-fix continuation carries a `dispositionSetId`. Still unread: delivery plans, state and
+  authoring, Errand records, and saved actions that name a review verb.
+- **Records one person's checkouts share.** Claims and personal records belong to a person, not a unit, and every
+  checkout of that person reads them on its own build, so rule 4's "another owner" does not reach them. Under the
+  pre-release posture an older checkout stops on a newer one until it merges base. Whether the boundary needs more
+  here, and when: `stub-mint-to-launch`'s claim change is the first case.
 - **The lane field.** `lane` can be flattened out of requests, results and records in the same change, or kept with one
   value. Either way the kinds above raise.
 - **Configs that still name the removed keys.** `validateConfigFile` warns on an unknown key and `readConfigSettings`
