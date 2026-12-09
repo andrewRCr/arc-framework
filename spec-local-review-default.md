@@ -64,9 +64,9 @@ ADR: a new ADR (D8).
 ### D2 — Code review has no session skip
 
 A project where no evaluator can run turns standard review off with `review.standard_sources: []`, which applies as D3
-states: work already in flight finishes first. The shipped texts name that setting and promise no other exit. The standard lane keeps refusing a skip
-invocation: `validatePolicyCommandInput` in `review-policy-driver.ts` rejects `invocation: { mode: "skip" }` there
-("frontline invocation override cannot be applied to the standard lane").
+states: work already in flight finishes first. The shipped texts name that setting and promise no other exit. The
+standard lane keeps refusing a skip invocation: `validatePolicyCommandInput` in `review-policy-driver.ts` rejects
+`invocation: { mode: "skip" }` there ("frontline invocation override cannot be applied to the standard lane").
 
 The guidance that runs the local evaluator, `code-review.md` § Local operation, in the package and in this
 repository's installed copy, says the same thing: when no fresh context can run the evaluator, the lane is not skipped,
@@ -360,17 +360,17 @@ cases found in review for criteria 5 to 9, each with its command.
 6. With `review.standard_sources: []` and an exact pull request open at the subject's head, review status reports
    `routedObligation.state` as `settled` for a `full`-protection Errand claim in place of `review-required` and
    `approval-required`, whether it has no recorded progress, recorded passes at a moved head, or passes at its ceiling.
-   A claim with a pending action or a host reply still owed keeps today's result. For a work unit with no stored reservation and
-   its other prerequisites settled, including one that retains a local attempt, `arc review pre-publication` returns
-   `candidate-publish-ready` with no reservation, and review status, once its pull request is open, reports
-   `routedObligation.state` as `settled`. With a findings response pending, pre-publication keeps today's stop until it
-   is performed.
+   A claim with a pending action or a host reply still owed keeps today's result. For a work unit with no stored
+   reservation and its other prerequisites settled, including one that retains a local attempt,
+   `arc review pre-publication` returns `candidate-publish-ready` with no reservation, and review status, once its pull
+   request is open, reports `routedObligation.state` as `settled`. With a findings response pending, pre-publication
+   keeps today's stop until it is performed.
 7. With `review.standard_sources: []`, `arc review resolve` for an Errand returns `no-op` for the standard lane, with a
    recorded attempt and with the Owner's forced source. For a subject with no stored reservation, a findings response
    to a result admitted before the list emptied, with a material fix in its proposal, projects no successor: no next
-   pass and no ceiling decision. For a work unit holding a stored hosted-first reservation, it projects as today. For a work unit holding a stored hosted reservation,
-   `arc review pre-publication` recomposing from a pending boundary returns an envelope whose reservation keeps its
-   sources in order.
+   pass and no ceiling decision. For a work unit holding a stored hosted-first reservation, it projects as today. For a
+   work unit holding a stored hosted reservation, `arc review pre-publication` recomposing from a pending boundary
+   returns an envelope whose reservation keeps its sources in order.
 8. With the default list, `arc review pre-publication` for a work unit whose selected target is a private delivery
    member refuses before any local pass is prepared, and its remedy names `review.standard_sources` and the two
    settings D4 lists. With the Candidate's other prerequisites settled:
