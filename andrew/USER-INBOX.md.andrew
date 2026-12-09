@@ -5308,3 +5308,14 @@
 
 - _Captured during:_ `cutover-notes-removal`'s pre-publication review, standard pass 2.
 
+### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-09`
+- _Id:_ `2018e794`
+
+- _Observation:_ A pending local review pass is recorded in clone-local operation state (`hosts/local/in-flight-state-store.ts` rebuilds it from a clone-local execution record plus portable outcomes and evidence, and a pass awaiting its evaluator has no outcome yet). Another clone of the same work unit, on another machine or a teammate's, sees no pass under way: it can start a duplicate pass or miss that one is pending, and with `review.standard_sources: []` its pre-publication can settle and publish while the first clone's pass is still pending. Today's `[]` prepare fallback already has this window. It does not arise for a solo owner working from one clone. This is deliberate under the state-storage cohort's register: the closed row "Machine-local state under `.git/arc/`", owned by `storage-cutover`, has the fate "Stays machine-local, except the durable review facts — evidence, outcomes, and termini". Closing this reopens that decision.
+
+- _Approach:_ Decide whether a pending pass becomes a durable, synced review fact, or another clone is otherwise made to see it, then hold pre-publication and prepare on it. `local-review-default` states the window as a limit in its D3 and names this capture as its route to closing (the Owner, 2026-12-08, 9:24 pm CT, "yes, agreed", on the project manager's recommendation, ranked with the team-scale items at the next drain).
+
+- _Captured during:_ `local-review-default` create-spec, spec review pass 3 (2026-12-08).
+
