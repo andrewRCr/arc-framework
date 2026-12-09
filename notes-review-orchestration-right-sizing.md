@@ -431,3 +431,7 @@ The draft holds each decision, by subject. Settled so far:
   did not pass. Signal, named apart from the stop reason: sustained non-convergence at the moved-head rule. The stored
   pass record is create-only, so this entry is where the stop reason is kept. Round 4's dispositions were read by no
   reviewer.
+- Author correction while writing the open question, 6:35 pm CT: its precondition does not include a local read in
+  flight. A local read's reader is given the pair, so a base move during it is measured afterwards, which rounds 2 to 4
+  left standing. The question covers a hosted request and an accepted stop's fix response. The ask of 6:26 pm CT and
+  the message to the project manager had said "a read" as well; the project manager is told.
