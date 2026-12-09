@@ -35,7 +35,8 @@ Errand.
   skipping it would have the session judge whether a check applies to its own commits. Its off value
   (`review.standard_sources: []`) turns code review off for the project: no review is owed, and `arc review local
   prepare` refuses there with a remedy that names the setting (the Owner, 2026-12-08, 1:43 pm CT, in
-  `local-review-default`'s design review). A work unit's Owner-accepted stop is honored before any pass today; an
+  `local-review-default`'s design review). Work already in flight finishes first, and a work unit's stored hosted reservation keeps its
+  sources (`local-review-default`'s D3; the Owner, 7:12 and 8:01 pm CT). A work unit's Owner-accepted stop is honored before any pass today; an
   Errand's first pass that cannot run has no stop. `review-orchestration-right-sizing` gives that case an accepted stop
   at zero passes, at any obligation level and always by the Owner's explicit word at that head (the Owner, 2:29 pm CT).
   `arc init` states the posture and how to turn it down, as information. The reason: "a reviewer is never the author"
