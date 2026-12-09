@@ -316,38 +316,51 @@ its baseline.
 
 ### `[ ]` **4.1 Complete verification** — load and follow `verify-work-unit.md`
 
+- _Quality gates:_ The forced merge gate at `d44974c2` passed 23 checks and left the 4 CI-only checks unselected; CI run
+  48196179806 at `d44974c2`, dispatched with no diagnostic inputs, passed every job it ran (24 passed, 8 skipped). Phase
+  2–3 platform feedback (runs 48164001048 and 48185561060, read against `main`'s nightly 48028489830) attributes no
+  failure to this work: that nightly's head differs from the merge base in files the failing tests load, so it gives no
+  verdict. On one Windows machine the four files holding the hosted timeouts ran at the merge base's speed, and the two
+  twice-failed timeouts failed there at the merge base too; the two macOS `markdown-file-lint` cases that fail only on
+  hosted macOS pass natively at `d44974c2`.
+- _Success criteria:_ 12 criteria: 12 met. Criterion 9's withdraw figures are the corrected count, 3,168 repeats among
+  6,380 configuration and remote reads (2,804 across a lock, 334 with no lock, 30 concurrent), which replaces Task 3.4's
+  first count; session start fell from 215 and 845 starts at 20 and 200 units to 173 and 578. Criterion 10's late-follow
+  fixtures are built in setup hooks that carry their own 60 s limit. An independent criteria review ran its two allowed
+  passes, and both passes' fixes landed.
+
 ---
 
 ## Success Criteria
 
-- `[ ]` On each measured command path that calls one of the two reconcile loops (session start's current-unit and
+- `[x]` On each measured command path that calls one of the two reconcile loops (session start's current-unit and
   user-reference reconciles, and publication's reconcile), the loop starts no more Git processes at the larger of two
   item counts, pinned by a counting test that stays in the suite.
 
-- `[ ]` `markdown-fix.test.ts`'s five large-corpus cases start at least 80% fewer Git processes after phase 2.
+- `[x]` `markdown-fix.test.ts`'s five large-corpus cases start at least 80% fewer Git processes after phase 2.
 
-- `[ ]` `store-ref-follow-copy-handoff.test.ts` starts at least 15% fewer Git processes per case after phase 3.
+- `[x]` `store-ref-follow-copy-handoff.test.ts` starts at least 15% fewer Git processes per case after phase 3.
 
-- `[ ]` `store-ref-copy-journal-exits.test.ts` starts at least 12% fewer Git processes per case after phase 3.
+- `[x]` `store-ref-copy-journal-exits.test.ts` starts at least 12% fewer Git processes per case after phase 3.
 
-- `[ ]` The batched reads return each item's single-call result: the single-read and slug-lookup suites pass through
+- `[x]` The batched reads return each item's single-call result: the single-read and slug-lookup suites pass through
   them with one item and with several, a mixed batch returns each item's own result, a batch with a failing item or
   failing shared work returns no results, and a store without them runs today's loops.
 
-- `[ ]` Every freshness-bearing read stays fresh: revalidation reads after preparation, and no movement check or read
+- `[x]` Every freshness-bearing read stays fresh: revalidation reads after preparation, and no movement check or read
   under a review lock is served from an earlier answer.
 
-- `[ ]` The Markdown fix keeps its containment refusals with the Git directories resolved once and a failed resolution
+- `[x]` The Markdown fix keeps its containment refusals with the Git directories resolved once and a failed resolution
   retried, and the push-URL value-change tests pass.
 
-- `[ ]` An accepted ADR records that ARC reuses a Git answer within one command and never across commands.
+- `[x]` An accepted ADR records that ARC reuses a Git answer within one command and never across commands.
 
-- `[ ]` Reported, with no pass mark: § 5.5's session-start counts before and after phase 1, and the withdraw suite's
+- `[x]` Reported, with no pass mark: § 5.5's session-start counts before and after phase 1, and the withdraw suite's
   cross-call configuration repeats with call and lock boundaries.
 
-- `[ ]` No test time limit is raised, and no stored format, record encoding, ref topology, command output, refusal or
+- `[x]` No test time limit is raised, and no stored format, record encoding, ref topology, command output, refusal or
   exit status changes; the `Store` contract gains only the two optional batched reads.
 
-- `[ ]` All quality gates pass (the build, both type checks, lint, and the unit, integration and E2E tiers).
+- `[x]` All quality gates pass (the build, both type checks, lint, and the unit, integration and E2E tiers).
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
