@@ -157,6 +157,10 @@ reviewed versions.
     - Original text: P3, P11, P12, P13.
 - D3's cause reached three looks after the 6:04 pm decision, and delivery four after 4:57 pm. The material count
   matched pass 1's.
+- Recounted under the Owner's 7:21 pm review bar (`IN-FORCE.md`), which applies from the next triage. P3, P9, P12 and P13
+  are corrections to claims about today's code that change no decision: fixed, and left out of the trend. That leaves
+  9 material findings across 5 distinct causes: D3's recorded-review test (P2, P4–P6), the delivery remedy (P7, P8), D7
+  (P1), the dropped cancellation boundary (P10) and the setup text's installed copy (P11).
 - **Approved** (the Owner, 7:12 pm CT, "agreed as recommended, yes"):
     - **D3, option (a).** `[]` turns standard review off at once for every subject, a review under way included,
       except a work unit with a stored hosted reservation. This reverses question A, and P2 and P4–P6 resolve with it.
