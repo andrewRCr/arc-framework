@@ -167,8 +167,6 @@ its references and batch-verified.
   `INBOX.PROJECT` or `# Project Inbox`, apart from the stored names § Non-Goals keeps. The check's path-and-name run
   then finds no old inbox name outside the allow-list, which closes the inbox family.
 
-- _Note:_ Phase 2 closes here: start its Windows and macOS runs, or report it has none (notes § Execution rules 11).
-
     - `[ ]` **2.3.a Visible text**
         - The error and help text in `lib/user-sync/inbox-writer.ts`, `commands/user/inbox-mutation.ts`,
           `handlers/user.ts`, `handlers/errand.ts` and `cli.ts`, as far as each survives the removals, renamed in place
@@ -184,6 +182,12 @@ its references and batch-verified.
           copies and the tracked internal-dev files.
         - `# Atomic Inbox` becomes `# Project Inbox` in the store tests' fixtures. A test that asserts an old name is no
           longer recognized keeps it.
+
+- _Outcome:_ 89 sites renamed, the README's tree having moved with 2.2. The 23 ADR lines naming an old inbox are dated
+  statements and keep it, allow-listed with the tests that name an old inbox on purpose: plants beside the new name,
+  the surface-name lint's old spellings, the store's keys and the dormant `shapeForFile`. The check finds no old inbox
+  name outside the allow-list, closing the inbox family. Phase 2's Windows and macOS run is owed (notes § Deferred
+  review). Commit `4679129d4f`.
 
 ## **Phase 3:** Shipped file and folder renames
 
