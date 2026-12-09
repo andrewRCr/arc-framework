@@ -187,7 +187,7 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
 | ----------------------------------- | --------------------------------------------------------- | ------------- |
 | This unit                           | Kinds with frontline shapes; `operations` and `in-flight` | raise, retire |
 | `review-orchestration-right-sizing` | The kinds in its D1.17 table, on both store arms          | raise, retire |
-| The planning-pass records unit      | `review/adversarial-pass`'s key and typed content         | raise, retire |
+| `planning-review-records`           | `review/adversarial-pass`'s key and typed content         | raise, retire |
 | `delivery-rebuild-continuity`       | The Candidate record                                      | removed kind  |
 
 - **`store-cross-call-sharing` does not cross it.** A transition record's version stays its own blob (its decision 70),
@@ -211,7 +211,7 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
   changed lines, unsized until its detail settles; `Heavy`: a contract others build on, costly if wrong) and the
   deletion (at least 13,400 gross lines; `Heavy` on scale).
 - **For the split.** Rule 6: the boundary must be in base before the deletion's first raise.
-  `delivery-rebuild-continuity` and the planning-pass records unit can build on it without waiting for the deletion.
+  `delivery-rebuild-continuity` and `planning-review-records` can build on it without waiting for the deletion.
 - **What the split does not move.** `review-orchestration-right-sizing` lands after the deletion either way (its
   prerequisite "One review lane"); for its design it waits on this draft's boundary only.
 - **What the project loses by splitting.** One more review cycle, and the boundary lands proven on fixtures with no
@@ -235,7 +235,7 @@ verified at the cited passages):
 | -------------------------------------------- | --------------------------------------------------- | --------- |
 | This unit                                    | Frontline shapes out of four kinds, two namespaces  | narrowing |
 | `review-orchestration-right-sizing`          | Its D1.17 table                                     | narrowing |
-| The planning-pass records unit               | `review/adversarial-pass`'s key and typed content   | narrowing |
+| `planning-review-records`                    | `review/adversarial-pass`'s key and typed content   | narrowing |
 | `delivery-rebuild-continuity`, re-scope      | The Candidate record removed                        | removal   |
 | `delivery-rebuild-continuity`, spec          | A `delivery/state` field; `delivery-gates/` renamed | addition  |
 | `review-evaluator-isolation`                 | A receipt member in `review/outcome` and ledger     | addition  |
@@ -263,8 +263,9 @@ verified at the cited passages):
 safe: every path a pre-boundary build takes on a newer record fails closed — `unknown-format-version` before parsing,
 `malformed` for an addition, a sweep that throws before releasing anything, a projection that keeps files for an owner
 it cannot list completely. Merging base is the remedy when one stops, and works then, since base holds the boundary.
-`project-manager.ARC` tells live sessions at the boundary's merge to merge `main` before their next local review; each
-raising unit's session checks at its integration that the boundary is in base.
+**The rollout step:** at the boundary's merge `project-manager.ARC` tells live sessions to merge `main` before their
+next local review. Each unit or Errand that changes a stored format says at its opening which class it is, and for a
+narrowing checks at its integration that the boundary is in base (in force, the Owner, 2026-12-09, 7:48 am CT).
 
 ### What goes
 
@@ -428,7 +429,7 @@ Measured at `a6cb1bece0`.
   Owner, 2026-12-08, 3:49 pm CT). It designs no crossing of its own, raises the format of each kind it changes, and
   accepts that a unit in the middle of a review at its landing redoes that review.
 - `delivery-rebuild-continuity` deletes the Candidate record behind the boundary (rule 2's retired kind).
-- The planning-pass records unit split from `review-orchestration-right-sizing` (2026-12-09) raises
+- `planning-review-records`, split from `review-orchestration-right-sizing` (2026-12-09), raises
   `review/adversarial-pass` behind it.
 - `review-source-authority` builds after this unit: its three design sections are written against the frontline lane,
   and its inbound entries on frontline targets and outcomes (`c7d9455d`, `26b6845e`) go moot with it.
