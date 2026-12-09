@@ -1,0 +1,77 @@
+findings:
+  - title: "The pinned session’s batch API contradicts the upstream store contract"
+    severity: major
+    locus: "D8, § What it is, lines 171–186, and § ADR dispositions, lines 900–905"
+    evidence: "The proposed view pins reads to the opening capture and offers readMany and lookupSlugs. spec-git-read-reuse.md §2.1 and cohort-state-storage.md § Shared contracts explicitly withhold both methods from a view that pins point reads or slug lookup. ADR-043 §6 at d0f7a97d37 records the same rule. The draft’s planned cohort edit covers transition aliases alone."
+    rationale: "Following D8 exposes both methods. Following the shared contract uses per-item calls, which can still share the held capture. Decide whether to record an exception for batches implemented on that capture or to keep the methods absent. Forwarding the live backend’s batches would bypass the snapshot."
+    fails: "Assess-draft-readiness criterion 1 and design-audit system coherence with the upstream store contract."
+
+  - title: "The checkout-identity fallback still produces an invalid status envelope"
+    severity: major
+    locus: "D20, § What a unit’s session start reports, lines 475–482"
+    evidence: "At 9b622b2c03, packages/arc-framework/src/commands/status/run.ts:199 publishes primary when worktree succeeds and worktreeIdentity fails. With a known identity, primaryIdentity is null, so inboxState and errandSweep are omitted. commands/status/schema.ts:592 requires both. handlers/status.ts:208 validates before printing. The fallback test in __tests__/unit/status/run.test.ts:2767 checks schema success only for the null-identity variant."
+    rationale: "Adding the primary’s userReferenceReconcile slot still leaves two required slots absent. The promised fallback cannot reach a user of `arc status --session-init --json`. Settle how the envelope represents this fallback while preserving the intended personal-scan policy, and exercise the known-identity case through validation."
+    fails: "Design-audit mechanism validity and source-grounding propagation from the slot producer to its validator."
+
+  - title: "An apply with no edits bypasses the proposed transition guard"
+    severity: major
+    locus: "D17, § Former names, lines 393–410 and 838–840"
+    evidence: "In packages/arc-framework/src/lib/work-unit/store-current-wu-reconcile.ts:44, applyStoreCurrentWuReconcile revalidates only plan.records when plan.writes is empty, then returns clean or pending. It never submits the observations. In lib/store/write.ts:66, BatchInputSchema requires at least one write. D17 explicitly keeps transition observations out of plan.records."
+    rationale: "A transition read during preparation can change before a no-edit apply reports its old conclusion. One implementation guards only published edits. Another also revalidates the reported clean or pending outcome. Specify which guarantee applies and test a changed transition on that branch."
+    fails: "Assess-draft-readiness criterion 1 and source-grounding propagation to the no-edit return."
+
+  - title: "Warm command measurements can pass after projection startup was skipped"
+    severity: major
+    locus: "D22, § How it drives a command and § What a measured run must show, lines 620–640"
+    evidence: "In packages/arc-framework/src/lib/store/projection/command-hooks.ts, preAction awaits startProjection without inspecting its result. engine.ts:121 can report a lock skip or refusal and return control to the command. For example, lib/inbox/listing.ts derives the asserted inbox row from the store. A successful warm start records a start sample in the checkout index in projection/engine-start.ts:89. The draft checks projection state only in the separate cold catch-up case."
+    rationale: "Both warmed sizes can return the seeded rows and satisfy the Git and parse ceilings while omitting projection work. Require evidence that projection startup completed during each measured projection-on invocation. Neither the warm-up nor the cold catch-up establishes that."
+    fails: "Design-audit efficacy. The measured command can omit projection startup while satisfying the stated success signal."
+
+  - title: "The cohort workload is still an open choice in the session-start budget"
+    severity: major
+    locus: "D19, D22–D24 and § For spec, lines 455–462, 617–630 and 946–947"
+    evidence: "At 9b622b2c03, packages/arc-framework/src/commands/agenda/context.ts:201 returns only the unit when its meta has no cohort. A named cohort adds an end-version document lookup, and unitReferences lists that owner’s record families at both ends. The draft reports roughly 240 ms for the lookup and explicitly leaves fixture membership for the spec."
+    rationale: "One engineer can meet the 2 s gate with the whole cohort path absent. Another includes that path at both sizes and sets materially different bounds. Settle which workload the bound covers and, if it includes a cohort, require a seeded cohort change in the freshness output."
+    fails: "Assess-draft-readiness criterion 1, the divergence test, and design-audit goal coverage."
+
+  - title: "Serializing retention cannot make every exported version survive a layout move"
+    severity: minor
+    locus: "D12, § The read session, lines 264–271"
+    evidence: "In packages/arc-framework/src/lib/store/ref/migrate-layout-build.ts:43, buildLayoutMove calls store.version() before layoutRefs selects keepers. It fetches the selected object IDs into a fresh repository. In manifest.ts:86, saveCapturedManifest maintains one latest-version keeper and returns a local token even on a lost compare-and-swap. write-anchors.ts separately attaches a manifest when a record embeds such an anchor."
+    rationale: "Correction to the stated limit. A command can return unanchored version A before migration takes the layout lock. If state advances to B, the migration pins B and can leave A behind. Serializing retention closes the concurrent publication window. An earlier unanchored token can still be unavailable after the move."
+    fails: "Source-grounding of the loss window and its route to closure. The decision to stop and rerun on a detected move can stand."
+
+  - title: "The session-opening rule omits a rejected pull"
+    severity: minor
+    locus: "D9, § When it opens, lines 193–203 and 808–811"
+    evidence: "packages/arc-framework/src/lib/session-init/store-user-pull.ts:62 awaits sync.pull() and propagates a rejection. handlers/status.ts:266 catches that rejection before reading the local frame. __tests__/integration/status-store-refresh-cli.test.ts:169 requires a failed user slot together with a successful local frame and a single active unit."
+    rationale: "Correction to the opening boundary. Opening only on fulfillment can suppress healthy local results. Specify that the capture follows settlement even on rejection, with the pull error retained in its own slot."
+    fails: "Source-grounding of the opening wait and its failure propagation."
+
+  - title: "The registry-only race can be detected without changing retirement versions"
+    severity: minor
+    locus: "D16, § What binds an apply, lines 381–387 and 834–837"
+    evidence: "In packages/arc-framework/src/lib/store/ref/record-version.ts:8, a transition version hashes its blob and format version. ref/codec.ts:66 separately reads the owner’s former names. In lib/store/record-observations.ts:23, admission already compares evidence independently of the version, including the expected conflict set."
+    rationale: "Correction to the stated route to closure. Reconcile could compare the observed current and former names as additional evidence while leaving the version used by retirement stamps and sync intact. That would require extra guard work. D16 can still accept the rare stale-name outcome."
+    fails: "Source-grounding of the version inputs and the stated limit’s route to closure."
+
+  - title: "The shared-merge caller list omits remote migration and follow operations"
+    severity: minor
+    locus: "D21, § The pull’s skip, lines 512–514, 530–533 and 858–860"
+    evidence: "Under packages/arc-framework/src/lib/store/ref, migrate-layout-build.ts:57 invokes prepareRefCopy in held mode. migrate-remote-copy.ts:192 also invokes it in unlocked mode against refs/arc/tmp/migrate/remote/copy/. Callers of that path include the remote move, follow-copy.ts, follow-delete.ts, leave-source.ts and migrate-remote-delete.ts. migrate-copy.ts maps those physical refs back to logical names for capture."
+    rationale: "Correction to the complete-list claim. The skip reaches remote migration and follow, where the physical and logical ref names differ. Carry that mapped-copy case into verification. The shared-merge decision can stand."
+    fails: "Source-grounding propagation through callers of prepareRefCopy."
+
+  - title: "The D21 summary still identifies only one observable change"
+    severity: minor
+    locus: "D21, § The pull’s skip, lines 515–529, § Decided, lines 858–862, and § ADR dispositions, lines 906–907"
+    evidence: "packages/arc-framework/src/lib/store/ref/sync-merge.ts:79 checks the tip on that ref’s locked turn. sync-pull-lifecycle.ts:62 and :102 capture again after each merge. A move after the old turn that persists through the capture now restarts the pull. A move restored before that capture can escape a restart, as the draft’s detailed discussion recognizes."
+    rationale: "Correction to the repeated claim that only a held lock changes behavior. Carry the changed restart window and its two possible outcomes into the decision and its verification. The endpoint check and its stated limit can stand."
+    fails: "Source-grounding propagation of the accepted race semantics."
+
+withstood:
+  - "The supplied 2,000-unit unswitched and level-4 JSON outputs are structurally equal after checkout-root substitution. The draft correctly limits the 1.742 s level-6 median to warmed, projection-skipped status. The production agenda, remote pull and twenty-checkout target remain unmeasured."
+  - "D14–D15 distinguish cached parsing from per-use validation. In lib/store/ref/metadata.ts, the namespace slug check follows schema parsing. In content-read.ts, point reads and listings handle the same parser failure differently. The proposed keys can preserve both behaviors within a command."
+  - "D24’s CI coverage claim matches .github/workflows/ci.yml and full-portability.yml. Both timing jobs set ARC_STORE_BURSTS and currently select Windows and macOS. Adding Linux reaches the platform whose command budget the draft states."
+
+verdict: "Andrew, the draft is not formalization-ready at artifact scope. Runner independent. No session files loaded. The live inbound count and original decisions 64–70 were unavailable in this clone."
