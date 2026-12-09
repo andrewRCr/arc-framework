@@ -1,0 +1,136 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+This is a fix check of a specification's repairs, not a complete pass. Attack the change on four axes:
+- closure — does each approved action resolve the finding it answers?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at scope `fold`, probe-backed where a probe is
+  cheap: every claim the change makes about what shipped code, tools, configuration or shipped rules do holds at
+  source.
+- propagation and completeness — that method's sweep: every rule, list or invariant the change states or alters is
+  carried through everything it governs, in the specification and in source.
+- new failure — did a repair introduce a defect, a contradiction, or a gap?
+The specification's form and reader checks are in `.arc/system/methods/spec-review.md` (the `outline` form) and
+`.arc/reference/templates/arc/work-unit/spec/template-spec-outline.md`.
+
+Artifacts (paths — read them directly before forming any finding):
+- `review-input/versions/spec-local-review-default.reviewed.md` — the specification as the previous fix check
+  reviewed it.
+- `review-input/versions/spec-local-review-default.settled.md` — the specification after that fix check's approved
+  repairs. It is the current artifact.
+- `review-input/draft-local-review-default.md` — the settled design the specification formalizes; not under review.
+- `review-input/upstream/` — records the specification must fit, not under review: the cohort record, the draft that
+  holds the cohort's shared throughline, and the draft of the unit that removes the frontline lane.
+- `review-input/walk-evidence/` — raw command results and evaluator reports of the end-to-end runs the draft reports.
+- `review-input/versions/notes-test-inventory.reviewed.md` and `review-input/versions/notes-test-inventory.settled.md`
+  — the test inventory the specification's success criterion 7 points to, as the previous fix check reviewed it and as
+  it stands now in the work unit's notes. The settled copy is also at `review-input/notes-test-inventory.md`.
+- `review-input/prior/` — the reports of the specification's complete passes 1 and 2 and of the fix checks after pass
+  1, with `approved-actions.md` listing what was approved after each look before pass 2.
+- The repository at this checkout (`a6cb1bece0`) is the source the specification describes. ARC's state store is not
+  in this clone. Key files, not necessarily complete: `packages/arc-framework/src/scripts/review-gate/` (policy,
+  runtime, hosts, the `status*` modules, `lane-progress.ts`, `change-request.ts`),
+  `packages/arc-framework/src/scripts/delivery/hosts/github.ts`, `packages/arc-framework/src/handlers/`,
+  `packages/arc-framework/src/lib/delivery/`, `packages/arc-framework/src/lib/config/`,
+  `packages/arc-framework/src/commands/init.ts`, `packages/arc-framework/arc/system/arc-config.yml`,
+  `packages/arc-framework/arc/system/methods/code-review.md`,
+  `packages/arc-framework/arc/system/workflows/arc/initial-setup/01_verify-and-configure.md`,
+  `packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md`,
+  `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md`,
+  `packages/arc-framework/__tests__/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+This is the first fix check since the complete pass 2. The findings checked are pass 2's, as reported in
+`review-input/prior/pass-2-report.md`, numbered P1 to P13 in that report's order: P1 D7 against its prerequisite; P2
+the opt-out deadline; P3 the origin precondition; P4 the recorded-operation rule; P5 the successor Candidate; P6 the
+moved Errand head; P7 the hosted-only delivery reservation; P8 the chunked private member; P9 the local Git
+host-failure; P10 the cancellation boundaries; P11 the setup text's installed copy and test; P12 the unchanged
+full-protection Errand; P13 the upgrade merge.
+
+Approved actions:
+- P2, P4, P5 and P6 fix, one change at their shared cause: D3 is rewritten. With `[]`, standard review is off at once
+  for every subject, a review under way included, except a work unit whose publication boundary holds a
+  standard-review reservation, which keeps today's behavior. The policy resolves `no-op` on an empty list whatever
+  attempts it carries; local prepare refuses and loses its empty-list fallback; Errand status settles before reading
+  progress. The test of what a subject has recorded is removed. The Problem section gains the attempt-validation
+  failure; D2, D5 point 3, D8, the no-go on other source-list changes, Consequences and criteria 5 to 7 follow; the
+  test inventory is rewritten to match.
+- P1 fix: D7 binds to the isolation contract's own labels and refusals instead of stating a property; the open
+  submission case is unchanged.
+- P3 fix: D4 gains a limit for pre-publication's origin requirement; D1, D5 point 6 and criteria 2 to 4 name an origin.
+- P7 fix: the delivery remedy names `[]` at any scope or a hosted source ahead of `delegated-agent` with whole-target
+  review, and says why a hosted-only list does not work.
+- P8 fix: criterion 8 adds a fresh private member with `[]` at chunked scope.
+- P9 fix: the `host-failure` remedy lists what to check without claiming which failed, and D4 notes the local
+  `git merge-base` source; criterion 9 follows.
+- P10 fix: the cancellation no-go and a Consequences line state the cancelled review's effect and the decisions held
+  elsewhere.
+- P11 fix: D5 names the installed `.arc/` copy and the parity test's wording; criterion 10 follows.
+- P12 fix: "changed" is added for full-protection Errands in D4 and D5.
+- P13 fix: D6 names `mergeFileContents` and its baseline condition.
+- D9 states the unit's weight as the review gate's surface; its Class is `Heavy`.
+
+Author's grounding corrections:
+- None.
+
+Other approved changes:
+- None.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Working conditions: this is a read-only review. Write only under `review-probes/`. The clone has no installed
+dependencies, so trace source instead of running it; run no build and no test suite. Do the work yourself; do not
+delegate. Write the report early and keep it current, so a stopped run still leaves findings.
+
+Return exactly this report shape, as Markdown, written to `review-probes/report.md` and also given as your final
+message:
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question; name the scope, the runner
+                #   (author | separation-failure | independent), and any session files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
