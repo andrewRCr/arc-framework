@@ -96,9 +96,9 @@ recorded beside the original, never edited into agreement.
    `project-manager.ARC`): this unit takes a thin member-authoring driver, which runs Git, stops on conflict and
    continues typed; `delivery-observe-attest` keeps the inert projection layer's deletion and host-authoritative stack
    order, and holds both through an inbound entry `project-manager.ARC` routed there. It presumes fork 1(a).
-3. **Three scope admissions** (the Owner's call): `b082df4c` (whole-target review scope for a member), `fc876e9d`
-   (a cross-file fix at the authoring rebind), `71f74dd2` (a member's disclosure line; a rebuilt member's stale route).
-   Lean: admit all three, since a member is reviewed as any change.
+3. **Three scope admissions.** Decided (the Owner, 8:36 am CT, "yes to the 3 admissions"): `b082df4c` (whole-target
+   review scope for a member), `fc876e9d` (a cross-file fix at the authoring rebind) and `71f74dd2` (a member's
+   disclosure line; a rebuilt member's stale route) are in scope, since a member is reviewed as any change.
 4. **The first stack.** Decided (the Owner, 8:35 am CT, "yes", relayed by `project-manager.ARC`): the first delivery
    after this unit's move to the head-bound model, which lands after right-sizing. `frontline-lane-removal`'s deletion
    and right-sizing land single-branch, with chunked review for their size, and this unit is not split by landing.
@@ -110,10 +110,10 @@ recorded beside the original, never edited into agreement.
 **Inbound, proposed.** Fold: `5317dd5d`, `49d45483` (the first stack's run plan), `64e10f25` (a plan field, an
 addition), `e0d8ddaa` (the bound-reopen end-to-end case on the store), `be3bf08d`, `efacf5ba` and `34b2d81e` (D8),
 `ffb58c84` (this re-scope), `7e76ab20`, `3437fad3`, `9bc698b3`, `c0af2980`. Dissolves with the stack's move: `1042abaa`
-(the applicability stop goes) and `24b22b95` (the Candidate response's index read goes; verify). Admit or return:
+(the applicability stop goes) and `24b22b95` (the Candidate response's index read goes; verify). Admitted and folded:
 `b082df4c`, `fc876e9d`, `71f74dd2` (fork 3).
 
-**Next:** settle forks 1 and 3 with the Owner; then consolidate the draft around the map, re-derive the spec from
+**Next:** settle fork 1 with the Owner; then consolidate the draft around the map, re-derive the spec from
 it, and run a full adversarial pass.
 
 ---
