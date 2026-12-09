@@ -20,7 +20,7 @@
 - **Next Action:** create-spec — begin: re-read the derivation axis with `draft-review-evaluator-isolation.md` as input,
     its § Carried to the spec list included
 
-- **State at Handoff:** `3f00df3245de1917b04af2d4b882807cc262458d`
+- **State at Handoff:** `1f7b2908aede0b7aa1a5355211ccf9ff6952f164`
 - **Commit at Handoff:** `fc3d5274b3f75156b92f5187f2ce17b9dd262a05`
 
 - **PR URL:** [none]
@@ -51,6 +51,5 @@
   limit). The project manager holds the wording in force.
 - `arc check increment` fails `lint:md:selection` on inbound-list files that `arc route` wrote in other units' folders
   (capture `29505251`). This unit's own files pass; read the log before treating that failure as this unit's.
-
 
 ---
