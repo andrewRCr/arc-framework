@@ -507,14 +507,14 @@ the fix check's fourth round left open at 6:28 pm CT was decided at `create-spec
   needs a head with one merge base that merges cleanly into the tip its ask observes; otherwise base is reconciled
   first, as for any comparison. Content base already holds at that tip is base's, as at a read (the first limit): where
   base took one of the change's commits before the ask and removes its path afterwards, the stop carries, and where base
-  takes it after the ask and removes it, the stop ends. Given with fixes, its head moves to the response's head and its
-  base stays. Nothing observes base again when the response is confirmed, so a base move made after the Owner's approval
-  is measured like any other and never becomes part of what the stop accepted, and a base merge the ask did not cover
-  ends the stop (The Owner-accepted stop). The pinned base observes nothing in flight, so it is not a carry across a
-  window ARC cannot witness. The one observation it rests on, of the remote base tip, is made by the command that
-  composes the ask, and the ask states the merge base; the stop's record holds neither a head nor a base today
-  (`OwnerAcceptedReviewTerminusSchema`). Turned down: the diff base of the read whose ask the stop is given in, or of
-  any other read, as above; the base the response's target derives from the local base branch
+  takes it after the ask and removes it, the stop ends (the Owner, 9:03 pm CT). Given with fixes, its head moves to the
+  response's head and its base stays. Nothing observes base again when the response is confirmed, so a base move made
+  after the Owner's approval is measured like any other and never becomes part of what the stop accepted, and a base
+  merge the ask did not cover ends the stop (The Owner-accepted stop). The pinned base observes nothing in flight, so it
+  is not a carry across a window ARC cannot witness. The one observation it rests on, of the remote base tip, is made by
+  the command that composes the ask, and the ask states the merge base; the stop's record holds neither a head nor a
+  base today (`OwnerAcceptedReviewTerminusSchema`). Turned down: the diff base of the read whose ask the stop is given
+  in, or of any other read, as above; the base the response's target derives from the local base branch
   (`confirmLocalReviewTarget`), under which a stop given with a fix to a head that holds a hand-resolved merge ends on
   its own fix where the local branch lags; the remote tip's merge base observed when the response is confirmed, which
   takes in a base move made after the approval and carries a hand-resolved merge the ask never covered (fix check rounds
@@ -856,14 +856,18 @@ From the inbound entries:
 - The verification report is not a decision unless a criterion is unmet or findings need disposing, and those stop
   anyway. It folds into the next gate (the Owner, 2026-12-08): the verification task widens to include the two fresh
   reads and closes at the ask that ends the first look. On a clean landing the criteria report and both reads' results
-  arrive in the publication ask; with findings they arrive with the dispositions. A work unit's publication ask also
-  shows the disclosure line of the lane's last local result, with the head it reviewed, or says the lane has no local
-  review: `review-evaluator-isolation` has `arc review pre-publication` add that line to its publish-ready result, which
-  goes with the Candidate here, and the ask shows it without storing it (Coordination; the Owner, 8:29 pm CT). The task
-  still closes at a structured approval before any commit, so `DEV-RULES.ARC` § Task interlock is not amended. One case
-  keeps today's stop: when verification itself changed tracked files, that commit needs its approval before the reads
-  can see a head. How often that happens is not measured; if it is common, verification's cleanup moves into the last
-  implementation task so that verification only reads.
+  arrive in the publication ask; with findings they arrive with the dispositions. A work unit's publication ask and an
+  Errand's landing ask, its merge ask or a partial Errand's push ask, also show the disclosure line of the change's last
+  local review, with the head it reviewed (`9fb29599`, from `review-evaluator-isolation`; the Owner, 8:29 and 9:03 pm
+  CT). Each ask reads the line itself, from the receipt of the last local look this unit's records hold for the change,
+  since no command result carries it to those stops; it is shown and stored nowhere. The ask says "no local review" only
+  where it read the history and found none, says separately that the history could not be read where it could not, and
+  renders "disclosure not recorded" for a receipt written before the disclosure existed (Coordination; Carried to the
+  spec, Reading the last local review at the landing asks). The task still closes at a structured approval before any
+  commit, so `DEV-RULES.ARC` § Task interlock is not amended. One case keeps today's stop: when verification itself
+  changed tracked files, that commit needs its approval before the reads can see a head. How often that happens is not
+  measured; if it is common, verification's cleanup moves into the last implementation task so that verification only
+  reads.
 - Two workflows, split at publication (the Owner, 2026-12-08). One runs to the publication ask: gates, author check,
   criteria walk, both reads, the ask, fixes. One runs after it: push, checks, then the archive and the merge in the
   cadence's order. `prepare-work-unit` goes for a singleton and stays for a unit with a private delivery plan until
@@ -1465,6 +1469,20 @@ to another unit.
   `archive.cadence: with-integration` the archive is then a commit in the pull request, made after the reads, so it
   moves the head (`runArchive` takes its store path only for off-branch state). The spec says how that head is carried
   and approved, and what each record change and the version boundary look like there.
+- **Reading the last local review at the landing asks** (`9fb29599`, from `review-evaluator-isolation`; the Owner, 9:03
+  pm CT). The publication ask and an Errand's landing ask read the disclosure line from the receipt of the last local
+  look recorded for the change (The sequence up to publication). The spec names the record that read uses under the
+  head-bound model, and its three other renderings. The read must not rest on five paths that fail at those stops today,
+  as that unit traced them at `fc3d5274b3`; only the functions' presence was confirmed here. At a work unit's
+  publication stop the checkout can hold a staged review copy (`exportWorkUnitSpec`), and the commands that derive their
+  target from the checkout refuse it (`deriveFromCheckout`). `arc review pre-publication` answers an unchanged ready
+  Candidate from the saved boundary without composing (`readAdvancedPrePublicationReentry`).
+  `readLaneProgressAcrossLineage` returns the current head's attempts. With state stored off-branch,
+  `inheritedCandidateOwner` drops a superseded Candidate's attempts whose outcome is `findings`, `partial` or
+  `ambiguous-delivery`, so the owners `readReviewLaneHistory` returns can omit the last local result. And on the
+  repository-backed path a clone with no repository identity record reads empty progress (`readRepositoryIdentity`,
+  `readResolvedLane`), so an Errand left `awaiting-merge` and resumed on another machine reads as having no local
+  review.
 
 ### Measures
 
@@ -1655,14 +1673,12 @@ than forecast, the cut returns to the Owner with measured numbers.
   a typed stop the session takes to the Owner as accept or rerun. Nothing is written or cancelled on that refusal, so
   the cancel mark is not involved. A void of a run that counted is the lane's existing Owner-directed additional
   complete pass (`code-review` § Convergence); what holds a review open on that decision is designed here (`9021e687`,
-  `5d49a058`). That unit also has `arc review pre-publication` add its line each time it writes a publish-ready result
-  for a singleton Candidate, as a display field that is stored nowhere: the last local result's line among the standard
-  lane's reviews of the Candidate and the Candidates it superseded, with the head it reviewed, or that the lane has no
-  local review (the Owner, 8:03 and 8:29 pm CT, in that unit's session, as its session relayed it at 8:06 and 8:33 pm
-  CT; that unit's second fix check on the text had not returned). This unit removes that result with the Candidate for a
-  singleton, so it carries the line into the publication ask, shown and not stored (The sequence up to publication; the
-  Owner, 8:29 pm CT). So this unit's asks carry one new stop and one new line, and the two units meet at that one
-  result.
+  `5d49a058`). That unit puts the rendered line on every command that returns one local review's result (`arc review
+  local attest`, `arc review local resume`, `arc review reduce`), read from that review's receipt, and adds it neither
+  to `arc review pre-publication`'s publish-ready result nor to `arc review lane read` (the Owner, 8:57 pm CT, in that
+  unit's session, as its session relayed it, replacing what it relayed at 8:06 and 8:33 pm CT). So this unit reads the
+  line itself at the publication ask and at an Errand's landing ask (`9fb29599`; The sequence up to publication). This
+  unit's asks carry one new stop and one new line, and the two units meet at the review's receipt.
 - This unit's build rewrites `DEV-RULES.PROJECT` § Hosted CI before verification attests (The head-bound model). While
   `guidance.ARC` owns edits to the rule files, that edit goes through the project manager.
 
@@ -1807,8 +1823,8 @@ The owner-review class in `160d770a` is left out as a non-goal (the Owner, 2:34 
 
 ### At `create-spec`'s entry (confirmed by the Owner, 2026-12-08, 7:09 pm CT)
 
-The inbound entry and the three personal captures that named this unit when the spec stage opened, and one entry routed
-here during it. No entry stays held.
+The inbound entry and the three personal captures that named this unit when the spec stage opened, and two entries
+routed here during it. No entry stays held.
 
 | Entry      | Outcome                 | Where its substance sits, or the reason                                |
 | ---------- | ----------------------- | ---------------------------------------------------------------------- |
@@ -1817,6 +1833,7 @@ here during it. No entry stays held.
 | `600cd5ae` | fold, own-work coverage | After the head moves: both stored selections go                        |
 | `34a93ee9` | deferred Errand capture | Errand-shaped on all four record questions; personal inbox             |
 | `037c7786` | fold (8:51 pm CT)       | The sequence up to publication: an open review holds on an empty list  |
+| `9fb29599` | fold (9:03 pm CT)       | The sequence up to publication: the landing asks read the line         |
 
 ## Provenance
 
