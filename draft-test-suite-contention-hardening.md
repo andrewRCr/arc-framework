@@ -121,23 +121,33 @@ This unit's own design.
   file and in the run summary. `test-cost-budgets` holds the carry in scope (its inbound `ab78103a`) beside its own
   breaches. Until it lands, the list sits in the nightly summary, where only someone looking finds it; it reaches
   sessions when `test-cost-budgets`, ranked right behind this unit, ships.
+- **The lifted-limit run separates slow cases from hung ones** (Owner, 7:57 am CT; agreed with
+  `ci-cross-platform-hardening`). A case that finishes under the lifted limit is slow, and this unit derives its class.
+  One that does not finish is a hang, a defect for that unit. `local-vitest-related`'s 13 cases that end at exactly
+  90 s on Windows every night, where macOS runs them in about 8 s, are the likely first.
+- **Helper process limits take the same class and factor** (Owner, 7:57 am CT): `CALL_LIMIT`, the integrity script
+  tests' `runScript` limit and the store writer's limit. `runScript`'s 10 s ends 11 to 15 cases a night on Windows, at
+  13.7 to 14.5 s, where macOS takes about 3 s. `nestedRunLimit`'s Windows ×3 folds into the derived factor.
+- **Each limit names its class at its call site, and a lint rule rejects a bare number** (Owner, 7:57 am CT), so new
+  tests cannot drift back to hand-picked values. One wrapper module the tests import was set aside: it would hide the
+  mechanism.
+- **No shard-composition change** (Owner, 7:57 am CT; `bde1c40b`). Shard load explains part of the spread
+  (correlation 0.36), and the derived factor covers it. What the project gives up: if mixing the store suites with the
+  lifecycle cases still tips cases, the factor sits higher than it needs to. This unit's near-limit list measures that;
+  the composition question reopens when the list shows it.
+- **A case near a fixed product deadline gets no mechanism now** (Owner, 7:57 am CT; `cc741dc1`). The 120 s sync
+  deadline is product behavior that test limits cannot move. The twenty-clone burst cases passed all five nights, at
+  129 to 251 s on Windows. If the deadline is hit again it shows as a non-timeout failure in
+  `ci-cross-platform-hardening`'s triage, which hands it back here, and the case then scales its concurrency to the
+  runner.
 - **Assertions stay strict.** No loosened stderr or behavioral assertion stands in for a limit.
 - **Free GitHub-hosted runners only** (Owner, 2026-11-16).
 
 ### Open
 
-- Where the durations come from: the nightly reports, plus a measurement run with limits lifted so the cases that
-  always time out get a real duration; how many nights one derivation reads.
-- The classes: how many, their values, and how a case's first class is derived from its measured duration.
-- The factor's margin, and whether `nestedRunLimit`'s Windows ×3 folds into the platform factor.
-- How the declared per-case literals (about 1,000 sites) reach their class: a function at each call site, or one
-  wrapper module the tests import.
-- The re-derivation cadence and how many nights one derivation reads; how a limit near a fixed product deadline is
-  handled (`cc741dc1`).
-- The near-limit list: what share of a limit lists a case, and what evidence a class move carries.
-- Shard composition: whether the store suites should stay off a runner while the lifecycle cases run (`bde1c40b`).
-- Helper process limits beside case limits: `CALL_LIMIT`, `runScript`'s 10 s in the integrity script's tests, and the
-  store writer's 60 s.
+Every settle-able decision is settled. The numbers come from the measurement in the build: the class values, the
+factor's margin, how many nights one derivation reads, the re-derivation cadence, and the share of a limit that lists a
+case.
 
 ### Folded inbound entries
 
