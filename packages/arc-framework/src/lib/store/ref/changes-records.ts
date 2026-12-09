@@ -29,14 +29,19 @@ const REPLAY_SLICE_MS = 50;
 
 /**
  * Lets due timers run once a replay has held the event loop for a slice. Without it the replay holds the loop for its
- * whole length, and the projection lease, renewed by a timer, lapses partway through a large catch-up. The wait is a
- * zero-delay timer, so every timer already due runs before the replay goes on.
+ * whole length, and the projection lease, renewed by a timer, lapses partway through a large catch-up. Each replay
+ * loop checks `due()` at every step, which costs no promise, and pauses only when a slice has passed.
  */
 class ReplaySlice {
   private started = performance.now();
 
-  async yieldWhenDue(): Promise<void> {
-    if (performance.now() - this.started < REPLAY_SLICE_MS) return;
+  /** Whether the replay has held the event loop for a slice since timers last ran. */
+  due(): boolean {
+    return performance.now() - this.started >= REPLAY_SLICE_MS;
+  }
+
+  /** Waits on a zero-delay timer, so every timer already due runs before the replay goes on. */
+  async pause(): Promise<void> {
     await new Promise<void>(resolve => setTimeout(resolve, 0));
     this.started = performance.now();
   }
@@ -63,20 +68,30 @@ export async function changeWindowReferences(context: RefBackendContext, capture
   for (const entries of captured.trees.values()) {
     const records = entries.filter(({ path }) => path !== home.metadataPath && path !== home.manifestPath.slice(0, -1) && !path.startsWith(home.manifestPath));
     if (!records.length) continue;
-    await slice.yieldWhenDue();
+    if (slice.due()) await slice.pause();
     const loaded = await changeTreeMetadata(context, captured, entries, home.metadataPath, memo);
     if (loaded.status === "refused") return loaded;
     const metadata = loaded.result;
     const storedOwner = refOwner(liveRef, family, metadata);
     const owner = storedOwner.type === "project" ? projectOwner ?? storedOwner : storedOwner;
-    for (const entry of records) {
-      const decoded = changeEntryReference(context, captured, owner, family, metadata, entry);
-      if (decoded.status === "refused") return decoded;
-      const reference = decoded.result;
-      references.set(changeRecordKey(reference), reference);
-    }
+    const decoded = await treeReferences(context, captured, owner, family, metadata, records, slice);
+    if (decoded.status === "refused") return decoded;
+    for (const reference of decoded.result) references.set(changeRecordKey(reference), reference);
   }
   return { status: "ok", result: [...references.values()] };
+}
+
+/** Decode one captured tree's record entries, letting due timers run between them. */
+async function treeReferences(context: RefBackendContext, captured: CapturedChangeWindow, owner: OwnerIdentity, family: FamilyId,
+  metadata: RefMetadata, records: readonly RefTreeEntry[], slice: ReplaySlice): Promise<StoreResult<RecordReference[]>> {
+  const references: RecordReference[] = [];
+  for (const entry of records) {
+    if (slice.due()) await slice.pause();
+    const decoded = changeEntryReference(context, captured, owner, family, metadata, entry);
+    if (decoded.status === "refused") return decoded;
+    references.push(decoded.result);
+  }
+  return { status: "ok", result: references };
 }
 
 async function changeTreeMetadata(context: RefBackendContext, captured: CapturedChangeWindow,
@@ -122,10 +137,10 @@ async function recordWindowEvents(context: RefBackendContext, captured: Captured
   const states = loaded.result;
   let previous: HistoricalState | undefined;
   for (const [order, row] of captured.rows.entries()) {
+    if (slice.due()) await slice.pause();
     const after = states.get(row.revision);
     if (!after) throw new Error("A changed commit has no captured record state");
-    const parent = row.parents[0] ? states.get(row.parents[0]) : undefined;
-    const before = row.parents.length > 1 ? previous ?? (captured.window.lower ? states.get(captured.window.lower) : parent) : parent;
+    const before = stateBefore(captured, states, row, previous);
     if (after.version === (before?.version ?? null)) continue;
     const selected = after.version === null ? before?.reference ?? after.reference : after.reference;
     const creationReceipt = captured.receipts.get(row.revision);
@@ -137,12 +152,20 @@ async function recordWindowEvents(context: RefBackendContext, captured: Captured
   return { status: "ok", result: events };
 }
 
+/** The record's state before a commit: its first parent's, or for a merge the state the walk last reached. */
+function stateBefore(captured: CapturedChangeWindow, states: ReadonlyMap<string, HistoricalState>,
+  row: CapturedChangeWindow["rows"][number], previous: HistoricalState | undefined): HistoricalState | undefined {
+  const parent = row.parents[0] ? states.get(row.parents[0]) : undefined;
+  if (row.parents.length <= 1) return parent;
+  return previous ?? (captured.window.lower ? states.get(captured.window.lower) : parent);
+}
+
 async function recordWindowStates(context: RefBackendContext, captured: CapturedChangeWindow, reference: RecordReference,
   memo: HistoricalReadMemo, slice: ReplaySlice, placements?: ReadonlyMap<string, ReadPlacement>): Promise<StoreResult<Map<string, HistoricalState>>> {
   const home = { ...expandStoredPath(reference, { registry: context.registry }), ref: captured.window.ref };
   const states = new Map<string, HistoricalState>();
   for (const [revision, entries] of captured.trees) {
-    await slice.yieldWhenDue();
+    if (slice.due()) await slice.pause();
     const state = await historicalState(context, reference, home, entries, captured.objects, placements?.get(revision),
       captured.recordFree.has(revision), undefined, memo);
     if (state.status === "refused") return state;
