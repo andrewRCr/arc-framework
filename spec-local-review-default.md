@@ -136,12 +136,11 @@ full`. Four limits are accepted as they stand:
   standard lane resolves to local review, it returns a refusal before any local pass is prepared. The remedy names
   `review.standard_sources` and the settings that work: `[]`, at any review scope; or, with the review run whole-target,
   a list of hosted sources only or a hosted source listed ahead of `delegated-agent`. `resolveReviewPolicy` reserves a
-  hosted source
-  before publication only in whole-target scope, and only when no local source is available or the hosted source ranks
-  ahead of the first available one. The refusal stops the work-unit workflow at pre-publication, where today's empty
-  list lets it go on to publish. It does not reach `arc delivery publish`, whose eligibility reads no review outcome for
-  any source list; that is existing behavior and is not changed here (Scope boundary). Alternative rejected: the policy
-  returning `no-op` for a delivery member, which would settle a review nobody ran.
+  hosted source before publication only in whole-target scope, and only when no local source is available or the
+  hosted source ranks ahead of the first available one. The refusal stops the work-unit workflow at pre-publication,
+  where today's empty list lets it go on to publish. It does not reach `arc delivery publish`, whose eligibility reads
+  no review outcome for any source list; that is existing behavior and is not changed here (Scope boundary).
+  Alternative rejected: the policy returning `no-op` for a delivery member, which would settle a review nobody ran.
 - **Errand under `full` protection.** It is reviewed after its branch's first push and before its pull request:
   `run-errand` § Ship — full protection pushes in step 2, before it resolves review. This is no regression.
 
