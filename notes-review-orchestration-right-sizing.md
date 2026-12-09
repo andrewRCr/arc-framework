@@ -637,3 +637,12 @@ The draft holds each decision, by subject. Settled so far:
   `readHostedAwaitReplay` returns a sealed result. The landings count is corrected to about 700: 701 first-parent merges
   on `main` since 2026-10-02 when recounted at 8:31 pm CT, none with a merge base off the first-parent line and none
   with more than one merge base; the earlier figure of exactly 700 was the script's own limit.
+- Received at 8:33 pm CT, while the 8:29 pm dispositions were being performed. From `review-evaluator-isolation`'s
+  session, a correction: the disclosure line is a display field `arc review pre-publication` adds each time it writes a
+  publish-ready result, and nothing is stored for it (relayed as the Owner's "ok, agreed" at 8:29 pm CT there). Folded
+  inline into the Coordination sentence and the publication ask's sentence approved at 8:29 pm CT, since it changes that
+  unit's detail and not what this unit decided: the publication ask shows the line. From `local-review-default`'s
+  `create-spec` session: inbound entry `037c7786` was routed to this unit (relayed as the Owner's word at 8:31 pm CT
+  there and the project manager's agreement at 8:32 pm CT): whether an Errand's open review holds when
+  `review.standard_sources` is emptied. It arrived after this stage's inbound entry check and is not folded; it goes to
+  the Owner with the third narrow round's result.
