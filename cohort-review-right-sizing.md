@@ -154,9 +154,10 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
   or with it, and `review-root-placement` after that unit), then `review-guidance-cut`.
   `applicability-by-head-movement` was first in this order until it retired. `frontline-lane-removal` has no place in
   it yet; `review-evaluator-launch` is designed after `local-review-default` and `review-evaluator-isolation`.
-- `delivery-rebuild-continuity`'s re-scope waits until `review-orchestration-right-sizing`'s open question is decided
-  at `create-spec` and its answer checked, since a lower member's landing is that question's ordinary case (the Owner,
-  6:28 pm CT).
+- `delivery-rebuild-continuity`'s re-scope no longer waits on `review-orchestration-right-sizing`'s open question (the
+  Owner, 9:04 pm CT, to the project manager: "ok, agreed"). The question was decided at that unit's `create-spec` and
+  checked three times. The re-scope opens once the Errand `store-replay-linear` lands, since its checkout needs that
+  Errand, and takes up the hosted-read and stop parts last, after that unit's spec has had its first review.
 - Whether each build falls before or after the deadline is decided later, with its size.
 
 ### Closeout criteria
