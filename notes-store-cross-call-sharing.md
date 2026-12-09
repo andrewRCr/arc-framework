@@ -1337,22 +1337,24 @@ The counter, the probes and their logs are kept in this unit's run folder under 
 
 ### After the spec's first write (2026-12-09)
 
-**The ref-update session's configuration rule, recounted.** The first count closed a call's session only at a failed
-transaction, a directory event or the call's end. `RefOperationScope.remember` reuses a remembered answer only when it
-began after the newest lock the scope holds, so a retained process that outlived a lock acquisition would have been
-staler than the scope's rule, and decision 76's premise ("the same staleness the operation scope already accepts") did
-not hold for it. The spec now closes the session at a lock acquired after the process began and at the call's own
-configuration-changing command, which makes the premise true. Recounted on the same recorded rows (`removable.mjs
---config --lock`; the rows record acquisitions, not releases, so the figures are a floor):
+**The ref-update session's configuration rule, recounted.** Decision 76 was put as "the same staleness the operation
+scope already accepts". That premise was inexact: `RefOperationScope.remember` reuses an answer only when it began after
+the newest lock the scope holds, and a transaction hook is write admission, which ADR-043's staleness rules for read
+answers do not cover. A closure at each lock acquisition would match `remember`'s rule, but nothing that changes
+`core.hooksPath` takes a lock the scope sees (ARC sets it only in `configureGitIntegration`, with a plain `git config`),
+so it buys symmetry, not protection. The spec keeps decision 76's closure (the call's own configuration-changing
+command) and states the hook-path limit as its own; re-confirming decision 76 on that footing is a Gate 1 question.
+Recounted on the same recorded rows with `removable.mjs` (`--config`, `--lock`; the rows record lock acquisitions, not
+releases, so the lock figures are a floor):
 
-| File                               | Starts | Removable, first rule | With both closures | Locks | Configuration changes |
-| ---------------------------------- | ------ | --------------------- | ------------------ | ----- | --------------------- |
-| `store-ref-follow-copy-handoff`    | 12,051 | 1,362 (11.3%)         | 1,288 (10.7%)      | 324   | 369                   |
-| `store-ref-copy-journal-exits`     | 10,841 | 1,273 (11.7%)         | 1,196 (11.0%)      | 372   | 341                   |
-| `store-ref-withdraw-entry-inverse` | 33,727 | 1,934 (5.7%)          | 1,118 (3.3%)       | 7,210 | 1,564                 |
+| File                               | Starts | First rule    | With the configuration closure (spec) | Also closing at each lock | Locks | Configuration changes |
+| ---------------------------------- | ------ | ------------- | ------------------------------------- | ------------------------- | ----- | --------------------- |
+| `store-ref-follow-copy-handoff`    | 12,051 | 1,362 (11.3%) | 1,320 (11.0%)                         | 1,288 (10.7%)             | 324   | 369                   |
+| `store-ref-copy-journal-exits`     | 10,841 | 1,273 (11.7%) | 1,249 (11.5%)                         | 1,196 (11.0%)             | 372   | 341                   |
+| `store-ref-withdraw-entry-inverse` | 33,727 | 1,934 (5.7%)  | 1,934 (5.7%)                          | 1,118 (3.3%)              | 7,210 | 1,564                 |
 
-Two of three files still clear the draft's 10%, so the session is still built. The figures `draft-design.TSCH` received
-at 8:03 am CT were the first rule's (11.3%, 11.7%, 5.7%); its decision does not depend on them.
+Under every variant two of three files clear the draft's 10%, so the session is still built. The figures
+`draft-design.TSCH` received at 8:03 am CT were the first rule's; its decision does not depend on them.
 
 **Agreements with other sessions while the spec was written.**
 
@@ -1387,11 +1389,22 @@ at 8:03 am CT were the first rule's (11.3%, 11.7%, 5.7%); its decision does not 
 a transform, and their `Set`s live inside refinements, so both return plain values. The bounds table starts with no
 kind named; the check names any it finds.
 
-**Grounding status.** Every backticked symbol and file the spec names exists at `1c28661657` (194 checked, none
-missing). Behavior was re-traced at `1c28661657` for the operation scope's lock and configuration rules, the deadline
-admission, view selection's inventory read and the snapshot listing, the compaction seed's store use, the session-start
-gates, `storeAtVersion` and the session context, and the two parsers above. The rest is carried from the draft's
-grounding at `a6cb1bece0` plus #1483, with the corrections noted at this stage: § 1.3's list of ways a part ends early,
-§ 2.4's retention path, § 2.8's comparison checks, § 4's registry history and limits, § 5's known differences, and § 6's
-merge internals. Three delegated inventories (writes, reads and kinds) each reported themselves partial; the spec cites
-none of their claims of absence.
+**Grounding status (author-run, partial).** Every backticked symbol and file the spec names exists at `1c28661657` (194
+checked, none missing); existence is not behavior. Before the spec was written, three delegated slices re-grounded the
+draft at `1c28661657` (draft lines 169–317 with 548–577, 318–498, and the rest), and their leads were verified at source
+and applied: slice C finished its lines, while A and B reported themselves partial (their reports are recovered beside
+the runs as `slice-a-report.recovered.md` and `slice-b-report.recovered.md`). The author re-traced, for the spec's new
+text: the operation scope's lock and configuration rules, deadline admission, view selection's inventory read and the
+snapshot listing, the compaction seed's store use, the hook-path setter, the session-start gates, `storeAtVersion`, the
+session context, and the cut-map and integration-boundary parsers. Still untraced at `1c28661657`:
+
+- the complete set of store writes session start's probes can reach (the writes inventory could not rule out `write`,
+  `batch`, `push` or `maintain`), which is why a write through the handle ends the session rather than throwing;
+- the call paths behind user-reference reconciliation and husk validation, and layout-move retention (§ 2.6, § 2.8);
+- rename, import and sync provenance of former names, and the observation and set-guard edge cases (§ 4);
+- the surface-scan exclusions behind § 5's known differences, and the checkout-claim and roster semantics;
+- the e2e check's merge-gate mapping and any indirect Linux CI run of the timing files (§ 1.5, § 1.6);
+- every former-name builder on the two-ended-unit cases (§ 4), and the agenda's rendering of the seeded output (§ 1.3).
+
+The three delegated inventories (writes, reads and kinds) each reported themselves partial; the spec rests on none of
+their claims of absence.
