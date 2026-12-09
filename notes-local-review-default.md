@@ -108,6 +108,44 @@ reviewed versions.
     - D7 covers the reports an aggregate consumes.
 - `arc delivery publish` reads no review outcome for any source list. That is existing behavior and went to
   `delivery-rebuild-continuity`'s inbound list (`3437fad3`).
-- Fix check round 2: prompt `add1a615…`, settled spec `78de3d3c…`.
+- Fix check round 2: prompt `add1a615…`, report `9188ef3e…`, settled spec `78de3d3c…`. 7 findings, all major, all in
+  earlier repairs.
+    - Two causes reached three consecutive looks: the lookup refusal (pass 1's F1, round 1's R1, round 2's S1–S2) and
+      D7's contract (F10, R9, S7).
+    - The shared cause: each rule was restated in several places, and the copies drifted. The criteria also named
+      source internals.
+- **Approved** (the Owner, 6:04 pm CT, "yes - agreed"): a cut-back. It removes text only; no behavior is lost.
+    - Each rule is stated once, and every other place refers to it.
+    - The criteria assert at the public commands.
+    - The recorded-review cases moved from the criteria to the test inventory below. Task generation picks them up
+      from there.
+    - D7 states the property and landing test instead of listing the isolation contract. That reverses F10's action,
+      at the Owner's decision; the contract's parts are `review-evaluator-isolation`'s to design.
+    - The report-authorship gap went to that unit's inbound list, with a message to its session.
+    - Re-entry was declined.
+    - Fix check round 3 was approved.
+
+### Test inventory from the spec review
+
+The paths below were found across the spec review's looks. Success criteria 7 and 9 require tests through the public
+commands, not policy helpers; this list is where task generation starts, not a complete one.
+
+- **A subject with standard review recorded keeps today's result with `[]` (criterion 7).**
+    - A pending prepare replays.
+    - A same-head retry after a failed attempt, with zero completed passes, is admitted. `prepareLocalReview` filters
+      the failed attempt from its policy inputs, so the recorded-review test reads the store before that filter.
+    - A pass after material fixes at a moved head is admitted through `arc review local prepare`. The existing test in
+      `review-status-errand-correction.test.ts` calls `validatePolicyAdmission` directly and does not reach the command.
+    - An Errand claim with recorded progress and zero completed passes, at a moved head, still reads `review-required`.
+    - An Errand claim whose head moved after earlier completed passes reads as today.
+    - An Errand claim with a terminal result at the current head reads as today.
+    - A work unit holding a stored hosted reservation and no attempt is not refused, and its reservation keeps its own
+      sources (`applyCarriedStandardReviewReservation`).
+    - A work unit with a local attempt keeps today's result after the list empties. Today composition rejects the
+      attempt's source, since `[]` no longer lists it.
+- **The change-request lookup (criterion 9).**
+    - A blocked result carries `reason` and `detail`; an ambiguous one carries candidate pull requests and no reason.
+    - `host-failure` can come back with no bound repository (`targetRef: null`). Prepare then takes a local target, and
+      `publication-spine.e2e.test.ts` runs local prepare with no origin.
 
 ---
