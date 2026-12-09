@@ -168,6 +168,21 @@ The planning and review history of this work unit.
   now rests on `RecordParser` returning `unknown`. The same wrong detail was in the report to the Owner.
 - **Fix check, round 1 since pass 1,** launched 7:14 pm CT (Owner, 7:11 pm). The pass is recorded with
   `arc review adversarial record` once the round resolves and the Owner decides what follows.
+- **The review bar changed** (Owner, 7:21 pm CT, relayed by `project-manager.ARC` and read in the project's in-force
+  rules): (a) a wrong or incomplete claim about today's code is material only where a decision would change if it
+  were corrected, and is otherwise a correction; (b) a round's trend counts distinct causes; (c) where a rule must
+  hold across an in-flight race, the design stops and re-reads instead of writing an exact carry rule, and states the
+  stop's expected frequency and cost. It applies from the next triage, pass 1's findings included.
+    - **Pass 1 read again under (a) and (b).** Material, 10: F1, F3 to F11. Corrections no decision rests on, 9: F2
+      and F12 to F19. Distinct causes among the material, 8: what an apply is bound to (F1); the go/no-go's predicate
+      (F3); a fixture that can skip the work it measures (F4); the per-probe account of what a unit's session reports
+      (F5, F7); delivery's fetch inside the session (F6); the session's failure paths (F8, F10); shared results
+      (F9); a mechanism for a repeat that is not there (F11).
+    - **Where (c) bears on folds already approved.** Two read as exact carry rules across a race: the restart that
+      carries the first pull's result (D12, F10's fold), and the apply guards (D16's extended version and D17's
+      observations, F1's and F2's folds). Both go back to the Owner as questions with the fix check's set; neither
+      is changed on the relay alone. `--refmap=` (D9) prevents a write and carries nothing; the pull's skip (D21)
+      drops a re-read on stated terms, decided at 5:16 pm.
 
 ## Moved from the draft at its consolidation
 
