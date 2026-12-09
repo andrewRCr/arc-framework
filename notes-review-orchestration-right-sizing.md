@@ -842,8 +842,10 @@ The draft holds each decision, by subject. Settled so far:
       (`c61e28de`, entry `16043aec`) and `56906d2a`.
     - Fixes cut text or point at a route that already exists wherever they can.
     - After the remaining findings are verified, they come to the Owner as one grouped disposition set.
-    - Read as part of the same answer, to confirm at the next ask: at the next loop's cap the spec is accepted with a
-      carried list, each remaining finding assigned to the chunk whose tests and code review settle it, and the
-      moved-head corpus becomes chunk 1A's tests; only implementation-level and grounding findings are carried.
+    - Open, put to the Owner at 7:14 am CT: at the next loop's cap the spec is accepted with a carried list, each
+      carried finding assigned to the chunk whose tests and code review settle it, and the moved-head corpus becomes
+      chunk 1A's tests. Which findings are carried is the Owner's line: `project-manager.ARC`'s, any finding whose
+      answer follows from rules the spec states, with a finding that needs a new decision settled by the Owner at
+      the cap in one ask; or the author's, only implementation-level and grounding findings.
 - **Stop reason:** re-entered (the boundary offer, accepted). The pass record is written at the disposition set's
   approval. The next look is a fresh loop's pass 1 with a fresh cap, given this loop's findings as context.
