@@ -8,7 +8,7 @@ const stop = { type: "gate", kind: "stop", autoProceed: false };
 const note = { type: "note", surface: "warning", text: "Inspect this condition." };
 const then = { kind: "recompile", argv: ["arc", "agenda", "session-init", "--json"] };
 const exec = { type: "exec", id: "notes:pull", actions: [{ text: "Pull notes", argv: ["arc", "user", "pull"] }], then };
-const read = (group: number) => ({ type: "read", path: "README.md", readMode: { kind: "full" }, group });
+const read = (group: number) => ({ type: "read", path: "README.md", readMode: { kind: "full" }, bytes: 120, group });
 const bare = { kind: "bare", label: "Skip", decline: true };
 const accept = { kind: "actions", label: "Accept", accepts: ["notes:pull"], actions: exec.actions, then };
 const clear = { kind: "signal", label: "Decline", signal: "plan", value: null, decline: true, recompile: then.argv };

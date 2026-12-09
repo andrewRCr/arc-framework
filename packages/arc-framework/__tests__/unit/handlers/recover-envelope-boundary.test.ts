@@ -172,7 +172,7 @@ describe("recovery persisted-seed boundary", () => {
             throw new Error(`unexpected read: ${path}`);
         });
         mocks.createRecoverStatusProbes.mockReturnValue({});
-        mocks.runRecoverStatus.mockResolvedValue({});
+        mocks.runRecoverStatus.mockResolvedValue({ loadSet: { ok: false, error: { kind: "runtime", message: "Unavailable" } } });
         mocks.gitExec.mockImplementation((_command: string, args: string[], options?: { cwd?: string }) => {
             if (options?.cwd !== "/selected") {
                 throw new Error(`git call escaped recovered checkout: ${options?.cwd ?? "unset"}`);

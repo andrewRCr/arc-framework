@@ -4,7 +4,8 @@
  * @module
  */
 
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { resolve } from "node:path";
 import { z } from "zod";
 
 import { runRecoverStatus } from "../commands/status.js";
@@ -26,6 +27,8 @@ import type { InteractionContext } from "../lib/command-input/interaction-contex
 import { declareCliOptionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import { createUserIOContext } from "../lib/io-context.js";
+import { measureLoadSetEntries, summarizeLoadSetSize } from "../lib/load-set/size.js";
+import type { LoadSetEntry } from "../lib/load-set/types.js";
 import { resolveRecoveryWorkingMemoryPath } from "../lib/recover/working-memory-path.js";
 import { SlugSchema } from "../lib/kernel/index.js";
 import {
@@ -269,7 +272,14 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
     recover,
     verdict,
     ...(store.capabilities.stateOffBranch ? { stateBasis: { rebuilt: stateBasis.rebuilt, stateVersion: stateBasis.seed.stateVersion } } : {}),
+    ...(recover.loadSet.ok ? { loadSetSize: await measureRecoveryLoadSet(recover.loadSet.value.entries, cwd) } : {}),
   }, opts);
+}
+
+// Each entry's whole file, measured in the recovery checkout the page sends the session to.
+async function measureRecoveryLoadSet(entries: readonly LoadSetEntry[], cwd: string) {
+  const measured = await measureLoadSetEntries(entries, async (path) => (await stat(resolve(cwd, path))).size);
+  return { ...summarizeLoadSetSize(measured), entries: measured };
 }
 
 function requireGitExecInput(execInput: GitExecInput | undefined): GitExecInput {
