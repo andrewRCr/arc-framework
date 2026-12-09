@@ -4961,6 +4961,16 @@
   notes, § Execution rules 6); its scratch `install-hashes.mts` reports the drift.
 - _Captured during:_ `naming-conventions` task 1.2, refreshing install hashes, 2026-12-09.
 
+### `[ ]` **Let the change end-window scan yield to due timers**
+- _Created:_ `2026-12-09`
+- _Id:_ `ea0f10f0`
+
+- _Observation:_ On a 2,000-unit store 1,500 store commits behind, the end-window scan before the record replay (`scanEndRefs` → `collectEndWindow`) runs about 10 s of synchronous work per catch-up (archive folders about 6 s, registry lineage about 4 s, each parsed per commit row) and holds the event loop for up to about 6 s at once. The projection lease (120 s, renewed every 10 s) survives it today, but the stall grows with the window.
+
+- _Approach:_ Check a time slice in the scan's loops as the record replay does (`ReplaySlice` in `changes-records.ts`), and parse each archive folder and lineage blob once per window. An edit along these lines was tried and set aside during the replay fix; measure on the 2,000-unit fixture before and after.
+
+- _Captured during:_ Errand `store-replay-linear` (PR #1494, merged 2026-12-09).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
