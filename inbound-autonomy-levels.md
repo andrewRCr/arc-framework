@@ -200,9 +200,9 @@
   naming the Owner's word now and a level's grant once this unit defines one. That spec's first review (2026-12-08)
   found three defects in it: S4, an advance-approved subset has no recoverable binding to the eventual whole disposition
   set; B9, advance-approved commits can precede the verification task's mandatory close; B5, a success criterion
-  requires the one ask the advance word removes. The replay in that spec's Evidence: 75
-  findings in one landing's three disposition sets, and every look held at least one deferral, so approval by exception
-  removes no ask; it only lets fixes start sooner.
+  requires the one ask the advance word removes. The replay in that spec's Evidence: 75 findings in one landing's three
+  disposition sets, and every look held at least one deferral, so approval by exception removes no ask; it only lets
+  fixes start sooner.
 
 - _Approach:_ a grant that releases the fix-approval stop is this unit's subject. Design it here with those three
   findings as inputs, or decline it on the replay's measure. `review-orchestration-right-sizing` keeps approval before a
@@ -210,4 +210,3 @@
 
 - _Captured during:_ `review-orchestration-right-sizing` `create-spec`, after its first spec review (the Owner,
   2026-12-09, 7:10 am CT, "ok, agreed - A, with the PM's refinements"; the route, 7:42 am CT).
-
