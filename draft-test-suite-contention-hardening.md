@@ -453,6 +453,8 @@ The arc-homelab rows reached its backlog through `project-manager.HL` at 7:22 am
   serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
   failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays in § Decided.
 - **Open:** § Hosted time limits § Open.
-- **Next:** carry out the split, then shape the derivation from the measured residue.
+- **Next:** shape the derivation from the measured residue (§ Hosted time limits § Open). The split landed on
+  2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in
+  `test-suite-health`.
 
 ---
