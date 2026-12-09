@@ -37,12 +37,14 @@ build-versus-compose analysis § 8–10; the planned `delivery-observe-attest` a
   right-sizing, exports the spec copy (`exportWorkUnitSpec`), which no member carries (`be3bf08d`). So a member can be
   an ordinary commit. The top stays append-only: `DEV-RULES.ARC` § Commit Discipline still forbids rewriting a pushed
   branch, and nothing in source reads a history policy. `history-policy` (planned, `P2`) owns that change.
-- Before publication, and on the rematerialize route, ARC authors no member commit. Members are authored by hand in the
-  candidate checkouts, and ARC binds the private refs (`rebindDeliveryCandidateRef`), proves them through eligibility,
-  and publishes. ARC writes commits only for the top's absorption and adoption merges (`chain-absorption.ts`,
-  `chain-adoption.ts`) and, after publication, through the provider's restack (`gh stack rebase --upstack` in
-  `github-refresh.ts`). D4's constructor was to automate the hand authoring; it had to reconstruct only because
-  lifecycle content rode the top's history.
+- ARC authors no member commit. A first cut observes members as cuts of the top's own history
+  (`deriveDeliveryMaterialization` copies each member's head and tree from the eligibility snapshot). A rebuild — after
+  base movement that overlaps a member, a top that moved past the chain, or an approved correction on the
+  rematerialize route — is authored by hand in the candidate checkouts, and ARC binds the private refs
+  (`rebindDeliveryCandidateRef`) and proves them. ARC writes commits only for the top's absorption and adoption merges
+  (`chain-absorption.ts`, `chain-adoption.ts`) and, after publication, through the provider's restack
+  (`gh stack rebase --upstack` in `github-refresh.ts`). D4's constructor was to automate the hand rebuild and to
+  reconstruct members free of the lifecycle content that rode the top's history.
 - The Candidate record leaves every vehicle (the Owner, 2026-12-08). Right-sizing moves the Errand and the singleton
   onto one head-bound model; this unit moves the stack and deletes the record's kind, which takes the boundary's
   retired-kind arm and so waits for `store-format-boundary` in base. Additions may land before it.
