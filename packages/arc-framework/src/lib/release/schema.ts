@@ -55,14 +55,14 @@ const CommitOutcomeSchema = z.strictObject({ kind: z.literal("commit"), hash: z.
 const PushOutcomeSchema = z.strictObject({ kind: z.literal("push"), refStatus: z.string() });
 const syncOutcomeShape = {
   kind: z.literal("sync"),
-  cell: z.string(),
   worktree: z.string(),
   exitCode: z.number(),
 };
+// A cell naming the state leg (`state-only`, `state+…`) always records that leg's result.
 const SyncOutcomeSchema = z.union([
-  z.strictObject(syncOutcomeShape),
+  z.strictObject({ ...syncOutcomeShape, cell: z.string().regex(/^(?!state[+-])/u) }),
   // Off-branch state records the pull's token, then the push's, joined by ` | `.
-  z.strictObject({ ...syncOutcomeShape, state: z.string() }),
+  z.strictObject({ ...syncOutcomeShape, cell: z.string(), state: z.string() }),
 ]);
 const HookFailedOutcomeSchema = z.strictObject({
   kind: z.literal("hook-failed"),

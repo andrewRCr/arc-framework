@@ -139,6 +139,11 @@ describe("validation-surface projection fidelity", () => {
   it.each([
     { label: "worktree alone", cell: "worktree-only", legs: {}, accepted: true },
     { label: "state alone", cell: "state-only", legs: { state }, accepted: true },
+    { label: "state beside a worktree move", cell: "state+worktree", legs: { state }, accepted: true },
+    { label: "state cell without its state", cell: "state-only", legs: {}, accepted: false },
+    { label: "state move cell without its state", cell: "state+worktree", legs: {}, accepted: false },
+    { label: "fetch failure with the skipped state", cell: "worktree-fetch-failed", legs: { state }, accepted: true },
+    { label: "fetch failure without a state leg", cell: "worktree-fetch-failed", legs: {}, accepted: true },
     { label: "retired notes leg", cell: "worktree-only", legs: { notes }, accepted: false },
     { label: "both legs", cell: "state-only", legs: { notes, state }, accepted: false },
   ])("matches sync audit outcome acceptance ($label)", ({ cell, legs, accepted }) => {

@@ -4,6 +4,7 @@ import { syncFixture } from "../helpers/store/sync-fixture.js";
 import { trackedWriteFixture } from "../helpers/store/tracked-write-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { bindStoreSyncPort } from "../../src/lib/store/operational-sync.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 useInRepoStoreForEach();
@@ -21,6 +22,14 @@ describe("repository store pull", () => {
     const result = success(await h.store.pull());
     expect(result.pulls).toEqual([]);
     expect(result.states).toMatchObject([{ status: state, ...(state === "no-identity" ? { families: ["personal"] } : {}) }]);
+  });
+  it("projects a configured store as current and a missing remote as unconfigured through the bound port", async () => {
+    const h = await syncFixture();
+    expect(await bindStoreSyncPort(h.a.store).pull()).toEqual({ status: "noop" });
+    const bare = await trackedWriteFixture();
+    bare.ports.identity = async () => SlugSchema.parse("andrew");
+    bare.ports.remote = async () => null;
+    expect(await bindStoreSyncPort(bare.store).pull()).toEqual({ status: "no-remote" });
   });
   it("reports no maintenance measurements on the interim backend", async () => {
     const h = await trackedWriteFixture();

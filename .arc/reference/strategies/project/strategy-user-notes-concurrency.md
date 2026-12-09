@@ -27,7 +27,8 @@ Consult this strategy before adding or changing a holder of the notes lock.
   hold, and the third consecutive conflict returns the refusal (`lib/store/personal-mutation.ts`).
 - **`arc rename`'s in-repo workspace move** (`lib/work-unit/rename-user-workspace.ts`) moves a work unit's
   per-identity workspace directory under the lock, so the move serializes with the lock's other holders. A writer that
-  does not take the lock, such as the workspace seed `arc user open` writes, is not excluded.
+  does not take the lock is not excluded: the workspace seeding (`commands/user/open.ts`) that worktree scaffolding and
+  a work unit's move into an active location run writes there without it.
 - **The `locks.notes` port** (`lib/store/default-store-ports.ts`, bound per identity by
   `lib/store/personal-command-store.ts`) serves the in-repo store's whole-file personal writes
   (`lib/store/in-repo/personal-write.ts`): they read every target, refuse a stale expected version, and apply the

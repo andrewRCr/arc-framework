@@ -26,7 +26,7 @@ function currentHuskSurface(input: AgendaCompileInput): OrientationSurface | nul
   if (!slot?.ok || slot.value === null) return null;
   const { subject, branch, stamp, worktreePath } = slot.value;
   if (stamp.kind === "manual-only") return { id: "husk", steps: [{ type: "render", surface: "husk",
-    text: `**Husk:** ${stamp.reason}. ${manualHuskCleanup(worktreePath)}` }] };
+    text: `**Husk:** ${stamp.reason}. ${manualHuskCleanup(worktreePath, savesProjection(input))}` }] };
   const argv = ["arc", "teardown", subject.uid ?? subject.name, "--husk", worktreePath];
   const command = `${workUnitTeardownAction(subject.uid ?? subject.name).text} --husk ${quoteShellArgument(worktreePath)}`;
   const authorization = stamp.authorization;
@@ -127,7 +127,7 @@ function staleWorktreeSurface(input: AgendaCompileInput): OrientationSurface | n
   const lines = [`**Stale worktrees:** ${reports.length} shipped worktree(s) or stamped husk(s) linger:`];
   const choices: OfferChoice[] = [];
   for (const report of reports) {
-    lines.push(worktreeReportLine(report, false));
+    lines.push(worktreeReportLine(report, false, savesProjection(input)));
     choices.push(...worktreeCommands(report, false).map(action => cleanupChoice(input, action)));
   }
   return cleanupSurface("stale-worktrees", lines.join("\n"), choices);
@@ -144,7 +144,7 @@ function worktreeCommands(report: WorktreeReport, linked: boolean): PublishedCom
   return worktreeRemedies(report).flatMap(action => action.argv === undefined ? [] : [{ ...action, argv: action.argv }]);
 }
 
-function worktreeReportLine(report: WorktreeReport, linked: boolean): string {
+function worktreeReportLine(report: WorktreeReport, linked: boolean, saves: boolean): string {
   const external = report.decision.action === "external";
   const remedies = worktreeRemedies(report).map(action => external && action.checkout !== undefined
     ? `\`${action.text}\` in \`${action.checkout}\`` : `\`${action.text}\``).join(external ? " or " : "; ");
@@ -152,17 +152,24 @@ function worktreeReportLine(report: WorktreeReport, linked: boolean): string {
   const manual = report.kind === "husk" && (report.stamp.kind === "manual-only" || report.decision.action === "outside"
     || report.subject.kind === "errand" || (linked && report.subject.kind === "branch"));
   return `- ${label} — ${worktreeDisposition(report, linked)}${remedies === "" ? "" : `; ${remedies}`}`
-    + (manual ? `; ${manualHuskCleanup(report.worktreePath)}` : "");
+    + (manual ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
 }
 
-function manualHuskCleanup(worktreePath: string): string {
+function manualHuskCleanup(worktreePath: string, saves: boolean): string {
   const path = quoteShellArgument(worktreePath);
-  return `Inspect this husk before making a manual decision to remove it. Before manual cleanup, run \`arc save\``
-    + " in the husk; it saves only the records projected there, and if it refuses there, copy out by hand the files you"
-    + ` want. List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit only`
+  const preserve = saves
+    ? "Before manual cleanup, run `arc save` in the husk; it saves only the records projected there, and if it refuses"
+      + " there, copy out by hand the files you want."
+    : "Before manual cleanup, copy out by hand the files you want; this storage backend has no save for them.";
+  return `Inspect this husk before making a manual decision to remove it. ${preserve} List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit only`
     + ` its HEAD holds with \`git -C ${path} log --oneline HEAD --not --branches --remotes\`, and keep any you want, a`
     + " commit by creating a branch for it, before removing it. Then from the primary checkout have its lock's owner run "
     + `\`git worktree unlock ${path}\` if locked, followed by \`git worktree remove ${path}\`.`;
+}
+
+// Only a store that keeps state off the branch can save a husk's projected records.
+function savesProjection(input: AgendaCompileInput): boolean {
+  return input.entry.store?.capabilities.stateOffBranch === true;
 }
 
 /** An ARC-marked checkout publishes its own commands, which are alternatives; only an unmarked one is left to manual removal. */
@@ -272,7 +279,8 @@ function linkedResiduesSurface(input: AgendaCompileInput): OrientationSurface | 
   if (count === 0 && warnings.length === 0) return null;
   const heading = count > 0 ? `**Cleanup residues:** ${count} sibling husk(s) or orphan ref(s) linger:`
     : "**Cleanup residues:** the orphan-branch sweep could not finish, so orphan refs may be unlisted:";
-  const lines = [heading, ...reports.map(report => worktreeReportLine(report, true)), ...orphans.map(orphanReportLine), ...warnings];
+  const saves = savesProjection(input);
+  const lines = [heading, ...reports.map(report => worktreeReportLine(report, true, saves)), ...orphans.map(orphanReportLine), ...warnings];
   const commands = [...reports.flatMap(report => worktreeCommands(report, true)), ...orphans.flatMap(orphanCommands)];
   return cleanupSurface("cleanup-residues", lines.join("\n"), commands.map(action => cleanupChoice(input, action)));
 }

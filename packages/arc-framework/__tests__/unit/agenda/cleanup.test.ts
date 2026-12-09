@@ -59,13 +59,24 @@ describe("agenda current husk cleanup", () => {
   });
 
   it("keeps manual-only cleanup subject to inspection and saving personal state", async () => {
-    const steps = orderOrientationSurfaces(compileCleanupOrientation(await huskInput("manual-only")));
+    const value = await huskInput("manual-only");
+    const steps = orderOrientationSurfaces(compileCleanupOrientation({ ...value, entry: { ...value.entry, store: refStore } }));
     expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "husk", text: expect.stringContaining("pre-store-husk") })]);
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*arc save[\s\S]*git worktree unlock[\s\S]*git worktree remove/iu);
     expect(render.text).toContain("primary checkout");
     expect(offers(steps)).toEqual([]);
+  });
+
+  it("directs a backend with no projection save to copy the husk's files out by hand", async () => {
+    const value = await huskInput("manual-only");
+    const inRepo = { capabilities: { stateOffBranch: false } } as Store;
+    const steps = orderOrientationSurfaces(compileCleanupOrientation({ ...value, entry: { ...value.entry, store: inRepo } }));
+    const render = steps[0];
+    if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
+    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*copy out by hand[\s\S]*git worktree remove/iu);
+    expect(render.text).not.toContain("arc save");
   });
 });
 
@@ -201,7 +212,8 @@ describe("agenda stale worktree cleanup", () => {
     const worktreePath = "/repo/alice's $(save) husk";
     const quotedPath = `'/repo/alice'"'"'s $(save) husk'`;
     const report = huskReport(linked ? { kind: "branch", ref: "feat/manual" } : { kind: "errand", slug: "manual" }, linked);
-    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ ...report, worktreePath }] }, linked)));
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ ...report, worktreePath }] }, linked, [],
+      { storeBacked: true })));
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toContain(`git worktree unlock ${quotedPath}`);
