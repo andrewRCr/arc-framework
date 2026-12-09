@@ -897,5 +897,10 @@ Dispositions, the complete set approved on 2026-12-08 at 9:13 pm CT ("ok, agreed
   (`sha256:217b442fc81fc56bbf069bca58da1076fca0d7056384f818abffb114e45a3705`). The command appends, so entry 7 remains
   as the same pass at its first approval, with no stop reason. The kept reviewed copies and the review clone were
   removed once it was recorded; the look files stay.
+- **The project manager's check at readiness** (9:18 pm CT): each route-out's receiver holds its item in scope, read
+  against that unit's inbound list or draft (`9fb29599`, `8a9f78da`, `5d49a058` and `9021e687` folded in
+  `review-orchestration-right-sizing`'s draft; `2ab1e147` and `ceddf895`; `6e3cb941` and `84e06486`; `cf6a71da`;
+  `71f74dd2`, which still needs its unit's re-scope to admit it). One condition, met in the carried list: the rate at
+  which a session loses a stopped result has a named measurer, the project manager.
 
 ---
