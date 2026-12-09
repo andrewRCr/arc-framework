@@ -783,3 +783,19 @@
   override.
 - _Captured during:_ `chunk-scope-binding`'s draft design, 2026-12-09, routed at the Owner's pass (7:36 am CT).
 
+### `[ ]` **Bind the code a chunk guard runs, not only its declaration, to the base branch**
+- _Shapes:_ `cf6a71da's Approach: which review-governing inputs bind from the base`
+- _Created:_ `2026-12-09`
+- _Id:_ `8f59c7c2`
+
+- _Observation:_ Inbound `8b383867` binds `review.chunk_guard`'s declaration from the base branch. The command it names
+  runs in the prepared review's root, the tree under review, so a change can leave the declaration untouched and still
+  change what the guard does by editing the guard's script or something it imports. Its closure check is then governed
+  by the change it checks. `review.root_commands`, which `cf6a71da` also names, has the same shape: a command executed
+  in the root.
+- _Approach:_ decide, with `review.root_commands`, whether a review-governing command runs from the base branch's tree,
+  or stays a stated limit. Until then `chunk-scope-binding` states it as one, with its loss and frequency: only a change
+  that touches the guard's own files, which a chunk of that review reads.
+- _Captured during:_ `chunk-scope-binding`'s draft design, 2026-12-09, from its independent review's pass 1 (finding
+  F12), routed on the Owner's approval (8:13 am CT).
+
