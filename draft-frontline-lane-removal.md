@@ -285,7 +285,7 @@ verified at the cited passages):
 | `delivery-rebuild-continuity`, re-scope      | The Candidate record removed                        | removal   |
 | `delivery-rebuild-continuity`, spec          | A `delivery/state` field; `delivery-gates/` renamed | addition  |
 | `review-evaluator-isolation`                 | A receipt member in `review/outcome` and ledger     | addition  |
-| `chunk-scope-binding`                        | An outcome member; series state (shape open)        | addition  |
+| `chunk-scope-binding`                        | A receipt member, as above; series state (open)     | addition  |
 | `stub-mint-to-launch`                        | A `claims/groom` purpose (builder open)             | addition  |
 | `naming-conventions`; `decaa049`; `7f8cad9b` | Only the checkout-local projection index            | outside   |
 | `local-review-default`, seven others, queues | None                                                | none      |
@@ -304,6 +304,14 @@ verified at the cited passages):
   build's cleanup releases what it can no longer find there (rule 5's relocation hazard). `stub-mint-to-launch`'s claim:
   claims are one person's records read by all their checkouts on different builds, so its stop reaches every older
   checkout of that person, and it takes the boundary's rollout step (Details decided).
+
+- **Two additions to one record.** `review-evaluator-isolation` and `chunk-scope-binding` each add an optional member
+  to the local review receipt (`publishLocalReviewReceipt`), which the ref arm keeps in `review/outcome` and the
+  on-branch arm in the receipt ledger (`project-manager.ARC`, relaying `chunk-scope-binding`'s design, 2026-12-09,
+  8:13 am CT). Each that lands after the boundary raises that record's format; whichever lands second re-reads the
+  other and raises above it, so two shapes never share one number. On the on-branch arm the ledger is one file every
+  worktree's build parses whole (`parseLedger`), so either addition stops an older build's receipt reads and appends
+  in every worktree of the clone until it merges base; this repository runs the ref arm.
 
 **Rollout once the boundary lands.** Live worktrees on older builds need not merge base before the first raise to stay
 safe: every path a pre-boundary build takes on a newer record fails closed — `unknown-format-version` before parsing,
