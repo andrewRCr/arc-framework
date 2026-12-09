@@ -583,3 +583,37 @@ The draft holds each decision, by subject. Settled so far:
   to publication a clean landing has no findings ask, so the line would have to show in the publication ask, which
   already carries both reads' results. Proposed fold, for the Owner: correct Coordination, and have the publication ask
   show that line.
+- Narrow check 2 of the answer, launched at 8:05 pm CT and returned at 8:12 pm CT after 431 seconds: one independent
+  reviewer, headless Codex (gpt-6.2-sol, xhigh), on a disposable clone at `3803f2b580`. Given: the draft and cohort
+  record as check 1 reviewed them and as they stood (draft sha256
+  `291a84e57a9c05ff6840c86b73309a40b3fcb9c7fd19e781934be18db9f33780`, cohort
+  `e7b13d84b3f88f0e615a1c4fa8b473f296bd86139a5934bd73b0b4ef6f490e2f`; these notes were kept at
+  `e006970a8b8fa6046932d7da311f592e35933a010b63778737234290a860dc62` and not given); check 1's report and probes; rounds
+  3 and 4's probe scripts; and an account of the change. Its brief quotes the 7:21 pm bar's (a) and (c). Prompt look
+  file `a6837d3b173863cd0a0986d8e901a8b3b97f689a9f6d568f594a1a7106201109.md`; report look file
+  `be0b92020d5ce2e24525cd3df8324b88701f9efc6cb215957972b49621f7834c.md`; its probe scripts and results are kept in the
+  run folder under `open-question-check-2/`.
+- Its result: 1 critical, 4 major and 2 minor, gate not met, runner independent with no session files loaded. Verified
+  by the author, 8:13 to 8:18 pm CT: all seven supported at source, and its probe results reproduce exactly on a rerun.
+  F1 (critical): where the three conditions pass, the rule credits a hosted read though ARC cannot see what base the
+  provider read; its histories are the fourth limit's own listed cases, and it grades the kept limit as an exact carry
+  rule under (c). F2: a stop offered after a refused pass, given the last read's base, conflicts at the head it was
+  accepted at where that read predates a hand-resolved base merge; the merge base the ask observes carries there. F3:
+  only one refusal class has a stated frequency and cost, and a head with two merge bases is refused after every pass;
+  `deriveFromCheckout` already throws `ambiguous-merge-base` inside hosted admission (`resolveHostedProgressContext`
+  calls `deriveLocalReviewTarget`), and 0 of 709 landings on `main` had more than one merge base. F4: after a pull
+  request is retargeted and left, the replacement pass cannot be admitted (`classifyCandidates` returns `blocked /
+  base-mismatch`). F5: the handoff to the rebuild says a lower member's landing refuses the upper member's hosted read,
+  but `deriveDeliveryMaterialization` gives a later member its predecessor's branch as `requestBaseRef`, which the
+  landing does not move. F6 and F7, each a correction under (a): only a base move that changes the merge base makes a
+  local read stale (`ReviewTargetIdPreimageSchema` holds no tip); and `observeHostedReview` calls `readHead` before
+  `observe`, while `readHostedAwaitReplay` observes nothing. It withstood: the three conditions on every supplied
+  history, the pinned stop base on the stop histories, the refused completion's standing at closure and the lane's bar,
+  and the cohort paragraph.
+- Triage under the 7:21 pm bar: five material findings from four causes, and two corrections that are not counted. The
+  causes: the limit read as an exact carry rule (F1); the stop's base after a refusal (F2, in the repair of check 1's
+  F3); the refusal classes' pricing and exits (F3 and F4, in the 7:37 and 8:01 pm design and one of the author's inline
+  corrections); and which base is observed on a stack (F5, in the Delivery Boundary text of 7:09 pm). Signal: sustained
+  non-convergence. The hosted read's base has drawn a critical or major finding at four consecutive looks (fix check
+  rounds 3 and 4, narrow checks 1 and 2), so the design question it raises goes to the Owner before another round, with
+  the method's re-entry offer. Material counts by look: 25, then 12, 7, 8, 5, 5, 5.
