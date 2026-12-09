@@ -91,7 +91,7 @@ This unit's own design.
   value times its platform's factor. About four named classes replace the roughly 17 distinct literal values declared
   today. Per-file factors and per-case derived limits were set aside: they buy tighter hang detection, which no goal
   asks for, at the cost of a derived table and its churn.
-    - Linux, where the class values are set, has a factor of 1. The macOS and Windows factors are a high percentile of
+    - Linux, where the class values are set, has a factor of 1 (Owner, 8:19 am CT). The macOS and Windows factors are a high percentile of
       the per-case ratio of that platform's measured duration to Linux's, across the measured nights; Linux durations
       come from CI's recorded Linux test durations.
     - A case's first class is the smallest whose value, times each platform's factor, covers the case's slowest
@@ -115,11 +115,13 @@ This unit's own design.
   `update-ref --stdin` process per store call, then makes store cases cheaper (its re-measure found removable ref
   transactions at 5.7 to 11.7% of Git starts in three store files), and this unit's next scheduled re-derivation lowers
   their limits. Neither waits; that unit sets and raises no time limit.
-- **Build order** (7:53 am CT): route every declared limit through one function that applies its class and the platform
-  factor, keeping today's values and `nestedRunLimit`'s Windows ×3, so nothing changes yet; measure with limits lifted,
-  through one dispatch of the nightly workflow with a large factor, so the cases that always time out report a real
-  Windows duration; derive the classes, the factors and each case's first class, folding in the ×3 and replacing today's
-  values; then add the near-limit list and re-derivation.
+- **Build order** (7:53 am CT; extended 8:19 am CT): (1) route every declared limit through one function that applies
+  its class and the platform factor, keeping today's values and `nestedRunLimit`'s Windows ×3, so nothing changes yet,
+  and have the Linux integration, store and E2E jobs write the per-case JSON report the nightly shards already write;
+  (2) measure with limits lifted, through one dispatch of the nightly workflow with a large factor, so the cases that
+  always time out report a real Windows duration; (3) derive the classes, the factors and each case's first class,
+  folding in the ×3 and replacing today's values; (4) add the near-limit list and re-derivation; (5) profile the
+  store-suite families (below).
 - **Re-derivation is a script a session runs** (Owner, 7:53 am CT). It reads the last nightly reports and rewrites the
   class and factor table as an ordinary reviewed diff, when the near-limit list asks for it or on a set cadence. A
   scheduled workflow opening bot pull requests was set aside: the table changes rarely and is a reviewed record.
@@ -154,6 +156,22 @@ This unit's own design.
   passed all five nights, at 129 to 251 s on Windows. If the deadline is hit again it shows as a non-timeout failure in
   `ci-cross-platform-hardening`'s triage, which hands it back here, and the case then scales its concurrency to the
   runner.
+- **Linux per-case durations come from the Linux CI jobs** (Owner, 8:19 am CT). Today those jobs keep only per-file
+  durations (Vitest's `results.json` cache), and only the unit job writes a per-case report; the integration, store and
+  E2E jobs gain the per-case JSON report, so every push to `main` records Linux durations. Setting the classes on macOS
+  instead was set aside: Linux would then run at values never measured there.
+- **The lifted-limit run fits its job limit.** Vitest writes its report only when a run ends, so a shard stopped at the
+  nightly job's 150-minute limit uploads nothing. The lifted factor is chosen so every shard finishes inside that limit,
+  and the dispatch spreads over more shards when it would not.
+- **A loaded local machine is `local-gate-admission`'s** (Owner, 8:19 am CT). Limits derived from hosted nights, with
+  Linux at 1, do not reach a local runner slowed by concurrent plans or runs. The local halves of `c51313bb` and
+  `be0aa18d` went to that unit as its inbound `39a3b9bb` and `65e1a9fe`; their hosted halves are answered here, since
+  the nightly durations are measured in the full suite in reused workers. Until that unit lands, an overloaded local
+  machine keeps timing out at Linux values.
+- **The build ends by profiling the store-suite families** (Owner, 8:19 am CT; `913378b3`). Derived limits make the
+  store suites green, not cheaper. From the lifted run, rank the store-suite families by Windows time, record each
+  family's split between setup and the behavior under test, and capture each fix found as an Errand. Fixes keep fresh
+  mutable repositories, real Git and every assertion.
 - **Assertions stay strict.** No loosened stderr or behavioral assertion stands in for a limit.
 - **Free GitHub-hosted runners only** (Owner, 2026-11-16).
 
@@ -325,6 +343,8 @@ case.
 
 #### `c51313bb` Measure test headroom inside reused unit workers, not only in isolation
 
+- _Split 2026-12-09:_ the local-machine half went to `local-gate-admission` as its inbound `39a3b9bb`; the hosted
+  half is answered by § Hosted time limits.
 - _Shapes:_ `Direction — "Measure duration-to-timeout headroom across the suite" and the timeout-sizing`
 - _Created:_ `2026-10-28`
 
@@ -364,6 +384,8 @@ case.
 
 #### `be0aa18d` Make the end-to-end subprocess budget tolerant of a loaded machine
 
+- _Split 2026-12-09:_ the local-machine half went to `local-gate-admission` as its inbound `65e1a9fe`; the hosted
+  half is answered by § Hosted time limits.
 - _Checked 2026-12-09:_ the helpers' fixed subprocess budget is now `CALL_LIMIT`, 30,000 ms in
   `__tests__/helpers/call-limit.ts`, not 10,000 ms. What remains is the per-test limits on a loaded machine.
 - _Created:_ `2026-09-30`
@@ -485,34 +507,34 @@ case.
 
 Owner's planning pass, approved at 7:27 am CT 2026-12-09.
 
-| Entry      | Outcome                                                           | Where                                                    | Reason                                                       |
-| ---------- | ----------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------ |
-| `6bd28353` | fold                                                              | § Hosted time limits                                     |                                                              |
-| `13ac8a2e` | fold                                                              | § Hosted time limits                                     | counts superseded by § Problem / Motivation                  |
-| `d662b4df` | fold                                                              | § Hosted time limits                                     | counts superseded by § Problem / Motivation                  |
-| `822f293f` | fold                                                              | § Hosted time limits                                     | the pre-#1487 baseline                                       |
-| `bde1c40b` | fold                                                              | § Hosted time limits                                     |                                                              |
-| `523d93ea` | fold                                                              | § Hosted time limits                                     |                                                              |
-| `cc741dc1` | fold                                                              | § Hosted time limits                                     |                                                              |
-| `c51313bb` | fold                                                              | § Hosted time limits                                     |                                                              |
-| `be0aa18d` | fold the residual                                                 | § Hosted time limits                                     | the helper's fixed budget is now `CALL_LIMIT`                |
-| `edd3e5b5` | fold the timeouts; route the cleanup half                         | § Hosted time limits; `ci-cross-platform-hardening`      | cleanup is a non-timeout failure; new entry `3ebac08b`       |
-| `913378b3` | dismiss the reassessment; fold the store investigation            | § Hosted time limits                                     | this pass re-measured and assessed the cut                   |
-| `835bd70b` | fold                                                              | § Local gate admission and execution                     |                                                              |
-| `839d3fbd` | fold                                                              | § Local gate admission and execution                     |                                                              |
-| `0d3d83cc` | fold                                                              | § Local gate admission and execution                     |                                                              |
-| `14d1a14a` | fold                                                              | § Local gate admission and execution                     |                                                              |
-| `c724324a` | fold the declared requirement; reject the placement half          | § Local gate admission and execution; arc-homelab        | placement is local tooling, outside ARC                      |
-| `0a5cd175` | fold                                                              | § Test selection by reach                                |                                                              |
-| `b7d0d092` | fold                                                              | § Test selection by reach                                |                                                              |
-| `fe725742` | fold                                                              | § Test selection by reach                                |                                                              |
-| `3ccc36b7` | fold                                                              | § Test-cost budgets and shard balance                    |                                                              |
-| `525f76af` | fold                                                              | § Test-cost budgets and shard balance                    |                                                              |
-| `54b6b816` | fold                                                              | § Test-cost budgets and shard balance                    |                                                              |
-| `b29e4eca` | fold                                                              | § Test-cost budgets and shard balance                    |                                                              |
-| `e089c239` | fold the local duration source; reject the placement half         | § Test-cost budgets and shard balance; arc-homelab       | placement is local tooling, outside ARC                      |
-| `f13db13e` | reject                                                            | arc-homelab                                              | placement is local tooling, outside ARC                      |
-| `db4fbb2c` | reject                                                            | arc-homelab                                              | placement is local tooling, outside ARC                      |
+| Entry      | Outcome                                                   | Where                                               | Reason                                                 |
+| ---------- | --------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------ |
+| `6bd28353` | fold                                                      | § Hosted time limits                                |                                                        |
+| `13ac8a2e` | fold                                                      | § Hosted time limits                                | counts superseded by § Problem / Motivation            |
+| `d662b4df` | fold                                                      | § Hosted time limits                                | counts superseded by § Problem / Motivation            |
+| `822f293f` | fold                                                      | § Hosted time limits                                | the pre-#1487 baseline                                 |
+| `bde1c40b` | fold                                                      | § Hosted time limits                                |                                                        |
+| `523d93ea` | fold                                                      | § Hosted time limits                                |                                                        |
+| `cc741dc1` | fold                                                      | § Hosted time limits                                |                                                        |
+| `c51313bb` | fold the hosted half; route the local half                | § Hosted time limits; `local-gate-admission`        | local load is admission's; new entry `39a3b9bb`        |
+| `be0aa18d` | fold the hosted half; route the local half                | § Hosted time limits; `local-gate-admission`        | local load is admission's; new entry `65e1a9fe`        |
+| `edd3e5b5` | fold the timeouts; route the cleanup half                 | § Hosted time limits; `ci-cross-platform-hardening` | cleanup is a non-timeout failure; new entry `3ebac08b` |
+| `913378b3` | dismiss the reassessment; fold the store investigation    | § Hosted time limits                                | this pass re-measured and assessed the cut             |
+| `835bd70b` | fold                                                      | § Local gate admission and execution                |                                                        |
+| `839d3fbd` | fold                                                      | § Local gate admission and execution                |                                                        |
+| `0d3d83cc` | fold                                                      | § Local gate admission and execution                |                                                        |
+| `14d1a14a` | fold                                                      | § Local gate admission and execution                |                                                        |
+| `c724324a` | fold the declared requirement; reject the placement half  | § Local gate admission and execution; arc-homelab   | placement is local tooling, outside ARC                |
+| `0a5cd175` | fold                                                      | § Test selection by reach                           |                                                        |
+| `b7d0d092` | fold                                                      | § Test selection by reach                           |                                                        |
+| `fe725742` | fold                                                      | § Test selection by reach                           |                                                        |
+| `3ccc36b7` | fold                                                      | § Test-cost budgets and shard balance               |                                                        |
+| `525f76af` | fold                                                      | § Test-cost budgets and shard balance               |                                                        |
+| `54b6b816` | fold                                                      | § Test-cost budgets and shard balance               |                                                        |
+| `b29e4eca` | fold                                                      | § Test-cost budgets and shard balance               |                                                        |
+| `e089c239` | fold the local duration source; reject the placement half | § Test-cost budgets and shard balance; arc-homelab  | placement is local tooling, outside ARC                |
+| `f13db13e` | reject                                                    | arc-homelab                                         | placement is local tooling, outside ARC                |
+| `db4fbb2c` | reject                                                    | arc-homelab                                         | placement is local tooling, outside ARC                |
 
 The arc-homelab rows reached its backlog through `project-manager.HL` at 7:22 am CT, held for its 12-15 review (Owner,
 7:20 am CT).
