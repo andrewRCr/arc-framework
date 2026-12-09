@@ -13,7 +13,7 @@
 - **Readiness:** maturing. Two review loops each ended in a return to shaping, and every place they reopened is decided.
   This text states the design as decided, once. `notes-store-cross-call-sharing.md` holds the 63 decisions in the order
   and words they were made, the prototype evidence, the measurement tables and both loops' records. A third loop's first
-  pass and two fix-check rounds (2026-12-08) were settled by corrections and cuts in place.
+  pass and three fix-check rounds (2026-12-08) were settled by corrections and cuts in place.
 
 ---
 
@@ -220,12 +220,15 @@ fetch from the store's remote. Session start makes neither after the pull, so th
 version before it returns, as `version()` does: `saveCapturedManifest` writes the manifest's trees, tries the keeper ref
 (`refs/arc/tmp/version`) and returns the version, including when a competing checkout's token is the one kept. A held
 lock on the keeper refuses that one call (`listCapturedRecords` turns `RefGitLockError` into the listing's refusal). The
-session keeps that behaviour call by call, over its captured tips: the first listing or `version()` call retains the
-version, and the session remembers the success; a failed attempt refuses that call as today, and the next call tries
-again. So a keeper failure costs one call, as today, and never the whole command. It is expected only when another
-command holds the keeper's lock at that instant. Opening the session makes no attempt. A read that names the session's
-own version comes from the capture. Today a refused version makes the locus frame read the live store unpinned
-(`readDerivedLocusStateSnapshot`); under the session it no longer does.
+session keeps that behaviour call by call, over its captured tips: the first listing that names no version, or the first
+`version()` call, retains the version, and the session remembers the success; a failed attempt refuses that call as
+today, and the next such call tries again. A listing that names a version reads that version's manifest and writes no
+keeper, as today (`listSnapshotRecords`). So a keeper failure refuses one call, as today, and what that costs is its
+caller's policy, as today: `arc inbox` exits with it. The session adds no wider failure. It is expected only when
+another command holds the keeper's lock or the reftable's repository-wide lock at that instant, or a stale lock file is
+left (`git-lock.ts`). Opening the session makes no attempt. A read that names the session's own version comes from the
+capture. Today a refused version makes the locus frame read the live store unpinned (`readDerivedLocusStateSnapshot`);
+under the session it no longer does.
 
 **What it guarantees (D11).**
 
@@ -415,13 +418,14 @@ trace's starts, and where each goes:
   (`storeLineageEnumeration`) to resolve the names its records mention. The frame keeps its checkout rows (`roster`),
   which are how entering resolves and are no report line.
 - **The freshness note asks about one unit (D19).** `compileStateFreshness` asks `store.changes` about the entering
-  unit's records as listed at both ends of the interval, keyed companions and review records included, plus the unit's
-  own cohort record; no sibling's records and no personal records. A record created and removed between the two ends is
-  not listed, an accepted limit. Measured by `primary.ARC` on this repository's store, 363 changes after the handoff:
-  46.0 s for the whole project and 147 ms for the unit's references, with the same 22 entries. As landed, with 412
-  changes after the handoff: 50.2 s became 0.24 s, and 0.44 to 0.71 s for a unit in a cohort, about 240 ms of it the
-  read of the cohort's name at the end version (`unitOwners`). Personal captures hold two follow-ups: `d1559072`, making
-  that read cheaper, and `9245d96a`, the record created and removed inside the window.
+  unit's records as listed at both ends of the interval, keyed companions and review records included, plus the records
+  of the unit's cohort, its document and its conflict records; no sibling's records and no personal records. A record
+  created and removed between the two ends is not listed, an accepted limit. Measured by `primary.ARC` on this
+  repository's store, 363 changes after the handoff: 46.0 s for the whole project and 147 ms for the unit's references,
+  with the same 22 entries. As landed, with 412 changes after the handoff: 50.2 s became 0.24 s, and 0.44 to 0.71 s for
+  a unit in a cohort, about 240 ms of it the read of the cohort's name at the end version (`unitOwners`). Personal
+  captures hold two follow-ups: `d1559072`, making that read cheaper, and `9245d96a`, the record created and removed
+  inside the window.
 - **No user-reference slot in a unit's checkout (D20).** The probe scans the inbox, working memory and scratch folders,
   and adds the entering unit's session context when a unit is named (`acquireSessionContext`). The unit's own reconcile
   already scans that text: `planReferenceReconcile` reads every record of the unit, the whole meta included, and reports
@@ -451,9 +455,11 @@ Under `withRefLocks`, `mergeCapturedSyncRef` re-reads the live tip, returns `res
 captured one, and returns unchanged when it equals the incoming tip or descends from it (`syncRefIsAncestor`). The skip
 returns unchanged before the lock when the incoming ref has no route (`options.routes` holds none for it) and
 `local.get(ref) === next`. After its loop, `mergeRefSets` re-reads the skipped refs in one `readSyncRefs` capture and
-returns `restart` if any holds a tip that is neither its captured one nor one this merge wrote, as the locked path does
-for one ref. The merge's own writes reach other refs than the one it is merging: a routed destination and each rebuilt
-archive quarter are committed in the same transaction (`mergeCapturedSyncRef`).
+returns `restart` unless each is as this merge left it, as the locked path does for one ref. A skipped ref has one
+expected final value: its captured tip, or, where this merge itself changed it, the last value the merge gave it,
+absence included. The merge's own writes reach other refs than the one it is merging: its transaction
+(`mergeCapturedSyncRef`) commits a routed destination, deletes a route's source and commits each rebuilt archive
+quarter.
 
 - It keeps the endpoint check, which reads both objects through the batch reader and starts no process. The unchanged
   return comes before the quarter checks and before `onApplied`, so nothing downstream reads the lock or its re-read as
@@ -469,9 +475,10 @@ archive quarter are committed in the same transaction (`mergeCapturedSyncRef`).
        the pull carries on to its next Git call or lock, which enforces the same deadline.
 - A ref that another process changes between the pull's capture and the re-read restarts the pull, as today. The re-read
   comes after the last ref's turn, so it covers a longer span than each ref's own lock did; a ref that changes after it
-  is the case today's pull has after its lock. The restart fires when a store write or another pull lands on a skipped
-  ref during the merge. It costs one Git start for each merge call, two a pull (`mergeRefSets` runs for the shared refs
-  and again for the items), and, when it fires, the pull's restart.
+  is the case today's pull has after its lock. The restart fires when another process's store write or pull lands on a
+  skipped ref while the merge runs. That needs another ARC command, in a checkout of the same repository, to write that
+  ref inside the length of one merge, so it is expected rarely. It costs one Git start for each merge call, two a pull
+  (`mergeRefSets` runs for the shared refs and again for the items), and, when it fires, the pull's restart.
 - Each caller reads after the merge as it does today. The read session captures after the pull. Push captures its own
   listing after its pull (`capturePushListing`), and no lock spans its pull and its listing today (`publishRefAttempt`).
   The layout copy owns its isolated target, passes a no-op lock and returns a capture taken after the merge.
@@ -490,9 +497,10 @@ archive quarter are committed in the same transaction (`mergeCapturedSyncRef`).
   its own listings at its own version). An incremental refresh does not: `planOwnerRefresh` passes its raw source as the
   inventory's source, so each listing reaches the store and captures the same snapshot. The requirement is one capture
   for the two, at the anchor they already share. Two things about that anchor do not change: at the start hook it is
-  taken after the write-back, which `engine-start.ts` runs before the refresh, and in a fan-out it is the round's one
-  version, held across the writer and its siblings (`fan-out.ts`). Where the shared capture is held is for the spec. The
-  status command's own call (`view-status.ts`) reads through the command's session (D8).
+  taken after the write-back, which `startUnderLease` runs before the refresh, and in a fan-out it is the round's one
+  version, which `runProjectionFanOut` takes once and `refreshTarget` passes to the writer and each sibling. Where the
+  shared capture is held is for the spec. The status command's own call (`view-status.ts`) reads through the command's
+  session (D8).
 - **Tracked-state checks are not this unit's (D7).** The start hook checks once (`registerProjectionHooks`, through
   `findTrackedStateRefusal`), and `selectStore` checks again at the first use of each store a command composes. The
   answer guards against writing store state from a checkout whose `HEAD` still tracks it. Errand `407e5efd` takes the
@@ -744,8 +752,9 @@ The read session:
 - **D9. Its lifetime** (from 32 and 48). It opens when the pull resolves. Only an event that can move `refs/arc/` or
   `refs/replace/` ends it. Delivery's fetch of a landed commit takes `--refmap=`, so it writes no ref the store reads
   and the session lasts the whole command; the session's reader closes before that fetch and reopens after it.
-- **D10. Its version** (from 32 and 49). Opening never depends on publishing the version. Each listing and `version()`
-  call retains it as today, over the session's tips; a failure refuses that one call, and a success is remembered.
+- **D10. Its version** (from 32 and 49). Opening never depends on publishing the version. Each listing that names no
+  version, and each `version()` call, retains it as today, over the session's tips; a failure refuses that one call, and
+  a success is remembered.
 - **D11. What it guarantees** (from 33 and 51). One ref listing, as one store operation has today. Every read that names
   no version resolves from it; a read that names another version resolves from that version's manifest. Session reads
   keep their own lookup capture. Candidate reads inside session start's locus probe read the snapshot.
@@ -779,7 +788,7 @@ What session start reports:
   user-reference report run only in the primary checkout, and the in-flight derivation leaves a unit's checkout with
   them.
 - **D19. The freshness note asks only about the entering unit** (from 24 and 35). Its records as listed at both ends of
-  the interval, and its own cohort record. A record created and removed in between is not listed.
+  the interval, and its cohort's records. A record created and removed in between is not listed.
 - **D20. No user-reference slot in a unit's checkout** (from 36 and 63, which replaced 53). The unit's own reconcile
   covers the session context, apart from a decomposed unit named in prose and, until Errand `2ded3220` lands, some names
   written between underscores. The frame keeps its checkout rows.
@@ -788,8 +797,8 @@ The pull:
 
 - **D21. The equal-tip skip, in the shared merge** (from 28, 40, 57 and 66). It applies where the incoming ref has no
   route and its tip equals the captured local tip, for the pull, push's pull and the layout copy. One re-read of the
-  skipped refs after the merge restarts the pull if any moved other than by the merge's own writes (decision 66); two
-  differences from today remain, a held lock that no longer refuses and where the deadline is next enforced.
+  skipped refs after the merge restarts the pull unless each is as the merge left it (decision 66); two differences from
+  today remain, a held lock that no longer refuses and where the deadline is next enforced.
 
 The check:
 
@@ -859,7 +868,7 @@ Detail this draft leaves to the spec, in one place:
   without a conflict (`sync-records.ts` compares versions) and end with the union `mergeLineageAliases` gives.
 - A former name that two ended units both held: today's builders refuse on the ambiguity, and keep doing so.
 - The skip's two differences and its re-read's restart, each tested, with a ref moved during the merge. The re-read's
-  exact comparison: the refs it reads under `targetRef`, and the merge's own writes it leaves out.
+  bookkeeping: the refs it reads under `targetRef`, and each skipped ref's expected final value.
 - The checkout scans that remain after the supplied observation, counted.
 - The user-reference slot's requirement in `commands/status/schema.ts`, restated for the primary.
 - Every reader created before the session opens and closed over the store it was given (`readUserInbox` in
@@ -969,7 +978,7 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
   keep in the chain; the alternative of leaving the pull as it is, closed by the skip; the Windows probe of a reader
   kept across store calls, which belonged to the sharing D27 closes; and the capture-reuse measurement's breakdown by
   call site, which `analysis-test-suite-cost-baseline.md` holds.
-- **Next:** the third fix-check round on the third loop's corrections, then the workflow's approval gate. All three
-  loops' records are in the notes.
+- **Next:** the Owner's decision on a second complete pass, then the workflow's approval gate. All three loops' records
+  are in the notes.
 
 ---
