@@ -12,10 +12,10 @@
 - **Task List:** `tasks-cutover-notes-removal.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 3.1 (the notes-era `arc user` subcommands) once `cutover-tracked-state-removal` lands
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `89fcc1e9aed773f5dafa2183e4637f12636bd1a1`
 - **Commit at Handoff:** `873bfb3e3ebe4a3b4f96109e0e20fd756d541586`
