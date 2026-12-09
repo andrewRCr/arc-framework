@@ -85,11 +85,24 @@ This unit's own design.
 
 - **A limit is a hang detector** (Owner, 7:20 am CT 2026-12-09). Each case's limit is derived per platform from its
   measured hosted durations with a stated margin wide enough for the nightly spread, so a slow night changes a margin
-  and not a verdict. A case whose passing time nears its limit is flagged to be split or sped up. A stage getting slower
-  surfaces through `test-cost-budgets`, not through case limits.
-- **Limits move only by derivation.** None is raised by hand or case by case (`6bd28353`; working-memory rule
-  `2789f9f4` holds until this lands), and no over-budget run is cleared by re-baselining (`3ccc36b7`, in
-  `test-cost-budgets`).
+  and not a verdict. A case whose passing time nears its limit is flagged to be sped up, split, or moved up a class
+  with evidence (below). A stage getting slower surfaces through `test-cost-budgets`, not through case limits.
+- **One factor per platform, over a few named classes** (Owner, 7:51 am CT 2026-12-09). Each limit is its class's
+  value times its platform's derived factor: the smallest factor that covers the slowest measured night, plus a stated
+  margin. About four named classes replace the roughly 17 distinct literal values declared today, and each case's
+  first class is derived from its measured duration. Per-file factors and per-case derived limits were set aside:
+  they buy tighter hang detection, which no goal asks for, at the cost of a derived table and its churn.
+  - This is common practice: Chromium's and web-platform-tests' timeout multipliers per configuration, Bazel's timeout
+    classes and its warnings for over-generous limits, Playwright's `test.slow()`, mochitest's `requestLongerTimeout`.
+    ARC differs in deriving each case's first class and in requiring evidence to move it.
+  - Vitest fixes a case's limit when it collects the case (`options.timeout ?? runner.config.testTimeout` in
+    `@vitest/runner`), and Vitest 4.1.12 has no global multiplier, so every declared limit reaches the factor through
+    one function or wrapper, as `nestedRunLimit` does for nested runs today.
+- **A limit moves by derivation or by an evidenced class move, never to clear a red run** (Owner, 7:51 am CT,
+  refining `6bd28353`'s "not case by case"). A case may move to a slower class in an ordinary reviewed change that
+  carries its measured durations: the strong default with an explicit override that the Owner prefers to a hard rule
+  (2026-12-01). Raising a limit because a run went red stays out; working-memory rule `2789f9f4` (rerun once) covers
+  that moment until this lands. No over-budget run is cleared by re-baselining (`3ccc36b7`, in `test-cost-budgets`).
 - **The review and candidate suites are derived now** with the rest (Owner, 7:20 am CT), rather than waiting for
   `review-orchestration-right-sizing`'s build; their limits are re-derived when that build rewrites those suites.
 - **Store-suite order with `store-cross-call-sharing`.** This unit derives the store suites' limits now; that unit's
@@ -101,11 +114,14 @@ This unit's own design.
 
 - Where the durations come from: the nightly reports, plus a measurement run with limits lifted so the cases that
   always time out get a real duration; how many nights one derivation reads.
-- The margin and the derivation's form: per case or per file, per platform or a platform factor as `nestedRunLimit`
-  applies to nested runs, and how the declared per-case literals (about 1,000 sites) give way to derived values.
+- The classes: how many, their values, and how a case's first class is derived from its measured duration.
+- The factor's margin, and whether `nestedRunLimit`'s Windows ×3 folds into the platform factor.
+- How the declared per-case literals (about 1,000 sites) reach their class: a function at each call site, or one
+  wrapper module the tests import.
 - When limits are re-derived and what runs the derivation; how a limit near a fixed product deadline is handled
   (`cc741dc1`).
-- The near-limit signal: what share of a limit flags a case, and where the flag surfaces.
+- The near-limit flag: what share of a limit flags a case, what evidence a class move carries, and where the flag
+  surfaces.
 - Shard composition: whether the store suites should stay off a runner while the lifecycle cases run (`bde1c40b`).
 - Helper process limits beside case limits: `CALL_LIMIT`, `runScript`'s 10 s in the integrity script's tests, and the
   store writer's 60 s.
