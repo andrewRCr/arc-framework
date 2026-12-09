@@ -314,7 +314,7 @@ its baseline.
 
 ## **Phase 4:** Verification
 
-### `[ ]` **4.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[x]` **4.1 Complete verification** — load and follow `verify-work-unit.md`
 
 - _Quality gates:_ The forced merge gate at `d44974c2` passed 23 checks and left the 4 CI-only checks unselected; CI run
   48196179806 at `d44974c2`, dispatched with no diagnostic inputs, passed every job it ran (24 passed, 8 skipped). Phase
