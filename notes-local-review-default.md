@@ -285,6 +285,18 @@ reviewed versions.
     - **The rounds stop here.** This round's repairs are the named residual, covered by finalize's post-settle re-read.
       The loop ends at pass 3, over the limit and not converged; every fix is a local correction or a stated limit, so
       the design holds. Next is Gate 1.
+- **Loop closed (2026-12-09).** Passes 1 to 3 recorded with `arc review adversarial record` (activity
+  `spec-finalization`; pass 3's stop reason `cap-exhausted`, with its over-limit approval). The kept versions and the
+  disposable review clone were removed; the kept prompts and reports stay.
+- **Author checks before Gate 1 (2026-12-09).**
+    - Proportionality: proportionate. Every mechanism traces to the default, the off value or the no-skip rule, and the
+      limits are stated in text, not built.
+    - Spec-review at the outline form: one inline correction, D4's closing note. This round's cut-back claim that
+      `arc publish` holds and releases the Candidate's standard-lane operation lock was checked at source.
+    - PROJECT-PRD: checked against the Configurable methodology, open ecosystem principle. It passes: a strong default
+      with an off value and hosted sources as opt-ins.
+    - TECHNICAL-OVERVIEW § 2 Architecture Components, Self-Hosting Review Gate: passes. `delegated-agent`'s local
+      boundary is already there, and the spec adds no new technology.
 
 ### Test inventory from the spec review
 
