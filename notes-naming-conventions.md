@@ -232,7 +232,8 @@ class.
 
 - a reviewed site, by exact entry (file and line text), added as segments settle them;
 - a stored or machine-read token, where `work-unit` sits inside a kind, code, schema key, flag or JSON value;
-- the module path `lib/work-unit/`;
+- the module path `lib/work-unit/`, and the test folders `__tests__/unit/work-unit/` and `__tests__/integration/work-unit/`
+  that `lib/local-vitest-runner.ts` lists;
 - the stored personal-layout key `scratch/work-unit/`;
 - a stored `Current Workflow` value (`prepare-`, `integrate-`, `verify-work-unit`) in the files that read it;
 - the stored ref paths in `lib/store/registry.ts`;
@@ -702,6 +703,7 @@ const ALLOW: Array<{ sense: string; test: (m: Match) => boolean }> = [
     test: (m) => m.kind === "vocab" && m.term === "work-unit" && tokenEmbedded(m),
   },
   { sense: "module path lib/work-unit/ (internal identifier)", test: (m) => /lib\/work-unit\//.test(m.context) && m.term === "work-unit/" },
+  { sense: "test-tree folder __tests__/{unit,integration}/work-unit/ (internal identifier)", test: (m) => m.term === "work-unit/" && m.file === `${PKG}src/lib/local-vitest-runner.ts` },
   { sense: "stored personal-layout key scratch/work-unit/", test: (m) => /scratch\/work-unit/.test(m.context) },
   {
     sense: "stored Current Workflow value and the comparisons that read it",
