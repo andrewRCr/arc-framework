@@ -222,9 +222,9 @@ By default, code review runs for a work unit delivered as one change and for a c
   sequence up to publication; folded from `037c7786`, the Owner, 8:51 pm CT). Until that unit lands, the loss is as
   stated here.
 
-ADR: none, temporary. The limits describe behavior after this change. The fourth's refusal and the sixth limit come from
-this change, the sixth from D3 until `review-orchestration-right-sizing` lands; the rest are current
-behavior that later work may change.
+ADR: none, temporary. The limits describe behavior after this change. The fourth limit's refusal and the sixth limit come
+from this change, and the sixth holds until `review-orchestration-right-sizing` lands; the rest are current behavior
+that later work may change.
 
 ### D5 — What the shipped texts say
 
