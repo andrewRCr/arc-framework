@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ConfigSessionInitResultSchema } from "../config/status.js";
 import { DomainRulesSessionInitResultSchema } from "../constitution/status.js";
 import { probe } from "../status/types.js";
+import { LoadSetSizeSchema } from "../../lib/load-set/size.js";
 import { LoadSetPathSchema, ReadModeSchema } from "../../lib/load-set/types.js";
 import { ReleaseRoutingValueSchema } from "../../lib/release/routing.js";
 import { SessionActionSchema } from "../../lib/session-init/actions.js";
@@ -54,6 +55,7 @@ export const OfferChoiceSchema = z.discriminatedUnion("kind", [
 export const AgendaReadStepSchema = z.strictObject({
   type: z.literal("read"), path: LoadSetPathSchema.describe("Context document to read."),
   readMode: ReadModeSchema.describe("Required reading discipline."),
+  bytes: z.number().int().nonnegative().describe("Bytes of the whole file, also for a read in part."),
   group: z.number().int().nonnegative().describe("Non-negative read group; groups execute sequentially."),
   cursor: TaskListCursorSchema.optional().describe("Required exactly for a strategic partial read."),
 }).refine((read) => (read.readMode.kind === "partial-strategic") === (read.cursor !== undefined), {
@@ -113,6 +115,7 @@ export const SessionInitAgendaSchema = z.strictObject({
     config: probe(ConfigSessionInitResultSchema), releaseRouting: probe(ReleaseRoutingValueSchema),
     domainRules: probe(DomainRulesSessionInitResultSchema), inboxState: probe(InboxStateResultSchema).optional(),
   }).describe("Unchanged probe slots retained for session judgment and rule consumption."),
+  loadSetSize: LoadSetSizeSchema.optional().describe("Sums of the read steps' bytes, present when the agenda reads."),
   steps: z.array(AgendaStepSchema).min(1).describe("Execute in order; mutations recompile or hand off."),
 });
 

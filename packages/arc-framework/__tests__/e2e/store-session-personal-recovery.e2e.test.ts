@@ -11,6 +11,7 @@ import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-
 import { seedStore } from "../helpers/store/seed-store.js";
 import { codeRefs, expectExit, fixtureStore, markerPath, personalRecords,
   SESSION_COMMAND_TIMEOUT_MS, sessionIdentity, sessionRepo, stored } from "../helpers/store-session-personal-fixture.js";
+import { SessionInitAgendaSchema } from "../../src/commands/agenda/schema.js";
 import { SessionInitProbeResultSchema, SessionRecoverProbeResultSchema } from "../../src/commands/status/schema.js";
 import { CompactionSeedSchema } from "../../src/lib/compaction-seed/schema.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
@@ -140,6 +141,32 @@ it("retains the saved task baseline and shows uncaptured Git work, stops on an u
       kind: "task-cursor-progression", detail: { workUnit: "session-subject", closed: ["1.1.a"], added: [] },
     })]),
   } });
+}, SESSION_COMMAND_TIMEOUT_MS);
+
+it("reports the same file bytes for a load-set entry at session start and in recovery", async () => {
+  const f = await activeWork();
+  const brief = ".arc/reference/briefs/AGENT-BRIEF.PROJECT.md";
+  const content = "# Project brief — café ✓\n";
+  await writeFile(join(f.root, brief), content);
+  await git(f.root, ["add", brief]);
+  await git(f.root, ["commit", "-m", "Write a brief with multibyte text"]);
+  expect(await enter(f.root)).toMatchObject({ compactionSeedWrite: { status: "written" } });
+  const bytes = Buffer.byteLength(content);
+  expect(bytes).toBeGreaterThan(content.length);
+
+  const args = ["--skip-projection", "agenda", "session-init", "--json"];
+  const started = await runArc(args, f.root);
+  expectExit(args, started);
+  const agenda = SessionInitAgendaSchema.parse(JSON.parse(started.stdout));
+  expect(agenda.steps).toContainEqual(expect.objectContaining({ type: "read", path: brief, bytes }));
+  expect(agenda.loadSetSize?.wholeReadBytes).toBeGreaterThanOrEqual(bytes);
+
+  const report = await audit(f.root);
+  expect(report.verdict.status).toBe("ready");
+  expect(report.loadSetSize?.entries).toContainEqual({ path: brief, readMode: { kind: "full" }, bytes });
+  expect(report.loadSetSize?.wholeReadBytes).toBeGreaterThanOrEqual(bytes);
+  // The fixture writes no working memory: the absent file is unmeasured, and recovery is still ready.
+  expect(report.loadSetSize?.entries.find(entry => /[\\/]WORKING-MEMORY\.md$/u.test(entry.path))).toMatchObject({ bytes: null });
 }, SESSION_COMMAND_TIMEOUT_MS);
 
 const compactHookPath = resolve(dirname(fileURLToPath(import.meta.url)),

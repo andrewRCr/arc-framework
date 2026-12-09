@@ -4,6 +4,7 @@ import { createAgendaFixtureInput, frameWithRow, selectedRow } from "../../helpe
 import { activeSessionInit, derivedFrameFromActive, sessionInitFixture } from "../../helpers/session-init-fixtures.js";
 import { resolveTaskListCursor } from "../../../src/lib/task-list/cursor.js";
 import { compileResumeReads, resolveAgendaTaskCursor, READ_GROUP_BUDGET_BYTES } from "../../../src/commands/agenda/reads.js";
+import { compileSessionInitAgenda } from "../../../src/commands/agenda/compile.js";
 import type { AgendaCompileInput } from "../../../src/commands/agenda/compile-input.js";
 import type { TaskListCursorFileResult } from "../../../src/lib/task-list/file-cursor.js";
 
@@ -47,6 +48,25 @@ describe("agenda resume reads", () => {
       const size = (await Promise.all(group.map(step => value.read.size(step.path)))).reduce((a, b) => a + b, 0);
       expect(size <= READ_GROUP_BUDGET_BYTES || (group.length === 1 && group[0]?.path === oversized)).toBe(true);
     }
+  });
+
+  it("gives each read its whole file's bytes, and the agenda the sums for reads whole and in part", async () => {
+    const value = await input();
+    value.read.size = async path => path === taskPath ? 30_000 : path.endsWith("QUICK-REFERENCE.md") ? 12_000 : 2_000;
+    const compiled = await compileSessionInitAgenda(value);
+    if (!compiled.ok) throw new Error("Expected an agenda");
+    const reads = compiled.agenda.steps.filter(step => step.type === "read");
+    const whole = reads.filter(step => step.readMode.kind === "full");
+    const part = reads.filter(step => step.readMode.kind !== "full");
+
+    expect(reads.find(step => step.path === taskPath)).toMatchObject({ bytes: 30_000 });
+    expect(part.map(step => step.path)).toEqual(expect.arrayContaining([taskPath, expect.stringMatching(/QUICK-REFERENCE\.md$/u)]));
+    expect(compiled.agenda.loadSetSize).toEqual({
+      wholeReadBytes: 2_000 * whole.length,
+      partReadFileBytes: 42_000,
+      bytesPerToken: 3.9,
+      estimatedTokens: Math.ceil((2_000 * whole.length + 42_000) / 3.9),
+    });
   });
 
   it.each(["planning", "missing", "no-open-task"] as const)("skips a task-list read for %s", async state => {

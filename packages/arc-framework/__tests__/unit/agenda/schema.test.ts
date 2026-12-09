@@ -7,7 +7,7 @@ import { assertSchemaAccepts, assertSchemaRefuses } from "../../helpers/schema-a
 const action = { text: "git pull --ff-only", argv: ["git", "pull", "--ff-only"] };
 const then = { kind: "recompile", argv: ["arc", "agenda", "session-init", "--json"] };
 const steps = [
-  { type: "read", path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" }, group: 0 },
+  { type: "read", path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" }, bytes: 7_401, group: 0 },
   { type: "exec", id: "worktree:pull", actions: [action], then },
   { type: "offer", id: "worktree:pull", ask: "orientation", text: "Pull the worktree?", choices: [{ kind: "bare", label: "Skip" }] },
   { type: "fragment", target: { kind: "method", name: "read-load-set" }, args: { identity: null } },
@@ -37,7 +37,7 @@ describe("agenda step wire shapes", () => {
   }
 
   it("requires the cursor exactly for strategic partial reads", () => {
-    const read = { type: "read", path: ".arc/active/tasks-example.md", group: 0 };
+    const read = { type: "read", path: ".arc/active/tasks-example.md", bytes: 4_096, group: 0 };
     const anchor = { id: "1.1", title: "Build the contract", lineHint: 12 };
     const cursor = { section: anchor, leaf: anchor };
     assertSchemaAccepts(AgendaStepSchema, { ...read, readMode: { kind: "partial-strategic" }, cursor });
@@ -47,10 +47,16 @@ describe("agenda step wire shapes", () => {
   });
 
   it("requires a non-negative integer read group", () => {
-    const read = { type: "read", path: "README.md", readMode: { kind: "full" } };
+    const read = { type: "read", path: "README.md", readMode: { kind: "full" }, bytes: 120 };
     assertSchemaAccepts(AgendaStepSchema, { ...read, group: 0 });
     assertSchemaAccepts(AgendaStepSchema, { ...read, group: 2 });
     for (const group of [-1, 0.5]) assertSchemaRefuses(AgendaStepSchema, { ...read, group });
+  });
+
+  it("requires a read's file size as non-negative integer bytes", () => {
+    const read = { type: "read", path: "README.md", readMode: { kind: "full" }, group: 0 };
+    assertSchemaAccepts(AgendaStepSchema, { ...read, bytes: 0 });
+    for (const bytes of [-1, 0.5, undefined]) assertSchemaRefuses(AgendaStepSchema, { ...read, bytes });
   });
 });
 

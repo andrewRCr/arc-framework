@@ -92,7 +92,7 @@ async function compileRead(
   const bytes = await input.read.size(entry.path);
   if (group.bytes > 0 && group.bytes + bytes > READ_GROUP_BUDGET_BYTES) { group.id += 1; group.bytes = 0; }
   group.bytes += bytes;
-  return [{ type: "read", ...entry, group: group.id, ...(cursor === null ? {} : { cursor }) }];
+  return [{ type: "read", ...entry, bytes, group: group.id, ...(cursor === null ? {} : { cursor }) }];
 }
 
 async function missingRead(input: AgendaCompileInput, path: string): Promise<AgendaStep[]> {

@@ -55,8 +55,8 @@ it("reads real legacy target files before readiness without store arguments", as
   const result = await compileSessionInitAgenda(input);
   if (!result.ok) throw new Error(JSON.stringify(result.refusal));
   expect(result.agenda.steps.filter(step => step.type === "read")).toEqual(expect.arrayContaining([
-    { type: "read", path: metaPath, readMode: { kind: "full" }, group: expect.any(Number) },
-    { type: "read", path: taskListPath, readMode: { kind: "full" }, group: expect.any(Number) },
+    { type: "read", path: metaPath, readMode: { kind: "full" }, bytes: expect.any(Number), group: expect.any(Number) },
+    { type: "read", path: taskListPath, readMode: { kind: "full" }, bytes: expect.any(Number), group: expect.any(Number) },
   ]));
   expect(result.agenda.steps.at(-2)).toEqual({ type: "fragment", target: { kind: "method", name: "assess-start-readiness" },
     args: { slug: "target", metaPath, taskListPath } });

@@ -14,6 +14,7 @@ import {
   CompactionSeedLocusHintSchema,
 } from "../compaction-seed/schema.js";
 import { DerivedLocusFrameSchema } from "../locus/derived-schema.js";
+import { LoadSetEntrySizeSchema, LoadSetSizeSchema } from "../load-set/size.js";
 import { RecoveryAuditVerdictSchema } from "./audit.js";
 import { assertSessionEnvelopeContract } from "../session-envelope/validation.js";
 
@@ -59,6 +60,7 @@ const RecoverAuditReportObjectSchema = z.strictObject({
   recover: RecoverAuditEnvelopeSchema.nullable(),
   verdict: RecoveryAuditVerdictSchema,
   stateBasis: z.strictObject({ rebuilt: z.boolean(), stateVersion: StateVersionSchema.nullable() }).optional(),
+  loadSetSize: LoadSetSizeSchema.extend({ entries: z.array(LoadSetEntrySizeSchema) }).optional(),
 });
 
 /** Complete recovery-audit report with early-stop/live-state coherence. */
@@ -143,6 +145,7 @@ export function narrowRecoverAuditReport(
     seedPath: report.seedPath,
     seed: report.seed,
     ...(report.stateBasis === undefined ? {} : { stateBasis: report.stateBasis }),
+    ...(report.loadSetSize === undefined ? {} : { loadSetSize: report.loadSetSize }),
     recover: narrowed,
   };
 }
