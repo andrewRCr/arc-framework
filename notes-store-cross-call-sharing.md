@@ -90,3 +90,22 @@ The planning and review history of this work unit.
   `GIT_NO_REPLACE_OBJECTS`; nothing passes `--no-replace-objects`). Probed on Git 2.55: with a refspec whose source
   is the exact commit ID, `git fetch --no-write-fetch-head origin <id>` writes `refs/replace/<id>`; with `--refmap=`
   added it writes no ref, tags on the commit included, and still fetches the commit.
+- **Delivery's fetch** (4:59 pm, "A - agreed"): it takes `--refmap=`; decision 48.
+- **Publishing the session's version** (5:01 pm, "A, agreed"): opening never depends on it; decision 49.
+- **A store directory replaced under a session** (5:02 pm, "B, agreed"): the command restarts its report once;
+  decision 50.
+- **One session a command, and one key for what is kept and counted** (5:06 pm, "confirmed; no change"): decisions
+  51 and 52.
+- **The user-reference report in a unit's checkout** (5:09 pm, "A - agreed"): derived from the unit's reconcile;
+  decision 53.
+- **The check** (5:11 and 5:13 pm): the check is the go/no-go; the larger fixture holds 2,000 units as prototyped;
+  the workload both carry; decisions 54 to 56.
+- **The pull's skip** (5:16 pm, "A - agreed"): in the shared merge for every caller, with three stated differences;
+  decision 57. Traced: push captures its own listing after its pull (`capturePushListing`) and retries on a lost
+  race; the layout copy passes a no-op lock.
+- **The tail's trigger** (6:09 pm, "agree with your leans"): what is removable, and counts decide while Windows
+  gates and sizes; decisions 58 and 59.
+- **Corrections folded** as decisions 60 to 62 and in place. Since the review, `draft-query-cache.md` was brought
+  up to date by its owner; `spec-git-read-reuse.md` § 7 still reads "never across commands", with the narrowing in
+  `notes-git-read-reuse.md`.
+- **Still to do:** § Design does not yet state decisions 46 to 62. An integrating rewrite comes before readiness.
