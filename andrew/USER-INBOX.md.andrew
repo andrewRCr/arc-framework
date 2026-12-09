@@ -4923,6 +4923,21 @@
 - _Captured during:_ `chunk-scope-binding`'s independent design review, pass 1, relayed by project-manager.ARC,
   2026-12-09.
 
+### `[ ]` **Show `check-package-sync`'s wrong-copy warning when the check passes**
+- _Created:_ `2026-12-09`
+- _Id:_ `55108b6a`
+
+- _Observation:_ Staging only the `.arc/` copy of a Framework file passes `check-package-sync` (`Checks: 1 passed.`),
+  and its warning that Framework files are authoritative in the package source appears only in the retained log. A
+  session that edited the wrong copy gets a green result and no prompt. The warning reaches the console only when the
+  same run fails for another reason.
+
+- _Approach:_ Print the warning on a passing run's console. Then cut `DEV-RULES.PROJECT` § Package-Project Sync's
+  "Methodology edits to Framework files go through the package source and sync to `.arc/`" sentence (195 bytes), which
+  the warning then gives. A check defect first, ahead of the rule-text cuts.
+
+- _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
