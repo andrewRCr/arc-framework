@@ -380,3 +380,15 @@ The draft holds each decision, by subject. Settled so far:
   the author reads it: each repair landed at one site without a walk of every case its rule governs. Checked before
   proposing repairs: a push conditioned on the observed remote tip (`--force-with-lease=<base>:<observed>` on a
   fast-forward) is refused once the tip moves, in a scratch repository, where the plain exact-commit push lands.
+- Dispositions for round 3 (the Owner, 6:05 pm CT, "yes - agreed"): all ten fixed. Three decisions carried them. What
+  the comparison promises (F2, F5, F6): review coverage only, as local Git's merge composes it for every merge method;
+  round 2's comparison by merge method is withdrawn and a third limit states that the host may land another tree. Which
+  base each starting point takes (F3, F4): the accepted stop's as a read's, and a hosted read is a starting point only
+  where the head's merge base with the remote tip is the same at request and at completion. Where the last check runs
+  (F1, F7): the partial Errand push's window is stated as a residual race, a conditioned push not taken; a held
+  additional pass gates only what closure gates for the unit. F8 amends the 4:57 pm answer to `be708447`: findings in
+  new text are split into new design and local corrections, and the reading never replaces the shipped non-convergence
+  signal. The signal was named to the Owner with the shipped offer of a return to shaping; the Owner took the author's
+  recommendation instead: these fixes and one last fix-check round with its stop set ahead. If round 4 finds material
+  defects in design these repairs wrote, no further round runs and the Owner chooses a return to shaping the moved-head
+  rule or advancing to `create-spec` as an accepted risk with the signal named.
