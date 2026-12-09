@@ -392,3 +392,9 @@ The draft holds each decision, by subject. Settled so far:
   recommendation instead: these fixes and one last fix-check round with its stop set ahead. If round 4 finds material
   defects in design these repairs wrote, no further round runs and the Owner chooses a return to shaping the moved-head
   rule or advancing to `create-spec` as an accepted risk with the signal named.
+- Fix check, round 4 and last, launched at 6:09 pm CT (the Owner, 6:05 pm CT): one independent reviewer on a disposable
+  clone at `5f84d50571`, given the draft as round 3 read it (sha256
+  `59cbeb198749c852d7b98cf5901865eeee5cef7c58ef9071bce0eef0b803e453`) and as it stands (sha256
+  `90c88abef613270308f93921fcf8eea887a7659a9f9dbc0f9e0e83afa4d978bf`), round 3's report, the three earlier reports as
+  context, an account of the change, and the four earlier looks' history scripts with round 3's printed results. Prompt
+  look file `4c50cb497f25f22aba1b79d048999b8019cb81865e179a93bd7c8bb31586e401.md`.
