@@ -39,8 +39,8 @@ Errand.
   work unit's holds until it is run, cancelled or answered, and an Errand's drops except where one of them applies;
   a work unit's stored hosted reservation keeps its sources (`local-review-default`'s D3 and D4; the Owner, 7:12, 8:01
   and 8:31 pm CT). Whether an Errand's should hold is `review-orchestration-right-sizing`'s inbound entry `037c7786`.
-  A work unit's
-  Owner-accepted stop is honored before any pass today; an Errand's first pass that cannot run has no stop.
+  A work unit's Owner-accepted stop is honored before any pass today; an Errand's first pass that cannot run has no
+  stop.
   `review-orchestration-right-sizing` gives that case an accepted stop at zero passes, at any obligation level and
   always by the Owner's explicit word at that head (the Owner, 2:29 pm CT).
   `arc init` states the posture and how to turn it down, as information. The reason: "a reviewer is never the author"
