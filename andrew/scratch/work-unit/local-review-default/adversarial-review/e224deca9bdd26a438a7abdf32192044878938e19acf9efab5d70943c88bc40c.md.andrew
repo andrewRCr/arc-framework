@@ -1,0 +1,73 @@
+findings:
+
+  - title: An outstanding hosted reply has two different Errand status outcomes
+    severity: major
+    locus: D3 Errand status, criterion 6, and `review-input/notes-test-inventory.md:35–40`.
+    evidence: On the original PR head, an approved defer or reject can return `ready-to-settle / settle-hosted` (`runtime/respond-command.ts:824–842,2611–2626`). The attempt remains `findings` while its host thread is unsettled (`hosted-response-completion.ts:72–81`). With that current-head attempt, `status-errand.ts:809–825,895–899` returns bare `review-required`. The `pendingHostedSettlement` refusal at lines 552–559 is on the historical-producer path. The integration test cited by the inventory exercises that path after a verified fix moves the head (`review-status-errand-correction.test.ts:843–855`).
+    rationale: D3 maps the same-head `review-required` to `settled`. Criterion 6 says to keep today’s result for a reply still owed, and the inventory expects a refusal. One implementation would settle status while the approved host action remains outstanding. Another would add a same-head status block. Specify the public result for each head and test both, keeping the approved host action visible in its owning command.
+    fails: Spec-review coherence, artifact grounding, and success criteria that distinguish correct behavior.
+
+  - title: A pending work-unit pass is invisible from another clone on the off-branch backend
+    severity: major
+    locus: D3 “What stays,” the work-unit hold in Consequences & Risks, and the race inventory at lines 41–50.
+    evidence: `runtime/local-prepare.ts:703–730` records the pending lane attempt in the operation store. `hosts/local/in-flight-state-store.ts:28–40,92–114` reconstructs that store from a clone-local execution record and portable outcomes and evidence. A first local pass awaiting its evaluator has no ended outcome. `runtime/readiness-binding.ts:26–41` gets pending attempts from that clone’s lane owner. The work unit itself is selectable by repository and branch link in `src/lib/store/review-work-unit.ts`.
+    rationale: A second clone can have the same current Candidate and portable records but see no pending attempt. With live `[]`, no reservation and other prerequisites met, its readiness checks can allow publication while the first clone still has the admitted pass. State where the hold applies, how often this can arise or that its frequency is unmeasured, and what returning to the admitting clone can recover. A cross-clone carry protocol is unnecessary to describe this limit.
+    fails: Design-audit failure behavior and artifact grounding of the work-unit hold.
+
+  - title: The publish race costs a fresh readiness decision and can also arise on upgrade
+    severity: major
+    locus: D3 “What stays,” lines 108–117, and `review-input/notes-test-inventory.md:41–50`.
+    evidence: `src/lib/work-unit/verbs/publish.ts:94–97,131–141` rejects a changed readiness binding. `publish-store.ts` returns `arc review pre-publication` as its remedy. `src/handlers/review-pre-publication-progress.ts:68–76` sends changed progress through composition. The inventory names that extra command. Separately, `review-input/walk-evidence/walk-errand/25-prepare-off.json` records an admitted pass under explicit `[]` on the old CLI. D6 preserves existing state.
+    rationale: If an additional pass lands after readiness was saved, the stale publish requires fresh pre-publication and then a publish retry. Re-entry while the pass is pending can stop again. D3 prices this at a retry of the refused command. Its frequency claim also misses an old CLI admitting work under an already-empty list and a new CLI encountering it. Give the recovery sequence and both triggering conditions.
+    fails: Design-audit failure behavior and the supplied frequency-and-cost standard for fail-closed rereads.
+
+  - title: The Errand workflow would describe an unreviewed reconciled head as carrying earlier review
+    severity: major
+    locus: D3 Errand status, D4’s dropped-review limit, criterion 6, and the post-reconcile instruction in `run-errand`.
+    evidence: D3 makes the no-record result at `src/scripts/review-gate/status-errand.ts:804–808` return `settled` with an off-value detail. After a base reconcile, `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:379–383` interprets a settled obligation as review carried from an earlier reviewed head. The installed `.arc/system/workflows/arc/supplemental/run-errand.md` says the same thing.
+    rationale: A full-protection Errand can have explicit `[]` from the start and reconcile before merge. It can skip resolve as directed, but there is no earlier reviewed head. Propagate the distinction between a disabled lane and carried evidence to both workflow copies. The push and review sequence can stay as designed.
+    fails: Artifact-scope propagation of the changed meaning of `settled` and design-audit system coherence.
+
+  - title: A failed configuration read can select the evaluator a project explicitly disabled
+    severity: major
+    locus: D1’s absent-key default, D3 fresh admission, and criteria 1 and 5.
+    evidence: `packages/arc-framework/src/lib/config/status-reader.ts:119–139` catches file-read errors and returns catalog defaults with a warning. `runtime/local-prepare-composition.ts:145–166` consumes only those settings at admission. The public resolve path in `src/handlers/review.ts:1519–1531` does likewise. Applying D1 gives both paths `[delegated-agent]` when the settings read fails, even if the file contains `[]`.
+    rationale: On an otherwise usable checkout, a transient error at the policy read can authorize a fresh pass. A successfully read file with an absent key and an unreadable policy need distinct outcomes. Specify refusal and reread at the review decision, and exercise that case alongside absent and explicitly empty settings.
+    fails: Design-audit failure behavior and spec-review binding completeness for the default.
+
+  - title: Direct work-unit resolve lacks the reservation exception promised for every command
+    severity: major
+    locus: D3 lines 85–97 and criteria 5–7.
+    evidence: `src/handlers/review.ts:1514–1532,1578–1583` passes live sources to evidence binding for `arc review resolve`. The call to `applyCarriedStandardReviewReservation` is in pre-publication composition at lines 4224–4243. On the in-repo path with no attempts and a valid forced standard source, the current membership check rejects the source against live `[]` (`policy/review-policy-driver.ts:358–367`). The inventory tests reserved prepare, response and pre-publication. Its direct resolve cases use an Errand.
+    rationale: For a work unit with a stored hosted reservation, the general change to skip empty-list membership checks turns this direct resolve refusal into `no-op`. D3 promises today’s behavior in every command for that work unit. Specify and test the reserved direct-call outcome so the shared policy change preserves the intended exception.
+    fails: Artifact-scope propagation of the stored-reservation rule and checkable success criteria.
+
+  - title: D7 understates what the evaluator’s disclosure can establish
+    severity: major
+    locus: D7 lines 244–258, especially “One case stays open.”
+    evidence: `packages/arc-framework/arc/system/methods/adversarial-review.md` assigns prior findings on later passes. `review-input/upstream/draft-review-evaluator-isolation.md:355–363,860–864` says attest accepts a successor’s declaration that earlier findings were assigned even if the evaluator received a report the lane never recorded. Lines 345–349 and 373–378 also describe an omitted chunk contributor that no submitted disclosure names. The upstream remedies are controlled delivery of successor inputs and a driver that establishes chunk coverage. D7 names only direct collection of evaluator outputs.
+    rationale: A successor can return its own result intact after reviewing the wrong earlier findings. An aggregate can also return its own result intact while omitting a contributor. Neither loss requires alteration of the returned result. State the limits relevant to the default, when each arises, any unmeasured frequency, and which later capability closes it. This does not require expanding D1’s landing prerequisite.
+    fails: Spec-review grounding of an unshipped prerequisite and design-audit coverage of stated limits.
+
+  - title: The settled draft’s condition for changing this repository’s own list is missing
+    severity: minor
+    locus: Scope boundary, “This repository’s own setting stays” and “No rule for other changes to the source list mid-review.”
+    evidence: `review-input/draft-local-review-default.md:109–112,118–123` assigns the separate switch to the project manager when no live unit has a hosted attempt, reservation or pending request. The spec keeps the setting outside implementation scope but drops this handoff condition. `policy/review-policy-driver.ts:286–304` rejects recorded attempts that no longer belong to the configured order.
+    rationale: A reader can implement this unit correctly without the timing condition, so no implementation decision rests on it. The condition explains when the separate repository change can be made without stranding live work. Retain it without pinning the current literal list in a test.
+    fails: Spec-review binding completeness for a settled operational boundary.
+
+  - title: D4’s description of the work-unit route to local prepare is too broad
+    severity: minor
+    locus: D4 “The origin,” lines 144–148.
+    evidence: `packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md:227–241` dispatches `arc review local prepare` from both a delivery status action and a published singleton status action. D4 says the work-unit workflow reaches the command only through pre-publication.
+    rationale: Qualify the sentence as describing the private, pre-publication route. The other callers already have a pull request, so no decision rests on this correction.
+    fails: Artifact grounding of a claim about the shipped workflow.
+
+withstood:
+
+  - The local default composes existing machinery. The packaged config and `src/lib/config/schema.ts` are distinct default sites. The supplied work-unit walk ends at `candidate-publish-ready` and the Errand walk at `pass-complete` under the explicit local list. Those walks support the proposed route. Criterion 3 separately requires a fresh-install walk to prove the new default.
+  - The private-member refusal and its two remedies hold on the normal preparation path. Member-local admission requires the matching delivery status action. The policy can reserve a higher-ranked hosted source before publication at whole-target scope, and `selectMaterialFixReviewSources` requires the retained local source after material fixes. Criterion 8 distinguishes that route from a fresh member settling under `[]` at chunked scope.
+  - Within one clone, the inventory distinguishes an attempt observed during composition from one caught at the locked readiness write. `review-pre-publication-persistence.ts` guards persistence, and `lifecycle-delivery-review.ts:697` runs publication under the Candidate’s standard-lane operation lock. Those checks support rereading changed progress without a new carry record.
+  - D6’s baseline-dependent update behavior follows `src/lib/manifest/merge.ts` and `apply.ts`. D8 places the durable default, hosted opt-in and off-value decisions in the implementation change, consistent with `strategy-adr-methodology.md`. The source supports keeping the frontline removal separate.
+
+verdict: The complete local-review-default outline and its test inventory are not ready to finalize for task generation. Scope artifact. Runner independent. Session files loaded none. Reviewed against source at `a6cb1bece0` and the supplied evidence. The two external state-store entries were unavailable in this clone.
