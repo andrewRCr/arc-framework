@@ -218,6 +218,16 @@ reviewed versions.
     - **Records outside this unit.** Inbound entry `ff3a7670` and the cohort record's two clauses amended to match.
     - **The consistency check** across the spec, the inventory and the cohort record.
     - **Re-entry declined** with Drop. Fix check round 4 since pass 2 is next, with the 7:21 pm bar in the brief.
+- Fix check round 4 since pass 2: prompt `a60dc220…`, report `94329276…`, settled spec `c275be09…`. 3 major and 1
+  minor, graded under the 7:21 pm bar and its 8:29 pm scoping of rule (c), which reached this session after the round
+  started. Y4 is a correction. Y1 to Y3 share one cause: D3's list of existing stops and D4's sixth limit, as
+  rewritten at 8:31, do not match the code exactly. Distinct causes since pass 2: 5, 5, 3, 2, 1.
+- **Approved** (the Owner, 8:46 pm CT, "yes, agreed"):
+    - Y1: D4's sixth limit says an operation admitted before the switch can still run, with nothing added to stop it.
+    - Y2: the mismatched-override refusal is narrowed to where the earlier result is unavailable.
+    - Y3: the `lane-moved` stop is added to D3's list, with its frequency and cost.
+    - Y4: D4's closing note.
+    - Fix check round 5 since pass 2, its brief carrying the scoped rule (c).
 
 ### Test inventory from the spec review
 
@@ -233,7 +243,8 @@ commands, not policy helpers; this list is where task generation starts, not a c
       before fresh admission (`resolveStablePendingLocalReplay`, through the lane owner). An interrupted write that
       admitted the operation but never recorded the lane attempt meets the fresh-admission refusal.
     - An operation admitted before the list emptied can still be run and attested, or cancelled. That includes a
-      prepare that read the list before it emptied and recorded its lane attempt afterwards.
+      prepare that read the list before it emptied and recorded its lane attempt afterwards. For an Errand this is
+      the D4 limit: the operation can run, and its lane no longer waits on it.
     - A singleton work unit holding a stored hosted reservation keeps the empty-list fallback, so its prepare is
       today's. `readReservedWorkUnitObligation` supplies the obligation only, not the sources.
 - **Review status with `[]` and an exact open pull request (criterion 6).** Without the open pull request,
@@ -242,8 +253,11 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - An Errand claim with recorded progress and zero completed passes at a moved head reads `settled` (today
       `review-required`).
     - An Errand claim at its pass ceiling with no override reads `settled` (today `approval-required`).
-    - An Errand claim at its pass ceiling with a mismatched override reads `blocked`, as today. Test it apart from the
-      case above.
+    - An Errand claim at its pass ceiling with a mismatched override, where the earlier result is unavailable, reads
+      `blocked`, as today (`missingHistoricalResultObligation`). Test it apart from the case above.
+    - An Errand claim at its pass ceiling with a mismatched override, where the earlier result is readable, reads
+      `settled`: the empty list resolves `no-op` before the override is checked, and the `review-required` fallback
+      settles. Build the fixture with a readable predecessor, or this case and the one above pass on the same route.
     - An Errand claim with a terminal result at the current head reads `settled`.
     - An Errand claim whose latest attempt at its head is pending, or has findings not yet answered, reads `settled`
       (today a bare `review-required`). This is the dropped Errand review that D4 states as a limit.
@@ -253,6 +267,8 @@ commands, not policy helpers; this list is where task generation starts, not a c
 - **`arc review pre-publication` with `[]` (criteria 6 and 7).**
     - With a pending lane review or a pending findings response, pre-publication keeps today's stop
       (`refusePendingLaneReview`, and the pending-response branch of `projectPrePublicationReview`).
+    - A lane attempt that lands between pre-publication's readiness read and its write gives `lane-moved`
+      (`persistPrePublicationOutcome`); the next pre-publication call stops on the pending review.
     - A work unit that retains a local attempt reaches `candidate-publish-ready` with no reservation. Today composition
       rejects the attempt's source in `validateConfiguredAttempts`.
     - A stored hosted reservation restores its own sources when the boundary is composed again: from a pending boundary,
