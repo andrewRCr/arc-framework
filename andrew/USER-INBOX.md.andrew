@@ -4883,6 +4883,20 @@
 
 - _Captured during:_ `review-orchestration-right-sizing`'s draft-design, 2026-12-08.
 
+### `[ ]` **Drop the planning-ID citation from the user suite's seed-set test**
+- _Created:_ `2026-12-09`
+- _Id:_ `dea09fe8`
+
+- _Observation:_ `packages/arc-framework/__tests__/integration/user.test.ts`, in "seeds the per-user file set
+  cross-PM-mode", carries `// Per R65b the user-directory seed set is the same regardless of pm.mode;`. A requirement
+  ID in a test comment is a meta-project reference `DEV-RULES.ARC` § No meta-project references in code bars. It is
+  pre-existing on `main`; `cutover-notes-removal` only moved it.
+
+- _Approach:_ Reword the comment to state what holds (the per-user seed set is the same under every `pm.mode`) without
+  the ID, and check the package for other `Per R<n>` citations while there.
+
+- _Captured during:_ `cutover-notes-removal`'s pre-publication author check.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
