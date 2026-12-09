@@ -14,9 +14,13 @@ change, and who decides), so a part can land alone without the parts drifting ap
 `applicability-by-head-movement` retired on 2026-12-08 (the Owner, 12:54 pm CT), after being narrowed to its rule
 (12:30 and 12:37 pm CT). The rule for what carries a review across a moved head is binding design in
 `review-orchestration-right-sizing`'s draft (§ Design, After the head moves), as decided at 4:45 pm CT after three
-reviews of its measure: a review carries when the head would land, at base's tip, what the last read's change would, at
-a moved head or an unmoved one; that unit builds it, removes both applicability stops, and delivers the amendment to
-ADR-029. Those stops stand until it lands. The rule for a hand-resolved base merge lands ahead as an Errand.
+reviews of its measure and narrowed at 6:05 pm CT: a review carries when local Git's merge of the head into base's tip
+equals its merge of the last read's change there, at a moved head or an unmoved one. The tree the host lands is a
+stated limit of that rule, not part of it. One question is open and is that unit's first decision at `create-spec` (the
+Owner, 6:28 pm CT): what base a hosted read or an accepted stop is measured from when base takes one of the change's
+own commits while a read, a hosted request or a fix is in flight. That unit builds the rule, removes both applicability
+stops, and delivers the amendment to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base merge
+lands ahead as an Errand.
 
 ### Shared contracts
 
@@ -144,7 +148,9 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
   or with it, and `review-root-placement` after that unit), then `review-guidance-cut`.
   `applicability-by-head-movement` was first in this order until it retired. `frontline-lane-removal` has no place in
   it yet; `review-evaluator-launch` is designed after `local-review-default` and `review-evaluator-isolation`.
-- `delivery-rebuild-continuity`'s re-scope waits for `review-orchestration-right-sizing`'s final draft.
+- `delivery-rebuild-continuity`'s re-scope waits until `review-orchestration-right-sizing`'s open question is decided
+  at `create-spec` and its answer checked, since a lower member's landing is that question's ordinary case (the Owner,
+  6:28 pm CT).
 - Whether each build falls before or after the deadline is decided later, with its size.
 
 ### Closeout criteria
