@@ -415,3 +415,19 @@ The draft holds each decision, by subject. Settled so far:
   round 3's finding 4: base takes one of the change's own commits, so the head's merge base with base changes without a
   base merge in the head, while a hosted request, a read or a fix response is in flight. Everything else in the rule
   decided every kept history as written in rounds 3 and 4.
+- The project manager's input (asked at the Owner's word, 6:21 pm CT; answered 6:26 pm CT): advance, on conditions; the
+  calendar does not separate the paths, since this unit's build waits on `frontline-lane-removal`'s boundary design
+  either way. It corrected two of the author's claims, both checked: the open question is on a stack's ordinary path,
+  so `delivery-rebuild-continuity`'s re-scope should hold; and a return to shaping is scoped to the named locus with a
+  fresh loop offered, not required (`resolve-planning-depth` § Mid-stage re-entry), not the whole-draft pass the author
+  had priced. Its conditions: the open question marks both readings undecided; the draft states what the project goes
+  without and when it gets it back; the answer gets its own narrow adversarial check, with no task generation or build
+  before it.
+- Dispositions for round 4 and the loop's end (the Owner, 6:28 pm CT, "ok, agreed"): F1, F2 and F4 deferred as one open
+  question, written under After the head moves with both readings marked undecided and the four histories as its cases;
+  F3, F5 and F6 fixed, F3 in the cohort record. The Owner advanced to `create-spec` as an accepted risk on the project
+  manager's conditions, with `delivery-rebuild-continuity`'s re-scope held until the question is decided and checked.
+  Stop reason for the fresh loop: Owner-accepted, an accepted-risk terminus and not a converged result; the fix check
+  did not pass. Signal, named apart from the stop reason: sustained non-convergence at the moved-head rule. The stored
+  pass record is create-only, so this entry is where the stop reason is kept. Round 4's dispositions were read by no
+  reviewer.
