@@ -202,9 +202,8 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended 
       holds. A record whose presence holds something — an in-flight operation holding a review pin, a claim — keeps the
       fields that say who holds what until when readable in every format: the operation, owner, `updatedAt` and
       `cleanupTtlMs` the sweep judges a pin by (`parseCleanupRecord`, `local-source-sweep.ts`), and a claim's key and
-      holder. A read that guards the hold reads
-      those fields from an older record and counts the hold present until its holder releases it or, for a pin, its
-      cleanup expiry passes. Every other read finds the record absent.
+      holder. A read that guards the hold reads those fields from an older record and counts the hold present until its
+      holder releases it or, for a pin, its cleanup expiry passes. Every other read finds the record absent.
 3. **Not a hard invariant.** Retiring older records is the default when a kind's format moves. The override is keeping
    the older format readable, decided by the code owner in the change that raises the format. A runtime "resume anyway"
    is not operationally feasible: the new build has no parser for the old shape, and the old shape's saved
