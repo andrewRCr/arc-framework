@@ -263,6 +263,54 @@ The planning and review history of this work unit.
   against it then: a rename before the registry kept former names (D16), a record that arrives after an apply's
   plan (D17), a record created and removed inside the freshness note's window (D19), and a ref that changes after
   the skip's re-read (D21).
+- **Pass 2 of 2** returned 8:39 pm CT: 11 findings (reviewer: 9 major, 2 minor); runner independent; report kept as
+  `26591c3b….md`, prompt `adefc087….md`, reviewed draft `62508e50….md`, notes `7b4624ed….md`. The session's context
+  was compacted while it ran, and ARC's recovery ran (audit `ready`, locus match) before triage. Verified by the
+  primary: 9 material from 6 causes, 2 corrections. Pass 1 under the same bar: 10 from 8, and 9 corrections.
+- **Pass 2's dispositions, approved whole** (Owner, 9:02 pm CT: "I lean to agree with option 1 as recommended, but
+  let's do one full third pass rather than a fix check, then see how that goes under the proposed change ot the
+  skip"). Every action is a fix in place, tagged local correction. P is the report's number; each origin follows:
+    - F1 (P1) and F2 (P2), material, D16's text from before this loop: the former-name map keeps the rules of
+      today's walk (`appendHistoryAliases`): a name equal to the unit's own left out, targets distinct by name.
+    - F3 (P3), material, D23's text from before this loop: the fixture's remote is the designated state remote
+      holding the same refs, and the session-start case shows the merge examined them.
+    - F4 (P4), material, round 1's repair for decision 65: D12's trigger is a change of the store's selected location
+      in either direction, detected before the session retains a version; the instant that remains is a stated
+      limit. Third look with a material finding on a store moved under a session.
+    - F5 (P5), material, D15's text from before this loop: the decode is kept and each call still acquires its trees
+      and blobs, as the third prototype measured and `spec-git-read-reuse.md` § 1 requires.
+    - F6 (P6), material, decision 66's fold (new design), and F7 (P7), material, D21's text from before this loop.
+      **Decision 68** (option 1 of three put to the Owner as a design question; the others were dropping the check as
+      a stated limit and moving the skip to its own unit): the skipped refs are checked in the capture the pull
+      already takes after each merge (`captureMergeRefs`), which replaces the read decision 66 added, and the skip
+      makes the lock's deadline test in process (`refSyncDeadlineExpired`). One difference from today remains, a held
+      lock that no longer refuses.
+    - F8 (P8), material, decision 63's fold from before this loop. **Decision 69**: on a failed checkout-identity
+      probe the personal reference slot follows the published identity, as the three scans moved in #1483 do; the
+      alternative named to the Owner was `primaryIdentity`'s stricter gate.
+    - F9 (P9), material, D3's text from before this loop: a miss at the large size is attributed before any part of
+      it is handed to `query-cache`.
+    - F10 (P10), correction, round 2's repair of the version rule: a listing refused at its own admission retains
+      nothing, and the session's own keeper update does not end it.
+    - F11 (P11), correction, the prototype table: level 6's cells at 200 and 500 units give both run sets' range.
+- **Two stated limits completed** under the Owner's 8:29 pm rule, in the same approval: D17's gained its frequency
+  and what closing it would take, and D19's gained its frequency.
+- **Trend named to the Owner:** sustained non-convergence. The skip drew a material finding in three looks since
+  decision 66 and in eight in all, and the complete passes are flat (23, 19, 19 and 11 findings; 10 and 9 material
+  under the 7:21 pm bar). Offered with the set: a fix check, a third pass over the limit, an accepted stop, a return
+  to shaping on a named place, and moving the skip to its own unit. The primary recommended one fix check and then an
+  accepted stop. **The Owner chose a third complete pass in place of the fix check** (9:02 pm, above).
+- **Offered and not answered:** an Errand capture of a suspected mismatch in landed code (with a known identity and a
+  failed checkout-identity probe, session start omits `inboxState` and `errandSweep` where its schema requires them).
+  Held for the Owner's word.
+- **Author grounding after pass 2:** one correction. The primary's report to the Owner named `mergePulledRefState` as
+  holding the pull's two merges; it is `mergeCapturedRefState`, which the fold names.
+- **Pass 2 recorded** with `arc review adversarial record` as `draft-readiness` 4 (`sha256:76ec6b8c…`), with no stop
+  reason: the limit is reached and the loop continues by the Owner's decision.
+- **Pass 3, over the limit,** launched 9:07 pm CT on the Owner's 9:02 pm approval: independent, headless Codex on a
+  disposable clone at `a6cb1bece0` with the landed `9b622b2c03` available. Supplied: the settled draft, the notes
+  extract, the upstream chain, both passes' and the three rounds' reports with what was changed for each by locus, and
+  both ended loops' findings as background. Its brief carries the 7:21 pm bar as scoped at 8:29 pm.
 
 ## Moved from the draft at its consolidation
 
