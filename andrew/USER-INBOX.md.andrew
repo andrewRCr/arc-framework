@@ -5259,3 +5259,19 @@
 
 - _Captured during:_ `git-read-reuse` Candidate preparation, 2026-12-08.
 
+### `[ ]` **Let `arc review respond` return the approval record ready to sign**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-09`
+- _Id:_ `98a87ad3`
+
+- _Observation:_ Approving a disposition set takes a second `arc review respond -` call whose `dispositions` must
+  carry `state: "approved"` and an `approval` record (`schemaVersion`, `semanticsVersion`, `targetId`,
+  `dispositionSetId`, `approvedBy`, `approvedAt`). The first call returns the proposal and `approvalPolicyBinding` but
+  not that record, so every findings round assembles it by hand from fields nested in `proposal.dispositionSet`, and a
+  missing field surfaces only as a union validation error. It cost three extra calls in one standard pass.
+
+- _Approach:_ Return the approval record, less the approver and time, beside the proposal, or take the approver and
+  time as options; either way, name the fields the approved form adds in `--schema` and in the refusal.
+
+- _Captured during:_ `cutover-notes-removal`'s pre-publication review, standard pass 2.
+
