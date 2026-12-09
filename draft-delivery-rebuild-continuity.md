@@ -55,8 +55,11 @@ right-sizing's moved-head comparison; convergence by the fix's fresh read and it
 **Disposition, proposed.**
 
 - **Purpose:** restated around the store and the head-bound model (open: fork 1).
-- **D1, the covered-input rule:** pending. Right-sizing's build rewrites its home section, so D1 may become a citation
-  (a question to that session).
+- **D1, the covered-input rule:** survives as this unit's. Right-sizing's spec puts only review's moved-head form in
+  `strategy-integration` § Review Admission and Head Movement, and its ADR-029 amendment covers review alone
+  (`create-spec.RORS`, 2026-12-09, 8:31 am CT). The general sentence must agree with review's form on base-only
+  movement: either it treats what would land as review's covered input, or it leaves review's test to that rule.
+  Right-sizing sees the wording before either spec fixes it; whichever lands second re-reads the section.
 - **D2, the per-member eligibility close:** survives, with no Candidate dependency; re-grounded at the spec.
 - **D3, the anchor and completeness refusals:** the prepare-side anchor and the stale arm's payload survive; the
   pre-publication request's three type sites move with right-sizing's pre-publication model.
@@ -94,9 +97,12 @@ recorded beside the original, never edited into agreement.
 3. **Three scope admissions** (the Owner's call): `b082df4c` (whole-target review scope for a member), `fc876e9d`
    (a cross-file fix at the authoring rebind), `71f74dd2` (a member's disclosure line; a rebuilt member's stale route).
    Lean: admit all three, since a member is reviewed as any change.
-4. **The first stack's name.** Prerequisites as read: `cb29dc56` (CI on member pull requests, now the verification
-   witness under the head-bound model), `440a242b` (likely dissolving with the pre-publication rework; verify), and
-   `be3bf08d` (above).
+4. **The first stack's name.** `project-manager.ARC` (8:31 am CT) names `frontline-lane-removal`'s deletion, then
+   right-sizing, with prerequisites `store-format-boundary` in base, `cb29dc56` (CI on member pull requests, the
+   verification witness under the head-bound model) and `440a242b` (likely dissolving with the pre-publication rework;
+   verify), plus `be3bf08d` (above). Open: both land before right-sizing's model, which this unit's move builds on, so
+   neither runs on the head-bound model unless this unit's store-readiness part lands first and its members keep
+   today's review; returned to `project-manager.ARC`.
 
 **Inbound, proposed.** Fold: `5317dd5d`, `49d45483` (the first stack's run plan), `64e10f25` (a plan field, an
 addition), `e0d8ddaa` (the bound-reopen end-to-end case on the store), `be3bf08d`, `efacf5ba` and `34b2d81e` (D8),
