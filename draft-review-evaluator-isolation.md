@@ -4,16 +4,15 @@
 - **Cohort:** `review-right-sizing`
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   refuse a run the disclosure shows is the author's, and stop ARC's own recovery from handing it the author's notes.
-- **State:** Draft — formalization-ready by the author's check (2026-12-08). Its third design review reached its limit
-  of two passes without converging; the second pass's fixes are in and have had no independent read.
+- **State:** Draft — maturing (2026-12-08). Its third design review ran three passes, one over its limit, and none
+  converged; the last pass's 13 findings are not yet answered in the text.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** formalization-ready by the author's check: every decision is settled and traced to the commands it
-  touches, the inbound list is empty, each decision has an ADR disposition, each item that leaves names where it lands,
-  and the first-run scenarios state what success looks like.
+- **Readiness:** maturing. The decisions are settled, but three passes of the third design review each found about a
+  dozen cases the text does not decide, most of them in repairs made during that review.
 - **Depth and Class:** `high`, re-entered from `medium` at 3:12 pm CT and returned to shaping at 3:50 pm CT, when the
   second design review's findings came mostly from design written in the first review's fixes. `Heavy` on the derivation
   trigger at this unit's entry read, confirmed by the Owner (2:31 pm CT) and written at the draft's capture. The meta's
@@ -22,13 +21,14 @@
   fix are one concern: what an evaluator may have loaded and how that counts. Two separate concerns left as planned
   units: `review-root-placement` and `review-evaluator-launch` (Boundary).
 - **Resolved:** everything under Decisions, each with the Owner's words or the time of the ask it answered.
-- **Open:** nothing.
+- **Open:** the 13 findings of the third loop's last pass (the notes); what each command does with a run in each state
+  it can end in; and, for a chunked pass, what each role is handed and who can vouch for it.
 - **Review:** two loops ended as re-entered, each after one pass of 13 findings. The third loop's first pass found 12,
   two fix-check rounds found 12 and 10, and its second and last pass found 13: it did not converge. Four causes each
   drew findings in three looks in a row (author text in what ARC prints, findings from a run with no receipt, what
   counts as assigned by the procedure, and recovery in a root); the Owner settled each as a design question at 6:08 pm
   CT. Those fixes are in and unreviewed. The notes keep every record.
-- **Next:** the Owner's call on one more pass, then the capture.
+- **Next:** the Owner's call on a return to shaping.
 
 ## Problem / Motivation
 
