@@ -711,3 +711,10 @@ The draft holds each decision, by subject. Settled so far:
   move, refused where admitted on the configured base or where that branch advances), the hosted read's two stops (a
   failed observation at completion records nothing), and the cohort record's sentence naming entry `037c7786`, which now
   names the decision.
+- Decided at 9:03 pm CT (the Owner, "ok, agreed, and syes to the capture", on an ask naming each): the one-rule stop
+  base is kept with its second outcome; inbound entry `9fb29599`, from `review-evaluator-isolation`, is folded, with a
+  partial Errand's push ask showing the line too; and the UTC date stamp on captures goes to the personal inbox as a
+  friction capture. That entry replaced what its session relayed at 8:06 and 8:33 pm CT: its unit no longer adds the
+  disclosure line to `arc review pre-publication` or `arc review lane read`, so this unit's landing asks read it. The
+  five facts the entry traced at `fc3d5274b3` are under Carried to the spec as that unit's trace; this session confirmed
+  only that the seven functions they name exist at `3803f2b580`.
