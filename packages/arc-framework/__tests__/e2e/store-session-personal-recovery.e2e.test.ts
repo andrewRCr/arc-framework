@@ -166,7 +166,7 @@ it("reports the same file bytes for a load-set entry at session start and in rec
   expect(report.loadSetSize?.entries).toContainEqual({ path: brief, readMode: { kind: "full" }, bytes });
   expect(report.loadSetSize?.wholeReadBytes).toBeGreaterThanOrEqual(bytes);
   // The fixture writes no working memory: the absent file is unmeasured, and recovery is still ready.
-  expect(report.loadSetSize?.entries.find(entry => entry.path.endsWith("/WORKING-MEMORY.md"))).toMatchObject({ bytes: null });
+  expect(report.loadSetSize?.entries.find(entry => /[\\/]WORKING-MEMORY\.md$/u.test(entry.path))).toMatchObject({ bytes: null });
 }, SESSION_COMMAND_TIMEOUT_MS);
 
 const compactHookPath = resolve(dirname(fileURLToPath(import.meta.url)),

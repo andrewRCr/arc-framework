@@ -388,6 +388,21 @@ export function normalizeSessionEnvelope(
     return prefix === undefined ? value : `${prefix} <COMMAND_ERROR>`;
   };
 
+  // A load set's byte counts follow the rule files' current text, so they are zeroed, keeping the report schema-valid.
+  const zeroLoadSetSize = (size: unknown): void => {
+    if (size === null || typeof size !== "object") return;
+    const record = size as Record<string, unknown>;
+    for (const field of ["wholeReadBytes", "partReadFileBytes", "estimatedTokens"]) {
+      if (typeof record[field] === "number") record[field] = 0;
+    }
+    if (!Array.isArray(record.entries)) return;
+    for (const entry of record.entries as unknown[]) {
+      if (entry !== null && typeof entry === "object" && typeof (entry as Record<string, unknown>).bytes === "number") {
+        (entry as Record<string, unknown>).bytes = 0;
+      }
+    }
+  };
+
   const visit = (value: unknown): unknown => {
     if (typeof value === "string") {
       let next = value;
@@ -418,6 +433,7 @@ export function normalizeSessionEnvelope(
     if (value !== null && typeof value === "object") {
       const record = value as Record<string, unknown>;
       for (const property of Object.keys(record)) {
+        if (property === "loadSetSize") zeroLoadSetSize(record[property]);
         record[property] = visit(record[property]);
       }
     }
