@@ -4912,7 +4912,6 @@
 - _Captured during:_ `store-cross-call-sharing` draft-design.
 
 ### `[ ]` **Leave the unit's notes out of a fix-check round's supplied artifacts**
-- _WU_Target:_ `review-orchestration-right-sizing`
 - _Created:_ `2026-12-09`
 - _Id:_ `34a93ee9`
 
