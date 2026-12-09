@@ -311,6 +311,8 @@ The planning and review history of this work unit.
   disposable clone at `a6cb1bece0` with the landed `9b622b2c03` available. Supplied: the settled draft, the notes
   extract, the upstream chain, both passes' and the three rounds' reports with what was changed for each by locus, and
   both ended loops' findings as background. Its brief carries the 7:21 pm bar as scoped at 8:29 pm.
+- **The held capture was approved** (Owner, 9:09 pm CT: "yes") and routed to the personal inbox's Errand section as
+  `ea5e814b`. It says the mismatch was read at source and not run.
 
 ## Moved from the draft at its consolidation
 
