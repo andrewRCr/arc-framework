@@ -228,16 +228,17 @@ it("refuses a fence exposed when rendering drops its enclosing HTML tag", async 
   expect(await checkConditionalGuide(ifExternal(`<pre>\n${fence}\n${tail}`)), "accept the intact HTML block").toEqual([]);
 });
 
-it("refuses a reference label containing an extended regular expression metacharacter", async () => {
-  const content = (label: string): string => `[Guide][${label}]\n\n[${label}]: #`;
-  expect(await checkGuide(content("install(")), "refuse the metacharacter even with a matching definition").toEqual([
+it("matches punctuation in hook reference labels literally", async () => {
+  expect(await checkGuide("[Guide][qa(1)]\n\n[qa(1)]: #")).toEqual([]);
+
+  const withDefinition = (label: string): string => `<!-- [Guide][a.b] -->\n\n[${label}]: #`;
+  expect(await checkGuide(withDefinition("axb"))).toEqual([
     expect.objectContaining({
-      code: "reference-label-metacharacter",
-      message: expect.stringContaining("[install(]"),
-      remedy: "Rename the label and its definition.",
+      code: "undefined-reference",
+      message: expect.stringContaining("[a.b]"),
     }),
   ]);
-  expect(await checkGuide(content("install")), "accept the renamed usage and definition").toEqual([]);
+  expect(await checkGuide(withDefinition("a.b"))).toEqual([]);
 });
 
 it("refuses code spans that make distinct reference labels look identical to the hook", async () => {

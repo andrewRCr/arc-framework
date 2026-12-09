@@ -38,7 +38,6 @@ const INLINE_TARGET = /[\s\S]*\(([^)]+)\)$/u;
 const DEFINITION_LINE = /^\[[^\]]*\]:/u;
 const REFERENCE = /\[[^\]]*\]\[[^\]]+\]/gu;
 const REFERENCE_LABEL = /[\s\S]*\[([^\]]+)\]$/u;
-const ERE_METACHARACTER = /[\\^$.[\]()*+?{}|]/u;
 const CODE_SPAN = "CODESPAN";
 const MOVABLE_NAME = /^[a-z]+-.+\.md$/u;
 
@@ -119,14 +118,7 @@ function hookReferenceProblem(
   exact: ReadonlySet<string>,
   folded: ReadonlyMap<string, string>,
 ): Omit<InstallCheckDiagnostic, "path"> | undefined {
-  // validate_file interpolates the label into grep -qiE without escaping it.
-  if (ERE_METACHARACTER.test(label)) {
-    return {
-      code: "reference-label-metacharacter",
-      message: `reference label contains a regular-expression metacharacter -> [${label}]`,
-      remedy: "Rename the label and its definition.",
-    };
-  }
+  // Exact spellings match the hook's literal lookup in every locale.
   if (exact.has(label)) return undefined;
   const definition = folded.get(label.toLowerCase());
   if (definition === undefined) return undefinedReference(label);
