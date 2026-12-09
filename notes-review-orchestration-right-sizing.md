@@ -882,17 +882,17 @@ The draft holds each decision, by subject. Settled so far:
 - **A17's investigation.** The moved-head recomputation came in at `34fd9d06c7` (`delivery-native-stack-composition`,
   Task 7.4) for a stack member's rewrite proof; its one test has the recomputed merge base equal to the recorded base,
   where both rules agree. No singleton or Errand case was found; the stack keeps it until the rebuild.
-- **Applied** (spec saved at 8:07 am CT): Part 3 removed except D3.4's first rule (now in D1.2); the extraction and
-  the reason the rest holds whole (the chunked review) in Boundary and build shape; the advance word removed; stack
-  members stated as today until the rebuild; the read-source rule in D2.2; the in-force rule of 7:48 am CT in D1.17
-  and Rollout; and every approved fix and cut. Sources in the run folder under `spec-src`. The author's spec-review of
-  the changed footprint grounded each new code claim at source. A second reread, after an advisor check, brought the fix reads in D2.6 and D2.7 into line
-  with D1.4 and D2.2, gave a criteria fix both readers where code review runs, held per-group approval to the draft's
-  words, worded the pull request's own run as this unit's read (`host-policy-evidence`'s draft has no such read), and
-  grounded the hosted-range claim in policy (`hosted-incremental-unsupported`), which sends every hosted request at
-  complete coverage whatever an adapter supports. The two predecessor-advance stack rows were run in a scratch
-  repository: an unrelated advance keeps the merge base, and taking a member's commit moves it. The fix response's
-  changed target (`confirmLocalReviewTarget`'s current target) supplies only the stop's head, so D1.5 is unchanged on
-  that path. `review-operation-state-isolation` holds residue isolation through its inbound entries `a225ce0c` and
-  `0429c9b8`. The pass record is written at the disposition set's
-  approval. The next look is a fresh loop's pass 1 with a fresh cap, given this loop's findings as context.
+- **Applied** (spec saved at 8:07 am CT): Part 3 removed except D3.4's first rule (now in D1.2); the extraction and the
+  reason the rest holds whole (the chunked review) in Boundary and build shape; the advance word removed; stack members
+  stated as today until the rebuild; the read-source rule in D2.2; the in-force rule of 7:48 am CT in D1.17 and Rollout;
+  and every approved fix and cut. Sources in the run folder under `spec-src`. The author's spec-review of the changed
+  footprint grounded each new code claim at source. A second reread, after an advisor check, brought the fix reads in
+  D2.6 and D2.7 into line with D1.4 and D2.2, gave a criteria fix both readers where code review runs, held per-group
+  approval to the draft's words, worded the pull request's own run as this unit's read (`host-policy-evidence`'s draft
+  has no such read), and grounded the hosted-range claim in policy (`hosted-incremental-unsupported`), which sends every
+  hosted request at complete coverage whatever an adapter supports. The two predecessor-advance stack rows were run in a
+  scratch repository: an unrelated advance keeps the merge base, and taking a member's commit moves it. The fix
+  response's changed target (`confirmLocalReviewTarget`'s current target) supplies only the stop's head, so D1.5 is
+  unchanged on that path. `review-operation-state-isolation` holds residue isolation through its inbound entries
+  `a225ce0c` and `0429c9b8`. The pass record is written at the disposition set's approval. The next look is a fresh
+  loop's pass 1 with a fresh cap, given this loop's findings as context.
