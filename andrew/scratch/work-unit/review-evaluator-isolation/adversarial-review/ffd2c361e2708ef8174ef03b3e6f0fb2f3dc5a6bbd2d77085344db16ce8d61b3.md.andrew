@@ -1,0 +1,379 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Run mechanics: you are in a disposable clone of the repository at commit fc3d5274b3. The draft under review and its
+cohort record were copied in; they are not tracked files. Do the work yourself; do not delegate. Change no file
+except under `review-probes/`. You need no test run for this pass; read source. Your final message is the report.
+
+Rubric:
+
+This is a fix check, round two: an independent review of the repairs made to a reviewed draft after the previous
+fix-check round. Four axes:
+
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope. Every claim a changed passage makes
+  about what shipped code or shipped text does must hold at source, at the symbol it names. Read that method in full.
+- propagation and completeness: that method's sweep. Does each change reach every passage and every code path it
+  bears on?
+- new failure: did a fix introduce a defect?
+
+Grading bar, set by the project's owner for every design review and binding on this one:
+
+- A wrong or incomplete claim about what today's code does is a material finding only where a decision in the draft
+  would change if the claim were corrected. Where no decision rests on it, report it as a `minor` finding whose `fails`
+  reads `none: correction, no decision rests on it`.
+- Where a rule would have to hold exactly across an in-flight race, or across a Git history ARC cannot witness, the
+  intended design is to stop and redo (fail closed) instead of writing an exact carry rule, and to state each such
+  stop's expected frequency and cost. A stop of that kind is not itself a finding; it is one where its frequency or
+  cost is unstated, or where the stop can record something wrong.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `review-inputs/draft-as-reviewed-by-the-previous-round.md`: the draft as the previous fix-check round read it.
+- `.arc/active/current/draft-review-evaluator-isolation.md`: the settled draft, after that round's repairs.
+- `.arc/active/current/cohort-review-right-sizing.md`: the cohort record of the work unit's group.
+
+The draft names other work units' drafts and inbound entries. Those records are not in this clone; a claim about
+their content is outside this pass and is not a finding.
+
+Key files, not necessarily complete:
+
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/review-materialization.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/review-result-reader.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/local-review-result.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/local-carrier.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/local-review-payload.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/gate-contract-v2-schema.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-attestation.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-outcome-receipts.ts`
+- `packages/arc-framework/src/scripts/review-gate/policy/review-policy-driver.ts`
+- `packages/arc-framework/src/scripts/review-gate/policy/review-additional-pass.ts`
+- `packages/arc-framework/src/scripts/review-gate/policy/standard-review.ts`
+- `packages/arc-framework/src/lib/store/kinds/review/outcome/`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-cancel-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-resume-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-pending-replay.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/reduce-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/native-extra-pass.ts`
+- `packages/arc-framework/src/scripts/review-gate/status-composition.ts`
+- `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts`
+- `packages/arc-framework/src/lib/store/kinds/review/integration-boundary/`
+- `packages/arc-framework/src/handlers/review-pre-publication-progress.ts`
+- `packages/arc-framework/src/lib/work-unit/verbs/publish.ts`
+- `packages/arc-framework/src/handlers/status.ts`
+- `packages/arc-framework/src/lib/compaction-seed/`
+- `packages/arc-framework/src/lib/store/create.ts`
+- `packages/arc-framework/src/handlers/recover.ts`
+- `packages/arc-framework/src/cli.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/operation-state-schema.ts`
+- `packages/arc-framework/src/lib/store/projection/command-hooks.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/live-context.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/lane-read-composition.ts`
+- `packages/arc-framework/src/lib/config/status-reader.ts`
+- `packages/arc-framework/src/lib/config/schema.ts`
+- `.arc/system/arc-config.yml`
+- `.arc/reference/strategies/arc/strategy-configurability-architecture.md`
+- `packages/arc-framework/src/scripts/review-gate/core/fixed-finding-pointers.ts`
+- `packages/arc-framework/src/scripts/review-gate/policy/standard-review-guidance.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/review-materialization.ts`
+- `packages/arc-framework/src/handlers/locus.ts`
+- `.arc/system/methods/review-chunking.md`
+- `packages/arc-framework/src/lib/recover/`
+- `packages/arc-framework/arc/system/.internal/harness-hooks/common/`
+- `.arc/system/methods/code-review.md`
+- `.arc/system/methods/code-review-standard.md`
+- `.arc/system/methods/review-triage.md`
+- `.arc/system/methods/adversarial-review.md`
+- `.arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md`
+- `.arc/system/workflows/arc/session-lifecycle/session-recover.md`
+- `.arc/reference/adr/adr-029-right-size-review-authority.md`
+- `.arc/reference/adr/adr-036-ground-planning-claims-then-review-adversarially.md`
+- `.arc/system/rules/DEV-RULES.ARC.md`
+- `.arc/system/rules/DEV-RULES.PROJECT.md`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/repository-target.ts`
+- `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-composition.ts`
+- `packages/arc-framework/src/scripts/review-gate/lane-progress.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/lane-read-composition.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/lane-history.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-composition.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-composition.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-completed-replay.ts`
+- `.arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md`
+- `.arc/system/workflows/arc/supplemental/run-errand.md`
+- `packages/arc-framework/src/handlers/review.ts`
+- `packages/arc-framework/src/handlers/review-pre-publication-progress.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/review-authority.ts`
+- `packages/arc-framework/src/lib/delivery/local-stores.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-review-subject.ts`
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The account of the change. The checked findings as the previous round reported them:
+
+```yaml
+findings:
+  - title: A chunked successor can count after reading only a historical report
+    severity: critical
+    locus: Draft lines 265–269, 333–342, and 650–661
+    evidence: >-
+      The draft permits an earlier producer's report to be named as assigned. The first chunked check requires
+      one assigned report of any kind. The second checks writer disclosures only for reports assigned from the
+      current pass. An aggregate that names one valid historical producer and no current contributor passes both
+      checks, even with an empty contributor list. `.arc/system/methods/code-review-standard.md` requires the
+      aggregate to consume the current chunk and seam reports.
+    rationale: >-
+      Attest can record this result as independent even when every statement is accurate. Requiring at least
+      one assigned report from the current pass closes this case using fields already in the request. Checking
+      complete partition coverage can still remain with the later work unit.
+    fails: Closure of finding 1. The revised minimum still admits a chunked aggregate with no current-pass input.
+
+  - title: A recorded replacement can make its discarded predecessor pass the historical lookup
+    severity: major
+    locus: Draft lines 267–269, 348–355, 431–435, and 657–661
+    evidence: >-
+      `replayReadyLocalAdmission` in `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts`
+      returns the same pending operation ID. `recordLocalReceiptConclusion` in
+      `packages/arc-framework/src/scripts/review-gate/lane-progress.ts` uses that ID as the attempt ID.
+      `createLocalReviewReceipt` in `runtime/local-attestation.ts` separately records the successful evaluator's
+      `reviewRunId`. Thus a stopped run A and its same-kind replacement B share an operation ID. Once B is
+      recorded, that ID is a terminal producer in the lane.
+    rationale: >-
+      A later successor handed A's unedited report can name the operation printed on A's saved request.
+      Membership succeeds against B, although the draft promises that A's report will trigger a separation
+      failure. For a historical local report, check the claimed run against the receipt for the named producer.
+    fails: Closure of finding 6. The lookup identifies an operation but cannot distinguish the two runs this design permits.
+
+  - title: A failed historical lookup can offer acceptance without the required account
+    severity: major
+    locus: Draft lines 259–269, 348–353, and 386–406
+    evidence: >-
+      An evaluator that marks a report assigned supplies its name and producer ID. Only a caller-directed
+      entry must describe what the evaluator read. Attest can subsequently reclassify the assigned entry as
+      caller-directed and offer acceptance. `.arc/system/methods/source-grounding.md` § Runner requires an
+      accepted separation failure to retain a note naming the reasoning that reached the evaluator.
+    rationale: >-
+      A report name and an unmatched ID can explain why lookup failed without saying what reached the reviewer.
+      The Owner then lacks the information the acceptance is supposed to preserve. Specify when the evaluator
+      supplies that line and bind acceptance to the completed account.
+    fails: New failure in the missing-producer repair. The acceptance path can record an incomplete disclosure.
+
+  - title: Normal resume can leave a saved stop waiting for an evaluator that has already returned
+    severity: major
+    locus: Draft lines 388–395, 456–461, and 636–639
+    evidence: >-
+      `.arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md` lines 42–46 and
+      `.arc/system/workflows/arc/supplemental/run-errand.md` lines 368–371 direct an interrupted session to
+      `arc review local resume`. In `packages/arc-framework/src/scripts/review-gate/runtime/local-resume-command.ts`,
+      `resumeLocalReviewFromWorkingState` returns `suspended / wait` for an unexpired pending operation without
+      a receipt. The draft checks scratch only before a launch from repeated prepare.
+    rationale: >-
+      A resumed session can have the correct operation ID and the saved request in the same checkout, follow
+      the prescribed wait, and never rediscover the Owner's outstanding choice. Have the session check for the
+      saved request when handling a pending resume as well as before launch.
+    fails: Propagation of finding 4. The recovery rule misses the documented interruption entry point.
+
+  - title: Repeated stops and evaluator changes can lose a discarded run's unique findings
+    severity: major
+    locus: Draft lines 388–395 and 431–447
+    evidence: >-
+      The draft keeps one request in a file named by operation ID until findings are settled or the review is
+      cancelled. `replayReadyLocalAdmission` in `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts`
+      preserves that ID on a same-kind rerun. If the rerun also stops, both requests need the same filename
+      before either set of findings has been compared with a recorded result. A different-kind rerun instead
+      requires cancellation, which the draft makes a reason to remove the file before that replacement runs.
+    rationale: >-
+      Neither case requires a lost checkout or a cleared scratch directory. Keep each unresolved run
+      discoverable under its operation, and retain its request across a replacement cancellation until its
+      findings have been settled.
+    fails: Closure of findings 3 and 4. The retention rule can discard the evidence its standalone approval route needs.
+
+  - title: The named publication reads can omit the last local result on initial output and on replay
+    severity: major
+    locus: Draft lines 480–490, 671–675, and 852–856
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/lane-progress.ts`, `readLaneProgressAcrossLineage`
+      filters attempts to the current head. `selectHistoricalOwnerAttempt` returns nothing when that head has
+      any attempt. In `policy/pre-publication-composition.ts`, `readLaneProgress` adds inherited pass counts
+      without returning ancestor attempts. On unchanged ready re-entry, `handleReviewPrePublication` in
+      `packages/arc-framework/src/handlers/review.ts` returns before composition. `advancedContinuation` in
+      `handlers/review-pre-publication-progress.ts` reconstructs the output from the saved boundary.
+    rationale: >-
+      An earlier-head local receipt can disappear behind a current-head attempt in the same Candidate. A
+      session replaying an already-ready Candidate also bypasses the proposed composition read entirely.
+      Specify how both ready outputs obtain the last local receipt from the complete current and inherited
+      owners. Reserve “no local review in this lane” for a history that was actually checked.
+    fails: Behavioral grounding and propagation of finding 2. The selected command works with a staged checkout, but the named data paths do not cover the promised history and replay.
+
+  - title: The Errand merge interlock never asks for the new disclosure line
+    severity: major
+    locus: Draft lines 491–494, 671–675, and 717–725
+    evidence: >-
+      `.arc/system/workflows/arc/supplemental/run-errand.md` line 434 calls `arc review status` for the final
+      head. Its integration interlock at line 455 enumerates what the session presents. Neither calls lane
+      read or requests the local disclosure. The draft leaves status unchanged and omits `run-errand.md` from
+      the workflow edits.
+    rationale: >-
+      A session resuming at the merge checkpoint can follow every instruction and present the request without
+      the line. Add the lane read and its presentation to the full-protection Errand checkpoint where the
+      Owner makes the decision.
+    fails: Propagation of finding 2. The command produces the line, but its stated workflow consumer never reads it.
+
+  - title: A standalone fix can invalidate the replacement's outstanding findings response
+    severity: major
+    locus: Draft lines 439–448 and 640–646
+    evidence: >-
+      `.arc/system/methods/code-review.md` § Author check lets standalone approval proceed through fixes,
+      verification, and commit. The draft opens that route as soon as the replacement result arrives, including
+      when the replacement has distinct findings of its own. In
+      `packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts`, `respondToResolvedReviewCommand`
+      confirms the target before preparing even the first response proposal. For an Errand whose head already
+      moved, `staleErrandResponseEnvelope` in `runtime/respond-errand-context.ts` returns `stale-target / stop`.
+    rationale: >-
+      If the Owner approves a discarded-run fix first, committing it can strand the replacement's producer-backed
+      findings on the old head. The standalone report can be presented independently. Its performance needs an
+      ordering rule when the replacement has an exact-head response outstanding.
+    fails: New failure in the repair for finding 3. Both approval routes exist, but one can invalidate the other.
+
+  - title: Losing scratch can cost an entire chunked pass
+    severity: major
+    locus: Draft lines 453–469 and 829–831
+    evidence: >-
+      The draft prices a forgotten stop plus a cleared scratch folder as one evaluator run.
+      `.arc/system/methods/adversarial-review.md` § Kept prompts and reports places the chunk, seam, and
+      aggregate reports in scratch. `.arc/system/methods/code-review-standard.md` requires fresh bounded
+      evaluators and their reports as inputs to the aggregate. The draft itself records no chunks in ARC.
+    rationale: >-
+      If those files disappear together, rerunning the aggregate alone cannot reconstruct its inputs. Price
+      the lost-file case separately for a whole-target review, a chunked pass with reusable reports, and a
+      chunked pass whose reports are gone. The contributor-frequency estimate also assumes compaction is the
+      only way to lose an answer, although a separate evaluator session can end after returning an incomplete
+      disclosure.
+    fails: Closure of finding 8 under the Owner's stop-and-redo bar. The cost omits supported reruns and the frequency basis excludes an unmeasured cause.
+
+  - title: Acceptance can become stale while the reviewed branch stands still
+    severity: major
+    locus: Draft lines 449–465 and 632–635
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/hosts/local/repository-target.ts`, `deriveFromCheckout`
+      recomputes the merge base against the local base ref. `confirmLocalReviewTarget` compares the resulting
+      target ID. `createReviewTarget` in `core/gate-contract-v2.ts` includes the diff-base coordinates in that
+      identity. If base takes an intermediate commit already on the reviewed branch, its merge base can change
+      with no change to the reviewed HEAD.
+    rationale: >-
+      Attest already fails closed in this case. The estimate attributes stale acceptance solely to a commit
+      elsewhere on the waiting branch. Include base-only target movement in the expected incidence and full-review
+      cost, or state that its incidence is unknown. No history-carry rule is needed.
+    fails: Closure of finding 8 under the Owner's stop-and-redo bar. One cause of the existing redo has no frequency assessment.
+
+  - title: Delivery-member attestation still checks the live member binding
+    severity: minor
+    locus: Draft lines 409–412, 462–476, and 604–605
+    evidence: >-
+      `confirmLocalReviewTarget` verifies a member's pinned commits without checking checkout dirt. Before
+      appending a new receipt, `attestLocalReviewFromWorkingState` also resolves authority.
+      `authenticateMember` in `packages/arc-framework/src/scripts/review-gate/hosts/local/review-authority.ts`
+      uses `resolveMemberByVehicle`, and `stateMemberMatches` in
+      `packages/arc-framework/src/lib/delivery/local-stores.ts` requires the live member head to equal the
+      admitted head.
+    rationale: >-
+      A rebuilt member whose recorded head changed can be refused before append even while its old commits
+      resolve. Qualify the assertion that acceptance records against the old head, and scope the clean-checkout
+      statement to checkout-derived targets. The decision to preserve the existing member authority checks holds.
+    fails: "none: correction, no decision rests on it"
+
+  - title: Resume can return a findings action for a recorded review
+    severity: minor
+    locus: Draft lines 420–422 and 473–479
+    evidence: >-
+      `resumeEndedLocalReview` in `packages/arc-framework/src/scripts/review-gate/runtime/local-resume-command.ts`
+      returns `respond-to-findings / respond` with a response plan when the receipt has findings and no approved
+      disposition. The working-state receipt path makes the same distinction. The table describes resume as
+      “complete, with the line” for every recorded result.
+    rationale: >-
+      State that resume preserves its existing action and adds the line to the recorded result. That covers an
+      outstanding findings response as well as `review-complete / reduce`.
+    fails: "none: correction, no decision rests on it"
+```
+
+Approved actions, in the report's order:
+
+1. A chunked successor reading only a historical report: `fix`. Design, In a chunked pass (What attest's checks
+   establish). The report the aggregate must name is one of its own pass.
+2. A recorded replacement and its predecessor; 3. acceptance without the account: the lookup in the lane's history is
+   withdrawn. Decisions; Design, The disclosure (the "Assigned" paragraph; a separation failure) and In a chunked pass
+   (the table's Successor row; A successor's earlier findings); Alternatives; Scope boundary. Attest checks nothing
+   about earlier findings handed to a successor; that check is placed with another work unit.
+4. Normal resume and the saved stop; 5. repeated stops and evaluator changes: the rules for the session's kept file
+   are withdrawn. Decisions; Design, What attest does (A stop writes nothing) and Every way a run ends (the table; the
+   first cost); Alternatives; Scope boundary. The loss is stated with its cost and expected frequency.
+6. The publication reads: `fix`. Decisions; Design, Where the line is shown (At the stop before publication), Stored
+   records and What each command does; Coordination; Size. The command adds the line each time it writes a
+   publish-ready result and stores nothing.
+7. The Errand merge interlock: `fix`. Design, Where the line is shown (On a clean checkout); Size.
+8. A standalone fix and the outstanding response: `fix`. Design, Every way a run ends (Findings of a run that was not
+   recorded).
+9. Losing scratch; 10. acceptance stale while the branch stands still: `fix`. Design, Every way a run ends (the three
+   costs).
+11. Delivery-member attestation; 12. resume's action for a recorded review: corrected in the text. Design, What attest
+    does (Every vehicle), Every way a run ends (the table's first row) and Where the line is shown (the first entry).
+
+Other approved changes: Grooming Status; First-run scenarios reworded to match the actions above.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
