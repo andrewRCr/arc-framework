@@ -228,6 +228,18 @@ reviewed versions.
     - Y3: the `lane-moved` stop is added to D3's list, with its frequency and cost.
     - Y4: D4's closing note.
     - Fix check round 5 since pass 2, its brief carrying the scoped rule (c).
+- Fix check round 5 since pass 2: prompt `c207a094…`, report `64463977…`, settled spec `c529e259…`. 3 major and 1
+  minor. Z4 is a correction. Z1 to Z3 are the same cause as Y1 to Y3, D3's per-stop account, which each round corrected
+  and extended. Distinct causes since pass 2: 5, 5, 3, 2, 1, 1. D3's handling of a review under way has drawn findings at
+  five looks since 7:12 pm.
+- **Approved** (the Owner, 8:56 pm CT, "yes, agreed"):
+    - **The cut-back, text only, no behavior lost.** D3's "What stays" is one statement: apart from the list checks,
+      the change removes no stop the code computes for a review under way, on any backend and whichever read sees it
+      first. It names its stops by example and gives one frequency and cost. Errand status keeps every refusal reached
+      before the policy runs, and criterion 6 follows. The exact cases moved to this inventory as tests.
+    - **Z4:** D4's closing note.
+    - **Pass 3 of the spec review, over `Heavy`'s cap of 2.** A fresh complete pass on Codex, its brief carrying the
+      7:21 pm bar (a) and the scoped rule (c).
 
 ### Test inventory from the spec review
 
@@ -253,11 +265,16 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - An Errand claim with recorded progress and zero completed passes at a moved head reads `settled` (today
       `review-required`).
     - An Errand claim at its pass ceiling with no override reads `settled` (today `approval-required`).
-    - An Errand claim at its pass ceiling with a mismatched override, where the earlier result is unavailable, reads
-      `blocked`, as today (`missingHistoricalResultObligation`). Test it apart from the case above.
-    - An Errand claim at its pass ceiling with a mismatched override, where the earlier result is readable, reads
-      `settled`: the empty list resolves `no-op` before the override is checked, and the `review-required` fallback
-      settles. Build the fixture with a readable predecessor, or this case and the one above pass on the same route.
+    - An Errand claim at its pass ceiling with a mismatched override keeps any refusal reached before the policy runs.
+      Test each route, with an exact open pull request at a moved head and the override naming the old head:
+        - On the native (off-branch) backend, the pass grants are read first and `validateTarget` refuses the
+          override, which status reports as `blocked`, as today.
+        - On the in-repo backend with the earlier result unavailable, `missingHistoricalResultObligation` returns
+          `blocked`, as today.
+        - On the in-repo backend with a readable earlier result whose review does not carry
+          (`readCarriedErrandReview` returns none), the empty list resolves `no-op` before the override is checked,
+          and the `review-required` fallback reads `settled`. A carried review would settle the claim before the
+          policy, so the fixture must not carry.
     - An Errand claim with a terminal result at the current head reads `settled`.
     - An Errand claim whose latest attempt at its head is pending, or has findings not yet answered, reads `settled`
       (today a bare `review-required`). This is the dropped Errand review that D4 states as a limit.
@@ -267,8 +284,13 @@ commands, not policy helpers; this list is where task generation starts, not a c
 - **`arc review pre-publication` with `[]` (criteria 6 and 7).**
     - With a pending lane review or a pending findings response, pre-publication keeps today's stop
       (`refusePendingLaneReview`, and the pending-response branch of `projectPrePublicationReview`).
-    - A lane attempt that lands between pre-publication's readiness read and its write gives `lane-moved`
-      (`persistPrePublicationOutcome`); the next pre-publication call stops on the pending review.
+    - A racing prepare's lane attempt meets whichever check reads it first.
+        - Landing before composition reads lane progress, it meets the pending-review stop in the same call.
+        - Landing after that read and before the readiness write, it meets the locked recheck, which refuses with
+          `lane-moved` (`persistPrePublicationOutcome`). Admit it after the composition read to exercise this case.
+        - Landing after the readiness write, it meets `arc publish`'s comparison of live progress with the saved
+          boundary, which refuses and sends the work back to pre-publication. This needs a prepare that a
+          publish-ready boundary admits, such as an Owner-authorized additional pass.
     - A work unit that retains a local attempt reaches `candidate-publish-ready` with no reservation. Today composition
       rejects the attempt's source in `validateConfiguredAttempts`.
     - A stored hosted reservation restores its own sources when the boundary is composed again: from a pending boundary,
