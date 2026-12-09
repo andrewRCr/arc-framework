@@ -1,0 +1,127 @@
+findings:
+  - title: An aggregate can count without a disclosure from a contributor it identifies
+    severity: critical
+    locus: "Draft lines 243–254, 284–302 and 311–325, the assigned-report check and the acceptance rule."
+    evidence: >-
+      `.arc/system/methods/code-review-standard.md` lines 48–60 makes the aggregate consume the contributing reports and treats the whole series as one attempt. The draft requires five answers from each contributor. When the aggregate names an assigned report whose run is missing from the contributor list, however, attest classifies it as a separation failure, which the Owner can accept.
+    rationale: >-
+      Suppose the aggregate names reports A and B, but the relay supplies only A's disclosure. ARC already has evidence that B contributed. Accepting the mismatch would count the pass without knowing whether B worked on the change, even though an author's run can never count. Distinguish a known contributor's missing answers from an extra report the evaluator received outside its assignment. This check needs no independently verified partition map.
+    fails: "Design-audit mechanism validity and readiness criterion 1. The acceptance path overrides a stated non-waivable condition."
+
+  - title: A fresh successor can inherit disclosed author reasoning under an independent label
+    severity: major
+    locus: "Draft lines 153–164, 218–229, 246–270 and 319–325, verbatim finding locations and run-bound acceptance."
+    evidence: >-
+      `ReviewFindingLocusSchema` in `packages/arc-framework/src/scripts/review-gate/core/finding-records.ts` accepts free text. `projectFixedFindingPointers` retains the locus, and `localReviewerInstructions` in `core/local-prepare.ts` prints it for complete and incremental successors. The draft explicitly retains that wording and limits the fourth disclosure statement to material beyond ARC's printed instructions.
+    rationale: >-
+      An earlier evaluator can explicitly quote the author's preferred fix in a locus and have that run accepted. The successor then sees the attributed quotation in ARC's instructions and can truthfully report an empty caller disclosure. The earlier acceptance is bound to a different operation. The decision to print the location settles what the successor sees. The draft still needs to reconcile the resulting independent label with its promise about runs that receive author reasoning.
+    fails: "Design-audit goal coverage and source-grounding propagation across successor reviews."
+
+  - title: A chunked successor has two incompatible tests for assigned findings
+    severity: major
+    locus: "Draft lines 239–251, 292–294 and 494–497, assigned reports on successor passes."
+    evidence: >-
+      `.arc/system/methods/adversarial-review.md` lines 385–388 and 671–674 supplies prior findings on successor passes. `.arc/system/methods/review-chunking.md` lines 69–72 assigns carried material findings to the relevant chunk or seam. The general disclosure rule admits an earlier recorded lane result. The seam-and-aggregate rule requires every assigned report to belong to a contributor in the current list.
+    rationale: >-
+      A seam on a successor pass can receive a prescribed finding from a recorded predecessor whose evaluator did no work on this pass. Checking lane history admits it. Checking current contributors alone stops it. Specify how a chunked successor receives and identifies that predecessor input, and apply the same rule to its label and to attest.
+    fails: "Readiness criterion 1. Two implementations give the same prescribed input different standing."
+
+  - title: The supported adversarial-review carrier has no report field for the disclosure
+    severity: major
+    locus: "Draft lines 258–260, 282–295 and 542–550, evaluator-authored reports and the method changes."
+    evidence: >-
+      `.arc/system/methods/code-review-standard.md` lines 74–77 permits a local carrier to use `adversarial-review`. `.arc/system/methods/adversarial-review.md` lines 126–144 defines its canonical report as `findings`, `withstood` and a one-line `verdict`. Its prompt at lines 197–201 requires that exact shape. The draft requires five statements in the evaluator's report and a child-authored summary for a higher seam.
+    rationale: >-
+      A compliant child can return the exact requested report and omit material its parent must relay. Another adapter could extend the report or collect a separate evaluator-authored response. Those choices affect what the primary validates, what reaches the seam verbatim and whether attest stops. Define the local-carrier form at the method that supplies the output contract.
+    fails: "Design-audit system coherence and source-grounding propagation to a supported carrier."
+
+  - title: Session re-entry can lose the pending accept-or-rerun decision
+    severity: major
+    locus: "Draft lines 317–349 and 446–452, a separation stop that writes nothing."
+    evidence: >-
+      `recordPreparedLocalAdmission` in `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts` records a pending lane attempt before evaluation. With that attempt and no receipt, `resumeLocalReviewFromWorkingState` in `runtime/local-resume-command.ts` returns `suspended / wait` while live. `replayReadyLocalAdmission` returns `ready / launch-review` with the original instructions.
+    rationale: >-
+      If the authoring session loses context after the refusal and before the Owner answers, the durable state looks exactly like a review still in flight. Resume can wait for an evaluator that already returned. Prepare can launch the replacement the session was forbidden to choose itself. Name how re-entry recovers the report and outstanding question, or what it does when it cannot. The retained pending attempt also corrects the claim that a stopped run has no lane attempt.
+    fails: "Design-audit failure behavior and readiness criterion 1 at the Owner's decision."
+
+  - title: A recorded findings receipt can already be too stale for ordinary disposition
+    severity: major
+    locus: "Draft lines 330–337 and 480–485, routing findings according to receipt presence."
+    evidence: >-
+      `attestLocalReviewFromWorkingState` in `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts` lines 409–427 can return `stale-target` with `receiptRecorded: true`. `resumeEndedLocalReview` checks the target before returning a response plan. `resolveResponsePosition` in `runtime/respond-command.ts` lines 2167–2179 refuses an initial response when the target moved materially and no current Candidate lineage or verified fix covers it.
+    rationale: >-
+      A head move immediately after append leaves a genuine producer whose findings cannot go through the promised ordinary response at the new head. The draft handles the move immediately before append. Settle the other side of that race too, preserving the old producer and identifying how findings still present in current source reach the Owner.
+    fails: "Design-audit failure behavior and source-grounding of the disposition route."
+
+  - title: Receipt presence sends successful chunk findings to standalone triage too
+    severity: major
+    locus: "Draft lines 284–287 and 330–336, the rule for reports without a receipt."
+    evidence: >-
+      `.arc/system/methods/code-review.md` lines 199–201 attests only the aggregate. `.arc/system/methods/code-review-standard.md` lines 53–60 gives the aggregate the structured child reports and assigns the resulting whole-target review one logical attempt. A successful child report therefore has no individual receipt, including when the aggregate records its finding.
+    rationale: >-
+      Applied literally, the no-receipt rule presents that finding once from the child and again from the recorded aggregate. Reading the listed examples as limited to discarded reports produces one approval instead. State which report owns triage when a child was incorporated, and reserve separate handling for findings that would otherwise lose their route.
+    fails: "Readiness criterion 1 and design proportionality. The two readings require different numbers of Owner approvals."
+
+  - title: A missing authorship answer leaves standalone triage without a truthful runner label
+    severity: major
+    locus: "Draft lines 230–231, 271–272, 313–316 and 330–336."
+    evidence: >-
+      The draft permits `cannot say` for any statement and also accepts an absent disclosure as input to the missing-disclosure stop. `createLocalChangeSetCarrier` in `packages/arc-framework/src/scripts/review-gate/core/local-carrier.ts` checks distinct declared identities. `.arc/system/methods/source-grounding.md` lines 125–138 determines authorship from actual participation.
+    rationale: >-
+      An evaluator can return a real finding and then be unavailable to answer whether it continued the author's conversation. The finding still needs verification. Neither the distinct identity nor the absent fifth answer establishes the standalone label the draft requires. Define how the report records unknown authorship without granting coverage or losing the finding.
+    fails: "Design-audit failure behavior for the missing-disclosure stop."
+
+  - title: A contributor's “cannot say” answer can waste the rest of a chunked pass
+    severity: major
+    locus: "Draft lines 271–272, 296–300, 311–315 and 471–473."
+    evidence: >-
+      The contributor-return step checks for an author or a separation failure. The separate missing-disclosure rule makes `cannot say` sufficient to refuse the final result. `.arc/system/methods/adversarial-review.md` lines 559–574 retains unaffected coverage and reopens work for the specific gap.
+    rationale: >-
+      When the first child returns `cannot say`, the session already knows that the proposed aggregate cannot be recorded. The stated early check still allows dependent seams and the aggregate to run. Apply the missing-answer remedy when the child returns and identify which dependent work must be repeated. This avoids a predictably unusable aggregate without introducing another record.
+    fails: "Design proportionality, missed composition with the existing contributor check."
+
+  - title: Schema output still enters project-dependent CLI hooks
+    severity: major
+    locus: "Draft lines 382–393 and 456–459, the exception for schema output in a review root."
+    evidence: >-
+      In `packages/arc-framework/src/cli.ts`, `review local attest --schema` selects schema output inside its action. Before that action, the program runs the dev-build hook and the hook installed by `registerProjectionHooks`. In `src/lib/store/projection/command-hooks.ts` lines 38–50, the latter binds the checkout, checks tracked state, starts projection and reports diagnostics. `findTrackedStateRoots` in `src/lib/store/selection.ts` reads the checkout's Git tree.
+    rationale: >-
+      Letting a schema request pass the new root guard still runs the later hooks. A static schema can consequently read project state or return a project-specific refusal before printing. Specify how the permitted schema output is served without those hooks, or narrow the exception. A normal schema request in a review root is enough to distinguish the behaviors.
+    fails: "Source-grounding of the claim that the exception reads no project state, and design-audit mechanism validity."
+
+  - title: Active Codex hooks can remain silent after the seed refusal
+    severity: major
+    locus: "Draft lines 409–423 and 463–475, the post-compaction success scenarios."
+    evidence: >-
+      In `packages/arc-framework/arc/system/.internal/harness-hooks/common/codex-recovery-marker.mjs`, `writeFallbackPendingMarker` calls `resolveRepoRoot` and writes under the primary checkout's `.arc/user/.internal`. `pre-compact-seed.mjs` lines 28–42 catches write failures and exits successfully. `post-tool-use-recover.mjs` and `user-prompt-recover.mjs` both exit without an instruction when they claim no marker.
+    rationale: >-
+      A separate session can have active hooks and write access to its review root while the primary checkout is read-only. The child seed command is refused, its output is hidden, and the fallback marker cannot be written. The evaluator receives neither the refusal nor the clear command. Qualify the success signal by successful marker creation and define the launch instruction that applies in this silent case.
+    fails: "Design-audit load-bearing assumptions and readiness criterion 2 for the motivating compaction scenario."
+
+  - title: A publish-ready Candidate need not have a local receipt whose line can be shown
+    severity: major
+    locus: "Draft lines 353–363, 371–375 and 505–506, publication re-entry through the lane read."
+    evidence: >-
+      `projectPrePublicationReview` in `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-procedure.ts` lines 217–245 can emit `candidate-publish-ready` with a hosted reservation or an Owner-accepted terminus. `readNextContext` in `runtime/lane-read-composition.ts` returns before reading a result when there is no terminal producer. `projectReviewLaneRead` in `lane-read.ts` then permits `lastLook: null`.
+    rationale: >-
+      A resumed session can reach the publication ask without any local evaluator having run. “Disclosure not recorded” is already assigned to an older receipt and would imply a run in this case. Specify what the ask shows when no local receipt applies, distinct from an older receipt with no disclosure. This needs no change to publication authority.
+    fails: "Readiness criterion 2 and source-grounding of the claimed presentation path."
+
+  - title: The pending-review upgrade decision lacks an explicit ADR disposition
+    severity: minor
+    locus: "Draft lines 183–185, 199–210 and 642–643."
+    evidence: >-
+      The draft settles cancellation and re-preparation at landing and rejects a compatibility marker. `.arc/system/rules/DEV-RULES.PROJECT.md` lines 182–185 supplies the pre-release rationale. `.arc/system/methods/assess-draft-readiness.md` lines 40–59 requires a disposition for every settled decision and permits a reasoned `none`. The draft's disposition list omits this decision.
+    rationale: >-
+      The operational choice is clear. Recording whether the new ADR covers it or whether it is temporary under the pre-release posture would let the specification carry the decision without guessing.
+    fails: "Readiness criterion 4, a needs-detail gap."
+
+withstood:
+  - >-
+    Binding acceptance to the operation ID and normalized result distinguishes two preparations even when their submitted evaluator JSON is identical. `normalizeLocalReviewResult` fills omitted bindings and rejects supplied mismatches. Both attestation replay paths compare the reconstructed receipt with the recorded one.
+  - >-
+    The owning-checkout relay resolves the detached-root submission problem. `ensureCheckout` creates a detached worktree, and `resolveLocalReviewVehicle` requires an authenticated work unit or Errand. The revised design gives the evaluator no need for attestation authority in that root.
+  - >-
+    Keeping the disclosure on the receipt composes with both storage paths. `localResultDigest` and `reviewOutcomeResultDigest` include the receipt in their digest inputs, so a changed disclosure changes the producer result to which dispositions bind.
+
+verdict: "Andrew, the draft is not formalization-ready. Attest can count a known contributor without its required answers, and the report, recovery and re-entry paths still have materially different outcomes. Whole-artifact independent pass. No author-side session files loaded."
