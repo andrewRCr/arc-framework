@@ -52,8 +52,9 @@ text as re-scoped; publication requiring each member's review closed at its head
 
 **Open:**
 
-1. The driver's three detail choices (§ D10, Open), for the Owner.
-2. D1's wording, which goes to right-sizing before either spec fixes it.
+1. The driver's four detail choices (§ D10, Open), for the Owner.
+2. Settled: right-sizing read § D1's wording against its section and found that it agrees (`create-spec.RORS`, 8:56 am
+   CT); it stands as proposed above.
 3. The parts that wait on right-sizing's spec review, whose pass 1 has run since 8:16 am CT: the hosted-read and stop
    parts of § D11; § D8's boundary carry and the fix response's diff base; § D9's review carry; § D3's
    pre-publication request sites; § D6's head binding. Each is written below as an obligation on right-sizing's design,
@@ -63,8 +64,8 @@ text as re-scoped; publication requiring each member's review closed at its head
    `1e198d444`. Under the review bar in force, a claim about today's code is material only where a decision rests on
    it.
 6. The route-outs whose receiver is to be confirmed (§ Coordination).
-7. **The boundary.** The forecast crosses the project's size marks, so the decision returns to the Owner, with the cut
-   the seams suggest beside "stays one WU" (§ Boundary and Class), after `project-manager.ARC`'s route-out check.
+7. **The boundary.** The forecast crosses the project's size marks, so the boundary decision returns to the Owner:
+   "stays one WU" with chunked review, or the cut the seams suggest (§ Boundary and Class).
 
 **Next:** settle Open 1 and Open 7 with the Owner; then `create-spec`, re-deriving the spec from this draft, with the
 Open 3 parts after right-sizing's spec review; then a full adversarial pass and Gate 1.
@@ -109,12 +110,15 @@ copy's exclusion. It lands single-branch (the Owner, 8:35 am CT), so its deliver
 stack members, and the first stack follows it. The 2026-09-15 widening past `evidence-applicability`'s narrower
 successor boundary stands.
 
-**Size evidence, a forecast to be measured at the spec.** About 14,000–17,000 changed lines: § D11 about 5,000 (the
-private-plan admission, the nine record reads replaced, the acknowledgement, the scope choice, the disclosure, the
-hosted part); § D9 about 2,500; § D10 about 2,000; § D2 about 1,500; § D12 about 1,000 changed beside about 3,000
-removed; § D8 about 1,000; § D3 and § D6 about 800 each; § D13 about 300. The superseded spec ran to 2,949 lines, and
-the re-derived one is forecast past 1,500. Both cross the project override's marks (`assess-boundary-fit`), so
-"stays one WU" needs the Owner's decision and a recorded reason that one review of the whole change set can hold it.
+**Size evidence.** The spec mark is crossed on the carried text alone. The superseded spec, at 2,949 lines, gave
+§ D2, § D3, § D8 and § D9 about 525 lines, and the criteria, alternatives and cross-cutting sections they rely on run
+longer; five deliverables are new. The change set is a rough estimate from the deliverables' reach, unmeasured and to
+be measured at the spec: about 14,000–17,000 changed lines, § D11 the largest at about 5,000 (the private-plan
+admission, the nine record reads replaced, the acknowledgement, the scope choice, the disclosure, the hosted part),
+then § D9 and § D10, with § D12's removal mostly deletion. Both cross the project override's marks
+(`assess-boundary-fit`), so "stays one WU" needs the Owner's decision and a recorded reason that one review of the
+whole change set can hold it. The Owner's 8:35 am CT decision settled the delivery shape, a single branch rather than a
+stack. It did not settle this boundary.
 
 **The cut the seams suggest.** Three parts, each landable on its own, separated by the two gates this design already
 waits on:
@@ -126,9 +130,14 @@ waits on:
 - **The Candidate record leaves the stack:** § D12 — about 1,000 lines changed. It waits for the move and for
   `store-format-boundary` in base.
 
-What a cut costs: one more review cycle each, and planning coordination between the parts. What it buys: each review
-holds one part, and the first part's settled design need not wait for right-sizing's spec review. The first stack
-follows the second part either way.
+What a cut costs: one more review cycle and one more landing for each part, and planning coordination between them.
+What it buys: each review holds one part, and the first part's settled design need not wait for right-sizing's spec
+review. It buys no earlier use. The first stack follows the second part either way, so the first part alone changes
+nothing a user runs.
+
+**Lean: stays one WU, reviewed in chunks**, the treatment the Owner gave `frontline-lane-removal` and right-sizing for
+their size. The reason one review can hold the change set is that it is reviewed in chunks along the three parts above,
+each chunk read whole, with a seam review across them. No part has value on its own.
 
 **`Class: Heavy`**, confirmed rather than ratcheted. A design must be authored across authoring, review and stored
 state before a competent engineer can start, and every piece composes existing substrate: Git's rebase and `rerere`,
@@ -277,9 +286,9 @@ contribution proof. It replaces D4; D4's ID is retired and not reused.
   checkout with Git's conflicted state; the previous chain stays usable until the last bind, and the typed continue
   resumes where Git's `--continue` would.
 - **Turns `rerere` on by default and seeds it from the top's own base merges** in the chain's window, as Git's
-  `rerere-train` does, so the top's recorded resolution replays on a first build; a replayed resolution still stops for
-  a check before the continue. The override is the project's setting or the operator's flag. Tried on 2026-12-09 in a
-  scratch repository: a member whose replay onto the merged base conflicted took the top's own resolution from
+  contributed `rerere-train` script does, so the top's recorded resolution replays on a first build; a replayed
+  resolution still stops for a check before the continue. The override is the project's setting or the operator's
+  flag. Tried on 2026-12-09 in a scratch repository: a member whose replay onto the merged base conflicted took the top's own resolution from
   `rerere`, while an edit the merge carried beyond its conflict reached no member and differed only in the final tree,
   which is what the comparison above exists to stop. Replay holds where the member's conflict text matches the top's;
   where a later member also changed the lines, it does not, and the conflict is resolved again.
@@ -304,17 +313,22 @@ binding record and `construct --continue`, and construct's workspaces (§ What w
 
 **What the project loses.** A conflict the top's base merge already resolved is resolved again in each member it
 reaches where `rerere` holds no match — where a later member also changed the conflicted lines; about a third of
-recorded refresh and absorption merges carried a resolution. Reduced by seeded `rerere`, not gone. It comes back when `history-policy` makes the top rewritable and members become interior
-refs, on the count's trigger above.
+recorded refresh and absorption merges carried a resolution. Reduced by seeded `rerere`, not gone. It comes back when
+`history-policy` makes the top rewritable and members become interior refs, on the count's trigger above.
 
 **Open, for the Owner:**
 
-1. **A member's commits.** Lean: keep the top's commits as Git replays them, authorship preserved by Git with no ARC
+1. **What a rebuild does with the top's base merges.** Lean: replay only the top's non-merge commits onto the newest
+   base the top absorbed, then stop on any content the replay left out because it lived only in a base merge, naming
+   the path and the member it belongs in, for the agent to amend (above). The alternatives are strictly worse. Keeping
+   the merges in the members puts base content into a non-terminal member's pull request. Cutting each member's tree
+   from the top's is the constructor that went.
+2. **A member's commits.** Lean: keep the top's commits as Git replays them, authorship preserved by Git with no ARC
    commit writing, the pull request showing the history the author wrote; squashing is the host's merge method's job.
    The alternative, one squashed commit per member, needs ARC to write the message and keep authorship.
-2. **The bound correction route's rebuild.** Lean: the rematerialize route's recut of the suffix, from the selected
+3. **The bound correction route's rebuild.** Lean: the rematerialize route's recut of the suffix, from the selected
    member up with the fix already on the top, goes through the driver; § D8 makes the route reach it.
-3. **Where the count is recorded.** Lean: the driver's delivery operation record, one outcome per member (`none`,
+4. **Where the count is recorded.** Lean: the driver's delivery operation record, one outcome per member (`none`,
    `replayed`, `resolved`) — an addition.
 
 ### D13 — No review copy on any member
@@ -454,7 +468,7 @@ Said at the opening, as the in-force rule asks:
   shapes at the spec.
 - **Narrowing and removal,** all in § D12 and behind `store-format-boundary`: the Candidate kind, retired; the
   `candidate-member` binding in `review/evidence` (`ReviewEvidenceBindingSchema`); and the Candidate identity on
-  `review/integration-boundary`'s delivery arm (`delivery-status-required`, the delivery review termini), a kind
+  `review/integration-boundary`'s delivery arm (its `candidateId` at `delivery-status-required`), a kind
   right-sizing's D1.17 also changes, so the two raises of that kind are sequenced with it.
 - **Dropped:** renaming `delivery-gates/` to `delivery-checkouts/`, cosmetic once gates go. It would have been safe
   anyway: an older build's reaper that finds the private ref but no checkout at the old path returns
@@ -529,7 +543,7 @@ beside it with its reason.
   absorbed a base, including after a partial landing: disjoint movement reaches the terminal alone and every unselected
   member proves a mechanical reapplication; overlapping movement rebuilds the unlanded chain through the driver; and an
   entangled chain clears through the refresh its stop names, whether that restack is clean or conflicts (§ D8, § D9,
-  § D10; its rebuild clause rests on § D10's Open 2).
+  § D10; its rebuild clause rests on § D10's Open 3).
 - **17, stands,** its "not carried" read as right-sizing's comparison owing a read (§ D9).
 - **18, amended:** a first cut anchors every member on the newest base the top absorbed, so only the terminal carries
   an absorption. A fixture shaped like `4ae7872f35` rebuilds complete with each member's content in the member it
