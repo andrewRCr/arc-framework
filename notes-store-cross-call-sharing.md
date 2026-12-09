@@ -832,31 +832,31 @@ removes Git processes leaves the decoding.
 
 A spawn record of the same command gives two cuts of its 1,993 starts. By the caller that made each start:
 
-| Starts | Caller                                                                                                   |
-| -----: | -------------------------------------------------------------------------------------------------------- |
-|    819 | Tip listings under `artifactAliasTransitions`, one lookup per alias candidate.                           |
-|    353 | `revalidateLifecycleRecords`: 177 tip listings and 176 batch readers, one read per acquired record.      |
-|    222 | The store pull's own Git work (`probeStoreUserPull`): 208 ref listings, the `fetch` and 13 others.       |
-|     96 | `readTerminalReferenceAliases`' history walks: 32 listings and 64 `rev-list`.                            |
-|   ~125 | Tip listings from about 90 other store operations, each its own `withRefOperation`.                      |
-|   ~330 | `cat-file --batch` readers (`NativeBatchReader`) those operations open, one per operation.               |
-|     23 | `git worktree list` under `scanRegisteredWorktrees`, 14 of them one per unit in `deriveStoreInFlight`.   |
-|     28 | `findTrackedStateRoots`: 22 from the fan-out's visits to 11 checkouts, two starts a visit.               |
+| Starts | Caller                                                                                                 |
+| -----: | ------------------------------------------------------------------------------------------------------ |
+|    819 | Tip listings under `artifactAliasTransitions`, one lookup per alias candidate.                         |
+|    353 | `revalidateLifecycleRecords`: 177 tip listings and 176 batch readers, one read per acquired record.    |
+|    222 | The store pull's own Git work (`probeStoreUserPull`): 208 ref listings, the `fetch` and 13 others.     |
+|     96 | `readTerminalReferenceAliases`' history walks: 32 listings and 64 `rev-list`.                          |
+|   ~125 | Tip listings from about 90 other store operations, each its own `withRefOperation`.                    |
+|   ~330 | `cat-file --batch` readers (`NativeBatchReader`) those operations open, one per operation.             |
+|     23 | `git worktree list` under `scanRegisteredWorktrees`, 14 of them one per unit in `deriveStoreInFlight`. |
+|     28 | `findTrackedStateRoots`: 22 from the fan-out's visits to 11 checkouts, two starts a visit.             |
 
 By the probe at the root of each start's stack:
 
-| Probe (root frame)                       | Starts | Store reads behind them                         |
-| ---------------------------------------- | -----: | ----------------------------------------------- |
-| `runCurrentWuReconcileSessionProbe`      |    872 | 821 lookups, 3 listings, 16 history listings    |
-| `createStoreUserReferencePrepareContext` |    232 | 179 reads, 4 lookups, 17 history listings       |
-| `probeStoreUserPull`                     |    248 | 205 sync-ref captures, the fetch, a fan-out     |
-| `runStaleWorktreeSweep`                  |     26 | 22 lookups, 3 listings                          |
-| `deriveStoreInFlight`                    |     19 | 2 listings, 14 `git worktree list`              |
-| `runDerivedLocusStateProbe`              |     17 | 14 lookups                                      |
-| `runIdentityScopedWorktreeRoster`        |     15 | 14 lookups                                      |
-| `planScratchReconcile`                   |     14 | 9 lookups, 5 reads                              |
-| `readPausedWork`                         |      7 | 2 listings, 5 `git worktree list`               |
-| Batch readers, caller not recorded       |    504 | one `cat-file --batch` an operation             |
+| Probe (root frame)                       | Starts | Store reads behind them                      |
+| ---------------------------------------- | -----: | -------------------------------------------- |
+| `runCurrentWuReconcileSessionProbe`      |    872 | 821 lookups, 3 listings, 16 history listings |
+| `createStoreUserReferencePrepareContext` |    232 | 179 reads, 4 lookups, 17 history listings    |
+| `probeStoreUserPull`                     |    248 | 205 sync-ref captures, the fetch, a fan-out  |
+| `runStaleWorktreeSweep`                  |     26 | 22 lookups, 3 listings                       |
+| `deriveStoreInFlight`                    |     19 | 2 listings, 14 `git worktree list`           |
+| `runDerivedLocusStateProbe`              |     17 | 14 lookups                                   |
+| `runIdentityScopedWorktreeRoster`        |     15 | 14 lookups                                   |
+| `planScratchReconcile`                   |     14 | 9 lookups, 5 reads                           |
+| `readPausedWork`                         |      7 | 2 listings, 5 `git worktree list`            |
+| Batch readers, caller not recorded       |    504 | one `cat-file --batch` an operation          |
 
 - **The pull's two figures are one count cut two ways.** Its own 222 starts are 205 `readSyncRefs` captures, 3 other
   ref listings, 9 `merge-base`, 2 `update-ref`, 2 `git --version` and the `fetch`. The other 26 under its root are the
@@ -1076,16 +1076,16 @@ that carry a transition record (350 against 50). Each figure is from fresh copie
 each. The counts were identical in every run, and each command's output equals the unswitched run's at every level
 on both fixtures once checkout paths are set aside. Session start:
 
-| Fixture   | Measure         | Unswitched         | Level 3                 | Level 4 |
-| --------- | --------------- | ------------------ | ----------------------- | ------- |
-| 200 units | Git starts      | 842                | 248                     | 47      |
-|           | Time            | 2.5 s              | 1.45 s                  | 0.85 s  |
-|           | Records decoded | 1,818              | 1,818                   | 1,221   |
-|           | Metadata parsed | 3,190              | 3,190                   | 2,350   |
-| 500 units | Git starts      | 3,902              | 1,448                   | 47      |
-|           | Time            | 11–13 s (load 2–4) | 7.8–9.4 s (load 11–12)  | 1.51 s  |
-|           | Records decoded | 2,718              | 2,718                   | 2,121   |
-|           | Metadata parsed | 6,730              | 6,730                   | 2,650   |
+| Fixture   | Measure         | Unswitched         | Level 3                | Level 4 |
+| --------- | --------------- | ------------------ | ---------------------- | ------- |
+| 200 units | Git starts      | 842                | 248                    | 47      |
+|           | Time            | 2.5 s              | 1.45 s                 | 0.85 s  |
+|           | Records decoded | 1,818              | 1,818                  | 1,221   |
+|           | Metadata parsed | 3,190              | 3,190                  | 2,350   |
+| 500 units | Git starts      | 3,902              | 1,448                  | 47      |
+|           | Time            | 11–13 s (load 2–4) | 7.8–9.4 s (load 11–12) | 1.51 s  |
+|           | Records decoded | 2,718              | 2,718                  | 2,121   |
+|           | Metadata parsed | 6,730              | 6,730                  | 2,650   |
 
 Times without a load figure were taken at load 1–4 and repeated within 0.04 s. The three 1 s commands took 19, 31
 and 21 starts (`arc status --project`, `arc status`, `arc locus`) at levels 3 and 4 on both fixtures, against 25,
@@ -1123,13 +1123,13 @@ runs skip projection (`--skip-projection`). Level 5 is level 4 without the user-
 unswitched run on every fixture (at 2,000 units the unswitched run is the one completed 22-minute run, which differs
 only in checkout paths):
 
-| Level                             | 200 units             | 500 units             | 2,000 units             |
-| --------------------------------- | --------------------- | --------------------- | ----------------------- |
-| Unswitched, projection on         | 2.5 s, 842 starts     | 11–13 s, 3,902 starts | 22 min, 23,351 starts   |
-| Level 4                           | 0.83 s, 41 starts     | 1.45 s, 41 starts     | 28–30 s, 41 starts      |
-| Level 4, records decoded          | 1,221                 | 2,121                 | 12,621                  |
-| Level 5                           | 0.71 s, 40 starts     | 0.81 s, 40 starts     | 2.55 s, 40 starts       |
-| Level 5, records decoded          | 1,019                 | 1,619                 | 10,619                  |
+| Level                     | 200 units         | 500 units             | 2,000 units           |
+| ------------------------- | ----------------- | --------------------- | --------------------- |
+| Unswitched, projection on | 2.5 s, 842 starts | 11–13 s, 3,902 starts | 22 min, 23,351 starts |
+| Level 4                   | 0.83 s, 41 starts | 1.45 s, 41 starts     | 28–30 s, 41 starts    |
+| Level 4, records decoded  | 1,221             | 2,121                 | 12,621                |
+| Level 5                   | 0.71 s, 40 starts | 0.81 s, 40 starts     | 2.55 s, 40 starts     |
+| Level 5, records decoded  | 1,019             | 1,619                 | 10,619                |
 
 At level 4 the three 1 s commands took 0.74–0.83 s at 2,000 units against 0.40–0.44 s at 200, with 14, 27 and 16
 starts at every size. `arc status --project` decoded 1,700 records against 200, and `arc locus` 1,653 against 153:
@@ -1251,7 +1251,7 @@ the starts. The first prototype could not test that: its fixtures have one check
 these loops do not run there (its counts fell from 28 to 22, 47 to 34 and 37 to 24 starts for
 `arc status --project`, `arc status` and `arc locus`). The check's fixture measures these.
 
-| Command                | Today          | A   | Identity by composition | Notes code gone | Left | Estimated | Bar |
+| Command                | Today          |   A | Identity by composition | Notes code gone | Left | Estimated | Bar |
 | ---------------------- | -------------- | --: | ----------------------: | --------------: | ---: | --------- | --- |
 | `arc inbox personal`   | 19, 0.47 s     |  −4 |                      −3 |               — |   12 | 0.4 s     | 1 s |
 | `arc status --json`    | 44, 1.16 s     | −16 |                      −1 |              −7 |   20 | 0.6 s     | 1 s |
@@ -1278,3 +1278,59 @@ row's remainder, stay as they are (§ Command start and fan-out).
   after a snapshot, which decision 20 removes at session start.
 - **Next:** an integrating rewrite so § Design states decisions 46 to 63, then readiness again and the offer of a fresh
   review loop. Both loops' records are in the unit's notes.
+
+## Create-spec
+
+### Decisions at the spec's entry (74 to 77)
+
+Decided by the Owner on 2026-12-09 between 7:35 and 7:55 am CT, as recommended unless quoted.
+
+74. **The boundary stays one work unit.** The size marks were shown: a draft of 1,073 lines and a forecast of about
+    6,000 to 10,000 changed lines with tests, before the tail. The Owner: "I lean one WU with chunked review if needed,
+    but we can re-evaluate later if needed". The tail stays in it, reviewed as its own chunk.
+75. **The Windows probes run on a portable Git for Windows 2.53.0,** unpacked into a temporary folder on the desktop and
+    deleted after the run, since the desktop's own Git is 2.56.0.windows.2.
+76. **A retained ref-update process's configuration.** Accepted within one store call, as a stated limit: the same
+    configuration staleness the store's per-call scope already accepts for remembered configuration answers. The
+    session also closes whenever the call's own Git command changes configuration.
+77. **Admission of each transaction in a ref-update session** follows `bindDeadline`'s rule, as `updateRefTransaction`
+    is admitted today: allowed while the signal is live, past the clock end included.
+
+### The landing re-measure (2026-12-09, at `6ba21605e7`)
+
+Counted on Linux with `git-read-reuse`'s counter, extended to record the operation scope's store-directory events. Each
+file's Git starts from the counter's spawn rows equal its top-level processes in Git's own trace (12,051 and 10,841 for
+the first two files).
+
+| File                                       | Starts | Ref transactions | Removable     | Reusable sync-ref captures |
+| ------------------------------------------ | ------ | ---------------- | ------------- | -------------------------- |
+| `store-ref-follow-copy-handoff.test.ts`    | 12,051 | 1,586 (13.2%)    | 1,362 (11.3%) | 417 (3.5%)                 |
+| `store-ref-copy-journal-exits.test.ts`     | 10,841 | 1,489 (13.7%)    | 1,273 (11.7%) | 356–389 (3.3–3.6%)         |
+| `store-ref-withdraw-entry-inverse.test.ts` | 33,727 | 2,854 (8.5%)     | 1,934 (5.7%)  | 887–1,981 (2.6–5.9%)       |
+
+- A transaction is removable when it follows another in the same public store call and the same repository with no
+  failed transaction, store-directory event or end of call between. No transaction ran outside a store call, none
+  failed, and none overlapped another in its call.
+- A capture is reusable when an identical one ran earlier in the same call with no ref-moving Git command between and no
+  store lock taken in that call since. The rows record acquisitions and not releases, so the lower figure applies the
+  lock rule conservatively and the higher one ignores it.
+- **The ref-update session clears its count:** two of three files at or above 10%. **Capture reuse is dropped:** no file
+  that clears the session's count reaches a further 5%, even ignoring the lock rule.
+
+### The Windows probes (2026-12-09)
+
+Run on the desktop's Windows side through `arc-offload --runner desktop-windows`, with Git 2.53.0.windows.1, on both the
+files and reftable ref formats. All six passed, and the portable Git was deleted after the run. The same probes passed
+on Linux with Git 2.55.0.
+
+- **One session, other writers.** A second transaction in one retained `update-ref --stdin` process saw another
+  process's ref write and a `pack-refs --all`, and committed against them. A third transaction with a stale expected
+  value ended the session with exit 128. Replies (`start: ok`, `prepare: ok`, `commit: ok`) arrived line by line over
+  the pipes.
+- **Hook configuration.** After `core.hooksPath` changed between two transactions, the retained process committed through
+  the old hook, and a fresh process was refused by the new one.
+- **The empty refmap.** A fetch of an exact commit with a configured refspec mapping that commit to `refs/replace/<id>`
+  wrote that ref. With `--refmap=` it wrote no ref under `refs/replace/` or `refs/arc/`, still fetched the commit, and
+  still updated tags under `tagOpt = --tags`.
+
+The counter, the probes and their logs are kept in this unit's run folder under `remeasure/`.
