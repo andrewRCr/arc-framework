@@ -5,14 +5,14 @@
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   refuse a run the disclosure shows is the author's, and stop ARC's own recovery from handing it the author's notes.
 - **State:** Draft — maturing (2026-12-08). Three design review loops ended as re-entered. The fourth reached its limit
-  of two passes: the second found 11, and their answers are with the Owner.
+  of two passes; the second pass's answers are in the text, and a fix check on them has not run.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing. The fourth loop's second pass was not clean, and three of its causes have now drawn findings
-  in three or more looks running.
+- **Readiness:** maturing until the fix check reports. The second pass's findings are answered, three of them by a
+  decision in place of another repair.
 - **Depth and Class:** `high`, re-entered from `medium` at 3:12 pm CT and returned to shaping three times: at 3:50 pm,
   3:57 pm and 6:47 pm CT, each time because a review's findings came mostly from design written in the previous review's
   fixes. `Heavy` on the derivation trigger at this unit's entry read, confirmed by the Owner (2:31 pm CT) and written at
@@ -23,11 +23,12 @@
 - **Resolved:** everything under Decisions, each with the Owner's words or the time of the ask it answered.
 - **Open:** nothing the Owner has not decided.
 - **Review:** three loops ended as re-entered: one pass of 13 findings each in the first two; three passes (12, 13, 13)
-  and two fix-check rounds (12, 10) in the third. The fourth loop's first pass found 15, from five causes and two
-  corrections, and the Owner approved their answers at 7:26 pm CT under the review bar of 7:21 pm CT (a wrong claim
-  about today's code is material only where a decision would change; a trend counts causes; a rule that would have to
-  hold across a race stops and redoes instead). The notes keep every record.
-- **Next:** the Owner's answer on the second pass's findings and on how the review ends.
+  and two fix-check rounds (12, 10) in the third. The fourth loop's two passes found 15 and 11. Under the review bar of
+  7:21 pm CT (a wrong claim about today's code is material only where a decision would change; a trend counts causes; a
+  rule that would have to hold across a race stops and redoes instead) the second was 9 material findings from 7 causes
+  and 2 corrections, and the Owner approved their answers at 8:03 pm CT. The notes keep every record.
+- **Next:** a fix check on the changed text, then the capture ask, where the Owner accepts the review's end or orders
+  another pass.
 
 ## Problem / Motivation
 
@@ -161,15 +162,18 @@ Alternatives names what was withdrawn.
   alternative on the table was to cut the refusal to method text). A run by the change's author never counts, and that
   is not a default: the session cannot judge whether a check applies to its own work. The acceptance is
   `source-grounding` § Runner's rule for a separation failure, applied to code review. A result with an answer missing
-  is not recorded either (3:12 pm; "cannot say" at 6:08 pm; a chunked result with no contributor at 7:26 pm).
+  is not recorded either (3:12 pm; "cannot say" at 6:08 pm; a chunked result whose aggregate names no report, at 7:26 pm
+  and 8:03 pm).
 - **A stop writes nothing** (3:12 pm CT; changed at 6:47 pm to a stop remembered on the pending review, and restored at
   7:26 pm). Remembered, a stop had to be defined at six places for each kind of review, and the fourth design review
   found five cases among them in one pass. What a stop loses when the session forgets it is stated with its cost
   (Design: Every way a run ends), and `review-evaluator-launch` holds what brings it back, as inbound entry `2ab1e147`.
   A rerun after a separation failure is controlled by method text, with no recorded decision (6:52 pm): the session asks
   the Owner and never chooses itself.
-- **Delivery members are unchanged and not designed here** (7:26 pm CT). Delivery is paused. What a member needs went to
-  `delivery-rebuild-continuity` as inbound entry `71f74dd2`.
+- **A delivery member's review discloses and stops at attest like any other; its line at publication and its stale route
+  are not designed here** (7:26 pm CT as "unchanged"; made exact at 8:03 pm, since attest is one path for every
+  vehicle). Delivery is paused. What a member still needs went to `delivery-rebuild-continuity` as inbound entry
+  `71f74dd2`.
 - **A head that moved follows the lane's existing route** (6:52 pm CT, dropping the standalone report the 5:01 pm fix
   added for it): the lane asks for a review of the current head.
 - **A void is the Owner requiring a rerun; it concerns the run's coverage, not its findings, and it is the lane's
@@ -183,7 +187,13 @@ Alternatives names what was withdrawn.
 - **In a chunked pass the attested disclosure lists every contributing evaluator's, and the worst label governs** (3:12
   pm CT). **A report goes from one evaluator to another as its evaluator returned it, and attest refuses a run whose
   seam or aggregate was given anything else about the chunks** (6:08 pm CT, folding inbound entry `fde5ef7d`). The
-  chunked-pass rules stay in this unit (6:47 pm CT; moving them to `chunk-scope-binding` was offered).
+  chunked-pass rules stay in this unit (6:47 pm CT; moving them to `chunk-scope-binding` was offered). **Attest's checks
+  on a chunked pass establish one thing, that every report which fed the result has its evaluator's disclosure** (8:03
+  pm CT, after four reviews running each found another case in an exact rule). Whether every chunk ran and every report
+  was read is `chunk-scope-binding`'s.
+- **The publish-ready result of `arc review pre-publication` carries the disclosure line** (8:03 pm CT, reversing the
+  earlier text that nothing changes at the publication boundary). At that stop the checkout holds a staged review copy,
+  and every other read that returns the line refuses such a checkout.
 - **The disclosure is a member of the receipt** (3:12 pm CT).
 - **In a review root the CLI refuses every ARC command** (1:26 pm CT, recovery recognises a root in this unit; at 5:01
   pm, one check where every command starts, in place of a status of its own for the audit, chosen at 3:12 pm, and of the
@@ -219,7 +229,8 @@ Alternatives names what was withdrawn.
 - **`none`** for the build's split, the two units that left, `review-checkout-lifecycle`'s retirement, the cohort move,
   the inbound routing, the rubric's scope call, and leaving delivery members and a moved head to the lane's existing
   behaviour: planning order or no change, which meets none of the five criteria.
-- **`none`** for appending the instruction in `localReviewerInstructions`: a tactical choice of where text is printed.
+- **`none`** for appending the instruction in `localReviewerInstructions`, and for which command returns the line at
+  each stop: tactical choices of where text is printed.
 - **`none`** for cancelling pending local reviews at landing instead of reading them: a temporary choice under the
   pre-release posture.
 
@@ -252,15 +263,18 @@ the evaluator loaded itself is incidental.
 
 "Assigned" is a rule, not a list: another evaluator's report, or a part of one, that the review method in force directs
 the caller to hand an evaluator in that role, as that evaluator returned it. The table under In a chunked pass lists
-today's cases. An assigned report names the run that wrote it.
+today's cases. An assigned report names its writer: a contributor of the same pass by its `reviewRunId`, or an earlier
+result of the lane by the producer id ARC's records give it (`readReviewLaneHistory` keys producers by attempt id, and a
+local attempt's id is its operation id).
 
 ARC derives one of three labels, taking the first that applies, as that rule orders them:
 
 - **an author's run**, when the fifth is yes;
-- **a separation failure**, when the fourth names any of the four excluded kinds, or when any file or report in the
-  first two statements was caller-directed. A session file carries its author's reasoning, an earlier review's report
-  handed over outside the procedure carries the verdicts `review-triage.md` withholds from an evaluator, and a summary
-  the session wrote is the author's text;
+- **a separation failure**, when the fourth names any of the four excluded kinds, when any file or report in the first
+  two statements was caller-directed, or when a report named as assigned from an earlier pass is not a result the lane
+  recorded (In a chunked pass). A session file carries its author's reasoning, an earlier review's report handed over
+  outside the procedure carries the verdicts `review-triage.md` withholds from an evaluator, and a summary the session
+  wrote is the author's text;
 - **independent**, in every other case. What the evaluator found, what its harness loaded, what the procedure assigned,
   where it worked and a brief's neutral pointers are rendered in the result's line, and nothing a named file asserts
   counts as verified.
@@ -304,43 +318,54 @@ record of a chunk until `chunk-scope-binding` adds one, so the session's orchest
 The table says what each is handed, who wrote it, how it counts in that evaluator's disclosure, and what attest can
 check.
 
-| Handed to       | What                                   | Written by                  | Counts as                 | Attest can check                         |
-| --------------- | -------------------------------------- | --------------------------- | ------------------------- | ---------------------------------------- |
-| Every evaluator | ARC's printed instructions and rubric  | ARC, relayed by the session | Not disclosed             | No                                       |
-| Every evaluator | Its scope                              | The session                 | Neutral pointer           | No                                       |
-| Seam            | Summary sections of child reports      | The child evaluators        | Assigned                  | The run is in the contributor list       |
-| Aggregate       | Chunk and seam reports                 | Their evaluators            | Assigned                  | The run is in the contributor list       |
-| Aggregate       | Partition and coverage facts           | The session                 | Neutral pointer           | No                                       |
-| Successor       | Earlier findings, as reported          | The earlier evaluators      | Assigned                  | The run is a recorded result of the lane |
-| Successor       | Where fixes were made                  | The session                 | Neutral pointer           | No                                       |
-| Any evaluator   | A summary the session wrote, or others | The session                 | The caller's, by its kind | Only when the evaluator names it         |
+| Handed to       | What                                   | Written by                  | Counts as                 | Attest can check                       |
+| --------------- | -------------------------------------- | --------------------------- | ------------------------- | -------------------------------------- |
+| Every evaluator | ARC's printed instructions and rubric  | ARC, relayed by the session | Not disclosed             | No                                     |
+| Every evaluator | Its scope                              | The session                 | Neutral pointer           | No                                     |
+| Seam            | Summary sections of child reports      | The child evaluators        | Assigned                  | Its writer's disclosure is in the list |
+| Aggregate       | Chunk and seam reports                 | Their evaluators            | Assigned                  | Its writer's disclosure is in the list |
+| Aggregate       | Partition and coverage facts           | The session                 | Neutral pointer           | No                                     |
+| Successor       | Earlier findings, as reported          | The earlier evaluators      | Assigned                  | Its producer is in the lane's history  |
+| Successor       | Where fixes were made                  | The session                 | Neutral pointer           | No                                     |
+| Any evaluator   | A summary the session wrote, or others | The session                 | The caller's, by its kind | Only when the evaluator names it       |
 
 - **Each contributor discloses.** Every chunk and seam evaluator makes the same five statements, and the attested
-  disclosure lists every contributor's beside the aggregate's own. The label is the worst across them. A chunked review
-  has at least one contributor: the prepared state records that the review is chunked (`scopeMode`), so a chunked result
-  that lists none is a missing disclosure.
+  disclosure lists every contributor's beside the aggregate's own. The label is the worst across them.
+- **What attest's checks establish:** one thing, that every report which fed the result has its evaluator's disclosure.
+  There are two, both over what the attest request carries and the prepared state. In a chunked review, which the
+  prepared state records (`scopeMode`), the aggregate names at least one report as assigned. And every report that any
+  disclosure in the request names as assigned from this pass has its writer's disclosure in the list. Either failing is
+  a missing disclosure. A disclosure in the list that no one names can only worsen the label. The checks do not
+  establish that every chunk ran or that every report was read: ARC has no record of a chunk. `chunk-scope-binding`'s
+  driver supplies the complete list and holds a seam and the aggregate until what they read is audited (its inbound
+  entries `6e3cb941` and `84e06486`); until it lands, both rest on method text.
 - **The report's shape.** A local carrier may run the review through `adversarial-review` (`code-review-standard.md` §
   Carrier delivery boundary), whose report is findings, withstood and a verdict. That method's report gains two optional
   parts, used by a code review's evaluators: the disclosure, and a summary section when a seam will read the report.
 - **A report goes on as its evaluator returned it.** The session writes no summary of a report and edits none: a seam
   reads the summary section its child wrote. `review-chunking.md` and `code-review-standard.md` say so.
-- **A successor's earlier findings** reach it one way whatever its role: as the earlier evaluator reported them, naming
-  that run. Attest checks that run against the lane's recorded results and asks no disclosure of it; a result recorded
-  before this unit has none. The missing-disclosure rule is for this pass's contributors only. Where ARC itself prints
-  an earlier finding's location (The disclosure), that is ARC's text and is not disclosed.
+- **A successor's earlier findings** reach it one way whatever its role: as the earlier evaluator reported them, named
+  by producer id. Attest looks the id up among the terminal producers of the lane's history, current and inherited
+  (`readReviewLaneHistory`), from the lineage the prepared state holds. Found, the report is assigned and no disclosure
+  is asked of its run; a result recorded before this unit has none. Not found, the report counts as caller-directed and
+  the result stops as a separation failure, which the Owner can accept. That covers a lane with no earlier result, a
+  report from outside the lane, and the report of a run that was stopped. The lookup is membership, so it has no
+  ambiguous case. Where ARC itself prints an earlier finding's location (The disclosure), that is ARC's text and is not
+  disclosed.
 - **When a contributor returns,** the session reads its disclosure. A missing or "cannot say" answer goes back to that
   evaluator, which supplies it; the contributor is rerun only when it cannot. On an author's run or a separation failure
   the session reruns the contributor without asking. A rerun takes with it every report that read the contributor's
   conclusions, a seam and the aggregate among them; the other chunks stand (`adversarial-review.md` § Bounded
   orchestration and reuse). The replaced reports' findings go to the Owner (Every way a run ends).
-- **At attest,** which is the backstop for a session that did not look: a chunked result with no contributor's
-  disclosure, or a contributor of this pass named as assigned with none in the list, stops as a missing disclosure; a
-  contributor's author's run stops as an author's run; a contributor's separation failure stops as one, and the Owner's
-  acceptance exists only here, on the aggregate's result, whose stop shows every contributor's disclosure.
-- **What attest cannot see:** a contributor left out of the list by a session whose evaluators also do not name it, and
-  a report altered under its evaluator's name. No disclosure shows either, for a chunk's report or for the final result.
-  `chunk-scope-binding` gives chunks an identity, and `review-evaluator-launch` removes the relay (its draft lists
-  launching chunk, seam and aggregate evaluators).
+- **At attest,** which is the backstop for a session that did not look: either check above failing stops as a missing
+  disclosure; a contributor's author's run stops as an author's run; a contributor's separation failure stops as one,
+  and the Owner's acceptance exists only here, on the aggregate's result, whose stop shows every contributor's
+  disclosure.
+- **What attest cannot see:** a contributor left out of the list by a session whose evaluators also do not name it, a
+  chunk that never ran, a report the aggregate was handed and did not read, and a report altered under its evaluator's
+  name. No disclosure shows any of them, for a chunk's report or for the final result. `chunk-scope-binding` gives
+  chunks an identity and a driver, and `review-evaluator-launch` removes the relay (its draft lists launching chunk,
+  seam and aggregate evaluators).
 
 ### What attest does
 
@@ -352,17 +377,21 @@ check.
   is optional in the request schema: an evaluator that never returned discloses nothing.
 - **Three stops.** At that point attest returns one of three typed stops instead of recording, each a state of
   `LocalAttestEnvelopeSchema` beside `not-attestable`:
-    - **a missing disclosure:** none; a statement answered "cannot say"; or, in a chunked review, no contributor's
-      disclosure, or none for a contributor named as assigned. The continuations are attest again once the evaluator has
-      supplied the answers, or a rerun where it cannot. No acceptance is offered;
+    - **a missing disclosure:** none; a statement answered "cannot say"; or, in a chunked review, either check of In a
+      chunked pass failing. The continuations are attest again once the evaluator has supplied the answers, or a rerun
+      where it cannot. No acceptance is offered;
     - **an author's run.** The continuation is a rerun by an evaluator that did not work on the change. No acceptance is
       offered;
     - **a separation failure** with no matching acceptance. The stop carries the rendered disclosure, a digest, and both
       continuations: attest again with the Owner's acceptance, or rerun.
 - **A stop writes nothing:** no receipt, no state, and no lane attempt beyond the pending one prepare recorded
   (`recordPreparedLocalAdmission`). The review stays prepared and its root stays in place. The stopped result is held by
-  the session: `code-review.md` has it keep the report as a file with the review's other files before it asks the Owner
-  or reruns. That sentence is a workaround, removed when `review-evaluator-launch` lands (its inbound entry `2ab1e147`).
+  the session. `code-review.md` has it keep the attest request it sent, in the identity's scratch folder as a file named
+  by the operation id, before it asks the Owner or reruns, and remove the file once a result is recorded for that review
+  or the review is cancelled. It also has a session look for that file before it launches from `ready / launch-review`,
+  whose payload carries the operation id whether the prepare was new or repeated (`replayReadyLocalAdmission`): a file
+  found means a stop is waiting. Both sentences are a workaround, removed when `review-evaluator-launch` lands (its
+  inbound entry `2ab1e147`).
 - **The digest** covers three things: the prepared review's operation id; the work item the operation reference resolves
   to, where the store keys the operation under one (`NativeReviewOperationReferenceSchema`); and the result as
   `normalizeLocalReviewResult` returns it, with the target, source and guidance bindings filled in from that review.
@@ -376,23 +405,27 @@ check.
   evaluator, which `source-grounding` requires so later readers can weigh it.
 - `code-review.md` has the session take a separation failure to the Owner as accept or rerun, and never choose between
   them itself.
+- **Every vehicle.** The check sits on the path that a work unit's, an Errand's and a delivery member's attest share:
+  `attestLocalReviewFromWorkingState` resolves a member's authority separately and then joins it. No vehicle is exempt.
+  A member's target is verified and never re-derived (`confirmLocalReviewTarget`), so an acceptance given after a member
+  was rebuilt records against the pinned head, as any attest on a member does today (Scope boundary).
 
 ### Every way a run ends
 
 Only attest acts on a stop. Every other command sees a stopped run as the pending review it is, exactly as today. The
-table gives each ending, what is kept, what resume and a repeated prepare return, and where the run's findings go. It is
-for a work unit and an Errand; a delivery member is unchanged (Scope boundary).
+table gives each ending, what is kept, what resume and a repeated prepare return, and where the run's findings go. A
+delivery member's review stops the same way; the two moved-head rows are for a work unit and an Errand (Scope boundary).
 
-| How it ends                                        | What is kept                               | Resume, and prepare called again  | Its findings                                   |
-| -------------------------------------------------- | ------------------------------------------ | --------------------------------- | ---------------------------------------------- |
-| Recorded: independent, or accepted by the Owner    | The receipt, with the disclosure           | Complete, with the line           | The ordinary route, from the receipt           |
-| Recorded, then the head moves                      | The receipt                                | As today: review the current head | As today                                       |
-| Stopped: separation failure                        | Nothing by ARC; the report, by the session | As today for a pending review     | Wait for the Owner's choice                    |
-| Stopped: author's run                              | Nothing by ARC; the report, by the session | As today for a pending review     | After the rerun, labelled author self-review   |
-| Stopped: missing disclosure                        | Nothing by ARC; the report, by the session | As today for a pending review     | After a rerun, labelled runner not established |
-| Head moved before attest could record              | Nothing                                    | As today: review the current head | As today                                       |
-| Failed, unavailable, partial, cancelled or expired | As today                                   | As today                          | As today                                       |
-| No local result in the lane                        | Nothing                                    | Not applicable                    | None; the lane read says so                    |
+| How it ends                                        | What is kept                                | Resume, and prepare called again                             | Its findings                                           |
+| -------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------ |
+| Recorded: independent, or accepted by the Owner    | The receipt, with the disclosure            | Resume: complete, with the line. Prepare: complete, as today | The ordinary route, from the receipt                   |
+| Recorded, then the head moves                      | The receipt                                 | As today: review the current head                            | As today                                               |
+| Stopped: separation failure                        | Nothing by ARC; the request, by the session | As today for a pending review                                | Accepted: from the receipt. Rerun: a standalone report |
+| Stopped: author's run                              | Nothing by ARC; the request, by the session | As today for a pending review                                | A standalone report: an author's run                   |
+| Stopped: missing disclosure                        | Nothing by ARC; the request, by the session | As today for a pending review                                | A standalone report: runner not established            |
+| Head moved before attest could record              | Nothing                                     | As today: review the current head                            | As today                                               |
+| Failed, unavailable, partial, cancelled or expired | As today                                    | As today                                                     | As today                                               |
+| No local result in the lane                        | Nothing                                     | Not applicable                                               | None; the lane read says so                            |
 
 - **A rerun** by a fresh evaluator of the same kind: `arc review local prepare`, called again, returns the pending
   review with its stored instructions (`replayReadyLocalAdmission`). The new run reports the prepared evaluator identity
@@ -402,43 +435,62 @@ for a work unit and an Errand; a delivery member is unchanged (Scope boundary).
 - **While a stopped review waits** it holds off a hosted request at that head and counts against no ceiling, as any
   pending review does. An acceptance has no deadline of its own; if the root has expired by then, attest and prepare
   answer as they do today for an expired review.
-- **Findings of a run that was not recorded** are settled after its replacement's result is in. A finding the recorded
-  result also reports is handled there. One only the unrecorded run reported is verified at source and goes to the Owner
-  in the same ask, as an item apart from the producer's set, naming its run or chunk, why it has no receipt, and its
-  label as the table gives it. The same holds for a chunk or seam report replaced before the aggregate runs. A child
-  report the recorded aggregate incorporated is triaged once, through the aggregate. Whether a run counts and whether
-  its findings are true are separate questions.
+- **Findings of a run that was not recorded** are not a producer's, and the project's rule for an observed defect still
+  holds for them (`DEV-RULES.ARC` § Discovered Work Routing). The session verifies each at source once the replacement's
+  result is in, or before it cancels the review when none will run. A finding the recorded result also reports is
+  handled there. Any other goes to the Owner by the route `code-review.md` § Author check already uses for findings with
+  no producer: a standalone report through `review-triage.md`, approved as a complete set, with no response command.
+  That route does not wait on a findings ask, so a clean replacement changes nothing. `review-triage.md` words that
+  report as author self-review today; this unit has it say what the report is: an author's run, a run whose runner was
+  not established, a separation failure that was not accepted, or a replaced chunk or seam report. A child report the
+  recorded aggregate incorporated is triaged once, through the aggregate. Whether a run counts and whether its findings
+  are true are separate questions.
 - **A head that moved,** for a work unit or an Errand, takes the lane's existing route on either side of the append:
   `stale-target`, and a review of the current head. A finding only the stale run saw is the session's to raise as
   discovered work.
 
-Three of these stop and redo where an exact rule would have to hold across a race. Each one's cost:
+Three of these stop and redo where an exact rule would have to hold across a race. None is measured, since no stop
+exists today. Each one's cost, and what it takes to happen:
 
-- **A stop the session forgets before the Owner answers.** Resume says to wait and a repeated prepare launches, so the
-  Owner's accept-or-rerun choice becomes a rerun: one evaluator run, 7 to 15 minutes at this project's review effort by
-  the nine runs of this unit's own design review; tokens not measured. It needs a compaction summary that drops an open
-  ask, or a session that ends with no handoff. In this unit's planning session 12 asks crossed at least three
-  compactions and none was dropped. How often a stop occurs at all is not measured: there is none today.
+- **A stop the session forgets before the Owner answers.** A session that launches again finds the attest request it
+  kept and takes the stop to the Owner. Where that file is out of reach (another checkout or machine, a cleared scratch
+  folder), resume says to wait and a repeated prepare launches: the Owner's accept-or-rerun choice becomes a rerun, and
+  a finding only the stopped run reported is lost. The rerun is one evaluator run, 7 to 15 minutes at this project's
+  review effort by the nine runs of this unit's own design review; tokens not measured. It takes a lost context and a
+  lost file together. In this unit's planning session 12 asks crossed at least three compactions and none was dropped.
 - **A head that moves between a stop and the acceptance.** The acceptance is refused as `stale-target` and the current
-  head is reviewed: one full review. The session is waiting on the Owner then, so it takes a change from elsewhere.
-- **A contributor that cannot supply a missing answer.** That contributor and what read it are rerun: one chunk's run
-  and its seam and aggregate.
+  head is reviewed: one full review. Expected rare: the session is waiting on the Owner and commits nothing, so the head
+  moves only by a commit made elsewhere on that branch. A delivery member's head does not read as moved (What attest
+  does).
+- **A contributor that cannot supply a missing answer.** Caught when the contributor returns, as the method requires, it
+  costs one chunk's run, with nothing downstream yet run. Caught only at attest, by a session that did not look, it
+  costs that contributor, every seam above it (`review-chunking.md` allows seams of seams) and the aggregate. Expected
+  rare: an answer is lost only when an evaluator compacts within one chunk's review.
 
 ### Where the line is shown
 
 - `arc review local attest` returns the rendered line with a recorded result. So do `arc review local resume`, for an
   ended review, and `arc review reduce`, which today return a receipt reference and the findings
-  (`resumeEndedLocalReview`, `reduceLocalReceipt`). A session that picks a review up later reads the same line. A
-  receipt written before this unit renders as "disclosure not recorded".
-- `code-review.md` has the session show the line in the findings ask and beside a clean result, and
-  `prepare-work-unit.md` has it in what the session surfaces at the stop before publication, which is where the Owner
-  meets a clean result. A session that arrives at that stop without the review in hand gets the line from `arc review
-  lane read`: the line of the last local result in the lane's history, with the head it reviewed. Today that command
-  reads the last terminal standard attempt among the lane's current and inherited owners, whatever its source
-  (`readNextContext`, `readReviewLaneHistory`); for the line it takes the last one that is local (`LaneAttemptSchema`'s
-  `local` binding), so a later hosted result does not hide it. With none it says "no local review in this lane", which
-  is distinct from an older receipt's "disclosure not recorded". A delivery member's line is not designed here (Scope
-  boundary).
+  (`resumeEndedLocalReview`, `reduceLocalReceipt`). All three confirm their target from the checkout
+  (`confirmLocalReviewTarget`) and refuse one with uncommitted changes, as today. A receipt written before this unit
+  renders as "disclosure not recorded".
+- `code-review.md` has the session show the line in the findings ask and beside a clean result. Both follow an attest or
+  a reduce, on a clean checkout.
+- **At the stop before publication** the checkout is not clean: the convergence attestation stages the review copy, and
+  `prepare-work-unit.md` has nothing committed until `integrate-work-unit.md` Step 1. None of the three reads above runs
+  there, nor does `arc review lane read`, which derives its target from the checkout too
+  (`deriveLocalReviewTargetFacts`). `arc review pre-publication` does: it pins the Candidate commit
+  (`deriveImmutableTarget`), and it is the command that brings a session to that stop. Its `candidate-publish-ready`
+  result carries the line of the last local result among the standard lane's attempts for the Candidate and the
+  Candidates it superseded (`readLaneProgressAcrossLineage`, `readCandidateInheritedLaneProgress`), with the head it
+  reviewed, so a later hosted result does not hide it. With no local result, as when a hosted reservation or an
+  Owner-accepted stop made the Candidate ready, it says "no local review in this lane", which is distinct from an older
+  receipt's "disclosure not recorded". `prepare-work-unit.md` has the session present that line with the Candidate. This
+  is for a singleton Candidate; a delivery member's line is not designed here (Scope boundary).
+- **On a clean checkout** `arc review lane read` returns the same line. Today it reads the last terminal standard
+  attempt among the lane's current and inherited owners, whatever its source (`readNextContext`,
+  `readReviewLaneHistory`); for the line it takes the last one that is local (`LaneAttemptSchema`'s `local` binding).
+  That is the read for an Errand, which has no Candidate, at its merge stop.
 
 ### A void
 
@@ -497,13 +549,15 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
       `buildRecoveryInstructions` then tells the evaluator to run the seed command and the audit; both give the refusal,
       which says to clear the marker. The marker is cleared by a `node` script, not an ARC command, so that still runs.
       `guidance.ARC`'s queued change to the seed path keeps this fallback (its answer, 2026-12-08, 3:17 pm CT).
-- **Where the hooks are not active, or cannot write,** nothing of ARC's fires after a compaction: no marker, no
-  instruction, and no author file named. Codex skips an untrusted or modified hook definition silently, in
+- **Where the hooks are not active, or under Codex cannot write,** nothing of ARC's fires after a compaction: no marker,
+  no instruction, and no author file named. Codex skips an untrusted or modified hook definition silently, in
   non-interactive runs too (`01_verify-and-configure.md`), and in the probes a headless Codex run in a directory it had
-  never seen fired none. The same holds when the fallback marker cannot be written: `writeFallbackPendingMarker` writes
-  under the primary checkout (`resolveRepoRoot`), and `pre-compact-seed.mjs` exits quietly when that fails. So the
-  instruction `prepare` prints carries the continuation itself: after a compaction, continue from these instructions,
-  and in the review root ARC commands are refused. An ARC command the evaluator runs there anyway is refused.
+  never seen fired none. The same holds under Codex when the fallback marker cannot be written:
+  `writeFallbackPendingMarker` writes under the primary checkout (`resolveRepoRoot`), and `pre-compact-seed.mjs` exits
+  quietly when that fails. Claude Code's hook needs no marker (`session-start-compact.mjs` injects at once), so there
+  the evaluator still gets the audit instruction and then the refusal. So the instruction `prepare` prints carries the
+  continuation itself: after a compaction, continue from these instructions, and in the review root ARC commands are
+  refused. An ARC command the evaluator runs there anyway is refused.
 - **After a compaction the disclosure may be out of reach.** A summary can keep a preferred fix and lose where it came
   from. The instruction covers it: the evaluator answers "cannot say", attest stops for the missing disclosure, and the
   run is repeated (The disclosure; What attest does).
@@ -530,9 +584,15 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
 - An absent member leaves an older receipt's digests unchanged. The receipt is registered `strict-current`, and the
   project's pre-release posture changes it in place with no migration reader: a checkout built before the member exists
   stops on a newer receipt with a malformed-record error until it merges base.
-- `arc review respond`, `arc review status`, `arc review resolve`, `arc review local resume` for a pending review, and
-  the pre-publication step need no change: they read receipts and lane attempts, and a stopped run has no receipt and
-  only the pending attempt prepare recorded. `arc review lane read` gains the one line.
+- `arc review respond`, `arc review status`, `arc review resolve` and `arc review local resume` for a pending review
+  need no change: they read receipts and lane attempts, and a stopped run has no receipt and only the pending attempt
+  prepare recorded. `arc review lane read` and the publish-ready result of `arc review pre-publication` gain the one
+  line.
+- **When the guarantee starts.** A result is checked by the CLI that attests it. A checkout running a CLI from before
+  this unit still records a complete result with no disclosure, and that receipt renders "disclosure not recorded"
+  wherever the line is shown. Where one installed CLI serves every checkout, the upgrade is the start for all of them.
+  In this repository each checkout runs the CLI built from its own branch, so the guarantee starts for a checkout when
+  its branch has merged a base that holds this unit (Coordination).
 
 ### What each command does, in one place
 
@@ -541,11 +601,10 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
 - `arc review local attest`: records the disclosure, or returns one of three stops; takes an acceptance.
 - `arc review local cancel`: unchanged; needed only to change the kind of evaluator.
 - `arc review local resume`, for an ended review, `arc review reduce` and `arc review lane read`: return the disclosure
-  line.
+  line, on a clean checkout as today. `arc review pre-publication`: its publish-ready result carries the line.
 - Every command, in a review root: refused.
-- Unchanged outside a root: `arc review respond`, `arc review status`, `arc review resolve`, `arc review
-  pre-publication`, `arc publish`, `arc recover audit`, the session-init commands, the hosted commands and the hook
-  scripts.
+- Unchanged outside a root: `arc review respond`, `arc review status`, `arc review resolve`, `arc publish`, `arc recover
+  audit`, the session-init commands, the hosted commands and the hook scripts.
 
 ### First-run scenarios
 
@@ -554,9 +613,10 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
   its review.
 - `arc recover audit` runs in a root that has no seed, and again with the seed path of the author's checkout; `arc locus
   --json` and `arc view draft` run there too: each gives the refusal.
-- Any command runs in an ordinary checkout: it starts no Git process it did not start before.
+- Any command runs in a checkout whose path does not have a root's shape: it starts no Git process it did not start
+  before. In a checkout elsewhere whose path does have that shape, it makes the one confirming call and runs.
 - An evaluator runs `arc check` in a root, and `arc review local attest --schema`: both refused, and neither reads the
-  store. `arc --help` and `arc --version` answer. A checkout elsewhere whose path ends like a root's is not refused.
+  store. `arc --help` and `arc --version` answer.
 - Under Codex an evaluator compacts in a root: the refusal tells it to clear the pending marker, it does, and no further
   recovery text is injected. With the primary checkout read-only no marker is written and nothing is injected; the
   evaluator continues by the line in its printed instructions.
@@ -573,40 +633,49 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
   findings ask from the receipt. The same report and acceptance sent against a different prepared review are refused. If
   the head moved before the acceptance, attest answers `stale-target` and the current head is reviewed.
 - The session loses its memory of that stop before the Owner answers: `arc review local resume` says to wait and `arc
-  review local prepare`, called again, says to launch, as for any pending review. The review is rerun, and the kept
-  report's findings are compared with the new result's.
+  review local prepare`, called again, says to launch, with the operation id. The session finds the attest request it
+  kept under that id and takes the stop to the Owner. From another checkout, where the file is out of reach, it
+  launches: the review is rerun and a finding only the stopped run reported is lost.
 - The same stop, rerun: a fresh evaluator of the same kind attests on the same prepared review under a new run id. A
-  real defect that only the discarded run reported is verified and goes to the Owner in the rerun's ask, as an item
-  apart, naming the discarded run.
+  real defect that only the discarded run reported is verified and goes to the Owner as a standalone report naming the
+  discarded run, whether the rerun returned findings or clean.
 - An evaluator's harness loaded working memory that states a preferred fix, and its brief was ARC's text alone: the run
   counts, with the file named.
 - One chunk's brief carried author conclusions: the session replaces that chunk, the seam that read it and the aggregate
-  without asking, and a finding only a replaced report held goes to the Owner in the aggregate's ask; if it does not
+  without asking, and a finding only a replaced report held goes to the Owner as a standalone report; if it does not
   replace them, the aggregate's result is stopped as a separation failure.
 - The session hands a seam its own summary of two chunk reports: the seam names it as given by the caller, and the
   aggregate's result is stopped as a separation failure.
 - The aggregate names reports A and B as assigned and the attested list holds only A's disclosure: attest stops for a
-  missing disclosure and offers no acceptance. A chunked review whose result lists no contributor at all stops the same
-  way.
+  missing disclosure and offers no acceptance. A chunked review whose aggregate names no report stops the same way,
+  whether or not the list holds disclosures.
 - A chunk evaluator leaves out where it worked: the session asks it, it answers, and nothing is rerun. One that answers
   "cannot say" is rerun before the seam or the aggregate runs.
 - A seam reads the summary sections of its child evaluators' reports: they are named as assigned, each belongs to a
   listed contributor, and the label is unchanged.
-- A successor pass, chunked or not, is given the earlier pass's findings as reported and a list of where fixes were
-  made: the first is assigned and checked against the lane's recorded results, the second a neutral pointer, and the run
-  counts. No disclosure is asked of the earlier run.
+- A successor pass, chunked or not, is given the earlier pass's findings as reported, named by producer id, and a list
+  of where fixes were made: attest finds the id in the lane's history, the first is assigned, the second a neutral
+  pointer, and the run counts. No disclosure is asked of the earlier run. A rerun's evaluator handed the stopped run's
+  report as earlier findings names an id the lane's history does not hold: the report counts as caller-directed and
+  attest stops as a separation failure.
 - A complete successor is prepared after a fix round: its instructions list the fixed findings' locations, no titles,
   and no mention of listed defect classes.
 - A fork of the authoring session reviews the change and reports a real defect: attest stops and offers no acceptance,
-  nothing is recorded, and after the rerun the finding goes to the Owner labelled author self-review, unless the rerun
-  reported it too. An evaluator that returned a finding and never answered the fifth statement: its finding is labelled
-  runner not established.
+  nothing is recorded, and after the rerun the finding goes to the Owner as a standalone report saying it came from an
+  author's run, unless the rerun reported it too. An evaluator that returned a finding and never answered the fifth
+  statement: its report says the runner was not established.
 - An evaluator never returns: the result is attested as unavailable with no disclosure, as today.
 - A result is attested, the reply is lost, and the same request is sent again, before or after the upgrade: it replays
   the recorded receipt.
-- A session resumes an ended review: resume and reduce carry the disclosure line. A session that arrives at the stop
-  before publication with no review in hand reads the line from `arc review lane read`, with the head it reviewed; a
-  later hosted result in the same lane does not hide it; with no local result it reads "no local review in this lane".
+- A session resumes an ended review on a clean checkout: resume and reduce carry the disclosure line. A session reaches
+  the stop before publication with the review copy staged and no review in hand: resume, reduce and the lane read refuse
+  the checkout, and the publish-ready result of `arc review pre-publication` carries the line with the head it reviewed.
+  A later hosted result in the lane does not hide it; with no local result it reads "no local review in this lane". At
+  an Errand's merge stop the lane read returns the same line.
+- A delivery member's evaluator reports a preferred fix its brief carried: attest stops as a separation failure, as for
+  a work unit.
+- A checkout that has not merged base attests a review after this unit lands: the receipt has no disclosure and renders
+  "disclosure not recorded".
 
 ## Boundary
 
@@ -644,14 +713,15 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
 
 ## Size (estimate)
 
-- **This unit:** about 800 to 1,300 changed lines: the result, receipt and attest schemas; the label, the three stops,
-  the digest and the acceptance at attest, with the chunked checks on contributors; the rendered line in attest, resume,
-  reduce and the lane read; the instruction text at prepare and the location-only pointers; root recognition and the
-  refusal in the CLI's `preAction` hook; their tests, including end-to-end runs of each stop, an acceptance and both
-  reruns; and the two-copy text in `code-review.md`, `code-review-standard.md`, `review-chunking.md`,
-  `adversarial-review.md`, `prepare-work-unit.md` and one line of `session-recover.md`. It changes no hook script, no
-  policy driver, no lane record, no prepared state, no configuration, nothing at the publication boundary and nothing in
-  the recovery handlers. Under the project's size marks.
+- **This unit:** about 850 to 1,400 changed lines: the result, receipt and attest schemas; the label, the three stops,
+  the digest and the acceptance at attest, with the two chunked checks and the lane-history lookup for an earlier
+  report; the rendered line in attest, resume, reduce, the lane read and the publish-ready result; the instruction text
+  at prepare and the location-only pointers; root recognition and the refusal in the CLI's `preAction` hook; their
+  tests, including end-to-end runs of each stop, an acceptance, both reruns and a delivery member's stop; and the
+  two-copy text in `code-review.md`, `code-review-standard.md`, `review-chunking.md`, `adversarial-review.md`,
+  `review-triage.md`, `prepare-work-unit.md` and one line of `session-recover.md`. It changes no hook script, no policy
+  driver, no lane record, no prepared state, no configuration and nothing in the recovery handlers; at the publication
+  boundary it adds the one line. Under the project's size marks.
 
 ## Alternatives
 
@@ -709,6 +779,14 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
   aggregate against one root and ends in one attest, so a check at attest runs after every evaluator that could have
   read the file. Where a chunked pass keeps its reports is `chunk-scope-binding`'s driver to decide, and reading one is
   the disclosure's second statement.
+- **Check an exact match between the contributor list and every report read** (weighed at 8:03 pm CT). Not taken: with
+  seams of seams it has to follow who read whom from the aggregate down, over chunks ARC has no record of, and four
+  reviews running each found another case in rules of that kind. `chunk-scope-binding`'s driver supplies the complete
+  list.
+- **Read the line at the publication stop from `arc review lane read`** (the design from 6:08 pm CT, withdrawn at 8:03
+  pm). That read needs a clean checkout, and the stop holds a staged review copy.
+- **Exempt a delivery member from the check at attest.** Not taken: it needs a branch on the vehicle and would let an
+  author's run count for a member.
 
 ## Unknowns and Assumptions
 
@@ -718,6 +796,8 @@ In a local review's root the CLI refuses every ARC command, so none run there ha
   well after this unit; a stack member keeps it (that unit's session, 2026-12-08, 3:53 pm CT).
 - Unknown: how `agy` and harnesses beyond the two tested treat a directory never seen before.
 - Not measured: how often a stop will occur, and what a rerun costs in tokens.
+- Not checked: how one installed CLI is shared across a project's checkouts. The design takes the package's global
+  install as given.
 - A disclosure is the evaluator's own account, relayed by the authoring session. It is as strong as the lane's result,
   which travels the same way, and no stronger. The stops protect against a session that relays honestly and then skips
   the ask. `review-evaluator-launch` is what removes the relay.
@@ -731,7 +811,10 @@ Each item names where it lands, or the decision that put it out.
 - Sandboxing an evaluator: decided out (the Owner, 3:50 pm CT; Decisions).
 - Chunk identity, the chunk-series driver, and replacing a run without losing its partition or coverage:
   `chunk-scope-binding`, in its inbound list as `84e06486`. Carrying each contributor's disclosure into the aggregate is
-  that driver's too: its inbound entry `6e3cb941` (the Owner, 3:57 pm CT).
+  that driver's too: its inbound entry `6e3cb941` (the Owner, 3:57 pm CT). So is whether every chunk ran and every
+  report was read, under the same two entries (the Owner, 8:03 pm CT; the project manager read both entries as holding
+  it). Until that unit lands, which plans on 2026-12-09 and builds after this one, completeness and procedure rest on
+  method text.
 - The limits of the Owner-directed additional pass, a void included: `review-orchestration-right-sizing`, in its inbound
   list as `8a9f78da` (a request made at a findings ask), `5d49a058` (the publish-ready mark to publication) and
   `9021e687` (after the pull request is open) (the Owner, 3:57, 4:13 and 4:49 pm CT).
@@ -747,9 +830,10 @@ Each item names where it lands, or the decision that put it out.
   session forgets costs a rerun (Design: Every way a run ends).
 - A delivery member's disclosure line at publication, and a stale route for a rebuilt member:
   `delivery-rebuild-continuity`, in its inbound list as `71f74dd2` (the Owner, 7:26 pm CT). Its scope excludes review
-  today; if its re-scope does not admit the entry, the entry returns to the Owner as a scope call. Until that unit's
-  rebuild, which waits behind the release gate's required work, a stack member's review shows no disclosure line at
-  publication and a rebuilt member keeps today's route.
+  today; if its re-scope does not admit the entry, the entry returns to the Owner as a scope call. A member's result is
+  disclosed and stopped at attest like any other. Until that unit's rebuild, which waits behind the release gate's
+  required work, a stack member's review shows no disclosure line at publication and a rebuilt member keeps today's
+  route.
 - The audit activity keys and the hosted guidance trim: `review-activity-contracts`, whose scope they are.
 - A second reviewer or a rule over model families: decided out in `local-review-default`'s planning (the Owner,
   2026-12-08: the same model family is acceptable), with that unit's own trigger for reopening it.
@@ -760,11 +844,15 @@ Each item names where it lands, or the decision that put it out.
   nothing the author wrote, altered or reasoned reaches a contributing evaluator, and that attest refuses a run whose
   disclosures show otherwise. This unit meets the test; "altered" under an evaluator's name is met only by
   `review-evaluator-launch`.
-- At landing, local reviews pending on ARC's own projects are cancelled and prepared again, once. The project manager
-  times it with this repository's switch of `review.standard_sources`.
+- At landing, local reviews pending on ARC's own projects are cancelled and prepared again, once, and every live
+  checkout with a local review in flight merges base before its next attest. The project manager times both with this
+  repository's switch of `review.standard_sources`. Between this unit's landing and a checkout's base merge, a review
+  that checkout attests records no disclosure.
 - `review-orchestration-right-sizing` owns the throughline, the continuation shape, the rule for a cancelled review that
   never ran, and the publication boundary's redesign. Its findings ask shows the disclosure line and carries one new
-  stop, attest's accept-or-rerun. This unit adds the line to the lane read and changes nothing else it returns.
+  stop, attest's accept-or-rerun. This unit adds the line to the lane read and to the publish-ready result of `arc
+  review pre-publication` and changes nothing else either returns; that unit carries the line into what replaces the
+  publish-ready mark.
 - `review-activity-contracts` owns the audit settings and is re-read after `local-review-default` lands. Its inbound
   entry `65b7747f` (state what each activity's evaluator needs, so reviewers spawn without ambient instructions) is this
   unit's disclosure seen from the launch side; the two are read together when that unit is planned.
@@ -779,7 +867,7 @@ Each item names where it lands, or the decision that put it out.
   unit's refusal uses its vocabulary, and whichever lands second re-reads the other.
 - `store-cross-call-sharing` counts Git starts at command start and fails when they grow (its Command start and
   fan-out), and Errand `407e5efd` runs the tracked-state check once per command at the same point. The root check adds
-  no Git start outside a root; the second to land re-reads.
+  no Git start in a checkout whose path lacks a root's shape, and one where it has it; the second to land re-reads.
 
 ## Inbound
 
