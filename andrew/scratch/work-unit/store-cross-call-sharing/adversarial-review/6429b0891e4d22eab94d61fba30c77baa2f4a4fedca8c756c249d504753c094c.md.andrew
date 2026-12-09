@@ -1,0 +1,179 @@
+findings:
+  - title: The equal-tip shortcut can publish a local rewind under a matching remote lease
+    severity: critical
+    locus: D21, especially “it sees that state either way” and the push retry at draft lines 424–433
+    evidence: >
+      In packages/arc-framework/src/lib/store/ref/sync-merge.ts, mergeCapturedSyncRef restarts when the live tip differs from the capture. On retry, prepareSyncMerge can fast-forward a local ancestor back to the incoming tip. In ref/push-listing.ts, pushListingIncludesTracking skips the ancestry check when tracking equals the tip recorded by the pull. In ref/push.ts, publishListing uses that tracking tip as the expected value for a live work ref. lib/git/push.ts publishes with force-with-lease.
+    rationale: >
+      Suppose the local and remote tips are equal at capture, then a concurrent local operation moves the work ref to a valid ancestor. The locked path reconciles the rewind. The shortcut leaves the ancestor visible to the report, and push can publish it because the remote lease still matches. Decide which callers may skip reconciliation and test a local rewind with an unchanged remote.
+    fails: Design-audit mechanism validity, proportionality's adequacy-regression rule, and source-grounding of D21's timing-only rationale for its ADR disposition.
+
+  - title: Observing every listed transition still misses a new holder of the same former name
+    severity: critical
+    locus: D16–D17, transition observations at draft lines 347–353 and the ambiguity requirement at line 797
+    evidence: >
+      In packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts, storeLineageEnumeration builds its alias map from a listing. For a name-only dependency, queryRetiredOriginDisposition returns ambiguous when the name has multiple targets. side-effects/store-dependency-rows.ts preserves the edge on that conflict. lib/store/record-observations.ts checks only the named references. D16 extends each version with its owner's registry entry.
+    rationale: >
+      A pull can add a transition for a second UID carrying the same former name between planning and write admission. Every previously observed version can still match. The old plan can therefore change a dependency that fresh resolution would preserve. Define how admission detects an arrival that changes the selected name's meaning.
+    fails: Design-audit validity of D17's write guard and source-grounding of its coverage.
+
+  - title: The personal inbox write can outlive its former-name guard
+    severity: major
+    locus: D16, “What binds an apply,” draft lines 340–346
+    evidence: >
+      packages/arc-framework/src/handlers/user-reference-store.ts acquires the identity's notes lock. In lib/user-reference-reconcile.ts, runPreparedUserReferenceReconcile revalidates every acquired record, then passes only the edited inbox records to applyPreparedLifecycleWrite. lib/work-unit/prepared-lifecycle-write.ts forwards no observations unless supplied. Registry writers use store ref locks.
+    rationale: >
+      After revalidation, a registry merge can change an existing transition so that two terminal holders claim a former name. Fresh resolveTerminalAliases would refuse that authority set, yet the prepared inbox write can commit. Extending a version helps only where the write compares it. Specify the personal apply's admission-time guarantee.
+    fails: Design-audit mechanism validity and source-grounding of the write boundary.
+
+  - title: The go/no-go depends on count bounds defined only after the build
+    severity: major
+    locus: D6 and D22, draft lines 461–480 and 675–677
+    evidence: >
+      Decision 54 in review-evidence/notes-extract.md makes passing the complete two-size check the prerequisite for skipping the build after git-read-reuse lands. D22 sets each count ceiling from the finished build. The cited 842 and 23,351 starts precede that landing. The first is warmed and the second includes a 1,500-commit catch-up that D23 measures separately.
+    rationale: >
+      If post-landing commands meet the time and cross-size equality rules, one engineer can freeze their counts and skip the build. Another can require an independently set parse ceiling before declaring a pass. Define the initial decision predicate separately from the regression ceilings recorded afterward.
+    fails: Assess-draft-readiness criteria 1 and 2, determinate design and a stateable success signal.
+
+  - title: Sixty live dependency names can exercise zero dependency lookups
+    severity: major
+    locus: D22–D23, draft lines 498–502 and 522–523
+    evidence: >
+      In packages/arc-framework/src/lib/status/store-project-dependencies.ts, resolveStoreProjectDependencies skips edges whose written names appear in resolver.liveNames. That set contains current names of standing, non-completed units. Decision 56 requires an output that proves the expensive loop ran.
+    rationale: >
+      Sixty edges using sixty current live names satisfy the fixture description and produce correct edges without exercising the measured store lookups. Seed names that require lookup, such as former names of live targets, and assert their resolved outcomes.
+    fails: Design-audit efficacy and assess-draft-readiness criterion 2.
+
+  - title: Removing the user-reference slot loses a live rename in Markdown prose
+    severity: major
+    locus: D20, draft lines 395–402 and 722–723, restating decision 63
+    evidence: >
+      In packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts, artifactAliasCandidates uses JavaScript word boundaries. A read-only probe of its expression on “Resume _old-name_ tomorrow.” returned only “tomorrow”. In lib/user-reference-reconcile.ts, scanProse starts from known aliases and slugOffsets accepts underscores on either side. integration/store-ref-primary-alias-projection.test.ts exercises a live primary rename that supplies such an alias.
+    rationale: >
+      When the italicized mention is the unit's only occurrence of that former name and there is no rename transition record, the unit reconcile never looks it up. The removed slot would report it. Align alias discovery with the supported prose boundaries or record this additional coverage loss alongside decomposed-unit prose.
+    fails: Source-grounding of decision 63's premise and design-audit reporting coverage.
+
+  - title: The delivery fetch still crosses the native reader's maintenance boundary
+    severity: major
+    locus: D8–D9, especially draft lines 202–211 and 859–860
+    evidence: >
+      packages/arc-framework/src/lib/store/ref/operation-scope.ts resets its batch reader before fetch, maintenance and gc. The landed spec-store-operation-git-access.md §§4.2 and 5 extends the yield rule to scopes above a public call. handlers/status.ts passes its separate executor to observeGitDeliveryLandingResult. lib/delivery/git-landing-result.ts fetches through that executor. The proposed refmap argument leaves auto-maintenance enabled.
+    rationale: >
+      In the default layout, delivery fetches into the repository whose reader the command is holding, bypassing the store scope's reset. Decide how that reader yields and reopens while preserving the captured tips. The refmap probe establishes ref behavior only.
+    fails: Design-audit system coherence and source-grounding across the fetch boundary.
+
+  - title: The unit-checkout inventory misses a project-wide Errand read and its warnings
+    severity: major
+    locus: D18, “What a unit's session start reports,” draft lines 362–389
+    evidence: >
+      packages/arc-framework/src/commands/status/run.ts invokes errandState when worktree and active succeed, including a linked checkout with one active unit. handlers/status/store-session.ts calls acquireStoreErrands even when includeDiscovery is false. In lib/session-init/errand-state.ts, bindStoreErrandRecords turns acquisition diagnostics into warnings and emptyDiscovery returns them. detectErrandResume already returns false when there is a backing meta.
+    rationale: >
+      An unrelated malformed Errand can appear in the entering unit's status. The project-wide inventory also runs after resume and discovery have been ruled out. The D18 table gives this slot no decision. Settle its linked-unit behavior and cover an unrelated Errand diagnostic.
+    fails: Source-grounding propagation and design-audit coverage of the own-unit reporting rule.
+
+  - title: Version retention failure has more consumers than freshness and the compaction seed
+    severity: major
+    locus: D10–D11, draft lines 213–228 and 790–792
+    evidence: >
+      packages/arc-framework/src/lib/store/user-reference-authority.ts, lib/errand/store-discovery.ts and lib/inbox/receipts.ts all require store.version() before listing asOf that token. commands/agenda/context.ts uses the same method for freshness. lib/store/ref/manifest.ts writes the manifest trees before updating the keeper. ref/manifest-read.ts reads those trees by object ID.
+    rationale: >
+      Returning the keeper refusal from the shared view would also degrade authority, Errand and receipt reads. Returning the computed token could let freshness succeed as well. Define what in-command consumers receive when only retention fails and when a token may be exported in a seed.
+    fails: Source-grounding of failure propagation and assess-draft-readiness criterion 1.
+
+  - title: The long-idle check cannot establish linear replay from starts and parses
+    severity: major
+    locus: D22–D23, “holds the linear replay by count,” draft lines 503–506
+    evidence: >
+      In packages/arc-framework/src/lib/store/ref/changes-records.ts, changeWindowEvents processes each selected reference and recordWindowStates visits every captured revision for it. review-evidence/proto4-report.md records 1,676 metadata parses on both catch-up invocations. The first took 112.898 s and served 544,140 metadata-cache hits and 1,102,660 decode-cache hits.
+    rationale: >
+      Batching Git reads and parsing each blob once still permits every-record-at-every-revision work with correct final output. The long-idle case is outside the time bar. Bound those repeated visits if this check owns linearity, or limit its claim to the parse work it measures.
+    fails: Assess-draft-readiness criterion 2 and design-audit efficacy.
+
+  - title: The immutable-result rule has no compatible behavior for all registered parsers
+    severity: major
+    locus: D15 and D22, draft lines 276–279, 304–309, 472–475 and 638–640
+    evidence: >
+      In packages/arc-framework/src/lib/store/registry.ts, RecordParser may return unknown data. StoreRecordSchema in lib/store/read.ts accepts unknown fields. A read-only Node probe confirmed that a frozen Map still accepts set(). review-evidence/proto4-report.md explicitly excludes custom results with mutable internal slots from semantic-field and full-record sharing.
+    rationale: >
+      For two reads of one such blob and kind, sharing lets a caller change the next result, copying contradicts the stated return contract, and reparsing violates D22. Specify eligible results, the fallback, and how the counter treats it.
+    fails: Assess-draft-readiness criterion 1 and design-audit compatibility with the Store registry.
+
+  - title: A snapshot can legitimately fail the personal-reference membership check
+    severity: major
+    locus: D13, “on one snapshot each passes by construction,” draft lines 255–260
+    evidence: >
+      packages/arc-framework/src/lib/store/user-reference-authority.ts lists work-item/meta and lineage/transition, and emits a removed transition for an abandoned origin. In ref/lookup.ts and ref/lookup-primary.ts, a slug lookup can select a live cohort/document. lib/store/user-reference-targets.ts returns version-conflict when capturedLookup's selected reference is absent from the acquired records.
+    rationale: >
+      If a live cohort now uses the abandoned unit's slug, a personal reference can select that cohort on the same capture. The authority listing contains no cohort. Preserve the refusal and distinguish a mismatch between the two queries' membership from a race between reads.
+    fails: Source-grounding of the claimed invariant and design-audit failure behavior.
+
+  - title: Restarting the report can discard what its first pull did
+    severity: major
+    locus: D12, whole-report restart including the pull, draft lines 236–242
+    evidence: >
+      packages/arc-framework/src/lib/store/ref/pull.ts starts pullRefStore with fresh observations. Its internal restart deliberately carries each remote's changed flag and notices into pullRefStoreOnce. lib/session-init/store-user-pull.ts exposes pulled versus noop, notice conditions and remedy actions in the user slot.
+    rationale: >
+      A first pull can apply a remote advance before the store moves. Once the new layout contains that advance, a second pull can report noop. Returning only the second attempt suppresses a completed action and can lose first-attempt notices. Specify which evidence survives and test a first pull that actually changed state.
+    fails: Design-audit failure behavior and assess-draft-readiness criterion 1.
+
+  - title: The primary's personal inbox reader is bound before the session opens
+    severity: major
+    locus: D8–D11, the claim that handing out the context store covers every store-backed probe
+    evidence: >
+      In packages/arc-framework/src/handlers/status/session-context.ts, createSessionStatusContext closes readUserInbox over its original store. handlers/status.ts passes that function to createStoreSessionProbes and calls it directly in errandSweep. In handlers/status/store-session.ts, readStoreInboxSlot combines its returned content with listInbox and listErrandQueue results from context.store.
+    rationale: >
+      Replacing the context's store after the pull leaves the existing function reading live. A primary's inbox count and survivor rows can describe different versions of the same inbox. Bind the reader to the opened view too, and exercise an intervening inbox update.
+    fails: Source-grounding propagation of the single-snapshot rule.
+
+  - title: Projection selection already shares its inventory during refresh and materialization
+    severity: major
+    locus: “View selection captures once,” draft lines 443–446 and its ADR disposition
+    evidence: >
+      In packages/arc-framework/src/lib/store/projection/desired-paths.ts, desiredProjectionPaths passes inventory.source to selectProjectionView. In projection/inventory.ts, readProjectionInventory supplies a pinned version and filters both active work-item lists from the family listing already in memory. The other caller, projection/view-status.ts, receives the store from handleCompositeStatus in handlers/status/session.ts.
+    rationale: >
+      Neither active list performs another backend capture on the inventory path. The direct status caller can use D8's command view. Opening a separate session at the shared helper adds a lifetime and could select a different version from the materialization it serves. Preserve the pinned inventory and locate any remaining duplicate captures at the direct caller.
+    fails: Assess-design-proportionality missed composition and source-grounding of the claimed duplicate work.
+
+  - title: The tenfold-size performance claim extrapolates the wrong population
+    severity: major
+    locus: Alternative D at draft lines 156–160 and the prototype summary at lines 620–637
+    evidence: >
+      review-evidence/proto4-report.md measures 0.320 ms per added transition-only unit and 0.680 ms per added archived unit. D23 adds 300 of the former and 1,500 of the latter. The 40-start runs skipped projection and used one checkout with no remote. review-evidence/notes-extract.md also records a second level-6 series at 200 and 500 units reaching 1.13 s and 0.87 s respectively.
+    rationale: >
+      Applying the measured rates to D23's mix gives about 0.62 ms per added unit for the measured session path. The draft's 0.3 ms and assertion that D makes the complete bar hold overstate the available margin. Report the populations separately, label the timing series, and leave the full-command result to its fixture.
+    fails: Source-grounding of the scale estimate and design-audit load-bearing assumptions.
+
+  - title: The tracked-state check count differs by command
+    severity: minor
+    locus: “Every command checks for tracked state three times,” draft lines 73–75
+    evidence: >
+      packages/arc-framework/src/lib/store/selection.ts runs rev-parse and ls-tree for each successful findTrackedStateRoots call on an existing HEAD. The smaller-command table in review-evidence/notes-extract.md records eight such starts for plain status and six for personal inbox, project status and locus.
+    rationale: >
+      The supplied plain-status measurement implies four checks. State the counts per measured command so the baseline attributed to Errand 407e5efd matches the evidence.
+    fails: Source-grounding accuracy of the measured baseline.
+
+  - title: The upstream branch has already written the narrowed ADR
+    severity: minor
+    locus: D29, draft lines 755–758
+    evidence: >
+      The supplied notes-git-read-reuse.md records application at Task 2.3 and confirmation in the phase review. At d0f7a97d37 on the upstream branch, .arc/reference/adr/adr-043-reuse-git-answers-within-one-command.md limits its decision to answers held in memory and explicitly excludes a persisted index validated against current tips. The supplied spec retains the shorter wording in §7.
+    rationale: >
+      D29 repeats decision 62's earlier status and directs the spec author to wait for a document that already exists. Cite the branch ADR and distinguish its availability there from landing on the reviewed base.
+    fails: Source-grounding of the upstream decision record.
+
+  - title: ARC has Git readers that explicitly disable replacement objects
+    severity: minor
+    locus: D9, “nothing passes --no-replace-objects,” draft lines 205–208
+    evidence: >
+      packages/arc-framework/src/lib/store/ref/batch-read.ts starts cat-file without the flag. In lib/git/copy-key.ts the batch reader and diff invocation both supply it. handlers/base-sync-planning.ts also supplies it to rev-list.
+    rationale: >
+      The store reader supports the stated replacement-ref concern. Limit the claim to the affected readers so implementers preserve the deliberate distinction elsewhere.
+    fails: Source-grounding of a repository-wide negative claim.
+
+withstood:
+  - The completed 2,000-unit unswitched status run exited successfully after 1,335 s. The two supplied stdout JSON files differ at 13 string values, all checkout paths. This supports output parity for that status comparison.
+  - The post-pull opening point for the locus frame exists. In handlers/status.ts, getDerivedLocusStateSnapshot waits for getStoreUser before reading the frame. commands/agenda/index.ts carries the context from status composition into agenda compilation.
+  - D24 identifies the missing Linux timing leg and fan-out assertion. The two named workflow jobs select Windows and macOS. store-ref-projection-timing.test.ts verifies delivery to twenty destinations while accepting any finite nonnegative median.
+  - D26's conditional build rule matches decisions 58–59. The two-of-three Linux count, Windows floor probes and repository boundaries have distinct roles. migrate-layout-build.ts performs transactions in both repositories, and analysis-test-suite-cost-baseline.md records 3,718 reusable captures out of 29,713.
+
+verdict: Andrew, the complete draft is not formalization-ready for the spec stage. Scope artifact, runner independent, no author-side session files loaded. The clone lacks the state store needed to verify zero pending inbound entries.
