@@ -140,7 +140,8 @@ its references and batch-verified.
 - _Goal:_ Every path and name site segment 2 changes is assigned to exactly one of tasks 2.2, 2.3 and 3.1–3.5, from the
   check's path-and-name run at this head, with counts per task in notes § Enumerations.
 
-- _Note:_ State-only: closes with `arc task close 2.1 --state-only`.
+- _Outcome:_ 2,389 sites at `b8216fc208` assigned to tasks 2.2–3.5 (notes § Enumerations), and 26 kept sites joined
+  the allow-list. State-only.
 
 ### `[ ]` **2.2 The inboxes laid as `INBOX.USER.md` and `INBOX.PROJECT.md` under a new index format — § 3, § 6**
 
