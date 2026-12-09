@@ -1,0 +1,66 @@
+findings:
+
+  - title: The empty-list rule can prevent pre-publication from reaching the pending-response stop
+    severity: major
+    locus: D3 Work in flight and criterion 6
+    evidence: In `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts:669–713`, composition finds the response source and then binds the policy with the live sources. `bindReviewPolicyContinuationEvidence` in `policy/review-policy-evidence.ts:575–585` parses and resolves the terminal request before returning to composition. `validateConfiguredAttempts` in `policy/review-policy-driver.ts:286–304,358–367` rejects the findings producer on `[]`. The response branch of `policy/pre-publication-procedure.ts:217–220` runs only after both composition and standard policy resolution succeed.
+    rationale: D3 keeps the current result while a response is pending but limits its empty-list validation exception to when nothing is in flight. Taken together, those instructions leave the pending result rejected at policy binding, before the command can return its exact response action. Keeping the later branch alone cannot satisfy criterion 6.
+    fails: Closure of Q1 and propagation through the policy bindings that precede the pending-response action.
+
+  - title: Errand resolve has no authoritative check for work still in flight
+    severity: major
+    locus: D3 Work in flight and The policy, criterion 7, and the Errand resolve inventory
+    evidence: `resolveConfiguredReviewPolicy` in `packages/arc-framework/src/handlers/review.ts:1530–1549,1579–1592` takes its empty-source branch before `readResolveNextPassContext`. That branch's evidence binding uses the last attempt supplied by the caller. With none, `packages/arc-framework/src/scripts/review-gate/policy/review-policy-evidence.ts:440–459` reads no producer. `ReviewAttemptOutcomeSchema` in `policy/review-policy-attempt.ts` has no pending local admission. `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:237–240` treats the resulting `no-op / none` as completing the lane.
+    rationale: The same valid empty-attempt request can arrive before any pass or after a prepare reply was lost with its pending attempt already recorded. The reducer cannot distinguish them. Criterion 7 asks for `no-op` without establishing that work ended. The off result needs an authoritative observation of the exact Errand claim and its outstanding work. D3 also leaves the retry and its frequency and cost unstated if admission changes during that observation.
+    fails: Propagation and completeness of Q1, Q2 and Q4 through the Errand workflow, including the fail-closed requirement.
+
+  - title: The work-in-flight list omits an Errand's outstanding hosted work
+    severity: major
+    locus: D3 Work in flight, the hosted-review scope boundary, and criteria 6–7
+    evidence: `pendingHostedProgress` in `packages/arc-framework/src/scripts/review-gate/lane-progress-hosted-request.ts:243–287` records a pending standard attempt. The Errand arm of the hosted context in `packages/arc-framework/src/handlers/review.ts:2069–2136` binds it directly to the claim and source order. Separately, `pendingHostedSettlement` in `packages/arc-framework/src/scripts/review-gate/hosted-response-completion.ts:41–50` identifies host replies still owed after the response is performed. `readUnreviewedErrandHead` stops on that state in `status-errand.ts:547–558`, and `packages/arc-framework/__tests__/integration/review-status-errand-correction.test.ts:843–863` asserts that public status and resolve stop until the hosted finding settles.
+    rationale: An Errand can have an admitted hosted request without the work-unit reservation in D3. It can also have performed its fix response while still owing a host reply. Neither fits D3's exhaustive definition. An early settled result with `[]` would remove an existing ARC stop even though the specification leaves hosted review alone. The stated frequency and cost cover a local operation or a response and leave the hosted cases unaccounted for.
+    fails: New failure and propagation of the off rule through hosted Errand progress and settlement.
+
+  - title: The findings response rule conflicts with its acceptance check and leaves existing successor projections
+    severity: major
+    locus: D3 Work in flight, criterion 7, and the findings-response test inventory
+    evidence: Criterion 7 says a response to any result admitted before the list emptied reports no further pass. D3 limits that result to subjects without a stored reservation. In `packages/arc-framework/src/scripts/review-gate/runtime/respond-composition.ts:511–518`, the assessment reads the reservation's sources and the live list. With `delegatedAgentSelectable` false, `runtime/fix-consequence.ts:7–18,33–49` still projects a next pass or ceiling decision for a material fix. `runtime/provisional-pass-assessment.ts:33–57,174–207` renders that outcome in the public proposal.
+    rationale: Applying criterion 7 literally suppresses the follow-up for a reserved hosted-first work unit whose saved route includes a local fix check. Restricting the fix to the source-selection flag can still promise a complete pass or another Owner ask for an unreserved subject. A public proposal containing a material fix distinguishes the two routes. A record-only response can already project no fix and misses the regression.
+    fails: Closure of Q5 and propagation through the response's pass assessment.
+
+  - title: The outline leaves the durable admission boundary in the test notes
+    severity: major
+    locus: D3's definition of work in flight, criterion 5, and `review-input/notes-test-inventory.md:11–14`
+    evidence: `settleLocalPreparation` in `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:807–808` publishes the local operation before recording the pending lane attempt. `resolveStablePendingLocalReplay` in `runtime/local-pending-replay.ts:184–202` follows the lane owner's attempt and returns null when it has none. The interrupted-write test at `packages/arc-framework/__tests__/unit/scripts/review-gate/runtime/local-prepare-member.test.ts:783–844` demonstrates the operation record existing without the lane owner.
+    rationale: The inventory says the interrupted write “admitted the operation” and requires a fresh-admission refusal. The outline says any admitted, unfinished local operation remains in flight and must replay. An implementer using the operation record as the admission witness keeps that crash residue in flight. An implementer using the lane attempt refuses. The boundary decides both recovery and when off can settle the subject, so it belongs in D3 and its acceptance rule.
+    fails: Closure of Q4 and binding completeness of the replay exception.
+
+  - title: D2 still promises that switching off takes effect at once
+    severity: major
+    locus: D2 opening paragraph, D3 exceptions, and D5 point 3
+    evidence: `review-input/spec-local-review-default.md:65–70` promises immediate effect for a project where no evaluator can run. Lines 85–98 and 202–203 retain outstanding work and saved reservations. In `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:924–936`, an admitted operation replays before fresh admission. The pending-review refusal in `policy/pre-publication-lane-preparation.ts:66–86` retains the operation and its continuation.
+    rationale: A project can lose access to its evaluator after prepare and follow D2 precisely while D3 still holds publication for that review or response. D5 now states the exceptions, so the specification gives two answers to the same configuration change. The cohort's shared posture at `review-input/upstream/cohort-review-right-sizing.md:33–44` also still promises no review is owed and prepare refuses, independently of the new D3 pointer at lines 101–105.
+    fails: Closure of Q6 and whole-artifact propagation of the two exceptions.
+
+  - title: D7 gives a landing order without the minimum isolation contract
+    severity: major
+    locus: D7, lines 228–238
+    evidence: The repair removes the only description of what the prerequisite must establish. `review-input/upstream/draft-review-evaluator-isolation.md:337–377` distinguishes disclosure-based decisions, an author's run that cannot count, and a separation failure that can be recorded with matching Owner acceptance. `.arc/system/methods/spec-review.md` § Reference boundaries and `.arc/reference/templates/arc/work-unit/spec/template-spec-outline.md` require an expected contract and its availability condition for an unshipped prerequisite.
+    rationale: The deletion removes the prior contradiction with the acceptance route. The remaining phrase “the review-evaluator isolation work's contract” still requires the sibling plan to tell a reader what must be on base before D1 lands. The landing condition needs the minimum observable non-author guarantee and its disclosure boundary, with the detailed attest protocol owned by the prerequisite.
+    fails: New reader-independence gap in the Q7 repair.
+
+  - title: A custom source list does not always produce an update conflict
+    severity: minor
+    locus: D6 lines 219–223 and the silent-flip consequence
+    evidence: When a pristine baseline exists and both sides edit the key differently, a `git merge-file -p` probe using the packaged config produced a conflict. With no stored baseline, `applyMerge` uses the incoming content as its base and records the retained file in `pristineRebuilt` at `packages/arc-framework/src/lib/manifest/apply.ts:272–289`. `mergeFileContents` at `src/lib/manifest/merge.ts:61–64` then keeps the current file. The same probe with that effective base kept `[coderabbit-pr]` without a conflict.
+    rationale: The new sentence makes the ordinary three-way conflict universal. Qualifying it preserves the accepted in-place upgrade. No decision rests on the overstatement.
+    fails: Behavioral grounding of Q10's upgrade consequence.
+
+withstood:
+
+  - Q2 names both source-list checks that must yield to the off result once work ends. `ReviewPolicyRequestSchema` checks attempt ordering and a forced source separately, and the public Errand caller retains the force selection.
+  - Q3 preserves the ordinary reserved singleton route. Its reservation reader returns the obligation only, and the settled inventory explicitly preserves the empty-list prepare fallback there. The delivery-member admission uses a separate reservation check.
+  - The pending-operation pre-publication gate runs before policy binding. After a durable prepare admission, the lost-reply replay gets the existing operation and launch payload through the lane owner before fresh admission.
+  - Q8 names both copies of the setup passages, config comments and local-operation method, while preserving the installed config's explicit value. Q9 correctly describes a resolve/status disagreement. The supplied off resolve returns `no-op`, which the pre-PR Errand workflow treats as lane completion.
+
+verdict: Material gaps remain in the second fix check after complete pass 2 at fold scope, independent runner, no session files loaded. Compared both kept version pairs, traced source at a6cb1bece0, and used the supplied walk evidence and a Git merge probe. The separate inbound edit was outside the supplied checkout.
