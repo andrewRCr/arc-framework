@@ -183,7 +183,7 @@ its references and batch-verified.
         - `# Atomic Inbox` becomes `# Project Inbox` in the store tests' fixtures. A test that asserts an old name is no
           longer recognized keeps it.
 
-- _Outcome:_ 89 sites renamed, the README's tree having moved with 2.2. The 23 ADR lines naming an old inbox are dated
+- _Outcome:_ 86 sites renamed, the README's tree having moved with 2.2. The 23 ADR lines naming an old inbox are dated
   statements and keep it, allow-listed with the tests that name an old inbox on purpose: plants beside the new name,
   the surface-name lint's old spellings, the store's keys and the dormant `shapeForFile`. The check finds no old inbox
   name outside the allow-list, closing the inbox family. Phase 2's Windows and macOS run is owed (notes § Deferred
