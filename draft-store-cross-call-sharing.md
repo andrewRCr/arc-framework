@@ -13,7 +13,7 @@
 - **Readiness:** maturing. Two review loops each ended in a return to shaping, and every place they reopened is decided.
   This text states the design as decided, once. `notes-store-cross-call-sharing.md` holds the 63 decisions in the order
   and words they were made, the prototype evidence, the measurement tables and both loops' records. A third loop's four
-  passes and three fix-check rounds (2026-12-08 and 09) were settled by corrections and cuts in place.
+  passes and four fix-check rounds (2026-12-08 and 09) were settled by corrections and cuts in place.
 
 ---
 
@@ -265,10 +265,9 @@ the one thing a session writes: `saveCapturedManifest` writes into the repositor
 in the location the store left is a token the new location may not resolve. How the session detects the change is for
 the spec. The location changes when another process migrates the store's layout or places a store at its first write
 (`writeRefRepository`), each a rare, one-time operation, so the stop is expected rarely, and it costs one rerun of the
-command. What it leaves is today's, and the session adds no case of it, since it retains as `version()` does (D10): a
-layout move carries the refs it captures at its start, the version it pins among them (`buildLayoutMove`), so another
-exported version, one retained earlier or one retained in the old location after that capture, may not resolve after the
-move, and a later read at it is refused. A read outside a session keeps today's restart.
+command. What it leaves is today's, and the session adds no case of it, since it retains as `version()` does (D10): an
+exported version that the refs a layout move captures at its start (`buildLayoutMove`) do not hold may not resolve after
+the move, and a later read at it is refused. A read outside a session keeps today's restart.
 
 **What stays live (D13).**
 
@@ -384,7 +383,8 @@ have a former name.
   lands the plan it made, and the next reconcile reads the new names. It needs another session's write or a pull to
   change that registry entry in the seconds an apply runs, so it is expected rarely. Closing it would take a guard that
   compares the registry entry beside the record's version, as an observation already compares a record's conflicts
-  beside its version (`checkRecordObservations`), with no change to the version.
+  beside its version (`checkRecordObservations`), with no change to the version. Capture `85ae5d05` holds that route
+  too.
     - `arc user reconcile-references --apply` already re-reads every acquired record under its lock, transition records
       among them (`acquireStoreUserReferenceAuthority` keeps them as its guard set, and
       `runPreparedUserReferenceReconcile` runs `revalidateLifecycleRecords` over it), so their versions are compared
@@ -393,11 +393,14 @@ have a former name.
     - `arc wu reconcile --apply` guards only the unit's own records (`acquireLifecycleRecords`), and reads transition
       records apart from them (`storeLineageEnumeration`). It guards none of them, as today (D17; decision 71 withdrew
       47's observations). So a transition record its plan read that changes or goes missing in the seconds an apply runs
-      is not detected, and the apply lands the edit its plan made from the record as read; the next reconcile plans from
-      the record as it is. That is a stated limit: it needs another session's lifecycle change or a pull to land on such
-      a record in that span, so it is expected rarely. Closing it would take the apply's write to observe those records'
-      versions (`PreparedLifecycleWrite.observations`, which the store checks inside the batch's admission,
-      `checkRecordObservations`), as decision 47 proposed.
+      is not detected, and the apply lands the edit its plan made from the record as read, or, with nothing to write,
+      reports `clean` or `pending` from it (`applyStoreCurrentWuReconcile` then re-reads only the plan's own records);
+      the next reconcile plans from the record as it is. That is a stated limit: it needs another session's lifecycle
+      change or a pull to land on such a record in that span, so it is expected rarely. Closing it takes a check of
+      those records' versions whether or not the apply writes: decision 47's observations on the write
+      (`PreparedLifecycleWrite.observations`, checked inside the batch's admission by `checkRecordObservations`) do not
+      reach an apply with nothing to write, since a batch needs at least one write (`BatchInputSchema`). Personal Errand
+      capture `85ae5d05` holds it, and the project gets the guard when that capture is built.
     - Neither apply is bound against a record that arrives after planning. The personal apply's re-read compares only
       the records its plan read, and the unit apply compares none, so a transition record added afterwards for another
       unit that held the same former name is not detected, and the plan's edit lands where a fresh plan would refuse on
@@ -515,9 +518,12 @@ quarter.
   publishes, and each isolated copy `prepareRefCopy` (`migrate-copy.ts`) prepares: the layout move's
   (`buildLayoutMove`), and the remote re-copy (`prepareRemoteReCopy`) that a remote move, a follow and a leave each
   make.
-- A skipped ref differs from today in two ways. A lock held past the wait: today the pull is refused `lock-held`
-  (`pull.ts`), and with the skip it completes. And the span in which another process's change restarts the pull, which
-  moves to the capture after the merge, below.
+- A skipped ref takes neither the lock's wait nor its re-read, so what today's pull does at that lock it no longer does
+  there, and the check moves to the capture after the merge. The consequences known: a held lock neither refuses the
+  pull (`lock-held`, `pull.ts`) nor times it out where the deadline cuts the wait short (`bindDeadline`); a restart
+  comes after the merge has published the refs after the skipped one, each checked under its own lock as today, and a
+  retry that then times out leaves them applied, as a timeout leaves earlier merges today (`pull.ts`); and a ref changed
+  and restored within one merge is not seen, below.
 - The sync deadline is tested at a skipped ref as it is today. The lock is where a ref's turn tests it (`bindDeadline`'s
   lock throws `RefSyncDeadlineError` on entry), so the skip makes the same test in process (`refSyncDeadlineExpired`)
   and refuses the same way.
@@ -837,7 +843,8 @@ The reads:
   made before 2026-10-19 is not seen.
 - **D17. `arc wu reconcile --apply` guards no transition record, as today** (from 47, 70 and 71). Decision 71 withdrew
   47's observations. A transition record its plan read that changes in the seconds an apply runs is not detected, a
-  stated limit whose route to closing is 47's observations.
+  stated limit. Its route to closing, a check of those records whether or not the apply writes, is personal Errand
+  capture `85ae5d05`.
 
 What session start reports:
 
@@ -859,9 +866,9 @@ The pull:
   no route and its tip equals the captured local tip, for the pull, push's pull and every copy `prepareRefCopy`
   prepares. The skipped refs are checked in the capture the pull already takes after each merge, and the pull restarts
   unless each is as its merge left it (decision 68, which replaced the read decision 66 added); the skip makes the
-  lock's deadline test in process, so two differences from today remain: a held lock no longer refuses, and a change by
-  another process restarts the pull when the capture after the merge sees it, not at the ref's own turn, so a ref
-  changed and restored within one merge is not seen.
+  lock's deadline test at entry in process. Otherwise a skipped ref takes neither the lock's wait nor its re-read: a
+  held lock no longer refuses or times out the pull, and its check moves to the capture after the merge, so a restart
+  comes after later refs are published and a ref changed and restored within one merge is not seen.
 
 The check:
 
@@ -908,8 +915,7 @@ Records:
   scope; C is recorded as later work. The transition record's `aliases` are also recorded in `cohort-state-storage.md` §
   Shared contracts.
 - **The pull's skip** (D21): `none`, a tactical choice inside the merge. The pull's result and refusals keep their
-  shape. Two cases differ: a held lock no longer refuses, and a change by another process is seen at the capture after
-  the merge, not at the ref's own turn.
+  shape; for a skipped ref, what today's lock did, its wait and its re-read, is replaced by the check after the merge.
 - **Identity by composition, one supplied checkout observation, and view selection's one capture:** `none`, tactical
   choices obvious from the code.
 - **The unit reconcile's apply** (D17): `none`; it keeps today's guards.
@@ -935,9 +941,9 @@ Detail this draft leaves to the spec, in one place:
 - A former name that two ended units with different final names both held: today's builders refuse on the ambiguity, and
   keep doing so. Two ended units that share both names, and a unit renamed back to an earlier name and then ended, are
   each tested against the map today's walk gives.
-- The skip's two differences, its deadline test and its check's restart, each tested, with a ref moved during the merge,
-  in the pull and in a remote re-copy. The check's bookkeeping: each skipped ref's expected final value, with a route's
-  source, a routed destination and a rebuilt quarter among the tested cases.
+- The skip's differences from today (D21), its deadline test and its check's restart, each tested, with a ref moved
+  during the merge, in the pull and in a remote re-copy. The check's bookkeeping: each skipped ref's expected final
+  value, with a route's source, a routed destination and a rebuilt quarter among the tested cases.
 - The checkout scans that remain after the supplied observation, counted.
 - For each measured command, the observable that shows each part of its run ran to completion (D22). Ways a part ends
   early today, known and not a complete list: the start hook ignores a skipped or refused projection start;
@@ -945,8 +951,11 @@ Detail this draft leaves to the spec, in one place:
   ends in a command, and the note can report itself unavailable; an edge to a missing target reads as unsatisfied, as
   one to an ended unit does, and only the retired-dependency warning tells them apart (`classifyDependencyEdge`); a list
   never saved lists as empty and as listed (`rowsInList`); and a failed probe still returns an envelope (`safeProbe`).
-  Session start's output carries the intended unit resumed, the seeded renames in its reconcile result, and the seeded
-  changes to the unit and its cohort in the freshness note, with a seeded change to another unit absent from it.
+  The two session-start commands print different results, and each shows only the parts its own output carries: `arc
+  status --session-init` prints the status envelope, whose reconcile slot carries the seeded renames
+  (`handleSessionInitStatus`), and `arc agenda session-init` prints the agenda, which carries the intended unit resumed
+  and the freshness note, with the seeded changes to the unit and its cohort in it and a seeded change to another unit
+  absent.
 - The user-reference slot's requirement in `commands/status/schema.ts`, restated for the primary, a failed
   checkout-identity probe included.
 - Every reader created before the session opens and closed over the store it was given (`readUserInbox` in
@@ -1056,7 +1065,7 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
   keep in the chain; the alternative of leaving the pull as it is, closed by the skip; the Windows probe of a reader
   kept across store calls, which belonged to the sharing D27 closes; and the capture-reuse measurement's breakdown by
   call site, which `analysis-test-suite-cost-baseline.md` holds.
-- **Next:** a fix check on the fourth pass's fixes, by the Owner's choice, then the workflow's approval gate. All three
-  loops' records are in the notes.
+- **Next:** the workflow's approval gate; the fix check after the fourth pass found nothing material. All three loops'
+  records are in the notes.
 
 ---
