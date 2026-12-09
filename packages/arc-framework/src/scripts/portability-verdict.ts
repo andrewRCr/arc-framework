@@ -58,23 +58,26 @@ type CommandResult = { exitCode: 0; output: string } | { exitCode: 1; error: str
 
 class DispatchRefusal extends Error {}
 
-function dispatchArtifacts(port: PortabilityPort, id: string, run: Run): ReportArtifact[] {
+function dispatchArtifacts(port: PortabilityPort, id: string, run: Run): { artifacts: ReportArtifact[]; failedJobs: ReportArtifact[] } {
   const artifacts = port.artifacts(id).flatMap(({ name, expired }) => {
     const report = reportArtifact(name, "dispatch");
     if (report === undefined) return [];
     if (expired) throw new DispatchRefusal(`Dispatch ${id} has an expired report (${name}). ${dispatchRemedy}`);
     return [report];
   });
+  const failedJobs: ReportArtifact[] = [];
   for (const job of port.jobs(id, run.run_attempt)) {
     const match = /^Portability targeted \((windows-latest|macos-latest), (\d+)\)$/u.exec(job.name);
     if (!match || (job.conclusion !== "failure" && job.conclusion !== "timed_out")) continue;
     const platform = match[1] === "windows-latest" ? "Windows" : "macOS";
-    if (!artifacts.some(report => report.os === platform && report.shard === match[2] && report.attempt === job.attempt)) {
+    const report = artifacts.find(item => item.os === platform && item.shard === match[2] && item.attempt === job.attempt);
+    if (report === undefined) {
       throw new DispatchRefusal(`Dispatch ${id} has no report for ${job.name}, attempt ${job.attempt}. ${dispatchRemedy}`);
     }
+    failedJobs.push(report);
   }
   if (artifacts.length === 0) throw new DispatchRefusal(`Dispatch ${id} has no named-files reports. ${dispatchRemedy}`);
-  return artifacts;
+  return { artifacts, failedJobs };
 }
 
 function readDispatch(port: PortabilityPort, id: string, artifacts: readonly ReportArtifact[]): ReportIndex {
@@ -112,7 +115,7 @@ export function portabilityVerdict(id: string, port: PortabilityPort): Portabili
     throw new DispatchRefusal(`Run ${id} is not a dispatch of ci.yml. Pass the run ID of a ci.yml dispatch made with portability_files.`);
   }
   if (run.status !== "completed") throw new DispatchRefusal(`Dispatch ${id} is ${run.status}. Wait for it to complete and retry.`);
-  const branchArtifacts = dispatchArtifacts(port, id, run);
+  const { artifacts: branchArtifacts, failedJobs } = dispatchArtifacts(port, id, run);
   const branch = readDispatch(port, id, branchArtifacts);
   port.fetchMain();
   const mergeBase = port.mergeBase(run.head_sha);
@@ -121,6 +124,7 @@ export function portabilityVerdict(id: string, port: PortabilityPort): Portabili
     branchRunId: id,
     branch,
     branchArtifacts,
+    failedJobs,
     addedFiles: new Set(port.addedFiles(mergeBase, run.head_sha)),
     ...(selected === undefined ? {} : { nightly: readNightly(port, selected, mergeBase, branch) }),
   });

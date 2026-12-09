@@ -66,6 +66,8 @@ export interface FileFailure {
 export interface ReportIndex {
   cases: Map<string, ReportCase>;
   fileFailures: Map<string, FileFailure>;
+  /** Names of the report artifacts that recorded a failed file. */
+  failedReports: Set<string>;
 }
 
 /** Build a key from the report case's platform, path, and full test name. */
@@ -102,7 +104,7 @@ function recordCase(index: ReportIndex, artifact: ReportArtifact, name: ReturnTy
 
 /** Parse reports for one run, keeping every repeated case and every file-level failure. */
 export function indexReports(artifacts: readonly ReportArtifact[], reports: ReadonlyMap<string, string>): ReportIndex {
-  const index: ReportIndex = { cases: new Map(), fileFailures: new Map() };
+  const index: ReportIndex = { cases: new Map(), fileFailures: new Map(), failedReports: new Set() };
   for (const artifact of artifacts) {
     const content = reports.get(artifact.name);
     if (content === undefined) throw new Error(`Missing downloaded report ${artifact.name}.`);
@@ -110,6 +112,7 @@ export function indexReports(artifacts: readonly ReportArtifact[], reports: Read
     for (const file of files) {
       const name = filePath(file.name);
       for (const test of file.assertionResults) recordCase(index, artifact, name, test);
+      if (file.status === "failed") index.failedReports.add(artifact.name);
       if (file.status !== "failed" || file.assertionResults.some(test => test.status === "failed")) continue;
       const key = JSON.stringify([artifact.os, name.file]);
       const entry = index.fileFailures.get(key) ?? { os: artifact.os, file: name.file, messages: new Set<string>() };

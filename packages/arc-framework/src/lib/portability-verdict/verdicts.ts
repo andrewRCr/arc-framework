@@ -23,6 +23,8 @@ export interface Comparison {
   branchRunId: string;
   branch: ReportIndex;
   branchArtifacts: readonly ReportArtifact[];
+  /** The report artifacts of the branch run's failed jobs. */
+  failedJobs: readonly ReportArtifact[];
   addedFiles: ReadonlySet<string>;
   nightly?: {
     id: string;
@@ -117,5 +119,9 @@ export function compareReports(comparison: Comparison): VerdictRow[] {
   const files = [...comparison.branch.fileFailures.values()].map(({ os, file, messages }) => ({
     ...unattributed(`File-level failure. ${[...messages].join("\n")}`.trimEnd()), os, file, fullName: null, ...runIds,
   }));
-  return [...cases, ...files];
+  const jobs = comparison.failedJobs.filter(job => !comparison.branch.failedReports.has(job.name)).map(job => ({
+    ...unattributed("The job failed, but its report records no failing case or file. Read the job's log for the run-level error."),
+    os: job.os, file: "(job)", fullName: `Portability targeted, shard ${job.shard}, attempt ${job.attempt}`, ...runIds,
+  }));
+  return [...cases, ...files, ...jobs];
 }

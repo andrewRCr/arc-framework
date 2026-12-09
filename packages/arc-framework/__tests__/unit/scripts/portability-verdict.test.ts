@@ -223,11 +223,26 @@ describe("portability case attribution", () => {
   });
 
   it("reports a file-level launch failure with its message and platform", () => {
-    const port = fakePort({ branch: { [win]: report([]), [mac]: fixture("file-failure") } });
+    const port = fakePort({
+      branch: { [win]: report([]), [mac]: fixture("file-failure") },
+      overrides: { jobs: vi.fn(() => [{ name: "Portability targeted (macos-latest, 1)", conclusion: "failure", attempt: 1 }]) },
+    });
     expect(portabilityVerdict(branchId, port)).toEqual({
       rows: [{
         verdict: "unattributed", os: "macOS", file: sample, fullName: null, branchRunId: branchId, nightlyRunId: mainId,
         reason: "File-level failure. Error: spawn EINVAL\nThe worker did not start.",
+      }],
+      counts: { "branch's": 0, "pre-existing": 0, unattributed: 1 },
+    });
+  });
+
+  it("reports a failed job whose report records no failing case or file", () => {
+    const port = fakePort({ branch: { [win]: report([testCase("passed")]) } });
+    expect(portabilityVerdict(branchId, port)).toEqual({
+      rows: [{
+        verdict: "unattributed", os: "Windows", file: "(job)", fullName: "Portability targeted, shard 1, attempt 1",
+        branchRunId: branchId, nightlyRunId: mainId,
+        reason: "The job failed, but its report records no failing case or file. Read the job's log for the run-level error.",
       }],
       counts: { "branch's": 0, "pre-existing": 0, unattributed: 1 },
     });
