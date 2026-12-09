@@ -1553,20 +1553,20 @@ Each gets a test of the refusal and a test of the continuation after it.
 
 ### Shipped text that changes
 
-| Text                                                           | What changes                                              | Decision         |
-| -------------------------------------------------------------- | --------------------------------------------------------- | ---------------- |
-| `verify-work-unit`, `prepare-work-unit`, `integrate-work-unit` | Two workflows split at publication                        | D2.1             |
-| `run-errand`                                                   | Review before the push, under both protection modes       | D1.16, D2.1      |
-| `DEV-RULES.ARC` § Review finding mutation guard                | The author check's path; the advance word's arm           | D2.3, D2.6       |
-| `DEV-RULES.ARC` § Review-Increment Invariant                   | The advance word's commit; a hand merge read before push  | D1.14, D2.6      |
-| `DEV-RULES.PROJECT` § Hosted CI before verification attests    | The hand dispatch goes                                    | D1.2             |
-| `code-review`                                                  | The findings round's ask; the dispatch instruction        | D1.2, D2.5       |
+| Text                                                           | What changes                                              | Decision          |
+| -------------------------------------------------------------- | --------------------------------------------------------- | ----------------- |
+| `verify-work-unit`, `prepare-work-unit`, `integrate-work-unit` | Two workflows split at publication                        | D2.1              |
+| `run-errand`                                                   | Review before the push, under both protection modes       | D1.16, D2.1       |
+| `DEV-RULES.ARC` § Review finding mutation guard                | The author check's path; the advance word's arm           | D2.3, D2.6        |
+| `DEV-RULES.ARC` § Review-Increment Invariant                   | The advance word's commit; a hand merge read before push  | D1.14, D2.6       |
+| `DEV-RULES.PROJECT` § Hosted CI before verification attests    | The hand dispatch goes                                    | D1.2              |
+| `code-review`                                                  | The findings round's ask; the dispatch instruction        | D1.2, D2.5        |
 | `review-model`                                                 | Fix reads, the lane's end, the recurrence count, counts   | D2.6, D2.7, D2.13 |
-| `review-triage`                                                | One ask; the advance word                                 | D2.5, D2.6       |
-| `verification-review`, `validate-criteria`                     | The criteria read by default; the digest computed         | D1.2, D2.2       |
-| `adversarial-review` § Pass record, `planning-review`          | One record per look; what the notes keep                  | D3.1, D3.5       |
-| `strategy-integration`                                         | The throughline, the rule for a moved head and its limits | below            |
-| `arc-config.yml`                                               | `storage.track_design_docs`                               | D2.4             |
+| `review-triage`                                                | One ask; the advance word                                 | D2.5, D2.6        |
+| `verification-review`, `validate-criteria`                     | The criteria read by default; the digest computed         | D1.2, D2.2        |
+| `adversarial-review` § Pass record, `planning-review`          | One record per look; what the notes keep                  | D3.1, D3.5        |
+| `strategy-integration`                                         | The throughline, the rule for a moved head and its limits | below             |
+| `arc-config.yml`                                               | `storage.track_design_docs`                               | D2.4              |
 
 The four limits and the two residual races are stated in the shipped text, since a project needs them to choose its host
 rules.
