@@ -561,4 +561,55 @@ Dispositions, in the report's order:
   first registered worktree; Commander 15.0.0 answering help before `preAction` hooks and version on its option event;
   `resumeLocalReviewFromWorkingState` and `replayReadyLocalAdmission` for a pending review.
 
+#### Pass 2 of 2 (2026-12-08; limit reached, not converged)
+
+- **Version reviewed:** draft `d34f76a3a4b36417e87c2e4807428bc169a67e631d9d776b18e4a43dbe6757e6`; notes
+  `4c6b033ac38ebfc9c9f364714e7d2cbb16cfab6551c8bd9ed98547dacbb427a8`.
+- **Look:** one fresh reviewer on the same route, on a rebuilt clone, given pass 1's findings as reported and the
+  approved actions by locus, with the Owner's review bar of 7:21 pm CT as its grading bar. Runner: independent, no
+  author-side session files loaded. 609 s. Look files: prompt
+  `a13cabc4f3d8a546ae2b7814c81d1768a48731b23fc1fc390145c8a2140a57f9.md`; report
+  `7f8cf3bc521d8851f39a9194af94d83c71ba9441118cb0fbc2890680485ce2ec.md`.
+- **Result:** 11 findings, each verified at source: 8 major, 1 minor and 2 corrections no decision rests on. The
+  reviewer graded the first critical; verified major, since the case admits no author reasoning and today's attest
+  checks nothing about a chunked pass (`EvaluatorOwnedLocalReviewResultShape` has no chunk field).
+- **Withstood:** the acceptance bound to the operation, the work item and the normalized result; the disclosure inside
+  the receipt under both result digests; the stop kept out of ARC's pending state.
+- **By cause (7):** what attest's chunk and successor checks establish (F1, F6; fourth look running); findings of a run
+  that was not recorded (F3, F4; fourth look running); where the line is read at the publication stop (F2; third of the
+  last four looks); delivery members (F5; second look); writers on an older CLI (F7); the cost of each redo (F8); what a
+  completed prepare returns (F9). Of pass 1's causes, the stored stop, the acceptance's binding and root recognition
+  closed. Six of the nine material findings are on text written for the 7:26 pm fixes, each a rule stated for its
+  success case only.
+
+Findings as verified:
+
+- **F1** (major). A chunked result whose list holds every contributor's disclosure, with an aggregate that names no
+  report as assigned, would count.
+- **F2** (major). At the stop before publication the review copy is staged and stays uncommitted
+  (`prepare-work-unit.md`, after the convergence attestation). `arc review lane read` derives its target from the
+  checkout (`deriveFromCheckout`) and refuses a dirty one. Wider than reported: `arc review local resume` and `arc
+  review reduce` confirm their target the same way (`confirmLocalReviewTarget`) and refuse too. `arc review
+  pre-publication` pins the Candidate commit (`deriveImmutableTarget`) and is the one read that runs there.
+- **F3** (major). A clean replacement has no findings ask (`reduceLocalReceipt` returns `advisory-complete / none` and
+  rejects a disposition), so "in the same ask" has nowhere to go.
+- **F4** (major). Nothing ties the kept report to its prepared review: `adversarial-review.md` names kept files by
+  content hash and its pass record covers planning and verification activities only.
+- **F5** (major). `attestLocalReviewFromWorkingState` resolves a delivery member's authority separately and then joins
+  the one path to the guidance check and the receipt, so "unchanged" and "the last step before the receipt" disagree for
+  a member.
+- **F6** (major). The successor check names no reference and no outcome for a report it cannot find. Producers are keyed
+  by attempt id (`readReviewLaneHistory`); a local attempt's id is its operation id
+  (`replayCompletedNativeLocalAdmission`); `reviewRunId` is unique only with its request id.
+- **F7** (major). A checkout on a CLI from before this unit still attests with no disclosure after the one-time
+  cancellation. Checked: today's attest records a complete result with no disclosure. Not checked: how an installed CLI
+  is shared across a project's checkouts.
+- **F8** (major). The redo costs give no frequency, and a contributor's missing answer caught at attest costs more than
+  one caught when it returns (`review-chunking.md` allows seams of seams).
+- **F9** (minor). The table promises the line from a completed prepare; the command list does not, and
+  `replayCompletedNativeLocalAdmission` returns `review-complete / reduce`.
+- **F10** (correction). The no-extra-Git scenario and Coordination still cover a checkout whose path looks like a
+  root's.
+- **F11** (correction). A failed marker write silences Codex only; `session-start-compact.mjs` injects with no marker.
+
 ---
