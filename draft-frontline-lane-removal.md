@@ -286,12 +286,16 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended 
       its readers with rule 2's reset remedy. Frequency: only where a newer build rewrote a record with identical bytes
       at a raised format and a pre-boundary clone pulls while holding its own edit of that record. Route to closing: the
       rollout step's merge of `main` before the next pull.
-7. **A product contract, not development scaffolding.** Authored records — metas, drafts, specs, task lists,
-   inboxes — never retire, before or after the first public release (amended 9:45 am). A change to an authored kind's
-   format keeps the older one readable, or rewrites its records in place under the code owner's approval, preserving
-   the authored work, which also ends support for the old encoding. Only machine state retires: review and delivery
-   machine state and planning-pass records, before release under `DEV-RULES.PROJECT` § Engineering Standards'
-   pre-release posture and after it as suspended work. `config-migration-registry` is the counterpart for
+7. **A product contract, not development scaffolding.** Authored records — metas, drafts, specs, task lists, inboxes —
+   never retire, before or after the first public release (amended 9:45 am). A change to an authored kind's format keeps
+   the older one readable, or rewrites its records in place under the code owner's approval, preserving the authored
+   work, which also ends support for the old encoding. Only machine state retires: review and delivery machine state and
+   planning-pass records, before release under `DEV-RULES.PROJECT` § Engineering Standards' pre-release posture and
+   after it as suspended work. On the store that is the review family alone, since delivery machine state lives off it
+   (`plans`, `state`, `authoring`): no kind in a family the projection lists (work-item, cohort, project inbox,
+   personal) retires, its machine kinds such as `work-item/cut-map` and `work-item/record` included, because those
+   listings decode every kind of the family, and a raised floor there would hold every projection refresh incomplete
+   (`refresh-owners.ts`, `inventory.ts`; `primary.ARC`, 9:53 am CT). `config-migration-registry` is the counterpart for
    configuration files and takes no records. The boundary gets its own ADR, since it fixes a data-model contract with
    consequential alternatives (the case `review-orchestration-right-sizing`'s second design review made, its finding
    24).
@@ -555,8 +559,9 @@ Own-work coverage: the draft records the lane's removal as a new ADR this work d
   older record a placement filter excludes raises no diagnostic and no left-out note, since the listing would not show
   it. A slug lookup still resolves from ref metadata (`captureLookupTrees`) to a reference whose read then returns the
   older-format outcome; the boundary does not change lookups. Agreed with `primary.ARC` for `store-replay-linear`
-  (#1494; 7:41 am CT): its change replay never calls `decodeRecord`, so a record below the oldest format it reads still
-  appears in `store.changes` with its version and raw content while listings and reads find it absent. Before release
+  (#1494; 7:41 am CT; re-confirmed for review-family kinds, 9:53 am CT, its open Errand `projection-rebuild` included):
+  its change replay never calls `decodeRecord`, so a record below the oldest format it reads still appears in
+  `store.changes` with its version and raw content while listings leave it out and acting reads refuse. Before release
   that touches only unprojected review and delivery kinds. Git read reuse (#1487) reads records through `decodeRecord`
   (`readManyRefRecords`, `read-uid.ts`); only its slug lookup reads ref metadata without it, as above, and its
   in-process lookup capture (`lookup-trees.ts`) predates it and keeps no decoded record.
