@@ -38,14 +38,14 @@
 - **Open:**
     - The question the fix check's fourth round left open, under After the head moves, The rule, was decided at
       `create-spec` (the Owner, 7:09 pm CT), and its hosted half was replaced after a first narrow check broke it (7:37
-      and 8:01 pm CT), and corrected after a second (8:29 pm CT). The third narrow check, of those corrections, has not
-      run: no further spec text, task generation or build before it. Round 4's dispositions were read by no reviewer.
+      and 8:01 pm CT), and corrected after a second and a third (8:29 and 8:51 pm CT). The narrow checks ended at the
+      Owner's word after the third (8:51 pm CT): none met its gate, and the last corrections are first read by the
+      spec's own review. Round 4's dispositions were read by no reviewer.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
     - For the spec: whether the first chunk can build alongside `frontline-lane-removal` (Coordination).
-- **Next:** the narrow adversarial check of the answer to the open question, then `create-spec`'s discovery. The
-  boundary returns to the Owner at the spec, as agreed.
+- **Next:** `create-spec`'s discovery. The boundary returns to the Owner at the spec, as agreed.
 
 ---
 
@@ -402,7 +402,7 @@ stands until then.
 
 **The rule** (the Owner, 4:45 pm CT, "ok, agreed", after the fix check's findings 1, 3 and 10, with its second and third
 rounds' repairs approved at 5:08 and 6:05 pm CT; it replaces the wordings of 12:54, 1:45 and 4:14 pm CT; the question
-the fix check's fourth round left open at 6:28 pm CT was decided at `create-spec`, between 7:09 and 8:29 pm CT):
+the fix check's fourth round left open at 6:28 pm CT was decided at `create-spec`, between 7:09 and 8:51 pm CT):
 
 - One comparison decides, and it asks whether the last read still describes the change. The last concluded read was
   admitted on a pair: a diff base and a head. The CLI re-applies that pair's change onto the remote base branch's tip,
@@ -497,109 +497,120 @@ the fix check's fourth round left open at 6:28 pm CT was decided at `create-spec
 - An accepted stop's base (the Owner, 7:09 pm CT, at `create-spec`, answering the question the fix check's fourth round
   left open at 6:28 pm CT: what base a starting point takes where base takes one of the change's own commits while a
   hosted request or an accepted stop's fix response is in flight; kept at 7:37 pm CT, with its base after a refused
-  hosted pass stated, and corrected at 8:29 pm CT). A stop keeps the diff base its ask stated. That is the diff base of
-  a starting point that stands at the head the stop is accepted at, which is usually the read whose ask the stop is
-  given in. Where none stands at that head, as at zero passes or after a hosted pass refused as a starting point at a
-  head no read concluded at, it is that head's merge base with the remote base tip that the command composing the ask
-  observed. A read at an earlier head does not lend its base: a head that has since taken a hand-resolved base merge
-  conflicts when it is re-applied from there, so the stop would end at the head it was given at (second narrow check,
-  finding 2). Given with fixes, its head moves to the response's head and its base stays. Nothing observes base again
-  when the response is confirmed, so a base move made after the Owner's approval is measured like any other and never
-  becomes part of what the stop accepted, and a base merge the ask did not cover ends the stop (The Owner-accepted
-  stop). The pinned base observes nothing in flight, so it is not a carry across a window ARC cannot witness. A look's
-  target already stores its diff base (`diffBaseSha` in `ReviewTargetIdPreimageSchema`), so the stop needs no
-  observation of its own; the stop's record holds neither a head nor a base today (`OwnerAcceptedReviewTerminusSchema`).
-  Turned down: the base the response's target derives from the local base branch (`confirmLocalReviewTarget`), under
-  which a stop given with a fix to a head that holds a hand-resolved merge ends on its own fix where the local branch
-  lags; the remote tip's merge base observed when the response is confirmed, which takes in a base move made after the
-  approval and carries a hand-resolved merge the ask never covered (fix check rounds 3 and 4); and ending a stop
-  whenever base took one of the change's commits during the fix response, which costs one more ask and changes no
-  outcome at landing, since the pinned comparison already measures that movement.
-- A hosted read's base (the Owner, 7:37 pm CT; its third condition, 8:01 pm CT; corrected at 8:29 pm CT). It replaces
-  the completion-time base of 7:09 pm CT, which a narrow check broke the same evening, and applies the project's rule of
-  7:21 pm CT: where a rule must hold across a window ARC cannot witness, the design stops and reads again. A concluded
-  hosted read is a starting point only where nothing was seen to move under it: the base is the one the request was
-  admitted against, which is the configured base for a singleton and a full Errand; the head's merge base with that
-  base's remote tip is the same commit when the request is admitted and when its completion is accepted; the tip
-  observed at completion descends from the tip observed at the request; and the pull request still targets that base.
-  Its pair is then that merge base and the head its request named and its completion confirmed. Its reader is not given
-  a pair: a request and its receipt name the head and no diff base (`HostedTargetSchema`; `CodexHostedAdapter.request`
-  and `observeSince`; `summaryCompletesHead`), and which diff a provider reads is unknown. The rule assumes that a
-  provider read the pull request's own diff, the head against its merge base with base, at some moment between the two
-  observations. Both observations of the base tip are new, and so is reading the pull request's base at completion. The
-  read that confirms the head today fetches the pull request and keeps only its head (`readHead` in
-  `GhHostedReviewPort`), and it runs before the provider is polled (`observeHostedReview`), so it cannot serve
+  hosted pass stated, corrected at 8:29 pm CT, and made one rule at 8:51 pm CT). A stop keeps the diff base its ask
+  stated, and that is always the same one: the merge base of the head it is accepted at with the remote base tip that
+  the command composing the ask observed (the Owner, 8:51 pm CT; it replaces the read's diff base of 7:09 pm CT). So a
+  stop holds at the moment it is given, whatever base any read took: re-applied from that merge base onto that tip, the
+  head is what would land. No read lends its base. Two wordings that borrowed one each ended a stop at the head it was
+  given at: an earlier read's base, where the head had since taken a hand-resolved base merge, and a read's base at the
+  same head, where base had taken the change's first commit and then revised its path (narrow checks 2 and 3). A stop
+  needs a head with one merge base that merges cleanly into the tip its ask observes; otherwise base is reconciled
+  first, as for any comparison. Given with fixes, its head moves to the response's head and its base stays. Nothing
+  observes base again when the response is confirmed, so a base move made after the Owner's approval is measured like
+  any other and never becomes part of what the stop accepted, and a base merge the ask did not cover ends the stop (The
+  Owner-accepted stop). The pinned base observes nothing in flight, so it is not a carry across a window ARC cannot
+  witness. The command that composes the ask makes that observation and the ask states it; the stop's record holds
+  neither a head nor a base today (`OwnerAcceptedReviewTerminusSchema`). Turned down: the diff base of the read whose
+  ask the stop is given in, or of any other read, as above; the base the response's target derives from the local base
+  branch (`confirmLocalReviewTarget`), under which a stop given with a fix to a head that holds a hand-resolved merge
+  ends on its own fix where the local branch lags; the remote tip's merge base observed when the response is confirmed,
+  which takes in a base move made after the approval and carries a hand-resolved merge the ask never covered (fix check
+  rounds 3 and 4); and ending a stop whenever base took one of the change's commits during the fix response, which costs
+  one more ask and changes no outcome at landing, since the pinned comparison already measures that movement.
+- A hosted read's base (the Owner, 7:37 pm CT; its third condition, 8:01 pm CT; corrected at 8:29 and 8:51 pm CT). It
+  replaces the completion-time base of 7:09 pm CT, which a narrow check broke the same evening, and applies the
+  project's rule of 7:21 pm CT: where a rule must hold across a window ARC cannot witness, the design stops and reads
+  again. A concluded hosted read is a starting point only where nothing was seen to move under it: the base is the one
+  the request was admitted against, which is the configured base for a singleton and a full Errand; the head's merge
+  base with that base's remote tip is the same commit when the request is admitted and when its completion is accepted;
+  the tip observed at completion descends from the tip observed at the request; and the pull request still targets that
+  base. Its pair is then that merge base and the head its request named and its completion confirmed. Its reader is not
+  given a pair: a request and its receipt name the head and no diff base (`HostedTargetSchema`;
+  `CodexHostedAdapter.request` and `observeSince`; `summaryCompletesHead`), and which diff a provider reads is unknown.
+  The rule assumes that a provider read the pull request's own diff, the head against its merge base with base, at some
+  moment between the two observations. Both observations of the base tip are new, and so is reading the pull request's
+  base at completion. The read that confirms the head today fetches the pull request and keeps only its head (`readHead`
+  in `GhHostedReviewPort`), and it runs before the provider is polled (`observeHostedReview`), so it cannot serve
   unchanged: the completion's observations are made after the receipt is observed, and a replayed result uses the facts
   sealed with it, since a replay observes nothing (`readHostedAwaitReplay`). Today a request is admitted only where the
   pull request is open and targets the configured base, or a delivery member's own (`resolveHostedProgressContext`), and
   its head is the one requested (each adapter's `request` calls `readHead`); a completion is accepted only against an
   acknowledged request (`resolveHostedAwaitResult`); and accepting it checks the head only (`observeHostedReview`
-  returns `stale-target` for a moved head). An observation that cannot be made stops the command with a retry, as a
-  comparison that could not run does, and spends no pass. A head with no single merge base is refused when the request
-  is made, before a pass is spent, as admission refuses it today (`deriveFromCheckout` throws `ambiguous-merge-base`,
-  cleared by merging the base in, and `no-merge-base`); where the tip moves during the pass so that none exists at
-  completion, the read is not a starting point and the next request meets that refusal. Otherwise, where base took a
-  commit the change also holds or was seen rewound, or the pull request was seen retargeted, the read is not a starting
-  point, and nothing tries to say what it covered. A refused completion is still a completed look: its findings are
-  verified and disposed like any look's, and it counts against the ceiling, as `recordHostedAwaitAttempt` counts a clean
-  or findings result today (`consumedPass`). It gives no coverage: closure reads it neither as the latest complete pass
-  nor as a concluded read, it does not meet the lane's bar whatever it found, an earlier starting point stands if there
-  is one, and a fresh read follows by the rule above. Where a source can read a difference (`delegated-agent`;
-  `selectDeltaReviewSources`), that is the difference from the last starting point. Where only hosted sources exist, or
-  no earlier read stands, it is a complete pass at the current head under the lane's own rule: below the ceiling it
-  runs, and at the ceiling the look's ask offers another complete pass or an accepted stop (What ends a review lane). A
-  request is admitted only on a pull request that targets its base, as today (`classifyCandidates` returns `blocked /
-  base-mismatch` otherwise), so after a retarget that stays, the next pass waits until the pull request is returned to
-  its base, and admission stops with that remedy. A refused completion does not discharge a held additional complete
-  pass (below). How often each stop is expected, and what it costs (second narrow check, finding 3). A merge base that
-  moved needs base to take a commit the change also holds during the pass, as when a branch cut from an unlanded branch
-  is under review while that branch lands by merge: a lower-bound count found none in about 700 pull-request landings on
-  `main` from 2026-10-02 to 2026-12-08, counting a landing whose merge base with `main` lay off `main`'s first-parent
-  line, and it misses a branch that later merged base. A tip that does not descend needs a force push to base during the
-  pass, whether or not it involves the change's commits, and a retarget needs someone to move the pull request during
-  the pass; neither has been seen here. Each of those three is expected near never for a singleton or an Errand, and
-  costs one more read: the difference, read locally with no ask unless it finds something, where a local source exists
-  and an earlier starting point stands; otherwise a complete pass, metered where the source is hosted, with one ask
-  where that pass is at the ceiling, and after a retarget the pull request's return first. A head with no single merge
-  base costs a base merge and no pass, and none of those landings had more than one merge base. A failed observation
-  costs a retry. A stack member's pull request targets its predecessor's branch (`deriveDeliveryMaterialization` sets
-  `requestBaseRef`), so a lower member's landing moves nothing these observations see; there a refusal comes with a
-  retarget, and when a landing retargets, and what that costs a stack, is the rebuild's to decide and price. Turned
-  down: the completion-time base, since a commit range that shrinks can leave a net diff that grows: where the head adds
-  a path and later removes it, and base takes the adding commit during the pass, the landing gains a deletion no reader
-  was shown and that rule carried it (narrow check, finding 1); and the merge base at the request, which credits a read
-  with commits base had taken before the provider read.
+  returns `stale-target` for a moved head). There are two stops. Nothing is recorded and no pass is spent where an
+  observation cannot be made, at the request or at completion, or where at the request the head has no single merge base
+  with the observed tip; the remedy is the existing one for the condition observed: a retry, a base merge for two merge
+  bases, or for none, confirming the branch is on the base it belongs to before any join (the integration checkpoint
+  already splits these: `base-unrelated` with `checkpointUnrelatedBaseRemedy`, and `ambiguous-merge-base`). Today local
+  derivation refuses such a head for a change set against the local base branch (`deriveFromCheckout` throws
+  `ambiguous-merge-base` and `no-merge-base`), and a delivery member's target is not checked
+  (`composeDeliveryMemberTarget`). And a completion gives no coverage, with its pass spent, where anything observed at
+  completion differs: the merge base, which includes none or several where there was one; a tip that does not descend;
+  or the pull request's base. That read is not a starting point, and nothing tries to say what it covered. A refused
+  completion is still a completed look: its findings are verified and disposed like any look's, and it counts against
+  the ceiling, as `recordHostedAwaitAttempt` counts a clean or findings result today (`consumedPass`). It gives no
+  coverage: closure reads it neither as the latest complete pass nor as a concluded read, it does not meet the lane's
+  bar whatever it found, an earlier starting point stands if there is one, and a fresh read follows by the rule above.
+  Where a source can read a difference (`delegated-agent`; `selectDeltaReviewSources`), that is the difference from the
+  last starting point. Where only hosted sources exist, or no earlier read stands, it is a complete pass at the current
+  head under the lane's own rule: below the ceiling it runs, and at the ceiling the look's ask offers another complete
+  pass or an accepted stop (What ends a review lane). A request is admitted only on a pull request that targets its
+  base, as today (`classifyCandidates` returns `blocked / base-mismatch` otherwise), so after a retarget that stays, the
+  next pass waits until the pull request targets a base admission accepts, and admission stops with that remedy. A
+  refused completion does not discharge a held additional complete pass (below). How often each stop is expected, and
+  what it costs (narrow checks 2 and 3). Both are expected near never for a singleton or an Errand. One cause has an
+  ordinary route: a merge base that moved, which needs base to take a commit the change also holds during the pass, as
+  when a branch cut from an unlanded branch is under review while that branch lands by merge. A lower-bound count found
+  none in about 700 pull-request landings on `main` from 2026-10-02 to 2026-12-08, counting a landing whose merge base
+  with `main` lay off `main`'s first-parent line or that had more than one merge base; it misses a branch that later
+  merged base. Every other cause needs the base branch rewritten, replaced or unreachable, or the pull request
+  retargeted, during one pass, and none has been seen here. A request that is not admitted costs its remedy and no pass.
+  A completion that gives no coverage costs the pass it spent and one more read once a request can be admitted: the
+  difference, read locally with no ask unless it finds something, where a local source exists and an earlier starting
+  point stands; otherwise a complete pass, metered where the source is hosted, with one ask where that pass is at the
+  ceiling. On a stack these observations are of whichever base the member's request was admitted against, and what the
+  two stops cost there is the rebuild's to price (Delivery Boundary). Turned down: the completion-time base, since a
+  commit range that shrinks can leave a net diff that grows: where the head adds a path and later removes it, and base
+  takes the adding commit during the pass, the landing gains a deletion no reader was shown and that rule carried it
+  (narrow check, finding 1); and the merge base at the request, which credits a read with commits base had taken before
+  the provider read.
 - The fourth limit (the Owner, 7:09 pm CT; reworded at 7:37 pm CT after the narrow check's finding 2, widened at 8:01 pm
-  CT, and kept at 8:29 pm CT): a read made against a base neither observation saw. There are three ways in. Base takes
-  one of the change's commits, the provider reads, and base is rewound to where it was. The pull request is retargeted
-  to another base, read there, and returned. Or the provider began reading before the request, as one set to review each
-  push by itself would, and base took one of the change's commits between that push and the request. In each the
+  CT, kept at 8:29 pm CT, and stated by its property at 8:51 pm CT): a read made against a base neither observation saw.
+  The limit is that property and not a list of histories. Among them: base takes one of the change's commits, the
+  provider reads, and base is rewound to where it was; the pull request is retargeted to another base, read there, and
+  returned; or the provider began reading before the request, as one set to review each push by itself would, and base
+  took one of the change's commits, or the pull request was retargeted, between that start and the request. In each the
   observations agree and the read is a starting point whose pair credits a diff its provider was not shown. Nothing ARC
   observes sees it: a completion is accepted by when it was reported, not by when its read began (`observeSince` in each
   adapter compares the report's time with the request's), and whether either provider reviews a push unasked on a given
   project was not probed. A retarget needs no push, and a host's branch protection may allow a force push or a bypass,
-  so no host setting is claimed to prevent the first two. How often: the first two need a rewind or a retarget that
-  returns inside one pass, and the third needs base to take one of the change's commits in the minutes between a push
-  and its request; none has been seen here, and each is expected near never. What the project goes without: where one
-  happens, content can land counted as read that no reviewer saw, and the guard is the base branch's own run after the
-  landing, as for the second and third limits. GitHub's schema lists a timeline event for a rewind and for a retarget on
-  a pull request (`BASE_REF_FORCE_PUSHED_EVENT`, `BASE_REF_CHANGED_EVENT`); reading them at completion and refusing on
-  either would close the first two and not the third, is not taken, and when the host emits them has not been probed.
-  The limit stands (the Owner, 8:29 pm CT, on the second narrow check's finding 1, which read it as an exact carry rule
-  under the project's rule of 7:21 pm CT): that rule reaches what ARC can observe. A hosted receipt is trusted for the
-  pull request's diff where the three observed conditions hold, since a second read by the same provider has the same
-  window, and giving a hosted receipt no coverage would end review for a project with only hosted sources. Its route to
-  closing is the range a provider says it reviewed: CodeRabbit's summary names one, of which `summaryCompletesHead`
-  reads only the right end, and Codex's receipt names none. A probe of that is captured (`a0b86a2b`) and no unit builds
-  it; until then the limit returns to the Owner if a project reports a read credited across it.
+  so no host setting is claimed to prevent the first two. How often: each needs the base branch rewritten or the pull
+  request retargeted around one read, or a provider that reads before it is asked while base takes one of the change's
+  commits or the pull request is retargeted. None has been seen here; for a singleton or an Errand each is expected near
+  never, and how often a stack's retargets fall around a read is the rebuild's to price. What the project goes without:
+  where one happens, content can land counted as read that no reviewer saw, and the guard is the base branch's own run
+  after the landing, as for the second and third limits. GitHub's schema lists a timeline event for a rewind and for a
+  retarget on a pull request (`BASE_REF_FORCE_PUSHED_EVENT`, `BASE_REF_CHANGED_EVENT`); reading them at completion and
+  refusing on either would close the histories that fall inside the pass and none that begins before the request, is not
+  taken, and when the host emits them has not been probed. The limit stands (the Owner, 8:29 pm CT, on the second narrow
+  check's finding 1, which read it as an exact carry rule under the project's rule of 7:21 pm CT): that rule reaches
+  what ARC can observe. A hosted receipt is trusted for the pull request's diff where the three observed conditions
+  hold, since a second read by the same provider has the same window, and giving a hosted receipt no coverage would end
+  review for a project with only hosted sources. Its route to closing is the range a provider says it reviewed:
+  CodeRabbit's summary names one, of which `summaryCompletesHead` reads only the right end, and Codex's receipt names
+  none. A range closes the limit only if it is bound to the result credited on every result path, and CodeRabbit's
+  findings and approval paths extract none today. A probe of that is captured (`a0b86a2b`) and no unit builds it; until
+  then the limit returns to the Owner if a project reports a read credited across it.
 - The check on those answers (the Owner, 6:28 pm CT). The two bases and the fourth limit have their own narrow
   adversarial check before the rest of the spec leans on them, and no task is generated and nothing is built before it.
   The first check (7:25 pm CT) broke the hosted read's first answer. The second (8:12 pm CT) found the three conditions
   and the pinned stop base holding on every history, and five gaps around them: the fourth limit itself, which stands,
-  and four corrected at 8:29 pm CT. A third, of those corrections, is approved and has not run. Its cases are the
-  reviewers' histories `hosted-pair`, `hosted-move-and-return`, `hosted-moved-base-previous-read` and
-  `accepted-stop-base-move`, round 3's accepted-stop control, eight the author added, three the first check added and
-  five the second added; Carried to the spec holds each expected outcome.
+  and four corrected at 8:29 pm CT. The third (8:42 pm CT) found no critical: the three conditions and the limit's
+  standing held, and four gaps around them were corrected at 8:51 pm CT by cutting rules and lists back. The rounds
+  ended there at the Owner's word (8:51 pm CT). No round met its gate, and those last corrections, the one-rule stop
+  base among them, are first read independently by the spec's own review. Its cases are the reviewers' histories
+  `hosted-pair`, `hosted-move-and-return`, `hosted-moved-base-previous-read` and `accepted-stop-base-move`, round 3's
+  accepted-stop control, eight the author added, three the first check added, five the second added and the third's;
+  Carried to the spec holds each expected outcome.
 
 **The decisions behind it** (the Owner, 2026-12-08):
 
@@ -907,7 +918,12 @@ From the inbound entries:
   pass runs on the pull request after publication and has its own findings ask there; the criteria read still runs
   locally first, so that project has two asks where a local source has one. A routed review that cannot run at all, as
   on a partial Errand with only hosted sources or where no local reviewer can run, is never skipped by the session: its
-  exit is an accepted stop at zero passes (The Owner-accepted stop).
+  exit is an accepted stop at zero passes (The Owner-accepted stop). A review under way when the list is emptied holds
+  (`037c7786`, from `local-review-default`; the Owner, 8:51 pm CT): closure reads the looks recorded at the head and not
+  the list as it stands, so a look that is pending, or whose findings have no performed response, keeps an Errand's
+  publication and merge closed as it keeps a work unit's. It ends by finishing, by a cancel that recorded no result, or
+  by an accepted stop, and after that nothing more is owed. Until this unit lands, the loss is as
+  `local-review-default`'s D4 states it.
 
 Read from the code; this decides nothing:
 
@@ -1417,22 +1433,26 @@ to another unit.
   settles on the observed base; round 2's rebase history and round 3's unchanged one carry, and round 3's fixed one is
   read for `A fix` (fix check round 4, finding 5); the local-driver history carries, the host's landing being the third
   limit's; and the partial push's window history lands, as the stated race. The histories of the question decided
-  between 7:09 and 8:29 pm CT have these expected outcomes. For a stop: `accepted-stop-base-move` is read for `D
+  between 7:09 and 8:51 pm CT have these expected outcomes. For a stop: `accepted-stop-base-move` is read for `D
   required`, which ends the stop; round 3's lagging-local control carries; a hand-resolved merge made after the ask is
   read for its conflicted path, which ends the stop; a zero-pass stop under the same base move is read for `D required`;
-  a stop offered after a refused hosted pass takes the base of an earlier read at that same head and carries; and where
-  the earlier read was at another head, which has since taken a hand-resolved base merge, it takes the base its ask
-  observes and carries at its own head. For a hosted read, each of these is refused as a starting point:
-  `hosted-moved-base-previous-read`, where the earlier read then stands and `A correction` is read; `hosted-pair` where
-  its completion is observed before the rewind; a base that takes a commit during the pass, whether or not it later
-  removes it; a head that adds a path and removes it while base takes the adding commit; a rewound base whose tip does
-  not descend from the request's, whether or not the rewind involves the change's commits; and a pull request retargeted
-  during the pass and left so, including one retargeted after the head is confirmed and before the receipt is observed.
-  A head with two merge bases is refused at the request. A base that only advances by an unrelated commit during the
-  pass is a starting point with nothing unread credited, and so is a stack member's read on its predecessor's branch
-  while the configured base takes that predecessor's commits. `hosted-move-and-return`, `hosted-pair` after its rewind,
-  a rewind followed by an advance, a retarget and return, and a reader that began before its request while base took the
-  adding commit in between are starting points with unread content credited, as the fourth limit.
+  and a stop offered after a refused hosted pass takes the merge base its ask observes, whatever read stands, and holds
+  at its own head, both where the head has since taken a hand-resolved base merge and where base took the change's first
+  commit and revised its path; it ends when base later takes and removes a path the stop accepted; and at a head with
+  two merge bases no stop is offered until base is merged in. For a hosted read, each of these is refused as a starting
+  point: `hosted-moved-base-previous-read`, where the earlier read then stands and `A correction` is read; `hosted-pair`
+  where its completion is observed before the rewind; a base that takes a commit during the pass, whether or not it
+  later removes it; a head that adds a path and removes it while base takes the adding commit; a rewound base whose tip
+  does not descend from the request's, whether or not the rewind involves the change's commits; and a pull request
+  retargeted during the pass and left so, including one retargeted after the head is confirmed and before the receipt is
+  observed. A head with two merge bases is refused at the request with no pass spent, and where two first appear at
+  completion the read gives no coverage; so does a base replaced by an unrelated one, and a base branch deleted and
+  recreated behind its tip. A base that only advances by an unrelated commit during the pass is a starting point with
+  nothing unread credited, and so is a stack member's read on its predecessor's branch while the configured base takes
+  that predecessor's commits. `hosted-move-and-return`, `hosted-pair` after its rewind, a rewind followed by an advance,
+  a retarget and return, a reader that began before its request while base took the adding commit in between, and a
+  reader that began on another base before the pull request was retargeted and requested are starting points with unread
+  content credited, as the fourth limit.
 - **State kept on the branch** (fix check, finding 12; the Owner, 4:45 pm CT: in scope, for the spec). Case: under
   `archive.cadence: with-integration` the archive is then a commit in the pull request, made after the reads, so it
   moves the head (`runArchive` takes its store path only for off-branch state). The spec says how that head is carried
@@ -1560,14 +1580,15 @@ than forecast, the cut returns to the Owner with measured numbers.
   moved member keeps its applicability stop and records its selection through `arc candidate applicability resolve`,
   which stays for it.
 - The question of which base a starting point takes is on a stack's ordinary path, so the re-scope waits until its
-  answer has had its check (the Owner, 6:28 pm CT, on the project manager's input). It was decided between 7:09 and 8:29
-  pm CT (After the head moves, An accepted stop's base and A hosted read's base). A hosted read observes the base its
-  request was admitted against, and a later member's pull request targets its predecessor's branch
-  (`deriveDeliveryMaterialization` sets `requestBaseRef`; `resolveHostedProgressContext` admits a member's own base). So
-  a lower member landing in the configured base moves nothing the hosted read of the member above observes, and that
-  read stays a starting point; it is refused where the member above is retargeted during its pass, and a stop there
-  keeps its pinned base. When a landing retargets the member above, which ref its base tip is afterwards, and what a
-  refusal costs a stack, have no answer here and stay the rebuild's.
+  answer has had its check (the Owner, 6:28 pm CT, on the project manager's input). It was decided between 7:09 and 8:51
+  pm CT (After the head moves, An accepted stop's base and A hosted read's base) and checked three times, the rounds
+  ending at the Owner's word (The check on those answers). The rebuild inherits the rule and not a reading of the stack:
+  a hosted read's three conditions apply to whichever base the member's request was admitted against, and admission
+  accepts the configured base or the member's own (`resolveHostedProgressContext`); a stop keeps the merge base its ask
+  observed. Which base a member is admitted on, when a landing moves or retargets it (the shipped `teardown-member`
+  retargets an open terminal request to the protected base and then deletes the member branch, as `deliver-stack`
+  describes it), and how often the two stops fall on a stack and what they cost there have no answer here and stay the
+  rebuild's.
 - The stack keeps the Candidate record until that unit rebuilds it on the head-bound model; the record is deleted
   then. What the rebuild must replace is narrow: an identity threaded through publication and the terminal claim, the
   recognized head, and the acknowledgement a member's review fix appends. Whether a member's fix propagation needs
@@ -1778,7 +1799,8 @@ The owner-review class in `160d770a` is left out as a non-goal (the Owner, 2:34 
 
 ### At `create-spec`'s entry (confirmed by the Owner, 2026-12-08, 7:09 pm CT)
 
-The inbound entry and the three personal captures that named this unit when the spec stage opened. No entry stays held.
+The inbound entry and the three personal captures that named this unit when the spec stage opened, and one entry routed
+here during it. No entry stays held.
 
 | Entry      | Outcome                 | Where its substance sits, or the reason                                |
 | ---------- | ----------------------- | ---------------------------------------------------------------------- |
@@ -1786,6 +1808,7 @@ The inbound entry and the three personal captures that named this unit when the 
 | `bfd12b39` | fold                    | Carried to the spec, What identifies a look                            |
 | `600cd5ae` | fold, own-work coverage | After the head moves: both stored selections go                        |
 | `34a93ee9` | deferred Errand capture | Errand-shaped on all four record questions; personal inbox             |
+| `037c7786` | fold (8:51 pm CT)       | The sequence up to publication: an open review holds on an empty list  |
 
 ## Provenance
 
