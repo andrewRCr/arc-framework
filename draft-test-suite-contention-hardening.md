@@ -91,7 +91,9 @@ This unit's own design.
   value times its platform's derived factor: the smallest factor that covers the slowest measured night, plus a stated
   margin. About four named classes replace the roughly 17 distinct literal values declared today, and each case's
   first class is derived from its measured duration. Per-file factors and per-case derived limits were set aside:
-  they buy tighter hang detection, which no goal asks for, at the cost of a derived table and its churn.
+  they buy tighter hang detection, which no goal asks for, at the cost of a derived table and its churn. Linux, where
+  the class values are set, has a factor of 1. A case's first class is the smallest whose value, times each
+  platform's factor, covers the case's slowest measured duration on that platform with the margin.
     - This is common practice: Chromium's and web-platform-tests' timeout multipliers per configuration, Bazel's timeout
       classes and its warnings for over-generous limits, Playwright's `test.slow()`, mochitest's `requestLongerTimeout`.
       ARC differs in deriving each case's first class and in requiring evidence to move it.
@@ -121,10 +123,12 @@ This unit's own design.
   file and in the run summary. `test-cost-budgets` holds the carry in scope (its inbound `ab78103a`) beside its own
   breaches. Until it lands, the list sits in the nightly summary, where only someone looking finds it; it reaches
   sessions when `test-cost-budgets`, ranked right behind this unit, ships.
-- **The lifted-limit run separates slow cases from hung ones** (Owner, 7:57 am CT; proposed to
-  `ci-cross-platform-hardening`, whose answer is pending). A case that finishes under the lifted limit is slow, and this unit derives its class.
-  One that does not finish is a hang, a defect for that unit. `local-vitest-related`'s 13 cases that end at exactly
-  90 s on Windows every night, where macOS runs them in about 8 s, are the likely first.
+- **The lifted-limit run separates slow cases from hung ones** (Owner, 7:57 am CT; agreed by
+  `ci-cross-platform-hardening` at 7:58 am CT). A case that finishes under the lifted limit is slow, and this unit
+  derives its class. One that does not finish is a hang, a defect: it goes to that unit's inbound list while that unit
+  is open, and after it lands to the per-file Errand queue through `project-manager.ARC`. `local-vitest-related`'s 13
+  cases, which end at exactly 90 s on Windows every night where macOS runs them in about 8 s, are the likely first;
+  they stay here until that run.
 - **Helper process limits take the same class and factor** (Owner, 7:57 am CT): `CALL_LIMIT`, the integrity script
   tests' `runScript` limit and the store writer's limit. `runScript`'s 10 s ends 11 to 15 cases a night on Windows, at
   13.7 to 14.5 s, where macOS takes about 3 s. `nestedRunLimit`'s Windows ×3 folds into the derived factor.
@@ -142,6 +146,27 @@ This unit's own design.
   runner.
 - **Assertions stay strict.** No loosened stderr or behavioral assertion stands in for a limit.
 - **Free GitHub-hosted runners only** (Owner, 2026-11-16).
+
+### Success signal
+
+- Over a run of consecutive nightly whole-suite runs on hosted Windows and macOS, its length set from the measured
+  nightly spread, no case ends at a time limit, other than hangs handed to `ci-cross-platform-hardening`.
+- Every declared limit, helper limits included, names a class; the lint rule rejects a bare number.
+- Each nightly run lists its near-limit cases, as a file and in the run summary.
+- The re-derivation script, run over the recorded nights, reproduces the checked-in class and factor table.
+
+### ADR dispositions
+
+- **New ADR, delivered by this unit:** the limit model. A limit is a hang detector; every limit is a named class times
+  a derived factor per platform; a case moves to a slower class only with measured evidence in a reviewed change, never
+  to clear a red run; a session re-derives the table with a script, never at run time; helper limits follow the same
+  model; a case that does not finish under a lifted limit is a defect; the lint rule enforces named classes. Several
+  alternatives were weighed, it departs from the common per-test "slow" marker, and it could be reversed.
+- **`none`, a temporary planning choice:** the build order; the review and candidate suites derived now; the
+  store-suite order with `store-cross-call-sharing`; the near-limit list carried by `test-cost-budgets`; no
+  shard-composition change; no mechanism for a case near a product deadline; the boundary decision.
+- **`none`, meeting none of the five criteria:** assertions stay strict and free hosted runners only, both standing
+  practice recorded elsewhere.
 
 ### Open
 
