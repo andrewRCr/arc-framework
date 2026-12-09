@@ -4837,6 +4837,21 @@
 
 - _Captured during:_ `store-cross-call-sharing` draft-design.
 
+### `[ ]` **A routed inbound entry fails the Markdown check `arc check increment` runs**
+- _Created:_ `2026-12-09`
+- _Id:_ `addb6241`
+
+- _Observation:_ `arc route` writes its stamped fields (Shapes, Created and Id) directly under the entry's heading
+  and can leave two blank lines at the end of the file, so the inbound file fails `lint:md:selection` (MD022, MD032,
+  MD012) whenever it is in a checkout's changed set. On 2026-12-08 `arc check increment` failed on
+  `inbound-query-cache.md` for two routed entries. Adding the blank lines by hand passed the check, and `arc inbox`
+  still read both entries. Related: an entry whose prose names a stamped key in its italic form is refused as an
+  invalid field value, as this capture's first wording was.
+
+- _Approach:_ render a blank line between the heading and the stamped fields, and one trailing newline.
+
+- _Captured during:_ `store-cross-call-sharing` draft-design.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
