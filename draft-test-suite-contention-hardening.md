@@ -37,9 +37,9 @@ them.
 - **What #1487 moved.** One night cannot separate its effect from the nightly spread: the store class fell, but inside
   its earlier range. In #1487's two fixture files, `store-ref-follow-copy-handoff` and `store-ref-copy-journal-exits`,
   about 34 cases that timed out on 12-08 now fail a non-timeout assertion instead; in the first, that is a Windows
-  path-escaping defect the timeouts had hidden, which `ci-cross-platform-hardening` keeps. So #1487 likely sped those
-  cases up, and the store count understates its effect by up to about 34 cases. `markdown-fix`'s timeouts had cleared
-  before #1487. The review and candidate class did not move: `git-read-reuse` left those paths to
+  path-escaping defect in a test fixture that the timeouts had hidden, which `ci-cross-platform-hardening` keeps. So
+  #1487 likely sped those cases up, and the store count understates its effect by up to about 34 cases. `markdown-fix`'s
+  timeouts had cleared before #1487. The review and candidate class did not move: `git-read-reuse` left those paths to
   `review-orchestration-right-sizing`.
 
 ### What the measurements say about the cause
@@ -132,10 +132,12 @@ This unit's own design.
   breaches. Until it lands, the list sits in the nightly summary, where only someone looking finds it; it reaches
   sessions when `test-cost-budgets`, ranked right behind this unit, ships.
 - **The lifted-limit run separates slow cases from hung ones** (Owner, 7:57 am CT; agreed by
-  `ci-cross-platform-hardening` at 7:58 am CT). A case that finishes under the lifted limit is slow, and this unit
-  derives its class. One that does not finish is a hang, a defect: it goes to that unit's inbound list while that unit
-  is open, and after it lands to the per-file Errand queue through `project-manager.ARC`. `local-vitest-related`'s 13
-  cases, which end at exactly 90 s on Windows every night where macOS runs them in about 8 s, are the likely first;
+  `ci-cross-platform-hardening` at 7:58 am CT; its conditions approved by the Owner at 8:36 am CT). A case that finishes
+  under the lifted limit is slow, and this unit derives its class. One that does not finish is a hang, a defect. Before
+  routing it, the run names the timer that ended it: the case limit, a helper's process limit, or the shard's 150-minute
+  job limit. A hang goes to `ci-cross-platform-hardening`'s inbound list while that unit is open; one found after its
+  verification Errand has closed goes to a personal capture, which `project-manager.ARC` ranks. `local-vitest-related`'s
+  13 cases, which end at exactly 90 s on Windows every night where macOS runs them in about 8 s, are the likely first;
   they stay here until that run.
 - **Helper process limits, hook limits and the configured defaults take the same class and factor** (Owner, 7:57 am CT,
   for helpers; hooks and defaults follow from the same model): the Vitest projects' `testTimeout` and `hookTimeout`
@@ -155,7 +157,8 @@ This unit's own design.
   deadline (`REF_SYNC_DEADLINE_MS`) is product behavior that test limits cannot move. The twenty-clone burst cases
   passed all five nights, at 129 to 251 s on Windows. If the deadline is hit again it shows as a non-timeout failure in
   `ci-cross-platform-hardening`'s triage, which hands it back here, and the case then scales its concurrency to the
-  runner.
+  runner on the platform where it nears the deadline only; Linux and macOS keep twenty simultaneous publishers, so that
+  coverage stays (a condition the Owner approved at 8:36 am CT).
 - **Linux per-case durations come from the Linux CI jobs** (Owner, 8:19 am CT). Today those jobs keep only per-file
   durations (Vitest's `results.json` cache), and only the unit job writes a per-case report; the integration, store and
   E2E jobs gain the per-case JSON report, so every push to `main` records Linux durations. Setting the classes on macOS
