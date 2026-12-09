@@ -102,7 +102,9 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
       Owner-accepted stop (the Owner, 1:43 pm CT).
     - `local-review-default` makes hosted review an opt-in. The rule for a source list changed mid-review is
       `review-source-authority`'s inbound entry `a5a53f8e`; until it lands, the project manager times this
-      repository's switch to `[delegated-agent]`.
+      repository's switch to `[delegated-agent]`. Emptying the list is not part of that rule:
+      `local-review-default`'s D3 settles it (the Owner, 7:12 and 7:37 pm CT). Work in flight keeps today's stops
+      until it ends, and then nothing more is owed.
     - No relation to `review-guidance-cut`.
 - `review-activity-contracts`
     - `local-review-default` precedes it and changes two premises. The audit keys are "disabled by default" because
