@@ -4915,6 +4915,26 @@
 - _Captured during:_ `store-cross-call-sharing` draft-design, design review pass 2, its finding on the personal
   reference slot.
 
+### `[ ]` **Let a recorded adversarial pass take its fix-check rounds and stop reason**
+- _Created:_ `2026-12-09`
+- _Id:_ `f42f4e9c`
+
+- _Observation:_ `adversarial-review.md` § Pass record has each approved pass recorded with `arc review adversarial
+  record`, says to "attach every round's set to the record of the pass whose fixes it checks", and has every ended loop
+  name a stop reason. A pass is recorded when its dispositions are approved; its fix-check rounds and the loop's stop
+  reason come later. The verb only appends: a request repeating pass number 7, sent to add three rounds and the stop
+  reason, was stored as a new entry keyed 8. The pass now has two entries, the first with no stop reason and no
+  rounds. The request schema has no field for a round; rounds go in the free-text `report`.
+
+- _Approach:_ One of two. Have the method record a pass once, after its rounds have ended and its loop's stop reason
+  is known. Or have the verb replace the entry for a pass number already recorded, so a later request completes it.
+
+- _Files:_ `packages/arc-framework/arc/system/methods/adversarial-review.md` (§ Pass record); the handler behind
+  `arc review adversarial record`.
+
+- _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; capture confirmed by the Owner at 9:23 pm
+  CT.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
