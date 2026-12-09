@@ -1,0 +1,127 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+This is a fix check of a specification's repairs, not a complete pass. Attack the change on four axes:
+- closure — does each approved action resolve the finding it answers?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at scope `fold`, probe-backed where a probe is
+  cheap: every claim the change makes about what shipped code, tools, configuration or shipped rules do holds at
+  source.
+- propagation and completeness — that method's sweep: every rule, list or invariant the change states or alters is
+  carried through everything it governs, in the specification and in source.
+- new failure — did a repair introduce a defect, a contradiction, or a gap?
+The specification's form and reader checks are in `.arc/system/methods/spec-review.md` (the `outline` form) and
+`.arc/reference/templates/arc/work-unit/spec/template-spec-outline.md`.
+
+Artifacts (paths — read them directly before forming any finding):
+- `review-input/versions/spec-local-review-default.reviewed.md` — the specification as the previous fix check
+  reviewed it.
+- `review-input/versions/spec-local-review-default.settled.md` — the specification after that fix check's approved
+  repairs. It is the current artifact.
+- `review-input/draft-local-review-default.md` — the settled design the specification formalizes; not under review.
+- `review-input/upstream/` — records the specification must fit, not under review: the cohort record, the draft that
+  holds the cohort's shared throughline, and the draft of the unit that removes the frontline lane.
+- `review-input/walk-evidence/` — raw command results and evaluator reports of the end-to-end runs the draft reports.
+- `review-input/notes-test-inventory.md` — the test inventory the specification's success criterion 7 points to, as
+  it stands in the work unit's notes. It is new in this change.
+- `review-input/prior/` — the reports of the specification's complete pass 1 and of the two previous fix checks.
+- The repository at this checkout (`a6cb1bece0`) is the source the specification describes. ARC's state store is not
+  in this clone. Key files, not necessarily complete: `packages/arc-framework/src/scripts/review-gate/` (policy,
+  runtime, hosts, the `status*` modules, `lane-progress.ts`, `change-request.ts`),
+  `packages/arc-framework/src/scripts/delivery/hosts/github.ts`, `packages/arc-framework/src/handlers/`,
+  `packages/arc-framework/src/lib/delivery/`, `packages/arc-framework/src/lib/config/`,
+  `packages/arc-framework/src/commands/init.ts`, `packages/arc-framework/arc/system/arc-config.yml`,
+  `packages/arc-framework/arc/system/methods/code-review.md`,
+  `packages/arc-framework/arc/system/workflows/arc/initial-setup/01_verify-and-configure.md`,
+  `packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md`,
+  `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md`,
+  `packages/arc-framework/__tests__/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+This is the third fix check since the complete pass 1. The findings checked are those of the previous fix check, as
+reported in `review-input/prior/spec-round-2-report.md`, numbered S1 to S7 in that report's order: S1 the ambiguous
+lookup's fields; S2 the lookup's local fallback; S3 the hosted-first criterion; S4 the whole-target condition; S5 the
+work-unit `no-op` claim; S6 the recorded Errand paths; S7 the seam's inputs.
+
+Approved actions:
+- One change answers S1 to S6 together: each rule is stated once and other places refer to it, and the success
+  criteria assert at the public commands in the rule's own terms.
+- S1 fix: D4's host lookup says the refusal reports what the lookup returned; criterion 9 follows.
+- S2 fix: D4 says only a lookup that has bound a repository refuses, and a lookup that binds none leaves prepare on a
+  local target; criterion 9 checks both.
+- S3 fix: the delivery criterion (now 8) asserts that, under either hosted setting, pre-publication does not refuse
+  and returns a stored reservation for that hosted source.
+- S4 fix: D4 states the delivery settings once, `[]` at any scope and the two hosted settings whole-target; D5 point 5
+  and the delivery consequence refer to D4.
+- S5 fix: D3 defines "no standard review recorded" once; the D3 bullets, criteria 5 and 6, and other places use it.
+- S6 fix: criterion 7 requires today's result for a recorded subject on each recorded path, through the public
+  commands; the paths found so far are in the notes' test inventory.
+- S7 fix: D7 states the contract's property and its landing test and no longer lists the contract's parts.
+- D5's six points are restated as topics naming the decision that holds each.
+- The success criteria were renumbered: a new criterion 7, and the former 7 to 10 became 8 to 11.
+
+Author's grounding corrections:
+- None beyond line rewrapping.
+
+Other approved changes:
+- Outside the reviewed artifact, an entry was added to the isolation unit's inbound list about author-altered reports
+  reaching a seam or aggregate evaluator. That list is in ARC's state store, which this clone does not hold.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Working conditions: this is a read-only review. Write only under `review-probes/`. The clone has no installed
+dependencies, so trace source instead of running it; run no build and no test suite. Do the work yourself; do not
+delegate. Write the report early and keep it current, so a stopped run still leaves findings.
+
+Return exactly this report shape, as Markdown, written to `review-probes/report.md` and also given as your final
+message:
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question; name the scope, the runner
+                #   (author | separation-failure | independent), and any session files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
