@@ -110,9 +110,11 @@ This unit's own design.
   that moment until this lands. No over-budget run is cleared by re-baselining (`3ccc36b7`, in `test-cost-budgets`).
 - **The review and candidate suites are derived now** with the rest (Owner, 7:20 am CT), rather than waiting for
   `review-orchestration-right-sizing`'s build; their limits are re-derived when that build rewrites those suites.
-- **Store-suite order with `store-cross-call-sharing`** (proposed to that unit 2026-12-09; its answer is pending).
-  This unit derives the store suites' limits now; that unit's
-  read session then makes those cases cheaper, and the next derivation lowers their limits. Neither waits.
+- **Store-suite order with `store-cross-call-sharing`** (agreed by that unit at 8:03 am CT 2026-12-09). This unit
+  derives the store suites' limits now, and green comes from those limits. That unit's store-suite tail, one retained
+  `update-ref --stdin` process per store call, then makes store cases cheaper (its re-measure found removable ref
+  transactions at 5.7 to 11.7% of Git starts in three store files), and this unit's next scheduled re-derivation lowers
+  their limits. Neither waits; that unit sets and raises no time limit.
 - **Build order** (7:53 am CT): route every declared limit through one function that applies its class and the platform
   factor, keeping today's values and `nestedRunLimit`'s Windows ×3, so nothing changes yet; measure with limits lifted,
   through one dispatch of the nightly workflow with a large factor, so the cases that always time out report a real
@@ -519,8 +521,7 @@ The arc-homelab rows reached its backlog through `project-manager.HL` at 7:22 am
 
 - **Readiness:** maturing; the draft's review and the Owner's readiness approval are pending.
 - **Resolved:** the boundary (§ Boundary decision) and every decision in § Hosted time limits § Decided, with the
-  dividing line agreed with `ci-cross-platform-hardening`; the store-suite order is proposed to
-  `store-cross-call-sharing`, whose answer is pending.
+  dividing lines agreed with `ci-cross-platform-hardening` and `store-cross-call-sharing`.
 - **Dropped from the 2026-08-10 draft, on purpose:** contention as the cause, which § Problem / Motivation replaces;
   reproducing contention with concurrent suites, whose local half `local-gate-admission` holds; the choice among
   serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
