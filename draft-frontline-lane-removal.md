@@ -561,10 +561,10 @@ Own-work coverage: the draft records the lane's removal as a new ADR this work d
   older-format outcome; the boundary does not change lookups. Agreed with `primary.ARC` for `store-replay-linear`
   (#1494; 7:41 am CT; re-confirmed for review-family kinds, 9:53 am CT, its open Errand `projection-rebuild` included):
   its change replay never calls `decodeRecord`, so a record below the oldest format it reads still appears in
-  `store.changes` with its version and raw content while listings leave it out and acting reads refuse. Before release
-  that touches only unprojected review and delivery kinds. Git read reuse (#1487) reads records through `decodeRecord`
-  (`readManyRefRecords`, `read-uid.ts`); only its slug lookup reads ref metadata without it, as above, and its
-  in-process lookup capture (`lookup-trees.ts`) predates it and keeps no decoded record.
+  `store.changes` with its version and raw content while listings leave it out and acting reads refuse. That touches
+  only the review family, which the projection never lists (rule 7). Git read reuse (#1487) reads records through
+  `decodeRecord` (`readManyRefRecords`, `read-uid.ts`); only its slug lookup reads ref metadata without it, as above,
+  and its in-process lookup capture (`lookup-trees.ts`) predates it and keeps no decoded record.
 
 ### Carried to the spec
 
