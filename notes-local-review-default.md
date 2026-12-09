@@ -200,6 +200,24 @@ reviewed versions.
     - The W8 correction.
     - Re-entry was declined.
     - Fix check round 3 since pass 2.
+- Fix check round 3 since pass 2: prompt `5acb86cb…`, report `f5f7281a…`, settled spec `1ee943b9…`. 5 major
+  (X1–X5).
+    - **Causes:** the Errand's open review when the list empties (X1, X2, X3, X5) and a racing prepare (X4). The
+      distinct causes per look since pass 2 ran 5, 5, 3, 2. D3's handling of a review under way drew 3, 5 and 4
+      findings across the three looks since the Owner's 7:12 pm decision: sustained non-convergence. The 8:01 pm
+      report's "no design question is left open" did not hold.
+    - **Put to the Owner:** whether an Errand's open review drops or holds when the list empties.
+- **Approved** (the Owner, 8:31 pm CT, "if the PM agrees with the RORS routing, yes - agreed"; project-manager.ARC
+  agreed at 8:32 pm CT and asked for the permanent-loss line in the routed entry):
+    - **The Errand's open review drops,** stated as a D4 limit with its loss and frequency. A hold entry, `037c7786`,
+      was routed to `review-orchestration-right-sizing`'s inbound list, and create-spec.RORS was messaged. If that
+      unit decides the review does not hold, the loss becomes permanent and goes to the Owner as that decision.
+    - **D3 rewritten shorter.** It names only stops the code already computes, in one list of what stays, with no
+      definition of work in flight. The status-authority and `run-errand` claims are gone.
+    - **The X3, X4 and X5 corrections.**
+    - **Records outside this unit.** Inbound entry `ff3a7670` and the cohort record's two clauses amended to match.
+    - **The consistency check** across the spec, the inventory and the cohort record.
+    - **Re-entry declined** with Drop. Fix check round 4 since pass 2 is next, with the 7:21 pm bar in the brief.
 
 ### Test inventory from the spec review
 
@@ -211,10 +229,11 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - A subject with a recorded pass after material fixes is refused. The existing test in
       `review-status-errand-correction.test.ts` ("keeps local prepare's empty-source fallback after material fixes")
       changes to expect the refusal, and a new test reaches the command rather than `validatePolicyAdmission`.
-    - With an admitted operation in flight, prepare replays it, so a lost reply stays recoverable. Stable replay runs
+    - With an admitted operation, prepare replays it, so a lost reply stays recoverable. Stable replay runs
       before fresh admission (`resolveStablePendingLocalReplay`, through the lane owner). An interrupted write that
       admitted the operation but never recorded the lane attempt meets the fresh-admission refusal.
-    - An operation admitted before the list emptied can still be run and attested, or cancelled.
+    - An operation admitted before the list emptied can still be run and attested, or cancelled. That includes a
+      prepare that read the list before it emptied and recorded its lane attempt afterwards.
     - A singleton work unit holding a stored hosted reservation keeps the empty-list fallback, so its prepare is
       today's. `readReservedWorkUnitObligation` supplies the obligation only, not the sources.
 - **Review status with `[]` and an exact open pull request (criterion 6).** Without the open pull request,
@@ -222,15 +241,15 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - An Errand claim with no recorded progress reads `settled`.
     - An Errand claim with recorded progress and zero completed passes at a moved head reads `settled` (today
       `review-required`).
-    - An Errand claim at its pass ceiling reads `settled` (today `approval-required`, or `blocked` for a mismatched
-      override).
+    - An Errand claim at its pass ceiling with no override reads `settled` (today `approval-required`).
+    - An Errand claim at its pass ceiling with a mismatched override reads `blocked`, as today. Test it apart from the
+      case above.
     - An Errand claim with a terminal result at the current head reads `settled`.
+    - An Errand claim whose latest attempt at its head is pending, or has findings not yet answered, reads `settled`
+      (today a bare `review-required`). This is the dropped Errand review that D4 states as a limit.
     - A work unit's boundary settled by pre-publication reads `settled`.
-    - With work in flight, status keeps today's result: a pending or response action, a host reply still owed
-      (`pendingHostedSettlement`, which `review-status-errand-correction.test.ts` already asserts stops status and
-      resolve), or `blocked`.
-    - `arc review resolve` returning `no-op` with `[]` is not the authority, since it cannot see a pending attempt the
-      caller does not supply. The Errand's final-head status read is the authority.
+    - An Errand claim with a host reply still owed keeps today's refusal (`pendingHostedSettlement`, which
+      `review-status-errand-correction.test.ts` already asserts stops status and resolve).
 - **`arc review pre-publication` with `[]` (criteria 6 and 7).**
     - With a pending lane review or a pending findings response, pre-publication keeps today's stop
       (`refusePendingLaneReview`, and the pending-response branch of `projectPrePublicationReview`).
@@ -242,9 +261,13 @@ commands, not policy helpers; this list is where task generation starts, not a c
       separate case. It replays only with a matching Candidate, unchanged readiness and no fresh judgments, so call
       `arc review pre-publication` that way, and assert `target: null` on the replay and the resolved target on
       recomposition to show which path ran.
-- **`arc review resolve` with `[]` (criterion 7).** An Errand with a recorded attempt returns `no-op`; today it fails in
-  `validateConfiguredAttempts`. So does one whose caller keeps the Owner's forced source, as `run-errand` directs;
-  today the force check in the same validation rejects it.
+- **`arc review resolve` with `[]` (criterion 7).**
+    - An Errand with a recorded attempt that passes the evidence check returns `no-op`; today it fails in
+      `validateConfiguredAttempts`.
+    - So does one whose caller keeps the Owner's forced source, as `run-errand` directs; today the force check in the
+      same validation rejects it.
+    - A findings result with no approved dispositions keeps today's refusal (`bindReviewPolicyEvidence`). Work-unit
+      pre-publication passes `allowUnapprovedFindings` for its pending response, and the Errand route does not.
 - **The findings response with `[]` (criterion 7).** Use a proposal that carries a material fix; a record-only
   response projects no fix and misses the case.
     - With no stored reservation, the response projects no successor: no next pass and no ceiling decision. Today
