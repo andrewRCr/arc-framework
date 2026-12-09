@@ -1,0 +1,42 @@
+You are performing one fresh adversarial-review pass over a design draft. Use only the context supplied here plus files you inspect directly. Do not rely on any author intent, unstated assumptions, or prior session context. Personal files under `.arc/user/` and a meta's session context carry author context; do not read them. Do the work yourself; do not delegate. Advisor: do not consult one.
+
+Goal: attack the draft `review-input/draft-chunk-scope-binding.md` and answer the gate question: is this draft formalization-ready, meaning every settle-able design decision is settled so that two competent engineers handed it would build materially the same thing, each material mechanism is proportionate to a stated goal, constraint, failure mode or trust boundary, and every claim it makes about shipped code, other units' records or shipped rules holds at source?
+
+Read first (paths are relative to this clone's root unless absolute):
+- The artifact: `review-input/draft-chunk-scope-binding.md`.
+- Its upstream chain: `review-input/meta-chunk-scope-binding.md`; `review-input/inbound-chunk-scope-binding.before-pass.md` (the eight captures this draft was asked to absorb, as they stood before its planning pass); `review-input/neighbours/spec-review-chunking.md` (the shipped unit that carved this work out); `review-input/neighbours/spec-review-signal-convergence.md` (shipped).
+- Records of neighbouring units the draft relies on or coordinates with, as of today: everything in `review-input/neighbours/`. Of these, `spec-review-orchestration-right-sizing.md` and `draft-review-evaluator-isolation.md` are the closest. These are context to check the draft's claims against, not artifacts under review.
+- Orientation: `.arc/reference/briefs/AGENT-BRIEF.ARC.md`, `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`.
+- Evidence the draft cites from outside this repository (read-only): the `storage-ref-backend` review's kept prepublication evidence directory (outside this repository; path withheld from this stored copy) (the kept per-round review scripts; the latest round directories are `standard-pass-8*` and `standard-pass-7-fix-check-7`).
+- Key files, not necessarily complete: under `packages/arc-framework/src/scripts/review-gate/`: `runtime/reduce-command.ts`, `runtime/local-pending-replay.ts`, `runtime/local-prepare.ts`, `runtime/local-attest-command.ts`, `runtime/local-outcome-receipts.ts`, `core/local-operation.ts`, `core/gate-contract-v2-schema.ts`, `core/local-review-result.ts`, `core/local-review-payload.ts`, `core/operation-state-schema.ts`, `core/finding-records.ts`, `core/disposition-records.ts`, `core/disposition-report.ts`, `core/conditional-retry-contract.ts`, `lane-progress.ts`, `policy/review-policy-driver.ts`, `policy/review-policy-evidence.ts`, `policy/review-chunking.ts`, `policy/review-chunking-command.ts`, `policy/local-review-guidance.ts`, `policy/standard-review-guidance.ts`, `hosts/local/review-materialization.ts`, `hosts/local/operation-state-store.ts`, `hosts/local/in-flight-state-store.ts`, `hosts/local/source-sweep.ts`, `core/local-source-sweep.ts`; `packages/arc-framework/src/lib/evidence-applicability/path-treatment.ts`; `packages/arc-framework/src/lib/git-common-state.ts`; the methods `.arc/system/methods/review-chunking.md`, `code-review.md`, `code-review-standard.md`, `adversarial-review.md`; `.arc/system/rules/DEV-RULES.ARC.md`; `.arc/system/rules/DEV-RULES.PROJECT.md`; `.arc/system/arc-config.yml`; `.arc/system/arc-checks.yml`.
+
+Scope: read anything in this clone and the read-only evidence path above. Write only the report file and, if you probe, files under `review-probes/`. Change nothing under review. Do not run whole test tiers or full suites; a focused probe of a behaviour claim is fine (for example running a single command or a small script under `review-probes/`).
+
+Rubric (read each method at its path and apply it):
+1. Readiness: `.arc/system/methods/assess-draft-readiness.md`, all four criteria, with the divergence test for criterion 1 (where would two competent engineers build materially different things?) and whether the success signal is concrete and observable.
+2. Proportionality: `.arc/system/methods/assess-design-proportionality.md` (goal-to-mechanism trace, minimal credible alternative, existing-substrate composition, marginal justification, consequence-scaled rigor), and the proportionality rule in `.arc/system/rules/DEV-RULES.ARC.md` § Proportionality.
+3. Design fit: `.arc/system/methods/design-audit.md`.
+4. Grounding: `.arc/system/methods/source-grounding.md` at `artifact` scope: behaviour-grade checks of every claim about what shipped code does (each should name its actor in backticks), propagation of each rule or complete-list claim through what it governs, and every claim about what another unit's record says or covers, checked against that record.
+
+Grading bar (this project's standing rule for design and spec reviews; apply it when you set severity):
+(a) A wrong or incomplete claim about today's code is a material finding only where a decision in the draft would change if it were corrected. Otherwise report it as a correction: still list it, marked `correction` in its title, with severity minor.
+(b) For each finding, name its cause in a short phrase in the rationale, so findings that share a cause can be counted once.
+(c) Where a rule would have to hold across in-flight races or Git histories ARC cannot witness, the design should stop and re-read (fail closed) rather than write an exact carry rule, and state each such stop's expected frequency and cost. Where no observation ARC can make witnesses a window, and a re-read would have the same window, the design should state it as a limit with its loss, its frequency and its route to closing; grade such a limit by whether those three are true and stated, not by whether the window is closed.
+Also: the draft's scope boundary is pre-commitment text. A finding whose remedy would add capability outside it must say so and ground the crossing in behaviour required for correctness, safety or a stated goal; "could be more complete or more defensive" is not such a ground.
+
+Attack the draft against the rubric. Try to break it. Do not manufacture findings: if a part holds up, say so plainly and specifically.
+
+Report: write it early to the report path given to the run (outside this repository; path withheld from this stored copy) and keep it current as you go, so a stopped run still leaves findings. Use exactly this shape (YAML in a fenced block, then nothing else needed):
+
+findings:
+  - title:      # one line; prefix "correction:" for a correction under bar (a)
+    severity:   # critical | major | minor
+    locus:      # the draft section and passage, or file and symbol
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the cause
+    fails:      # the rubric item it fails; none with its reason
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+not-checked:
+  - # anything in scope you could not check, and why
+verdict:        # one line keyed to the gate question; name yourself as runner `independent`, and list any author-side session files you loaded (there should be none)
