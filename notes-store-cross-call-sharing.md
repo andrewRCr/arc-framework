@@ -389,6 +389,27 @@ The planning and review history of this work unit.
   observe the transition records its plan relied on", holding decision 47's text, the no-write case and decision 70's
   registry-only limit. The project loses nothing against today and gains the guard when the capture is built. The
   draft names it at D17 and in "What binds an apply" after the fix check returns, as a change the Owner approved.
+- **Fix check, round 1 since pass 4,** returned 7:03 am CT: 5 findings (reviewer: 2 major, 3 minor); runner independent;
+  report kept as `632f2ede….md`, checked draft `f736cf56….md`. Verified by the primary: material 0; corrections 5, two
+  regraded from major. Shared causes named: D21's differences listed one at a time (X2 and X5, with pass 3 Q7 and pass
+  4 S10), D12's migration paragraph (X4, with pass 3 Q6 and pass 4 S6), and D22's per-command assertions (X1), each the
+  third consecutive look, so each fix is a cut-back to a rule.
+- **Round 1's dispositions, approved whole** (Owner, 7:07 am CT: "yes"). X is the report's number:
+    - F1 (X1), correction (reviewer: major): each session-start command shows only what its own output carries, the
+      status envelope the renames and the agenda the freshness note.
+    - F2 (X2) and F5 (X5), corrections (X2 reviewer: major): D21, its detailed bullet and the ADR line state one rule,
+      that a skipped ref takes neither the lock's wait nor its re-read and its check moves to the capture after the
+      merge, with the known consequences: no `lock-held` refusal or deadline timeout from a held lock, a restart after
+      later refs are published, and a ref changed and restored within one merge unseen.
+    - F3 (X3), correction: an apply with nothing to write also reports from stale transition records, and the route to
+      closing is a check whether or not the apply writes, held by capture `85ae5d05`, which the draft now names at D17
+      and in "What binds an apply" (the change approved at 6:56 am).
+    - F4 (X4), correction: the migration's limit is cut to what the code does, an exported version the refs a layout
+      move captures at its start do not hold.
+- **The loop ends** at the stop the Owner set at 6:44 am: one fix check, then the approval gate. Stop reason
+  `cap-exhausted`; every fold of the loop is a local correction, so the draft may advance on it. No further round:
+  this round's fixes are corrections only. The final-fold residual, these five corrections, is left to the post-settle
+  reread.
 
 ## Moved from the draft at its consolidation
 
