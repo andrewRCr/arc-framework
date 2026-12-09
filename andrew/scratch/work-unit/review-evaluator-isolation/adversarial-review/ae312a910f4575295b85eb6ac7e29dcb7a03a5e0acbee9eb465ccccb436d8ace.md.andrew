@@ -1,0 +1,145 @@
+findings:
+  - title: A chunked review can count with no contributor disclosures
+    severity: critical
+    locus: Draft lines 294–312 and 325–332, especially the check on reports the aggregate names as assigned.
+    evidence: >-
+      `LocalReviewStateSchema` in `packages/arc-framework/src/scripts/review-gate/core/operation-state-schema.ts` records whether the preparation is `chunked`. `.arc/system/methods/code-review-standard.md` requires a fresh aggregate to consume chunk and seam reports after complete coverage. The draft checks each named report against the contributor list. Both lists can be empty and satisfy that check.
+    rationale: >-
+      An evaluator mistakenly given the whole diff can truthfully report that it read no other reports. With an empty contributor list, its result can receive the independent label for a chunked pass. The stored scope mode already establishes that some reports must exist. Specify the minimum evidence a chunked aggregate must supply before it can count. This requires no independent partition map.
+    fails: Design-audit mechanism validity and readiness criterion 1. The proposed check admits a result the governing review method cannot count.
+
+  - title: Acceptance does not bind the native work-item generation
+    severity: major
+    locus: Draft lines 351–363 and 548–553, especially the guarantee that the same acceptance cannot apply to another preparation.
+    evidence: >-
+      `createLocalReviewAdmission` in `packages/arc-framework/src/scripts/review-gate/core/local-operation.ts` derives the operation ID without the native work-item UID. `normalizeLocalReviewResult` adds no UID either. `NativeReviewOperationReferenceSchema` in `core/review-operation-reference.ts` includes that UID, and `runtime/continuation-invocation.ts` uses it to select the stored owner. `packages/arc-framework/__tests__/integration/review-local-shared-source-native.test.ts` places the same prepared state under two work-item UIDs and addresses each separately.
+    rationale: >-
+      Sending the accepted report with the other valid operation reference selects a different stored preparation while reproducing the proposed acceptance digest. Other admission checks can still refuse the request, but the acceptance itself cannot distinguish the two. Bind native acceptance to the resolved work-item generation as well as the operation and normalized result.
+    fails: Design-audit trust-boundary validity and source-grounding of the promised cross-preparation refusal.
+
+  - title: Re-entry can offer acceptance of a report the Owner already chose to rerun
+    severity: major
+    locus: Draft lines 351–354, 375–395 and 554–557, same-kind reruns on one preparation.
+    evidence: >-
+      The draft keeps the first stop until the replacement result is attested. In `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts`, a `partial` replacement returns `not-attestable` before the proposed disclosure check and leaves the pending attempt in place. The draft gives both prepare and resume the stored first stop on re-entry.
+    rationale: >-
+      If context is lost while the replacement is running, the resumed session offers the Owner the original accept-or-rerun choice again. A partial replacement can leave that same choice visible even after it returns. Specify the observable action that retires the first stop when the rerun starts. Cancel and fresh prepare already provide such a boundary for a change of evaluator kind.
+    fails: Readiness criterion 1 and design-audit failure behavior. The same durable state represents both an unanswered question and a rerun already authorized and dispatched.
+
+  - title: The expired-stop remedy depends on where prepare returns the stop
+    severity: major
+    locus: Draft lines 385–399, where a stop outlives its root and an expired review is prepared again.
+    evidence: >-
+      `resumeLocalReviewCommand` in `packages/arc-framework/src/scripts/review-gate/runtime/local-resume-command.ts` sweeps before it reads the pending operation. `core/local-source-sweep.ts` releases expired materializations. Direct attest returns `expired` for an absent materialization. After its authority check, `replayReadyLocalAdmission` in `runtime/local-prepare.ts` can renew liveness and materialize the same operation again.
+    rationale: >-
+      On an unchanged head, returning the stored stop immediately after the authority check can leave the Owner repeating prepare and attest with no usable root. Returning it after rematerialization makes the old acceptance usable again. Settle whether prepare restores the stopped operation or starts a fresh review, and whether the original accepted report can still count after that transition.
+    fails: Readiness criterion 1 and design-audit recovery behavior. Two placements consistent with the prose give the Owner different remedies.
+
+  - title: A successor's prescribed prior finding has two incompatible disclosure checks
+    severity: major
+    locus: Draft lines 248–265, 304–307, 318–328 and 572–573.
+    evidence: >-
+      The successor row checks the earlier evaluator's run against recorded lane results. The general attest rule stops on any assigned report whose run lacks a disclosure in the current contributor list. `.arc/system/methods/adversarial-review.md` supplies earlier findings on successor passes, and `.arc/system/methods/review-chunking.md` assigns carried findings to the relevant chunk or seam.
+    rationale: >-
+      A seam can receive a prescribed finding from a recorded predecessor who did no work on the current pass. The lane-history check admits it. The contributor check refuses it, potentially demanding a disclosure that predates this feature. Distinguish a historical producer reference from a current contributor reference everywhere the missing-disclosure rule applies.
+    fails: Readiness criterion 1 and design-audit system coherence. The two rules give the same required input different standing.
+
+  - title: A moved head can hide the stopped report whose findings the session must preserve
+    severity: major
+    locus: Draft lines 375–387, 400–407 and 554–555.
+    evidence: >-
+      `resumeLocalReviewFromWorkingState` in `packages/arc-framework/src/scripts/review-gate/runtime/local-resume-command.ts` returns the attempted and current targets on stale re-entry. The draft places stop replay after that return. `retireStalePendingAdmission` in `runtime/local-pending-replay.ts` can then retire the receiptless attempt, and `hosts/local/in-flight-outcomes.ts` excludes ended operations from the in-flight view.
+    rationale: >-
+      Let a stopped report identify a real defect, the session lose context, and the head move before the Owner answers. The session is told to raise findings unique to the stale run as discovered work, but neither prescribed continuation gives it the stored report. Specify how stale re-entry exposes the findings or a retrievable report reference before retirement. Coverage can still move to the current head.
+    fails: Design-audit failure behavior and readiness criterion 2. The stated finding-preservation outcome lacks a usable path in this sequence.
+
+  - title: A changed delivery member does not take the documented stale-target route
+    severity: major
+    locus: Draft lines 375–387, 406–407 and 550–553, the moved-head rows and acceptance scenario.
+    evidence: >-
+      `confirmLocalReviewTarget` in `packages/arc-framework/src/scripts/review-gate/hosts/local/repository-target.ts` verifies that a delivery member's two pinned commits still resolve and returns `current`. It does not rederive the member's current head. Fresh attest separately resolves member authority in `runtime/local-attest-command.ts`. `authenticateMember` in `hosts/local/review-authority.ts` can refuse an unbound or changed member admission there.
+    rationale: >-
+      If a member is rebuilt while its pinned commits remain available, resume can still present the old stop and acceptance can encounter an authority refusal. The draft promises `stale-target` and a current-head continuation. Qualify that promise by vehicle and identify the continuation for the rebuilt member.
+    fails: Source-grounding at the named target check and readiness criterion 2 for a supported review vehicle.
+
+  - title: The publication lane read cannot select the final private member's receipt
+    severity: major
+    locus: Draft lines 415–420 and 582–584, retrieving the disclosure when a session arrives at publication.
+    evidence: >-
+      `policy/pre-publication-request.ts` composes standard review against the selected delivery-member lineage. `packages/arc-framework/__tests__/unit/scripts/review-gate/policy/pre-publication-native-delivery.test.ts` exercises a completed local standard result on the second private member. `readResolvedLane` in `runtime/lane-read-composition.ts` resolves the work-unit vehicle or a member head without a delivery admission. `authenticateMember` in `hosts/local/review-authority.ts` refuses a final-member selector without that admission.
+    rationale: >-
+      The default read can inspect the Candidate's lane while the receipt belongs to the member. Supplying the final member head does not establish the required admission. A resumed publisher can therefore miss a real disclosure using the prescribed command. Define how it retrieves the producer that actually contributed the publication evidence.
+    fails: Design-audit goal coverage and source-grounding of the public presentation path.
+
+  - title: The last standard producer need not be the last local result at the publication head
+    severity: major
+    locus: Draft lines 415–420, especially the claim about what `readNextContext` already reads.
+    evidence: >-
+      `readReviewLaneHistory` in `packages/arc-framework/src/scripts/review-gate/runtime/lane-history.ts` collects current and inherited Candidate lane owners. `readNextContext` in `runtime/lane-read-composition.ts` takes the last terminal standard attempt from that collection and reads its producer. That selection filters by neither source kind nor exact head.
+    rationale: >-
+      Even on the correct Candidate lane, a later hosted producer can obscure an earlier local result, or an inherited local result can describe an earlier head. Using the existing selection can show the wrong disclosure or an incorrect absence message. Specify the head and source used to select the receipt, including how the line describes inherited evidence if that is intended to count.
+    fails: Source-grounding at `readNextContext` and readiness criterion 1 for the Owner-facing publication result.
+
+  - title: One omitted answer requires repeating an otherwise usable chunk review
+    severity: major
+    locus: Draft lines 321–324 and 344–346, the different remedies for missing contributor and whole-result answers.
+    evidence: >-
+      The draft permits the original evaluator to supply missing answers at attest. At contributor return it mandates rerunning the contributor and its dependents for any missing statement. `.arc/system/methods/adversarial-review.md` preserves unaffected work on an unchanged target, and `.arc/system/methods/code-review-standard.md` puts aggregation after the child reports return.
+    rationale: >-
+      A child that omitted its working directory can still be available to answer for that exact run before any seam consumes its report. Repeating the source review buys no additional evidence about the missing directory. Allow that evaluator to complete its disclosure and reserve the rerun for an answer it cannot supply.
+    fails: Design proportionality. The draft already uses a less costly remedy that satisfies the same authorship and evidence requirements.
+
+  - title: Standalone approval before the rerun can make the Owner approve the same defect twice
+    severity: major
+    locus: Draft lines 378–380 and 400–405, especially “standalone, before the rerun.”
+    evidence: >-
+      The draft sends the stopped report through complete-set approval before its replacement runs. `.arc/system/methods/review-triage.md` binds producer disposition approval to that producer's canonical report and complete finding set. A standalone approval cannot settle a later receipt that independently reports the same defect.
+    rationale: >-
+      The timing rule forces standalone treatment before anyone can know which findings would otherwise lose their route. If the replacement repeats the defect, the Owner sees two approvals. Applying the first approved fix before the rerun can also move the prepared head. Specify when the two reports are compared and how overlapping and unique findings retain provenance through approval.
+    fails: Design proportionality and design-audit system coherence with producer-bound disposition.
+
+  - title: A checkout with the review-directory shape can be mistaken for a materialized review
+    severity: major
+    locus: Draft lines 439–445, 536 and 745–747, root recognition and the zero-extra-Git success signal.
+    evidence: >-
+      `createLocalReviewSourceDescriptor` in `packages/arc-framework/src/scripts/review-gate/hosts/local/review-materialization.ts` places the root under the repository's actual Git common directory. The proposed slow check confirms only the checkout top level after a path-shape match. An ordinary checkout can have the same directory suffix and have Git confirm that exact top level.
+    rationale: >-
+      Such a checkout incurs the extra Git process the success signal excludes and can receive the review-root refusal on every ARC action. Define confirmation against the actual Git common directory or equivalent registration evidence. Limit the no-extra-process claim to paths the initial comparison excludes.
+    fails: Design-audit mechanism validity and readiness criterion 2 for ordinary checkouts.
+
+  - title: Selecting a transient checkout for the Codex seed does not select it for the audit command
+    severity: minor
+    locus: Draft lines 488–491, the claim that an evaluator is “seeded and recovered there.”
+    evidence: >-
+      In `packages/arc-framework/arc/system/.internal/harness-hooks/common/pre-compact-seed.mjs`, `resolveCodexExecutionCheckout` selects the seed subprocess's working directory. `buildRecoveryInstructions` in the adjacent `codex-recovery-marker.mjs` prints `recover audit --seed-path` with the resolved path. It does not direct the evaluator to change its working directory.
+    rationale: >-
+      The evaluator can execute the printed audit from its original review root. Under the proposed entry guard, that audit receives the root refusal even though the hook created a valid seed elsewhere. Describe the seed destination and the audit invocation directory independently so the compaction scenario has the right expected result.
+    fails: Source-grounding of the named hook behavior.
+
+  - title: The durable stop and its replay have no explicit ADR disposition
+    severity: minor
+    locus: Draft lines 163–166, 206–219 and 351–354.
+    evidence: >-
+      The decisions section expressly changes a refusal that wrote nothing into persistence of the submitted result on the pending operation. Prepare and resume acquire new externally visible behavior. The ADR list names receipt storage, refusal and acceptance, but omits retention and replay of an unrecorded report. `.arc/system/methods/assess-draft-readiness.md` requires a disposition for each settled decision.
+    rationale: >-
+      A spec writer can carry the new ADR's enumerated contents verbatim and omit why a pending operation retains the report or why re-entry returns it. State whether the proposed ADR covers that decision or give its separate disposition.
+    fails: Readiness criterion 4, a needs-detail gap.
+
+  - title: The boundary assigns frontline removal to the wrong cohort unit
+    severity: minor
+    locus: Draft lines 616–618, the reason given for retiring the diagnostics work.
+    evidence: >-
+      The draft assigns removal of the CodeRabbit CLI frontline path to `local-review-default`. The supplied `.arc/active/current/cohort-review-right-sizing.md`, under Soft coordination, records the split and assigns deletion of the lane to `frontline-lane-removal`. It also says the two units can land independently.
+    rationale: >-
+      A spec writer following the draft could treat a change of default as the event that removes the diagnostics' consumer. Use the unit named by the cohort record and distinguish the default change from deletion of the path.
+    fails: Design-audit system coherence between the two supplied planning artifacts.
+
+withstood:
+  - >-
+    Attesting from the owning checkout fits the shipped authority boundary. `ensureCheckout` creates a detached review worktree, while `readLocalReviewLiveContext` resolves the live review vehicle. The draft gives the evaluator and the attesting session distinct, workable responsibilities here.
+  - >-
+    Receipt storage provides the requested binding for completed local results. `localResultDigest` and `reviewOutcomeResultDigest` cover the receipt, so including disclosure in it also binds later disposition to that disclosure. Keeping the existing-receipt comparison ahead of fresh disclosure checks preserves replay of an already recorded result.
+  - >-
+    The draft explicitly limits the independent label to inputs beyond ARC's printed text and says that a quoted finding location can carry reasoning forward. A spec writer can determine the successor's label in that case from the draft itself.
+
+verdict: "Not formalization-ready. Chunked eligibility, acceptance identity, stopped-run re-entry, and publication disclosure still admit materially different implementations. Scope was the complete artifact. Runner was independent and loaded no author-side session files."
