@@ -19,7 +19,7 @@
 
 - **Next Action:** [begin current workflow]
 
-- **State at Handoff:** `8a8702cbd9b89acbce5b8e87907bc77ac47557c4`
+- **State at Handoff:** `742d19d44bbd6131267d066ab049756b6f5f326b`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
 
 - **PR URL:** [none]
@@ -41,21 +41,14 @@
 
 ### Additional Context
 
-- **Where `draft-design` stands.** The entry read is done: depth `high`, Class `Heavy` confirmed as composed, and the
-  boundary decided as one work unit (the draft's § Decided, item 4). The draft is rough and was saved by the handoff;
-  that save is not the workflow interlock's approval. Still to run, in order: an integrating rewrite (the draft grew to
-  about 470 lines in one sitting), the shaping the draft's § Continuity names, the planning pass over the inbound list
-  (ten entries here, `83ab318b` in `session-init-performance`'s list, and personal capture `66d98e09`),
-  `assess-design-proportionality` over the settled design, `assess-draft-readiness`, `planning-review`, then the
-  interlock.
-- **Evidence** is in this unit's `runs/store-cross-call-sharing/` folder beside the PM files (working memory
-  `bc30ebb4`): `draft-2026-12-08/` holds the traces, spawn records, profiles and the scripts that read them;
-  `proto/` is the prototype's scratch clone at `a6cb1bece0`, with `proto.patch`, `proto-brief.md`,
-  `proto-fixtures/` and my own re-measurement in `proto-verify/`.
-- **The prototype runs only on fixture copies.** The approval (2026-12-08, 12:30 pm CT) was for a throwaway prototype
-  in a scratch copy. It was never run against a real checkout, because session start pulls and refreshes other
-  sessions' checkouts. Its switch is `ARC_PROTO_READ_SESSION` (levels 1–3); unset, the build behaves as shipped.
-- **`project-manager.ARC` has decisions 1–5** (relayed 12:14 pm). Items 6–8 and the prototype's result are only in
-  the draft; the PM brief lists what that role checks in it.
+- **Re-read the draft's source claims on `main` before writing the spec.** The draft is grounded at `a6cb1bece0`, plus
+  #1483 (`9b622b2c03`), and this checkout is still detached there with no branch. `main` has since moved, and
+  `git-read-reuse` landed and is archived, so every symbol the spec builds on is checked at `main`'s head first.
+- **Evidence and review records** are in this unit's `runs/store-cross-call-sharing/` folder beside the PM files
+  (working memory `bc30ebb4`): the measurement traces, the prototype patches and reports, and every review look's
+  prompt, report and probes. The look files are also kept under the work unit's scratch `adversarial-review/`.
+- **The review bar for the spec's own review** is the project's in-force rule (a) to (c), as scoped on 2026-12-08 at
+  8:29 pm: material only where a decision would change, trend by distinct cause, and stated limits graded on their
+  loss, frequency and route to closing. Carry it in every reviewer brief, as the draft's passes did.
 
 ---
