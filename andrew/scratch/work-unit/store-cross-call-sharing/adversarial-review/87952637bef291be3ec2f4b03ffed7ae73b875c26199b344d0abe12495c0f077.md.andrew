@@ -1,0 +1,108 @@
+findings:
+  - title: The pull re-read accepts a tip that its own merge superseded
+    severity: major
+    locus: "Draft § The pull's skip, D21, and § For the spec"
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/sync-pull-lifecycle.ts:80–100,171–184`
+      can pass an unrouted history ref alongside a route that targets or uses that
+      history. `sync-merge.ts:50–63,99–115` sorts history first. A later route can
+      advance it or delete it as the source of a reopen. `onApplied` reports the
+      destination and rebuilt quarters, leaving out the source deletion.
+      `review-probes/round-3-probes.mjs` exercised both transactions with an
+      equal-tip history ref first.
+    rationale: >-
+      If the capture was A and the merge committed B, accepting either tip lets
+      a subsequent move back to A pass. A reopen also needs an expected absence.
+      Checking only returned rows misses a foreign deletion, while treating every
+      absence as movement restarts after the merge's own deletion. The re-read
+      needs one expected final value per skipped ref, including absence. The draft
+      states the restart's cost and trigger but gives no expected frequency.
+    fails: "Closure and propagation of D21's movement rule, completeness of the restart frequency, and new failure behavior."
+
+  - title: D10 extends keeper retention to saved-version listings
+    severity: major
+    locus: "Draft § The read session, Its version and What it guarantees, and D10"
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/backend.ts:64–74` dispatches
+      explicit `asOf` listings to `listSnapshotRecords`. `snapshot-read.ts:31–57`
+      returns the requested token without a keeper write. The probe exercised
+      that dispatch while the live listing returned a keeper refusal. At
+      `9b622b2c03`, `commands/agenda/context.ts:176–187,216–228` lists at both the
+      handoff and end versions.
+    rationale: >-
+      D10 applies retention over the session's tips to each listing. D11 preserves
+      today's saved-manifest behavior for an older version. Applying D10 literally
+      can make a resolvable saved listing refuse when the live keeper is locked.
+      The rule needs to identify the admitted live calls that retain the session's
+      version and preserve the failure boundary of explicit-version listings.
+    fails: "Closure, behavioral grounding, and propagation of the keeper failure policy."
+
+  - title: A keeper refusal can fail a measured command
+    severity: minor
+    locus: "Draft § The read session, Its version, and § Scope boundary"
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/read.ts:169–186` catches
+      `RefGitLockError` in `listBoundRecords`, around `listCapturedRecords`.
+      `lib/inbox/lists.ts:72–74`, `lib/inbox/listing.ts:23–24`, and
+      `handlers/inbox.ts:18–22` propagate the refusal to exit status 1.
+      `lib/store/ref/git-lock.ts:19–43` also recognizes the repository-wide
+      reftable lock and covers stale lock files. The probe exercised the inbox
+      exit and stale reftable lock classification.
+    rationale: >-
+      This is a correction to the stated cost and trigger. A single refused
+      Store call can fail `arc inbox project` under its existing policy. Retention
+      can also refuse on a stale lock or contention on the reftable-wide lock.
+      The decision to retry retention on the next eligible Store call still applies.
+    fails: "Behavioral grounding and propagation of the keeper refusal and its effects."
+
+  - title: The landed freshness note compares more than the cohort document
+    severity: minor
+    locus: "Draft § What a unit's session start reports, D19, and the #1483 scope description"
+    evidence: >-
+      At `9b622b2c03`, `packages/arc-framework/src/commands/agenda/context.ts:201–229`
+      resolves the cohort owner at the end version, then lists its families at both
+      endpoints without a kind filter. `lib/store/catalog.ts:31,53,76–78` puts the
+      document and keyed conflict records in the cohort family. The probe passed
+      a listed cohort conflict into the `store.changes` query.
+    rationale: >-
+      This is a correction to shipped scope. The comparison covers the
+      end-selected cohort's listed records, including conflicts. The
+      narrowed-window and latency-check decisions still apply.
+    fails: "Behavioral grounding and completeness of the landed freshness scope."
+
+  - title: The projection anchor claims name files without naming the actors
+    severity: minor
+    locus: "Draft § Command start and fan-out, View selection's two listings share one capture"
+    evidence: >-
+      `packages/arc-framework/src/lib/store/projection/engine-start.ts:81–87`
+      orders write-back and refresh in `startUnderLease`. `fan-out.ts:60–75,182–190`
+      obtains and passes the round anchor in `runProjectionFanOut` and `refreshTarget`.
+      The probe used `createProjectionReadMemo` and `readViewInventory` to confirm
+      reuse of the round anchor after the live source advanced.
+    rationale: >-
+      This is an attribution correction. Both anchor rules hold, and placement
+      of the shared capture can remain a spec detail.
+    fails: "Behavioral grounding's named-actor rule."
+
+withstood:
+  - >-
+    The archive rule keeps invalid path bytes private and copies them on return.
+    The probe confirmed that the source preserves those bytes, freezing the view
+    throws, and changing a returned copy leaves the original intact.
+    `review-evidence/proto4-report.md` records the same copy boundary.
+  - >-
+    The live-alias latency assertion can distinguish a lookup through rendered
+    depth. The `project-view.ts` probe moved a dependent from depth 1 to depth 2
+    while its written dependency name and satisfaction stayed identical.
+  - >-
+    The apply guard text distinguishes personal revalidation from batch admission.
+    The probe confirmed that absence passes through as `not-found` on the personal
+    re-read and becomes `version-conflict` for an expected-present batch observation.
+    Both refuse a changed version.
+  - >-
+    At `9b622b2c03`, `runSessionInitStatus` and the envelope schema agree on the
+    primary gate for the three moved probes. The active project Errand listing
+    still reaches the frame and the dedicated slot through separate acquisitions,
+    each retaining its diagnostics.
+
+verdict: "Andrew, the fold closes several prior findings but leaves material defects in the pull comparison and keeper rule. Scope fold, runner independent, no session files loaded. Both draft versions were available. The notes changes were reviewed from the supplied account because their review-record revisions were unavailable. Exact landed timing samples and named state-store records were unavailable. The initial Git status may have refreshed index metadata."
