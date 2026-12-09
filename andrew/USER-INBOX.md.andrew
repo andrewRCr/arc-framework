@@ -4990,6 +4990,24 @@
 
 - _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
 
+### `[ ]` **Make the package-sync output carry the two-copy model, then cut § Package-Project Sync's description**
+- _Created:_ `2026-12-09`
+- _Id:_ `8dd73ce4`
+
+- _Observation:_ `check-package-sync`'s failure for a byte-identical configurable copy explains the two copies and
+  the recovery, but the rule section still describes the copies, what the pre-commit hooks catch, the manifest and the
+  claims table. The check says nothing about the manifest it reads, and a copy from `.arc/` into the package passes
+  unchecked.
+
+- _Approach:_ Decide whether the reverse copy should be checked, have the output name the manifest and claims table
+  where it uses them, then cut what it then says. The npm-spike warning has no check and stays. Cuts about 700 bytes
+  from what every session loads.
+
+- _Sequencing:_ After the passing-warning fix for `check-package-sync` and after `naming-conventions` lands. It edits
+  `DEV-RULES.PROJECT`, so it runs one at a time with the other check-text captures.
+
+- _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
