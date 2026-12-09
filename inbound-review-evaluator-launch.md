@@ -43,3 +43,19 @@
 
 - _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; route confirmed by the Owner at 8:29 pm CT.
 
+### `[ ]` **Carry the review-risk fact on the evaluator launch command**
+- _Created:_ `2026-12-09`
+- _Id:_ `1203b403`
+
+- _Observation:_ A host that routes delegated reviews to different models wants review depth to follow ARC's own risk
+  call, not a host rule. ARC's call is the review-risk routing fact (`routine` or `sensitive`, method
+  `classify-review-risk`), carried on the review request. Today the authoring session launches the evaluator, so only
+  that session can pass the fact on; once this unit has ARC launch a configured evaluator command, nothing outside ARC
+  can see the fact unless ARC hands it to the command.
+- _Approach:_ When ARC launches the configured evaluator command, pass the request's `reviewRisk` in an argument or
+  environment variable that ARC documents with the setting, so a host wrapper can map it to its own choices (a model
+  level, say). Nothing in ARC depends on the host; whether any risk class skips review stays ARC's call at its gates.
+  The Owner agreed on 2026-12-09, 8:43 am CT ("ok, that works", relayed by project-manager.HL).
+- _Captured during:_ project-manager.HL's review-depth proposal for the host's delegated reviews, routed by
+  project-manager.ARC, 2026-12-09.
+
