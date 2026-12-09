@@ -128,7 +128,6 @@ function isReleaseOptedIn(value: string): value is ReleaseOptedIn {
  */
 export interface ResolveSingleKeyOptions {
   exec: GitExec;
-  readFile: (path: string) => Promise<string>;
   cwd: string;
   warn?: (message: string) => void;
 }
@@ -218,7 +217,6 @@ export interface ResolvedSettingsResult {
 export interface ResolveAllSettingsOptions {
   cwd: string;
   exec: GitExec;
-  readFile: (path: string) => Promise<string>;
   /**
    * Invoked once per accumulated warning after resolution completes. Fires
    * for every entry in the returned `warnings` array; callers wanting only
@@ -244,7 +242,6 @@ export async function resolveAllSettings(
 
   const sharedOpts: ResolveSingleKeyOptions = {
     exec: opts.exec,
-    readFile: opts.readFile,
     cwd: opts.cwd,
     warn: collectOverrideWarning,
   };

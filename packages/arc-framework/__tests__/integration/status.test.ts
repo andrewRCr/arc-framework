@@ -5,18 +5,16 @@
  * temp directory, wires the orchestrator to the real probe helpers, and
  * exercises the composite end-to-end. Covers:
  *
- * - Clean state — all four probes succeed; identity pointers carried through.
+ * - Clean state — the config, active, and projection probes succeed; identity
+ *   pointers carried through.
  * - Multi-WU state — active probe returns resolution=multiple; session-init
  *   shape preserves the candidate list.
  * - Mixed state — one probe errors (rejecting config probe); other probes
  *   unaffected, composite exits without throwing.
- * - Identity-missing — user probe short-circuits without invoking the
- *   session-init runner.
+ * - Identity-missing — the composite still runs its three probes.
  *
- * The user probe uses a stub `UserIOContext` because the real one needs
- * git exec against a real repo; user-probe behavior is covered
- * exhaustively by its own test suite. Here we verify the composite wires
- * the probes together, not the probes themselves.
+ * Here we verify the composite wires the probes together, not the probes
+ * themselves.
  */
 
 import { WorkUnitStateSchema } from "../../src/lib/kernel/index.js";
@@ -407,7 +405,6 @@ function makeResolvedReleaseModeSessionInitProbes(
     resolvedPromise ??= resolveAllSettings({
       cwd: fixture.root,
       exec,
-      readFile: (path) => nodeReadFile(path, "utf-8"),
     });
     return resolvedPromise;
   };
@@ -490,7 +487,6 @@ function makeResolvedReleaseModeSessionHandoffProbes(
     resolvedPromise ??= resolveAllSettings({
       cwd: fixture.root,
       exec,
-      readFile: (path) => nodeReadFile(path, "utf-8"),
     });
     return resolvedPromise;
   };
@@ -862,8 +858,7 @@ describe("runStatus — identity missing", () => {
 // already covered exhaustively at unit tier
 // (`__tests__/unit/git/worktree-sync.test.ts` + `unit/status/run.test.ts`);
 // here we verify the wiring from the composite orchestrator down to a real
-// `gitExec` and back, plus the cross-channel qualifier attachment when
-// `worktree=remote-ahead` and `user=clean`.
+// `gitExec` and back, including the `worktree=remote-ahead` result.
 //
 // Batching rationale (per process-task-loop "batching judgment"): tightly
 // coupled — single orchestrator over a fixture-builder pattern, no

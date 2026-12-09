@@ -14,7 +14,6 @@
  * @module
  */
 
-import { readFile as nodeReadFile } from "node:fs/promises";
 import { z } from "zod";
 
 import { resolveAllSettings } from "../../lib/config/resolved-settings.js";
@@ -93,12 +92,10 @@ export async function runConfigSessionInitStatus(
   options: ConfigSessionInitOptions,
 ): Promise<ConfigSessionInitResult> {
   const exec = options.exec ?? gitExec;
-  const readFile = options.readFile ?? ((path: string) => nodeReadFile(path, "utf-8"));
   const { settings, resolved, defaultsApplied, warnings } = options.resolvedSettings
     ?? await resolveAllSettings({
       cwd: options.cwd,
       exec,
-      readFile,
     });
   const scoped: Record<string, string> = {};
   for (const key of SESSION_INIT_KEYS) {

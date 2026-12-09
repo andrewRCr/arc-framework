@@ -34,7 +34,7 @@ function writeProjectReadinessWarnings(warnings: readonly ProjectReadinessWarnin
 export async function handleUserStatus(context: SessionStatusContext, opts: StatusCliOptions, ports: StoreUserStatusPorts = {}): Promise<void> {
   const { cwd, exec, io, identity, lifecycleFs } = context;
   const json = Boolean(opts.json);
-  const resolved = await resolveAllSettings({ cwd, exec, readFile: io.readFile });
+  const resolved = await resolveAllSettings({ cwd, exec });
   if (context.store !== undefined && usesOffBranchState(context.store)) {
     await handleStoreUserStatus({ ...context, store: context.store }, opts, resolved, ports);
     return;
@@ -69,9 +69,9 @@ export async function handleUserStatus(context: SessionStatusContext, opts: Stat
  * @returns Completion after writing the selected status output.
  */
 export async function handleProjectStatus(context: SessionStatusContext, opts: StatusCliOptions): Promise<void> {
-  const { cwd, exec, io, identity, lifecycleFs } = context;
+  const { cwd, exec, identity, lifecycleFs } = context;
   const json = Boolean(opts.json);
-  const resolved = await resolveAllSettings({ cwd, exec, readFile: io.readFile });
+  const resolved = await resolveAllSettings({ cwd, exec });
   if (context.store !== undefined && usesOffBranchState(context.store)) {
     await handleStoreProjectStatus(context.cwd, { store: context.store, sync: context.storeSync }, opts, resolved);
     return;

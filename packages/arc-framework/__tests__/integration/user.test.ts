@@ -10,8 +10,6 @@ import {
   describe,
   expect,
   it,
-  vi,
-  type Mock,
 } from "vitest";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -99,31 +97,6 @@ afterAll(async () => {
   await Promise.all([...templateRoots].map(async (root) => cleanupTempDir(root)));
   templateRoots.clear();
 });
-
-const {
-  mockLog,
-  mockNote,
-  mockSelect,
-  mockIsCancel,
-  mockSpinner,
-} = vi.hoisted(() => ({
-  mockLog: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-  mockNote: vi.fn(),
-  mockSelect: vi.fn(),
-  mockIsCancel: vi.fn(() => false) as Mock<(value: unknown) => boolean>,
-  mockSpinner: { start: vi.fn(), stop: vi.fn() },
-}));
-
-vi.mock("@clack/prompts", () => ({
-  intro: vi.fn(),
-  outro: vi.fn(),
-  log: mockLog,
-  note: (...args: unknown[]) => mockNote(...args),
-  select: (...args: unknown[]) => mockSelect(...args),
-  confirm: vi.fn(),
-  isCancel: (value: unknown) => mockIsCancel(value),
-  spinner: () => mockSpinner,
-}));
 
 // --- Tests ---
 

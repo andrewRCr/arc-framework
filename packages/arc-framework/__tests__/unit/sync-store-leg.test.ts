@@ -9,7 +9,6 @@ import type { Store } from "../../src/lib/store/contract.js";
 import type { PushResult } from "../../src/lib/store/sync.js";
 import type { PromptRenderer } from "../../src/lib/command-input/prompter.js";
 import type { SyncOutput } from "../../src/lib/sync-output.js";
-import { prompt } from "../../src/lib/command-input/prompter.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 
 const events: string[] = [];
@@ -112,7 +111,7 @@ function store(pull: unknown, push: unknown = published()): Store {
 /** An output recording every line in order beside the store and Git events. */
 function recordingOutput(): SyncOutput {
   const line = (level: string) => (message: string) => { events.push(`${level}: ${message}`); };
-  return { jsonMode: true, intro: () => undefined, outro: () => undefined, note: () => undefined, confirm: prompt,
+  return { jsonMode: true, intro: () => undefined, outro: () => undefined, note: () => undefined,
     log: { info: line("info"), warn: line("warn"), error: line("error") },
     spinner: () => ({ start: () => undefined, stop: () => undefined }) };
 }

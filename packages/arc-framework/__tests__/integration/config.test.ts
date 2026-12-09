@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../helpers/schema-assertion.js";
 import { scriptGitExec } from "../helpers/git-exec-fake.js";
-import { mkdir, mkdtemp, readFile as nodeReadFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -22,7 +22,6 @@ import { ConfigSessionInitResultSchema } from "../../src/commands/config/status.
 import { resolveAllSettings } from "../../src/lib/config/resolved-settings.js";
 import type { ConfigSessionInitSettings } from "../../src/commands/config.js";
 
-const realReadFile = (path: string): Promise<string> => nodeReadFile(path, "utf-8");
 const noGitConfigExec = scriptGitExec([{
   match: { prefix: ["config", "--get"] },
   responses: [{ failure: { exitCode: 1 } }],
@@ -154,7 +153,6 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
     const result = await runConfigSessionInitStatus({
       cwd: fixture.root,
       exec: noGitConfigExec,
-      readFile: realReadFile,
     });
     expect(result.mode).toBe("session-init");
     const keys = Object.keys(result.settings).sort();
@@ -169,7 +167,6 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
     const result = await runConfigSessionInitStatus({
       cwd: fixture.root,
       exec: noGitConfigExec,
-      readFile: realReadFile,
     });
     expect(result.settings["session.remote_sync"]).toBe("enabled");
     expect(result.settings["session.init_pull.worktree"]).toBe("prompt");
@@ -197,7 +194,6 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
     const result = await runConfigSessionInitStatus({
       cwd: fixture.root,
       exec: noGitConfigExec,
-      readFile: realReadFile,
     });
     // Non-scoped keys may be defaulted under the hood, but scoped defaults list excludes them.
     expect(result.defaultsApplied).toHaveLength(0);
@@ -217,7 +213,6 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
     const result = await runConfigSessionInitStatus({
       cwd: fixture.root,
       exec: noGitConfigExec,
-      readFile: realReadFile,
     });
     expect(result.settings["session.init_pull.worktree"]).toBe("prompt");
     expect(result.warnings.length).toBeGreaterThan(0);
@@ -226,7 +221,7 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
 
   it("refuses the catalog's empty-string arm at the session-init root", async () => {
     const result = await runConfigSessionInitStatus({
-      cwd: fixture.root, exec: noGitConfigExec, readFile: realReadFile,
+      cwd: fixture.root, exec: noGitConfigExec,
     });
     expect(() => ConfigSessionInitResultSchema.parse({
       ...result,
@@ -236,7 +231,7 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
 
   it("surfaces a misconfigured pass-through value at its setting key", async () => {
     const resolvedSettings = await resolveAllSettings({
-      cwd: fixture.root, exec: noGitConfigExec, readFile: realReadFile,
+      cwd: fixture.root, exec: noGitConfigExec,
     });
     const result = await runConfigSessionInitStatus({
       cwd: fixture.root,
@@ -251,7 +246,7 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
 
   it("names undeclared config fields at both strict object levels", async () => {
     const result = await runConfigSessionInitStatus({
-      cwd: fixture.root, exec: noGitConfigExec, readFile: realReadFile,
+      cwd: fixture.root, exec: noGitConfigExec,
     });
     expect(() => ConfigSessionInitResultSchema.parse({ ...result, unexpected: true })).toThrow(/unexpected/u);
     expect(() => ConfigSessionInitResultSchema.parse({
@@ -272,7 +267,7 @@ describe("runConfigSessionInitStatus — init-gating subset", () => {
     ["push.interlock", "on-handoff"],
   ])("rejects an invalid value for %s", async (key, value) => {
     const result = await runConfigSessionInitStatus({
-      cwd: fixture.root, exec: noGitConfigExec, readFile: realReadFile,
+      cwd: fixture.root, exec: noGitConfigExec,
     });
     assertSchemaRefuses(ConfigSessionInitResultSchema, {
       ...result, settings: { ...result.settings, [key]: value },

@@ -16,9 +16,6 @@
 import type { GitExec } from "./exec.js";
 import type { WorktreeSyncState } from "./worktree-sync.js";
 
-/** The push target evaluated by the matrix. */
-export type PushabilityTarget = "worktree";
-
 /** Discrete condition kinds the matrix can surface. */
 export type PushabilityConditionKind =
   | "rebase-in-progress"
@@ -89,7 +86,6 @@ export type AccessFn = (path: string) => Promise<void>;
 export interface RunPushabilityStatusOptions {
   exec: GitExec;
   access: AccessFn;
-  target: PushabilityTarget;
   /**
    * Pre-resolved worktree-sync state for force-push detection. When omitted,
    * force-push detection is skipped (caller can re-probe themselves).

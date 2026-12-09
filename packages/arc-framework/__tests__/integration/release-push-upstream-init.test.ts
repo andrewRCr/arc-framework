@@ -138,7 +138,6 @@ describe("arc release push — no-upstream auto-resolution (integration)", () =>
       runPushability: () => runPushabilityStatus({
         exec,
         access,
-        target: "worktree",
       }),
       spawnPush: async (opts) => {
         spawnCalls.push({ args: opts.args });
@@ -177,7 +176,6 @@ describe("arc release push — no-upstream auto-resolution (integration)", () =>
       runPushability: () => runPushabilityStatus({
         exec,
         access,
-        target: "worktree",
       }),
       spawnPush: async (opts) => {
         spawnCalls.push({ args: opts.args });
@@ -204,7 +202,6 @@ describe("arc release push — no-upstream auto-resolution (integration)", () =>
       runPushability: () => runPushabilityStatus({
         exec,
         access,
-        target: "worktree",
       }),
       spawnPush: async (opts) => {
         spawnCalls.push({ args: opts.args });

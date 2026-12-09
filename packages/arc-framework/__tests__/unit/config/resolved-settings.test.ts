@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdir, mkdtemp, readFile as nodeReadFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
@@ -40,7 +40,6 @@ async function createFixture(): Promise<Fixture> {
   return { root, configPath: join(configDir, "arc-config.yml") };
 }
 
-const realReadFile = (path: string): Promise<string> => nodeReadFile(path, "utf8");
 
 /** Build a mock exec that returns the given map of git-config values. */
 function buildExec(overrides: Record<string, string | undefined>) {
@@ -121,7 +120,6 @@ describe("resolveAllSettings — git-config override per key", () => {
       const result = await resolveAllSettings({
         cwd: fixture.root,
         exec,
-        readFile: realReadFile,
       });
 
       expect(result.resolved[key.name].value).toBe(key.overrideValue);
@@ -143,7 +141,6 @@ describe("resolveAllSettings — per-developer-only keys: yaml is not consulted"
       const result = await resolveAllSettings({
         cwd: fixture.root,
         exec,
-        readFile: realReadFile,
       });
 
       expect(result.resolved[key.name].value).toBe(key.defaultValue);
@@ -160,7 +157,6 @@ describe("resolveAllSettings — per-developer-only keys: yaml is not consulted"
       const result = await resolveAllSettings({
         cwd: fixture.root,
         exec,
-        readFile: realReadFile,
       });
 
       expect(result.resolved[key.name].value).toBe(key.defaultValue);
@@ -175,7 +171,6 @@ describe("resolveAllSettings — per-developer-only keys: yaml is not consulted"
       const result = await resolveAllSettings({
         cwd: fixture.root,
         exec,
-        readFile: realReadFile,
         warn,
       });
 
@@ -207,7 +202,6 @@ describe("resolveAllSettings — composite behavior", () => {
     const result = await resolveAllSettings({
       cwd: fixture.root,
       exec: buildExec({}),
-      readFile: realReadFile,
     });
 
     expect(result.settings["pm.mode"]).toBe("arc-in-git");
@@ -221,7 +215,6 @@ describe("resolveAllSettings — composite behavior", () => {
       resolveAllSettings({
         cwd: fixture.root,
         exec: buildExec({ [COMMIT_INTERLOCK_GIT_CONFIG_KEY]: "also-garbage" }),
-        readFile: realReadFile,
       }),
     ).resolves.toMatchObject({
       resolved: {
@@ -236,7 +229,6 @@ describe("resolveAllSettings — composite behavior", () => {
     const result = await resolveAllSettings({
       cwd: fixture.root,
       exec: buildExec({}),
-      readFile: realReadFile,
       warn,
     });
 
@@ -267,7 +259,6 @@ describe("resolveAllSettings — on-workflow value extension", () => {
       const result = await resolveAllSettings({
         cwd: fixture.root,
         exec,
-        readFile: realReadFile,
       });
 
       expect(result.resolved[key.name].value).toBe("on-workflow");

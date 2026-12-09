@@ -99,10 +99,10 @@ function decideUpstreamInjection(
 
 /**
  * Pushability matrix probe used by the orchestrator. The CLI adapter
- * binds the real {@link runPushabilityStatus} with a `target: "worktree"`
- * invocation; tests inject a fake returning a synthetic result. Wrapping
- * the probe at the dependency boundary keeps the orchestrator pure (no
- * git plumbing import drift).
+ * binds the real {@link runPushabilityStatus} for the worktree push; tests
+ * inject a fake returning a synthetic result. Wrapping the probe at the
+ * dependency boundary keeps the orchestrator pure (no git plumbing import
+ * drift).
  */
 export type RunPushability = () => Promise<PushabilityResult>;
 

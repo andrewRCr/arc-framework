@@ -953,8 +953,7 @@ describe("store retirement real Git", () => {
     await seedProjection({ checkout: path, store: h.store, identity: SlugSchema.parse("test-user"), files: [] });
     await h.exec("git", ["worktree", "lock", "--reason", PROJECTION_LOCK_REASON, path]);
     h.ctx.cwd = path;
-    h.ctx.selfTeardownMode = (await resolveSelfTeardownMode({ cwd: path, exec: h.exec,
-      readFile: file => readFile(file, "utf8") })).value;
+    h.ctx.selfTeardownMode = (await resolveSelfTeardownMode({ cwd: path, exec: h.exec })).value;
     h.ctx.readMarker = readWorktreeMarker;
     h.ctx.chdir = () => {};
     h.ctx.readTeardownSelection = createNodeTeardownSelectionReader({ exec: h.exec, identity: "test-user" });

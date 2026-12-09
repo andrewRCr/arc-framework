@@ -5,7 +5,7 @@ expected-version check, or whose plan must not change between its read and its w
 through `getNotesLockPath` and `lib/advisory-lock.ts`, and holds it from the read that decides a write through that
 write** · `[invariant]`. The one exception is a holder whose write goes through a writer that takes the lock itself:
 it releases its hold before that write, the writer checks the expected version inside its own hold, and a version
-conflict replans under a fresh hold.
+conflict replans under a fresh hold, up to a bounded number of attempts, then refuses.
 
 Consult this strategy before adding or changing a holder of the notes lock.
 
@@ -23,8 +23,8 @@ Consult this strategy before adding or changing a holder of the notes lock.
 - **The reference reconcile's store arm** (`handlers/user-reference-store.ts`) prepares its plan once, then validates
   and applies it under the lock, the same lock its scratch moves take.
 - **The reference reconcile's legacy arm** (`handlers/user-reference-legacy-store.ts`) holds the lock while it reads
-  and replans. Each backend write still guards its own expected version, and a version conflict replans under a fresh
-  hold.
+  and replans. Each backend write still guards its own expected version; a version conflict replans under a fresh
+  hold, and the third consecutive conflict returns the refusal (`lib/store/personal-mutation.ts`).
 - **`arc rename`'s in-repo workspace move** (`lib/work-unit/rename-user-workspace.ts`) moves a work unit's
   per-identity workspace directory under the lock, so no personal write lands in either directory mid-move.
 - **The `locks.notes` port** (`lib/store/default-store-ports.ts`, bound per identity by

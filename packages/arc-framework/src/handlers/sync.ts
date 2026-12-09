@@ -272,7 +272,6 @@ export async function handleSync(
   const resolvedSettings = await resolveAllSettings({
     cwd,
     exec: io.exec,
-    readFile: io.readFile,
     warn: (message) => { output.log.warn(message); },
   });
   const pushInterlock = resolvedSettings.resolved.pushInterlock.value;
@@ -551,7 +550,6 @@ async function detectRebaseSaveBlock(
   const pushability = await runPushabilityStatus({
     exec: ctx.io.exec,
     access,
-    target: "worktree",
     worktreeSyncState: ctx.worktreeState,
   });
   return pushability.conditions.find((c) => c.kind === "rebase-in-progress") ?? null;

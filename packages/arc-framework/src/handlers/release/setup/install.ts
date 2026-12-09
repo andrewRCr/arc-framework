@@ -9,7 +9,6 @@
  * @module
  */
 
-import { readFile } from "node:fs/promises";
 import { z } from "zod";
 
 import { resolveAllSettings, type ResolvedSettingsResult } from "../../../lib/config/resolved-settings.js";
@@ -327,7 +326,6 @@ export async function handleReleaseSetupInstall(
   const settings = await resolveAllSettings({
     cwd,
     exec,
-    readFile: (path) => readFile(path, "utf-8"),
     warn: (message) => {
       process.stderr.write(`${message}\n`);
     },

@@ -239,7 +239,7 @@ export async function composeSessionInitStatus(
   // caller the whole composite envelope over one unrelated capability.
   // See sessionHandoff branch above for the rationale on caching the
   // resolution promise rather than awaiting eagerly.
-  const resolvedSettingsP = resolveAllSettings({ cwd, exec, readFile: io.readFile });
+  const resolvedSettingsP = resolveAllSettings({ cwd, exec });
   const deliveryPublisher = new RepositoryGitCommonStatePublisher(exec, cwd);
   const deliveryPlans = new RepositoryDeliveryPlanStore(deliveryPublisher, DeliveryPlanV1Codec);
   const deliveryStates = new RepositoryDeliveryStateStore(deliveryPublisher);

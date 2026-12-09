@@ -1,6 +1,6 @@
 /** Shared-corpus compatibility checks for tolerant and precedence-aware config readers. */
 
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -63,7 +63,6 @@ describe("configuration compatibility — resolved settings", () => {
       const result = await resolveAllSettings({
         cwd: root,
         exec: noGitConfigExec,
-        readFile: (path) => readFile(path, "utf8"),
       });
 
       expect(result.settings).toMatchObject(fixture.expected.status.settings);

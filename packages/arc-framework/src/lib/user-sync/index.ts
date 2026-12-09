@@ -10,7 +10,6 @@ export {
   mergeEntries,
   mergeCrossWuFile,
   TOMBSTONE_TTL_MS,
-  type MergeNote,
   type MergeResult,
 } from "./merge.js";
 

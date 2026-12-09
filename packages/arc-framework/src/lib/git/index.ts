@@ -199,14 +199,11 @@ export {
 } from "./in-flight-derivation.js";
 
 export {
-  isRefusalCondition,
   runPushabilityStatus,
-  type AccessFn,
   type PushabilityCondition,
   type PushabilityConditionKind,
   type PushabilityDisposition,
   type PushabilityResult,
-  type PushabilityTarget,
   type RunPushabilityStatusOptions,
 } from "./pushability.js";
 

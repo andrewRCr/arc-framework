@@ -55,7 +55,7 @@ describe("runPushabilityStatus", () => {
     const { exec } = buildExec(cleanRepoResponses());
     const access = buildAccess([]);
 
-    const result = await runPushabilityStatus({ exec, access, target: "worktree" });
+    const result = await runPushabilityStatus({ exec, access });
 
     expect(result.allowed).toBe(true);
     expect(result.conditions).toEqual([]);
@@ -65,7 +65,7 @@ describe("runPushabilityStatus", () => {
     const { exec } = buildExec(cleanRepoResponses());
     const access = buildAccess(["/repo/.git/rebase-merge"]);
 
-    const result = await runPushabilityStatus({ exec, access, target: "worktree" });
+    const result = await runPushabilityStatus({ exec, access });
 
     expect(result.allowed).toBe(false);
     const rebase = result.conditions.find((c) => c.kind === "rebase-in-progress");
@@ -78,7 +78,7 @@ describe("runPushabilityStatus", () => {
     const { exec } = buildExec(cleanRepoResponses());
     const access = buildAccess(["/repo/.git/rebase-apply"]);
 
-    const result = await runPushabilityStatus({ exec, access, target: "worktree" });
+    const result = await runPushabilityStatus({ exec, access });
 
     expect(result.allowed).toBe(false);
     const rebase = result.conditions.find((c) => c.kind === "rebase-in-progress");
@@ -93,7 +93,7 @@ describe("runPushabilityStatus", () => {
     const { exec } = buildExec(responses);
     const access = buildAccess([]);
 
-    const result = await runPushabilityStatus({ exec, access, target: "worktree" });
+    const result = await runPushabilityStatus({ exec, access });
 
     expect(result.allowed).toBe(false);
     const detached = result.conditions.find((c) => c.kind === "detached-head");
@@ -111,7 +111,7 @@ describe("runPushabilityStatus", () => {
     const { exec } = buildExec(responses);
     const access = buildAccess([]);
 
-    const result = await runPushabilityStatus({ exec, access, target: "worktree" });
+    const result = await runPushabilityStatus({ exec, access });
 
     expect(result.allowed).toBe(false);
     const noUpstream = result.conditions.find((c) => c.kind === "no-upstream-branch");
@@ -127,7 +127,6 @@ describe("runPushabilityStatus", () => {
     const result = await runPushabilityStatus({
       exec,
       access,
-      target: "worktree",
       worktreeSyncState: "diverged",
     });
 
@@ -161,7 +160,6 @@ describe("runPushabilityStatus", () => {
       const result = await runPushabilityStatus({
         exec,
         access,
-        target: "worktree",
         worktreeBranch: "feature/x",
       });
 
@@ -183,7 +181,6 @@ describe("runPushabilityStatus", () => {
       const result = await runPushabilityStatus({
         exec,
         access,
-        target: "worktree",
         worktreeBranch: "feature/x",
       });
 
@@ -205,7 +202,6 @@ describe("runPushabilityStatus", () => {
       const result = await runPushabilityStatus({
         exec,
         access,
-        target: "worktree",
         worktreeBranch: "feature/x",
       });
 
@@ -227,7 +223,6 @@ describe("runPushabilityStatus", () => {
       const result = await runPushabilityStatus({
         exec,
         access,
-        target: "worktree",
         worktreeBranch: "feature/x",
       });
 
@@ -245,7 +240,7 @@ describe("runPushabilityStatus", () => {
       const { exec } = buildExec(responses);
       const access = buildAccess([]);
 
-      const result = await runPushabilityStatus({ exec, access, target: "worktree" });
+      const result = await runPushabilityStatus({ exec, access });
 
       expect(result.allowed).toBe(true);
       expect(
@@ -265,7 +260,6 @@ describe("runPushabilityStatus", () => {
       const result = await runPushabilityStatus({
         exec,
         access,
-        target: "worktree",
         worktreeBranch: "feature/x",
       });
 
@@ -290,7 +284,6 @@ describe("runPushabilityStatus", () => {
       const result = await runPushabilityStatus({
         exec,
         access,
-        target: "worktree",
         worktreeBranch: "feature/x",
       });
 

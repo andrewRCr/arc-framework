@@ -101,7 +101,7 @@ function pushRecord(result: StoreResult<PushResult>): LegOutcomeRecord {
   if (stopped !== undefined) return stopped;
   for (const publish of result.result.publishes) {
     if (publish.status === "failed") return failedPush(publish.failure);
-    // A conflict, a block, or a history condition explains itself; a published or current family does not.
+    // A conflict explains itself; a published or current family does not.
     if ("condition" in publish) return { action: "push", result: "failed", detail: `${publish.condition} ${publish.remedy.text}` };
   }
   return result.result.publishes.some(publish => publish.status === "pushed" || publish.status === "reconciled")

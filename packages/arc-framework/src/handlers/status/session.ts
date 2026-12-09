@@ -103,7 +103,6 @@ export function createHandoffProbes(
     pushability: () => runPushabilityStatus({
       exec,
       access,
-      target: "worktree",
     }),
     restateCandidates: async () => {
       if (store.capabilities.stateOffBranch) {
@@ -135,7 +134,7 @@ export function createHandoffProbes(
  * @returns Completion after writing the selected status output.
  */
 export async function handleSessionHandoffStatus(context: SessionStatusContext, opts: StatusCliOptions): Promise<void> {
-  const { cwd, exec, io, identity, role, userSurfacesFor } = context;
+  const { cwd, exec, identity, role, userSurfacesFor } = context;
   const json = Boolean(opts.json);
   if (!json) {
     process.stderr.write(
@@ -150,7 +149,7 @@ export async function handleSessionHandoffStatus(context: SessionStatusContext, 
   // command and breaking the composite-result contract. The mode-validation
   // early-return above runs first to avoid leaving an unawaited rejection on
   // the non-JSON exit path.
-  const resolvedSettingsP = resolveAllSettings({ cwd, exec, readFile: io.readFile });
+  const resolvedSettingsP = resolveAllSettings({ cwd, exec });
   const probes = createHandoffProbes(context, resolvedSettingsP);
   // Do not await userSurfacesFor here: a rejection would abort the composite
   // before safeProbe handling. Resolution runs inside runSessionHandoffStatus
@@ -211,7 +210,7 @@ export async function handleRecoverStatus(context: SessionStatusContext, opts: S
       dirty: () => runDirtyStateStatus({ exec }),
       exec,
       execInput: requireGitExecInput(io.execInput),
-      readFile: io.readFile, store: context.store, sync: context.storeSync,
+      store: context.store, sync: context.storeSync,
     }),
     workingMemoryPath: identity === null ? null : (await userSurfacesFor(identity)).workingMemoryPath,
   });

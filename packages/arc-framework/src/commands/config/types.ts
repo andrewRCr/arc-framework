@@ -51,6 +51,4 @@ export interface ConfigSessionInitOptions {
   resolvedSettings?: import("../../lib/config/resolved-settings.js").ResolvedSettingsResult;
   /** Optional git-exec injection for tests; defaults to the real `gitExec`. */
   exec?: import("../../lib/git/index.js").GitExec;
-  /** Optional file-reader injection for tests; defaults to `node:fs/promises` `readFile`. */
-  readFile?: (path: string) => Promise<string>;
 }

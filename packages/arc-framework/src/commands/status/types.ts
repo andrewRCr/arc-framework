@@ -487,11 +487,10 @@ export interface SessionHandoffResult {
   active: Probe<ActiveSessionInitResult>;
   head: Probe<HeadHashResult>;
   /**
-   * Pushability pre-check matrix for the worktree push leg. Probed with
-   * `target: "worktree"` (the worktree push is what the handoff workflow
-   * gates on this slot). Worktree-vs-origin divergence is conveyed by the
-   * `worktree` slot; the consumer cross-references both for the full
-   * picture.
+   * Pushability pre-check matrix for the worktree push leg, the push the
+   * handoff workflow gates on this slot. Worktree-vs-origin divergence is
+   * conveyed by the `worktree` slot; the consumer cross-references both for
+   * the full picture.
    */
   pushability: Probe<PushabilityResult>;
   /**
