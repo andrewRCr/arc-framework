@@ -18,6 +18,97 @@
 
 ---
 
+## Re-scope (opened 2026-12-09)
+
+**State:** rough. A proposed disposition map with open forks, under discussion; nothing below is settled until it says
+so. The sections after this one are the design as held on 2026-09-24 and are read through this map. Inputs:
+`review-orchestration-right-sizing`'s draft (§ Delivery Boundary, § Design, The head-bound model), `ffb58c84`;
+`frontline-lane-removal`'s version boundary (rules 1–7, Delivery shape), now `store-format-boundary`; the
+build-versus-compose analysis § 8–10; the planned `delivery-observe-attest` and `history-policy` drafts.
+
+**What changed under the design.**
+
+- Lifecycle state is off the code branch (#1410), so the work-unit branch carries no lifecycle paths and a member can
+  be an ordinary commit. The top stays append-only: `DEV-RULES.ARC` § Commit Discipline still forbids rewriting a
+  pushed branch, and nothing in source reads a history policy. `history-policy` (planned, `P2`) owns that change.
+- Today ARC authors no member commit. Members are authored by hand in the candidate checkouts, and ARC binds the
+  private refs (`rebindDeliveryCandidateRef`), proves them through eligibility, and publishes. D4's constructor was to
+  automate that authoring; it had to reconstruct only because lifecycle content rode the top's history.
+- The Candidate record leaves every vehicle (the Owner, 2026-12-08). Right-sizing moves the Errand and the singleton
+  onto one head-bound model; this unit moves the stack and deletes the record's kind, which takes the boundary's
+  retired-kind arm and so waits for `store-format-boundary` in base. Additions may land before it.
+
+**The stack's use of the record, read at source (2026-12-09, at `0d68965f6e`).** Delivery reads the record at nine sites
+in five modules and three handlers, for five things: the attested identity threaded through publication, the terminal
+rebind and claim, and the boundary carry (`readCandidate` in `repository-entry.ts`, `composeDeliveryTerminalClaim`,
+`rebindDeliveryTerminalCoordinates`, `executeDeliveryCommand`'s `carryBoundary`); the recognized and durable-baseline
+heads (`projectGitDeliveryTerminalCoordinateAdvance`); the `verification-response` transition a member fix appends, with
+its replay and record-effect reconstruction (`recordDeliveryReviewFixCandidateVerification`,
+`isDeliveryReviewFixVerificationResponseAppend`); the effective target and applicability; and convergence at
+publication and terminal reconcile (`publishCandidate`). The two modules right-sizing left unread hold no record access:
+`review-fix-continuation.ts` imports the applicability type and routes on entry data already projected, and
+`suffix-rematerialization.ts` works on private refs and Delivery State alone. So right-sizing's "narrow" read holds,
+and the replacement list is: identity by the work unit and head; the recognized head by the last concluded read's pair;
+the acknowledgement into Delivery State beside `pendingReviewFixVerification` (an addition); applicability by
+right-sizing's moved-head comparison; convergence by the fix's fresh read and its checks.
+
+**Disposition, proposed.**
+
+- **Purpose:** restated around the store and the head-bound model (open: fork 1).
+- **D1, the covered-input rule:** pending. Right-sizing's build rewrites its home section, so D1 may become a citation
+  (a question to that session).
+- **D2, the per-member eligibility close:** survives, with no Candidate dependency; re-grounded at the spec.
+- **D3, the anchor and completeness refusals:** the prepare-side anchor and the stale arm's payload survive; the
+  pre-publication request's three type sites move with right-sizing's pre-publication model.
+- **D4, the member constructor:** dissolves as an ARC-authored constructor; its replacement is fork 1.
+- **D6, publication reads the attestation:** the projection half dissolves with the record. The read survives as
+  publication reading the head-bound verification of the top's current head, and the after-publication ADR survives.
+- **D8, the correction continuation:** narrows. Record-only pushed advances end off the branch, and a top that merged
+  `main` stays. The boundary carry and the fix response's diff base wait on right-sizing's records (the last part).
+- **D9, a conflicting restack under consent:** survives; its review-carry clause takes right-sizing's moved-head rule
+  (the last part).
+- **New, the stack on the head-bound model:** a member is reviewed as any change (`9bc698b3`, `7e76ab20`, `3437fad3`,
+  `c0af2980`, `71f74dd2`); the hosted-read and stop parts come last, after right-sizing's spec review.
+- **New, Candidate removal for the stack:** the last deliverable, a retired kind, gated on `store-format-boundary` in
+  base.
+- **New, no review copy on any member:** `be3bf08d`, by right-sizing's `cb1a25b2` answer.
+- **The `delivery-gates/` rename:** dropped as cosmetic once gates go. An older reaper meeting it blocks rather than
+  releases (`candidate-gate-mismatch`), so it was safe either way.
+- **The `--refmap=` seam:** no planned change to `observeGitDeliveryLandingResult`; whichever lands second re-reads.
+
+Success criteria 3, 4, 5, 12 and 13 rest on the record and are rewritten with D6 and the head-bound move; 10, 11, 14,
+18 and 19 go with the constructor unless fork 1 keeps a driver. Criteria are pre-commitment text: each change is
+recorded beside the original, never edited into agreement.
+
+**Open forks.**
+
+1. **D4's replacement under an append-only top** (the Owner's call). (a) No constructor: members are authored with
+   Git (`rebase --update-refs` or cherry-pick of the top's commits onto the base), by the agent or a thin driver that
+   stops on conflict, and ARC verifies through D2 and D3. (b) Wait for `history-policy`, so members are interior refs of
+   a rewritten top. (c) A narrowed ARC constructor. Lean (a): it is the observe-and-attest posture without waiting for
+   the top's rewrite. Loss: a conflict the top's base merge already resolved is resolved again per member (about a third
+   of recorded refresh and absorption merges carried a resolution), partly recovered by `rerere`; it returns once the
+   top is rewritable (`history-policy`).
+2. **Where the driver and the inert projection layer go** (scope, through `project-manager.ARC`): this unit, or
+   `delivery-observe-attest`, whose draft asks to decide at planning whether this unit folds in.
+3. **Three scope admissions** (the Owner's call): `b082df4c` (whole-target review scope for a member), `fc876e9d`
+   (a cross-file fix at the authoring rebind), `71f74dd2` (a member's disclosure line; a rebuilt member's stale route).
+   Lean: admit all three, since a member is reviewed as any change.
+4. **The first stack's name.** Prerequisites as read: `cb29dc56` (CI on member pull requests, now the verification
+   witness under the head-bound model), `440a242b` (likely dissolving with the pre-publication rework; verify), and
+   `be3bf08d` (above).
+
+**Inbound, proposed.** Fold: `5317dd5d`, `49d45483` (the first stack's run plan), `64e10f25` (a plan field, an
+addition), `e0d8ddaa` (the bound-reopen end-to-end case on the store), `be3bf08d`, `efacf5ba` and `34b2d81e` (D8),
+`ffb58c84` (this re-scope), `7e76ab20`, `3437fad3`, `9bc698b3`, `c0af2980`. Dissolves with the stack's move: `1042abaa`
+(the applicability stop goes) and `24b22b95` (the Candidate response's index read goes; verify). Admit or return:
+`b082df4c`, `fc876e9d`, `71f74dd2` (fork 3).
+
+**Next:** settle forks 1–3 with the Owner; then consolidate the draft around the map, re-derive the spec from it, and
+run a full adversarial pass.
+
+---
+
 ## Readiness
 
 **State:** consolidated 2026-09-21; re-entered 2026-09-22 from `create-spec` finalization. That stage's third
