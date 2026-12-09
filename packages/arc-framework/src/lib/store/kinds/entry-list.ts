@@ -1,7 +1,7 @@
 /** Production entry-list parsing, preserving unknown descriptors and surrounding bytes. */
 import { fieldHeaderSpans, maskComments, rejoinEntryList, splitEntryList, type ListEntry, type SplitEntryList } from "../concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "./entry-configs.js";
-import { entryVersion, matchInboxEntryTitle, readEntryField, readRemovalTrigger, validEntryFieldValue } from "./entry-fields.js";
+import { entryVersion, invalidEntryFieldValue, matchInboxEntryTitle, readEntryField, readRemovalTrigger, validEntryFieldValue } from "./entry-fields.js";
 
 /** A split entry with only its kind's admitted fields decoded. */
 export interface ParsedListEntry extends ListEntry {
@@ -44,12 +44,12 @@ function parseEntry(part: ListEntry, kind: EntryKind): ParsedListEntry | string 
   const heading = visible.split("\n")[0] ?? "";
   const title = config.shape === "heading" ? completeHeadingTitle(heading) : completeFieldHeaderTitle(visible);
   // Project captures historically admit any H3 heading; personal captures retain their bold-title contract.
-  if (title === null && kind === "personal/inbox") return `${part.section} entry missing bold title: ${heading}`;
+  if (title === null && kind === "personal/inbox") return `${part.section} entry missing bold title: ${heading} — a personal entry's heading is ### \`[ ]\` **<title>**.`;
   const fields: Record<string, string> = {};
   for (const field of ["Id", ...config.managedFields]) {
     const value = field === "Remove when" ? readRemovalTrigger(visible) : readEntryField(visible, field);
     if (value !== undefined) {
-      if (!validEntryFieldValue(field, value)) return `Invalid ${field} entry value: ${value}`;
+      if (!validEntryFieldValue(field, value)) return invalidEntryFieldValue(field, value);
       fields[field] = value;
     }
   }
