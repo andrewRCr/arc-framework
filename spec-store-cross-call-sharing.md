@@ -110,16 +110,14 @@ process. Counted on Linux at `6ba21605e7` (after batched point reads landed):
 
 | File                                       | Git starts | Ref transactions | Removable     |
 | ------------------------------------------ | ---------- | ---------------- | ------------- |
-| `store-ref-follow-copy-handoff.test.ts`    | 12,051     | 1,586 (13.2%)    | 1,288 (10.7%) |
-| `store-ref-copy-journal-exits.test.ts`     | 10,841     | 1,489 (13.7%)    | 1,196 (11.0%) |
-| `store-ref-withdraw-entry-inverse.test.ts` | 33,727     | 2,854 (8.5%)     | 1,118 (3.3%)  |
+| `store-ref-follow-copy-handoff.test.ts`    | 12,051     | 1,586 (13.2%)    | 1,320 (11.0%) |
+| `store-ref-copy-journal-exits.test.ts`     | 10,841     | 1,489 (13.7%)    | 1,249 (11.5%) |
+| `store-ref-withdraw-entry-inverse.test.ts` | 33,727     | 2,854 (8.5%)     | 1,934 (5.7%)  |
 
 A transaction is removable when it follows another in the same public store call and the same repository, with none of
-these between them: a failed transaction, a store-directory event, a lock the call acquires, a Git command of the call's
-that changes configuration, or the end of the call (§ 8). The rule is applied to the recorded run, so the counts are a
-floor: a process the lock rule would allow again once the lock is released is counted as closed. Without the lock and
-configuration closures they are 1,362 (11.3%), 1,273 (11.7%) and 1,934 (5.7%). Hosted Windows runs the store files at 4
-to 12 times their Linux time (CI runs `41168089588`, `41226101032`, `41230108485`); the cause is not measured.
+these between them: a failed transaction, a store-directory event, a Git command of the call's that changes
+configuration, or the end of the call (§ 8). Hosted Windows runs the store files at 4 to 12 times their Linux time (CI
+runs `41168089588`, `41226101032`, `41230108485`); the cause is not measured.
 
 ## Goals
 
@@ -306,9 +304,9 @@ A **read session** is a read-only `Store` view over one capture of the store's t
 - **No change to the `Store` contract.** The view offers neither batched read (`readMany`, `lookupSlugs`), as ADR-043
   rule 6 says of a view that pins reads, so callers read item by item through its `read` and `lookup`. Each such read
   comes from the session's one capture and its open object reader and starts no Git process.
-- **Writes are refused.** The view's `write`, `batch`, `push`, `pull` and `maintain` throw a programming error. A probe
-  that writes through the session fails its tests instead of acting on the snapshot; the only write the session makes is
-  its own version retention (§ 2.4).
+- **The view never writes.** Its `write`, `batch`, `push`, `pull` and `maintain` throw a programming error. A write the
+  command makes goes through the store handle (§ 2.2), which ends the session first (§ 2.3). The only write the session
+  makes is its own version retention (§ 2.4).
 - **Composes shipped parts.** `withRefOperation` already runs inside a supplied `operationScope`; `storeAtVersion`
   already pins `read` and `list` for the derived-locus probe; `readCapturedLookupTrees` already reuses a decoded lookup
   capture by tip signature.
@@ -335,10 +333,10 @@ read waits until the pull settles, fulfilled or rejected, as the locus frame's r
 (`getDerivedLocusStateSnapshot` awaits `getStoreUser()` with its rejection caught). The pull itself runs on the live
 store, never through the session. In a command with no pull, the session opens at the first read after the start hook.
 
-The handle refuses writes as the view does (§ 2.1). Every reader the context creates before the session opens reads
-through the handle, not the store it was given: `readUserInbox` in `createSessionStatusContext` among them. The default
-sync port that context creates (`storeSync`, whose `pull` and `maintain` close over the store) keeps the live store,
-since it is the pull.
+The handle passes a write to the live store, ending the session first (§ 2.3). Every reader the context creates before
+the session opens reads through the handle, not the store it was given: `readUserInbox` in `createSessionStatusContext`
+among them. The default sync port that context creates (`storeSync`, whose `pull` and `maintain` close over the store)
+keeps the live store, since it is the pull.
 
 **The compaction seed shares the run's session.** The pre-compaction hook's `arc status --session-init
 --write-compaction-seed` run writes the seed (`emitCompactionSeed`, called from `writeSessionCompactionSeed` in
@@ -347,12 +345,13 @@ session and the seed describes the same snapshot as the result.
 
 #### 2.3 What ends it
 
-A session would end at an event that can move `refs/arc/` or `refs/replace/`: a store write by the command, or a fetch
-from the store's remote. Neither happens while it is open. The handle and the view refuse writes, and a command that
-writes does so through its live store and reads after its write live (ADR-043 rule 3), never through a session. The pull
-runs before the session opens, and the one fetch a bound command makes afterwards, delivery's, moves neither namespace
-(below). The session's own keeper update is no such event: the version keeper (`refs/arc/tmp/version`) is no part of the
-state a version names (`isManifestRef`). So a session lasts to its command's end.
+Only an event that can move `refs/arc/` or `refs/replace/`: the command's own store write, or a fetch from the store's
+remote. A write through the handle ends the session before it reaches the live store, and the next read opens a new
+session, so reads after the command's own write see it (ADR-043 rule 3). No bound command makes either after its session
+opens: session start's probes report and offer (§ 2.9), the pull runs before the session opens, the compaction seed only
+takes the version (`emitCompactionSeed` accepts `Pick<Store, "version">`), and delivery's fetch moves neither namespace
+(below). So the session lasts to the command's end. The session's own keeper update is no such event: the version keeper
+(`refs/arc/tmp/version`) is no part of the state a version names (`isManifestRef`).
 
 **Delivery's landing fetch.** `deliveryPosition` fetches one landed commit (`observeGitDeliveryLandingResult` in
 `lib/delivery/git-landing-result.ts`: `git fetch --no-write-fetch-head <remote> <commit>`). With a configured refspec
@@ -455,15 +454,14 @@ with the store, not two store reads, and is unchanged.
 
 Every probe reports, and offers commands as data; none acts on what it read through the store.
 
-- **Store writes:** the session refuses them (§ 2.1). The store writes session start is known to make today are the
-  pull's fetch and merges, before the session opens, and version retention, which the session keeps (§ 2.4); the refusal
-  makes any other one fail its tests. The reconcile probe prepares without applying
+- **Store writes:** the ones session start is known to make today are the pull's fetch and merges, before the session
+  opens, and version retention, which the session keeps (§ 2.4). The reconcile probe prepares without applying
   (`CurrentWuReconcileSessionOp` omits `apply`).
 - **Offered commands** are returned for the person or agent to run, among them `arc wu reconcile <slug> --apply`,
   `arc resume`, `arc materialize`, `arc teardown`, `arc locus release`, `arc pause --open`, `arc abandon --yes`,
   `arc rename … --settle-move`, `git branch -D`, `git worktree remove` and `git reset --hard <target>`.
-- Every session-start test that drives a probe through the session fails on any store write through it, so a probe that
-  starts writing is caught by its own tests.
+- Session start's tests fail on any write through the store handle, so a probe that starts writing is caught by its own
+  tests; in a run, such a write ends the session and lands (§ 2.3).
 
 #### 2.10 Identity by composition
 
@@ -724,16 +722,15 @@ The conditions it keeps:
 6. **Each transaction is admitted by `bindDeadline`'s rule,** as `updateRefTransaction` is today: allowed while the
    deadline's signal is live, past the clock end included, as `store-ref-transaction-deadline.test.ts` requires ("admits
    a transaction after the clock end while the deadline signal remains live").
-7. **Configuration follows the scope's rule for remembered answers.** A retained process keeps the configuration it
-   started with, the hook path (`core.hooksPath`) among it. A transaction reuses the process only when the process began
-   after the newest lock the operation scope holds, the rule `RefOperationScope.remember` applies to a remembered
-   configuration answer; otherwise the session closes and the transaction opens a new process. The session also closes
-   when the call's own Git command changes configuration (`changesConfiguration`, which already drops the remembered
-   answers). What is left is the staleness ADR-043 rule 2 accepts for configuration outside locks, a stated limit:
-   another process's hook-path change between two transactions of one call, with no lock acquired between them, is not
-   seen by the second, which runs through the old reference-transaction hook. It needs another process to change the
-   hook path inside that span of one store call, so it is expected very rarely. Closing it would take a configuration
-   read before each transaction, a Git start that removes most of the saving.
+7. **Configuration.** A retained process keeps the configuration it started with, the hook path (`core.hooksPath`) among
+   it. The session closes when the call's own Git command changes configuration (`changesConfiguration`, which already
+   drops the scope's remembered answers), so a call never transacts through configuration older than its own change.
+   Another process's hook-path change during one store call is not seen by the call's later transactions: they are
+   admitted through the old reference-transaction hook. A transaction hook is write admission, which ADR-043's staleness
+   rules for read answers do not cover, so this is a stated limit of its own. It needs another process to change the
+   hook path inside one store call's few seconds; ARC itself sets it only during setup (`configureGitIntegration`), so
+   it is expected very rarely. Closing it would take a configuration read before each transaction, a Git start that
+   removes most of the saving.
 
 - **One process serves one repository.** The layout migration transacts in two (`migrate-layout-build.ts`), each with
   its own session. A transaction outside any operation scope keeps today's process.
@@ -756,7 +753,8 @@ whose bounds are set from the build, which is why they land together.
 Build order:
 
 1. The fixture and the check, with its diagnostics channels and the Linux timing leg, run first against today's code to
-   show it measures each part (§ 1.3).
+   show it measures each part (§ 1.3). That first Linux-leg run records where hosted Linux stands against the bar before
+   anything is built.
 2. The read session (§ 2), reads sized by need (§ 3), former names (§ 4) and identity by composition (§ 2.10).
 3. The unit-scoped user-reference slot (§ 5), the pull's skip (§ 6) and command start's changes (§ 7).
 4. The ref-update session (§ 8).
@@ -776,8 +774,9 @@ start's report scope; the pull's skip; command start and fan-out; the ref-update
   registry as the record of former names; the seams for a later index) and the ref-update session (one process a store
   call, its conditions and the accepted configuration staleness). Both are decisions ADR-043 left to later. The read
   session is a new holder whose lifetime is one command, beside the two rule 5 names (the reader's own call and one
-  store operation scope); the ref-update session is held by the existing operation scope and keeps rule 2's
-  configuration staleness. Its rejected alternatives are those in § Alternatives & Rationale.
+  store operation scope); the ref-update session is held by the existing operation scope, and its hook-path limit is
+  recorded on its own, since ADR-043's staleness rules cover read answers. Its rejected alternatives are those in §
+  Alternatives & Rationale.
 - **ADR-043 is superseded** by the sharing ADR, which restates the rules that still stand and adds the read session to
   rule 5's holders, since a change to a Decision section is a supersession, not an amendment.
 - **The state-storage cohort's shared contracts** (`cohort-state-storage.md` § Shared contracts) gain the transition
@@ -836,24 +835,25 @@ scope awaits it before removing directories (§ 8, condition 4).
 
 ### Concurrency and stated limits
 
-| Case                                                                           | Behavior                                   | Expected                                     | Cost                      |
-| ------------------------------------------------------------------------------ | ------------------------------------------ | -------------------------------------------- | ------------------------- |
-| Another process writes the store during a session                              | Reads keep the session's snapshot (§ 2.5)  | Often; session start reports and offers only | None: no probe acts on it |
-| The keeper's lock is held when the session retains a version                   | That one call is refused, as today (§ 2.4) | Rarely                                       | The caller's policy       |
-| The store's location changes under a session                                   | `store-moved`, recoverable (§ 2.6)         | Rarely: a one-time layout move               | One rerun                 |
-| A skipped ref changes during the pull's merge                                  | The pull restarts (§ 6)                    | Rarely                                       | One restart               |
-| A skipped ref changes and is restored within one merge                         | Not seen: a stated limit (§ 6)             | Very rarely                                  | One missed restart        |
-| Former names change between an apply's plan and write                          | Stated limits (§ 4)                        | Rarely                                       | The next reconcile        |
-| `core.hooksPath` changes between two transactions of one call, no lock between | The old hook admits the later one (§ 8)    | Very rarely                                  | A stated limit            |
+| Case                                                           | Behavior                                                | Expected                                     | Cost                      |
+| -------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------- | ------------------------- |
+| Another process writes the store during a session              | Reads keep the session's snapshot (§ 2.5)               | Often; session start reports and offers only | None: no probe acts on it |
+| The keeper's lock is held when the session retains a version   | That one call is refused, as today (§ 2.4)              | Rarely                                       | The caller's policy       |
+| The store's location changes under a session                   | `store-moved`, recoverable (§ 2.6)                      | Rarely: a one-time layout move               | One rerun                 |
+| A skipped ref changes during the pull's merge                  | The pull restarts (§ 6)                                 | Rarely                                       | One restart               |
+| A skipped ref changes and is restored within one merge         | Not seen: a stated limit (§ 6)                          | Very rarely                                  | One missed restart        |
+| Former names change between an apply's plan and write          | Stated limits (§ 4)                                     | Rarely                                       | The next reconcile        |
+| Another process changes `core.hooksPath` during one store call | The old hook admits the call's later transactions (§ 8) | Very rarely                                  | A stated limit            |
 
 ### Testing
 
 - **The check** (§ 1), its fixture builder's own test, and the timing cases' assertions.
-- **The read session:** reads from one capture start no Git process; writes through it throw; the version is retained by
-  the first listing or `version()` and a failure refuses only that call; a read naming another version reads that
-  version's manifest once; `lookup` and `history` read the snapshot; an entry in the module-level lookup capture from
-  before a fetch is not served; delivery's fetch closes and reopens the reader and keeps the capture; the landing fetch
-  writes no ref under `refs/replace/` or `refs/arc/`.
+- **The read session:** reads from one capture start no Git process; writes through the view throw; a write through the
+  handle ends the session, and the next read opens a new one that sees the write; the version is retained by the first
+  listing or `version()` and a failure refuses only that call; a read naming another version reads that version's
+  manifest once; `lookup` and `history` read the snapshot; an entry in the module-level lookup capture from before a
+  fetch is not served; delivery's fetch closes and reopens the reader and keeps the capture; the landing fetch writes no
+  ref under `refs/replace/` or `refs/arc/`.
 - **`store-moved`:** from each layout, a store directory placed and one removed under an open session each refuse before
   the version is retained, and the rerun succeeds on the new location.
 - **Reads sized by need:** a placement-filtered listing decodes only selected units and still reports an excluded
@@ -872,9 +872,8 @@ scope awaits it before removing directories (§ 8, condition 4).
   and a store moved between the two listings reloads it at the new location.
 - **The ref-update session:** consecutive transactions share one process; a failed transaction ends it with today's
   refusal and the next opens a new process; a directory event closes it; the scope awaits the process on success,
-  refusal, error and interrupt; a configuration-changing command in the call closes it; a transaction under a lock
-  acquired after the process began opens a new process; admission past the clock end while the signal is live. Run on
-  Windows as well as Linux.
+  refusal, error and interrupt; a configuration-changing command in the call closes it; admission past the clock end
+  while the signal is live. Run on Windows as well as Linux.
 
 ### Rollout
 
@@ -886,7 +885,7 @@ bounds are set from the fixture once the build lands.
 1. **SC1.** At 200 units, on Linux, each bound command's median wall time is within its bar: 2 s for the two
    session-start commands and 1 s for `arc status`, `arc status --project`, `arc locus` and each `arc inbox` selector.
    The run that shows it is the Linux leg of `ci.yml`'s `portability-timing` job, dispatched at the verified head with
-   `run_portability_pair=true`, an input that leaves the run attesting.
+   `run_portability_pair=true`.
 2. **SC2.** Each bound command starts the same number of Git processes at 200 and 2,000 units, counted from Git's trace.
 3. **SC3.** No metadata blob is parsed twice, and no record content twice for one blob and kind, in any measured run,
    except for a kind the bounds table names as not kept.
@@ -901,7 +900,8 @@ bounds are set from the fixture once the build lands.
 8. **SC8.** No path reads a unit's history for former names: `readTerminalReferenceAliases` has no caller.
 9. **SC9.** The landing fetch writes no ref under `refs/replace/` or `refs/arc/`.
 10. **SC10.** In `store-ref-follow-copy-handoff.test.ts` and `store-ref-copy-journal-exits.test.ts`, Git starts counted
-    on Linux fall by at least 10% of each file's starts.
+    on Linux fall by at least 10% of each file's starts, measured against the parent of the change that adds the
+    ref-update session.
 11. **SC11.** If 2,000 units miss 2 s, a design amendment attributes the miss and sets that size's time bound, while
     both counts still block.
 12. **SC12.** Every test listed under § Testing passes.
