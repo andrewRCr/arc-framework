@@ -842,10 +842,14 @@ The draft holds each decision, by subject. Settled so far:
       (`c61e28de`, entry `16043aec`) and `56906d2a`.
     - Fixes cut text or point at a route that already exists wherever they can.
     - After the remaining findings are verified, they come to the Owner as one grouped disposition set.
-    - Open, put to the Owner at 7:14 am CT: at the next loop's cap the spec is accepted with a carried list, each
-      carried finding assigned to the chunk whose tests and code review settle it, and the moved-head corpus becomes
-      chunk 1A's tests. Which findings are carried is the Owner's line: `project-manager.ARC`'s, any finding whose
-      answer follows from rules the spec states, with a finding that needs a new decision settled by the Owner at
-      the cap in one ask; or the author's, only implementation-level and grounding findings.
+    - At the next loop's cap the spec is accepted with a carried list (the Owner, 7:17 am CT, "the PM's", choosing
+      `project-manager.ARC`'s line with the author's two conditions over the author's narrower one). A finding whose
+      answer follows from rules the spec states is carried to the chunk whose tests and code review settle it, and
+      the moved-head corpus becomes chunk 1A's tests. A finding that needs a new decision goes to the Owner at the cap
+      and is settled in that one ask, not by another loop. The carried findings are listed in the spec so task
+      generation assigns each, and advancing at the cap is recorded as the Owner's accepted risk, naming that the last
+      decisions had no further review.
+    - The split (the Owner, 7:17 am CT, "yes"): the new unit is `planning-review-records`, `Heavy`, in this cohort,
+      seeded from the draft's Pass records section, depending on `frontline-lane-removal`, with no edge to this unit.
 - **Stop reason:** re-entered (the boundary offer, accepted). The pass record is written at the disposition set's
   approval. The next look is a fresh loop's pass 1 with a fresh cap, given this loop's findings as context.
