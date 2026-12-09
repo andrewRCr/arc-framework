@@ -761,3 +761,46 @@ The draft holds each decision, by subject. Settled so far:
   that a model-only unit would need interim sequence glue this unit then deletes; and that the planning pass records are
   the one clean cut available and were not recommended. `assess-boundary-fit`: stays one work unit, since the model and
   the sequence are one coupled design and size alone is not the trigger.
+
+#### The spec (2026-12-08)
+
+- The spec was written at `detailed` · RFC in eight source parts, one paragraph per line, and wrapped by a script; the
+  parts and the script are kept in this unit's run folder under `spec-src`. It was saved after each part.
+- What the spec decides beyond the draft, each to be named at Gate 1. Pinned as the draft's Carried to the spec asked: a
+  changed criterion voids its mark and the criteria read's result for it, restored by a bounded re-read at the same head
+  (D1.2); the disposition set holds no verification scope for an Errand or a singleton, told apart by the vehicle
+  binding (D1.17); a hosted-only project's hand-resolved merge is pushed and gets a complete pass on the pull request,
+  or a stop (D1.14); a hosted reader is given the pull request only (D2.2); the hosted-request owner index ends at
+  teardown (D1.19); where each pair is recorded (D1.4 to D1.6); state on the branch (D1.20); and the disclosure line's
+  read (D2.9). Decided while writing: the launch's record is the witness of the criteria marks, and is the one record
+  D1.2 adds; a look's identity is stated by the caller and checked by the CLI, and is the stored key, where the draft
+  had the CLI derive the pass number (D3.2); a loop's close is a third content shape of the pass-record kind (D3.3); a
+  planning loop under way at landing records its remaining looks as a new loop (D3.2); `host-policy-evidence` is
+  consumed and not waited on, where the cohort record reads it as preceding this unit; this repository's
+  `storage.track_design_docs` changes to `none` with the unit; each rewritten workflow's size bound (D2.12); and that
+  only chunk 1A's Git comparison can be built ahead of `frontline-lane-removal`.
+- D1.10's rows against the kept results. Local reads are from the round-4 evaluation of the corpus
+  (`fix-check-4/round-4-corpus.tsv`, sha256 `a0d0c4b691ebd368…`, built by `fix-check-4/evaluate-round-4-corpus.py`,
+  `b34693188ed55888…`, over the probe's histories in `grounding/moved-head-probe.py`, `d7fbb25edd5566ac…`, and the fix
+  checks' in `fix-check-2/round-1-histories.sh`, `fix-check-3/round-3-probes.py` and `fix-check-4/round-4-probes.py`).
+  By row: `K1`; `chain`; `K2`, `K2m` and `ancestry`; `interior`; `rewind`; `own-revert`; `relocate`, `relocate-m`,
+  `union`, `union-m` and `driver-m`; `round-1.absorbed-same-path`; `round-1.retained-conflict` and its `.concluded`;
+  `round-1.restore-anchor-value` and its `.concluded`; `round-2.local-base-lag`; `round-1.base-moves-during-review` and
+  its `.concluded`; `round-2.fixed-head-window.late`; `rebase` and `round-2.rebase`; `round-3.rebase.unchanged`;
+  `round-3.rebase.fixed`; `squash`, `rename`, `duplicate`, `adopt` and `equivalent`; `interior-conflict` and
+  `dir-conflict`; `criss`; `round-3.driver`; `round-3.partial-window.late`. Stops are from
+  `open-question-check-3/author-stops.tsv` and `author-stops-2.tsv` with the check's own probes
+  (`open-question-check-3-probes.tsv`, `5d48e69a51c4eb82…`, from `open-question-check-3-probes.py`,
+  `a6bbeefc61873ecb…`): `lagging-local`; `accepted-stop-base-move`; `zero-pass-stop-base-move`; the one-rule stop after
+  base removes the path; the stops after a refused pass; `hand-resolution-after-ask`; `crisscross-no-base-for-stop-ask`,
+  `unrelated-no-base-for-stop-ask` and `merge-base-repair-for-crisscross`. Hosted reads are from the same probes file,
+  by its case names. Every row has a result under the present wording; no row was listed without one.
+- Source read for the spec, beyond the draft's own grounding. All 74 code identifiers the spec names are present at
+  `3803f2b580` and at `origin/main` `85ab361961`. Read at `origin/main`: `resolveHostedProgressContext` takes a
+  non-member's review target from `deriveLocalReviewTarget`, and so from the local base branch, which D1.6 changes;
+  `HostedRequestOwnerIndex` has `read`, `reserve` and `markAdmitted` and no delete; `readDurableHostedRequestReplay`
+  returns `null` with no entry and `ambiguous-delivery` where the operation is gone or an Errand's claim is no longer
+  current; `runArchive` takes `runStoreArchive` only for off-branch state; `recordApprovedAdversarialPass` reads `git
+  rev-parse HEAD` and one `work-item/spec`, and keys by `nextPassNumber`; `local-cancel-command.ts` writes
+  `terminal-failure` with `consumedPass: false`; `storage.track_design_docs` defaults to `specs`. Other claims about
+  shipped behavior are carried from the draft as its rounds grounded them and were not read again at this stage.
