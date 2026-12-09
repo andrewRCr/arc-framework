@@ -682,3 +682,18 @@ The draft holds each decision, by subject. Settled so far:
   `bc5c1f268143ea053244579fb7d98e3ea2b729b3a2ef6ff545a28069380041d2`, kept under `open-question-check-3/`). One outcome
   changes from the 8:29 pm text: check 1's stop after a refused pass ends when base later takes the prefix and removes
   its path.
+- Dispositions for narrow check 3 (the Owner, 8:51 pm CT, "yes, agreed", on an ask that named each): all five fixed,
+  each a local correction. G1: one rule replaces both arms of the stop's base, changing the 7:09 pm wording: a stop's
+  pair is the head it is accepted at and that head's merge base with the base tip its ask observed. G2: the refusal
+  classes are cut to two stops, a request not admitted and a completion that gives no coverage. G3: the handoff to the
+  rebuild is cut to the rule. G4: the fourth limit is stated by its property with examples and no closed list, and
+  capture `a0b86a2b` gains one line on binding a provider's range to the result credited. G5: the citation of today's
+  admission is corrected. Decided with them: the narrow rounds stop here and `create-spec` goes on to the spec; and
+  inbound entry `037c7786` is folded as "holds" under The sequence up to publication.
+- Stop reason for the open question's narrow checks: Owner-stopped after the third round, as an accepted risk with the
+  signal named. None of the three rounds met its gate (5, 5 and 4 material findings). The three conditions on a hosted
+  read held in rounds 2 and 3 and the pinned stop held in principle in all three; the stop's base after a refused pass
+  and the fourth limit's statement each drew a finding at three consecutive looks and were answered at the cause at 8:51
+  pm CT. Residual: the 8:51 pm corrections have had no independent read, and the one-rule stop base rests on the
+  author's script until the spec's own review. For the measurement the project manager asked for, these were fix-check
+  rounds and not a fresh complete pass; the three numbers are owed after the spec's first pass.
