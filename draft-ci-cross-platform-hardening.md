@@ -11,7 +11,7 @@
   into a fixture fix.
 
 - **State:** maturing. Re-measured at the 2026-12-09 nightly. The shape follows the Owner's 2026-12-07 split, and the
-  Owner settled D1–D7 on 2026-12-09 (7:32 am CT). Who runs the per-file Errands is open with `project-manager.ARC`.
+  Owner settled D1–D7 on 2026-12-09 (7:32 am CT) and D8 at 7:58 am CT.
 - **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
   resolved-path comparison against Git's worktree listing. Nothing has to be invented, so not `Novel`.
@@ -61,7 +61,7 @@ spec's grounding settles each case.
 
 | #   | Cause                                                                                      | Cases | Files | Fix point                                                                                    |
 | --- | ------------------------------------------------------------------------------------------ | ----: | ----: | -------------------------------------------------------------------------------------------- |
-| S1  | In-memory filesystem fakes keyed by POSIX paths while the code joins native paths          |  ~199 |    11 | Adopt `fixturePath` (`__tests__/helpers/fixture-path.ts`, already used by 11 files)          |
+| S1  | In-memory filesystem fakes keyed by POSIX paths while the code joins native paths          |  ~199 |    11 | Adopt `fixturePath` (`__tests__/helpers/fixture-path.ts`, already used by 14 test files)     |
 | S2  | POSIX fixture roots (`/project`, `/repo`) that `validateRoot` refuses on Windows           |  ~109 |    19 | A platform-qualified fake-root helper; `validateRoot` in `src/lib/layout/materialization.ts` |
 | S3  | Fake `gh`/`git`/shell executables Windows cannot run or bypasses (`EINVAL`, `EFTYPE`)      |   ~81 |    12 | One platform-runnable fake-executable writer for the fixtures that write their own           |
 | S3b | Review commands' `unexpected-failure` ("could not resolve exact change-request authority") |   ~36 |     9 | Likely downstream of S3: the real `gh` answers where the fake should; confirm after S3       |
@@ -191,24 +191,41 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
     - Its own change set under D1 is forecast at a few thousand lines, below the 10,000-line mark.
     - The per-file work is a queue of Errands, not a cut.
     - ADR: `none`, a planning boundary.
-- **D8 — Who runs the per-file Errands.** Open with the Owner. `project-manager.ARC` recommends (2026-12-09):
+- **D8 — Who runs the per-file Errands.** As `project-manager.ARC` recommended (Owner, 7:58 am CT 2026-12-09):
     - the Codex runner takes the fixture-only file sets, once each Errand names its cause and the fix pattern the shared
       helpers set;
     - `guidance.ARC` takes the store suites (38 files, ~198 cases, outside the Codex runner's charter) and any set that
       needs a design call. Its own queue drains before these Errands can start;
     - `primary.ARC` takes none, so its queue (`store-replay-linear`, then the rebuild and lease renewal) is not
       delayed;
-    - unclassified sets qualify for the Codex runner only after the re-measure classifies them.
+    - unclassified sets qualify for the Codex runner only after the re-measure classifies them;
+    - ADR: `none`, a staffing choice.
+
+## Inbound dispositions
+
+The Owner's pass, 2026-12-09 (7:58 am CT). The list is empty after it.
+
+| Entry      | Outcome                                  | Where, or why                                                                                                                                                                                                                                   |
+| ---------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dd1238b4` | fold                                     | Purpose, Measurement, Scope boundary                                                                                                                                                                                                            |
+| `3fefa06d` | fold                                     | Measurement, Causes                                                                                                                                                                                                                             |
+| `44031bd6` | fold                                     | Shape of the work                                                                                                                                                                                                                               |
+| `c42fc517` | fold; two parts dismissed; one step cut  | S4, S7, S3 and the product-defect candidates. Dismissed as resolved: `locus-release` and `user.test.ts` pass at `48270535003`. Cut: adding each fixed suite to `PORTABILITY_SUITES`, since the nightly runs every suite on both platforms (D5). |
+| `edec6112` | fold; one step cut                       | S4 (8 cases fail at `48270535003`). Cut: the same `PORTABILITY_SUITES` step.                                                                                                                                                                    |
+| `3ebac08b` | fold                                     | S8                                                                                                                                                                                                                                              |
+| `783150ee` | new-stub `dependency-update-review-path` | No unit's decisions cover a review path for app-authored pull requests; `host-policy-evidence` decides branch-rule reads, a neighbor only. Provisional, P3; the entry moved to its inbound list.                                                |
+
+The draft's module-graph facet went to the personal inbox as Errand capture `6d032d12` (D6).
 
 ## Unknowns and Assumptions
 
-| Unknown                                                           | Resolved by                                                      | When                      |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------- |
-| S5's cause in `helpers/base-advance.ts`                           | This unit                                                        | Spec grounding            |
-| Whether S3b is downstream of S3                                   | This unit                                                        | After S3, a routed run    |
-| Which failing review-area tests RORS's Part 1 deletes outright    | This unit, reading that spec's Part 1                            | Spec                      |
-| Which failing files NC's sweep touches                            | This unit, against `naming-conventions`' task list               | Errand cut                |
-| The ~365 unclassified cases                                       | This unit, per file                                              | First nightly after S1–S8 |
+| Unknown                                                        | Resolved by                                        | When                      |
+| -------------------------------------------------------------- | -------------------------------------------------- | ------------------------- |
+| S5's cause in `helpers/base-advance.ts`                        | This unit                                          | Spec grounding            |
+| Whether S3b is downstream of S3                                | This unit                                          | After S3, a routed run    |
+| Which failing review-area tests RORS's Part 1 deletes outright | This unit, reading that spec's Part 1              | Spec                      |
+| Which failing files NC's sweep touches                         | This unit, against `naming-conventions`' task list | Errand cut                |
+| The ~365 unclassified cases                                    | This unit, per file                                | First nightly after S1–S8 |
 
 Assumption: the nightly's Windows and macOS images stay as they are (`windows-latest`, `macos-latest`). An image
 change can add or clear failures; the three-night criterion reads that as a new measurement.
@@ -233,8 +250,9 @@ Each item routed out names a receiver that holds it, what the project loses mean
     - the timeout hand-off to `test-suite-contention-hardening`, and the straddler and `edd3e5b5` boundaries with it;
     - the cause map S1–S9 with its fix points;
     - the overlap read.
-    - D1–D7 (Owner, 7:32 am CT 2026-12-09).
-- **Open:** D8; the inbound pass, including `783150ee`'s home.
-- **Next:** run the inbound pass (`route-discovered-work`), then the readiness check.
+    - D1–D7 (Owner, 7:32 am CT 2026-12-09) and D8 (7:58 am CT);
+    - the inbound pass, with the list empty.
+- **Open:** none for the draft. The unknowns above resolve at spec or at the Errand cut.
+- **Next:** the readiness check, then create-spec.
 - **Dropped in this rewrite:** the 2026-06-27 matrix-generalization plan, which #1452's nightly delivered, and the
   pinning facet's approach text, since the pins landed. Facets 2 and 3 move to D6.
