@@ -1,0 +1,45 @@
+findings:
+
+  - title: The Errand off rule can settle an outstanding attempt or response
+    severity: major
+    locus: D3 Errand status and Work in flight, criterion 6, and the Errand status test inventory
+    evidence: `packages/arc-framework/src/scripts/review-gate/status-errand.ts:800–809,829–899` reads exact-head lane progress and returns a bare `review-required` for `pending` or `findings` outcomes. `lane-progress-hosted-request.ts:243–257` records a hosted admission as `pending`. `status-composition.ts:332–351` returns the Errand obligation directly, and `status.ts:1592–1660` projects a bare `review-required` as `run-review`. The typed `pendingHostedSettlement` refusal in `status-errand.ts:547–558` handles an earlier-head producer with a host reply still owed after its response. An exact-head pending admission or unresponded producer takes the bare-result path.
+    rationale: D3 replaces `review-required` with `settled` while preserving pending and response actions. A pending Errand request or unfinished same-head response has no such action to preserve. Implementing the conversion by state or by the presence of an action can erase the existing unsatisfied obligation. The rule and public status checks need to distinguish recorded work that remains open from a fresh review that is merely owed.
+    fails: Closure of W2 and W3, and propagation through the actual Errand status results.
+
+  - title: The ordinary Errand workflow does not enforce the status gate D3 relies on
+    severity: major
+    locus: D3 Errand status and criterion 7, with the final-head checkpoint in both copies of `run-errand.md`
+    evidence: `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:237–240,318–324` treats `no-op / none` as completing the lane. Step 5 at lines 434–450 uses the exact final-head status read to surface `hostReview`. Its instruction to stop on a status refusal or pending or response action applies under an Owner-directed review stop. `packages/arc-framework/src/scripts/integration/errand-merge-composition.ts:225–237` wires merge-lock readiness to `evaluateReviewReadiness`, whose Errand arm checks claim and branch identity in `packages/arc-framework/src/scripts/review-gate/readiness-store.ts:72–113`.
+    rationale: Even if status preserves an outstanding host settlement, the ordinary route can take `no-op` and reach integration approval without acting on ARC's routed stop. Making status authoritative requires the ordinary route to consume that result at the final head. Standalone status and resolve tests can both pass without proving this handoff.
+    fails: Closure of W2 and propagation of the fail-closed rule into the shipped workflow.
+
+  - title: The Errand resolve criterion also covers a recorded producer that still fails evidence binding
+    severity: major
+    locus: D3 The policy and criterion 7
+    evidence: `resolveConfiguredReviewPolicy` in `packages/arc-framework/src/handlers/review.ts:1544–1556,1579–1582` binds a caller-supplied terminal producer on the empty-source route. `bindReviewPolicyEvidence` reads the producer and derives its signal before parsing sources or reaching the reducer in `packages/arc-framework/src/scripts/review-gate/policy/review-policy-evidence.ts:461–489,500–504`. At lines 382–396 an exact recorded `findings` producer without approved dispositions still fails. Work-unit pre-publication explicitly supplies `allowUnapprovedFindings` for its pending response in `policy/pre-publication-request.ts:669–677`.
+    rationale: The list-check exception lets an evidence-valid attempt reach `no-op`. Criterion 7 asks for that outcome with a recorded attempt without stating the evidence precondition. A valid recorded findings result before disposition approval distinguishes implementations that preserve the evidence stop from ones that bypass it to satisfy the criterion. Name the retained stop and bound the no-op assertion to an attempt that passes evidence binding.
+    fails: Closure of W1 and W2, and binding completeness of the public resolve criterion.
+
+  - title: Prepare can cross the off switch before the lane attempt is written
+    severity: major
+    locus: D3 Work in flight and criterion 5
+    evidence: `validateLocalPolicyAdmission` in `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-composition.ts:145–158,178–215` reads configured sources, then performs host and evidence work before returning admission. `settleLocalPreparation` in `runtime/local-prepare.ts:774–808` then prepares the operation and records its lane attempt. Preparation can publish and materialize the review root between those steps at lines 677–694. The lane lock at lines 908–911 serializes review commands on that lane. Config edits can proceed independently of that lock.
+    rationale: A prepare can read the old list, pause during lookup or materialization, and record its first lane attempt after the project writes `[]`. At the switch the operation has no lane attempt, so D3 puts it on the fresh-admission side of the boundary. The existing path can still admit it from the old read. The rule needs a stop and fresh observation for overlapping changes, with the expected frequency and cost of that retry. D3 currently accounts only for finishing, cancelling or responding to work already under way.
+    fails: Closure of W5 across an in-flight config change and the rubric's fail-closed frequency and cost check.
+
+  - title: The ceiling test inventory can require an invalid override to settle
+    severity: major
+    locus: `review-input/notes-test-inventory.md:22–28` and criterion 6
+    evidence: The inventory says a claim at its ceiling reads `settled` and identifies `blocked` for a mismatched override as one of today's outcomes in the same case. D3 and the later inventory bullet preserve `blocked`. `missingHistoricalResultObligation` in `packages/arc-framework/src/scripts/review-gate/status-errand.ts:299–329` yields `approval-required` with no override and `blocked` with a mismatched target, lane or ordinal.
+    rationale: The ceiling bullet can be read as settling both cases. That can turn a binding refusal into the expected passing result of a regression test. Give the no-override and mismatched-override cases distinct expectations.
+    fails: Propagation into the test inventory and the outline's binding completeness.
+
+withstood:
+
+  - On the work-unit pending-response path, waiving the list checks at policy binding leaves the exact response action reachable. `projectPrePublicationReview` consults `pendingResponse.standard` before treating the lane as settled. The workflow consumes the response operation and source from that action, and `review-input/walk-evidence/walk-work-unit/09-prepub.json` shows the action's exact producer binding.
+  - Criterion 7 and the response inventory now exercise a material fix in the public proposal and preserve the hosted-first reservation case. `readRespondProvisionalPassFacts` reads the reserved route separately from the live list, and `projectFixConsequence` can emit a next pass or ceiling decision even when delegated-agent selection is false.
+  - D2 defers the timing to D3, and the cohort's review posture names both outstanding work and saved reservations. D7 states the disclosure-based landing requirements and distinguishes an author's run from caller-supplied reasoning that the Owner can accept, consistent with the isolation draft's attest stops.
+  - D6's baseline qualification matches `applyMerge` and `mergeFileContents`. A `git merge-file -p` probe on the packaged config produced a conflict for distinct local and incoming edits against the recorded baseline and kept the local list when the incoming content served as the effective base.
+
+verdict: Material gaps remain in the approved repairs to the local-review-default outline and test inventory in the third fix check after pass 2. Fold scope, independent runner, no session files loaded. Compared both kept version pairs, traced source at `a6cb1bece0`, and checked the supplied walk and a Git merge probe.
