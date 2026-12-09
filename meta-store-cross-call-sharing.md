@@ -12,13 +12,12 @@
 - **Task List:** [none]
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `draft-design`
+- **Current Workflow:** `create-spec`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Continue draft-design on the rough draft: rewrite it as one coherent input, then shape the
-    read session's reads and the latency check's fixture and bounds (the draft's § Continuity)
+- **Next Action:** [begin current workflow]
 
 - **State at Handoff:** `8a8702cbd9b89acbce5b8e87907bc77ac47557c4`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
