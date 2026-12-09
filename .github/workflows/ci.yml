@@ -1043,13 +1043,24 @@ jobs:
           echo "::error::The portability file list exceeds 32,000 characters; dispatch fewer files"
           exit 1
         fi
-        node --import tsx packages/arc-framework/src/scripts/run-focused-tests.ts "${files[@]}" --shard="$SHARD"
+        node --import tsx packages/arc-framework/src/scripts/run-focused-tests.ts "${files[@]}" --shard="$SHARD" \
+          --reporter=default --reporter=github-actions --reporter=json --outputFile=portability-files-report.json
       env:
         PORTABILITY_FILES: ${{ inputs.portability_files }}
         SHARD: ${{ matrix.shard }}/${{ runner.os == 'Windows' && needs.setup.outputs.portability_files_windows || needs.setup.outputs.portability_files_macos }}
         ARC_TEST_DURATION_FILE: ${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/${{ steps.durations.outputs.name }}
         ARC_E2E_SKIP_BUILD: '1'
         ARC_STORE_BURSTS: '1'
+    # Each case's outcome, which a red named-file run is read from beside main's nightly reports; the name keeps it out
+    # of their pattern.
+    - name: Upload named-file test report
+      if: ${{ always() && steps.named.outcome != 'skipped' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: portability-files-report-${{ runner.os }}-${{ matrix.shard }}-${{ github.run_attempt }}
+        path: packages/arc-framework/portability-files-report.json
+        if-no-files-found: error
+        retention-days: 90
     - name: Upload portability measurements
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

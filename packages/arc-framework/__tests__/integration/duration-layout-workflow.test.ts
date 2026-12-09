@@ -278,9 +278,15 @@ it("plans a named-file run's shards in setup from each platform's recorded durat
   expect(job?.["timeout-minutes"]).toBe(60);
   expect(job?.strategy?.matrix.exclude)
     .toBe("${{ fromJSON(inputs.portability_files && needs.setup.outputs.portability_files_exclude || '[]') }}");
+  const upload = job?.steps.find((entry) => entry.name === "Upload named-file test report");
+  expect(upload).toMatchObject({
+    if: "${{ always() && steps.named.outcome != 'skipped' }}",
+    with: { name: "portability-files-report-${{ runner.os }}-${{ matrix.shard }}-${{ github.run_attempt }}",
+      path: "packages/arc-framework/portability-files-report.json", "if-no-files-found": "error" },
+  });
 });
 
-it("runs a named-file shard in one direct runner call and refuses a list past the Windows process limit", async () => {
+it("runs a named-file shard in one direct runner call with its per-case report and refuses a list past the Windows process limit", async () => {
   const steps = (await workflow()).jobs["portability-cross-platform"]?.steps;
   const named = steps?.find((entry) => entry.name === "Run named files only");
   expect(named).toMatchObject({
@@ -302,7 +308,8 @@ it("runs a named-file shard in one direct runner call and refuses a list past th
   for (const failure of [0, 1]) {
     const result = await run(files, failure);
     expect(result.exitCode, result.stderr).toBe(failure);
-    expect(result.stdout.split(/\r?\n/u)).toEqual([`${files.join(" ")} --shard=2/3`]);
+    expect(result.stdout.split(/\r?\n/u)).toEqual([`${files.join(" ")} --shard=2/3 --reporter=default ` +
+      "--reporter=github-actions --reporter=json --outputFile=portability-files-report.json"]);
   }
   const long = Array.from({ length: 500 }, (_, index) => files[index % files.length] ?? "");
   const refused = await run(long, 0);

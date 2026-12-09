@@ -1,0 +1,26 @@
+{
+  "testResults": [
+    {
+      "name": "D:\\a\\arc-framework\\arc-framework\\packages\\arc-framework\\__tests__\\unit\\sample.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "fullName": "__tests__/unit/sample.test.ts reads a new record",
+          "status": "failed",
+          "failureMessages": ["Error: expected a record\n    at readRecord (sample.test.ts:21:3)"]
+        },
+        {
+          "fullName": "__tests__/unit/sample.test.ts reads a missing file",
+          "status": "failed",
+          "failureMessages": ["Error: cannot open D:\\a\\arc-framework\\arc-framework\\packages\\arc-framework\\data.json\r\nCheck the filename.\r\n    at readFile (sample.test.ts:25:3)"]
+        },
+        {
+          "fullName": "__tests__/unit/sample.test.ts checks a record",
+          "status": "failed",
+          "failureMessages": ["Error: unexpected record\n    at checkRecord (sample.test.ts:31:3)"]
+        }
+      ]
+    }
+  ]
+}
