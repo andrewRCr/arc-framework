@@ -110,6 +110,10 @@ and those renamed-path terms, and the tests that pin its literals pass.
         - With every site 1.1.d assigned here from outside the named areas, including tooling under `src/scripts/`
           that the bundle leaves out, which § 2.1's rule covers as source. The root `scripts/` folder keeps its wording.
 
+- _Outcome:_ All 180 sites moved: 174 read "design unit", and six that cover both kinds, the in-flight set and the Errand
+  overlap check, read "work item". The commit `arc rename` writes takes the `design-unit` scope, matching its fallback
+  subject. No vocabulary term remains in `src/` outside the allow-list. Commit `d63a1fdce9`.
+
 ### `[ ]` **1.7 The CLI segment closed** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 1's exit criterion holds at this head, with `arc check segment`: the check's source-literal run, the
