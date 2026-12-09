@@ -15,7 +15,7 @@
 - **Current Workflow:** `prepare-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** Run or resume the typed pre-publication review procedure.
+- **Next Action:** Candidate review pending — run pre-publication review
 
 - **State at Handoff:** `89fcc1e9aed773f5dafa2183e4637f12636bd1a1`
 - **Commit at Handoff:** `873bfb3e3ebe4a3b4f96109e0e20fd756d541586`
