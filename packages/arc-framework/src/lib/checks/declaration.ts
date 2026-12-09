@@ -27,7 +27,7 @@ const OrdinaryCheckSchema = z.strictObject({
   fixes: z.boolean().default(false),
   ci_only: z.boolean().default(false),
   increment: z.boolean().default(false)
-    .describe("An increment request also runs this check, which has no gate, as feedback over the files the increment changed."),
+    .describe("An increment request also runs this check, which has no gate, as feedback. With widen false it receives only the changed files; with widen true, an increment that widens gives it all of its inputs."),
   cache: z.boolean().default(true),
   reads_index: z.boolean().default(false),
 }).refine(check => !check.runner || !(check.fixes || check.reads_index), {
