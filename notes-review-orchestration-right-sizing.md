@@ -573,3 +573,13 @@ The draft holds each decision, by subject. Settled so far:
   `CodeRabbitHostedAdapter`'s does the same with its request artifact's time. The walk's script holds both new
   histories: a retarget left in place is refused under three conditions and credited under two, and the early read is a
   starting point crediting `A feature; D policy` to a reader shown `A feature`.
+- Received at 8:06 pm CT from `review-evaluator-isolation`'s design session, while the second narrow check ran; not
+  folded, and owed to the Owner with that check's dispositions. That unit now builds its disclosure line at the
+  publish-ready result of `arc review pre-publication` for a singleton Candidate: the last local result's line among the
+  standard lane's attempts, with the head it reviewed, or "no local review in this lane" (relayed as the Owner's "yes"
+  at 8:03 pm CT in that session; that unit's own fix check on it was still running). It asks this unit to carry the line
+  into whatever replaces the publish-ready mark. This draft's Coordination says that unit "builds nothing at the
+  publication boundary" and that the two units share no seam, which that change makes stale; and under The sequence up
+  to publication a clean landing has no findings ask, so the line would have to show in the publication ask, which
+  already carries both reads' results. Proposed fold, for the Owner: correct Coordination, and have the publication ask
+  show that line.
