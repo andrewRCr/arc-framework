@@ -141,7 +141,7 @@ async function directsSameHeadWorkUnits(fixture: SharedHead): Promise<void> {
   const refusal = JSON.parse(refused.stdout) as { error: { code: string }; remedy: { argv: string[]; stdin?: unknown; text: string } };
   expect(refusal, JSON.stringify(refusal)).toMatchObject({ error: { code: "review-in-progress" },
     remedy: { argv: ["arc", "review", "frontline", "resolve", "-"], stdin: request } });
-  expect(refusal.remedy.text).toContain("From work unit `example`'s owning checkout");
+  expect(refusal.remedy.text).toContain("From design unit `example`'s owning checkout");
   const carried = FrontlineResolveRequestSchema.parse(refusal.remedy.stdin);
   const otherCheckout = await fixture.enterOther();
   expect((await git(otherCheckout, ["rev-parse", "HEAD"])).trim()).toBe(sharedHead);
