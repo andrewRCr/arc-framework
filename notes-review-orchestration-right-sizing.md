@@ -718,3 +718,38 @@ The draft holds each decision, by subject. Settled so far:
   disclosure line to `arc review pre-publication` or `arc review lane read`, so this unit's landing asks read it. The
   five facts the entry traced at `fc3d5274b3` are under Carried to the spec as that unit's trace; this session confirmed
   only that the seven functions they name exist at `3803f2b580`.
+
+#### Discovery before the spec (2026-12-08)
+
+- Inbound and hold, 9:03 to 9:10 pm CT. The inbound list is at zero and the personal listing clear after `9fb29599`'s
+  fold. The UTC date stamp went to the personal inbox as capture `22b32a27`. The Owner released the hold on
+  `delivery-rebuild-continuity`'s re-scope at 9:04 pm CT ("ok, agreed", to the project manager, as its session relayed
+  it); the cohort record's order line and the draft's Delivery Boundary say so.
+- The grounding head. The draft is grounded at `3803f2b580`; `main` stood 110 commits past it at 9:10 pm CT
+  (`85ab361961`). On the surfaces the design names, two changes bear on the spec. #1480 (`2de9a195fd`) shipped the
+  hand-resolved merge rule the draft says lands ahead as an Errand: `DEV-RULES.ARC` § Review-Increment Invariant and
+  `integrate-work-unit` Step 10 now have a base conflict resolved by hand commit without a prior approval unless the
+  resolution is a design question. #1489 (`096b01f456`) has a code-review response carry an optional `cause` key, and a
+  look's critical and major count counts a key's instances once (`review-model` § Shared causes and § Trend,
+  `review-triage`, `disposition-report`; `respond-command.ts`, `disposition-records.ts`, `next-pass-facts.ts`); design
+  and planning reviews record no key. The spec's trend rule is written against that.
+- The boundary's measurement, by the author at `3803f2b580` (a delegated lookup returned incomplete, 740 of 752 files
+  unclassified, and is not used). Rule: a test file counts as naming Candidate state where a line names `candidateId`, a
+  `Candidate*` type, a `candidate-*` state or refusal, an applicability selection, `runAttest` or `arc attest`,
+  `--new-root`, `refreshCandidateAuthorization` or a Candidate fixture; it is sorted by whether it also names delivery
+  or stack terms. Of the 744 test files that mention the word, 410 name no Candidate state. 164 name it with no delivery
+  term (35,057 lines, 1,358 of them naming Candidate state) and 68 name both with Candidate lines in the majority
+  (41,227 lines, 1,588 naming it); 57 are delivery-heavy, 37 are delivery tests and 8 test the record's own modules. Of
+  those 232, 40 are named for the Candidate, applicability or attest (11,390 lines) and 109 have 5% or more of their
+  lines naming Candidate state (21,236 lines). In source, 157 files import a Candidate module or name `candidateId`: 32
+  are the record's own (5,964 lines), 16 are delivery-only (13,048 lines), and 109 sit on singleton, Errand or shared
+  paths (46,031 lines, 3,163 naming a Candidate). So the model part's floor is about 6,100 lines that name Candidate
+  state on paths this unit changes, in about 340 files, before any new code; the rule cannot tell a line that changes
+  from one that stays for a stack member.
+- Alignment and proportionality, on the mechanism list before any spec text. `PROJECT-PRD`: checked against _Operational
+  friction down, judgment friction up_ and _Co-development_, and against Out of Scope's _Throughput optimization_; no
+  conflict found, since the stops removed carry no decision and the task interlock is unchanged. `TECHNICAL-OVERVIEW`:
+  checked against § 2 Architecture Components (CLI Package; Self-Hosting Review Gate); the design adds no component,
+  framework, dependency or infrastructure, and `git merge-tree --write-tree --merge-base` is already used
+  (`lib/git/merge-tree.ts`). `assess-design-proportionality`: no finding that removes a mechanism; the act that
+  witnesses the criteria marks at a head is to be composed from existing substrate, not a new record.
