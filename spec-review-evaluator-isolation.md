@@ -757,9 +757,9 @@ What no observation ARC makes can witness, with each limit's loss, frequency and
   evaluators do not name its report as assigned, a chunk that never ran, or a report the aggregate was handed and did
   not read; the first shows in the line only where an evaluator names that report as found. Nor can it tell apart two
   writers that reported one `reviewRunId` when the list holds only one of their disclosures; where it holds both, D4
-  stops it. Loss: a chunked review can
-  count with a contributor missing or a scope unreviewed. Frequency: not measured. Route: `chunk-scope-binding`'s
-  driver, which supplies the complete list and holds a seam and the aggregate until what they read is audited.
+  stops it. Loss: a chunked review can count with a contributor missing or a scope unreviewed. Frequency: not
+  measured. Route: `chunk-scope-binding`'s driver, which supplies the complete list and holds a seam and the aggregate
+  until what they read is audited.
 - **L3 — A successor's earlier findings are taken on the evaluator's word.** Loss: a later pass handed a report the lane
   never recorded is not stopped; its line names what it was handed. Frequency: not measured. Route:
   `review-evaluator-launch`, where ARC hands a launched evaluator its inputs.
