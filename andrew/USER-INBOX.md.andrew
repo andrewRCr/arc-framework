@@ -4935,6 +4935,16 @@
 
 - _Captured during:_ `project-manager.ARC`, answering the Owner's question about sustained non-convergence, 2026-12-08.
 
+### `[ ]` **Render inbound-list entries so a projected inbound file passes Markdown lint**
+- _Created:_ `2026-12-09`
+- _Id:_ `adfb483f`
+
+- _Observation:_ Inbound entries are stored and projected with no blank line between the entry's H3 heading and its first descriptor bullet. The listing's `raw` shows "### `[ ]` **…**\n- _Shapes:_ …". A projected `inbound-<unit>.md` therefore fails `lint:md` with MD022 (blanks around headings) and MD032 (blanks around lists) on every entry. This surfaced when `arc route --to review-source-authority` projected that unit's inbound list into this checkout and `arc check increment` failed on entries from 2026-08 onward, none of them written in that session. The arc-inbox skill's entry shape is a loose list with a blank line, so the stored form drops what the capture wrote.
+
+- _Approach:_ Keep the blank line after the heading when an entry is stored or projected, or exclude projected inbound files from the Markdown checks if they are not meant to be linted. Decide which, then re-check existing lists.
+
+- _Captured during:_ `local-review-default` create-spec, routing entry `ff3a7670` (2026-12-08).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
