@@ -265,13 +265,31 @@ it.each([
   });
 });
 
-it("runs the named files in one direct runner call and refuses a list past the Windows process limit", async () => {
+it("plans a named-file run's shards in setup from each platform's recorded durations and bounds the job", async () => {
+  const value = await workflow();
+  const plan = value.jobs.setup?.steps.find((entry) => entry.id === "named-shards");
+  expect(plan).toMatchObject({
+    if: "${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}",
+    run: "node --import tsx packages/arc-framework/__tests__/helpers/portability-file-shards.ts " +
+      "packages/arc-framework/.test-cost-runs/duration-input",
+    env: { PORTABILITY_FILES: "${{ inputs.portability_files }}" },
+  });
+  const job = value.jobs["portability-cross-platform"];
+  expect(job?.["timeout-minutes"]).toBe(60);
+  expect(job?.strategy?.matrix.exclude)
+    .toBe("${{ fromJSON(inputs.portability_files && needs.setup.outputs.portability_files_exclude || '[]') }}");
+});
+
+it("runs a named-file shard in one direct runner call and refuses a list past the Windows process limit", async () => {
   const steps = (await workflow()).jobs["portability-cross-platform"]?.steps;
   const named = steps?.find((entry) => entry.name === "Run named files only");
   expect(named).toMatchObject({
+    id: "named",
     if: "${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}",
     shell: "bash",
-    env: { PORTABILITY_FILES: "${{ inputs.portability_files }}" },
+    env: { PORTABILITY_FILES: "${{ inputs.portability_files }}",
+      ARC_TEST_DURATION_FILE: "${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/" +
+        "${{ steps.durations.outputs.name }}" },
   });
   if (named?.run === undefined) throw new Error("Missing named-file script");
 
@@ -280,11 +298,11 @@ it("runs the named files in one direct runner call and refuses a list past the W
   const stub = 'node() { [ "$1 $2 $3" = "--import tsx packages/arc-framework/src/scripts/run-focused-tests.ts" ] || return 2; ' +
     'shift 3; printf "%s\\n" "$*"; [ "$FAIL" -eq 0 ]; }';
   const run = (list: readonly string[], failure: number) => execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c",
-    `${stub}\n${named.run}`], { env: { PORTABILITY_FILES: list.join(" "), FAIL: String(failure) }, reject: false });
+    `${stub}\n${named.run}`], { env: { PORTABILITY_FILES: list.join(" "), SHARD: "2/3", FAIL: String(failure) }, reject: false });
   for (const failure of [0, 1]) {
     const result = await run(files, failure);
     expect(result.exitCode, result.stderr).toBe(failure);
-    expect(result.stdout.split(/\r?\n/u)).toEqual([files.join(" ")]);
+    expect(result.stdout.split(/\r?\n/u)).toEqual([`${files.join(" ")} --shard=2/3`]);
   }
   const long = Array.from({ length: 500 }, (_, index) => files[index % files.length] ?? "");
   const refused = await run(long, 0);
