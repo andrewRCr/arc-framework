@@ -1,8 +1,8 @@
 # Metadata: Cutover Notes Removal
 
-| **State** | **Owner** | **Branch**                    | **Class** | **Priority** |
-| --------- | --------- | ----------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `chore/cutover-notes-removal` | `Heavy`   | `P1`         |
+| **State**     | **Owner** | **Branch**                    | **Class** | **Priority** |
+| ------------- | --------- | ----------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `chore/cutover-notes-removal` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
 - **Depends On:** [none]
@@ -12,10 +12,10 @@
 - **Task List:** `tasks-cutover-notes-removal.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** Candidate review pending — run pre-publication review
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `89fcc1e9aed773f5dafa2183e4637f12636bd1a1`
 - **Commit at Handoff:** `873bfb3e3ebe4a3b4f96109e0e20fd756d541586`
