@@ -4921,6 +4921,26 @@
   otherwise the test's expectation. `ci-cross-platform-hardening` keeps the file's other fixture failures.
 - _Captured during:_ `ci-cross-platform-hardening` draft-design, 2026-12-09.
 
+### `[ ]` **Give arc-framework its own chunk guard for chunked reviews**
+- _Created:_ `2026-12-09`
+- _Id:_ `f11f9f52`
+
+- _Observation:_ `chunk-scope-binding`'s success signal accepts a chunked partition only after the project's guard has
+  checked it, but this repository declares no guard: `.arc/system/arc-config.yml` has no `review.chunk_guard`, and
+  `scripts/review-projection.sh` checks only file ownership for projections. The unit's driver stays language-neutral
+  and runs a project-declared command, so the guard is project-side work, not part of that unit (its independent design
+  review, pass 1, finding F15). Until a guard is declared, a chunked run here records "closure not checked": a changed
+  declaration and its changed consumer can sit in different chunks with no reviewer seeing both.
+- _Approach:_ A project script that takes a chunked partition and the prepared target as JSON on standard input, and
+  returns the cross-chunk TypeScript import edges and any leak (a changed consumer whose changed declaration sits in
+  another chunk without an annotation) as JSON on standard output, saying what it covered; `review.chunk_guard` declared
+  in `arc-config.yml`; tests. About 300–500 lines. Write it fresh: the prototype guard from `storage-ref-backend`'s
+  review lives outside both repositories and is not arc-framework's own work to port. The input and output shapes are
+  `chunk-scope-binding`'s guard contract, settled in its spec, so this opens after that spec is approved and lands
+  before that unit's first chunked run. The Owner agreed on 2026-12-09, 8:13 am CT, in `draft-design.CSB`.
+- _Captured during:_ `chunk-scope-binding`'s independent design review, pass 1, relayed by project-manager.ARC,
+  2026-12-09.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
