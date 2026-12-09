@@ -86,8 +86,9 @@ _Mode:_ `layer` through Phase 3 — closes on the off value settled across every
   check, while a malformed attempt sequence is still refused.
 
 - _Approach:_ Only the checks against the list give way to an empty list: in `ReviewPolicyRequestSchema`'s refinement,
-  `validateConfiguredAttempts`'s order-and-membership check and the two force checks; and the evidence binder's
-  corrected-request suggestion (`correctedTerminalRequest`) must not fail an empty list either.
+  `validateConfiguredAttempts`'s order-and-membership check and the standard force check's two refusals, of a forced
+  source the list does not name and of one preceding recorded progress; and the evidence binder's corrected-request
+  suggestion (`correctedTerminalRequest`) must not fail an empty list either.
   `validateConfiguredAttempts`'s other two checks, no attempt after a non-fall-through outcome and the source's
   eligibility for its lane, scope and target, still run, as do the policy's other refinements and the evidence check
   in `bindReviewPolicyEvidence`.
@@ -115,10 +116,11 @@ _Mode:_ `layer` through Phase 3 — closes on the off value settled across every
   that works once the setting turns local review on, while an admitted operation still replays and a work unit's
   stored reservation keeps today's prepare.
 
-- _Approach:_ The refusal is a remedial `invalid-input` error whose `remedy` text says standard review is off and that
-  adding `delegated-agent` to `review.standard_sources` turns local review on, and whose `argv` re-runs local prepare
-  with its request; `code-review.md` § Local operation already dispatches a command error that carries a remedy. It
-  falls at fresh admission, after both pending-replay reads. The empty-list fallback to `delegated-agent` in
+- _Approach:_ The refusal is a remedial `invalid-input` error: a typed admission error that `localPrepareAdmissionRemedy`
+  maps to a `remedy` whose text says standard review is off and that adding `delegated-agent` to
+  `review.standard_sources` turns local review on, and whose `argv` is `arc review local prepare -` with the submitted
+  request as its stdin; `code-review.md` § Local operation already dispatches a command error that carries a remedy.
+  It falls at fresh admission, after both pending-replay reads. The empty-list fallback to `delegated-agent` in
   `createLocalPolicyRequest` and `validateLocalPolicyAdmission` applies only to a subject the locked admission check
   finds holding a stored reservation (`currentProjection`), passed down to the policy admission, which cannot see it
   today; the earlier unlocked read (`admittedProjection`) can miss a reservation made in between.
@@ -270,11 +272,12 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
   the lookup returned, and a `host-failure` refusal also lists what to check, without claiming which one failed, and
   hands back a retry.
 
-- _Approach:_ A `host-failure` refusal is the remedial `invalid-input` error 2.2 uses, its `remedy` text listing what
-  to check and its `argv` re-running local prepare; any other blocked or ambiguous result is a plain error whose
-  message carries what the lookup returned. Prepare returns them so wherever it meets the lookup, its pass-judgment
-  step ahead of replay included. `resolveLocalPolicyTarget`'s other callers, the native frontline pass judgments and
-  the lane read, get the richer message and keep their own handling.
+- _Approach:_ A `host-failure` refusal is a remedial `invalid-input` error through the same `localPrepareAdmissionRemedy`
+  mapping as 2.2, its `remedy` text listing what to check and its `argv` re-running local prepare with the submitted
+  request; any other blocked or ambiguous result is a plain error whose message carries what the lookup returned.
+  Prepare returns them so wherever it meets the lookup, its pass-judgment step ahead of replay included.
+  `resolveLocalPolicyTarget`'s other callers, the native frontline pass judgments and the lane read, get the richer
+  message and keep their own handling.
 
 - _Note:_ The remedy is shipped text: an authenticated `gh`, a reachable origin, and the commits the detail names in
   the local repository; or turning standard review off with `review.standard_sources: []`, which does not end a
