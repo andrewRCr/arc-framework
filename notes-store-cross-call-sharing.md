@@ -313,6 +313,32 @@ The planning and review history of this work unit.
   both ended loops' findings as background. Its brief carries the 7:21 pm bar as scoped at 8:29 pm.
 - **The held capture was approved** (Owner, 9:09 pm CT: "yes") and routed to the personal inbox's Errand section as
   `ea5e814b`. It says the mismatch was read at source and not run.
+- **Pass 3, over the limit,** returned 9:28 pm CT: 10 findings (reviewer: 5 major, 5 minor); runner independent;
+  report kept as `7360d264….md`, prompt `5efc9e83….md`, reviewed draft `96729699….md`, notes `3bd78626….md`.
+  Verified by the primary: 3 material from 2 causes, 7 corrections (two regraded from major). Material by pass under
+  the 7:21 pm bar: 10, 9, 3; the reviewer's majors: 16, 9, 5. The pull's skip withstood the pass.
+- **Pass 3's dispositions, approved whole, with a fourth pass** (Owner, 10:43 pm CT: "yes, agreed - as recommended",
+  then "incl the 4th pass"). Every action is a fix in place, tagged local correction. Q is the report's number:
+    - F1 (Q1) and F2 (Q3), material, decision 46's fold. **Decision 70** (option 1 of three put to the Owner as a
+      design question on a recurring cause, amending 46 and 47): a transition record's version stays today's, its
+      own blob, since a checkout's retirement stamp holds it (`readRetiredOrigin`, `huskEvidenceMatches`) and sync
+      compares versions; a change to a unit's former names or current name alone is a stated limit. The options set
+      aside were settling the extended version's rules, and binding applies another way, each a return to shaping.
+    - F3 (Q5), material, D22's text: every measured command asserts an output only its work gives, the inbox
+      selectors a distinct seeded row each. Third pass to find a command missing its assertion.
+    - F4 (Q2), correction (reviewer: major): a former name shaped like a UID is not resolved once the fallback goes;
+      stated beside the removal and in § Open.
+    - F5 (Q4), correction (reviewer: major), and F8 (Q8), correction: two more known differences between the two
+      session-context scans. **Decision 63 stands**, with its differences listed as the known ones and not a complete
+      list, by the Owner's choice; the read session is named the ref store's.
+    - F6 (Q6) and F7 (Q7), corrections to the primary's own pass 2 folds: the migration's window, and a ref changed
+      and restored within one merge, each a stated limit.
+    - F9 (Q9) and F10 (Q10), corrections: the repeatability fixtures named, two function names.
+- **Pass 3 recorded** as `draft-readiness` 5 (`sha256:b5e70fcc…`), with its over-limit approval and no stop reason.
+- **Main moved** to `85ab361961`, and `git-read-reuse` landed and is archived. The draft's source claims are at
+  `a6cb1bece0`; the spec stage re-reads them on main.
+- **Pass 4, over the limit,** launched 10:45 pm CT on the Owner's 10:43 pm approval, on the same runner and clone setup,
+  with all three passes' and the three rounds' reports and what was changed for each by locus.
 
 ## Moved from the draft at its consolidation
 
