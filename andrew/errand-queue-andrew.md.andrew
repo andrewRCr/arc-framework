@@ -2,16 +2,6 @@
 
 ## Queue
 
-### **Make archive's retry after a publication failure select the archived generation, not the slug**
-- _Inbox:_ `personal`
-- _Rank:_ `a4`
-- _Id:_ `252d29ff`
-
-### **Let a UID-directed verb select one owner when a cohort and a work unit share a UID**
-- _Inbox:_ `personal`
-- _Rank:_ `a5`
-- _Id:_ `8ab08864`
-
 ### **Refuse at write admission a work-item create or rename over conflicted completed history or a completed cohort's name**
 - _Inbox:_ `personal`
 - _Rank:_ `a6`
@@ -21,11 +11,6 @@
 - _Inbox:_ `personal`
 - _Rank:_ `a7`
 - _Id:_ `14ea0441`
-
-### **Widen `600914fa`'s explained-progression arm to every close since the seed**
-- _Inbox:_ `personal`
-- _Rank:_ `a9`
-- _Id:_ `177ed4f4`
 
 ### **Revalidate a rename move's settlement against its stamped branch and HEAD**
 - _Inbox:_ `personal`
@@ -76,11 +61,6 @@
 - _Inbox:_ `personal`
 - _Rank:_ `aJ`
 - _Id:_ `ac713620`
-
-### **Find why a checkout holding a withheld file costs about 1.1 s on every fan-out visit**
-- _Inbox:_ `personal`
-- _Rank:_ `aK`
-- _Id:_ `c4d866c7`
 
 ### **Split `active/in-flight/` by kind and leave paused items out of the default view**
 - _Inbox:_ `personal`
