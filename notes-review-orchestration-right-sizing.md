@@ -547,7 +547,7 @@ The draft holds each decision, by subject. Settled so far:
   `recordHostedAwaitAttempt` and `consumedPass` as above; `BASE_REF_CHANGED_EVENT` and `BASE_REF_FORCE_PUSHED_EVENT` are
   both in GitHub's timeline enum, read from its schema. The draft and cohort record were searched for the replaced
   wording, and none remains.
-- The author's walk of the rewritten answer before the second narrow check, 7:50 to 8:15 pm CT, after ARC's
+- The author's walk of the rewritten answer before the second narrow check, 7:40 to 7:58 pm CT, after ARC's
   post-compaction recovery. Every history Carried to the spec lists reproduces under the rule as worded (script sha256
   `0106c379f44a7496215d094dc5c63fbabce3296cc292b751ff8a4d91ded57325`, results
   `784993e0b0244bd01b67b9bc8e3afb121a071620f40ec788b1ac20c081813d23`, kept in the run folder under
@@ -561,3 +561,15 @@ The draft holds each decision, by subject. Settled so far:
   retargeted passes both observations of the configured base, and a provider that began reading before the request, as
   an automatic review at the push can, read at a moment the first observation does not bound. `observeHandle`, the
   adapters' observation without a request, has no caller.
+- Both gaps decided (the Owner, 8:01 pm CT, "yes, agreed", on the author's ask): the hosted read's rule gains a third
+  condition, that the pull request still targets the base its request was admitted against when the completion is
+  accepted; and the fourth limit is widened to a read made against a base neither observation saw, with the provider
+  that began reading before its request as its third way in. Told to the Owner with that ask: each look's prompt, report
+  and kept versions are in the unit's run folder and not in the two folders `adversarial-review` names under the
+  identity root; the second check's brief quotes the 7:21 pm bar's (a) and (c) as its grading bar, where the method
+  sends its prompt template unchanged; and the increment check's result for the 7:58 pm save was not captured. Author
+  grounding of these folds: `readHead` in `GhHostedReviewPort` fetches the pull request and returns `head.sha`;
+  `observeSince` in `CodexHostedAdapter` keeps reviews and comments at or after the request's `createdAt`, and
+  `CodeRabbitHostedAdapter`'s does the same with its request artifact's time. The walk's script holds both new
+  histories: a retarget left in place is refused under three conditions and credited under two, and the early read is a
+  starting point crediting `A feature; D policy` to a reader shown `A feature`.
