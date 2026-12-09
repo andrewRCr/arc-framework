@@ -130,3 +130,23 @@
 
 - _Captured during:_ `plan-segmentation` pre-publication review, 2026-09-08.
 
+### `[ ]` **Flag a planned unit likely to decompose before it is put in play**
+- _Created:_ `2026-12-09`
+- _Id:_ `edba3208`
+
+- _Observation:_ On 2026-12-09 `test-suite-contention-hardening` proposed a four-unit split as its first planning move,
+  and `review-orchestration-right-sizing` extracted a member after its spec review. Each arrived after the Owner had
+  planned around one unit, so the plan absorbed new units mid-flight. TSCH was visible in advance: a 2 KB draft against
+  58 KB of inbound entries (26, across five subsystems), one of which (`913378b3`) had already asked for a decomposition
+  assessment. A read of every planned unit's inbound bytes against its draft bytes that morning found six more past 5x:
+  `wu-lifecycle-state-model` 45x (25 entries), `delivery-correction-convergence` 12x,
+  `verification-falsification-contract` 10x, `workflow-eval-harness` 9x, `review-request-contracts` 6x (27 entries) and
+  `task-list-conventions` 6x. The ratio catches bucket units. It does not catch a unit like right-sizing that grows into
+  one large coupled design; there the signal is a size forecast past the class bounds.
+- _Approach:_ A signal ARC computes for planned units, at an inbox drain, in a backlog listing and before `arc start`:
+  the inbound-to-draft ratio and entry count, how many subsystems the inbound entries span, and, once a forecast exists,
+  the forecast against the class bounds. A flagged unit gets `assess-boundary-fit` before it starts, so the plan counts
+  its members from the start. Until then, project-manager.ARC computes the ratio and the forecast by hand at each drain
+  and before a planned unit starts (Owner, 2026-12-09, 7:20 am CT); that practice is removed when this lands.
+- _Captured during:_ project-manager.ARC's check of TSCH's cut map, 2026-12-09.
+
