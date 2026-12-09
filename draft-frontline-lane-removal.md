@@ -7,15 +7,15 @@
     - **Amended 2026-12-09** (the Owner's decision of 2026-12-08, 3:28 pm CT, relayed by `project-manager.ARC`): the
       boundary is designed for stored state generally, so that `delivery-rebuild-continuity`'s Candidate deletion and
       `review-orchestration-right-sizing`'s shape changes go behind it instead of each designing its own crossing.
-- **State:** Draft — the boundary's rules are decided (the Owner, 2026-12-09, 7:34 am CT); its remaining detail and the
-  deletion's open points are next.
+- **State:** Draft — the design is settled (the Owner, 2026-12-09, 7:34 and 7:49 am CT); at the readiness check, with
+  the cut open.
 - **Created:** 2026-12-08
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing. Scope is known; the open items are detail design (Open).
+- **Readiness:** maturing, at the readiness check. Scope is known and the design is settled; the cut is open.
 - **Depth and Class:** depth `high`; `Heavy` holds. The design is composed, not invented: the store already keeps an
   ordered format number beside every record, and Git's `repositoryformatversion`, protocol-buffer field rules and
   event-store upcasters are the idioms it follows.
@@ -34,15 +34,14 @@
       (rule 5); rule 4's wording, present where it holds something and left out where it is only shown; cleanup never
       reading "cannot read" as "missing"; no change moving a record an older sweep reads; a newer kind recognized from
       `formats`; and any change an older parser rejects raising the format.
-    - The store seam, agreed with `store-cross-call-sharing` and `primary.ARC` (Open, The store seam).
+    - The store's read path, agreed with `store-cross-call-sharing` and `primary.ARC` and checked against git read
+      reuse at source (Seams agreed); the records this unit changes off the store, traced (Who crosses it).
     - What waits for the boundary: narrowing and removal only, with the inventory (Delivery shape); in force for the
       project (the Owner, 2026-12-09, 7:48 am CT, on `project-manager.ARC`'s line).
     - The lane field, the removed config keys, the `outcomes` namespace's files and records one person's checkouts
       share (the Owner, 2026-12-09, 7:49 am CT; Details decided).
-- **Open:** listed under Open; the largest are the namespaces off the store one by one and the references from outside
-  the review family.
-- **Next:** the namespace list, the outside references and the git read reuse seam by trace; then the 63 moved
-  exports' plan and the ADR dispositions, toward readiness.
+- **Open:** the cut, at readiness. Detail under settled rules is carried to the spec with its reasons.
+- **Next:** the readiness check and the owner's pass over inbound `d8f2bc80`, then the cut.
 
 ## Problem
 
@@ -61,13 +60,25 @@ opt-in. The lane's removal was planned there as mostly deletion. Four design rev
   (`createNativeLocalSourceSweepRecords`), and nothing retires a unit's review state.
 
 Any change that takes something away from a stored shape meets both: this unit's deletion,
-`review-orchestration-right-sizing`'s record changes (its D1.17), the planning-pass record changes split from it on
+`review-orchestration-right-sizing`'s record changes (its D1.17), `planning-review-records`' changes, split from it on
 2026-12-09, and `delivery-rebuild-continuity`'s removal of the Candidate. The cause holds after the first public release
 too, since several builds against one store is any team's normal case.
 
 **Success signal.** `arc review frontline` and the frontline settings no longer exist, and source, tests and shipped
 content no longer name the lane. A unit that crosses the boundary in the middle of its review reaches
 `candidate-publish-ready` again by attesting and reviewing on the new build, with no hand edit of a record.
+
+**Success signal for the boundary** (added 2026-12-09 with the wider scope):
+
+- On the boundary's build, before any kind is raised, every record in this repository's store reads as it did,
+  the 2026 Q4 archive's review records among them.
+- With a kind raised, its older records read as absent with no diagnostic, and a write at an absent record's key, a
+  create-only kind's included, succeeds.
+- A boundary build that meets another owner's newer record leaves it out of what it only shows, keeps what it holds
+  (the sweep keeps the pin), and names a newer build in its remedy; a build from before the boundary fails closed on
+  it.
+- After the deletion, lifecycle commands on archived units and on a unit that crossed mid-review run without a store
+  diagnostic.
 
 ## Design
 
@@ -186,7 +197,7 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
 
 | Unit                                | What crosses                                              | Arm           |
 | ----------------------------------- | --------------------------------------------------------- | ------------- |
-| This unit                           | Kinds with frontline shapes; `operations` and `in-flight` | raise, retire |
+| This unit                           | Four kinds; `in-flight`, `operations`, dispositions       | raise, retire |
 | `review-orchestration-right-sizing` | The kinds in its D1.17 table, on both store arms          | raise, retire |
 | `planning-review-records`           | `review/adversarial-pass`'s key and typed content         | raise, retire |
 | `delivery-rebuild-continuity`       | The Candidate record                                      | removed kind  |
@@ -196,21 +207,36 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans").
 
 - **This unit's kinds.** `review/evidence` (its stored policy request keeps `lane` and `frontlineActive`),
   `review/integration-boundary` (two `FrontlineResolveRequestSchema` values and a reservation holding routing reasons),
-  `review/outcome` (`FrontlineOutcomeBindingSchema`) and `review/decision` (the `lane-skip` choice). Off the store,
-  `operations` and `in-flight` (`PortableFrontlineAdmissionSchema`, `BoundFrontlineResponseBindingSchema`), and the
-  `outcomes` namespace, which no build reads after the removal. Whether `review/candidate` embeds a frontline shape is
-  unread.
+  `review/outcome` (`FrontlineOutcomeBindingSchema`) and `review/decision` (the `lane-skip` choice). Whether
+  `review/candidate` embeds a frontline shape is unread.
+- **This unit's records off the store** (traced 2026-12-09). Three stores change; the receipt ledger, `sources` and
+  `identity` carry no frontline shape and stay as they are, and no build reads `outcomes` after the removal.
+
+  | Store                   | Frontline shapes                                      | Read across owners       |
+  | ----------------------- | ----------------------------------------------------- | ------------------------ |
+  | `in-flight`             | `frontline-run`, its `responseBinding`, lane progress | `parseCleanupRecord`     |
+  | `operations`            | the same, `frontline-phase`, lane-attempt authority   | `readOperationSnapshot`  |
+  | `evidence` dispositions | `frontline` source, `frontlineBinding`, a policy lane | `listDispositionRecords` |
+
+  Each store's own reads (`NativeReviewInFlightStateStore.parse`, the operations store's `parseRecord`,
+  `parseApprovedDispositionRecord`) take rule 2 for an older record; the cross-owner reads take rule 4, the sweep's as
+  a holder, and disposition enumeration, which only selects and already skips a record it cannot parse, as one shown.
 - **What a unit in the middle of its review pays at a raise.** It loses the raised records and redoes its review from
   where they began: at most re-attestation and a fresh review, and a hosted request again where its source is hosted.
   Both refusals it meets are recovered by attesting today (`arc publish`'s "The current Candidate identity is absent
   or stale; re-attest it.", the integration checkpoint's `candidate-missing`). The boundary landing alone raises
   nothing, so no unit pays then.
+- **Who pays, today.** On 2026-12-09 two items hold review records other than planning passes, both Errands:
+  `portability-verdict` and `increment-related-tests` (a read of the store's work-item refs). A unit at its
+  integration checkpoint also loses a stored settlement plan's references: settlement marks an action whose
+  disposition or source record is missing as `missing` and stops, naming it. Each raising unit counts who pays at its
+  own integration (the rollout step).
 
 ### Delivery shape
 
 - **The cut the seams suggest.** The boundary (store layer and the Git-common-directory stores; estimated 600–1,500
-  changed lines, unsized until its detail settles; `Heavy`: a contract others build on, costly if wrong) and the
-  deletion (at least 13,400 gross lines; `Heavy` on scale).
+  changed lines, which its spec sizes; `Heavy`: a contract others build on, costly if wrong) and the deletion (at least
+  13,400 gross lines; `Heavy` on scale).
 - **For the split.** Rule 6: the boundary must be in base before the deletion's first raise.
   `delivery-rebuild-continuity` and `planning-review-records` can build on it without waiting for the deletion.
 - **What the split does not move.** `review-orchestration-right-sizing` lands after the deletion either way (its
@@ -234,7 +260,7 @@ verified at the cited passages):
 
 | Work                                         | Stored change                                       | Class     |
 | -------------------------------------------- | --------------------------------------------------- | --------- |
-| This unit                                    | Frontline shapes out of four kinds, two namespaces  | narrowing |
+| This unit                                    | Frontline shapes out of four kinds and three stores | narrowing |
 | `review-orchestration-right-sizing`          | Its D1.17 table                                     | narrowing |
 | `planning-review-records`                    | `review/adversarial-pass`'s key and typed content   | narrowing |
 | `delivery-rebuild-continuity`, re-scope      | The Candidate record removed                        | removal   |
@@ -257,8 +283,8 @@ verified at the cited passages):
   `dce8b4db`, `ac713620`).
 - **Two additions to check before they build.** `delivery-gates/` renamed to `delivery-checkouts/`: whether an older
   build's cleanup releases what it can no longer find there (rule 5's relocation hazard). `stub-mint-to-launch`'s claim:
-  claims are one person's records read by all their checkouts on different builds, so rule 4's "another owner" does not
-  reach them (Open).
+  claims are one person's records read by all their checkouts on different builds, so its stop reaches every older
+  checkout of that person, and it takes the boundary's rollout step (Details decided).
 
 **Rollout once the boundary lands.** Live worktrees on older builds need not merge base before the first raise to stay
 safe: every path a pre-boundary build takes on a newer record fails closed — `unknown-format-version` before parsing,
@@ -334,11 +360,28 @@ anyway"):
       reaches every older checkout of the person, an addition there takes the same rollout step as the boundary.
       `stub-mint-to-launch`'s new `claims/groom` purpose is the first case.
 
-### Open
+### ADR dispositions
 
-- **The namespaces off the store, one by one.** Which stores apply rule 5 for this unit and its consumers (this unit:
-  `in-flight` and `operations`).
-- **The store seam.** Rule 2 changes `decodeRecord` and write admission for create-only kinds. Agreed with
+- **The version boundary** (rules 1–7): **a new ADR** this work delivers. It fixes a data-model contract for every
+  stored kind, weighed against a store-wide epoch and a per-format directory, and later format changes will ask why it
+  is shaped so (criteria 1, 2 and 4). Delivered by the boundary's unit if the cut splits it out.
+- **The frontline lane's removal**: **a new ADR** this work delivers (inbound `d8f2bc80`). No ADR records the lane;
+  `local-review-default`'s ADR records only the local default. Removing a review lane changes the review model's
+  structure, was weighed against an inert lane and against keeping every stored schema, and is the decision a later
+  second reviewer would revisit (criteria 1, 2 and 5).
+- **The lane field kept with one value**: covered by the removal's ADR, which records it as kept for a later lane.
+- **Narrowing waits for the boundary; additions may land**: covered by the boundary's ADR (its rollout).
+- **The refinements settled by trace** (rule 4's wording, cleanup never reading "cannot read" as "missing", no record
+  moved under an older sweep, newer kinds recognized from `formats`, strict shapes raising the format, the on-branch
+  arm's format): covered by the boundary's ADR.
+- **Configs naming the removed keys keep today's warning**: `none`, temporary under the pre-release posture.
+- **The `outcomes` namespace's files stay**: `none`, a tactical choice.
+- **Records one person's checkouts share**: covered by the boundary's ADR, as its stated limit.
+- **The delivery shape and the cut**: `none`; a planning decision, recorded here and in the cohort record.
+
+### Seams agreed
+
+- **The store's read path.** Rule 2 changes `decodeRecord` and write admission for create-only kinds. Agreed with
   `store-cross-call-sharing` (its session, 2026-12-09, 7:40 am CT): `decodeRecord` stays the decode site, its
   command-held read session keeps "absent" as an outcome like any other, and its spec runs the oldest-format check
   before both the full decode and its new validation of records a placement filter excludes, so an excluded older
@@ -346,17 +389,30 @@ anyway"):
   reference a read may then find absent, as today; the boundary does not change lookups. Agreed with `primary.ARC` for
   `store-replay-linear` (#1494; 7:41 am CT): its change replay never calls `decodeRecord`, so a record below the oldest
   format it reads still appears in `store.changes` with its version and raw content while listings and reads find it
-  absent. Before release that touches only unprojected review and delivery kinds. Still to check at source: the landed
-  git read reuse.
-- **References from outside the review family.** Partly traced (2026-12-09): with the Candidate record absent,
-  `arc publish` refuses and points to `arc attest`; status warns and withholds the integration boundary; applicability
-  resolution returns `candidate-unavailable`; delivery's entry adapter reads it as none and its inspector compares that
-  with the boundary. The checkpoint's composition throws "The managed Candidate record disappeared during checkpoint
-  composition" (`checkpoint-composition.ts`), which reads as a race guard behind an earlier `candidate-missing`, still
-  to confirm. Delivery's review-fix continuation carries a `dispositionSetId`. Still unread: delivery plans, state and
-  authoring, Errand records, and saved actions that name a review verb.
-- **How many units pay.** Count the units with live review records at each raise, at readiness.
-- **The ADRs.** The boundary's own ADR (rule 7), and the lane removal's disposition (inbound `d8f2bc80`).
+  absent. Before release that touches only unprojected review and delivery kinds. Git read reuse (#1487) reads records
+  through `decodeRecord` (`readManyRefRecords`, `read-uid.ts`); only its slug lookup reads ref metadata without it, as
+  above, and its in-process lookup capture (`lookup-trees.ts`) predates it and keeps no decoded record.
+
+### Carried to the spec
+
+Each is detail under a settled rule, where two engineers would build the same thing once the trace is done.
+
+- **The 63 moved exports' classification** (What goes), with `review-evaluator-launch`'s reuse of the process runner
+  and `naming-conventions`' rename sweep re-read by whichever lands second.
+- **Each reader's missing-record path.** The rule is settled: an absent record reads as missing, and the unit recovers
+  by attesting. Traced so far: `arc publish` refuses and points to `arc attest`; status warns and withholds the
+  integration boundary; the checkpoint refuses `candidate-missing` with an attest remedy before composition, whose
+  later Candidate read is the same cached read, and reports `composition-unavailable` if composition throws;
+  applicability resolution returns `candidate-unavailable`; delivery's entry adapter reads none; a stored settlement
+  plan's action whose record is missing is invalidated as `missing` and settlement stops. To check: that settlement's
+  remedy, a publication boundary's saved `nextAction.interactionText` naming a removed verb, and delivery and Errand
+  records' references, where no reference to a review record was found but the search was not exhaustive.
+- **Whether `review/candidate` embeds a frontline shape,** which decides whether it raises with the others.
+- **The registry field's name and where each store's version check sits,** at the parse sites named above.
+
+### Open
+
+- **The cut** (Delivery shape): decided by the Owner at readiness.
 
 ## Traced
 
@@ -405,7 +461,7 @@ Measured at `a6cb1bece0`.
   edit, so the total is unknown above that floor, and what surviving files use moves and is not deleted.
 - 36 of the 117 shared source files import a lane-named module, and 16 name the lane more than 15 times
   (`handlers/review.ts` 158, `review-command-envelope.ts` 62, `pre-publication-request.ts` 60).
-- The boundary is estimated at 600–1,500 changed lines and is sized once its open detail settles.
+- The boundary is estimated at 600–1,500 changed lines; its spec sizes it.
 
 ## Evidence
 
@@ -445,7 +501,7 @@ Measured at `a6cb1bece0`.
   `review/adversarial-pass` behind it.
 - `review-source-authority` builds after this unit: its three design sections are written against the frontline lane,
   and its inbound entries on frontline targets and outcomes (`c7d9455d`, `26b6845e`) go moot with it.
-- The store's read path (Open, The store seam): `store-cross-call-sharing`, `store-replay-linear`, and git read reuse.
+- The store's read path (Seams agreed): `store-cross-call-sharing`, `store-replay-linear`, and git read reuse.
 - `review-evaluator-isolation` and `review-root-placement` own the review roots and the Git common directory's review
   namespaces' placement; rule 5 changes what those namespaces' stores do with another build's records.
 - `review-evaluator-launch` may reuse the frontline process runner (What goes); whichever lands second re-reads the
