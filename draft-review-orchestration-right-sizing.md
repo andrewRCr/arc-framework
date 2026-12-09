@@ -520,13 +520,18 @@ the fix check's fourth round left open at 6:28 pm CT was decided at `create-spec
   a pair: a request and its receipt name the head and no diff base (`HostedTargetSchema`; `CodexHostedAdapter.request`
   and `observeSince`; `summaryCompletesHead`), and which diff a provider reads is unknown. The rule assumes that a
   provider read the pull request's own diff, the head against its merge base with base, at some moment between the two
-  observations. Both observations are new: today each step checks the head only (each adapter's `request` calls
-  `readHead`, and `observeHostedReview` returns `stale-target` for a moved head). Otherwise, where base took a commit
-  the change also holds or was seen rewound, the read is not a starting point, and nothing tries to say what it covered.
-  A refused completion is still a completed look: its findings are verified and disposed like any look's, and it counts
-  against the ceiling, as `recordHostedAwaitAttempt` counts a clean or findings result today (`consumedPass`). It gives
-  no coverage: closure does not read it as a concluded read, an earlier starting point stands if there is one, and a
-  fresh read follows by the rule above. Where a source can read a difference (`delegated-agent`;
+  observations. Both observations of the base tip are new. Today a request is admitted only where the pull request is
+  open and targets the configured base, or a delivery member's own (`resolveHostedProgressContext`), and its head is the
+  one requested (each adapter's `request` calls `readHead`); a completion is accepted only against an acknowledged
+  request (`resolveHostedAwaitResult`); and accepting it checks the head only (`observeHostedReview` returns
+  `stale-target` for a moved head). An observation that cannot be made stops the command with a retry, as a comparison
+  that could not run does, and where either observation finds no single merge base the read is not a starting point.
+  Otherwise, where base took a commit the change also holds or was seen rewound, the read is not a starting point, and
+  nothing tries to say what it covered. A refused completion is still a completed look: its findings are verified and
+  disposed like any look's, and it counts against the ceiling, as `recordHostedAwaitAttempt` counts a clean or findings
+  result today (`consumedPass`). It gives no coverage: closure reads it neither as the latest complete pass nor as a
+  concluded read, it does not meet the lane's bar whatever it found, an earlier starting point stands if there is one,
+  and a fresh read follows by the rule above. Where a source can read a difference (`delegated-agent`;
   `selectDeltaReviewSources`), that is the difference from the last starting point. Where only hosted sources exist, or
   no earlier read stands, it is a complete pass at the current head under the lane's own rule: below the ceiling it
   runs, and at the ceiling the look's ask offers another complete pass or an accepted stop (What ends a review lane). A
@@ -536,12 +541,13 @@ the fix check's fourth round left open at 6:28 pm CT was decided at `create-spec
   pull-request landings on `main` from 2026-10-02 to 2026-12-08, counting a landing whose merge base with `main` lay off
   `main`'s first-parent line; it misses a branch that later merged base. So a refusal is expected near never for a
   singleton or an Errand, and on a stack once per lower-member landing that falls inside a hosted pass on the member
-  above, which is the rebuild's to price. Each refusal costs one local read of the difference, with no ask unless it
-  finds something; for a project with only hosted sources it costs one more metered complete pass, and one ask where
-  that pass is at the ceiling. Turned down: the completion-time base, since a commit range that shrinks can leave a net
-  diff that grows: where the head adds a path and later removes it, and base takes the adding commit during the pass,
-  the landing gains a deletion no reader was shown and that rule carried it (narrow check, finding 1); and the merge
-  base at the request, which credits a read with commits base had taken before the provider read.
+  above, which is the rebuild's to price. Each refusal costs one more read: the difference, read locally with no ask
+  unless it finds something, where a local source exists and an earlier starting point stands; otherwise a complete
+  pass, metered where the source is hosted, and one ask where that pass is at the ceiling. Turned down: the
+  completion-time base, since a commit range that shrinks can leave a net diff that grows: where the head adds a path
+  and later removes it, and base takes the adding commit during the pass, the landing gains a deletion no reader was
+  shown and that rule carried it (narrow check, finding 1); and the merge base at the request, which credits a read with
+  commits base had taken before the provider read.
 - The fourth limit (the Owner, 7:09 pm CT; reworded at 7:37 pm CT after the narrow check's finding 2): a base that
   changes and returns between a hosted pass's two observations. Where base takes one of the change's commits, the
   provider reads, and then base is rewound or the pull request is retargeted to another base and back, the two
@@ -614,9 +620,11 @@ What this unit decides on that basis:
   stop, are made in a look's ask and need a route on every vehicle, a published singleton included; `code-review` §
   Stop line says today that a published singleton takes no new Owner stop.
 - Closure reads one chain: the latest complete pass, then every concluded read from its head to the current head, each
-  with all findings disposed and their responses performed. A retained earlier attempt does not settle a lane by
-  itself, as `projectHostedReservationDischarge` allows today. Closure is not the comparison: the chain says whether
-  every look is finished, and the comparison says whether the last read still describes what would land.
+  with all findings disposed and their responses performed. A retained earlier attempt does not settle a lane by itself,
+  as `projectHostedReservationDischarge` allows today. A hosted completion refused as a starting point is neither that
+  complete pass nor one of those reads, and its own findings and their responses are finished like any look's before the
+  chain closes (The rule, A hosted read's base). Closure is not the comparison: the chain says whether every look is
+  finished, and the comparison says whether the last read still describes what would land.
 - An unconsumed Owner decision for an additional complete pass keeps the review open (`9021e687` and `5d49a058`, from
   `review-evaluator-isolation`; the Owner, 3:57 and 4:13 pm CT there, 4:14 and 4:49 pm CT here). Closure reads the
   stored decision wherever closure is read, before every act that publishes or lands (The rule, above). The decision
@@ -955,13 +963,14 @@ Read from the code; this decides nothing:
   complete pass.
 - What ends a review lane (the Owner, 2026-12-08). A lane ends by itself when the bar is met: a complete pass with no
   critical or major finding, and clean reads of its fixes, wherever the ceiling stands and with no ceiling ask
-  (`85478006`). At the last allowed pass, a pass that found critical or major findings offers another complete pass or
-  an accepted stop in its own ask (`0c9a1d94`; retires working-memory `6f4872a6`). Under `incremental` routing, policy
-  still closes the lane once the fix reads converge, but the ask states that and shows the pass's critical and major
-  count, and the session recommends another complete pass when the count warrants one; no threshold is added
-  (`1b34b29e`). One counter is shown: complete passes against the ceiling. Fix reads are listed under their pass,
-  uncounted and uncapped, bounded by the recurrence stop; the internal attempt number (`logicalPass`) leaves what the
-  Owner sees; whether it also leaves the records is for the spec, since shapes can change behind the boundary (The
+  (`85478006`). A hosted completion refused as a starting point does not meet the bar, whatever it found (After the head
+  moves, A hosted read's base). At the last allowed pass, a pass that found critical or major findings offers another
+  complete pass or an accepted stop in its own ask (`0c9a1d94`; retires working-memory `6f4872a6`). Under `incremental`
+  routing, policy still closes the lane once the fix reads converge, but the ask states that and shows the pass's
+  critical and major count, and the session recommends another complete pass when the count warrants one; no threshold
+  is added (`1b34b29e`). One counter is shown: complete passes against the ceiling. Fix reads are listed under their
+  pass, uncounted and uncapped, bounded by the recurrence stop; the internal attempt number (`logicalPass`) leaves what
+  the Owner sees; whether it also leaves the records is for the spec, since shapes can change behind the boundary (The
   head-bound model). A cause's looks are counted across approved fixes: only the Owner's explicit decision on the cause
   restarts the count, and approving a repair does not (`16043aec`; retires working-memory `c61e28de`). Under
   `full-final` (the Owner, 12:38 pm CT, after answering in `applicability-by-head-movement`'s session at 12:28 pm that
