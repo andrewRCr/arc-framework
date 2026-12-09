@@ -457,7 +457,6 @@ returns `restart` if any no longer holds its captured tip, as the locked path do
     1. A lock held past the wait. Today the pull is refused `lock-held` (`pull.ts`); with the skip it completes.
     2. The sync deadline expiring at that ref's lock (`bindDeadline` throws `RefSyncDeadlineError` there). With the skip
        the pull carries on to its next Git call or lock, which enforces the same deadline.
-    
 - A ref that another process changes between the pull's capture and the re-read restarts the pull, as today. The re-read
   comes after the last ref's turn, so it covers a longer span than each ref's own lock did; a ref that changes after it
   is the case today's pull has after its lock. The restart fires when a store write or another pull lands on a skipped
