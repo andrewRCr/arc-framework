@@ -211,7 +211,7 @@ it.each([
   ["unreadable", "unreadable-artifact", "work-item/meta", "Another meta cannot be decoded. Restore the inventory."],
   ["diagnostic", "malformed-artifact", "work-item/meta:other", "Another meta cannot be decoded. Repair the other metadata."],
   ["missed", "unreadable-artifact", "work-item/meta",
-    "The lifecycle inventory missed records. Repair the work-unit inventory, then retry."],
+    "The lifecycle inventory missed records. Repair the design-unit inventory, then retry."],
 ] as const)("refuses incomplete stored lifecycle inventory with its remedy: %s, and is ready once complete", async (mode, code, path, message) => {
   const h = await fixture({ state: "Shipped" });
   const list = h.store.list.bind(h.store);
@@ -296,7 +296,7 @@ it.each([["unreadable fields", "fields"], ["unresolved conflicts", "conflicts"]]
     expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "invalid", payload: {
       facts: [{ code: "malformed-artifact", message: fault === "fields"
         ? "Metadata fields for `example` could not be read. Repair the design unit's metadata fields, then retry."
-        : `The stored work-unit metadata has unresolved conflicts.${describeRecordConflicts([h.primary.reference])}` }] } });
+        : `The stored design-unit metadata has unresolved conflicts.${describeRecordConflicts([h.primary.reference])}` }] } });
     faulty = false;
     expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "ready" });
   });

@@ -109,7 +109,7 @@ describe("canonical integration settlement plan", () => {
     expect(() => composeCandidateResponseConfirmationAction({
       ...action,
       deliveryMember: { ...action.deliveryMember, workUnitId: "other" },
-    })).toThrow(/must match the Candidate work unit/u);
+    })).toThrow(/must match the Candidate design unit/u);
   });
 
   it("retains every exact hosted-settlement API input", () => {

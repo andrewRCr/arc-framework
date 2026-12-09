@@ -90,14 +90,14 @@ describe("formatErrandCheckCaveats", () => {
           reason: "uncommitted-probe-disagreement",
         },
       ],
-      notes: ["Originating work unit name was unavailable; self-exclusion fell back to worktree/meta path matching."],
+      notes: ["Originating design unit name was unavailable; self-exclusion fell back to worktree/meta path matching."],
     });
 
     expect(lines).toEqual([
       "feat/wu-a  skipped  marked location-ambiguous  (/repo.wu-a)",
       "feat/wu-local  skipped  marked indeterminate  (no worktree)",
       "feat/wu-b  caveat  probe indeterminate  (/repo.wu-b)",
-      "Originating work unit name was unavailable; self-exclusion fell back to worktree/meta path matching.",
+      "Originating design unit name was unavailable; self-exclusion fell back to worktree/meta path matching.",
     ]);
   });
 });

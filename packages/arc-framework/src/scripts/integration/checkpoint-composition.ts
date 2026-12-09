@@ -437,7 +437,7 @@ async function readLifecycleArtifactFacts(
     return [{
       code: "unreadable-artifact",
       path: metaPath,
-      message: "The work-unit meta could not be read, so its lifecycle artifacts are unverified.",
+      message: "The design-unit meta could not be read, so its lifecycle artifacts are unverified.",
     }];
   }
   return lifecycleArtifactFacts(content, metaPath);
@@ -1438,7 +1438,8 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       }
       const lifecycleVersion = lifecycleRecordVersions.get(JSON.stringify([workUnit, statusSummary.lifecycle.storageVersion]));
       if (lifecycleVersion === undefined || lifecycleVersion === null) {
-        throw new Error("The work unit's lifecycle record version was not established. Read its lifecycle snapshot and recompose the checkpoint before retrying.");
+        throw new Error("The design unit's lifecycle record version was not established."
+          + " Read its lifecycle snapshot and recompose the checkpoint before retrying.");
       }
       const resolvedIdentity = await identity();
       if (resolvedIdentity === null) {

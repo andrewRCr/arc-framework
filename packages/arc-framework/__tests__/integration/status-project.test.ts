@@ -251,7 +251,7 @@ describe("arc status --project", () => {
         shipped: true,
       });
       expect(output.warnings).toContain(
-        `Branch \`${deliveryBranch}\` has no errand record or active work-unit meta; cleanup may be required.`,
+        `Branch \`${deliveryBranch}\` has no errand record or active design-unit meta; cleanup may be required.`,
       );
     },
   );

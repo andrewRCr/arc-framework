@@ -217,7 +217,7 @@ function destructiveEffect(operation: ErrandTerminalOperation): string {
     case "close": return "close and retire this Errand";
     case "abandon": return "abandon and retire this Errand";
     case "leave": return "preserve this Errand and remove its local occupancy";
-    case "promote": return "convert this Errand into a work unit";
+    case "promote": return "convert this Errand into a design unit";
   }
 }
 

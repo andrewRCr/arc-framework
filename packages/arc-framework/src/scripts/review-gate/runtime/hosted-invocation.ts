@@ -19,7 +19,7 @@ import { ReviewVehicleUnresolvedError } from "../../../lib/store/kinds/review/er
 /** The refusal a hosted review takes when neither its checkout nor its request names what it reviews. */
 export function hostedVehicleUnresolved(): ReviewVehicleUnresolvedError {
   return new ReviewVehicleUnresolvedError(
-    "Hosted review progress needs one active work unit or Errand, or a delivery member named as its vehicle.");
+    "Hosted review progress needs one active work item, or a delivery member named as its vehicle.");
 }
 
 /** Use the indexed request owner for replay, otherwise retain the existing fresh vehicle selection. */
@@ -37,11 +37,13 @@ export async function resolveHostedRequestInvocation(options: ReviewInvocationIn
   if (request.vehicle?.kind === "delivery-member") {
     const workUnitId = request.vehicle.workUnitId;
     const selected = await resolveNamedReviewWorkUnitInvocation({ ...input, workItem: undefined }, workUnitId);
-    if (selected.workItem === undefined) throw Object.assign(new Error(`The delivery member's work unit \`${workUnitId}\` `
-      + "is not stored. Name the member's stored work unit, then retry arc review hosted request -."), { code: "invalid-input" });
+    if (selected.workItem === undefined)
+      throw Object.assign(new Error(`The delivery member's design unit \`${workUnitId}\` `
+      + "is not stored. Name the member's stored design unit, then retry arc review hosted request -."),
+        { code: "invalid-input" });
     if (input.workItem !== undefined && !sameOwner(input.workItem, selected.workItem)) {
       throw Object.assign(new Error("The bound review work item does not match the delivery member's stored owner. "
-        + "Select the member's current work item and retry arc review hosted request -."), { code: "invalid-input" });
+        + "Select the member's current design unit and retry arc review hosted request -."), { code: "invalid-input" });
     }
     return selected;
   }

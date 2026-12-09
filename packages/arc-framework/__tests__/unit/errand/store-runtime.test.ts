@@ -268,9 +268,11 @@ it("opens a new Errand over completed generations, reads a live one beside them,
   expect(await readStoreErrand(options, "fix-it")).toMatchObject({ kind: "ready", record: { claimId: "a".repeat(32) } });
   await h.seedMeta("shipped", { state: "Shipped" }, { kind: "completed", quarter });
   expect(await readStoreErrand(opening, "shipped")).toEqual({ kind: "ready", record: null });
-  expect(await readStoreErrand(options, "shipped")).toMatchObject({ kind: "refused", reason: expect.stringContaining("belongs to a work unit") });
+  expect(await readStoreErrand(options, "shipped")).toMatchObject({ kind: "refused",
+    reason: expect.stringContaining("belongs to a design unit") });
   await h.seedMeta("held");
-  expect(await readStoreErrand(options, "held")).toMatchObject({ kind: "refused", reason: expect.stringContaining("belongs to a work unit") });
+  expect(await readStoreErrand(options, "held")).toMatchObject({ kind: "refused",
+    reason: expect.stringContaining("belongs to a design unit") });
 });
 it("keeps a conflicted generation's refusal, and a cohort's, when opening over a completed tie", async () => {
   const h = createLifecycleHarness(), opening = { store: h.store, identity: "alice", opening: true };

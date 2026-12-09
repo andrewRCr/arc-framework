@@ -145,7 +145,8 @@ export function changeRequestContinuation(
     + "Submit the `review-hosted-request` action unchanged.";
   const continuation = completedPasses === 0
     ? "for an Errand's first whole-target pass, re-run `arc review resolve -` from the Errand's own checkout with the "
-      + "opened pull request's target. Submit the `ready / hosted-request` action unchanged. For a work unit, " + status
+      + "opened pull request's target. Submit the `ready / hosted-request` action unchanged."
+        + " For a design unit, " + status
     : status;
   return diagnostics.map(diagnostic => diagnostic === reserved
     ? { ...diagnostic, message: `${diagnostic.message} Once the pull request is open, ${continuation}` }

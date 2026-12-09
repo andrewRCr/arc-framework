@@ -65,7 +65,7 @@ it.each(["conflicts", "refusal", "fields"] as const)("refuses stored metadata wi
     } else {
       expect(await dependencies.readAssurance("example")).toEqual({ status: "refused", reason: fault === "fields"
         ? "Metadata fields for `example` could not be read. Repair the design unit's metadata fields, then retry."
-        : `The work-unit metadata has unresolved conflicts.${describeRecordConflicts([primary.reference])}` });
+        : `The design-unit metadata has unresolved conflicts.${describeRecordConflicts([primary.reference])}` });
     }
     faulty = false;
     expect(await dependencies.readAssurance("example")).toMatchObject({ status: "resolved",

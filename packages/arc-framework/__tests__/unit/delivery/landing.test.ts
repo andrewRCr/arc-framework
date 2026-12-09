@@ -1192,7 +1192,7 @@ describe("delivery landing", () => {
       status: "blocked",
       reason: "closeout-residue-owned-by-closeout",
       recommendedActionText:
-        "Rerun `arc delivery closeout` with the exact work-unit, repository, and remote inputs.",
+        "Rerun `arc delivery closeout` with the exact design-unit, repository, and remote inputs.",
     });
     expect(observe).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();

@@ -110,7 +110,8 @@ function decodeBasis(saved: StoreRecord, slug: string, identity: string, complet
   const conflict = errandConflict(saved);
   if (conflict !== null) return conflict;
   if (saved.reference.kind !== "work-item/record") return { kind: "refused",
-    reason: `The slug ${slug} belongs to ${saved.reference.kind === "cohort/document" ? "a cohort" : "a work unit"}; choose another Errand slug.` };
+    reason: `The slug ${slug} belongs to ${saved.reference.kind === "cohort/document" ? "a cohort" : "a design unit"};`
+      + ` choose another Errand slug.` };
   if (saved.placement?.kind !== "active" && !(completed && saved.placement?.kind === "completed")) return { kind: "ready", saved: null, record: null };
   const decoded = deserializeTransientIdentityRecord(saved.content, saved.reference.owner.name);
   if (decoded.kind !== "valid" || decoded.record.kind !== "errand" || decoded.record.purpose !== "errand") {

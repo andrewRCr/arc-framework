@@ -28,8 +28,9 @@ export async function resolveNamedReviewWorkUnitInvocation(options: ReviewInvoca
   const read = await readWorkUnit(input.store, name, selected);
   const meta = read.status === "refused" && read.refusal.code === "not-found" ? undefined : unwrapReviewRecordResult(input.store, read);
   if (selected !== undefined && meta?.reference.owner.name !== name) {
-    throw new ReviewOwnerSelectionError("invalid-input", `The selected work item \`${selected.name}\` is not work unit \`${name}\`.`,
-      { text: `Name work unit \`${selected.name}\`, or run the command from \`${name}\`'s checkout.` });
+    throw new ReviewOwnerSelectionError("invalid-input",
+      `The selected work item \`${selected.name}\` is not design unit \`${name}\`.`,
+      { text: `Name design unit \`${selected.name}\`, or run the command from \`${name}\`'s checkout.` });
   }
   return meta === undefined ? input : { ...input, workItem: meta.reference.owner };
 }

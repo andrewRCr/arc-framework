@@ -36,7 +36,7 @@ function checkDestinationIdentities(map: CutMap, homes: readonly DecomposeHome[]
     const identity = destinationIdentity(destination, home);
     const locus = `authoring.destinations.${index}`;
     if (identities.has(identity)) return decomposeMapRuleRefusal("duplicate-destination-identity", locus,
-      "Keep one destination per work unit, cohort, document, or draft-block locator in the map, then retry.");
+      "Keep one destination per design unit, cohort, document, or draft-block locator in the map, then retry.");
     identities.add(identity);
   }
   return undefined;

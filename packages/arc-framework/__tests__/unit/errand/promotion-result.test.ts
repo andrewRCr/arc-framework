@@ -45,7 +45,7 @@ describe("ErrandPromotionResultSchema", () => {
       subject: { kind: "errand", slug: "growing", claimId: CLAIM_ID },
       checkoutPath: "/repo/growing",
       generation: GENERATION,
-      destructiveEffect: "convert this Errand into a work unit",
+      destructiveEffect: "convert this Errand into a design unit",
       recommendedPromptText: `Retry with generation ${GENERATION}`,
     });
 

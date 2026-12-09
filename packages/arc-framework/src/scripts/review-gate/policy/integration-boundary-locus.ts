@@ -212,7 +212,7 @@ export const CandidateConvergenceBoundarySchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["nextAction", "attestArgv", 2],
-      message: "must match the enclosing Candidate boundary work unit",
+      message: "must match the enclosing Candidate boundary design unit",
     });
   }
 });
@@ -271,7 +271,7 @@ export const DeliveryStatusRequiredBoundarySchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["nextAction", "workUnitId"],
-      message: "the delivery-status action must identify the boundary work unit",
+      message: "the delivery-status action must identify the boundary design unit",
     });
   }
   if (boundary.deliveryContinuation !== undefined

@@ -44,7 +44,7 @@ export const DeliveryReviewTerminusOfferSchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["vehicle", "workUnitId"],
-      message: "the delivery-member terminus vehicle must belong to the offered work unit",
+      message: "the delivery-member terminus vehicle must belong to the offered design unit",
     });
   }
   if (offer.target.headSha !== offer.vehicle.head) {
@@ -152,7 +152,7 @@ function refused(
     nextAction: "rerun-status",
     reason,
     detail,
-    recommendedActionText: "Re-run work-unit review status and act only on its current exact offer.",
+    recommendedActionText: "Re-run design-unit review status and act only on its current exact offer.",
   });
 }
 
@@ -183,14 +183,15 @@ export async function resolveDeliveryReviewTerminusAcceptance(
     }
     const record = publicMemberTerminus(existing);
     if (record === null) return refused("stale-offer",
-      "The retained member terminus has no recorded author for this acceptance response. Re-run work-unit review status to continue from its stored decision.");
+      "The retained member terminus has no recorded author for this acceptance response."
+        + " Re-run design-unit review status to continue from its stored decision.");
     return DeliveryReviewTerminusAcceptanceResultSchema.parse({
       schemaVersion: 1,
       mode: "review-terminus-accept",
       state: "exact-replay",
       nextAction: "continue",
       record,
-      recommendedActionText: "Re-enter work-unit review status; this exact member terminus is already durable.",
+      recommendedActionText: "Re-enter design-unit review status; this exact member terminus is already durable.",
     });
   }
   if (current.version !== offer.expectedBoundaryVersion
@@ -222,7 +223,7 @@ export async function resolveDeliveryReviewTerminusAcceptance(
   }
   if (boundary.schemaVersion === 2) return DeliveryReviewTerminusAcceptanceResultSchema.parse({
     schemaVersion: 1, mode: "review-terminus-accept", state: "recorded", nextAction: "continue", record,
-    recommendedActionText: "Re-enter work-unit review status to continue from the accepted member terminus.",
+    recommendedActionText: "Re-enter design-unit review status to continue from the accepted member terminus.",
   });
   return DeliveryReviewTerminusAcceptanceResultSchema.parse({
     schemaVersion: 1,
@@ -231,7 +232,7 @@ export async function resolveDeliveryReviewTerminusAcceptance(
     nextAction: "commit-boundary",
     boundaryPath: write.path,
     record,
-    recommendedActionText: "Commit and push the staged Owner terminus, then re-enter work-unit review status.",
+    recommendedActionText: "Commit and push the staged Owner terminus, then re-enter design-unit review status.",
   });
 }
 

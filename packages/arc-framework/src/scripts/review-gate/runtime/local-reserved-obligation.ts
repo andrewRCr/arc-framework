@@ -24,7 +24,7 @@ export async function readLocalWorkUnitBoundary(
     throw new Error("Candidate lineage authority is unavailable for local review");
   }
   if (candidateId !== undefined && boundary.candidateId !== candidateId) {
-    throw new LocalPrepareCommandError("reserved work-unit Candidate lineage changed before preparation");
+    throw new LocalPrepareCommandError("reserved design-unit Candidate lineage changed before preparation");
   }
   return boundary;
 }
@@ -56,7 +56,8 @@ export async function readReservedWorkUnitObligation(
   options?: SubmissionBoundaryReadOptions,
 ): Promise<StandardReviewObligationProjection | undefined> {
   if (vehicle.kind !== "work-unit") return undefined;
-  if (lineage.kind !== "candidate") throw new LocalPrepareCommandError("reserved work-unit Candidate lineage is unavailable");
+  if (lineage.kind !== "candidate")
+    throw new LocalPrepareCommandError("reserved design-unit Candidate lineage is unavailable");
   const boundary = await readLocalWorkUnitBoundary(cwd, vehicle.identity, lineage.candidateId, options);
   return boundary.reservation?.obligation;
 }
@@ -72,7 +73,7 @@ export function assertReservedLocalObligation(
   observed: StandardReviewObligationProjection,
 ): void {
   if (canonicalize(obligationFields(reserved)) !== canonicalize(obligationFields(observed))) {
-    throw new LocalPrepareCommandError("local review routing does not match the reserved work-unit obligation");
+    throw new LocalPrepareCommandError("local review routing does not match the reserved design-unit obligation");
   }
 }
 
@@ -91,7 +92,8 @@ export async function confirmReservedLocalReplay(input: {
   const { authority } = await input.dependencies.resolveAuthority(input.state.request.evaluatorIdentity);
   const assurance = await input.dependencies.composeAssurance(authority);
   if (assurance.status === "refused") {
-    throw new LocalPrepareCommandError("reserved work-unit review assurance is unavailable: " + assurance.diagnostics.join("; "));
+    throw new LocalPrepareCommandError("reserved design-unit review assurance is unavailable: "
+      + assurance.diagnostics.join("; "));
   }
   const routed = projectStandardReviewObligation(resolveReviewRouting({ schemaVersion: 1, ...input.request.routingFacts,
     changeSetState: "known", assurance: assurance.assurance, activity: assurance.activity }).decision);
