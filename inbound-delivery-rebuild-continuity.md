@@ -376,3 +376,24 @@
 - _Captured during:_ `review-orchestration-right-sizing` `create-spec`, after its first spec review (the Owner,
   2026-12-09, 7:10 am CT; the route, 7:42 am CT).
 
+### `[ ]` **Give a moved delivery member's stale saved scope a working re-entry**
+- _Created:_ `2026-12-09`
+- _Id:_ `440a242b`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Observation:_ when a delivery member moves while the root head stays, `arc review pre-publication` refuses because
+  the saved scope judgment's target is no longer examined (`handlers/review.ts`, the examined-target check after
+  composition). Its remedy cannot work: a retry reloads the pending post-attest continuation's saved judgment, with
+  its stale scope target, in place of caller input, so fresh `--change-set`/`--lanes` mismatch
+  (`post-attest-judgment-mismatch`) and matching inputs repeat the refusal. The old plain re-entry remedy looped the
+  same way. The store test reaches success only by restoring the old member.
+
+- _Approach:_ a recovery route that establishes a fresh scope for the current member while keeping the other saved
+  authority, verified by running the returned remedy with the member still at its new head.
+
+- _Files:_ `packages/arc-framework/src/handlers/review.ts` (the pending continuation's saved judgment and the scope
+  check), `packages/arc-framework/src/handlers/review-pre-publication-replay.ts`.
+
+- _Captured during:_ `candidate-advance-review` (rank 2), complete pass 2, deferred by the Owner (2026-12-04); delivery
+  is paused.
+
