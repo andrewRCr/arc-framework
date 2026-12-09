@@ -147,3 +147,18 @@
 - _Captured during:_ the `platform-path-defects` Errand (inbox `f5265bd8`), 2026-12-07; its product fix there was the
   compaction seed's working-memory lookup.
 
+### `[ ]` **Give each Windows test temporary tree one owner that stops its child processes before removing it**
+- _Shapes:_ `the cause triage of non-timeout failures (temp-tree cleanup ownership)`
+- _Created:_ `2026-12-09`
+- _Id:_ `3ebac08b`
+
+- _Observation:_ the cleanup half of `test-suite-contention-hardening`'s inbound `edd3e5b5`, whose timeouts stay with
+  that unit. On Windows, `e2e/session-init` lines 575, 727 and 809 time out at 30 s and then fail with EBUSY removing
+  their `arc-prepared-copy-*` temporary directories (`main` at `4d3241edb1`, CI runs `47216705968`, `47221578003`).
+  `decompose-v3-repository-plan` fails with EPERM removing a `decompose-worktrees` temporary directory: 17 cases on a
+  branch and 18 on `main`, 7 of the branch's not among `main`'s, so the lock lands on cases at random.
+- _Approach:_ a timed-out case appears to remove a tree that its child processes still hold. Give each temporary tree
+  one owner that stops those processes before removing it.
+- _Captured during:_ `test-suite-contention-hardening` draft-design, 2026-12-09; the split was agreed with
+  `draft-design.CCPH` and approved by the Owner at 7:27 am CT.
+
