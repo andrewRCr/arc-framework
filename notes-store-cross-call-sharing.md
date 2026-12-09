@@ -247,6 +247,10 @@ The planning and review history of this work unit.
   changed rules beyond their own places; and no complete pass has yet been graded under the 7:21 pm bar. The earlier
   recommendation rested on cost and on three passes that returned 23, 19 and 16 findings, which are the Owner's to
   weigh. The pass is the Owner's decision; the pass record waits for it.
+- **Pass 2 of 2** launched 8:18 pm CT (Owner, 8:17 pm CT: "run it"): independent, headless Codex on a disposable clone
+  at `a6cb1bece0` with the landed `9b622b2c03` available. Supplied: the settled draft, the notes extract, the upstream
+  chain, pass 1's and the three rounds' reports with what was changed for each by locus, and both ended loops'
+  findings as background. Its brief carries the 7:21 pm bar.
 
 ## Moved from the draft at its consolidation
 
