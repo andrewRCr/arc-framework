@@ -155,7 +155,7 @@ reviewed versions.
     - D7: P1.
     - The F16 cut: P10.
     - Original text: P3, P11, P12, P13.
-  D3's cause reached three looks after the 6:04 pm decision, and delivery four after 4:57 pm. The material count
+- D3's cause reached three looks after the 6:04 pm decision, and delivery four after 4:57 pm. The material count
   matched pass 1's.
 - **Approved** (the Owner, 7:12 pm CT, "agreed as recommended, yes"):
     - **D3, option (a).** `[]` turns standard review off at once for every subject, a review under way included,
