@@ -7,16 +7,17 @@
     - **Amended 2026-12-09** (the Owner's decision of 2026-12-08, 3:28 pm CT, relayed by `project-manager.ARC`): the
       boundary is designed for stored state generally, so that `delivery-rebuild-continuity`'s Candidate deletion and
       `review-orchestration-right-sizing`'s shape changes go behind it instead of each designing its own crossing.
-- **State:** Draft — returned to shaping after its first design review (the Owner, 2026-12-09, 8:36 am CT); the
-  review's causes are folded into the design, and readiness is checked again before a fresh review.
+- **State:** Draft — returned to shaping after its second design review (the Owner, 2026-12-09, 9:45 am CT); the
+  Owner's decisions are folded into the design, and readiness is checked again before a fresh review.
 - **Created:** 2026-12-08
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing. The first design review found four causes that reopened decided rules; their answers are
-  folded in (The version boundary, amended 8:36 am CT), and readiness is checked again before a fresh review.
+- **Readiness:** maturing. Two design reviews each found about a dozen material problems, the second mostly in
+  rules the first reshape added; the Owner chose fail-closed stops with an explicit reset over those rules (9:45 am
+  CT), and readiness is checked again before a fresh review.
 - **Depth and Class:** depth `high`; `Heavy` holds. The design is composed, not invented: the store already keeps an
   ordered format number beside every record, and Git's `repositoryformatversion`, protocol-buffer field rules and
   event-store upcasters are the idioms it follows.
@@ -35,6 +36,10 @@
       retires whole; a hold survives its record's format; a record's format travels with its bytes; newer records are
       recognized per ref; raises of one kind land one at a time, with an integration check; the boundary covers the
       ref arm only.
+    - Decided after the second design review (the Owner, 2026-12-09, 9:45 am CT, "yes, agreed"): an older record is
+      never silently absent, and a reader that acts on it stops with an explicit reset of the unit's review state (in
+      place of whole-family retirement, hold fields and per-ref recognition, which gave way); no stored format
+      identity; authored records never retire; and the deletion stays one unit past the size mark.
     - The `state-storage` register carries the boundary's row, owned here (same decision).
     - Settled in this draft by trace on 2026-12-09, each reversible and named to the Owner: the on-branch arm's format
       (rule 5); rule 4's wording, present where it holds something and left out where it is only shown; cleanup never
@@ -92,6 +97,11 @@ content no longer name the lane. A unit that crosses the boundary in the middle 
   the whole review family with it, so a unit that crossed mid-review finds no Candidate and attests a new root; and a
   holding record in an older format still counts as held by the reads that guard its hold, so no pin is released and
   no claim taken while its holder lives.
+- Amended again after the second design review (the Owner, 9:45 am CT), replacing the amendment above: no older record
+  reads as silently absent. A command that only shows records leaves an older one out and says so; a command that
+  acts on a unit's older review state stops with a refusal naming the record and the reset, and after the reset the
+  unit attests a new root and runs. No pin is released and no claim taken while a record the build cannot read holds
+  it.
 
 ## Design
 
@@ -168,46 +178,55 @@ Traced at `6ba21605e7`.
 ### The version boundary
 
 Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended after the first design review,
-8:36 am CT ("ok, yes"), where marked.
+8:36 am CT ("ok, yes"), and after the second, 9:45 am CT ("yes, agreed"), where marked.
 
 1. **Each kind declares the oldest format it reads.** The registry gives each kind its current format and the oldest
    format this build reads; raising a kind's format raises both unless the change keeps the older one readable.
     - One number per kind is the whole mechanism. A kind that keeps reading an older format tells the formats apart
       itself, by its content version, as `decodeReviewIntegrationBoundary` does. Handing the format number to a parser
       waits for a kind that needs it, such as a Markdown kind after release.
-    - Any change an older build's parser would reject raises the format: with strict shapes, adding a field does, and
-      so does a change to a kind's key grammar. Otherwise an older build sees the change as a malformed record, not a
-      newer one.
+    - Any change an older build's parser would reject raises the format: with strict shapes, adding a field does.
+      Otherwise an older build sees the change as a malformed record, not a newer one.
+    - **A change to a kind's key grammar is a new kind** (amended 9:45 am). The old kind retires and the new one starts
+      at format 1, so an older build never parses a new path as an old key (`keyAtPath` in `path-decode.ts` splits a
+      pass at its last integer before any format check).
     - **A record's format travels with its bytes** (amended 8:36 am). A pull treats a record's content and format number
       as one value: where one side changed the bytes and the other only the format, the record conflicts, so no merge
       installs one side's bytes under the other's number.
+    - **No stored format identity** (amended 9:45 am). The number stays an integer. Two shapes that would share one
+      number are kept apart by ordering raises (rule 6), and a record that slips past fails closed (rules 2 and 6).
     - A store-wide epoch was turned down: it would retire metas, drafts and inboxes with the review state.
-2. **A record older than the oldest format its kind reads is absent.** It raises no diagnostic in a listing, and a
-   point read finds nothing. It still holds its key, and a write at that key, a create-only kind's included, replaces
-   it; the owner's history keeps the replaced record. Write admission sees it as absent too: the create-only
-   collision check, and a kind's own check of the record it replaces (`write-checks.ts`).
-    - So `nextPassNumber`, which picks one above the highest listed number, may pick a number an absent record holds,
-      and its create replaces that record rather than refusing.
-    - A removed kind stays registered as retired, reading no format, so its records read as absent rather than as
-      malformed paths. `delivery-rebuild-continuity`'s Candidate deletion takes this arm.
-    - **Suspended review state retires whole** (amended 8:36 am). Review records name one another, so a change that
-      retires one code review kind's older records, by raising the oldest format it reads or by removing the kind,
-      retires the rest of the family's with them — `review/candidate`, `review/integration-boundary`,
-      `review/evidence`, `review/evidence-root-selection`, `review/outcome` and `review/decision` — and the records off
-      the store that name them: in-flight operations, the hosted request index and saved integration checkpoints. A
-      unit in the middle of its review then finds no Candidate, attests a new root and reviews again, and no surviving
-      record points at a retired one. A change that keeps its older format readable, such as an addition, retires
-      nothing. `review/adversarial-pass`, a planning record no other record names, retires on its own.
-    - **A hold survives its record's format** (amended 8:36 am). Absence applies to what a record says, not to what it
-      holds. A record whose presence holds something — an in-flight operation holding a review pin, a claim — keeps the
-      fields that say who holds what until when readable in every format: the operation, owner, `updatedAt` and
-      `cleanupTtlMs` the sweep judges a pin by (`parseCleanupRecord`, `local-source-sweep.ts`), and a claim's key and
-      holder. A read that guards the hold reads those fields from an older record and counts the hold present until its
-      holder releases it or, for a pin, its cleanup expiry passes. Every other read finds the record absent.
+2. **A record older than the oldest format its kind reads is never silently absent** (amended 9:45 am, replacing
+   absence). Only machine state retires older records (rule 7).
+    - **Shown, not acted on.** A reader that only shows records — status, views, `arc status --conflicts`
+      (`readStoreConflicts`) — leaves the record out and says it did.
+    - **Acted on: stop and reset.** A reader that acts on its owner's review state — review, attest, publish,
+      integrate, delivery — stops with a refusal that names the record and the remedy: reset the unit's review state.
+      The reset (`arc review reset <unit>`, its name settled at the spec) is one act the person confirms. It retires
+      the unit's review records in one store write, which the owner's history keeps, retires the unit's records off
+      the store (in-flight operations, the hosted request index's entries, saved integration checkpoints) and releases
+      their pins, and refuses while an operation is pending or a conflict unresolved, naming each. After it the unit
+      attests a new Candidate root and reviews again; with the old records gone from the tip, a create-only key is
+      free.
+    - **Stated limit: a pending operation or conflict the build cannot read.** The reset names it but cannot finish
+      it. Loss: that unit's review waits until a build that reads it, the checkout's previous build, finishes or
+      cancels it. Frequency: only a unit that merges a narrowing with an operation pending or a conflict open, which
+      the rollout step asks it not to do. Route to closing: the rollout step.
+    - **Stated limit: a cancel saved before a reset.** An operation's identity hashes its inputs
+      (`createLocalReviewAdmission`), so a fresh attempt with the same inputs gets the retired one's identity, and a
+      cancel saved before the reset addresses it. Loss: that attempt is cancelled and started again. Frequency: only
+      when a cancel saved before a reset is run after it. Route to closing: starting the attempt again.
+    - **Holding stores only gain** (amended 9:45 am). Claims (`claims/groom`, `claims/housekeep`) hold by presence and
+      exclude by member (`groomClaimTransform`), so a claims kind changes by addition only; retiring older claims
+      waits for a design of its own exclusion rule. An in-flight operation's pins are released only by its owner's
+      reset or by a build that reads its record (rule 4).
+    - A removed kind stays registered as retired, reading no format; its records are older records under this rule.
+      `delivery-rebuild-continuity`'s Candidate deletion takes this arm.
 3. **Not a hard invariant.** Retiring older records is the default when a kind's format moves. The override is keeping
-   the older format readable, decided by the code owner in the change that raises the format. A runtime "resume anyway"
-   is not operationally feasible: the new build has no parser for the old shape, and the old shape's saved
-   continuations name verbs it no longer has.
+   the older format readable, decided by the code owner in the change that raises the format;
+   `review-orchestration-right-sizing` takes it to keep a stack member's records of a raised kind readable until the
+   rebuild (its D1.17). A runtime "resume anyway" is not operationally feasible: the new build has no parser for the
+   old shape, and the old shape's saved continuations name verbs it no longer has.
 4. **Another owner's newer record is not the reader's to judge.** Within a build that carries the boundary:
     - **Present where it holds something, left out where it is only shown** (wording settled in this draft,
       2026-12-09). A reader that only shows records leaves such a record out: `arc status --conflicts`
@@ -218,17 +237,17 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended 
     - The diagnostic's remedy names a newer build instead of the merge base, since before the writer lands no base
       holds that build.
     - A record of the reader's own owner that is newer than its build refuses, as today.
-    - **Cleanup never reads "cannot read" as "missing."** The sweep releases a pin with no record as an orphan, so
-      rule 2's absence must not reach it: it keeps a pin whose owner's record is in an older format until the cleanup
-      expiry its holding fields give (rule 2), and a newer one until a build that reads it cleans it up.
-    - **Newer records are recognized per ref** (amended 8:36 am). The `formats` map names each record's kind and key but
-      not its path (`refFormatKey`), so a path cannot be matched to its entry. A build that carries the boundary treats
-      a ref whose `formats` name a kind it does not register, or a format above the one it reads, as holding newer
-      records: that ref's unadmitted paths are newer records, not malformed ones, so the projection's inventory stays
-      complete, and a key-grammar change is covered too. A ref whose `formats` name nothing newer reports an unadmitted
-      path as today. Change windows and historical reads apply the same rule (`changes-records.ts`,
-      `history-snapshots.ts`), so projection refresh (`projection/refresh.ts`) leaves a newer record out instead of
-      keeping a stale index.
+    - **Cleanup never reads "cannot read" as "missing."** The sweep releases a pin with no record as an orphan, so it
+      keeps the pin of any operation whose record it cannot read, older or newer, until that owner's reset releases it
+      or a build that reads the record cleans it up.
+    - **Stated limit: an older build meets newer records** (amended 9:45 am, replacing recognition per ref). An
+      unknown kind or an unadmitted path stays a diagnostic, so an older build reports another owner's newer records
+      as an incomplete listing, as today, and fails closed: its projection keeps that ref's files and warns
+      (`projectionListingDiagnostics`), and commands that need that owner's complete listing stop. Loss: that
+      checkout's view of the writer's records goes stale, and its commands on that owner wait. Frequency: from a newer
+      record's first write until the checkout merges a base that reads it; before the writer lands, only the writer's
+      own records, which other checkouts list for projection and the sweep. Route to closing: merging `main` once the
+      writer lands.
 5. **The same rules off the store, on the ref arm** (scope amended 8:36 am). In the Git common directory each record's
    own `schemaVersion` is its format, as it is for records kept as files in a work unit's workspace or the identity
    root, such as integration checkpoints. Each store whose shape changes applies the rules to its own records; nothing
@@ -252,31 +271,39 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended 
       raise of it has landed, and an integration check, which the boundary delivers, refuses a branch that raises a
       kind base has raised since their merge base. Only raises after the boundary are ordered: additions landed before
       it are baseline.
+    - **Stated limit: a collision past the order** (amended 9:45 am). A branch writes records before integration
+      checks it, and an abandoned branch is never checked, so two shapes can still share a number. A reader that meets
+      the other shape fails closed: strict parsing rejects it, and the reader stops with rule 2's reset remedy; only
+      bytes that satisfy both shapes read as valid. Loss: the affected unit resets and reviews again. Frequency: only
+      two open raises of one kind at once, which planning orders. Route to closing: the reset.
     - **Stated limit: a build from before the boundary.** Its sweep stops on another owner's newer record until its
       checkout merges `main`, and since `arc review local prepare` and `resume` wait on the sweep, that checkout cannot
       prepare or resume a local review meanwhile. Loss: that checkout's local reviews wait. Frequency: only while a
       format-raising branch has live review records and a pre-boundary checkout prepares or resumes a local review.
       Route to closing: merging `main`, which by then holds the boundary.
     - **Stated limit: a pull on a build from before the boundary.** It can still install one side's bytes under the
-      other's format (rule 1). Loss: that record reads as malformed on newer builds, and its readers stop, until it is
-      repaired. Frequency: only where a newer build rewrote a record with identical bytes at a raised format and a
-      pre-boundary clone pulls while holding its own edit of that record. Route to closing: the rollout step's merge of
-      `main` before the next pull.
-7. **A product contract, not development scaffolding.** Before the first public release, any kind whose format moves
-   may retire its older records (`DEV-RULES.PROJECT` § Engineering Standards' pre-release posture). After it, authored
-   kinds — metas, drafts, specs, task lists, inboxes — keep older formats readable, and only suspended work (review
-   and delivery machine state) may retire. `config-migration-registry` is the counterpart for configuration files and
-   takes no records. The boundary gets its own ADR, since it fixes a data-model contract with consequential
-   alternatives (the case `review-orchestration-right-sizing`'s second design review made, its finding 24).
+      other's format (rule 1). Loss: that record either parses under the newer format and reads as that record, or stops
+      its readers with rule 2's reset remedy. Frequency: only where a newer build rewrote a record with identical bytes
+      at a raised format and a pre-boundary clone pulls while holding its own edit of that record. Route to closing: the
+      rollout step's merge of `main` before the next pull.
+7. **A product contract, not development scaffolding.** Authored records — metas, drafts, specs, task lists,
+   inboxes — never retire, before or after the first public release (amended 9:45 am). A change to an authored kind's
+   format keeps the older one readable, or rewrites its records in place under the code owner's approval, preserving
+   the authored work, which also ends support for the old encoding. Only machine state retires: review and delivery
+   machine state and planning-pass records, before release under `DEV-RULES.PROJECT` § Engineering Standards'
+   pre-release posture and after it as suspended work. `config-migration-registry` is the counterpart for
+   configuration files and takes no records. The boundary gets its own ADR, since it fixes a data-model contract with
+   consequential alternatives (the case `review-orchestration-right-sizing`'s second design review made, its finding
+   24).
 
 ### Who crosses it
 
 | Unit                                | What crosses                                                   | Arm           |
 | ----------------------------------- | -------------------------------------------------------------- | ------------- |
-| This unit                           | The code review family and the records off the store naming it | raise, retire |
+| This unit                           | Four review kinds, `in-flight` and saved checkpoints           | raise, retire |
 | `review-orchestration-right-sizing` | The kinds in its D1.17 table                                   | raise, retire |
 | `planning-review-records`           | `review/adversarial-pass`'s key and typed content              | raise, retire |
-| `delivery-rebuild-continuity`       | The Candidate record, and with it the code review family       | removed kind  |
+| `delivery-rebuild-continuity`       | The Candidate record                                           | removed kind  |
 
 - **`store-cross-call-sharing` does not cross it.** A transition record's version stays its own blob (its decision 70),
   and the `aliases` it gives a transition record are read from the registry, not stored, so no stored format moves.
@@ -284,23 +311,19 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended 
 - **This unit's kinds.** `review/evidence` (its stored policy request keeps `lane` and `frontlineActive`),
   `review/integration-boundary` (two `FrontlineResolveRequestSchema` values and a reservation holding routing reasons),
   `review/outcome` (`FrontlineOutcomeBindingSchema`) and `review/decision` (the `lane-skip` choice) lose frontline
-  shapes. Under rule 2 the whole code review family retires with them, `review/candidate` and
-  `review/evidence-root-selection` included.
+  shapes and raise their formats; `review/candidate` raises only if it embeds a frontline shape (Carried to the spec).
 - **This unit's records off the store** (traced 2026-12-09). On the ref arm, `in-flight` holds frontline shapes
-  (`frontline-run`, its `responseBinding`, lane progress), and saved integration checkpoints embed a `frontline` source
-  and the strict policy request; both retire with the review family, as does the hosted request index in `identity`.
-  The sweep's cross-owner read (`parseCleanupRecord`) reads an older in-flight record's holding fields (rule 2).
-  `sources` carries no frontline shape and stays, and no build reads `outcomes` after the removal. On the in-repo arm
-  (rule 5's limit), `operations` and `evidence` carry the same shapes and are left as they are.
-- **What a unit in the middle of its review pays at a raise.** It loses its review state and redoes its review from
-  attestation: a new Candidate root, a fresh review, its integration checkpoint run again, and a hosted request again
-  where its source is hosted. The refusals it meets are recovered by attesting (`arc publish`'s "The current Candidate
-  identity is absent or stale; re-attest it.", the integration checkpoint's `candidate-missing`). The boundary landing
-  alone raises nothing, so no unit pays then.
-    - **Stated limit: a hosted request in flight.** Its index record retires with the family, so a request already
-      sent when the unit merges the raise may be sent again. Loss: one hosted review's cost. Frequency: only a unit
-      with a hosted request pending when it merges the raise; hosted review is opt-in. Route to closing: the rollout
-      step asks units to finish or cancel a pending hosted request before merging `main`.
+  (`frontline-run`, its `responseBinding`, lane progress) and raises its `schemaVersion`. Saved integration
+  checkpoints embed a `frontline` source and the strict policy request, so their format moves too, and an older one
+  stops `arc integrate` with the remedy to run the checkpoint again. The sweep's cross-owner read
+  (`parseCleanupRecord`) keeps the pin of an in-flight record it cannot read (rule 4). `sources` and `identity` carry
+  no frontline shape and stay, and no build reads `outcomes` after the removal. On the in-repo arm (rule 5's limit),
+  `operations` and `evidence` carry the same shapes and are left as they are.
+- **What a unit in the middle of its review pays at a raise.** Its next command that acts on its review state stops
+  with the reset remedy (rule 2). After the reset it attests a new Candidate root, reviews again, runs its integration
+  checkpoint again, and sends a hosted request again where its source is hosted. Commands that only show, an archived
+  unit's among them, leave its older records out and say so. The boundary landing alone raises nothing, so no unit
+  pays then.
 - **Who pays, today** (a snapshot, 2026-12-09). Two items in the store's live work refs (`refs/arc/work/`) held review
   records other than planning passes, both Errands: `portability-verdict` and `increment-related-tests`. History and
   archive refs hold earlier units' records and are not live work. Each raising unit counts who pays at its own
@@ -329,7 +352,10 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended 
 - **The deletion's size, by kind of change** (measured 2026-12-09 at `6ba21605e7`). Removal: about 12,000–13,000 lines,
   almost all whole lane-named files (4,539 source and 8,607 test lines), less what moves. Changed code: an estimated
   4,000–7,000 lines, the edits around about 890 lane-naming source lines and 1,100 test lines in other files plus the
-  moved exports; below the mark.
+  moved exports. Together about 17,000–20,000 changed lines, past the 10,000-line mark, which counts removals too
+  (the cut's size condition above). Decided (the Owner, 9:45 am CT): the deletion stays one unit, because most of its
+  lines are whole-file deletions a reviewer confirms by listing the files, and the edits around them carry one
+  design; checked again at its spec once the 63 moved exports are counted.
 
 **What waits for the boundary.** Two classes of change, by whether a newer build can still read the older records:
 
@@ -347,7 +373,7 @@ verified at the cited passages):
 
 | Work                                         | Stored change                                       | Class     |
 | -------------------------------------------- | --------------------------------------------------- | --------- |
-| This unit                                    | Four kinds narrow; the review family retires        | narrowing |
+| This unit                                    | Four review kinds and `in-flight` narrow            | narrowing |
 | `review-orchestration-right-sizing`          | Its D1.17 table                                     | narrowing |
 | `planning-review-records`                    | `review/adversarial-pass`'s key and typed content   | narrowing |
 | `delivery-rebuild-continuity`, D12           | Candidate removed; evidence and boundary narrowed   | removal   |
@@ -376,13 +402,10 @@ verified at the cited passages):
   unit's generation on delivery plans and authoring maps, a private-plan review admission for a member before
   publication, and a member's persisted whole-target review scope choice; none lands before it builds. Its
   `delivery-gates/` rename is dropped.
-- **Three retirements of the review family.** This unit's deletion, `review-orchestration-right-sizing`'s D1.17 and
-  `delivery-rebuild-continuity`'s D12 each retire the code review family (rule 2) and raise
-  `review/integration-boundary` and `review/evidence` among others, so they land one at a time (rule 6), in the order
-  `project-manager.ARC` keeps; `review-orchestration-right-sizing` already follows this unit.
-- **An addition to check before it builds.** `stub-mint-to-launch`'s claim: claims are one person's records read by
-  all their checkouts on different builds, so its stop reaches every older checkout of that person, and it takes the
-  boundary's rollout step (Details decided).
+- **Three narrowings of the same kinds.** This unit's deletion, `review-orchestration-right-sizing`'s D1.17 and
+  `delivery-rebuild-continuity`'s D12 each raise `review/integration-boundary` and `review/evidence` among others, so
+  they land one at a time (rule 6), in the order `project-manager.ARC` keeps; `review-orchestration-right-sizing`
+  already follows this unit.
 
 - **Two additions to one record.** `review-evaluator-isolation` and `chunk-scope-binding` each add an optional member
   to the local review receipt (`publishLocalReviewReceipt`), which the ref arm keeps in `review/outcome`
@@ -398,8 +421,9 @@ files for an owner it cannot list completely, and a review listing that refuses 
 holds the boundary. **The rollout step:** at the boundary's merge `project-manager.ARC` tells live sessions to merge
 `main` before their next local review. Each unit or Errand that changes a stored format says at its opening which class
 it is, and for a narrowing checks at its integration that the boundary is in base (in force, the Owner, 2026-12-09,
-7:48 am CT). At the merge of a change that retires review records, `project-manager.ARC` also asks live sessions to
-finish or cancel a pending hosted request before they merge `main` (Who crosses it, a hosted request in flight).
+7:48 am CT). At the merge of a narrowing of review kinds, `project-manager.ARC` also asks live sessions to finish or
+cancel pending review operations and resolve open review conflicts before they merge `main`, so a reset meets nothing
+it cannot read (rule 2).
 
 ### What goes
 
@@ -407,11 +431,11 @@ finish or cancel a pending hosted request before they merge `main` (Who crosses 
   request, result and record; the `coderabbit-cli` source, the only one `REVIEW_SOURCE_CAPABILITIES` declares for the
   lane, with `providers/coderabbit/executable.ts` and `process.ts`; the settings `review.frontline_sources` and
   `review.frontline_max_passes` and the git config key `arc.frontlineSources`; a decision's `lane-skip` choice; the
-  routing reason `frontline-inactive`, the policy request's `frontlineActive`, and the advisory `unrecordedLaneAdvisory`
-  writes; the frontline outcome store; the `code-review-frontline` method and the lane's passages in the 18 other
-  shipped content files (Size); and `AGENT-BRIEF.ARC`'s review-authority sentence's mention of
-  `code-review-frontline`, an edit the rule files' owner clears. The standard lane's hosted sources `coderabbit-pr`
-  and `codex-pr` stay.
+  routing reason `frontline-inactive`, the policy request's `frontlineActive`, and the frontline use of the advisory
+  `unrecordedLaneAdvisory`, which also reports missing standard-lane progress and stays for it; the frontline outcome
+  store; the `code-review-frontline` method and the lane's passages in the 18 other shipped content files (Size); and
+  `AGENT-BRIEF.ARC`'s review-authority sentence's mention of `code-review-frontline`, an edit the rule files' owner
+  clears. The standard lane's hosted sources `coderabbit-pr` and `codex-pr` stay.
 - **What a surviving file uses from a lane-named file moves.** Surviving files import 63 exports from 27 lane-named
   modules; each goes with the lane or moves under another name, and the spec classifies all 63. Known to move:
   `parseReviewSourceIds`, which parses the standard list too; `readNativeApprovedFixPassJudgment`, which reads
@@ -421,8 +445,8 @@ finish or cancel a pending hosted request before they merge `main` (Who crosses 
 - **A delivery plan's review target.** `selectDeliveryReviewMember` keeps the plan's last member whenever no frontline
   pass is owed; the removal keeps that result.
 - **Nothing takes the lane's place** (the Owner, 2026-12-08: a second reviewer is "a no-go with a trigger"). Loss: no
-  second model reviews one change. It comes back when a project asks for one, the trigger `local-review-default`'s
-  spec records.
+  second model reviews one change. It is reconsidered when a project asks for one, the trigger
+  `local-review-default`'s spec records.
 - **Frontline defects that go moot with the lane:** `70ed5312` and `0811a49e`, both folded in
   `review-orchestration-right-sizing`'s draft; `review-source-authority`'s `c7d9455d` and `26b6845e`.
 
@@ -442,9 +466,16 @@ finish or cancel a pending hosted request before they merge `main` (Who crosses 
 - **A store-wide epoch** and **a per-format directory off the store** (The version boundary, rules 1 and 5).
 - **Retiring each review kind on its own** (the first design review, 2026-12-09). Review records name one another
   (Records that name other records), so a retired kind left others pointing at it, and attesting could not recover a
-  current Candidate that named retired dispositions (rule 2's family rule replaced it).
+  current Candidate that named retired dispositions (rule 2's reset of the unit's whole review state replaced it).
 - **Re-raising above the other branch at landing** (the same review). Two branches' records already share one number in
   the store by then, and no later raise can tell them apart (rule 6's ordering replaced it).
+- **Silent absence with exact rules** (the second design review, 2026-12-09): whole-family retirement, hold fields
+  read across formats, and recognizing newer records per ref. Each left a window: a stack member right-sizing keeps
+  readable, an Errand restart reusing an operation's identity, a conflict following a replacement record, overlapping
+  claims, and unrelated damage hidden beside a newer record. The Owner chose a stop with an explicit reset (9:45 am
+  CT).
+- **A stored format identity** beside the number, such as a schema digest (the same review): a new stored mechanism
+  for a rare collision that ordering and a fail-closed stop already cover (rule 1, D3 of 9:45 am).
 
 ### Details decided
 
@@ -468,11 +499,13 @@ anyway"):
       in a newer format exists, every older checkout of that person that resolves its locus stops until it merges base.
     - An older checkout stops on a newer personal record, as `malformed` or `unknown-format-version`, until it merges
       base.
-    - An older claim holds too: after a narrowing of a claims kind, its holding fields stay readable and claim
-      discovery counts it held until it is released (rule 2, amended 8:36 am).
+    - Claims only gain (rule 2, amended 9:45 am): no claims kind retires older claims without a design of its own
+      exclusion rule.
     - Loss: those checkouts' commands wait. Frequency: only where one person runs checkouts on different builds, which
       this repository does because each checkout runs its own build; where one installed CLI serves every checkout, an
-      upgrade moves them all. Route to closing: merging base, or upgrading the CLI.
+      upgrade moves them all. Route to closing: merging base once the writer has landed, or upgrading the CLI; while
+      an unlanded branch holds that person's newer claim, releasing it from the writer's checkout, and the commands
+      wait until then.
     - A change to the claims store is an addition or a narrowing like any other (Delivery shape). Because its stop
       reaches every older checkout of the person, an addition there takes the same rollout step as the boundary.
       `stub-mint-to-launch`'s new `claims/groom` purpose is the first case.
@@ -481,7 +514,8 @@ anyway"):
 
 - **The version boundary** (rules 1–7): **a new ADR** this work delivers. It fixes a data-model contract for every
   stored kind, weighed against a store-wide epoch and a per-format directory, and later format changes will ask why it
-  is shaped so (criteria 1, 2 and 4). Delivered by the boundary's unit if the cut splits it out.
+  is shaped so (criteria 1, 2 and 4). Delivered by the boundary's unit if the cut splits it out; until the cut lands,
+  this unit owns it and the `state-storage` register row.
 - **The frontline lane's removal**: **a new ADR** this work delivers (inbound `d8f2bc80`). No ADR records the lane;
   `local-review-default`'s ADR records only the local default. Removing a review lane changes the review model's
   structure, was weighed against an inert lane and against keeping every stored schema, and is the decision a later
@@ -491,9 +525,11 @@ anyway"):
 - **The refinements settled by trace** (rule 4's wording, cleanup never reading "cannot read" as "missing", no record
   moved under an older sweep, newer kinds recognized from `formats`, strict shapes raising the format, the on-branch
   arm's format): covered by the boundary's ADR.
-- **The 8:36 am amendments** (the review family retiring whole, a hold surviving its record's format, bytes and format
-  travelling together, recognition per ref, one raise of a kind at a time with its integration check, the ref arm's
-  scope and its stated limit): covered by the boundary's ADR.
+- **The 9:45 am decisions** (a stop with an explicit reset for older records, holding stores only gaining, a
+  key-grammar change as a new kind, no stored format identity, authored records never retiring, and their stated
+  limits), with the 8:36 am amendments that survive them (bytes and format travelling together, one raise of a kind at
+  a time with its integration check, the ref arm's scope): covered by the boundary's ADR.
+- **The deletion staying one unit past the size mark**: `none`; a planning decision, recorded here.
 - **Configs naming the removed keys keep today's warning**: `none`, temporary under the pre-release posture.
 - **The `outcomes` namespace's files stay**: `none`, a tactical choice.
 - **Records one person's checkouts share**: covered by the boundary's ADR, as its stated limit.
@@ -510,18 +546,19 @@ Own-work coverage: the draft records the lane's removal as a new ADR this work d
 
 ### Seams agreed
 
-- **The store's read path.** Rule 2 changes `decodeRecord` and write admission (the create-only collision check and the
-  prior a kind's check reads). Agreed with `store-cross-call-sharing` (its session, 2026-12-09, 7:40 am CT):
-  `decodeRecord` stays the decode site, its command-held read session keeps "absent" as an outcome like any other, and
-  its spec runs the oldest-format check before both the full decode and its new validation of records a placement filter
-  excludes, so an excluded older record raises no diagnostic either. A slug lookup still resolves from ref metadata
-  (`captureLookupTrees`) to a reference a read may then find absent, as today; the boundary does not change lookups.
-  Agreed with `primary.ARC` for `store-replay-linear` (#1494; 7:41 am CT): its change replay never calls `decodeRecord`,
-  so a record below the oldest format it reads still appears in `store.changes` with its version and raw content while
-  listings and reads find it absent. Before release that touches only unprojected review and delivery kinds. Git read
-  reuse (#1487) reads records through `decodeRecord` (`readManyRefRecords`, `read-uid.ts`); only its slug lookup reads
-  ref metadata without it, as above, and its in-process lookup capture (`lookup-trees.ts`) predates it and keeps no
-  decoded record.
+- **The store's read path.** Rule 2 changes `decodeRecord`: a record below its kind's oldest readable format returns an
+  outcome of its own, which a reader that only shows leaves out and a reader that acts refuses on (amended 9:45 am; the
+  agreements below were made when that outcome was absence, and are re-confirmed with each session). Agreed with
+  `store-cross-call-sharing` (its session, 2026-12-09, 7:40 am CT): `decodeRecord` stays the decode site, its
+  command-held read session keeps "absent" as an outcome like any other, and its spec runs the oldest-format check
+  before both the full decode and its new validation of records a placement filter excludes, so an excluded older record
+  raises no diagnostic either. A slug lookup still resolves from ref metadata (`captureLookupTrees`) to a reference a
+  read may then find absent, as today; the boundary does not change lookups. Agreed with `primary.ARC` for
+  `store-replay-linear` (#1494; 7:41 am CT): its change replay never calls `decodeRecord`, so a record below the oldest
+  format it reads still appears in `store.changes` with its version and raw content while listings and reads find it
+  absent. Before release that touches only unprojected review and delivery kinds. Git read reuse (#1487) reads records
+  through `decodeRecord` (`readManyRefRecords`, `read-uid.ts`); only its slug lookup reads ref metadata without it, as
+  above, and its in-process lookup capture (`lookup-trees.ts`) predates it and keeps no decoded record.
 
 ### Carried to the spec
 
@@ -529,18 +566,17 @@ Each is detail under a settled rule, where two engineers would build the same th
 
 - **The 63 moved exports' classification** (What goes), with `review-evaluator-launch`'s reuse of the process runner
   and `naming-conventions`' rename sweep re-read by whichever lands second.
-- **Each reader's missing-record path.** The rule is settled: an absent record reads as missing, and the unit recovers
+- **Each reader's missing-record path.** After a reset the unit's review records are gone, so each reader's
+  missing-record path is its recovery, and the rule is settled: a missing record reads as missing, and the unit recovers
   by attesting. Traced so far: `arc publish` refuses and points to `arc attest`; status warns and withholds the
-  integration boundary; the checkpoint refuses `candidate-missing` with an attest remedy before composition, whose
-  later Candidate read is the same cached read, and reports `composition-unavailable` if composition throws;
-  applicability resolution returns `candidate-unavailable`; delivery's entry adapter reads none; a retired integration
-  checkpoint is run again. To check: a publication boundary's saved `nextAction.interactionText` naming a removed verb,
-  and delivery and Errand records' references, where no reference to a review record was found but the search was not
-  exhaustive.
-- **The registry field's name and where each store's version check sits,** at the parse sites named above; where each
-  holding store reads its holding fields (rule 2); and the integration check's form (rule 6).
-- **How the hosted request index retires:** raised with the family by its records' version, or keyed so that a new
-  root's request never matches an old one.
+  integration boundary; the checkpoint refuses `candidate-missing` with an attest remedy before composition, whose later
+  Candidate read is the same cached read, and reports `composition-unavailable` if composition throws; applicability
+  resolution returns `candidate-unavailable`; delivery's entry adapter reads none; a retired integration checkpoint is
+  run again. To check: a publication boundary's saved `nextAction.interactionText` naming a removed verb, and delivery
+  and Errand records' references, where no reference to a review record was found but the search was not exhaustive.
+- **The registry field's name and where each store's version check sits,** at the parse sites named above; the reset's
+  name, confirmation and what it retires off the store (rule 2); and the integration check's form (rule 6).
+- **Whether `review/candidate` embeds a frontline shape,** which decides whether it raises with the others.
 
 ## Traced
 
@@ -589,8 +625,8 @@ Measured at `a6cb1bece0`.
   edit, so the total is unknown above that floor, and what surviving files use moves and is not deleted.
 - 36 of the 117 shared source files import a lane-named module, and 16 name the lane more than 15 times
   (`handlers/review.ts` 158, `review-command-envelope.ts` 62, `pre-publication-request.ts` 60).
-- The boundary was estimated at 600–1,500 changed lines before the 8:36 am amendments, which add an integration check,
-  a pull rule and the holding reads; its spec sizes it.
+- The boundary was estimated at 600–1,500 changed lines before the amendments, which add an integration check, a
+  pull rule and the reset; its spec sizes it.
 
 ## Evidence
 
@@ -605,10 +641,10 @@ Measured at `a6cb1bece0`.
 
 ## Scope
 
-- A version boundary for stored state on the ref arm: the registry's per-kind oldest readable format, the absent and
-  not-mine rules in the store and in the stores off it that change, retired kinds, the code review family retiring
-  whole, holds that survive their record's format, a pull that keeps bytes and format together, the integration check
-  that orders raises of one kind, and its ADR.
+- A version boundary for stored state on the ref arm: the registry's per-kind oldest readable format, the older-record
+  and not-mine rules in the store and in the stores off it that change, retired kinds, a stop with an explicit reset of
+  a unit's review state, holding stores that only gain, a pull that keeps bytes and format together, the integration
+  check that orders raises of one kind, and its ADR.
 - The frontline lane's code, tests, settings, record shapes, methods and workflow text (What goes), with what surviving
   files use from it moved.
 
@@ -627,10 +663,10 @@ Measured at `a6cb1bece0`.
 
 - `review-orchestration-right-sizing` lands after this unit, and its `Depends On` names it. Its model assumes one lane,
   and its record changes go behind this unit's boundary: its "stored review shapes only gain" rule is withdrawn (the
-  Owner, 2026-12-08, 3:49 pm CT). It designs no crossing of its own, raises the format of each kind it changes, and
-  accepts that a unit in the middle of a review at its landing redoes that review.
-- `delivery-rebuild-continuity` deletes the Candidate record behind the boundary (rule 2's retired kind), which retires
-  the code review family with it.
+  Owner, 2026-12-08, 3:49 pm CT). It designs no crossing of its own, raises the format of each kind it changes,
+  takes rule 3's override to keep a stack member's records readable (its D1.17), and accepts that a unit in the middle
+  of a review at its landing resets and redoes that review.
+- `delivery-rebuild-continuity` deletes the Candidate record behind the boundary (rule 2's retired kind).
 - `planning-review-records`, split from `review-orchestration-right-sizing` (2026-12-09), raises
   `review/adversarial-pass` behind it.
 - `review-source-authority` builds after this unit: its three design sections are written against the frontline lane,
