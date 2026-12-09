@@ -108,7 +108,7 @@ function renderHeader({ title, details }: ReportHeader): string {
  */
 function renderTrend({ reading, series }: ReportTrend): string {
   const counts = series.length === 0 ? "No critical or major findings at any look."
-    : ["Critical and major findings, each full pass then its fix checks:",
+    : ["Critical and major findings, counting a shared cause once, each full pass then its fix checks:",
       ...series.map(line => `- ${escapeReviewFindingDisplayText(line)}`)].join("\n");
   return [`**Trend:** ${escapeReviewFindingDisplayText(reading)}`, counts].join("\n\n");
 }

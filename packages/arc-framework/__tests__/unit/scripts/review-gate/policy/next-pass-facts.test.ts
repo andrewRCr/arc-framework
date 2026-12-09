@@ -183,7 +183,7 @@ it("reports the trend as each complete pass's critical and major counts, without
       reading: { kind: "converging", rationale: "One major finding is left, in the new pass's own code." } },
   });
   expect(text).toContain("\n\n---\n\n**Trend:** converging — One major finding is left, in the new pass's own code.\n\n"
-    + "Critical and major findings, each full pass then its fix checks:\n- Standard pass 1: 0 → 0\n"
+    + "Critical and major findings, counting a shared cause once, each full pass then its fix checks:\n- Standard pass 1: 0 → 0\n"
     + "- Standard pass 2: 1 (this look)\n\n"
     + "**Decisions**");
   for (const absent of ["Looks:", "Origins:", "Round ", "forecast", "material", "provisional"]) {
@@ -212,7 +212,7 @@ it("marks a current fix check as this look, labels a look before the first pass 
         successorRecommendation: "Check the repair.", reading },
     }).dispositionReportText;
   };
-  const series = "Critical and major findings, each full pass then its fix checks:\n";
+  const series = "Critical and major findings, counting a shared cause once, each full pass then its fix checks:\n";
   expect(render(facts)).toContain(`${series}- Standard pass 1: 0 → 1 (this look)\n\n`);
   expect(render(facts, { kind: "baseline", rationale: "The first pass found none; its fix check found one." }))
     .toContain("**Trend:** baseline — The first pass found none; its fix check found one.\n\n"

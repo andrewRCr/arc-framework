@@ -48,7 +48,7 @@ condition does not hold, and never render an element only to say it does not app
 
 **Trend:** <reading> — <where the review stands>            [two or more looks]
 
-Critical and major findings, each full pass then its fix checks:   [one found]
+Critical and major findings, counting a shared cause once, each full pass then its fix checks:   [one found]
 - <review kind> pass <N>: <its looks' counts>
 No critical or major findings at any look.                  [none found]
 
@@ -192,7 +192,7 @@ A later round of a hosted review with two findings adds the table and the Trend,
 
 **Trend:** converging — one major finding is left, in the round-one repair, and no new defect class appeared.
 
-Critical and major findings, each full pass then its fix checks:
+Critical and major findings, counting a shared cause once, each full pass then its fix checks:
 - Standard pass 1: 4
 - Standard pass 2: 2 → 1 (this look)
 
