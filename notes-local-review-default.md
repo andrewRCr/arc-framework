@@ -311,6 +311,11 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - With an admitted operation, prepare replays it, so a lost reply stays recoverable. Stable replay runs
       before fresh admission (`resolveStablePendingLocalReplay`, through the lane owner). An interrupted write that
       admitted the operation but never recorded the lane attempt meets the fresh-admission refusal.
+    - The off value's main recovery, end to end: a pass prepared under the default list, the list then set to `[]`,
+      and the pass cancelled with `arc review local cancel`. The work unit's `arc review pre-publication` then reaches
+      `candidate-publish-ready` with no reservation, and an Errand's `arc review resolve` returns `no-op`. The cancelled
+      attempt does not hold either one: `resolveReviewPolicy` returns `no-op` for an empty list before it reads any
+      attempt (Owner's question at Gate 1, 2026-12-09).
     - An operation admitted before the list emptied can still be run and attested, or cancelled. That includes a
       prepare that read the list before it emptied and recorded its lane attempt afterwards. For an Errand this is
       the D4 limit: the operation can run, and its lane no longer waits on it.
