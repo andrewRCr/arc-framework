@@ -56,13 +56,13 @@ and remote reads (2,804 across a lock, 334 with no lock, 30 concurrent), replaci
 **Evidence.** Each phase's exit criterion held at its head: at the larger item count, revalidation started 3 and 1 Git
 processes and the alias loop 2, against 9–15, 3–6 and 18–54 at the base; `markdown-fix.test.ts`'s large-corpus cases
 started 72 against 1,188 (93.9% fewer); the follow and copy suites started 502 and 516 per case against 730 and 611
-(31.2% and 15.5% fewer). Verification passed at
-`d44974c2`: the forced merge gate (23 checks) and hosted CI run 48196179806, then CI on PR #1487 at `d68c3c4c`. Review:
-the author check was clean at both heads it read; the independent criteria verification (headless Codex) ran its two
-allowed passes, and the approved fixes from both landed in `a9ea33db` through `d44974c2`; a hosted Codex complete pass
-on PR #1487 at `d68c3c4c` was clean. Windows and macOS runs of each phase's changed tests (48138611661, 48164001048,
-48185561060) attribute no failure to this work: the Windows timeouts also occur at the merge base on a local Windows
-machine, and two `markdown-file-lint` cases that fail only on hosted macOS pass on native macOS at `d44974c2`.
+(31.2% and 15.5% fewer). Verification passed at `d44974c2`: the forced merge gate (23 checks) and hosted CI run
+48196179806, then CI on PR #1487 at `d68c3c4c`. Review: the author check was clean at both heads it read; the
+independent criteria verification (headless Codex) ran its two allowed passes, and the approved fixes from both landed
+in `a9ea33db` through `d44974c2`; a hosted Codex complete pass on PR #1487 at `d68c3c4c` was clean. Windows and macOS
+runs of each phase's changed tests (48138611661, 48164001048, 48185561060) attribute no failure to this work: the
+Windows timeouts also occur at the merge base on a local Windows machine, and two `markdown-file-lint` cases that fail
+only on hosted macOS pass on native macOS at `d44974c2`.
 
 ## Session Context
 
