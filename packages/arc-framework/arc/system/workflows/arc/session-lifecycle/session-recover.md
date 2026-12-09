@@ -41,8 +41,9 @@ live state: report that and stop the same way. Remedies by reason:
 - `locus-unresolved`, or a failure of the identity basis — report the page's `Locus:` line as printed. Do not choose
   another checkout row or repair the checkout graph in workflow prose.
 - `task-cursor-missing`, `task-cursor-unresolved`, `task-cursor-malformed` or `task-cursor-mismatch` — a stop whatever
-  the harness summary says: the summary explains the work in progress, not durable task-list drift. Never fall back to
-  the active meta's `Next Task`.
+  the harness summary says: the summary explains the work in progress, not durable task-list drift. Outside integration,
+  the audit has already accepted a cursor moved on by task closes since the seed, so a mismatch is a change no close
+  explains. Never fall back to the active meta's `Next Task`.
 - `integration-correction-unresolved` — the audit could not prove the closed forward transition, and it stays a stop.
 - A page `Stop:` line for a task list without a verified anchor, or a task section the [read-load-set][read-load-set]
   method cannot locate — never substitute another anchor or section.

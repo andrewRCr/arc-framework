@@ -1,3 +1,5 @@
+import { spawn, spawnSync } from "node:child_process";
+
 import { readHookInput } from "./codex-recovery-marker.mjs";
 
 // SessionStart does not fire for a subagent (Claude Code 2.1.294); should a
@@ -7,6 +9,12 @@ const { agentId } = readHookInput();
 if (agentId !== null) process.exit(0);
 
 const arcCommand = process.env.ARC_HOOK_ARC_COMMAND?.trim() || "arc";
+const hookCwd = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+
+// The hook's own limit is 30 s; the seed write gets 20 s of it, so the injection always follows.
+const seedBudgetMs = 20_000;
+
+await writeBoundarySeed();
 
 // Single boundary marker (no PENDING/COMPLETE bracket): Claude injects immediately
 // at SessionStart(compact) with no pending window and no clear command to close on,
@@ -32,3 +40,57 @@ process.stdout.write(`${JSON.stringify({
     additionalContext,
   },
 })}\n`);
+
+// Rewrite the compaction seed at the boundary. Claude Code can run PreCompact well before the compacted context takes
+// over, and work done in between is in the resumed context but not in that seed. A write that fails, is declined or
+// runs out of time leaves the PreCompact seed for recovery and changes nothing below. On timeout every process the
+// command started is killed before the injection, so none can replace the seed while recovery reads it.
+async function writeBoundarySeed() {
+  let child;
+  try {
+    child = spawn(`${arcCommand} status --session-init --write-compaction-seed --json --skip-projection`, {
+      cwd: hookCwd,
+      env: process.env,
+      shell: true,
+      stdio: "ignore",
+      windowsHide: true,
+      // A process group of its own on POSIX, so the timeout can reach the command's descendants.
+      detached: process.platform !== "win32",
+    });
+  } catch {
+    return; // The injection never depends on the seed.
+  }
+  const exited = new Promise((resolve) => {
+    child.once("exit", resolve);
+    child.once("error", resolve);
+  });
+  let timer;
+  const expired = new Promise((resolve) => {
+    timer = setTimeout(() => resolve("expired"), seedTimeoutMs());
+  });
+  if (await Promise.race([exited, expired]) === "expired") {
+    killProcessTree(child.pid);
+    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 1_000))]);
+  }
+  clearTimeout(timer);
+}
+
+// Kill the shell and everything under it: the process group on POSIX, the tree from its still-running root on Windows.
+function killProcessTree(pid) {
+  if (pid === undefined) return;
+  try {
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    } else {
+      process.kill(-pid, "SIGKILL");
+    }
+  } catch {
+    // Already gone.
+  }
+}
+
+// ARC_HOOK_SEED_TIMEOUT_MS may shorten the budget, never lengthen it.
+function seedTimeoutMs() {
+  const requested = Number(process.env.ARC_HOOK_SEED_TIMEOUT_MS);
+  return Number.isInteger(requested) && requested > 0 ? Math.min(requested, seedBudgetMs) : seedBudgetMs;
+}
