@@ -851,5 +851,14 @@ The draft holds each decision, by subject. Settled so far:
       decisions had no further review.
     - The split (the Owner, 7:17 am CT, "yes"): the new unit is `planning-review-records`, `Heavy`, in this cohort,
       seeded from the draft's Pass records section, depending on `frontline-lane-removal`, with no edge to this unit.
+- **Carried out (2026-12-09).** The split landed at 7:41 am CT: `planning-review-records`, `Heavy`, `P2`, in this
+  cohort, depending on `frontline-lane-removal` with no edge to this unit, seeded from the draft's Pass records section
+  (the extraction map approved at 7:17 am, its cohort placement corrected by revision at 7:20 am, the final batch at
+  7:30 and, after two folds rebound it, 7:39 am). The final batch refuses while the origin holds inbound entries, so two
+  late arrivals were folded first: `83f64a26` into the spec's Testing (7:31 am) and `chunk-scope-binding`'s `86f00399`
+  into D2.5 (7:39 am). Routed at 7:42 am CT: the advance word to `autonomy-levels` as entry `796c4af3`; B26, C14 and
+  C15 to `delivery-rebuild-continuity` as `9bc698b3`, with no direct message, since `project-manager.ARC` briefs that
+  unit's re-scope; and capture `a6c357f3` split, its counting half to `planning-review-records` as `fc2a1377` and its
+  grading half rewritten in place as a personal capture.
 - **Stop reason:** re-entered (the boundary offer, accepted). The pass record is written at the disposition set's
   approval. The next look is a fresh loop's pass 1 with a fresh cap, given this loop's findings as context.
