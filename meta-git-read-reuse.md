@@ -1,8 +1,8 @@
 # Metadata: git-read-reuse
 
-| **State** | **Owner** | **Branch**             | **Class** | **Priority** |
-| --------- | --------- | ---------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `chore/git-read-reuse` | `Heavy`   | `P1`         |
+| **State**     | **Owner** | **Branch**             | **Class** | **Priority** |
+| ------------- | --------- | ---------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `chore/git-read-reuse` | `Heavy`   | `P1`         |
 
 - **Cohort:** [none]
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-git-read-reuse.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** 1.1 - `tasks-git-read-reuse.md`
 - **Blockers:** [none]
 
-- **Next Action:** Run or resume the typed pre-publication review procedure.
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `14468c32f3e351671f56b7d59cce4d555c85d0ce`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
