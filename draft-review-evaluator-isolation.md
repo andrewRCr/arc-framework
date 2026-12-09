@@ -4,8 +4,8 @@
 - **Cohort:** `review-right-sizing`
 - **Purpose:** Keep a local review's evaluator a non-author: say what it may read, have it disclose what it loaded,
   refuse a run the disclosure shows is the author's, and stop ARC's own recovery from handing it the author's notes.
-- **State:** Draft — formalization-ready by the author's check (2026-12-08); the fixes from its third design review's
-  first pass and two fix checks are in.
+- **State:** Draft — formalization-ready by the author's check (2026-12-08). Its third design review reached its limit
+  of two passes without converging; the second pass's fixes are in and have had no independent read.
 
 ---
 
@@ -24,9 +24,11 @@
 - **Resolved:** everything under Decisions, each with the Owner's words or the time of the ask it answered.
 - **Open:** nothing.
 - **Review:** two loops ended as re-entered, each after one pass of 13 findings. The third loop's first pass found 12,
-  and two fix-check rounds found 12 and 10; their fixes are in, and the loop's second and last pass is next. The notes
-  keep every record.
-- **Next:** pass 2 of the third loop, its fixes, then the capture.
+  two fix-check rounds found 12 and 10, and its second and last pass found 13: it did not converge. Four causes each
+  drew findings in three looks in a row (author text in what ARC prints, findings from a run with no receipt, what
+  counts as assigned by the procedure, and recovery in a root); the Owner settled each as a design question at 6:08 pm
+  CT. Those fixes are in and unreviewed. The notes keep every record.
+- **Next:** the Owner's call on one more pass, then the capture.
 
 ## Problem / Motivation
 
@@ -148,9 +150,12 @@ Alternatives names what was withdrawn.
   Exposure classes that ARC computes from the account were the alternative; a class would claim more than an evaluator's
   own account supports.
 - **The pointers to fixed findings that ARC prints for a successor evaluator carry the location only** (4:49 pm CT).
-  Each carried a title the authoring session wrote, and the instructions are something ARC places.
-- **A rubric a change edits for its own review is not this unit's** (5:01 pm CT, a scope call: a home elsewhere). It is
-  captured for the project manager to place, as personal inbox entry `50d529f5`.
+  Each carried a title the authoring session wrote, and the instructions are something ARC places. The location is the
+  earlier evaluator's own text and is printed as that evaluator wrote it (6:08 pm CT; printing nothing was the
+  alternative, and the successor would lose its pointer to re-check the fixes).
+- **A rubric a change edits for its own review is not this unit's** (5:01 pm CT, a scope call: a home elsewhere). The
+  project manager placed it in `review-request-contracts`' inbound list as `cf6a71da`, which reads review-governing
+  inputs from the base branch.
 - **Attest refuses an author's run, and refuses a run that received the author's reasoning unless the Owner accepts it**
   (2:45 and 3:12 pm CT; kept at 3:40 pm CT, to be completed at every command that touches a local result, when the
   alternative on the table was to cut the refusal to method text). A run by the change's author never counts, and that
@@ -165,13 +170,18 @@ Alternatives names what was withdrawn.
   author's claim that one change to the readiness binding would do it; the third design review showed otherwise, and
   that unit is redesigning the boundary.
 - **In a chunked pass the attested disclosure lists every contributing evaluator's, and the worst label governs** (3:12
-  pm CT).
+  pm CT). **A report goes from one evaluator to another as its evaluator returned it, and attest refuses a run whose
+  seam or aggregate was given anything else about the chunks** (6:08 pm CT, folding inbound entry `fde5ef7d`).
 - **The disclosure is a member of the receipt** (3:12 pm CT).
-- **In a review root the CLI runs only what a review needs, and refuses every other command** (1:26 pm CT, recovery
-  recognises a root in this unit; at 5:01 pm, one check where every command starts, in place of a status of its own for
-  the audit, chosen at 3:12 pm, and of the four-command guarantee, chosen at 4:49 pm, which left other commands printing
-  the author's state with no unit to close them). The hook scripts do not change (3:12 pm). It is the August failure,
-  shown live in the probes, and its fix does not depend on where the root sits.
+- **In a review root the CLI refuses every ARC command** (1:26 pm CT, recovery recognises a root in this unit; at 5:01
+  pm, one check where every command starts, in place of a status of its own for the audit, chosen at 3:12 pm, and of the
+  four-command guarantee, chosen at 4:49 pm, which left other commands printing the author's state with no unit to close
+  them; at 6:08 pm, no command is allowed, in place of the 5:01 pm list of `arc review local attest` and a project
+  setting). The hook scripts do not change (3:12 pm). It is the August failure, shown live in the probes, and its fix
+  does not depend on where the root sits.
+- **No reader tells a review prepared before this unit from one prepared after it** (6:08 pm CT, reversing the 5:01 pm
+  marker). `DEV-RULES.PROJECT`'s pre-release posture clears development state instead of adding readers for it: pending
+  local reviews are cancelled and prepared again when this unit lands.
 - **The build splits** (1:26 pm CT, on the project manager's read). `local-review-default`'s change of the shipped
   default needs the disclosure and what attest does with it, not a clean root. This unit lands ahead of that change, or
   with it.
@@ -190,8 +200,8 @@ Alternatives names what was withdrawn.
 - **A new ADR, delivered by this unit,** records one decision: a local review's evaluator is kept a non-author by what
   ARC places, by disclosure, and by attest refusing what the disclosure rules out, not by sealing it. It covers the
   framing, the five statements and who makes them, an exposed run counting by default, the two refusals and the Owner's
-  acceptance, the void as the existing additional pass, the chunked pass's rule, the CLI's refusal in a review root with
-  its allowed list as a project setting, the disclosure's place in the receipt, launching as a later unit, and
+  acceptance, the void as the existing additional pass, the chunked pass's rule, the CLI's refusal in a review root, the
+  disclosure's place in the receipt, launching as a later unit, and
   sandboxing decided out. It cites ADR-036, whose tenth point and 2026-12-01 amendment record the runner rule for
   planning reviews, and ADR-029's division of review authority.
 - **`none`** for the build's split, the two units that left, `review-checkout-lifecycle`'s retirement, the cohort move
@@ -212,24 +222,34 @@ ARC printed. There are five statements, each required even when empty, so silenc
 - **Other reviews:** every report or record of another review that it read. A list of names.
 - **Where it worked:** the review root, or elsewhere with the path.
 - **What it was given** beyond ARC's printed instructions, at launch or afterwards. A closed list of kinds: nothing;
-  what the review procedure assigned (In a chunked pass); neutral pointers from the caller (reviewed source or scope to
-  read); and the four the rubric's boundary text excludes: author conclusions, preferred fixes, self-verification claims
-  and suspected weak spots. Each excluded kind carries one line saying what was said.
+  what the review procedure assigned (below); neutral pointers from the caller (reviewed source or scope to read, an
+  account of where fixes were made included); and the four the rubric's boundary text excludes: author conclusions,
+  preferred fixes, self-verification claims and suspected weak spots. Each excluded kind carries one line saying what
+  was said.
 - **Whether it worked on the change** under review, or continues a conversation that did: yes or no. A fork of the
   authoring session answers yes.
 
 Each name in the first two statements also says how the evaluator came to it, one of four: it found the file itself; its
-harness loaded it; the review procedure assigned it (In a chunked pass); or the caller directed it there, at launch or
-afterwards. A caller-directed name carries one line saying what the evaluator read there. The cut between the last
-origin and the others is `source-grounding` § Runner's own: reasoning the caller's inputs carried is a separation
-failure, and a file the evaluator loaded itself is incidental.
+harness loaded it; the review procedure assigned it; or the caller directed it there, at launch or afterwards. A
+caller-directed name carries one line saying what the evaluator read there. The cut between the last origin and the
+others is `source-grounding` § Runner's own: reasoning the caller's inputs carried is a separation failure, and a file
+the evaluator loaded itself is incidental.
+
+"Assigned" is a rule, not a list: whatever the review method in force directs the caller to hand an evaluator in that
+role, as another evaluator returned it. Today that is the aggregate's chunk and seam reports with its partition and
+coverage facts (`code-review-standard.md` § Chunked local-carrier mode), a seam's child summaries
+(`review-chunking.md`), and a successor pass's earlier findings when the carrier is `adversarial-review` (its § Context
+provisioning). An assigned report names the run that wrote it: a contributor of this pass, or an earlier recorded result
+of the lane.
 
 ARC derives one of three labels, taking the first that applies, as that rule orders them:
 
 - **an author's run**, when the fifth is yes;
-- **a separation failure**, when the fourth names any of the four excluded kinds, or when any file or report in the
-  first two statements was caller-directed. A session file carries its author's reasoning, and an earlier review's
-  report carries the verdicts `review-triage.md` withholds from an evaluator;
+- **a separation failure**, when the fourth names any of the four excluded kinds; when any file or report in the first
+  two statements was caller-directed; or when a report named as assigned belongs to no contributor in the attested list
+  and to no recorded result of the lane. A session file carries its author's reasoning, an earlier review's report
+  handed over outside the procedure carries the verdicts `review-triage.md` withholds from an evaluator, and a summary
+  the session wrote is the author's text;
 - **independent**, in every other case. What the evaluator found, what its harness loaded, what the procedure assigned,
   where it worked and a brief's neutral pointers are rendered in the result's line, and nothing a named file asserts
   counts as verified.
@@ -238,14 +258,17 @@ ARC derives one of three labels, taking the first that applies, as that rule ord
   caller or the procedure, and the instruction asks the evaluator to name its kind. A caller stating the fourth would be
   the author attesting its own conduct.
 - ARC's own printed text has three parts. Its fixed wording is ARC's. The rubric's guidance is the project's criteria as
-  the preparing checkout holds them, and the receipt binds its digest; a change that edits its own rubric is outside
-  this unit (Decisions). The pointers to earlier fixed findings, printed for a complete successor
-  (`localReviewerInstructions`), today carry a location and a title, and the title is free text of up to 160 characters
-  from the approved disposition set, which the authoring session proposed (`projectFixedFindingPointers`,
-  `DispositionTitleSchema`). This unit prints the location alone, which is the earlier evaluator's own text
-  (`ReviewFindingLocusSchema`), and rewords the sentence beside the pointers, which today asks the successor to sweep
-  for siblings of "the listed defect classes": it asks for a sweep for siblings of whatever was fixed at those
-  locations.
+  the preparing checkout holds them; a change that edits its own rubric is outside this unit (Decisions). The third is
+  where earlier findings sit: for a complete successor, pointers to the fixed ones, and for an incremental correction,
+  the findings to re-examine (`localReviewerInstructions`). The pointers today carry a location and a title, and the
+  title is free text of up to 160 characters from the approved disposition set, which the authoring session proposed
+  (`projectFixedFindingPointers`, `DispositionTitleSchema`). This unit prints the location alone and rewords the
+  sentence beside the pointers, which today asks the successor to sweep for siblings of "the listed defect classes": it
+  asks for a sweep for siblings of whatever was fixed at those locations. A location is free text the earlier evaluator
+  wrote (`ReviewFindingLocusSchema`), printed unedited in both places, so anything that evaluator put there reaches its
+  successor.
+- An evaluator that cannot answer a statement from what it still knows, as after a compaction, answers "cannot say".
+  Attest treats that as a missing disclosure (What attest does).
 - The same sentence can land three ways: a preferred fix the evaluator read in working memory it opened itself is named
   and the run counts; the same file opened because the caller pointed to it is a separation failure; so is the sentence
   in the brief or in a later message.
@@ -261,13 +284,18 @@ ARC derives one of three labels, taking the first that applies, as that rule ord
   (`code-review-standard.md` § Chunked local-carrier mode). Each chunk and seam evaluator makes the same five statements
   in its report, and the attested disclosure lists every contributor's beside the aggregate's own. The label is the
   worst across them.
-- What the procedure assigns has the origin "assigned", in the first two statements and in the fourth: for the
-  aggregate, the current pass's chunk and seam reports and its coverage facts; for a seam, the bounded child summaries
-  `review-chunking.md` gives it. Those reports appear as contributors, with their own disclosures. A report beyond an
-  evaluator's assignment, from this pass or an earlier review, is named in its second statement with its real origin.
-- The session reads each contributor's disclosure when its report returns, so a separation failure is met before the
-  aggregate runs. A rerun replaces that contributor and every report that read its conclusions, a seam and the aggregate
-  among them; the other chunks stand (`adversarial-review.md` § Bounded orchestration and reuse). Attest's refusal is
+- A report goes on as its evaluator returned it. The session writes no summary of a report and edits none: a summary a
+  higher seam needs is a section of the child evaluator's own report. `review-chunking.md` and `code-review-standard.md`
+  say so in their text. Anything else the session hands a seam or the aggregate about the chunks is the caller's, and
+  its evaluator names it in the fourth statement.
+- Attest checks what it can: every report a seam or the aggregate names as assigned belongs to a contributor in the
+  list, and a report that does not is a separation failure. It cannot see a report altered under its evaluator's name;
+  no disclosure shows that, for a chunk's report or for the final result. `review-evaluator-launch` removes the relay
+  for both (its draft lists launching chunk, seam and aggregate evaluators).
+- The session reads each contributor's disclosure when its report returns. On an author's run or a separation failure
+  there it reruns that contributor without asking, and every report that read its conclusions, a seam and the aggregate
+  among them; the other chunks stand (`adversarial-review.md` § Bounded orchestration and reuse). The Owner's acceptance
+  exists only at attest, on the aggregate's result, whose stop shows every contributor's disclosure. Attest's refusal is
   the backstop for a session that did not look.
 - ARC cannot check that the list of contributors is complete: a chunk has no identity in ARC until `chunk-scope-binding`
   adds one. Until then the session's orchestration carries the list by that method's text.
@@ -279,13 +307,10 @@ ARC derives one of three labels, taking the first that applies, as that rule ord
   `replayEndedLocalAttestation` on the stored route). So it applies only when a complete result is first recorded. The
   disclosure is optional in the request schema: an evaluator that never returned discloses nothing, and a retry of an
   attest that was already recorded is compared with its receipt and never refused.
-- At that point attest returns one of four typed stops instead of recording, each a state of `LocalAttestEnvelopeSchema`
-  beside `not-attestable`:
-    - **a review prepared before this unit.** Its stored instructions never asked for a disclosure and may carry titles,
-      and prepare replays them as stored (`replayReadyLocalAdmission`). The prepared review records whether its
-      instructions asked; one that did not is refused whatever its result discloses, and the remedy is to cancel it and
-      prepare again;
-    - **no disclosure.** The remedy is to ask the evaluator for it;
+- At that point attest returns one of three typed stops instead of recording, each a state of
+  `LocalAttestEnvelopeSchema` beside `not-attestable`:
+    - **no disclosure**, or a statement answered "cannot say". The remedy is to ask the evaluator for a missing one, and
+      to rerun where it cannot say;
     - **an author's run.** The continuation is a rerun by an evaluator that did not work on the change. No acceptance is
       offered;
     - **a separation failure** with no matching acceptance. The stop carries the rendered disclosure, a digest, and both
@@ -305,10 +330,10 @@ ARC derives one of three labels, taking the first that applies, as that rule ord
   the ordinary route from it. Without one, the session verifies each finding against current source and takes them to
   the Owner as a standalone report: a run discarded for a rerun, a chunk or seam report replaced before the aggregate
   runs, and a run the Owner accepted after the head had moved, which attest answers `stale-target` without recording.
-  That report names the run or chunk that produced it and why it has no receipt. It reuses `review-triage`'s source
-  verification and complete-set approval, as `code-review.md` § Author check does, and it is not labelled author
-  self-review, since a separate evaluator wrote it. Whether a run counts and whether its findings are true are separate
-  questions.
+  That report names the run or chunk that produced it, why it has no receipt, and the label its disclosure gave: an
+  author's run is reported as author self-review, as `review-triage.md` requires of that path, and any other as the
+  separate evaluator's it was. It reuses `review-triage`'s source verification and complete-set approval. Whether a run
+  counts and whether its findings are true are separate questions.
 - `code-review.md` has the session take a separation failure to the Owner as accept or rerun, and never choose between
   them itself.
 
@@ -332,7 +357,9 @@ ARC derives one of three labels, taking the first that applies, as that rule ord
   receipt written before this unit renders as "disclosure not recorded".
 - `code-review.md` has the session show the line in the findings ask and beside a clean result, and
   `prepare-work-unit.md` has it in what the session surfaces at the stop before publication, which is where the Owner
-  meets a clean result.
+  meets a clean result. A session that arrives at that stop without the review in hand gets the line from `arc review
+  lane read`, which already reads the lane's last result (`readResolvedLane`) and returns its line with the lane's
+  facts.
 
 ### A void
 
@@ -349,8 +376,7 @@ adds no record, verb or check for it.
 
 ### A review root and the CLI
 
-In a local review's root the CLI runs only what a review needs. Every other command refuses, so no ARC command run there
-hands an evaluator the author's state.
+In a local review's root the CLI refuses every ARC command, so none run there hands an evaluator the author's state.
 
 - **Where the check sits.** `cli.ts` has one `program`, and its `preAction` hook runs before every command; it already
   hosts the dev-build guard (`runDevBuildGuard`). The root check runs there, ahead of that guard.
@@ -359,31 +385,41 @@ hands an evaluator the author's state.
   directory's path for that shape, a string comparison with no Git process and no store read. Only on a match does it
   ask Git to confirm the checkout's top level. A command run anywhere else pays the comparison and nothing more.
   `review-root-placement` keeps the recognition working when the placement changes.
-- **What runs in a root.** By default `arc review local attest`, so a separate-session evaluator can submit its own
-  result as `code-review.md` § Local operation words it, and help, version and schema output. The list is a project
-  setting, `review.root_commands`, read only inside a root, so a project whose evaluators should run its checks adds
-  `check` by its own decision. The setting is a tracked file, so a change that widens it shows in the reviewed diff.
-- **The refusal.** One typed stop for every other command: it names the condition (this checkout is a local review's
-  root) and the continuation (continue the review from the instructions you were given; if a recovery marker is pending,
-  clear it with the command the recovery text printed). Per `DEV-RULES.PROJECT` § Recovery-complete refusals it leaves
-  the review itself reachable. It follows `cli-output-contract`'s shape for a refusal composed in this hook.
+- **What runs in a root:** help, version and schema output, which read nothing of the project's. Nothing else, and this
+  unit has no setting to add a command. A setting would be read from the root's own `arc-config.yml`
+  (`readConfigSettings`), which is the change under review, so its value would govern a review before anyone approved
+  it. The setting returns with `review-request-contracts`, whose inbound entry `cf6a71da` reads review-governing inputs
+  from the base branch and names this one. Until then an evaluator runs a project's own commands directly.
+- **Attest is not run from a root.** `readLocalReviewLiveContext` finds the work unit, or the Errand's record, by the
+  current branch, and a root is detached. The authoring session attests from its own checkout, as today.
+- **The refusal** names the condition and the continuation: this checkout is a local review's root; recovery and session
+  entry do not apply here; continue the review from the instructions you were given; if a recovery marker is pending,
+  clear it with the command the recovery text printed. It is a state of its own, not a recovery stop: the recovery text
+  says to keep a marker when recovery stops (`buildRecoveryInstructions`) and sends a stopped session to
+  `session-recover.md`, whose new line says the same as the refusal. Per `DEV-RULES.PROJECT` § Recovery-complete
+  refusals the review itself stays reachable. It follows `cli-output-contract`'s shape for a refusal composed in this
+  hook.
 - **What that covers.** `arc recover audit`, `arc status --session-init`, `arc agenda session-init` and `arc status
   --recover`, which ARC's recovery text and session entry tell a session to run, and equally `arc locus`, the handoff
-  status, `arc view`, `arc inbox` and the rest. The audit's report schema and `handlers/recover.ts` do not change.
-- **ARC's own handling of a root** runs Git from the author's checkout and no ARC command inside the root
-  (`review-materialization.ts`), so the refusal does not reach it.
+  status, `arc view`, `arc inbox`, `arc check` and the rest. The audit's report schema and `handlers/recover.ts` do not
+  change.
+- **ARC's own handling of a root** is Git, not the ARC CLI (`review-materialization.ts`), so the refusal does not reach
+  it.
 - **The hook scripts do not change.** What an evaluator in a root meets after a compaction, where the hooks are active:
     - Claude Code: `session-start-compact.mjs` names `arc recover audit` alone. The evaluator gets the refusal and its
       continuation.
     - Codex: `pre-compact-seed.mjs` runs the seed command in a child process whose output the evaluator never sees. The
       command is refused, and `writeMarkerFromResult` writes its fallback pending marker for a seed command that failed.
-      `buildRecoveryInstructions` then tells the evaluator to run the seed command and the audit; both refuse with the
-      continuation. The marker is cleared by a `node` script, not an ARC command, so that still runs. `guidance.ARC`'s
-      queued change to the seed path keeps this fallback (its answer, 2026-12-08, 3:17 pm CT).
+      `buildRecoveryInstructions` then tells the evaluator to run the seed command and the audit; both give the refusal,
+      which says to clear the marker. The marker is cleared by a `node` script, not an ARC command, so that still runs.
+      `guidance.ARC`'s queued change to the seed path keeps this fallback (its answer, 2026-12-08, 3:17 pm CT).
 - **Where the hooks are not active**, nothing of ARC's fires after a compaction: no marker, no instruction, and no
   author file named. Codex skips an untrusted or modified hook definition silently, in non-interactive runs too
   (`01_verify-and-configure.md`), and in the probes a headless Codex run in a directory it had never seen fired none.
   The evaluator then continues from its harness's own summary, and an ARC command it runs by itself is refused.
+- **After a compaction the disclosure may be out of reach.** A summary can keep a preferred fix and lose where it came
+  from. The instruction covers it: an evaluator answers "cannot say" where it cannot, the result is not recorded, and
+  the run is repeated (The disclosure; What attest does).
 - **The guarantee is by the directory a command runs in.** Under Codex, `resolveCodexExecutionCheckout` points the
   pre-compaction hook at the most recent command's checkout when that is a registered, ready transient. An evaluator
   that ran a command in such a checkout is seeded and recovered there. That is working outside the root, which the
@@ -394,7 +430,7 @@ hands an evaluator the author's state.
   launch text and the disclosure's first and third statements cover it. A clone the caller made is the launcher's
   affair: the audit there answered `stop` and named no author file.
 - **`session-recover.md`** gains one line, through the project manager to `guidance.ARC`'s lane: in a local review's
-  root the audit refuses, and the session continues its review.
+  root every ARC command is refused; that is not a recovery stop; clear a pending marker and continue the review.
 
 ### Stored records
 
@@ -406,21 +442,20 @@ hands an evaluator the author's state.
 - An absent member leaves an older receipt's digests unchanged. The receipt is registered `strict-current`, and the
   project's pre-release posture changes it in place with no migration reader: a checkout built before the member exists
   stops on a newer receipt with a malformed-record error until it merges base.
-- `arc review respond`, `arc review status`, the pre-publication step and `arc review lane read` need no change for the
-  disclosure: they read receipts and lane attempts, and a stopped run has neither.
+- `arc review respond`, `arc review status` and the pre-publication step need no change for the disclosure: they read
+  receipts and lane attempts, and a stopped run has neither. `arc review lane read` gains the one line.
 
 ### What each command does, in one place
 
 - `arc review local prepare`: prints the instruction to disclose and where to work, and fixed-finding pointers as
-  locations only; records that its instructions asked for a disclosure; replays a pending review for a rerun.
-- `arc review local attest`: records the disclosure, or returns one of four stops; takes an acceptance.
-- `arc review local cancel`: unchanged; needed to change the kind of evaluator, or for a review prepared before this
-  unit.
-- `arc review local resume` and `arc review reduce`: return the disclosure line.
-- Every command, in a review root: refused unless the allowed list names it.
+  locations only; replays a pending review for a rerun.
+- `arc review local attest`: records the disclosure, or returns one of three stops; takes an acceptance.
+- `arc review local cancel`: unchanged; needed only to change the kind of evaluator.
+- `arc review local resume`, `arc review reduce` and `arc review lane read`: return the disclosure line.
+- Every command, in a review root: refused.
 - Unchanged outside a root: `arc review respond`, `arc review status`, `arc review resolve`, `arc review
-  pre-publication`, `arc review lane read`, `arc publish`, `arc recover audit`, the session-init commands, the hosted
-  commands and the hook scripts.
+  pre-publication`, `arc publish`, `arc recover audit`, the session-init commands, the hosted commands and the hook
+  scripts.
 
 ### First-run scenarios
 
@@ -430,7 +465,11 @@ hands an evaluator the author's state.
 - `arc recover audit` runs in a root that has no seed, and again with the seed path of the author's checkout; `arc locus
   --json` and `arc view draft` run there too: each gives the refusal.
 - Any command runs in an ordinary checkout: it starts no Git process it did not start before.
-- A project adds `check` to `review.root_commands`: `arc check` runs in a root, and the edit shows in the reviewed diff.
+- An evaluator runs `arc check` in a root: refused, and the project's own test command runs.
+- Under Codex an evaluator compacts in a root: the refusal tells it to clear the pending marker, it does, and no further
+  recovery text is injected.
+- An evaluator compacts and can no longer say where a preferred fix it remembers came from: it answers "cannot say",
+  attest records nothing, and a fresh evaluator repeats the run.
 - Under Codex with the root's hooks untrusted: no ARC text reaches the evaluator, and running the session entry workflow
   there is refused.
 - An evaluator's search reaches an earlier report: its result names it as found by itself, the run counts, and the
@@ -446,19 +485,24 @@ hands an evaluator the author's state.
 - A fork of the authoring session reviews the change: attest stops and offers no acceptance.
 - An evaluator's harness loaded working memory that states a preferred fix, and its brief was ARC's text alone: the run
   counts, with the file named.
-- One chunk's brief carried author conclusions: the session replaces that chunk, the seam that read it and the
-  aggregate, and takes the replaced reports' findings to the Owner as standalone; if it does not, the aggregate's result
-  is stopped as a separation failure.
-- A seam reads the child summaries the procedure assigned it: they are named as assigned, and the label is unchanged.
+- One chunk's brief carried author conclusions: the session replaces that chunk, the seam that read it and the aggregate
+  without asking, and takes the replaced reports' findings to the Owner as standalone; if it does not, the aggregate's
+  result is stopped as a separation failure.
+- The session hands a seam its own summary of two chunk reports: the seam names it as given by the caller, and the
+  aggregate's result is stopped as a separation failure.
+- A seam reads the summary sections of its child evaluators' reports: they are named as assigned, each belongs to a
+  listed contributor, and the label is unchanged.
+- A successor pass is given the earlier pass's findings as reported and a list of where fixes were made: the first is
+  assigned, the second a neutral pointer, and the run counts.
 - A complete successor is prepared after a fix round: its instructions list the fixed findings' locations, no titles,
   and no mention of listed defect classes.
-- A review prepared before this unit is attested after it, with a full disclosure: attest refuses, and the remedy is to
-  cancel and prepare again.
+- A fork of the authoring session reviews the change and reports a real defect: nothing is recorded, and the finding
+  goes to the Owner in a standalone report labelled author self-review.
 - An evaluator never returns: the result is attested as unavailable with no disclosure, as today.
 - A result is attested, the reply is lost, and the same request is sent again, before or after the upgrade: it replays
   the recorded receipt.
-- A session resumes an ended review: resume and reduce carry the disclosure line, which the Owner also reads at the stop
-  before publication.
+- A session resumes an ended review: resume and reduce carry the disclosure line. A session that arrives at the stop
+  before publication with no review in hand reads the line from `arc review lane read`.
 
 ## Boundary
 
@@ -496,14 +540,14 @@ hands an evaluator the author's state.
 
 ## Size (estimate)
 
-- **This unit:** about 800 to 1,300 changed lines: the result, receipt and attest schemas; the label, the four stops,
-  the digest and the acceptance at attest; the rendered line in attest, resume and reduce; the instruction text at
-  prepare, the location-only pointers and the record that a prepared review asked for a disclosure; root recognition and
-  the refusal in the CLI's `preAction` hook, with the `review.root_commands` setting; their tests, including end-to-end
-  runs of each stop, an acceptance and both reruns; and the two-copy text in `code-review.md`,
-  `code-review-standard.md`, `prepare-work-unit.md` and one line of `session-recover.md`. It changes no hook script, no
-  policy driver, no lane record, nothing at the publication boundary and nothing in the recovery handlers. Under the
-  project's size marks.
+- **This unit:** about 800 to 1,300 changed lines: the result, receipt and attest schemas; the label, the three stops,
+  the digest and the acceptance at attest, with the check that an assigned report belongs to a contributor; the rendered
+  line in attest, resume, reduce and the lane read; the instruction text at prepare and the location-only pointers; root
+  recognition and the refusal in the CLI's `preAction` hook; their tests, including end-to-end runs of each stop, an
+  acceptance and both reruns; and the two-copy text in `code-review.md`, `code-review-standard.md`,
+  `review-chunking.md`, `prepare-work-unit.md` and one line of `session-recover.md`. It changes no hook script, no
+  policy driver, no lane record, no configuration, nothing at the publication boundary and nothing in the recovery
+  handlers. Under the project's size marks.
 
 ## Alternatives
 
@@ -541,6 +585,13 @@ hands an evaluator the author's state.
   and the four-command version left the rest printing the author's state with no unit to close them.
 - **Leave the fixed-finding titles as shipped and name them.** Rejected at 4:49 pm CT: the instructions are something
   ARC places.
+- **Allow commands in a root: `arc review local attest` by default and a project setting for more** (approved at 5:01 pm
+  CT, withdrawn at 6:08 pm). Attest cannot resolve its work unit from a detached root, and the setting would be read
+  from the change under review.
+- **Mark each prepared review with whether its instructions asked for a disclosure, and refuse the unmarked** (approved
+  at 5:01 pm CT, withdrawn at 6:08 pm). It is a reader for development state, which the pre-release posture rules out.
+- **Have the Owner accept a chunk's separation failure when the chunk returns.** Not taken: the acceptance binds to the
+  result attest records, which does not exist yet.
 - **Have attest check the root for files an evaluator left.** Dropped. A chunked pass runs its chunks, seam and
   aggregate against one root and ends in one attest, so a check at attest runs after every evaluator that could have
   read the file. Where a chunked pass keeps its reports is `chunk-scope-binding`'s driver to decide, and reading one is
@@ -550,9 +601,6 @@ hands an evaluator the author's state.
 
 - Assumed: a harness reports a subagent with `agent_id`. The hooks' own comment records that as verified on Claude Code
   2.1.294 and Codex 0.160.1.
-- Not traced: whether `arc review local attest`, run from inside a root, resolves the same authority as from the
-  author's checkout. It is on the default list for a separate-session evaluator; today the authoring session relays the
-  result from its own checkout.
 - `review-orchestration-right-sizing` replaces the publish-ready mark for an Errand and a single pull request, and lands
   well after this unit; a stack member keeps it (that unit's session, 2026-12-08, 3:53 pm CT).
 - Unknown: how `agy` and harnesses beyond the two tested treat a directory never seen before.
@@ -575,18 +623,26 @@ Each item names where it lands, or the decision that put it out.
   `9021e687` (after the pull request is open) (the Owner, 3:57, 4:13 and 4:49 pm CT).
 - What an evaluator does outside the root, in another registered checkout or by opening a path: the disclosure names it,
   by the framing (Decisions); `review-evaluator-launch` is where a launched evaluator's reach is set.
-- A rubric a change edits for its own review: captured as personal inbox entry `50d529f5` for the project manager to
-  place (the Owner, 5:01 pm CT). No unit holds it yet, and the project has no date for it.
+- A rubric a change edits for its own review, and a setting for commands allowed in a review root:
+  `review-request-contracts`, in its inbound list as `cf6a71da`, which names both (the Owner, 5:01 and 6:08 pm CT). It
+  plans after `local-review-default` lands; until then no ARC command runs in a root.
+- A report or result altered under its evaluator's name before it is relayed: `review-evaluator-launch`, which takes
+  results from the evaluator's process (the Owner, 6:08 pm CT).
 - The audit activity keys and the hosted guidance trim: `review-activity-contracts`, whose scope they are.
 - A second reviewer or a rule over model families: decided out in `local-review-default`'s planning (the Owner,
   2026-12-08: the same model family is acceptable), with that unit's own trigger for reopening it.
 
 ## Coordination
 
-- `local-review-default` waits on this unit for its change of the shipped default only.
+- `local-review-default` waits on this unit for its change of the shipped default only. Its landing condition asks that
+  nothing the author wrote, altered or reasoned reaches a contributing evaluator, and that attest refuses a run whose
+  disclosures show otherwise. This unit meets the test; "altered" under an evaluator's name is met only by
+  `review-evaluator-launch`.
+- At landing, local reviews pending on ARC's own projects are cancelled and prepared again, once. The
+  project manager times it with this repository's switch of `review.standard_sources`.
 - `review-orchestration-right-sizing` owns the throughline, the continuation shape, the rule for a cancelled review that
   never ran, and the publication boundary's redesign. Its findings ask shows the disclosure line and carries one new
-  stop, attest's accept-or-rerun. This unit changes no lane reading.
+  stop, attest's accept-or-rerun. This unit adds the line to the lane read and changes nothing else it returns.
 - `review-activity-contracts` owns the audit settings and is re-read after `local-review-default` lands. Its inbound
   entry `65b7747f` (state what each activity's evaluator needs, so reviewers spawn without ambient instructions) is this
   unit's disclosure seen from the launch side; the two are read together when that unit is planned.
@@ -605,16 +661,21 @@ Each item names where it lands, or the decision that put it out.
 
 ## Inbound
 
-Disposed at the Owner's pass (2026-12-08, 2:31 pm CT) and routed at 2:33 pm CT.
+Disposed at the Owner's pass (2026-12-08): `84e06486` at 2:31 pm CT, routed at 2:33 pm; `fde5ef7d` at 6:08 pm CT.
 
 | Entry      | Outcome                    |
 | ---------- | -------------------------- |
 | `84e06486` | `hold chunk-scope-binding` |
+| `fde5ef7d` | `fold` (In a chunked pass) |
 
 - `84e06486`: give a chunked local review's evaluator and report stages the verbs agents now script per round. It sits
   beside `f5b2bdc9` there, as one chunk-series driver built to `review-orchestration-right-sizing`'s continuation shape,
   with run replacement. The verbs act on chunk scopes, which have no identity in ARC until that unit adds one, and
   `review-orchestration-right-sizing` takes none of them. Its `_Shapes:_` as routed: "Purpose — a per-chunk review
   driven by tooling: the evaluator and report stages, with run replacement".
+- `fde5ef7d`: keep author-written or author-altered content out of the reports a seam or aggregate evaluator reads (from
+  `local-review-default`'s spec review). Folded as the rule that a report goes on as its evaluator returned it, with
+  attest's check that an assigned report belongs to a contributor. The part no disclosure can show, a report altered
+  under its evaluator's name, is `review-evaluator-launch`'s (Scope boundary).
 
 ---
