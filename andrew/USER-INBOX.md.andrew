@@ -4852,6 +4852,23 @@
 
 - _Captured during:_ `store-cross-call-sharing` draft-design.
 
+### `[ ]` **Read a cohort by name at a saved state without selecting every archived quarter**
+- _Created:_ `2026-12-09`
+- _Id:_ `d1559072`
+
+- _Observation:_ session start's "State changes since handoff" note selects the entering unit's cohort by reading its
+  name at the state the comparison ends on, which keeps the selection right when a cohort is removed, replaced or
+  renamed after that state. A name read at a saved state selects every cohort ref and every archived quarter and reads
+  the blobs in each, so it took 226–259 ms on the real store against 13–17 ms for a read bound to the cohort's UID,
+  and it grows with archived work. Three faster selections built on a current read each missed a case (removal,
+  same-name replacement, rename into the name).
+
+- _Approach:_ make the ref store's name read at a saved state consult only live cohort refs (and archived quarters
+  only when the name may be archived), or give the note an exact UID from the state it compares against; measure the
+  note for a cohort unit before and after.
+
+- _Captured during:_ the `session-start-unit-scope` Errand's review, on `compileStateFreshness`'s cohort selection.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
