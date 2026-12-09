@@ -103,8 +103,9 @@ change, so with an empty list it returns `no-op` for a reserved work unit too; t
 - **Errand status.** With an empty list, `readErrandRoutedObligation` reports `settled`, with a detail saying standard
   review is off, in place of `review-required` and `approval-required`. Every other result stays as today, including
   any refusal it reaches before the policy runs. `run-errand`'s instruction after a base reconcile, in the package and
-  in this repository's installed copy, says a `settled` result there either carries review from an earlier reviewed
-  head or means standard review is off, as its detail says; today it reads every `settled` result as carried.
+  in this repository's installed copy, says a `settled` result there completes the lane at that head for the reason
+  its detail gives: review carried from an earlier reviewed head, review converged at that head, or standard review
+  off. Today it reads every `settled` result as carried.
 - **Work-unit status.** No change of its own: with the policy at `no-op`, pre-publication counts the lane settled
   (`isSettledStandard`), so once the Candidate's other prerequisites are settled it settles the publication boundary
   with no reservation, which `readUnreservedObligation` reads as settled.
@@ -215,8 +216,10 @@ By default, code review runs for a work unit delivered as one change and for a c
   the policy runs, the other stops D3 keeps, the host's own review verdict, which `run-errand` surfaces at the final
   head, and the Owner's integration approval. The ordinary route does not surface an unresolved host thread: it can stay
   open, and it blocks the merge only where the host itself requires threads to be resolved. An operation admitted before
-  the switch can still be run and attested from its prepare reply or a replay; the Errand's lane no longer waits on it,
-  and nothing is added to stop it. It needs a project to empty the list during an Errand's review, a pass admitted under
+  the switch can still be run and attested from its prepare reply or a replay at the head it was admitted for. A switch
+  committed on the Errand's branch moves its head, and attest then returns `stale-target`; `arc review local cancel`,
+  which reads the operation's own target, still ends it. The Errand's lane no longer waits on it, and nothing is added
+  to stop it. It needs a project to empty the list during an Errand's review, a pass admitted under
   `[]` before the upgrade, or a pass admitted on a failed configuration read. `review-orchestration-right-sizing` makes
   it hold: its closure reads the looks recorded at the head, not the list as it stands (its draft, § Design, The
   sequence up to publication; folded from `037c7786`, the Owner, 8:51 pm CT). Until that unit lands, the loss is as
