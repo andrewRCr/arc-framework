@@ -4911,6 +4911,23 @@
 
 - _Captured during:_ `store-cross-call-sharing` draft-design.
 
+### `[ ]` **Leave the unit's notes out of a fix-check round's supplied artifacts**
+- _WU_Target:_ `review-orchestration-right-sizing`
+- _Created:_ `2026-12-09`
+- _Id:_ `34a93ee9`
+
+- _Observation:_ Fold verification supplies a fix-check round with every changed planning artifact, and a work unit's
+  notes record the review loop's own approvals, verified figures and conclusions. A headless fix-check runner then
+  labels itself `separation-failure` under source-grounding's rule: twice in `git-read-reuse`'s spec loop
+  (2026-12-07), each needing an Owner decision to count the report. Leaving the notes out of the round's clone, and
+  saying so in the brief, gave `independent` runs in the three rounds after.
+
+- _Approach:_ Have `adversarial-review`'s fix-check context rule leave the notes out of a round's supplied artifacts
+  (or supply only their non-loop content), and have the brief name them as outside the round. The kept reviewed
+  versions can still copy the notes for the author's own diffing.
+
+- _Captured during:_ `git-read-reuse` create-spec, spec review loop 1 (Owner-approved capture, 2026-12-07).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
@@ -5095,23 +5112,6 @@
   complete inventory that branch retired (around line 103).
 
 - _Captured during:_ `adopter-install-authority`'s verification author check (2026-12-07, finding 13).
-
-### `[ ]` **Leave the unit's notes out of a fix-check round's supplied artifacts**
-- _WU_Target:_ `review-orchestration-right-sizing`
-- _Created:_ `2026-12-08`
-- _Id:_ `34a93ee9`
-
-- _Observation:_ Fold verification supplies a fix-check round with every changed planning artifact, and a work unit's
-  notes record the review loop's own approvals, verified figures and conclusions. A headless fix-check runner then
-  labels itself `separation-failure` under source-grounding's rule: twice in `git-read-reuse`'s spec loop
-  (2026-12-07), each needing an Owner decision to count the report. Leaving the notes out of the round's clone, and
-  saying so in the brief, gave `independent` runs in the three rounds after.
-
-- _Approach:_ Have `adversarial-review`'s fix-check context rule leave the notes out of a round's supplied artifacts
-  (or supply only their non-loop content), and have the brief name them as outside the round. The kept reviewed
-  versions can still copy the notes for the author's own diffing.
-
-- _Captured during:_ `git-read-reuse` create-spec, spec review loop 1 (Owner-approved capture, 2026-12-07).
 
 ### `[ ]` **Sweep workflow and rule text for instructions that contradict how the store behaves**
 - _WU_Target:_ `TBD`
