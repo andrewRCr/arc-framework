@@ -1,6 +1,7 @@
 ## Inbound
 
 ### `[ ]` **Promoted to planned behind `store-cross-call-sharing`: its latency check at scale is this unit's tripwire**
+
 - _Created:_ `2026-12-08`
 - _Id:_ `ecd9c8ce`
 
@@ -23,17 +24,18 @@
 - _Captured during:_ `project-manager.ARC`, 2026-12-08.
 
 ### `[ ]` **Set the measure for read cost that grows with live units**
+
 - _Shapes:_ `its "A read path exceeds its latency budget" tripwire, and what the index answers without a decode`
 - _Created:_ `2026-12-08`
 - _Id:_ `f0f5c973`
 
 - _Observation:_ `store-cross-call-sharing`'s latency check keeps live state equal at its two store sizes and grows
-  only ended units (its decision 11), so cost that grows with live units has no guard. Measured 2026-12-08:
-  `arc status --project` decodes each live unit at about 1 ms a unit and passes its 1 s bar at roughly 500–600 live
-  units. Nothing measures that slope until this unit's design does.
+  only ended units (its `D23`), so cost that grows with live units has no guard. Estimated 2026-12-08 from two runs
+  under different load, on fixtures that grew live and ended units together: `arc status --project` decodes each
+  live unit at about 1 ms and would pass its 1 s bar at roughly 500–600 live units. Nothing measures that slope
+  until this unit's design does.
 
 - _Decision:_ the Owner, 3:57 pm CT 2026-12-08 ("yes"), in `store-cross-call-sharing`'s draft-design: the slope is
-  this unit's to measure (that draft's decision 45).
+  this unit's to measure (that draft's `D25`).
 
 - _Captured during:_ `store-cross-call-sharing` draft-design.
-
