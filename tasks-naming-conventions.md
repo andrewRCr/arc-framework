@@ -98,7 +98,8 @@ and those renamed-path terms, and the tests that pin its literals pass.
 - _Outcome:_ 152 sites read "design unit". Six that an Errand also reaches read "work item": review selection, hosted
   invocation, the owning-checkout binding and the base-drift locus refusal. Two are kept under spec § Non-Goals and
   allow-listed in the check: the Git worktree lock reason and the Last Completed value promotion seeds, which stored
-  state carries and code compares. Commit `0a9a3400ee`.
+  state carries and code compares. Commits `0a9a3400ee`, and `3422d4de83` for an end-to-end test that pinned the old
+  remedy wording.
 
 ### `[ ]` **1.6 Visible text: the command surface, help and personal records — § 2.1**
 
@@ -152,59 +153,13 @@ its references and batch-verified.
   evidence withholds it. An absent project inbox stays absent, and the withheld file's remedy says to reapply a record's
   edit in that record's file.
 
-- _Rationale:_ The format and the laid names change in one commit. With the names alone, a checkout would keep its old
-  index, and an edit to an old inbox file would no longer be recognized as the inbox; the raised format makes the first
-  command rebuild under the new names instead (`decodeHeader` in `lib/store/projection/index-file.ts`). The format is
-  raised as the task's first edit, with no `arc` command run between it and any name change: the dev CLI rebuilds a
-  stale build on its own, so a command run on the new names at format 3 would fan them out to every sibling checkout.
-
-- _Note:_ Save and settle this checkout before the task's first source edit (notes § Execution rules 8). The rename
-  family checklist applies to the inboxes' laid names for what a check resolves: source literals and path-building
-  calls, the seed template's move, configuration, and the tests that pin them. The inboxes' visible text, headings,
-  references and fixtures are 2.3's, which closes the family's leftover check (notes § Execution rules 3).
-
-    - `PROJECTION_INDEX_FORMAT` in `lib/store/projection/index-schema.ts` goes from 3 to 4, and tests that pin the
-      format value follow it. The rebuild's remedy for a withheld file outside the archive (`withheldProjectionMark` in
-      `materialization-file.ts`) takes § 6's new text.
-    - The laid names change in `projectInbox` (`lib/layout/projection.ts`), `identifyArcFileAddress` and `userFiles`
-      (`lib/layout/file-identification.ts`), seeding (`lib/setup.ts`), `lib/view-artifact.ts` and the display path in
-      `handlers/status.ts`. The stored ref paths in `lib/store/registry.ts`, the in-repo store and `shapeForFile` stay.
-    - The seed template moves from `templates/user/USER-INBOX.md` to `INBOX.USER.md` in the package, with no recipe
-      entry, since `personal-identity-setup.ts` reads it by the laid name.
-    - `INBOX.USER.md` joins `USER-INBOX.md` in the exclusions: `.markdownlint-cli2.jsonc`, the six in
-      `.arc/system/arc-checks.yml`, `MARKDOWN_SELECTION` (`lib/markdown/selection.ts`) and `isMarkdownPathExcluded`
-      (`lib/markdown/authority.ts`). `SURFACE_NAME` (`eslint/architecture-imports.ts`) gains `INBOX\.USER` and
-      `INBOX\.PROJECT` and keeps the old spellings.
-    - Each exclusion adds no surface-name literal outside the resolver. `MARKDOWN_SELECTION`'s new glob takes the
-      personal inbox's laid file name from `lib/layout/`. `.markdownlint-cli2.jsonc` lists both globs literally, in the
-      same order, since `validateMarkdownSelectionConfig` compares it entry by entry. `isMarkdownPathExcluded` takes the
-      new name inside its existing regex. Each name stays its own glob, since `matchPathList`
-      (`lib/checks/path-list.ts`) matches Git pathspecs, which do not expand braces. Both names are shown excluded on
-      each surface: `MARKDOWN_SELECTION` through `selectMarkdownlintPaths`, the root configuration through
-      `markdownlint-cli2`, `isMarkdownPathExcluded` directly, and each of the six declarations by listing both
-      exclusions and, where its inputs reach `.arc/user/`, through `matchPathList` over its inputs, as `arc check`
-      applies them.
-    - Tests that open an inbox by its laid path take the new names, such as `init-personal-workspace.e2e.test.ts`. So do
-      tests that pin text built from the resolver, which changes in this commit, such as the housekeep offer
-      `commands/agenda/routes.ts` builds from `resolveArcPath`.
-    - Inbox literals are renamed in place. `SURFACE_NAME`'s per-file suppression counts hold only while no new laid
-      name appears outside the resolver, and `--suppress-rule` is never re-run to clear the gate.
-    - The format change itself needs no new behavior test. The tests of an index written as format 2 being rebuilt
-      (`index-loading.test.ts`) and of fan-out skipping a sibling whose index is written as format 2
-      (`fan-out-refusals.test.ts`) keep passing at format 4. `removal-check.test.ts`'s missing-index case also runs with
-      an index of another format, which takes the same unusable branch, and `index-schema.test.ts` adds format 3 to the
-      formats it refuses to parse.
-    - Build `test-first` (one behavior at a time):
-        - for each inbox, the rebuild from a format-3 index lays an existing record at its new path and holds the old
-          file, edited or not, as ownerless and withheld, never removing it, and an absent project inbox stays absent
-        - for the personal inbox, a rebuild from a format-3 index while the store refuses the listing of personal
-          records holds the old file under the evidence-held mark and lays no `INBOX.USER.md`, and once the store lists
-          them again, the next command lays `INBOX.USER.md` and gives the old file the withheld mark with the new remedy
-        - `arc status` lists the withheld old file with its remedy, which says to reapply a record's edit in that
-          record's file once it is projected
-        - `lint:md:selection`, over a projection holding a withheld old personal inbox file, selects neither name:
-          `selectProjectedMarkdown` offers no ownerless file, and the check's declared inputs exclude `INBOX.USER.md`
-          (`runProjectedCheck` in `handlers/check/run.ts`)
+- _Outcome:_ The index format is 4, and `projectInbox`, the reverse lookup, seeding, the view and status paths and the
+  moved seed template lay `INBOX.USER.md` and `INBOX.PROJECT.md`. Every Markdown surface excludes `INBOX.USER.md` beside
+  `USER-INBOX.md`, `SURFACE_NAME` flags both new names, and the withheld remedy takes § 6's text. The workspace README's
+  tree moved here too, since an end-to-end test reads the inbox's file name from it (notes § Execution rules 3). The
+  store's keys and ref paths and the dormant `shapeForFile` keep the old names. This checkout's first command rebuilt it:
+  both old files were withheld, byte-identical to the new ones, then saved and deleted, leaving nothing listed. The four
+  behaviors are covered by tests. Commit `151e916ee4`.
 
 ### `[ ]` **2.3 Text, headings and fixtures that name an inbox follow the rename — § 3, § 7**
 
