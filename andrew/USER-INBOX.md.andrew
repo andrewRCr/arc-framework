@@ -5008,6 +5008,25 @@
 
 - _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
 
+### `[ ]` **Make store-suite selection say why suites are left out and how to ask for more, then cut its rule text**
+- _Created:_ `2026-12-09`
+- _Id:_ `8ffcc391`
+
+- _Observation:_ Given only store suites, `test:integration` and the pull-request portability run fail with a bare
+  `EmptyVitestSelectionError`, without saying the store suites run in `test:store`. The reach-selection notice reports
+  the mode and count but not how to request `ARC_STORE_CHECK=full` or `every`. § Test execution's store paragraph
+  explains both.
+
+- _Approach:_ Add the reason and the `ARC_STORE_CHECK` modes to those messages, then cut what they then say. The
+  paragraph's statement that the merge gate rests on reach and `main`'s full run is policy and stays. Cuts up to 704
+  bytes from what every session loads.
+
+- _Sequencing:_ After `naming-conventions` lands; read it against `test-selection-by-reach` (planned in
+  `test-suite-health`), which extends store reach selection. It edits `DEV-RULES.PROJECT`, so it runs one at a time
+  with the other check-text captures.
+
+- _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
