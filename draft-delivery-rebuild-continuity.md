@@ -16,9 +16,12 @@
 - **Held (2026-09-24), released (2026-12-09):** at Planning, for the storage-substrate program, which moved planning
   and operational state off tracked branch files; the cutover landed on 2026-11-30 (#1410).
 - **The spec is superseded.** `spec-delivery-rebuild-continuity.md` describes the design as held on 2026-09-24, and
-  `create-spec` re-derives it from this draft. Its § D2, § D3, § D8 and § D9 carry forward with the amendments named
-  below; its § D4, its § D6 and every passage built on the Candidate record do not. The design as held, through pass
-  fifteen's fix, is at `8c43f7a7d`; every version of this draft is in the store's history.
+  `create-spec` re-derives it from this draft. Carried forward, with the amendments named below: its § D1, § D2,
+  § D3, § D8 and § D9; § D6's passages on removing the `gateResults` operand, its fourth seam included (to § D2), and
+  the mutation path's checkout-verification loop (to § D10); and § Alternatives & Rationale's rejection of a bounded
+  in-call recheck. Not carried: § D4, the rest of § D6, and every passage built on the Candidate record. The design as
+  held, through pass fifteen's fix, is at `8c43f7a7d`; the draft as it stood before this rewrite is the store's commit
+  `921d9bf305` on `refs/arc/work/7d451782-42e6-490a-a552-8cca44a728c8`.
 
 ---
 
@@ -41,7 +44,11 @@ and the parts that wait on `review-orchestration-right-sizing`'s spec review.
 - `440a242b` folds into § D11 as a verification case rather than running as an Errand (`project-manager.ARC`, 8:45 am
   CT).
 - D1 stays this unit's: right-sizing's spec states only review's moved-head form (`create-spec.RORS`, 8:31 am CT).
-- Boundary and Class re-read below: one work unit, `Heavy`.
+- `Class: Heavy` and depth `high`, confirmed (§ Boundary and Class).
+
+**Proposed, for the Owner at the interlock:** the success criteria's amendments, withdrawals and additions; the scope
+text as re-scoped; publication requiring each member's review closed at its head (`3437fad3` asked whether to);
+§ D1's wording, which right-sizing has read against its section (8:56 am CT); and every lean below.
 
 **Open:**
 
@@ -56,9 +63,11 @@ and the parts that wait on `review-orchestration-right-sizing`'s spec review.
    `1e198d444`. Under the review bar in force, a claim about today's code is material only where a decision rests on
    it.
 6. The route-outs whose receiver is to be confirmed (§ Coordination).
+7. **The boundary.** The forecast crosses the project's size marks, so the decision returns to the Owner, with the cut
+   the seams suggest beside "stays one WU" (§ Boundary and Class), after `project-manager.ARC`'s route-out check.
 
-**Next:** settle Open 1 with the Owner and send D1's wording to right-sizing; then `create-spec`, re-deriving the spec
-from this draft, with the Open 3 parts after right-sizing's spec review; then a full adversarial pass and Gate 1.
+**Next:** settle Open 1 and Open 7 with the Owner; then `create-spec`, re-deriving the spec from this draft, with the
+Open 3 parts after right-sizing's spec review; then a full adversarial pass and Gate 1.
 
 **History.** Consolidated on 2026-09-21. Re-entered from `create-spec` four times through 2026-09-23, as adversarial
 passes three to fifteen found gaps, nearly all in the constructor (§ What went at the re-scope). Held on 2026-09-24
@@ -93,17 +102,45 @@ changed (§ D1).
 
 ## Boundary and Class
 
-**Boundary outcome: `stays one WU`**, re-read at the re-scope. The concern is one: a stack that works on the store and
-the head-bound model. The re-scope traded the constructor, the largest deliverable, for four smaller pieces — the
-driver, the member's move onto the head-bound model, the record's removal, and the review copy's exclusion — so the
-unit is smaller than it was. It lands single-branch (the Owner, 8:35 am CT), and its deliverables are build segments
-rather than stack members; the first stack follows it. The 2026-09-15 widening past `evidence-applicability`'s
-narrower successor boundary stands. Sticky planning judgment; re-raise only on a material new-evidence delta.
+**Boundary: the default read is `stays one WU`, and the size marks return it to the Owner.** The concern is one: a
+stack that works on the store and the head-bound model. The re-scope traded the constructor, the largest deliverable,
+for four smaller pieces — the driver, the member's move onto the head-bound model, the record's removal, and the review
+copy's exclusion. It lands single-branch (the Owner, 8:35 am CT), so its deliverables are build segments rather than
+stack members, and the first stack follows it. The 2026-09-15 widening past `evidence-applicability`'s narrower
+successor boundary stands.
+
+**Size evidence, a forecast to be measured at the spec.** About 14,000–17,000 changed lines: § D11 about 5,000 (the
+private-plan admission, the nine record reads replaced, the acknowledgement, the scope choice, the disclosure, the
+hosted part); § D9 about 2,500; § D10 about 2,000; § D2 about 1,500; § D12 about 1,000 changed beside about 3,000
+removed; § D8 about 1,000; § D3 and § D6 about 800 each; § D13 about 300. The superseded spec ran to 2,949 lines, and
+the re-derived one is forecast past 1,500. Both cross the project override's marks (`assess-boundary-fit`), so
+"stays one WU" needs the Owner's decision and a recorded reason that one review of the whole change set can hold it.
+
+**The cut the seams suggest.** Three parts, each landable on its own, separated by the two gates this design already
+waits on:
+
+- **The stack on the store:** § D1, § D2, § D3, § D9, § D10, § D13 and § D8's first part — about 8,000 lines. It
+  waits on nothing.
+- **The stack on the head-bound model:** § D6, § D11 and § D8's other two parts — about 6,000 lines. It waits for
+  right-sizing in base.
+- **The Candidate record leaves the stack:** § D12 — about 1,000 lines changed. It waits for the move and for
+  `store-format-boundary` in base.
+
+What a cut costs: one more review cycle each, and planning coordination between the parts. What it buys: each review
+holds one part, and the first part's settled design need not wait for right-sizing's spec review. The first stack
+follows the second part either way.
 
 **`Class: Heavy`**, confirmed rather than ratcheted. A design must be authored across authoring, review and stored
 state before a competent engineer can start, and every piece composes existing substrate: Git's rebase and `rerere`,
 the contribution proof, eligibility, right-sizing's head-bound model and `store-format-boundary`'s retired-kind arm. So
 `Heavy`, not `Novel`.
+
+**Proportionality** (`assess-design-proportionality`, 2026-12-09): proportionate. The driver traces to the Owner's
+decision and to member authoring with no hand Git steps; it composes Git's rebase, cherry-pick and `rerere`, and
+eligibility's own completeness comparison. The conflict count traces to the route-out rule that a deferral names who
+measures its trigger, and costs one outcome per member on a record that already exists. The private-plan admission
+traces to `7e76ab20`'s regression under the local default, and extends the existing admission rather than adding a
+path around it.
 
 ## What the store changed under the design
 
@@ -207,8 +244,8 @@ The path partitions stay out of the payload.
 - The pre-publication request's three type sites carry a Candidate composition that right-sizing's pre-publication
   model replaces. D3 owes the same thing at whatever composition that model leaves for a member: the refusal's detail
   and remedy reach the operator. Written against right-sizing's spec after its review (Readiness, Open 3).
-- The `checkpointMovementCause` typed-crossing rider edits the singleton integration checkpoint, which right-sizing's
-  build rewrites. It stays here unless right-sizing's rewrite owns that crossing (§ Coordination).
+- The `checkpointMovementCause` typed-crossing rider stays here: right-sizing's checkpoint rewrite keeps the reconcile
+  planner that reads it (`create-spec.RORS`, 8:56 am CT).
 
 ### D10 — The member-authoring driver
 
@@ -218,23 +255,34 @@ contribution proof. It replaces D4; D4's ID is retired and not reused.
 
 **What it does.**
 
-- **Cuts in place where it can.** Where the plan's member ranges lie in order on the top's first-parent line, as a first
-  cut usually finds them, members are observed cuts of the top's history, as today, and the driver binds them.
-- **Rebuilds with Git where it must:** after base movement that overlaps a member (§ D2's measurement), after the top
-  moved past the chain (§ D3's stale arm), and where the ranges are not cuts of the first-parent line. Each member's
-  range is replayed onto its predecessor in the member's candidate checkout (`git rebase --update-refs` over the chain,
-  or a cherry-pick sequence), and each private candidate ref is bound by compare-and-swap.
-- **Anchors** every member, at a first cut, on the newest base the top absorbed, so only the terminal carries an
-  absorption; afterwards on the base the chain was built on. Anchor compatibility (§ D3's read) is checked before
-  anything is built.
+- **Cuts in place only where nothing needs rebuilding:** where the top absorbed no base since the chain base and the
+  plan's member ranges lie in order on its first-parent line, members are observed cuts of the top's history, as
+  today, and the driver binds them.
+- **Otherwise rebuilds with Git onto the newest base the top absorbed:** at a first cut over a top that merged the
+  base, after base movement that overlaps a member (§ D2's measurement), after the top moved past the chain (§ D3's
+  stale arm), and where the ranges are not cuts of the first-parent line. Each member's non-merge commits are replayed
+  onto its predecessor in the member's candidate checkout (`git rebase --update-refs` over the chain, or a cherry-pick
+  sequence), so the top's base merges drop out and every member anchors on that base; afterwards a rebuild keeps the
+  base the chain was built on unless overlap moves it. Anchor compatibility (§ D3's read) is checked before anything is
+  built, and each private candidate ref is bound by compare-and-swap.
+- **Compares the rebuilt chain with the top before binding anything.** A replay drops a merge commit, so content the
+  top holds only in a base merge — an edit beyond the conflict — reaches no member and raises no conflict. The driver
+  runs eligibility's normalized completeness comparison over the rebuilt chain and stops on a difference, naming each
+  path and the member whose range authored it, or the terminal where none did; the agent amends that member and
+  continues. Left to the close, the same difference would refuse as a stale chain, whose remedy is another rebuild
+  that drops the edit again.
 - **Leaves an unchanged chain unchanged.** Under disjoint movement the chain base is retained and nothing is rebuilt; a
   newer base OID alone triggers no rebuild, and newer base-only bytes the top lacks are never imported.
 - **Stops on every conflict** with nothing adopted, naming the member, the commit and the paths, in that member's
   checkout with Git's conflicted state; the previous chain stays usable until the last bind, and the typed continue
   resumes where Git's `--continue` would.
-- **Turns `rerere` on by default** in the member checkout, so a resolution recorded once replays; a replayed resolution
-  still stops for a check before the continue. The override is the project's setting or the operator's flag. Whether
-  to seed `rerere` from the top's own base merges (`rerere-train`) is the spec's.
+- **Turns `rerere` on by default and seeds it from the top's own base merges** in the chain's window, as Git's
+  `rerere-train` does, so the top's recorded resolution replays on a first build; a replayed resolution still stops for
+  a check before the continue. The override is the project's setting or the operator's flag. Tried on 2026-12-09 in a
+  scratch repository: a member whose replay onto the merged base conflicted took the top's own resolution from
+  `rerere`, while an edit the merge carried beyond its conflict reached no member and differed only in the final tree,
+  which is what the comparison above exists to stop. Replay holds where the member's conflict text matches the top's;
+  where a later member also changed the lines, it does not, and the conflict is resolved again.
 - **Counts each conflict.** Per member, whether a conflict replayed from `rerere` or took a new resolution.
   `project-manager.ARC` reads the count at each drain and brings `history-policy` forward to the Owner when new
   resolutions per stack are more than occasional. Members go through the driver by default; a member built by hand
@@ -246,14 +294,17 @@ contribution proof. It replaces D4; D4's ID is retired and not reused.
   stacked-change idiom; every condition observable before the first write refuses with no partial adopted chain.
 - **Upgrades § D3's stale arm** to the close-side `rebuild-required` reason naming the driver.
 - **Keeps the review copy out of every member** (§ D13).
+- **Takes over the mutation path's checkout check.** The per-candidate verification loop the mutation path runs ahead
+  of the close, and `checkoutPath` on the mutation request, leave with this deliverable (the spec's § D6 placed them on
+  the landing after the constructor); the verifier itself stays for the pre-publication review gate.
 
 **What went with the constructor.** Net-contribution recuts, attributed conflict resolutions and their departures,
 recorded resolutions keyed by three trees, hunk-level carry, byte-exact commit writing and the derived message, the
 binding record and `construct --continue`, and construct's workspaces (§ What went at the re-scope).
 
 **What the project loses.** A conflict the top's base merge already resolved is resolved again in each member it
-reaches, where `rerere` holds no match: about a third of recorded refresh and absorption merges carried a resolution.
-Reduced by `rerere`, not gone. It comes back when `history-policy` makes the top rewritable and members become interior
+reaches where `rerere` holds no match — where a later member also changed the conflicted lines; about a third of
+recorded refresh and absorption merges carried a resolution. Reduced by seeded `rerere`, not gone. It comes back when `history-policy` makes the top rewritable and members become interior
 refs, on the count's trigger above.
 
 **Open, for the Owner:**
@@ -399,7 +450,12 @@ Said at the opening, as the in-force rule asks:
 - **Additions,** which may land before the boundary and fail closed on older builds until they merge base: the
   acknowledgement field in Delivery State (§ D11); the per-member conflict outcome on the driver's operation record
   (§ D10); and the authoring unit's generation (uid) on delivery plans and authoring maps (`64e10f25`).
-- **Removal:** the Candidate kind, retired (§ D12), behind `store-format-boundary`.
+- **Additions, besides:** the private-plan review admission and a member's persisted scope choice (§ D11), their
+  shapes at the spec.
+- **Narrowing and removal,** all in § D12 and behind `store-format-boundary`: the Candidate kind, retired; the
+  `candidate-member` binding in `review/evidence` (`ReviewEvidenceBindingSchema`); and the Candidate identity on
+  `review/integration-boundary`'s delivery arm (`delivery-status-required`, the delivery review termini), a kind
+  right-sizing's D1.17 also changes, so the two raises of that kind are sequenced with it.
 - **Dropped:** renaming `delivery-gates/` to `delivery-checkouts/`, cosmetic once gates go. It would have been safe
   anyway: an older build's reaper that finds the private ref but no checkout at the old path returns
   `candidate-gate-mismatch` and deletes nothing (`reapCompletedDeliveryResidue`).
@@ -699,9 +755,8 @@ execution; its refresh re-points `delivery-native-stack-composition` to this uni
   until then: as captured. Returns: as ranked.
 - **A machine-resolvable gate command set** → Work-unit capture of 2026-09-22. Held as: to confirm at the owner's pass.
   Loss until then: agents rediscover the gate commands. Returns: as ranked.
-- **`checkpointMovementCause`'s typed crossing** → § D3, or right-sizing if it rewrites the arm. Held as: to confirm
-  with right-sizing. Loss until then: none live; an unadmitted overlap status is possible. Returns: at § D3 or
-  right-sizing.
+- **`checkpointMovementCause`'s typed crossing** stays in § D3: right-sizing's spec leaves the reconcile planner
+  that reads it as it is (`create-spec.RORS`, 8:56 am CT).
 
 **Retired siblings.** `singleton-integration-continuity` dissolved at the storage re-cut: its storage-created items went
 to `storage-seam`, its state vocabulary to `wu-lifecycle-state-model`, and two items to Errands; the singleton
@@ -741,6 +796,17 @@ Dropped deliberately, each preserved at `8c43f7a7d` and in the store's history:
 - **The applicability sections**, "The applicability obligations, traced" and "Which projection arms reach the
   operator, and where": both rest on the effective Candidate target, which goes with the record.
 - **D6's attestation read**, replaced by the head-bound read (§ D6).
+- **The old § What the source shows.** Its findings 2 to 4, the eligibility close's analysis, are § D2's and carried
+  by the spec. Finding 1, the authoring primitives, is the candidate pair the driver binds through. Finding 5, that
+  delivery constructs no member commits and its contribution contract is tree-level, is in § What the store changed
+  under the design. Finding 6, that no private pre-publication member namespace exists beyond the gate-paired
+  candidates, still holds for the driver's checkouts; its 83M of working tree per member is the driver's cost too.
+  The byte-oriented exec port it found mattered only for constructed commits, and went with them.
+- **The old § Decisions.** Items 1 to 3 are § D1 to § D3; item 4 is under § Carried decisions; item 5's list was
+  folded into the spec's § D2 at the time, except its promise about every non-current target, which goes with the
+  record, and the removal of D7, which stands.
+- **The goal set**, replaced by the Purpose and the success criteria.
+- **The old Readiness's settlements**, the passes' settled items, every one of which concerned the constructor.
 - **The readiness history** of passes three to fifteen, summarized under Readiness.
 - **The re-scope map** of the morning of 2026-12-09, folded into the sections above.
 
