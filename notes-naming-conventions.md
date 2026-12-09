@@ -38,6 +38,12 @@ The captures routed into the design at its owner's pass (2026-12-01):
   `commit-message-conventions` (P3, `Light`); `367c9188`, `c9d595ec`, `f20b63ab`, `2bd7d354`, `5ca48309`, `0e05ebda`
   and `f8dce46d` to `prose-conventions` (P2, `Heavy`). Each is held in its unit's inbound list.
 
+At activation (2026-12-09):
+
+- **Folded:** `25baa114` from this unit's inbound list, version `v1:65287e5b8805597b` (the sweep must not grow the files
+  the read-budget check holds), into § Execution rules 12, § Rename family checklist and tasks 3.1 and 3.5. A held file
+  is trimmed in place rather than having its record raised, so the check's no-growth hold stays intact.
+
 ## Execution rules
 
 Every task in `tasks-naming-conventions.md` applies these; a task points here rather than restating them.
@@ -117,6 +123,13 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
 11. **Platform runs at phase close.** Each phase close applies `DEV-RULES.PROJECT` § Platform feedback at phase close:
     it starts a Windows and macOS run of the phase's changed and affected tests, or reports that the phase has none.
     Phase 2 closes inside segment 2, at 2.3, so its run starts there rather than waiting for 3.6.
+12. **Held files do not grow.** `lint:arc:read-budget`, a commit-gate check, holds each workflow or method over its
+    39,000-byte budget at the size `packages/arc-framework/read-budget.json` records for it: today `integrate-work-unit`,
+    with 74 bytes of headroom, and `generate-tasks`, `run-errand`, `deliver-stack` and `adversarial-review`, with none.
+    A change that grows a held file frees at least as many bytes in that file, in both copies and in the same commit,
+    with trims that leave every instruction's meaning unchanged, such as a filler word or a restated clause. It never
+    raises a record. The completion report lists each trim beside the substitutions it offsets (rule 4). A file the
+    record does not hold stays within the budget; `DEV-RULES.ARC`, about 2.8 KB under it, is the nearest.
 
 ## Rename family checklist
 
@@ -138,8 +151,8 @@ file without everything that names it breaks the build or a check, so the increm
   shipped scripts and hooks) and tracked internal-dev files (the ADRs, the project strategies, `QUICK-REFERENCE`,
   `TECHNICAL-OVERVIEW`, `PROJECT-PRD`, `AGENT-BRIEF.PROJECT`, `DEV-RULES.PROJECT`); a name inside a dated statement
   of what was true then stays (spec § 7);
-- configuration naming the path: the `.arc/system/arc-checks.yml` selectors and exclusions, and
-  `.markdownlint-cli2.jsonc`;
+- configuration naming the path: the `.arc/system/arc-checks.yml` selectors and exclusions, the keys of
+  `packages/arc-framework/read-budget.json`, and `.markdownlint-cli2.jsonc`;
 - CLI visible text naming the file or folder;
 - the tests that pin the path.
 
