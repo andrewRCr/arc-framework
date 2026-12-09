@@ -121,6 +121,20 @@ The planning and review history of this work unit.
   naming the chain numbers it came from; § Design rewritten to state them once; the chain, the first-written
   § Problem, the prototype evidence and the estimate tables moved below, word for word.
 
+## Draft review, loop 3
+
+- **Before the loop** (2026-12-08): readiness assessed ready by the author; proportionality proportionate, with the
+  reason for the restart on a replaced store directory written into the draft; `arc check increment` passed after
+  the blank lines `arc route` omits were added by hand to `inbound-query-cache.md`. Two captures of `arc route`
+  defects went to the personal inbox (`9a76189f`, `addb6241`; Owner, 6:33 pm CT, "yes to the captures").
+- **Pass 1 of 2** launched 6:35 pm CT (Owner, 6:33 pm, "yes, go ahead"): independent, headless Codex on a
+  disposable clone at `a6cb1bece0`. Supplied: the draft; an extract of these notes holding only the decision
+  chain, the first-written problem statement, the prototype evidence and the estimate tables; the upstream chain;
+  both ended loops' findings as reported; no account of what changed.
+    - Kept files: the reviewed draft as `140c167f….md` and notes as `86973ac6….md` under the identity's
+      `reviewed-versions/store-cross-call-sharing/`; the prompt `dd8ec91b….md` under the work unit's scratch
+      `adversarial-review/`.
+
 ## Moved from the draft at its consolidation
 
 Andrew approved restating the draft's § Decided as current decisions on 2026-12-08, 6:24 pm CT ("A - agreed"), with the
