@@ -12,7 +12,7 @@
 - **Task List:** [none]
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `draft-design`
 - **Blockers:** Held for the storage-substrate program (Owner, 2026-09-24) until the storage cutover; see SESSION-NOTES
 
 - **Next Action:** After the storage cutover: re-scope D4 and D6 against the storage contract (D1–D3, D8, D9 expected
