@@ -410,6 +410,9 @@ The planning and review history of this work unit.
   `cap-exhausted`; every fold of the loop is a local correction, so the draft may advance on it. No further round:
   this round's fixes are corrections only. The final-fold residual, these five corrections, is left to the post-settle
   reread.
+- **Pass 4 recorded** as `draft-readiness` 6 (`sha256:e250cd10…`), with its over-limit approval, the round's set and
+  stop reason `cap-exhausted`. `arc check increment` passed. The review clone and the kept reviewed versions were
+  removed; the prompts and reports stay under the work unit's scratch `adversarial-review/`.
 
 ## Moved from the draft at its consolidation
 
