@@ -11,7 +11,8 @@ The project decides which checks meet each deadline from its actual dependencies
 
 Place a related-tests check at the push gate, with the merge quality gate's whole-suite run catching what the import
 graph misses, unless changes often reach tests through inputs no import graph shows; then a whole-suite check holds
-the push gate, and the related-tests check has no gate and is requested by id at the increment boundary.
+the push gate, and the related-tests check has no gate and declares `increment: true`, so `arc check increment` runs it
+as feedback over the increment's changed files.
 
 ## Declare the inputs the check depends on
 

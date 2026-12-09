@@ -19,14 +19,14 @@ describe("selection declarations", () => {
     const check = { command: ["lint"], mode: "selection", runtime_inputs: [["node", "--version"]] };
     expect(CheckDeclarationSchema.parse({ checks: { lint: check } }).checks.lint).toMatchObject({
       ...check, cache: false, widen: false, pass_paths: true, shell: false, fixes: false,
-      ci_only: false, reads_index: false, select_deletions: false,
+      ci_only: false, reads_index: false, select_deletions: false, increment: false,
     });
   });
   it.each([
     ["cache", true], ["widen", true], ["pass_paths", false], ["gate", "commit"],
     ["shell", false], ["shell", true], ["ci_only", false], ["ci_only", true],
     ["reads_index", false], ["reads_index", true], ["fixes", false], ["fixes", true],
-    ["select_deletions", false], ["select_deletions", true],
+    ["select_deletions", false], ["select_deletions", true], ["increment", false], ["increment", true],
   ])("refuses declared %s=%j with an actionable field message", (field, value) => {
     const result = CheckDeclarationSchema.safeParse({ checks: { lint: {
       command: ["lint"], mode: "selection", [field]: value,
@@ -67,8 +67,8 @@ describe("check declaration fields", () => {
     expect(CheckDeclarationSchema.parse({ checks: { test: { command: ["npm", "test"] } } })).toEqual({
       global_inputs: [], global_runtime_inputs: [], commit_fixes: "restage",
       checks: { test: { command: ["npm", "test"], mode: "project", pass_paths: true, inputs: ["**"], runtime_inputs: [],
-        root: ".", widen: true, cache: true, shell: false, fixes: false, ci_only: false, reads_index: false,
-        select_deletions: false, runner: false, environment_inputs: {} } },
+        root: ".", widen: true, cache: true, shell: false, fixes: false, ci_only: false, increment: false,
+        reads_index: false, select_deletions: false, runner: false, environment_inputs: {} } },
     });
   });
   it.each(["commit", "push", "merge"])("accepts the %s gate and fail-on-fixes policy", (gate) => {
@@ -120,6 +120,7 @@ describe("cross-field check rules", () => {
     { check: { command: ["npm", "test"], pass_paths: false }, field: "pass_paths" },
     { check: { command: ["npm", "test"], select_deletions: true }, field: "select_deletions" },
     { check: { command: ["npm", "test"], mode: "files", pass_paths: false, select_deletions: true }, field: "select_deletions" },
+    { check: { command: ["npm", "test"], mode: "files", gate: "commit", increment: true }, field: "increment" },
   ])("refuses an incompatible $field", ({ check, field }) => {
     const result = CheckDeclarationSchema.safeParse({ checks: { test: check } });
     expect(result.success).toBe(false);
