@@ -4972,6 +4972,24 @@
 
 - _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
 
+### `[ ]` **Make the size-baseline failures legible, then cut the baseline rule's explanations**
+- _Created:_ `2026-12-09`
+- _Id:_ `4beb39c2`
+
+- _Observation:_ Once a file exceeds its recorded count for a rule, lint reports every violation of that rule there
+  without saying they share one recorded count, which are new, or what the saved count is. The unused-suppression exit
+  names neither the file nor the rule, and nothing says the record is read automatically. § Size and complexity
+  baseline explains all of this in prose.
+
+- _Approach:_ Have `lint:ts` and `lint:ts:file` output name the recorded count and the bucket, then cut those
+  explanations. The floor-not-backlog stance and the never-`--suppress-rule` rule stay. Cuts up to 866 bytes from what
+  every session loads.
+
+- _Sequencing:_ After `naming-conventions` lands. It edits `DEV-RULES.PROJECT`, so it runs one at a time with the
+  other check-text captures.
+
+- _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
