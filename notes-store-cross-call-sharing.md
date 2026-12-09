@@ -210,7 +210,28 @@ The planning and review history of this work unit.
 - **Author grounding of round 1's repairs:** names cited by the repairs checked at source
   (`classifyDependencyEdge`, the `dependency-retired` warning, `acquireStoreClaims`, `planOwnerRefresh`,
   `mergeRefSets`' `restart`); the prototype report's own words on freezing read. No correction.
-- **Fix check, round 2 since pass 1,** launched 7:38 pm CT (Owner, 7:36 pm). Its brief carries the 7:21 pm bar.
+- **Fix check, round 2 since pass 1,** launched 7:39 pm CT (Owner, 7:36 pm). Its brief carries the 7:21 pm bar.
+- **Fix check, round 2,** returned 7:51 pm CT: 8 findings (reviewer: 5 major, 3 minor); runner independent; report
+  kept as `8669b9f0….md`, prompt `d390bcb4….md`, checked draft `b27704fe….md`. Verified by the primary: material 3,
+  from 3 causes, each with three or more looks (the skip, the session's version, view selection); corrections 5.
+- **Round 2's dispositions, approved whole** (Owner, 7:56 pm CT: "ok, agreed, and yes to the fix check"). Labels are
+  the round's own; Y is the report's number:
+    - F1 (Y1), material: the re-read of decision 66 could restart on the merge's own writes. It now leaves those
+      out, its cost is stated as two Git starts a pull, and its exact comparison is a line for the spec.
+    - F2 (Y3), material: every live listing retains the version today. The session keeps that call by call over its
+      tips and remembers a success; a failure refuses one call.
+    - F3 (Y4), material: view selection is cut back to its requirement, one capture for the two listings at the
+      anchor they share, with the start hook's order and the fan-out's round version named; where the capture is
+      held is for the spec.
+    - F4 (Y2), F5 (Y5), F6 (Y6), F7 (Y7), F8 (Y8), corrections: path bytes are copied, not frozen, as the prototype
+      did; the dependency assertion is cut back to its rule, with the live-alias observable for the spec; the apply
+      guards' codes and frequency are corrected; the underscore exception is cut to "some"; the Errand listing's
+      scope is corrected.
+    - Three status updates for Errand `39a1bb42`, landed as #1483 (`9b622b2c03`), reported by `primary.ARC` at
+      7:46 pm and read at that commit: D7, D19's landed figures, and a line for the spec on the cohort-name read.
+- **Trend named to the Owner:** sustained non-convergence at three places. The Owner was offered a return to
+  shaping for them, the interlock as an accepted risk, or a third round, and took the third round.
+- **Fix check, round 3 since pass 1,** launched 7:58 pm CT (Owner, 7:56 pm). Its brief carries the 7:21 pm bar.
 
 ## Moved from the draft at its consolidation
 
