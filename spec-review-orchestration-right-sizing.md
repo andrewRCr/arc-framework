@@ -120,14 +120,14 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **Autonomy levels, the grant that releases stops, and executor assignment.** This unit decides which stops exist and
   what each asks; `autonomy-levels` decides which of the remaining stops a level releases. No per-stop skip setting and
   no override mechanism is added here.
-- **Stack mechanics.** A stack member keeps today's Candidate machinery until `delivery-rebuild-continuity` rebuilds the
-  stack on this model (Delivery boundary). The size bound on a work unit is `decomposition-doctrine`'s.
+- **Stack mechanics.** A stack member keeps today's Candidate machinery until the stack is rebuilt on this model
+  (Delivery boundary). This unit sets no size bound on a work unit.
 - **How slimmer workflow text is authored, and the CLI-wide output contract.** This spec states what the review
   commands' results must carry.
 - **A new configuration axis.** How much review a change gets already follows its risk routing (`classify-review-risk`,
   `review.standard_max_passes`), and project routing may only raise it (`applyProjectPromotion`).
-- **Removing the frontline lane and its stored shapes.** That is `frontline-lane-removal`'s, behind its version
-  boundary.
+- **Removing the frontline lane and its stored shapes.** This unit removes neither and assumes both gone
+  (Prerequisites).
 - **A merge approval that carries to a later head.** An approval binds the head and the target ref, and disjoint base
   movement needs no reconcile commit, so the carry would help only where a base update makes a new head. Its witness
   does not exist: an accepted contribution proof (`proveGitDeliveryContribution`) shows the change's own diff is
@@ -606,10 +606,9 @@ bypass, so no host setting is claimed to prevent it.
 #### D1.10 — Acceptance cases
 
 Each row is a Git history built in a scratch repository, with its required outcome under D1.3 to D1.6. "Read `X`" names
-what the fresh read is given; `required` and `correction` are files in the histories. Every row was run under this
-wording of the rule before it was listed. The scripts that build the histories, and the results they gave, are named in
-`notes-review-orchestration-right-sizing.md`; each history in that corpus becomes a test, and a row here states what its
-group must show.
+what the fresh read is given; `required` and `correction` are files in the histories. The rows are the acceptance
+conditions, and each becomes a test. Every row was run under this wording of the rule before it was listed; the scripts
+that built those histories are named in the unit's notes as a starting point for the tests.
 
 **Local reads**
 
@@ -1656,6 +1655,18 @@ Each ADR file is written with the build and delivered in the change that complet
 - **Covered as they stand.** ADR-029's first item already assigns the stop test, the step test and one dispatch carried
   by the CLI. ADR-042's sixth item already has a partial Errand's review records owned by the checkout marker. ADR-036
   already has a pass record carry each finding's origin.
+
+- **No ADR, tactical.** Two workflows split at publication; the slimmer criteria walk; the design reaching reviewers
+  through the brief and the `storage.track_design_docs` default; alignment checks and completion notes only on a
+  deviation; one counter shown; counting a cause's looks across approved fixes; the one text; one planning record per
+  look, its identity and the loop's close; a cancelled review blocking nothing and keeping its approval; where the code
+  pass runs with only hosted sources; the pull request's run as the hosted witness; the archive's place under each
+  cadence and with state on the branch; what the disposition set holds with no verification scope; the launch's record;
+  and the owner index ending at teardown.
+- **No ADR, meets no criterion.** The scope, the aim, the vocabulary, no new configuration axis, publication staying a
+  stop, the composition with autonomy levels, the boundary decisions, and the non-goals.
+- **Decided in another unit, which carries the disposition.** The review posture and local review by default; and the
+  version boundary for stored review state.
 
 ### User-facing impact
 
