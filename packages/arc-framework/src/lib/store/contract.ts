@@ -1,6 +1,7 @@
 /** The backend-independent operational state contract. */
 
 import { z } from "zod";
+import type { Slug } from "../kernel/schema/slug.js";
 import { RecordReferenceSchema, RecordVersionSchema, StateVersionSchema, type RecordReference, type StateVersion } from "./identity.js";
 import { StoredProvenanceSchema } from "./links.js";
 import { BatchCreationReceiptSchema } from "./creation-receipt.js";
@@ -31,6 +32,8 @@ export interface Store {
   readonly capabilities: StoreCapabilities;
   /** Read bytes and optional parsed fields by reference. */
   read(input: ReadInput): Promise<StoreResult<StoreRecord>>;
+  /** Read current records in input order, rejecting the whole batch on a thrown failure. */
+  readMany?(input: { references: readonly RecordReference[] }): Promise<StoreResult<StoreRecord>[]>;
   /** Enumerate one family without erasing incomplete evidence. */
   list(input: ListInput): Promise<StoreResult<ListingOutcome>>;
   /** Apply or merge one expected-version mutation. */
@@ -45,6 +48,8 @@ export interface Store {
   changes(input: ChangesInput): Promise<StoreResult<HistoryEntry[]>>;
   /** Resolve human handles, lineage, claims, and code links. */
   lookup(input: LookupInput): Promise<StoreResult<LookupResult>>;
+  /** Resolve slugs in input order, rejecting the whole batch on a thrown failure. */
+  lookupSlugs?(input: { slugs: readonly Slug[] }): Promise<StoreResult<LookupResult>[]>;
   /** Publish every eligible family and retain independent failures. */
   push(input?: PushInput): Promise<StoreResult<PushResult>>;
   /** Fetch and merge state without publishing it. */
@@ -54,4 +59,4 @@ export interface Store {
 }
 
 /** Read operations available over another remote's state. */
-export type ReadOnlyStore = Pick<Store, "capabilities" | "read" | "list" | "version" | "history" | "changes" | "lookup">;
+export type ReadOnlyStore = Pick<Store, "capabilities" | "read" | "readMany" | "list" | "version" | "history" | "changes" | "lookup" | "lookupSlugs">;

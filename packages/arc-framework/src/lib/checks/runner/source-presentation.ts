@@ -1,5 +1,5 @@
 /** Freeze raw caller-side source presentation independently from canonical Git tree bytes. */
-import type { SourceCoordinates, SourceManifest } from "./contract-source.js";
+import type { SourceCoordinates, SourceManifest, SourceManifestEntry } from "./contract-source.js";
 import { dirname, join, resolve } from "node:path";
 import { decodeSourcePaths } from "./source-paths.js";
 import { freezeSourceFile } from "./source-file.js";
@@ -19,6 +19,29 @@ export interface FrozenSourcePresentation {
   remove(): Promise<void>;
 }
 
+const SOURCE_COPY_CONCURRENCY = 4;
+
+async function freezeSourceBatch(root: string, capturedRoot: string, paths: readonly string[],
+  io: SourcePresentationIO): Promise<SourceManifestEntry[]> {
+  // Drain all copies before allowing the caller to remove a failed capture.
+  const results = await Promise.allSettled(paths.map(async path => {
+    const source = resolve(root, path);
+    const destination = join(capturedRoot, path);
+    await io.mkdir(dirname(destination));
+    return sourceEntry("freeze", async () => {
+      const before = await io.lstat(source);
+      return before.isSymbolicLink()
+        ? await freezeSourceLink(io, root, source, destination, path, before)
+        : await freezeSourceFile(io, source, destination, path, before);
+    });
+  }));
+
+  return results.map(result => {
+    if (result.status === "rejected") throw sourceCaptureFailure(result.reason);
+    return result.value;
+  });
+}
+
 /** Freeze a selected materialized path listing into owned source storage. */
 export async function freezeSourcePresentation(root: string, paths: Uint8Array,
   coordinates: SourceCoordinates, io: SourcePresentationIO = nodeSourcePresentationIO): Promise<FrozenSourcePresentation> {
@@ -33,21 +56,20 @@ export async function freezeSourcePresentation(root: string, paths: Uint8Array,
     const codePaths = new Map<string, string>();
     const presentationPaths = new Set<string>();
     const spelling = createSourceSpellingIndex(io, root);
+    const batch: string[] = [];
     for (const codePath of decodeSourcePaths(paths, io.platform)) {
       const path = await sourceEntry("freeze", () => spelling.resolve(codePath));
       codePaths.set(codePath, path);
       if (presentationPaths.has(path)) continue;
       presentationPaths.add(path);
-      const source = resolve(root, path);
-      const destination = join(capturedRoot, path);
-      await io.mkdir(dirname(destination));
-      manifest.entries.push(await sourceEntry("freeze", async () => {
-        const before = await io.lstat(source);
-        return before.isSymbolicLink()
-          ? await freezeSourceLink(io, root, source, destination, path, before)
-          : await freezeSourceFile(io, source, destination, path, before);
-      }));
+      // A selected ancestor and descendant can affect the same destination.
+      if (batch.length === SOURCE_COPY_CONCURRENCY
+        || batch.some(other => path.startsWith(`${other}/`) || other.startsWith(`${path}/`))) {
+        manifest.entries.push(...await freezeSourceBatch(root, capturedRoot, batch.splice(0), io));
+      }
+      batch.push(path);
     }
+    manifest.entries.push(...await freezeSourceBatch(root, capturedRoot, batch, io));
     await sourceEntry("freeze", () => spelling.recheck());
     const identity = identifySourceManifest(manifest);
     const manifestPath = join(directory, "manifest.json");

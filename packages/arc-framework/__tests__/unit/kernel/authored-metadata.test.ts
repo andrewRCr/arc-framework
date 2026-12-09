@@ -35,7 +35,6 @@ describe("authored schema metadata", () => {
     expect(registry.meta("cut-map")).toMatchObject({ id: "cut-map", version: 4, migrationPosture: "strict-current", authored: "request" });
     expect(marked).toEqual([
       "cut-map",
-      "decompose-cut-map",
       "delivery-design-inventory-input",
       "errand-queue-set-request",
       "review-adversarial-record-request",

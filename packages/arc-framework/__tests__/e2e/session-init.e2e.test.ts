@@ -1447,7 +1447,7 @@ describe("session-init E2E — deferred rename move advisory", () => {
     await cleanupTempDir(worktreeParent);
   });
 
-  it("emits exact outside-worktree argv only while stamped registration facts match", async () => {
+  it("emits exact outside-worktree argv at the primary checkout only while stamped registration facts match", async () => {
     const from = join(worktreeParent, "project.old-name");
     const to = join(worktreeParent, "project.new-name");
     const uid = "b3e32460-574e-4c51-8b63-66074f9dc949";
@@ -1475,8 +1475,11 @@ describe("session-init E2E — deferred rename move advisory", () => {
     await writeFile(join(markerDir, "worktree-marker.json"), markerBytes);
     const generation = digestBytes(markerBytes);
     const replay = `arc rename '${uid}' 'new-name' --settle-move ${generation}`;
-    const result = await runArc(["status", "--session-init", "--json"], from);
+    const linked = await runArc(["status", "--session-init", "--json"], from);
+    expect(linked.exitCode, linked.stdout + linked.stderr).toBe(0);
+    expect(parseJsonEnvelope(linked.stdout).sweep).toBeUndefined();
 
+    const result = await runArc(["status", "--session-init", "--json"], repo);
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     expect(parseJsonEnvelope(result.stdout).sweep?.value?.renameMoves).toEqual([{
       oldSlug: "old-name",

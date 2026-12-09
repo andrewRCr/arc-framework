@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
 import { parseStoreCommitProvenance, renderStoreCommitMessage } from "../../../../src/lib/store/commit-provenance.js";
+import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 
 const uid = "00000000-0000-4000-8000-000000000001";
 const reference = RecordReferenceSchema.parse({ owner: { type: "work-item", name: "alpha", uid }, kind: "work-item/meta" });
@@ -14,8 +15,8 @@ describe("stored commit provenance", () => {
     const other = RecordReferenceSchema.parse({ owner: { type: "project", name: "arc" }, kind: "project-registry/counter", key: "capture" });
     expect(parseStoreCommitProvenance(message, other)).toEqual({ ...provenance, reference: other, batchId: "batch-id" });
   });
-  it("preserves an archive's reliance on complete lifecycle inventory", () => {
-    const preparedArchive = { ...provenance, archiveInventory: true as const };
+  it("preserves an archive's reliance on complete lifecycle inventory and the former slug it was given", () => {
+    const preparedArchive = { ...provenance, archiveInventory: true as const, archiveOperand: SlugSchema.parse("old-alpha") };
     const message = renderStoreCommitMessage(preparedArchive, reference, "batch-id");
     expect(parseStoreCommitProvenance(message, reference)).toEqual({
       ...preparedArchive, reference, ownerUid: uid, batchId: "batch-id",

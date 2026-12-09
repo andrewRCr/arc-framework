@@ -57,6 +57,13 @@ function write(f: Awaited<ReturnType<typeof endedItem>>) {
     placement: { kind: "active" as const }, provenance: { verb: "attest", lifecycleAction: "attest" } };
 }
 
+it("keeps batches off the history-retry view even if the underlying store offers them", async () => {
+  const f = await endedItem();
+  const store = retryEndedItemHistory({ ...f.store, readMany: async () => [], lookupSlugs: async () => [] });
+  expect(store).not.toHaveProperty("readMany");
+  expect(store).not.toHaveProperty("lookupSlugs");
+});
+
 it("pulls an ended item's named history and succeeds on the read's and the write's retry", async () => {
   const f = await endedItem();
   const store = retryEndedItemHistory(f.store);

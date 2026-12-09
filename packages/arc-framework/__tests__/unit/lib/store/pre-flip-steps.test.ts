@@ -1,7 +1,7 @@
 /** Each in-repo refusal names the concrete step that does its verb's job while state stays in the checkout. */
 import { describe, expect, it } from "vitest";
 import {
-  adversarialRecordStep, cohortCloseStep, cohortRemoveStep, decomposeDiscardStep, decomposeRevisionStep, errandQueueStep,
+  adversarialRecordStep, cohortCloseStep, cohortRemoveStep, errandQueueStep,
   handoffWriteStep, handoverStep, inboxListStep, inboxRemoveByIdStep, projectionSaveStep, releaseCloseStep,
   resumeParkedStep, routeStep, taskMarkStep,
 } from "../../../../src/lib/store/pre-flip-steps.js";
@@ -59,15 +59,6 @@ describe("pre-flip steps", () => {
   it("cohort close and remove name the tracked file's archive sweep and deletion", () => {
     expect(cohortCloseStep()).toMatch(/arc archive archives its final member.*tracked cohort-<name>\.md.*closeout sidecar.*commit/u);
     expect(cohortRemoveStep()).toBe("Delete the empty cohort's tracked cohort-<name>.md and commit the deletion.");
-  });
-
-  it("decompose revision names the cleanup direction and the revised preflight", () => {
-    expect(decomposeRevisionStep("origin")).toMatch(/ask the Owner how to clean it up.*arc decompose origin --preflight/u);
-  });
-
-  it("decompose discard names the cleanup direction alone", () => {
-    expect(decomposeDiscardStep()).toMatch(/ask the Owner how to clean it up\.$/u);
-    expect(decomposeDiscardStep()).not.toContain("--preflight");
   });
 
   it.each([

@@ -36,20 +36,51 @@ import { listingRefMatches } from "./listing-scope.js";
 
 /** Read a record, resolving name-only owners through one captured namespace. */
 export async function readRefRecord(context: RefBackendContext, input: ReadInput): Promise<StoreResult<StoreRecord>> {
-  const invalidKey = checkRefKey(input.reference, context.registry, false);
+  const admitted = await admitPointReference(context, input.reference);
+  if (admitted.status === "refused") return admitted;
+  return restartOnVanishedStore(context, (bound) => readBoundRecord(bound, admitted.result, () => readRefTips(bound)));
+}
+
+/** Read current records in order, binding the repository on first admission and sharing one tip capture per attempt. */
+export async function readManyRefRecords(context: RefBackendContext, references: readonly RecordReference[]): Promise<StoreResult<StoreRecord>[]> {
+  const refusals: StoreResult<StoreRecord>[] = [];
+  for (const reference of references) {
+    const admitted = await admitPointReference(context, reference);
+    if (admitted.status === "ok") return readAdmittedBatch(context, references, refusals, admitted.result);
+    refusals.push(admitted);
+  }
+  return refusals;
+}
+
+function readAdmittedBatch(context: RefBackendContext, references: readonly RecordReference[],
+  refusals: readonly StoreResult<StoreRecord>[], first: RecordReference): Promise<StoreResult<StoreRecord>[]> {
+  return restartOnVanishedStore(context, async (bound) => {
+    let tips: ReadonlyMap<string, string> | undefined;
+    const capture = async () => tips ??= await readRefTips(bound);
+    const results = [...refusals, await readBoundRecord(bound, first, capture)];
+    for (let index = results.length; index < references.length; index += 1) {
+      const reference = references[index];
+      if (reference === undefined) throw new TypeError("Expected a record reference");
+      const admitted = await admitPointReference(bound, reference);
+      results.push(admitted.status === "refused" ? admitted : await readBoundRecord(bound, admitted.result, capture));
+    }
+    return results;
+  });
+}
+
+async function admitPointReference(context: RefBackendContext, reference: RecordReference): Promise<StoreResult<RecordReference>> {
+  const invalidKey = checkRefKey(reference, context.registry, false);
   if (invalidKey) return { status: "refused", refusal: invalidKey };
-  const personal = input.reference.owner.type === "person" ? await resolveReadReference(context, input.reference) : null;
-  if (personal?.status === "refused") return personal;
-  return restartOnVanishedStore(context, (bound) => readBoundRecord(bound, input.reference, personal?.result));
+  return reference.owner.type === "person" ? resolveReadReference(context, reference) : { status: "ok", result: reference };
 }
 
 /** Read an admitted reference from the repository its operation bound. */
-async function readBoundRecord(context: RefBackendContext, requested: RecordReference, personal?: RecordReference): Promise<StoreResult<StoreRecord>> {
-  let reference = requested;
+async function readBoundRecord(context: RefBackendContext, reference: RecordReference,
+  capture: () => Promise<ReadonlyMap<string, string>>): Promise<StoreResult<StoreRecord>> {
   const byUid = await readUidRefRecord(context, reference);
   if (byUid) return byUid;
-  const tips = await readRefTips(context);
-  const resolved = await resolveRefReadName(context, personal ?? reference, tips);
+  const tips = await capture();
+  const resolved = await resolveRefReadName(context, reference, tips);
   if (resolved.status === "refused") return resolved;
   reference = resolved.result.reference;
   const home = expandStoredPath(reference, { registry: context.registry });

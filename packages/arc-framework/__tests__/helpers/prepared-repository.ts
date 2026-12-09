@@ -93,8 +93,8 @@ export async function copyPreparedRepository(
   try {
     await cp(template.root, destination, { recursive: true });
     if (shape.kind === "multi-clone") {
-      const forms = await rootForms(template.root);
-      for (const file of template.rewrites ?? []) await rewriteRootForms(join(destination, file), forms, destination);
+      const forms = await rootForms(template.root, destination);
+      for (const file of template.rewrites ?? []) await rewriteRootForms(join(destination, file), forms);
     }
     if (shape.kind === "remote-bearing") {
       await rewriteRequiredPath(
@@ -150,16 +150,16 @@ async function rewriteRequiredPath(file: string, from: string, to: string): Prom
 }
 
 /** A path as Git and JSON may write it: native, with forward slashes, and with its backslashes and quotes escaped. */
-function pathForms(path: string): string[] {
+function pathForms(path: string): [string, string, string] {
   return [path, path.replaceAll("\\", "/"), path.replaceAll("\\", "\\\\").replaceAll('"', '\\"')];
 }
 
 /**
- * List the text files outside Git's object, reftable, and log storage that name a multi-clone template's root,
+ * List the text files outside Git's object, reftable, and index storage that name a multi-clone template's root,
  * refusing a template whose reachable objects name it, since no copy can rewrite a path inside an object.
  */
 async function multiCloneRewrites(root: string): Promise<string[]> {
-  const needles = (await rootForms(root)).map(form => Buffer.from(form));
+  const needles = (await rootForms(root)).map(([form]) => Buffer.from(form));
   const rewrites: string[] = [];
   const directories = [root];
   while (directories.length > 0) {
@@ -173,7 +173,7 @@ async function multiCloneRewrites(root: string): Promise<string[]> {
     if (objects && await objectsName(current, needles)) {
       throw new Error(`Prepared multi-clone template names its own path in an object of ${relative(root, current)}; build that state per test`);
     }
-    const files = entries.filter(entry => !(gitDirectory && ["objects", "reftable", "logs", "index"].includes(entry.name)));
+    const files = entries.filter(entry => !(gitDirectory && ["objects", "reftable", "index"].includes(entry.name)));
     for (const entry of files) {
       if (entry.isDirectory()) directories.push(join(current, entry.name));
       else if (entry.isFile()) await collectRewrite(root, join(current, entry.name), needles, rewrites);
@@ -191,15 +191,21 @@ async function collectRewrite(root: string, file: string, needles: readonly Buff
   if (content && !content.includes(0) && needles.some(needle => content.includes(needle))) rewrites.push(relative(root, file));
 }
 
-/** Every form a template's root takes in its files, its resolved path's first, longest first so none splits another. */
-async function rootForms(root: string): Promise<string[]> {
-  return [...new Set([...pathForms(await realpath(root)), ...pathForms(root)])].sort((left, right) => right.length - left.length);
+/** Match every spelling of the root, longest first, and preserve its form when writing the copy's root. */
+async function rootForms(root: string, to = root): Promise<[string, string][]> {
+  const [native, slash, escaped] = pathForms(to);
+  const forms = new Map<string, string>();
+  for (const path of [root, await realpath(root)]) {
+    const [asNative, asSlash, asEscaped] = pathForms(path);
+    forms.set(asEscaped, escaped).set(asSlash, slash).set(asNative, native);
+  }
+  return [...forms].sort(([left], [right]) => right.length - left.length);
 }
 
-async function rewriteRootForms(file: string, forms: readonly string[], to: string): Promise<void> {
+async function rewriteRootForms(file: string, forms: readonly [string, string][]): Promise<void> {
   const content = await readFile(file, "utf8");
-  if (!forms.some(form => content.includes(form))) throw new Error(`Prepared repository expected an absolute template reference in ${file}`);
-  await writeFile(file, forms.reduce((text, form) => text.replaceAll(form, to.replaceAll("\\", "/")), content), "utf8");
+  if (!forms.some(([from]) => content.includes(from))) throw new Error(`Prepared repository expected an absolute template reference in ${file}`);
+  await writeFile(file, forms.reduce((text, [from, to]) => text.replaceAll(from, () => to), content), "utf8");
 }
 
 async function objectsName(gitDirectory: string, needles: readonly Buffer[]): Promise<boolean> {

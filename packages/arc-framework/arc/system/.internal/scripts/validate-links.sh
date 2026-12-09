@@ -259,13 +259,17 @@ validate_file() {
         validate_target "$source_file" "$source_dir" "$target" "$movable"
     done < <(echo "$sanitized" | grep -oE '\[[^]]*\]\([^)]+\)' || true)
 
+    # Compare whole definitions' labels as text, including punctuation.
+    local def_labels
+    def_labels=$(printf '%s\n' "$defs" | sed -nE 's/^\[([^]]+)\]:.*$/\1/p')
+
     # Validate reference usages: [text][ref]. Skip definition lines which start
     # with "[key]:" — the usage regex would otherwise false-match them.
     while IFS= read -r match; do
         [ -z "$match" ] && continue
         local ref
         ref=$(echo "$match" | sed -E 's/.*\[([^]]+)\]$/\1/')
-        if ! echo "$defs" | grep -qiE "^\[${ref}\]:"; then
+        if ! printf '%s\n' "$def_labels" | grep -Fqix -- "$ref"; then
             diagnostic "$source_file: undefined reference -> [$ref]"
         fi
     done < <(echo "$sanitized" | grep -v '^\[[^]]*\]:' | grep -oE '\[[^]]*\]\[[^]]+\]' || true)

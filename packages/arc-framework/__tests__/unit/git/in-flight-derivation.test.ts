@@ -861,7 +861,7 @@ describe("deriveInFlight", () => {
     ]);
   });
 
-  it("suppresses residue only for an exact validated decomposition candidate branch", async () => {
+  it("reports residue and warnings for a branch with a matching ownership marker", async () => {
     const exec = makeExec({
       worktrees: [{ path: "/repo/candidate", branch: "chore/decompose-origin" }],
       localRefs: ["chore/decompose-origin", "chore/foreign"],
@@ -883,15 +883,17 @@ describe("deriveInFlight", () => {
           }
         : { kind: "absent" },
     });
-    expect(result.residue).toEqual([{
-      branch: "chore/foreign",
-      slug: "foreign",
-      reason: "no-record-or-meta",
-    }]);
-    expect(result.warnings.map(({ branch }) => branch)).toEqual(["chore/foreign"]);
+    expect(result.residue).toEqual([
+      { branch: "chore/foreign", slug: "foreign", reason: "no-record-or-meta" },
+      { branch: "chore/decompose-origin", slug: "decompose-origin", reason: "no-record-or-meta" },
+    ]);
+    expect(result.warnings).toEqual([
+      expect.objectContaining({ code: "branch-residue", branch: "chore/decompose-origin" }),
+      expect.objectContaining({ code: "branch-residue", branch: "chore/foreign" }),
+    ]);
   });
 
-  it("suppresses prepared work units on an exact validated decomposition candidate branch", async () => {
+  it("reports prepared work units and warnings for a branch with a matching ownership marker", async () => {
     const exec = makeExec({
       worktrees: [{ path: "/repo/candidate", branch: "chore/decompose-origin" }],
       localRefs: ["chore/decompose-origin"],
@@ -919,9 +921,18 @@ describe("deriveInFlight", () => {
       }),
     });
 
-    expect(result.entries).toEqual([]);
+    expect(result.entries).toEqual([
+      expect.objectContaining({
+        kind: "work-unit",
+        name: "member",
+        branch: "chore/decompose-origin",
+        marks: ["degraded"],
+      }),
+    ]);
     expect(result.residue).toEqual([]);
-    expect(result.warnings).toEqual([]);
+    expect(result.warnings).toEqual([
+      expect.objectContaining({ code: "branch-field-missing", branch: "chore/decompose-origin", workUnit: "member" }),
+    ]);
   });
 
   it.each<[

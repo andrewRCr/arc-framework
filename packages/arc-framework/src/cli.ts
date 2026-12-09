@@ -455,10 +455,11 @@ program
   .command("rename <slug> <new-slug>")
   .description("Rename a stored work unit or cohort by slug or UID. Update eligible work-unit branches and checkouts")
   .option("--settle-move <generation>", "Settle only the deferred move with this marker generation from its destination")
+  .option("--cohort", "Select only a cohort, by slug or UID")
   .option("--json", "Emit the rename result and follow-up report as JSON")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
-    async (context, slug: string, newSlug: string, opts: { json?: boolean; settleMove?: string }) => {
+    async (context, slug: string, newSlug: string, opts: { json?: boolean; settleMove?: string; cohort?: boolean }) => {
       await (await import("./handlers/lifecycle.js")).handleRename(slug, newSlug, opts, context);
     },
   ));
@@ -628,7 +629,7 @@ program
 
 program
   .command("archive [slug]")
-  .description("Sweep a shipped work unit to completed/ (defaults to the current WU); computes the dated path")
+  .description("Sweep a shipped work unit to completed/ by slug or UID (defaults to the current WU); computes the dated path")
   .option("--pr-url <url>", "Integration PR URL → meta `PR URL` (absent writes a placeholder + warns)")
   .option("--completed <date>", "Completion date YYYY-MM-DD → meta `Completed` (defaults to today)")
   .action(withInteractionContext(
@@ -1621,6 +1622,7 @@ recoverCmd
   .description("Audit the latest compaction seed against fresh recovery state")
   .option("--seed-path <path>", "Use an exact adapter-supplied compaction seed path")
   .option("--json", "Emit the typed result as JSON")
+  .option("--roster", "Include every registered checkout's row")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
     async (context, opts: RecoverAuditOptions) => {

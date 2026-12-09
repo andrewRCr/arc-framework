@@ -389,7 +389,6 @@ export function sessionInitProbes(overrides: SessionInitProbeOverrides = {}): Se
     deliveryPosition: vi.fn(async () => null),
     userReferenceReconcile: vi.fn(cleanUserReferenceReconcile),
     roster: vi.fn(async () => rosterResult()),
-    cleanupRoster: vi.fn(async () => rosterResult()),
     recovery: vi.fn(async (): Promise<CascadeResolution> => ({
       kind: "main-fallback",
       remoteEvidence: "exact",

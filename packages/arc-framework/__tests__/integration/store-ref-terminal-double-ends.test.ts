@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { createRefStore, HistoryRefSchema, RecordReferenceSchema, type PullNotice } from "../../src/lib/store/index.js";
 import { LineageRecordSchema } from "../../src/lib/store/kinds/lineage/index.js";
+import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
@@ -49,6 +50,40 @@ async function mergeBoth(h: Fixture, notice: Diverged) {
   }
   expect(ran).toBe(true);
 }
+
+it("offers a merge from retained local history when a publisher rewrites the live ref", async () => {
+  const h = await terminalFixture("default");
+  const editPublisher = async (priority: "P1" | "P2") => {
+    const current = success(await h.b.store.read({ reference: h.reference }));
+    success(await h.b.store.write({ ...recordPut(current, {
+      content: makeMetaFixture("terminal", { owner: "andrew", branch: "work", priority }),
+    }),
+      provenance: { verb: "save", lifecycleAction: "save" } }));
+    return (await h.b.git(["rev-parse", h.live])).stdout.trim();
+  };
+  const published = await editPublisher("P1");
+  success(await h.b.store.push()); success(await h.a.store.pull());
+  await h.retire(h.a);
+  const retained = (await h.a.git(["rev-parse", h.history])).stdout.trim();
+  await h.b.git(["update-ref", h.live, h.original, published]);
+  const rewritten = await editPublisher("P2");
+  await h.b.git(["push", `--force-with-lease=${h.live}:${published}`, h.remoteName, `${h.live}:${h.live}`]);
+
+  const notice = success(await h.a.store.pull()).pulls.flatMap(row => row.notices)
+    .find(row => row.kind === "history-diverged" && row.ref === h.live);
+  if (notice?.kind !== "history-diverged") throw new Error("Expected a rewrite refusal for the live ref");
+  expect(notice.remedy.text).toContain("Take theirs");
+  expect(notice.remedy.text).toContain("Merge both");
+  expect(notice.remedy.text).not.toMatch(/'push'|Keep ours/u);
+  expect((await h.a.git(["for-each-ref", "--format=%(refname)", h.live])).stdout).toBe("");
+
+  await mergeBoth(h, notice);
+  const repaired = success(await h.a.store.pull());
+  expect(repaired.pulls.flatMap(row => row.notices).filter(row => row.kind === "history-diverged")).toEqual([]);
+  const merged = (await h.a.git(["rev-parse", h.history])).stdout.trim();
+  for (const tip of [retained, rewritten]) await h.a.git(["merge-base", "--is-ancestor", tip, merged]);
+  expect((await h.a.git(["for-each-ref", "--format=%(refname)", h.live])).stdout).toBe("");
+}, 60_000);
 
 it.each((["default", "separate"] as const).flatMap(layout => (["before capture", "after capture"] as const).map(timing => ({ layout, timing }))))(
   "distinguishes forced history replacement $timing and repairs terminal-only ends in $layout", async ({ layout, timing }) => {

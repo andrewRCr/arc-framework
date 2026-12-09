@@ -6,7 +6,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { assertSchemaRefuses } from "../../helpers/schema-assertion.js";
 
-import { assertRecoverAuditReport, RecoverAuditReportSchema } from "../../../src/lib/recover/report.js";
+import {
+  assertRecoverAuditReport,
+  narrowRecoverAuditReport,
+  RecoverAuditReportSchema,
+} from "../../../src/lib/recover/report.js";
 import { RecoveryAuditStopKindSchema } from "../../../src/lib/recover/audit.js";
 
 const FIXTURE_DIR = join(import.meta.dirname, "..", "..", "fixtures", "session-envelope");
@@ -188,5 +192,32 @@ describe("recovery-audit report schema", () => {
         ...earlyStop(),
         seed: report("ready").seed,
       });
+  });
+});
+
+describe("recovery-audit report narrowing", () => {
+  it("reports the verdict first and leaves out every registered checkout's row by default", () => {
+    const value = RecoverAuditReportSchema.parse(report("ready"));
+    const narrowed = narrowRecoverAuditReport(value, { roster: false });
+    expect(Object.keys(narrowed).slice(0, 2)).toEqual(["mode", "verdict"]);
+    const state = narrowed.recover?.derivedLocusState;
+    expect(state).toMatchObject({ ok: true, value: { entering: { kind: "selected" } } });
+    expect(state?.ok === true && Object.hasOwn(state.value, "roster")).toBe(false);
+    expect(RecoverAuditReportSchema.parse(narrowed)).toEqual(narrowed);
+  });
+
+  it("keeps the complete report when the roster is asked for", () => {
+    const value = RecoverAuditReportSchema.parse(report("ready"));
+    expect(narrowRecoverAuditReport(value, { roster: true })).toEqual(value);
+  });
+
+  it("holds a report with its roster to every lean-envelope rule and one without it to its shape", () => {
+    const value = report("ready");
+    const recover = value.recover as Record<string, unknown>;
+    delete recover.taskCursor;
+    expect(() => assertRecoverAuditReport(value)).toThrow("recovery-audit-report: recover.taskCursor:");
+    delete (recover.derivedLocusState as { value: Record<string, unknown> }).value.roster;
+    expect(RecoverAuditReportSchema.safeParse(value).success).toBe(true);
+    assertSchemaRefuses(RecoverAuditReportSchema, { ...value, recover: { ...recover, undeclared: true } });
   });
 });

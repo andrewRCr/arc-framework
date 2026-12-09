@@ -1,0 +1,10 @@
+{
+  "budgetBytes": 39000,
+  "overBudget": {
+    ".arc/system/methods/adversarial-review.md": 49041,
+    ".arc/system/workflows/arc/generate-tasks.md": 43188,
+    ".arc/system/workflows/arc/supplemental/deliver-stack.md": 45499,
+    ".arc/system/workflows/arc/supplemental/run-errand.md": 44860,
+    ".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md": 52306
+  }
+}

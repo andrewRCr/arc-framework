@@ -591,11 +591,18 @@ stops.
 checkpoint's supplied `remedy.argv` unchanged. The remedy binds the checkpoint's exact movement observation and
 Candidate head. `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and
 `head-contained-by-base / rerun-checkpoint` restart this step. `blocked / stop` and `conflict / stop` stop before every
-later fire point. Before stopping, render the supplied semantic reason, detail, decisive coordinates, and `continuation`
-remedy or terminal explanation. `skipped-clean / continue-reconcile` restarts this step without a push. On
-`merged / run-quality-gates`, request `arc check new-head --from <pre-merge head>`, using the returned `expectedHead`;
-when the result's `dependencyChange` is not null, reinstall the project's dependencies first. Make no applicability or
-review judgment before the checkpoint classifies the exact target.
+later fire point, except `conflict / stop`, resolved by hand below. Before stopping, render the supplied semantic
+reason, detail, decisive coordinates, and `continuation` remedy or terminal explanation.
+`skipped-clean / continue-reconcile` restarts this step without a push. On `merged / run-quality-gates`, request
+`arc check new-head --from <pre-merge head>`, using the returned `expectedHead`; when the result's `dependencyChange` is
+not null, reinstall the project's dependencies first. Make no applicability or review judgment before the checkpoint
+classifies the exact target.
+
+Resolve a base conflict by hand, merging the base without rebasing. Commit without a prior approval unless the
+resolution is a design question, with more than one defensible resolution differing in something a user, a test or
+another unit would see; combining both sides or letting one yield does not decide that. Name in the commit body each
+alternative set aside and why it is strictly worse; where you cannot, ask before committing. Reinstall dependencies if
+the merge changed a lockfile. Then request `arc check new-head --from <pre-merge head>`, push, and restart this step.
 
 For `merged / run-quality-gates` only, push the reconciled head.
 

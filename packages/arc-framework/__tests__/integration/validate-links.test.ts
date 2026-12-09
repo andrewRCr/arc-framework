@@ -275,6 +275,25 @@ fi
     expect(r.stderr).toMatch(/missing-ref/);
   });
 
+  it("accepts literal punctuation in a reference label and matches its case insensitively", async () => {
+    const dir = join(tmp, "case-ref-punctuation");
+    await writeFixture(dir, "source.md", "[x][qa(1)] and [x][QA(1)]\n\n[qa(1)]: #\n");
+    const result = await runScript(dir, ["source.md"]);
+    expect(result.code, result.stderr).toBe(0);
+  });
+
+  it("requires a literal definition for a label with a dot", async () => {
+    const dir = join(tmp, "case-ref-literal-dot");
+    await writeFixture(dir, "source.md", "[x][a.b]\n\n[axb]: #\n");
+    const refused = await runScript(dir, ["source.md"]);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain("undefined reference -> [a.b]");
+
+    await writeFixture(dir, "source.md", "[x][a.b]\n\n[a.b]: #\n");
+    const repaired = await runScript(dir, ["source.md"]);
+    expect(repaired.code, repaired.stderr).toBe(0);
+  });
+
   it("fails when a reference-style definition points to a nonexistent file", async () => {
     const dir = join(tmp, "case-ref-broken");
     await writeFixture(

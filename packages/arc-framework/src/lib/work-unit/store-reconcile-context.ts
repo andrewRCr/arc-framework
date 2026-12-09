@@ -3,6 +3,7 @@ import { readWorkUnit } from "../store/lifecycle-write.js";
 import { createDependencyResolver } from "./side-effects/store-dependency-resolution.js";
 import { SlugSchema, type Slug } from "../kernel/index.js";
 import type { Store } from "../store/contract.js";
+import type { LookupResult } from "../store/lookup.js";
 import type { StoreRecord } from "../store/read.js";
 import type { StoreResult } from "../store/refusal.js";
 import { sameOwner, sameReference, type OwnerIdentity, type RecordReference } from "../store/identity.js";
@@ -113,19 +114,28 @@ async function readDependentMatch(store: Store, owner: OwnerIdentity, slug: stri
   return { status: "ok", result: lookup.result.reference.kind === "work-item/meta" && sameOwner(lookup.result.reference.owner, owner) };
 }
 async function artifactAliasTransitions(store: Store, records: readonly StoreRecord[], index: CurrentWuReconcilePrepareContext["index"], terminalAliases: ReadonlyMap<string, readonly string[]>): Promise<StoreResult<ReachableReferenceTransition[]>> {
-  const candidates = artifactAliasCandidates(records);
-  const transitions: ReachableReferenceTransition[] = [];
-  for (const candidate of candidates) {
+  const slugs: Slug[] = [];
+  for (const candidate of artifactAliasCandidates(records)) {
     const slug = SlugSchema.safeParse(candidate);
-    if (!slug.success || index.has(candidate)) continue;
-    const resolved = await artifactAliasLookup(store, slug.data, terminalAliases.get(candidate) ?? []);
+    if (slug.success && !index.has(candidate)) slugs.push(slug.data);
+  }
+  let batch: StoreResult<LookupResult>[] | undefined;
+  try {
+    batch = await store.lookupSlugs?.({ slugs });
+  } catch {
+    // A later lookup failure can hide an earlier refusal. Look up the candidates in order again.
+  }
+  const transitions: ReachableReferenceTransition[] = [];
+  for (const [position, slug] of slugs.entries()) {
+    const lookup = batch === undefined ? await store.lookup({ kind: "slug", slug }) : batch[position];
+    if (lookup === undefined) throw new Error("Store lookupSlugs omitted an artifact alias candidate.");
+    const resolved = artifactAliasLookupTransitions(lookup, slug, terminalAliases.get(slug) ?? []);
     if (resolved.status === "refused") return resolved;
     transitions.push(...resolved.result);
   }
   return { status: "ok", result: transitions };
 }
-async function artifactAliasLookup(store: Store, slug: Slug, retiredTargets: readonly string[]): Promise<StoreResult<ReachableReferenceTransition[]>> {
-  const lookup = await store.lookup({ kind: "slug", slug });
+function artifactAliasLookupTransitions(lookup: StoreResult<LookupResult>, slug: Slug, retiredTargets: readonly string[]): StoreResult<ReachableReferenceTransition[]> {
   if (lookup.status === "refused") {
     if (lookup.refusal.code === "ambiguous-match") return { status: "ok", result: [] };
     if (lookup.refusal.code !== "not-found") return lookup;

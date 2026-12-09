@@ -13,6 +13,7 @@ export async function createRefReadFixture(format: "files" | "reftable" = "files
   const repo = await createRefTestRepository(format, objectFormat);
   onTestFinished(repo.cleanup);
   let processes = 0;
+  const rawCalls: string[][] = [];
   const count = () => { processes += 1; };
   const raw = createExecaRawGitExec(repo.root, maxBuffer, count);
   const defaults = createDefaultStorePorts({ checkoutRoot: repo.root });
@@ -20,9 +21,9 @@ export async function createRefReadFixture(format: "files" | "reftable" = "files
     ...defaults, backingRepository: async () => null, identity: async () => SlugSchema.parse("andrew"),
     exec: async (...args) => { count(); return defaults.exec(...args); },
     execInput: async (...args) => { count(); return defaults.execInput(...args); },
-    rawExec: raw,
+    rawExec: (args, options) => { rawCalls.push([...args]); return raw(args, options); },
     actor: async () => "unused", random: () => 0.5,
     ...createRefClock(), lock: async () => async () => {},
   };
-  return { ...repo, ports, store: createRefStore(ports), processes: () => processes };
+  return { ...repo, ports, store: createRefStore(ports), processes: () => processes, rawCalls };
 }

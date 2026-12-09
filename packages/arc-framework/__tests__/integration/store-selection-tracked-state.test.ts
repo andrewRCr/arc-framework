@@ -3,7 +3,7 @@
 import { execFile } from "node:child_process";
 import { cp, lstat, mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -306,14 +306,17 @@ it("migrates a base that still tracks state by following the refusal", async () 
   await arcOk(base, ["init", "--yes", "--identity", IDENTITY, "--pm-mode", "none"]);
   expect(remedy).toContain("Then run the command again.");
   await arcOk(base, ["status"]);
-  // Keep the fixture's install commit independent of the shipped hook checks.
-  const hooks = join(parent, "empty-hooks");
-  await mkdir(hooks);
-  await git(base, "config", "core.hooksPath", hooks);
   expect(remedy).toContain("checking that the project's ignore rules left none of the installed files out of that commit");
   expect(await git(base, "check-ignore", ".arc/user/README.md")).toBe(".arc/user/README.md");
   await git(base, "add", "-f", "--", ".arc/user/README.md");
-  await commitAll(base, "install ARC");
+  await git(base, "add", "-A");
+  const cliBin = resolve(import.meta.dirname, "../../../../node_modules/.bin");
+  const hookGitOptions = { cwd: base, env: { ...process.env, PATH: `${cliBin}${delimiter}${process.env.PATH ?? ""}` } };
+  const installCommit = await execFileAsync("git", [
+    "commit", "-m", "chore: install ARC", "-m", "Context: standalone (maintenance)",
+  ], hookGitOptions);
+  expect(installCommit.stdout + installCommit.stderr).toContain("Pre-commit checks PASSED");
+  expect(installCommit.stdout + installCommit.stderr).toContain("Commit validation PASSED");
   const { files: installed }: { files: Record<string, unknown> } =
     JSON.parse(await readFile(join(base, ".arc/system/.internal/manifest.json"), "utf8"));
   const committed = (await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ".arc")).split("\n");
@@ -321,7 +324,7 @@ it("migrates a base that still tracks state by following the refusal", async () 
   expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ...STATE_ROOTS, ...localFiles)).toBe("");
 
   expect(remedy).toContain("publish the base with `git push` and the store with `arc sync`");
-  await git(base, "push");
+  await execFileAsync("git", ["push"], hookGitOptions);
   await arcOk(base, ["sync"]);
   await git(next, "pull", "--ff-only");
   expect(await git(next, "show", "HEAD:.arc-legacy/active/record.md")).toBe("tracked state");

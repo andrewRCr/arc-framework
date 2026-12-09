@@ -547,14 +547,14 @@ export function buildRecoveryInstructions({ root, markers, arcCommand }) {
         : ["- pending markers selected different compaction seed paths"]),
     ];
   const auditInstruction = seedPath !== undefined
-    ? `2. Audit command: ${arcCommand} recover audit --seed-path ${quoteCommandArgument(seedPath)} --json.`
-    : `2. Seed issue detected: if the current worktree is the intended compacted state, first run ${arcCommand} status --session-init --write-compaction-seed --json, then run ${arcCommand} recover audit --json.`;
+    ? `2. Audit command: ${arcCommand} recover audit --seed-path ${quoteCommandArgument(seedPath)}.`
+    : `2. Seed issue detected: if the current worktree is the intended compacted state, first run ${arcCommand} status --session-init --write-compaction-seed --json, then run ${arcCommand} recover audit.`;
 
   return [
     recoveryPendingBanner,
     "Agent instructions — complete before resuming project work.",
     "Recovery is mandatory even if your context feels sufficient: compaction loss is silent, so you cannot tell from inside what was dropped.",
-    "1. Follow .arc/system/workflows/arc/session-lifecycle/session-recover.md.",
+    "1. Run the recovery audit below and follow the page it prints: on ready it lists the files to read and the workflow to resume; on a stop, follow .arc/system/workflows/arc/session-lifecycle/session-recover.md.",
     auditInstruction,
     "3. Recovered ARC context governs procedure and state; the harness summary covers only the volatile work locus — re-verify any actions taken since compaction against it.",
     `4. When ready after rehydration, clear ${markers.length === 1 ? "the marker" : "the markers"} (or, if recovery stops, leave ${markers.length === 1 ? "it" : "them"} and report the structured stop reasons):`,

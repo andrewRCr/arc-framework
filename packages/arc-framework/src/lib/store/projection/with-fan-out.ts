@@ -28,11 +28,15 @@ export function withFanOut(store: Store, deps: FanOutDependencies): Store {
     if (result.status === "ok") await notify(deps, request, result.result.writes.map(write => write.reference));
     return result;
   };
+  const readMany = store.readMany?.bind(store);
+  const lookupSlugs = store.lookupSlugs?.bind(store);
   const wrapped: Store = { capabilities: store.capabilities, write, batch,
     pull: input => syncAndNotify(deps, () => store.pull(input)),
     push: input => syncAndNotify(deps, () => store.push(input)),
     read: input => store.read(input), list: input => store.list(input), version: () => store.version(),
     history: input => store.history(input), changes: input => store.changes(input), lookup: input => store.lookup(input),
+    ...readMany && { readMany },
+    ...lookupSlugs && { lookupSlugs },
     maintain: () => store.maintain() };
   decorated.add(wrapped);
   return wrapped;

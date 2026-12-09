@@ -552,7 +552,7 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
     }
   });
 
-  it("removes an unpublished ARC-owned decomposition candidate with staged generated changes", async () => {
+  it("refuses to tear down a marked recordless branch with staged changes", async () => {
     const h = await setupMultiClone();
     const branch = "chore/decompose-origin";
     const parent = await makeTempRoot("arc-decompose-candidate-teardown-");
@@ -571,17 +571,15 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
       const result = await runBranchTeardown(teardownCtx(h.cloneA), {
         branch,
         base: "main",
-        protection: "partial",
       });
 
       expect(result).toMatchObject({
-        status: "torn-down",
-        branch,
-        branchDeleted: true,
-        worktreeRemoved: worktree,
+        status: "rejected",
+        reason: expect.stringMatching(/dirty worktree/iu),
       });
-      expect(await branchPresent(h.cloneA, branch)).toBe(false);
-      await expect(readFile(join(worktree, "generated.txt"))).rejects.toThrow();
+      expect(await branchPresent(h.cloneA, branch)).toBe(true);
+      expect(await readFile(join(worktree, "generated.txt"), "utf8")).toBe("generated\n");
+      expect(await git(worktree, ["diff", "--cached", "--name-only"])).toBe("generated.txt");
     } finally {
       await git(h.cloneA, ["worktree", "remove", "--force", worktree]).catch(() => undefined);
       await rm(parent, { recursive: true, force: true });
@@ -589,7 +587,7 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
     }
   });
 
-  it("preserves an unpublished decomposition candidate with a unique commit", async () => {
+  it("preserves an unmerged recordless branch with a unique commit", async () => {
     const h = await setupMultiClone();
     const branch = "chore/decompose-origin";
     const parent = await makeTempRoot("arc-decompose-committed-candidate-");
@@ -609,7 +607,6 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
       await runBranchTeardown(teardownCtx(h.cloneA), {
         branch,
         base: "main",
-        protection: "partial",
       });
 
       expect(await branchPresent(h.cloneA, branch)).toBe(true);

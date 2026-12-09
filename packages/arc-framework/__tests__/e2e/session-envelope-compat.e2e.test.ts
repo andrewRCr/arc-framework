@@ -37,6 +37,12 @@ async function expectGolden(name: string, value: unknown): Promise<void> {
   expect(content).toBe(await readFile(path, "utf8"));
 }
 
+function withoutRoster(report: Record<string, unknown>): Record<string, unknown> {
+  const recover = structuredClone(report.recover) as { derivedLocusState: { value: Record<string, unknown> } };
+  delete recover.derivedLocusState.value.roster;
+  return { ...report, recover };
+}
+
 async function capture(
   fixture: SessionEnvelopeFixture,
   args: string[],
@@ -220,20 +226,21 @@ describe("recovery-audit wire compatibility", () => {
   it("locks the complete checkout-derived recovery report", async () => {
     fixture = await prepareSessionEnvelopeFixture("active-resume");
     await writeSeed(fixture);
-    const normalized = await capture(fixture, ["recover", "audit", "--json"]);
+    const normalized = await capture(fixture, ["recover", "audit", "--json", "--roster"]);
     expect(normalized.verdict).toMatchObject({
       status: "ready",
       ready: true,
       stopReasons: [],
     });
     await expectGolden("recovery-audit-ready.json", normalized);
+    expect(await capture(fixture, ["recover", "audit", "--json"])).toEqual(withoutRoster(normalized));
 
     const seedPath = join(fixture.cwd, ".arc", "user", "test-user", ".internal", "compaction-seed.json");
     const seed = JSON.parse(await readFile(seedPath, "utf8"));
     seed.locus.extra = { authority: "retired" };
     await writeFile(seedPath, JSON.stringify(seed));
 
-    const reread = await capture(fixture, ["recover", "audit", "--json"]);
+    const reread = await capture(fixture, ["recover", "audit", "--json", "--roster"]);
     await expectGolden("recovery-audit-ready.json", reread);
   });
 
@@ -242,7 +249,7 @@ describe("recovery-audit wire compatibility", () => {
     await writeFile(join(fixture.cwd, "dirty-before-seed.txt"), "work\n");
     await writeSeed(fixture);
     await rm(join(fixture.cwd, "dirty-before-seed.txt"));
-    const normalized = await capture(fixture, ["recover", "audit", "--json"]);
+    const normalized = await capture(fixture, ["recover", "audit", "--json", "--roster"]);
     expect(normalized.verdict).toMatchObject({
       status: "stop",
       ready: false,
@@ -251,6 +258,26 @@ describe("recovery-audit wire compatibility", () => {
       ]),
     });
     await expectGolden("recovery-audit-dirty-path-drift.json", normalized);
+  });
+
+  it("prints a stop page with its retry, then the ready page once the drift is repaired", async () => {
+    fixture = await prepareSessionEnvelopeFixture("active-resume");
+    await writeFile(join(fixture.cwd, "dirty-before-seed.txt"), "work\n");
+    await writeSeed(fixture);
+    await rm(join(fixture.cwd, "dirty-before-seed.txt"));
+    const stopped = await runArcNoTty(["recover", "audit"], fixture.cwd);
+    expect(stopped.exitCode, stopped.stderr).toBe(0);
+    expect(stopped.stdout).toMatch(/^recover-audit: stop\n- dirty-path-drift: /u);
+    expect(stopped.stdout).toContain("Recovery stopped: keep any recovery marker in place and resume no project work.");
+    expect(stopped.stdout).toContain("Retry: arc recover audit\n");
+
+    await writeFile(join(fixture.cwd, "dirty-before-seed.txt"), "work\n");
+    const ready = await runArcNoTty(["recover", "audit"], fixture.cwd);
+    expect(ready.exitCode, ready.stderr).toBe(0);
+    expect(ready.stdout).toMatch(/^recover-audit: ready\nCheckout: /u);
+    expect(ready.stdout).toContain("Resume: process-task-loop for work unit ");
+    expect(ready.stdout).not.toContain("Recovery stopped");
+    expect(Buffer.byteLength(ready.stdout)).toBeLessThanOrEqual(2048);
   });
 
   it("explains files dirtied after the seed as work in progress", async () => {

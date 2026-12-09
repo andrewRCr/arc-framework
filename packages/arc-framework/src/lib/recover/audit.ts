@@ -32,7 +32,8 @@ import {
 import type { LoadSetManifest } from "../load-set/types.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 import { resolveRecoveryParentContext, type RecoveryLocusFrame } from "./locus-context.js";
-import { TaskListCursorSchema } from "../task-list/cursor.js";
+import { explainTaskCursorProgression, type TaskCursorProgression } from "./cursor-progression.js";
+import { TaskListCursorSchema, type TaskListCursor } from "../task-list/cursor.js";
 import {
   TaskListCursorFileResultSchema,
   type TaskListCursorFileResult,
@@ -150,6 +151,15 @@ export const RecoveryAuditExplainedDriftSchema = z.discriminatedUnion("kind", [
         "task-to-continuation",
         "verification-to-public",
       ]),
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal("task-cursor-progression"),
+    message: z.string(),
+    detail: z.strictObject({
+      workUnit: z.string(),
+      closed: z.array(z.string()),
+      added: z.array(z.string()),
     }),
   }),
 ]);
@@ -280,12 +290,26 @@ export async function auditRecoveryState(
       },
     });
   }
+  const cursorProgression: TaskCursorProgression = integrationCorrection.status === "accepted"
+    ? { status: "not-applicable" }
+    : await explainTaskCursorProgression({
+      seed: options.seed,
+      recover: options.recover,
+      ...(options.resolveTaskListEvidence === undefined ? {} : { resolveTaskListEvidence: options.resolveTaskListEvidence }),
+    });
+  if (cursorProgression.status === "explained") {
+    explainedDrift.push({
+      kind: "task-cursor-progression",
+      message: "the task list changed since the seed only by closes and added tasks, so the cursor advance is progression",
+      detail: { workUnit: cursorProgression.workUnit, closed: [...cursorProgression.closed], added: [...cursorProgression.added] },
+    });
+  }
   auditRepoRoot(options, stopReasons);
   const locus = auditLocus(options, stopReasons, explainedDrift, committedProgress);
   const locusHint = auditLocusHint(options, stopReasons);
   const loadSetAudit = await auditLoadSet(options, stopReasons, explainedDrift, integrationCorrection);
   const dirtyFiles = auditDirtyFiles(options, stopReasons, explainedDrift, committedProgress);
-  const taskCursor = auditTaskCursor(options, stopReasons, integrationCorrection);
+  const taskCursor = auditTaskCursor(options, stopReasons, integrationCorrection, cursorProgression);
   const unclosedTaskCommits = taskCursor?.match === true && options.recover.derivedLocusState.ok
     ? options.recover.derivedLocusState.value.active?.context.unclosedTaskCommits : undefined;
 
@@ -660,6 +684,7 @@ function auditTaskCursor(
   options: AuditRecoveryStateOptions,
   stopReasons: RecoveryAuditStopReason[],
   integrationCorrection: IntegrationCorrectionProjection,
+  cursorProgression: TaskCursorProgression,
 ): RecoveryAuditTaskCursor | null {
   if (integrationCorrection.status === "accepted" && integrationCorrection.taskCursor !== null) {
     return { ...integrationCorrection.taskCursor, match: true };
@@ -719,15 +744,21 @@ function auditTaskCursor(
     return { expected, actual, match: false };
   }
 
-  const match = sameCursorItems(expected, actualCursor);
-  if (!match) {
-    stopReasons.push({
-      kind: "task-cursor-mismatch",
-      message: "fresh task-list cursor differs from the compaction seed baseline",
-      detail: { expected, actual: actualCursor },
-    });
-  }
+  const match = sameCursorItems(expected, actualCursor) || cursorProgression.status === "explained";
+  if (!match) stopReasons.push(cursorMismatch(expected, actualCursor, cursorProgression));
   return { expected, actual, match };
+}
+
+function cursorMismatch(
+  expected: TaskListCursor,
+  actual: TaskListCursor,
+  progression: TaskCursorProgression,
+): RecoveryAuditStopReason {
+  return {
+    kind: "task-cursor-mismatch",
+    message: "fresh task-list cursor differs from the compaction seed baseline",
+    detail: { expected, actual, ...(progression.status === "unexplained" ? { progression: progression.message } : {}) },
+  };
 }
 
 function requiresTaskCursor(options: AuditRecoveryStateOptions): boolean {

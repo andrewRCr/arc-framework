@@ -24,11 +24,6 @@
       "count": 1
     }
   },
-  "__tests__/integration/decompose-v3-repository-plan.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "__tests__/integration/review-fan-out-lifecycle.test.ts": {
     "max-lines": {
       "count": 1
@@ -202,14 +197,6 @@
   },
   "src/handlers/config.ts": {
     "jsdoc/require-jsdoc": {
-      "count": 1
-    }
-  },
-  "src/handlers/decompose.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -1568,138 +1555,6 @@
       "count": 1
     }
   },
-  "src/lib/work-unit/decompose-sweep.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-conservation.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-finish-operation.ts": {
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-finish-remedies.ts": {
-    "arc/surface-names": {
-      "count": 4
-    }
-  },
-  "src/lib/work-unit/decompose-v3-materializer.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-operation.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-plan-composer.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-plan.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-preflight.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "src/lib/work-unit/decompose-v3-refusal.ts": {
-    "arc/surface-names": {
-      "count": 6
-    }
-  },
-  "src/lib/work-unit/decompose-v3-repository-plan.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 2
-    },
-    "arc/work-unit-paths": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "src/lib/work-unit/decompose-v3-repository-projections.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 3
-    }
-  },
-  "src/lib/work-unit/decompose-v3-repository-tree.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 1
-    },
-    "jsdoc/require-jsdoc": {
-      "count": 13
-    }
-  },
-  "src/lib/work-unit/decompose-v3-result-report.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-retirement-delta.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-schema.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-thinning.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-topology.ts": {
-    "arc/work-unit-paths": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/work-unit/direct-retirement-driver.ts": {
     "max-lines-per-function": {
       "count": 1
@@ -1745,49 +1600,6 @@
       "count": 1
     }
   },
-  "src/lib/work-unit/git-decompose-transition-base-advancement.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "src/lib/work-unit/git-decompose-v3-destination-validation.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/git-decompose-v3-finish.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/git-decompose-v3-operation.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    }
-  },
-  "src/lib/work-unit/git-decompose-v3-preflight.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
-    },
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/work-unit/git-graduation-transaction.ts": {
     "arc/surface-names": {
       "count": 1
@@ -1795,11 +1607,6 @@
     "max-lines-per-function": {
       "count": 1
     },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/git-owned-decompose-candidate-cleanup.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

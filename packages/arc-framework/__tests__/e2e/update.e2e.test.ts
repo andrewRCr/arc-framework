@@ -148,26 +148,39 @@ describe("update", () => {
     expect(afterUpdate).toContain(">>>>>>>");
   });
 
-  it("uncommitted changes to a file it rewrites refuse the update until committed", async () => {
-    const init = await runArc(["init", "--yes", "--name", "test-project"], tmpDir);
-    expect(init.exitCode).toBe(0);
-    await commitAll(tmpDir);
-    const rulesPath = join(tmpDir, ".arc", "system", "rules", "DEV-RULES.PROJECT.md");
-    const customized = `${await readFile(rulesPath, "utf-8")}\n## Local rule\n`;
-    await writeFile(rulesPath, customized, "utf-8");
+  it.each(["none", "assume-unchanged", "skip-worktree"])(
+    "refuses uncommitted changes, with index flag %s, then updates after repair", async flag => {
+      const init = await runArc(["init", "--yes", "--name", "test-project"], tmpDir);
+      expect(init.exitCode).toBe(0);
+      await commitAll(tmpDir);
+      const rules = ".arc/system/rules/DEV-RULES.PROJECT.md";
+      const rulesPath = join(tmpDir, rules);
+      if (flag !== "none") await git(tmpDir, ["update-index", `--${flag}`, "--", rules]);
+      const customized = `${await readFile(rulesPath, "utf-8")}\n## Local rule\n`;
+      await writeFile(rulesPath, customized, "utf-8");
 
-    const refused = await runArc(["update"], tmpDir);
+      if (flag !== "none") expect(await git(tmpDir, ["status", "--porcelain", "--", rules])).toBe("");
 
-    expect(refused.exitCode).toBe(1);
-    expect(refused.stdout + refused.stderr).toContain("manifest.uncommitted-changes");
-    expect(refused.stdout + refused.stderr).toContain(".arc/system/rules/DEV-RULES.PROJECT.md");
+      const refused = await runArc(["update"], tmpDir);
 
-    await commitAll(tmpDir);
-    const update = await runArc(["update"], tmpDir);
+      expect(refused.exitCode).toBe(1);
+      expect(refused.stdout + refused.stderr).toContain("manifest.uncommitted-changes");
+      expect(refused.stdout + refused.stderr).toContain(rules);
+      expect(await readFile(rulesPath, "utf-8")).toBe(customized);
 
-    expect(update.exitCode, update.stdout + update.stderr).toBe(0);
-    expect(await readFile(rulesPath, "utf-8")).toBe(customized);
-  });
+      if (flag !== "none") {
+        expect(refused.stdout + refused.stderr).toContain(`--no-${flag}`);
+        await git(tmpDir, ["update-index", `--no-${flag}`, "--", rules]);
+        expect(await git(tmpDir, ["status", "--porcelain", "--", rules])).toContain(rules);
+      }
+
+      await commitAll(tmpDir);
+      const update = await runArc(["update"], tmpDir);
+
+      expect(update.exitCode, update.stdout + update.stderr).toBe(0);
+      expect(await readFile(rulesPath, "utf-8")).toBe(customized);
+    },
+  );
 
   it("outside a git repository, refuses before updating", async () => {
     const init = await runArc(["init", "--yes", "--name", "test-project"], tmpDir);

@@ -93,6 +93,11 @@ const ARC_CONTEXT_ENTRIES: readonly LoadSetEntry[] = [
   },
 ];
 
+/** The fixed ARC context every session reads before its own work, in read order. */
+export function arcContextEntries(): LoadSetEntry[] {
+  return ARC_CONTEXT_ENTRIES.map(cloneEntry);
+}
+
 /**
  * Resolve the ordered session load set from already-known state.
  *

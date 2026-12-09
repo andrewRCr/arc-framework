@@ -96,6 +96,10 @@ interlock:
   resulting head passes `arc check new-head --from <pre-merge head>` before fresh checkpoint applicability and
   exact-head authorization
 
+A base reconcile resolved by hand runs on the same terms unless its resolution is a design question, with more than
+one defensible resolution differing in something a user, a test or another unit would see; that one takes its approval
+gate before the commit.
+
 An implementation fix still requires its structured approval gate before commit. For a finding-driven fix, the
 complete-set disposition approval is that gate: it covers applying the approved fixes and committing them, and,
 under `arc.pushInterlock: on-workflow`, pushing them and performing the approved hosted settlement. Release still
@@ -292,13 +296,6 @@ behavioral finding with a test that fails without the fix. A confirmed finding w
 in-scope test is an in-scope fix: make it, note it on the task it serves, and name it in the completion report. Any
 other finding goes to the increment's approval gate with its proposed disposition, and declining or dismissing a
 finding from any review is never yours to decide · `[invariant]`.
-
-### Task granularity
-
-Break down a task into subtasks if it requires:
-
-- Multiple interdependent changes
-- Complex debugging or investigation
 
 ### Quality gate failure
 
@@ -544,10 +541,8 @@ artifact references (`meta-*`, `draft-*`, `spec-*`) are fine, insider vocabulary
 the `Context:` footer; the prose carries the change. Illustrative, not exhaustive.
 
 Before composing or editing a pull-request title or body, inside or outside a workflow, load
-[pull-request-format][pull-request-format]. By default, titles and bodies carry no ARC process vocabulary, artifact
-references, or process, provenance, or review metadata, except the method's pinned design link. A project's domain
-vocabulary belongs when it is the change's subject; target-project prescriptions and method overrides govern as the
-method specifies.
+[pull-request-format][pull-request-format]. A project's domain vocabulary belongs when it is the change's subject;
+target-project prescriptions and method overrides govern as the method specifies.
 
 ---
 

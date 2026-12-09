@@ -543,10 +543,6 @@ const SessionInitProbeResultRuntimeSchema =
       || worktreeIdentity.kind === "primary";
     requireExactPresence(value, context, "roster", rosterRequired);
 
-    if (worktreeIdentity.kind === "primary") {
-      requireExactPresence(value, context, "sweep", rosterSuccessful);
-    }
-
     // Presence is exact rather than merely permitted: omission means the locus is
     // inapplicable, so an eligible locus that omitted the slot would hide a failed
     // probe as inapplicability instead of publishing it as `{ ok: false }`.
@@ -556,10 +552,6 @@ const SessionInitProbeResultRuntimeSchema =
       "currentHusk",
       worktreeIdentity.kind === "linked" && worktree.branch === null,
     );
-
-    if (!identityKnown) {
-      requireExactPresence(value, context, "orphanBranchSweep", worktreeIdentity.kind === "primary");
-    }
   }
 
   const primaryCheckout = worktree?.identity !== undefined
@@ -568,12 +560,10 @@ const SessionInitProbeResultRuntimeSchema =
   const recoveryRequired = worktree?.state === "branch-gone" && rosterSuccessful;
   requireExactPresence(value, context, "recovery", recoveryRequired);
 
-  if (identityKnown) {
-    requireExactPresence(value, context, "orphanBranchSweep", true);
-  }
+  requireExactPresence(value, context, "sweep", primaryCheckout && rosterSuccessful);
+  requireExactPresence(value, context, "orphanBranchSweep", primaryCheckout);
 
-  requireExactPresence(value, context, "pausedWork", identityKnown);
-  for (const key of ["errandSweep", "inboxState"] as const) {
+  for (const key of ["errandSweep", "inboxState", "pausedWork"] as const) {
     requireExactPresence(value, context, key, identityKnown && primaryCheckout);
   }
 
@@ -652,7 +642,8 @@ export const SessionRecoverWorktreeValueSchema = withRemoteEvidence({
   }
 });
 
-const SessionRecoverEnvelopeObjectSchema = z.strictObject({
+/** Field shape of the lean recovery envelope, before its cross-field rules. */
+export const SessionRecoverEnvelopeObjectSchema = z.strictObject({
   mode: z.literal("recover"),
   identity: StatusIdentitySchema,
   derivedLocusState: probe(DerivedLocusFrameWireSchema),

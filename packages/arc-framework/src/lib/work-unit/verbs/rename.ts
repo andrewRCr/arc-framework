@@ -114,11 +114,11 @@ export interface RunRenameContext {
  */
 export async function runRename(
   ctx: RunRenameContext | StoreRenameContext,
-  params: { sourceSlug: string; targetSlug: string },
+  params: { sourceSlug: string; targetSlug: string; cohort?: boolean },
 ): Promise<RunRenameResult> {
   if (usesOffBranchState(ctx.store)) {
     if (!("exec" in ctx)) return { status: "rejected", reason: "Store rename requires its bound checkout and Git adapters." };
-    return runStoreRename(ctx, { operand: params.sourceSlug, targetSlug: params.targetSlug });
+    return runStoreRename(ctx, { operand: params.sourceSlug, targetSlug: params.targetSlug, cohort: params.cohort });
   }
   if ("exec" in ctx) return { status: "rejected", reason: "Store rename is unsupported before the storage flip." };
   let plan: RenamePlan;

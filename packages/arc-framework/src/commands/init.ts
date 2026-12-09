@@ -121,6 +121,8 @@ export interface InitOptions extends PersonalIdentitySetupOptions {
   prompts: InitPromptResult | null;
   /** Resolved identity, or null if cancelled/unavailable. */
   identityResult: string | null;
+  /** Cancellation before the installation writes begin. */
+  signal?: AbortSignal;
   /** Designates the state remote at creation; defaults to the checkout's ref store commands. */
   designateStateRemote?: () => Promise<StoreCreationDesignationResult>;
 }
@@ -156,12 +158,9 @@ export interface InitResult {
 export async function runInit(
   options: InitOptions,
 ): Promise<InitResult | null> {
-  const { cwd, io, templateDir, internalTemplateDir, recipe, prompts, identityResult } = options;
+  const { cwd, io, templateDir, internalTemplateDir, recipe, prompts, identityResult, signal } = options;
 
-  // User cancelled prompts
-  if (!prompts) {
-    return null;
-  }
+  if (!prompts) return null;
 
   // Validate the complete template projection before acquiring the init lock
   // or performing any other filesystem effect.
@@ -170,6 +169,7 @@ export async function runInit(
   const { installed, ambiguous } = resolveInstallSet(recipe, listing, config);
   refuseAmbiguousInstallClaims(ambiguous);
 
+  signal?.throwIfAborted();
   const lockPath = join(cwd, ".arc-init.lock");
 
   // Acquire the init lock. While another `arc init` holds the lock, installed
@@ -195,8 +195,10 @@ export async function runInit(
   }
 
   try {
-    // Check for existing installation
-    if (await isArcInstalled(cwd, io.access)) {
+    signal?.throwIfAborted();
+    const installedAlready = await isArcInstalled(cwd, io.access);
+    signal?.throwIfAborted();
+    if (installedAlready) {
       throw new UserFacingError({
         code: "ALREADY_INSTALLED",
         whatHappened: "ARC is already installed in this project",
@@ -213,9 +215,11 @@ export async function runInit(
     if (store.capabilities.stateOffBranch) {
       await prepareStateRemote(store, options.designateStateRemote ?? (() => runStoreCreationDesignation(createStoreCommandPorts(cwd))));
     }
+    signal?.throwIfAborted();
     const preparedIdentity = identityResult === null ? null : await preparePersonalIdentitySetup({
       ...options, store, identity: identityResult, command: "init",
     });
+    signal?.throwIfAborted();
     if (store.capabilities.stateOffBranch) await mintProjectIdentity(store);
 
     const arcDir = materializeArcPath(cwd, resolveArcPath({ kind: "arc-root" }));
@@ -228,6 +232,8 @@ export async function runInit(
     await preflightInitWrites({ cwd, arcDir, internalDir, renderedFiles, io,
       identityDirName: preparedIdentity === null ? identityResult : null });
 
+    // Once writes begin, finish the install under the lock to avoid a partial projection.
+    signal?.throwIfAborted();
     const { filesWritten, manifestFiles, pristineStore } = await writeInstallFiles(arcDir, renderedFiles, io);
     const manifest: Manifest = {
       schema_version: MANIFEST_SCHEMA_VERSION,

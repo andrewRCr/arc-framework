@@ -1,11 +1,11 @@
 import { resolvePackagedInstall } from "../../helpers/init-temp-repo.js";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -14,6 +14,9 @@ const hookRoot = resolve(packageRoot, "arc/system/.internal/harness-hooks");
 const settingsPath = resolve(hookRoot, "claude-code/compaction-recovery.settings.json");
 const seedScriptPath = resolve(hookRoot, "common/pre-compact-seed.mjs");
 const compactScriptPath = resolve(hookRoot, "common/session-start-compact.mjs");
+// The compaction hook runs the seed command in the project directory: keep it away from this checkout.
+const emptyProjectDir = mkdtempSync(join(tmpdir(), "arc-claude-hook-project-"));
+afterAll(() => rmSync(emptyProjectDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 interface CommandHook {
   type: "command";
@@ -58,7 +61,8 @@ function runHookScriptRaw(path: string, input: string, env: NodeJS.ProcessEnv = 
       ...process.env,
       ARC_HOOK_ARC_COMMAND: "arc",
       ARC_HOOK_STALE_BUILD_COMMAND: "",
-      CLAUDE_PROJECT_DIR: packageRoot,
+      ARC_HOOK_SEED_TIMEOUT_MS: "1",
+      CLAUDE_PROJECT_DIR: emptyProjectDir,
       ...env,
     },
   });
@@ -148,7 +152,9 @@ describe("Claude Code compaction recovery hook recipe", () => {
       hookEventName: "SessionStart",
     });
     expect(output.hookSpecificOutput?.additionalContext).toContain("session-recover.md");
-    expect(output.hookSpecificOutput?.additionalContext).toContain("arc recover audit --json");
+    expect(output.hookSpecificOutput?.additionalContext).toContain("Recovery audit command: arc recover audit.");
+    expect(output.hookSpecificOutput?.additionalContext).toContain("Follow the page it prints: on ready it lists");
+    expect(output.hookSpecificOutput?.additionalContext).not.toContain("--json");
     // Single boundary marker (no PENDING/COMPLETE bracket) — Claude injects immediately.
     expect(output.hookSpecificOutput?.additionalContext).toContain("=== ARC post-compaction recovery ===");
     // Recovery is mandatory even when residual context feels sufficient — compaction loss is silent.
@@ -189,8 +195,107 @@ describe("Claude Code compaction recovery hook recipe", () => {
     const output = runHookScript(compactScriptPath, { ARC_HOOK_ARC_COMMAND: "npx arc" });
 
     expect(output.hookSpecificOutput?.additionalContext).toContain(
-      "Recovery audit command: npx arc recover audit --json.",
+      "Recovery audit command: npx arc recover audit.",
     );
+  });
+
+  describe("rewrites the seed at the compaction boundary", () => {
+    const SEED_ARGS = ["status", "--session-init", "--write-compaction-seed", "--json", "--skip-projection"];
+    const FAKE_ARC = [
+      "import { spawn } from \"node:child_process\";",
+      "import { writeFileSync } from \"node:fs\";",
+      "const [record, mode] = [process.env.FAKE_ARC_RECORD, process.env.FAKE_ARC_MODE];",
+      "writeFileSync(record, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), pid: process.pid }));",
+      "if (mode === \"written\") console.log(JSON.stringify({ compactionSeedWrite: { status: \"written\", path: \"seed.json\" } }));",
+      "if (mode === \"declined\") console.log(JSON.stringify({ compactionSeedWrite: { status: \"skipped\", reason: \"dirty-locus\" } }));",
+      "if (mode === \"failed\") { console.error(\"seed write failed\"); process.exit(1); }",
+      "if (mode === \"hung\") setTimeout(() => {}, 60_000);",
+      "if (mode === \"late-writer\") {",
+      "  const write = `setTimeout(() => require(\"node:fs\").writeFileSync(${JSON.stringify(process.env.FAKE_ARC_LATE)}, \"late\"), 3000)`;",
+      "  spawn(process.execPath, [\"-e\", write], { stdio: \"ignore\" });",
+      "  setTimeout(() => {}, 60_000);",
+      "}",
+    ].join("\n");
+
+    function runCompact(mode: string, agentId?: string, env: NodeJS.ProcessEnv = {}) {
+      const root = mkdtempSync(join(tmpdir(), "arc-claude-boundary-"));
+      try {
+        const fakeArcPath = join(root, "fake-arc.mjs");
+        const record = join(root, "record.json");
+        writeFileSync(fakeArcPath, FAKE_ARC);
+        const started = Date.now();
+        const output = runHookScriptRaw(compactScriptPath, hookStdin("SessionStart", agentId), {
+          ARC_HOOK_ARC_COMMAND: `"${process.execPath}" "${fakeArcPath}"`,
+          ARC_HOOK_SEED_TIMEOUT_MS: "2000",
+          CLAUDE_PROJECT_DIR: root,
+          FAKE_ARC_MODE: mode,
+          FAKE_ARC_RECORD: record,
+          ...env,
+        });
+        const invoked = existsSync(record)
+          ? JSON.parse(readFileSync(record, "utf8")) as { args: string[]; cwd: string; pid: number }
+          : null;
+        if (invoked !== null) {
+          try {
+            process.kill(invoked.pid, "SIGKILL");
+          } catch {
+            // Already exited.
+          }
+        }
+        const context = output === ""
+          ? null
+          : (JSON.parse(output) as HookOutput).hookSpecificOutput?.additionalContext?.replace(fakeArcPath, "<arc>") ?? null;
+        const ranInProject = invoked !== null && realpathSync.native(invoked.cwd) === realpathSync.native(root);
+        return { context, invoked, ranInProject, elapsedMs: Date.now() - started };
+      } finally {
+        // Windows can hold the directory briefly after the killed command exits.
+        rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      }
+    }
+
+    it("runs the seed command in the project directory before injecting", () => {
+      const { context, invoked, ranInProject } = runCompact("written");
+
+      expect(invoked?.args).toEqual(SEED_ARGS);
+      expect(ranInProject).toBe(true);
+      expect(context).toContain("=== ARC post-compaction recovery ===");
+    });
+
+    it("injects the same recovery requirement whether the seed is written, declined, failed or hung", () => {
+      const written = runCompact("written");
+      const outcomes = [runCompact("declined"), runCompact("failed"), runCompact("hung")];
+
+      expect(written.context).toContain("Recovery audit command:");
+      for (const outcome of outcomes) {
+        expect(outcome.invoked?.args).toEqual(SEED_ARGS);
+        expect(outcome.context).toBe(written.context);
+      }
+      expect(outcomes[2]!.elapsedMs).toBeLessThan(15_000);
+    }, 30_000);
+
+    it("stops every process the seed command started once the budget expires", async () => {
+      const lateDir = mkdtempSync(join(tmpdir(), "arc-claude-late-"));
+      try {
+        const late = join(lateDir, "late-write");
+        const { context, elapsedMs } = runCompact("late-writer", undefined, {
+          ARC_HOOK_SEED_TIMEOUT_MS: "500",
+          FAKE_ARC_LATE: late,
+        });
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, 4_000 - elapsedMs)));
+
+        expect(context).toContain("=== ARC post-compaction recovery ===");
+        expect(existsSync(late)).toBe(false);
+      } finally {
+        rmSync(lateDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      }
+    }, 30_000);
+
+    it("does not seed a subagent's compaction", () => {
+      const { context, invoked } = runCompact("written", "a79117b04f216c536");
+
+      expect(invoked).toBeNull();
+      expect(context).toBeNull();
+    });
   });
 
   it("does not hook SessionStart source clear", () => {

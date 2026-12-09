@@ -23,21 +23,22 @@ export async function resolveTransport<T>(endpoint: string, operation: Transport
 
 /** Read every publication destination, retaining Git's configured fetch spelling separately at the caller. */
 export async function readRemoteTransports(context: RefBackendContext, name: string): Promise<{ fetchUrl: string; pushUrls: string[] }> {
-  return rememberRefLookup(context, readRemoteTransports, [name], async () => {
-    await validateNamedTransport(context, name);
-    const options = { cwd: context.checkoutRoot, objectAccess: "local-only" as const, preserveOutput: true };
-    const fetchUrl = lines((await context.exec("git", ["remote", "get-url", name], options)).stdout)[0] ?? "";
-    const pushUrls = lines((await context.exec("git", ["remote", "get-url", "--push", "--all", name], options)).stdout);
-    return { fetchUrl, pushUrls };
-  });
+  await validateNamedTransport(context, name);
+  const fetchUrl = lines(await readRemoteUrlOutput(context, name, "fetch"))[0] ?? "";
+  const pushUrls = lines(await readRemoteUrlOutput(context, name, "push"));
+  return { fetchUrl, pushUrls };
 }
 
 /** Read the selected named transport without trimming URL bytes or validating an unrelated read-only push setting. */
 export async function readNamedTransport(context: RefBackendContext, name: string, operation: TransportOperation): Promise<string[]> {
-  return rememberRefLookup(context, readNamedTransport, [name, operation], async () => {
-    await validateNamedTransport(context, name, operation);
-    return lines((await context.exec("git", ["remote", "get-url", ...operation === "push" ? ["--push", "--all"] : [], name],
-      { cwd: context.checkoutRoot, objectAccess: "local-only", preserveOutput: true })).stdout);
+  await validateNamedTransport(context, name, operation);
+  return lines(await readRemoteUrlOutput(context, name, operation));
+}
+
+function readRemoteUrlOutput(context: RefBackendContext, name: string, operation: TransportOperation): Promise<string> {
+  return rememberRefLookup(context, readRemoteUrlOutput, [name, operation], async () => {
+    const args = ["remote", "get-url", ...operation === "push" ? ["--push", "--all"] : [], name];
+    return (await context.exec("git", args, { cwd: context.checkoutRoot, objectAccess: "local-only", preserveOutput: true })).stdout;
   });
 }
 

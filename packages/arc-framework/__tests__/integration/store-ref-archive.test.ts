@@ -165,3 +165,34 @@ function archiveEntries(folder: string, slug: string, cohort = false): PlantTree
   return [{ path: `${folder}/metadata-${uid}.json`, content: JSON.stringify(metadata) },
     { path: `${folder}/${cohort ? "cohort" : "meta"}-${slug}.md`, content: JSON.stringify({ kind: cohort ? "cohort/document" : "work-item/meta" }) }];
 }
+
+it("reads live, missing, unreadable, archived, and personal records together", async () => {
+  const f = await createRefFixture();
+  const completed = await seed(f, f.reference("work-item/meta", "completed"));
+  success(await f.store.write({ ...update(f, completed, completed.content), placement: { kind: "completed", quarter } }));
+  const present = await seed(f, f.reference("work-item/companion", "live"), "base\n");
+  success(await f.store.write(update(f, present, "current\n")));
+  const { conflicts } = success(await f.store.write(update(f, present, "incoming\n")));
+  const person = await seed(f, f.reference("personal/document"));
+  const unreadable = await seed(f, f.reference("work-item/meta", "unreadable"));
+  if (unreadable.reference.owner.type !== "work-item") throw new Error("Expected a work-item owner");
+  const uid = unreadable.reference.owner.uid;
+  await plantRef(f.root, `refs/arc/work/${uid}`, [
+    { path: `metadata-${uid}.json`, content: "not JSON" }, { path: `meta-${unreadable.reference.owner.name}.md`, content: unreadable.content },
+  ]);
+  const references = [present.reference, f.reference("work-item/companion", "absent"),
+    unreadable.reference, completed.reference, person.reference];
+  if (!f.store.readMany) throw new Error("Expected a batched ref reader");
+  const read = await f.store.readMany({ references });
+  expect(read).toMatchObject([
+    { status: "ok", result: { conflicts, version: expect.any(String) } },
+    { status: "refused" },
+    { status: "refused", refusal: { code: "namespace-corrupt" } },
+    { status: "ok", result: { placement: { kind: "completed", quarter }, version: expect.any(String) } },
+    { status: "ok", result: { reference: person.reference } },
+  ]);
+  expect(conflicts).toHaveLength(1);
+  const expected = [];
+  for (const reference of references) expected.push(await f.store.read({ reference }));
+  expect(read).toEqual(expected);
+});

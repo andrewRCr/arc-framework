@@ -6,6 +6,7 @@ import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 
+import { pointReadRoutes, readByRoute } from "../helpers/store/point-read-routes.js";
 import { createRefReadFixture as fixture } from "../helpers/store/ref-read.js";
 
 const uid = "12345678-1234-4234-8234-123456789abc";
@@ -16,20 +17,20 @@ const metadata = canonicalize({ formatVersion: 1, slug: "alpha", formats: {},
   primary: { role: "work-item/meta", placement: { kind: "active" } } });
 
 describe.each(["files", "reftable"] as const)("ref store read pipeline (%s)", (format) => {
-  it("reads and lists a planted record under its metadata owner in one and two processes", async () => {
+  it.each(pointReadRoutes)("reads and lists a planted record under its metadata owner (%s)", async (route) => {
     const f = await fixture(format);
     await plantRef(f.root, ref, [{ path: `metadata-${uid}.json`, content: metadata },
       { path: "extra-alpha.md", content: "# A planted companion\n" }]);
     await f.store.version();
     const before = f.processes();
-    const read = await f.store.read({ reference });
+    const read = await readByRoute(f, route, { reference });
     expect(read).toMatchObject({ status: "ok", result: { reference, content: "# A planted companion\n",
       placement: { kind: "active" }, formatVersion: 1, conflicts: [], version: expect.stringMatching(/^sha256:/u) } });
-    expect(f.processes() - before).toBe(1);
+    if (route === "single") expect(f.processes() - before).toBe(1);
     const listing = await f.store.list({ family: "work-item" });
     expect(listing).toMatchObject({ status: "ok", result: { status: "complete", records: [read.status === "ok" ? read.result : null],
       diagnostics: [], missed: false } });
-    expect(f.processes() - before).toBe(3);
+    if (route === "single") expect(f.processes() - before).toBe(3);
   });
   it("splits overflowing blob batches and still lists every record", async () => {
     const f = await fixture(format, 4096);
@@ -73,16 +74,16 @@ describe.each(["files", "reftable"] as const)("ref store read pipeline (%s)", (f
     expect(listing).toMatchObject({ status: "ok", result: { status: "complete", records: [expect.objectContaining({ content: "kept" })],
       diagnostics: [expect.objectContaining({ kind: "malformed", key: badPath })], missed: true } });
   });
-  it("resolves a slug-only owner once and returns its UID", async () => {
+  it.each(pointReadRoutes)("resolves a slug-only owner once and returns its UID (%s)", async (route) => {
     const f = await fixture(format);
     await plantRef(f.root, ref, [{ path: `metadata-${uid}.json`, content: metadata }, { path: "extra-alpha.md", content: "found" }]);
     await f.store.version();
     const before = f.processes();
     const unresolved = RecordReferenceSchema.parse({ ...reference, owner: { type: "work-item", name: "alpha" } });
-    expect(await f.store.read({ reference: unresolved })).toMatchObject({ status: "ok", result: { reference, content: "found" } });
-    expect(f.processes() - before).toBe(2);
+    expect(await readByRoute(f, route, { reference: unresolved })).toMatchObject({ status: "ok", result: { reference, content: "found" } });
+    if (route === "single") expect(f.processes() - before).toBe(2);
   });
-  it("refuses person-owned reads without an identity and names arc.identity", async () => {
+  it.each(pointReadRoutes)("refuses person-owned reads without an identity and names arc.identity (%s)", async (route) => {
     const f = await fixture(format);
     const personal = RecordReferenceSchema.parse({ owner: { type: "person", name: "andrew" }, kind: "personal/document", key: "note.txt" });
     await plantRef(f.root, "refs/arc/user/andrew/personal", [
@@ -90,14 +91,14 @@ describe.each(["files", "reftable"] as const)("ref store read pipeline (%s)", (f
       { path: "andrew/note.txt.andrew", content: "personal" },
     ]);
     const store = createRefStore({ ...f.ports, identity: async () => null });
-    expect(await store.read({ reference: personal })).toMatchObject({ status: "refused", refusal: {
+    expect(await readByRoute({ store }, route, { reference: personal })).toMatchObject({ status: "refused", refusal: {
       code: "not-found", reference: personal, condition: expect.stringContaining("arc.identity"),
     } });
-    expect(f.processes()).toBe(0);
-    expect(await f.store.read({ reference: personal })).toMatchObject({ status: "ok", result: { content: "personal" } });
-    expect(f.processes()).toBe(2);
+    if (route === "single") expect(f.processes()).toBe(0);
+    expect(await readByRoute(f, route, { reference: personal })).toMatchObject({ status: "ok", result: { content: "personal" } });
+    if (route === "single") expect(f.processes()).toBe(2);
   });
-  it("treats another identity's refs as absent in current and saved reads alike", async () => {
+  it.each(pointReadRoutes)("treats another identity's refs as absent in current and saved reads alike (%s)", async (route) => {
     const f = await fixture(format);
     for (const person of ["andrew", "beth"]) {
       await plantRef(f.root, `refs/arc/user/${person}/personal`, [
@@ -113,7 +114,7 @@ describe.each(["files", "reftable"] as const)("ref store read pipeline (%s)", (f
     const beth = OwnerIdentitySchema.parse({ type: "person", name: "beth" });
     for (const at of [{}, { asOf }]) {
       expect(await f.store.list({ family: "personal", owner: beth, ...at })).toMatchObject({ status: "ok", result: { status: "absent" } });
-      expect(await f.store.read({ reference: RecordReferenceSchema.parse({ owner: beth, kind: "personal/document", key: "note.txt" }), ...at }))
+      expect(await readByRoute(f, route, { reference: RecordReferenceSchema.parse({ owner: beth, kind: "personal/document", key: "note.txt" }), ...at }))
         .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     }
   });
@@ -123,20 +124,20 @@ describe.each(["files", "reftable"] as const)("ref store read pipeline (%s)", (f
     expect(await store.list({ family })).toMatchObject({ status: "ok", result: { status: "absent", asOf: expect.any(String) } });
     expect(f.processes()).toBe(3);
   });
-  it("reads local state under a shell-shaped SSH command without rewriting it", async () => {
+  it.each(pointReadRoutes)("reads local state under a shell-shaped SSH command without rewriting it (%s)", async (route) => {
     const f = await fixture(format);
     await plantRef(f.root, ref, [{ path: `metadata-${uid}.json`, content: metadata }, { path: "extra-alpha.md", content: "local" }]);
     const previous = process.env.GIT_SSH_COMMAND;
     process.env.GIT_SSH_COMMAND = "ssh -i ~/.ssh/unused-key";
     try {
-      expect(await f.store.read({ reference })).toMatchObject({ status: "ok", result: { content: "local" } });
-      expect(f.processes()).toBe(1);
+      expect(await readByRoute(f, route, { reference })).toMatchObject({ status: "ok", result: { content: "local" } });
+      if (route === "single") expect(f.processes()).toBe(1);
     } finally {
       if (previous === undefined) delete process.env.GIT_SSH_COMMAND;
       else process.env.GIT_SSH_COMMAND = previous;
     }
   });
-  it("reads open conflicts in one extra batch and lists them from its existing blob batch", async () => {
+  it.each(pointReadRoutes)("reads open conflicts in one extra batch and lists them from its existing blob batch (%s)", async (route) => {
     const f = await fixture(format);
     const conflictReference = RecordReferenceSchema.parse({ owner, kind: "work-item/conflict-record", key: "deadbeef" });
     const label = { actor: "andrew@clone", time: "2026-10-16T00:00:00.000Z" };
@@ -147,19 +148,19 @@ describe.each(["files", "reftable"] as const)("ref store read pipeline (%s)", (f
       { path: "extra-alpha.md", content: "ours" }, { path: "conflicts/deadbeef.json", content: conflict }]);
     await f.store.version();
     const before = f.processes();
-    expect(await f.store.read({ reference })).toMatchObject({ status: "ok", result: { content: "ours", conflicts: [conflictReference] } });
-    expect(f.processes() - before).toBe(1);
+    expect(await readByRoute(f, route, { reference })).toMatchObject({ status: "ok", result: { content: "ours", conflicts: [conflictReference] } });
+    if (route === "single") expect(f.processes() - before).toBe(1);
     const listing = await f.store.list({ family: "work-item" });
     expect(listing).toMatchObject({ status: "ok", result: { status: "complete", records: expect.arrayContaining([
       expect.objectContaining({ reference, conflicts: [conflictReference] }),
       expect.objectContaining({ reference: conflictReference, conflicts: [] }),
     ]), diagnostics: [], missed: false } });
-    expect(f.processes() - before).toBe(3);
+    if (route === "single") expect(f.processes() - before).toBe(3);
     expect(await f.store.list({ family: "work-item", kind: "work-item/companion" })).toMatchObject({ status: "ok",
       result: { status: "complete", records: [expect.objectContaining({ reference, conflicts: [conflictReference] })] } });
-    expect(f.processes() - before).toBe(5);
+    if (route === "single") expect(f.processes() - before).toBe(5);
   });
-  it("reads a record beside conflict entries whose names are not UTF-8 or name no conflict key, as its listing reports them", async () => {
+  it.each(pointReadRoutes)("reads a record beside conflict entries whose names are not UTF-8 or name no conflict key, as its listing reports them (%s)", async (route) => {
     const f = await fixture(format);
     const conflictReference = RecordReferenceSchema.parse({ owner, kind: "work-item/conflict-record", key: "deadbeef" });
     const label = { actor: "andrew@clone", time: "2026-10-16T00:00:00.000Z" };
@@ -176,7 +177,7 @@ describe.each(["files", "reftable"] as const)("ref store read pipeline (%s)", (f
     const rows = text((await raw(["ls-tree", "-z", planted.tree])).stdout).split("\0").filter((row) => row && !row.endsWith("\tconflicts"));
     const tree = text((await raw(["mktree", "-z"], { input: Buffer.from([...rows, `040000 tree ${conflicts}\tconflicts`].map((row) => `${row}\0`).join("")) })).stdout);
     await raw(["update-ref", ref, text((await raw(["commit-tree", tree, "-p", planted.tip, "-m", "Foreign conflict entries"])).stdout)]);
-    expect(await f.store.read({ reference })).toMatchObject({ status: "ok", result: { content: "ours", conflicts: [conflictReference] } });
+    expect(await readByRoute(f, route, { reference })).toMatchObject({ status: "ok", result: { content: "ours", conflicts: [conflictReference] } });
     expect(await f.store.list({ family: "work-item" })).toMatchObject({ status: "ok", result: { status: "complete", missed: true,
       diagnostics: expect.arrayContaining([expect.objectContaining({ kind: "malformed", key: "conflicts/bad\uFFFD.json" }),
         expect.objectContaining({ kind: "malformed", key: "conflicts/.json" })]) } });

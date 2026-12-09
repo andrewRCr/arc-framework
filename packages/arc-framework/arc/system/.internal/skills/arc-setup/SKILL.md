@@ -9,7 +9,7 @@ disable-model-invocation: true
 1. Load ARC context.
 
    - Read `.arc/reference/briefs/AGENT-BRIEF.ARC.md` to understand the framework — what ARC is,
-     how sessions work, key documents, and directory structure.
+     how it works, and its vocabulary.
 
 2. Run the setup workflow.
 

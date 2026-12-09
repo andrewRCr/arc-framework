@@ -919,12 +919,14 @@ describe("Codex CLI compaction recovery hook recipe", () => {
       expect(additionalContext).toContain("Agent instructions — complete before resuming project work.");
       // The audit is mandatory even when residual context feels sufficient — compaction loss is silent.
       expect(additionalContext).toContain("mandatory even if your context feels sufficient");
-      expect(additionalContext).toContain("session-recover.md");
+      expect(additionalContext).toContain("1. Run the recovery audit below and follow the page it prints");
+      expect(additionalContext).toContain("on a stop, follow .arc/system/workflows/arc/session-lifecycle/session-recover.md");
       expect(additionalContext).toContain("2. Audit command: arc recover audit --seed-path");
+      expect(additionalContext).not.toMatch(/recover audit[^\n]*--json/u);
       expect(additionalContext).toContain(
         join(root, ".arc", "user", "andrew", ".internal", "compaction-seed.json"),
       );
-      expect(additionalContext).toContain("--json.");
+      expect(additionalContext).toMatch(/^2\. Audit command: arc recover audit --seed-path (["']).*compaction-seed\.json\1\.$/mu);
       expect(additionalContext).toContain(
         "re-verify any actions taken since compaction",
       );
@@ -1080,7 +1082,7 @@ describe("Codex CLI compaction recovery hook recipe", () => {
       const additionalContext = output.hookSpecificOutput?.additionalContext ?? "";
       expect(additionalContext).toContain("Seed issue detected");
       expect(additionalContext).toContain("npx arc status --session-init --write-compaction-seed --json");
-      expect(additionalContext).toContain("npx arc recover audit --json");
+      expect(additionalContext).toContain("then run npx arc recover audit.");
       expect(additionalContext).toContain("seed-invalid");
     });
   });
