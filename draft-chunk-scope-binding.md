@@ -8,14 +8,14 @@
   aggregate until what they read has been checked, and binds the aggregate's attest to the series, so the contributor
   list is complete by construction, coverage of the change set is proved and not asserted, and each finding carries its
   chunk. A run is replaced without losing the partition or coverage.
-- **State:** Draft — maturing (2026-12-09). Every decision is settled; the inbound pass is the one gap left.
+- **State:** Draft — formalization-ready by the author's check (2026-12-09); the independent review is next.
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** maturing; formalization-ready once the Owner's inbound pass is carried out. Every design decision
-  is settled (Decisions), the success signal is stated, and each decision has its ADR disposition.
+- **Readiness:** formalization-ready by the author's check: every design decision is settled (Decisions), the
+  success signal is stated, each decision has its ADR disposition, and the inbound list is empty (Inbound).
 - **Depth and Class:** `high`; `Heavy` on both triggers, not `Novel` (the Owner, 2026-12-09, 7:24 am CT). Derivation: a
   real design must be authored before the build can start. Scale: the build crosses the review gate's local admission,
   attest, outcome, lane-progress and policy-evidence paths. The design composes existing pieces, and the agent's
@@ -26,7 +26,7 @@
   close to the project's 10,000-line mark (Size), so the decision returns to the Owner if the spec's forecast crosses
   it.
 - **Open:** nothing the Owner has not decided (Open).
-- **Next:** the Owner's inbound pass; the independent review offer; capture, then `create-spec`.
+- **Next:** the independent review (accepted by the Owner, 7:36 am CT); capture, then `create-spec`.
 
 ## Problem / Motivation
 
@@ -388,8 +388,8 @@ Each item names where it lands, or the decision that put it out.
   finding's chunk.
 - **Hosted review in chunks, and a chunk as a merge unit:** the `chunked-delivery` cohort. A hosted read stays whole.
 - **Reusing chunk reports across a moved head:** not designed (Limits).
-- **Reading the guard's declaration from the base branch:** `review-request-contracts`, by an entry in its inbound
-  list beside `cf6a71da`. Until it lands, a change can weaken its own closure check (Limits).
+- **Reading the guard's declaration from the base branch:** `review-request-contracts`, as its inbound entry
+  `8b383867` beside `cf6a71da`. Until it lands, a change can weaken its own closure check (Limits).
 
 ## Coordination
 
@@ -399,35 +399,40 @@ Each item names where it lands, or the decision that put it out.
   half fits its D2.5 and goes to its inbound list at this unit's owner's pass; it settles the entry at its own.
 - **`review-evaluator-launch`:** the series is what it launches from. Whichever is designed second reads the other.
 - **`review-root-placement`:** the series keeps reports outside the root and assumes one root per prepared review. A
-  placement with a root per evaluator returns the cap to the Owner as a scope call (Concurrency; an entry in that
-  unit's inbound list).
-- **`review-request-contracts`:** an entry in its inbound list adds `review.chunk_guard` to the review-governing
+  placement with a root per evaluator returns the cap to the Owner as a scope call (Concurrency; its inbound entry
+  `79145738`).
+- **`review-request-contracts`:** its inbound entry `8b383867` adds `review.chunk_guard` to the review-governing
   inputs its `cf6a71da` reads from the base branch.
 - **`frontline-lane-removal`:** its version boundary is one of the two options for the outcome member (Open).
 - **`guidance.ARC`** owns the rule files until `naming-conventions` activates. This unit changes method text only:
   `review-chunking.md`, `code-review.md`, `code-review-standard.md` and `adversarial-review.md`.
 
-## Inbound (proposed, for the Owner's pass)
+## Inbound
 
-| Entry      | Proposed outcome                         |
-| ---------- | ---------------------------------------- |
-| `f5b2bdc9` | fold (Scope stage)                       |
-| `84e06486` | fold (Evaluator stage; Report stage)     |
-| `6e3cb941` | fold (Report stage; Attest; Replacing)   |
-| `7c67f7a7` | fold (Attest bound to the series)        |
-| `5087cd57` | fold (Attest bound to the series)        |
-| `104d9860` | split: identity here; rendering to RORS  |
-| `c134567b` | fold (Scope stage, Earlier findings)     |
-| `bbb12236` | fold, re-pointed (Concurrency)           |
+Disposed at the Owner's pass (2026-12-09, 7:36 am CT: "yes to all, agreed").
+
+| Entry      | Outcome                                       | Where                                                  |
+| ---------- | --------------------------------------------- | ------------------------------------------------------ |
+| `f5b2bdc9` | `fold`                                        | Scope stage                                            |
+| `84e06486` | `fold`                                        | Evaluator stage; Report stage; The verbs               |
+| `6e3cb941` | `fold`                                        | Report stage; Attest bound to the series; Replacing    |
+| `7c67f7a7` | `fold`                                        | Attest bound to the series                             |
+| `5087cd57` | `fold`                                        | Attest bound to the series                             |
+| `104d9860` | split: `fold`; `hold` RORS as `86f00399`      | Attest bound to the series; RORS D2.5                  |
+| `c134567b` | `fold`                                        | Scope stage, Earlier findings                          |
+| `bbb12236` | `fold`, re-pointed                            | Concurrency                                            |
 
 - `7c67f7a7`: one logical pass and one terminal producer are unchanged. Its "keep working manual chunk aggregation
   available" is replaced by the Decision that the series is the only chunked path; whole-target review stays.
 - `104d9860`: a reference to an earlier look is qualified by that look because the identity minted here is. The
-  disposition report's positional `F` labels (`reportEntries`) and their map back to findings are the ask's rendering,
-  which fits `review-orchestration-right-sizing`'s D2.5 (its session, 7:29 am CT). That half is routed to its inbound
-  list, and its owner's pass settles it; if it is not admitted there, it returns to the Owner as a scope call.
+  rendering half, the disposition report's positional `F` labels (`reportEntries`) and how the ask refers to an earlier
+  look, went to `review-orchestration-right-sizing`'s inbound list as `86f00399` (its session agreed the route at 7:29
+  am CT); that unit's owner's pass settles it, and if it is not admitted there it returns to the Owner as a scope call.
 - `bbb12236`: re-pointed from the retired `review-checkout-lifecycle` to `review-root-placement`'s placement choice.
   With one root per pass the cap it asked for has nothing to bound. A root per evaluator would return it to the Owner
-  as a scope call at that unit's planning (Concurrency).
+  as a scope call at that unit's planning, as its inbound entry `79145738` says.
+
+Routed out at the same pass: `8b383867` into `review-request-contracts`' inbound list (the guard's declaration as a
+review-governing input, beside `cf6a71da`) and `79145738` into `review-root-placement`'s.
 
 ---
