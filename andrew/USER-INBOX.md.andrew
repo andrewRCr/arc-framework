@@ -4918,6 +4918,22 @@
   it a work unit. Until it runs, an import cycle can pass every gate, as today.
 - _Captured during:_ `ci-cross-platform-hardening` draft-design, 2026-12-09.
 
+### `[ ]` **Find why the backing remote's URL comes back with doubled backslashes on Windows**
+- _Created:_ `2026-12-09`
+- _Id:_ `574bc228`
+
+- _Observation:_ in `store-ref-follow-copy-handoff.test.ts`, after a fresh `push` answer, `resumed.result.remotes`
+  lists the `backing` remote's URL as `C:\\\\…\\cloneA\\current-home.git` (each separator doubled) where the test
+  expects the native path, while `origin`'s URL in the same listing is spelled correctly. It fails at nightly run
+  `48270535003` (`326ec46d5b`, 2026-12-09) and again with the case run alone on the desktop's Windows side the same
+  morning, so no shared fixture state causes it. On the 12-08 nightly these cases timed out before the assertion. If
+  the product records or reads the URL with an extra escape, a Windows backing remote may point at a path that does not
+  exist.
+- _Approach:_ trace where the store remote command builds the `backing` remote's URL, from the migrate and
+  remote-answer paths to the listing, and compare it with `origin`'s; fix the product if it doubles the escape,
+  otherwise the test's expectation. `ci-cross-platform-hardening` keeps the file's other fixture failures.
+- _Captured during:_ `ci-cross-platform-hardening` draft-design, 2026-12-09.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
