@@ -903,4 +903,73 @@ Dispositions, the complete set approved on 2026-12-08 at 9:13 pm CT ("ok, agreed
   `71f74dd2`, which still needs its unit's re-scope to admit it). One condition, met in the carried list: the rate at
   which a session loses a stopped result has a named measurer, the project manager.
 
+### Spec review
+
+#### Pass 1 of 2 (2026-12-09)
+
+- **Artifact:** `spec-review-evaluator-isolation.md`, sha256
+  `d9333cf1e64c794493f8ffa16588c192932164b696008f55d10cfc49290ea187`, with its upstream
+  `draft-review-evaluator-isolation.md`, sha256 `6ebcadf47aa83628c8d6a2275f5b5ced99fd25210a926606d190fc6eebcf1469`;
+  notes `f4f21a2ea450bd2ddd6103a78a5382b8caa6366739477eb7a79d3ca8fbff2385`.
+- **Look:** one fresh whole-target reviewer, headless Codex on the registry's review route, on a push-disabled
+  disposable clone detached at a51edea99e. Given the spec, the draft, a neutral key-file list and the Owner's review
+  bar. Rubric: `spec-review` at the `detailed` form, with `source-grounding` at `artifact` scope;
+  `assess-design-proportionality`; `design-audit`. Runner: independent; it loaded no author-side session files, and its
+  harness loaded the host's global instruction file (its verdict addresses the Owner by name). 1,013 s. Look files, in
+  the unit's scratch folder under `adversarial-review/`: prompt
+  `0a233f7fb80c7c55ad199eae2f6ee85bf104ec85ed963ec13751034479e5b942.md`; report
+  `6141eaebbf5a1bff09d6464ff37f9db225376e3775e5f97e0e44d638996bab67.md`.
+- **Result:** 17 findings, each checked at the symbol it names: 12 major and 5 minor as verified (the reviewer graded
+  one critical, fifteen major and one minor). All take their origin from the spec as first written. One cause recurs
+  from the draft's loops: the stopped or discarded result the session holds (F11), which drew findings in seven looks
+  there; it was cut back to its rule, as the meta asks.
+- **Withstood:** the work item in the acceptance digest (an operation id can be admitted under two work items); the
+  receipt as sufficient storage for the disclosure.
+
+Findings as verified, numbered as presented (the report's order: F1, F13, F2, F3, F4, F5, F6, F7, F8, F14, F15, F9,
+F10, F11, F12, F16, F17), with their approved actions:
+
+- **F1** (major; the reviewer's critical; `fix`, local correction). Root recognition missed a directory inside a root,
+  Windows separators and linked paths. Recognition matches the path's segments with either separator, compares real
+  paths, and states L10 for a root reached through a link someone else made.
+- **F2** (major; `fix`, local correction). The refusal is the CLI's that runs in the root; here the hooks run `npx arc`,
+  which resolves the primary checkout's build. D10 states when the refusal starts; Rollout rebuilds the primary.
+- **F3** (major; `fix`, new design). The refusal's output was delegated to the held `cli-output-contract`. D9 states it:
+  non-zero exit, `error:` on stderr, nothing on stdout.
+- **F4** (major; `fix`, local correction). An acceptance is the session's account of the Owner's answer. L8 states it,
+  with no route; L1 is narrowed to the result and the disclosure.
+- **F5** (major; `fix`, local correction). An honest evaluator can forget an exposure (L9); L5's loss is coverage of the
+  target, not the guarantee.
+- **F6** (major; `fix`, new design). Two contributors could share one `reviewRunId`. Each run reports a unique id, and a
+  third chunked check stops a repeat as a missing disclosure; L2 takes the case the list cannot show.
+- **F7** (major; `fix`, new design). A report whose reading of a replaced one cannot be told is rerun with it; one
+  stop-and-redo entry.
+- **F8** (major; `fix`, new design). The method's own prompt text is a neutral kind of the fourth statement; the
+  harness's global instruction files are named among the first statement's files.
+- **F9** (major; `fix`, local correction). `code-review.md` § Local operation has the evaluator submit to attest; D11
+  and criterion 16 now have the caller submit it from its own checkout.
+- **F10** (major; `fix`, local correction). L6 said nothing is written; attest publishes its receipt before the
+  release step's sweep, so an older attest that stops there has recorded its receipt.
+- **F11** (major; `fix`, local correction). L4 missed a report lost while its replacement runs; L4 is cut back to the
+  rule over the whole span.
+- **F12** (major; `fix`, local correction). Criterion 15 would have rejected the command-schema changes D5 and D7 make;
+  it is scoped to stored records.
+- **F13** (minor; the reviewer's major; `fix`, local correction). The marker-clear command runs the reviewed head's
+  script; the review continues whether or not the clear succeeds.
+- **F14** (minor; the reviewer's major; `fix`, local correction). Neutral pointers render by kind in the line.
+- **F15** (minor; the reviewer's major; `reject`). Canonical JSON normalizes names to NFC; no decision changes.
+- **F16** (minor; `fix`, correction). Criterion 1 runs `arc check increment`, not bare `arc check`.
+- **F17** (minor; `fix`, correction). L4's second resume state; dropped with F11's cut-back.
+
+- **Dispositions:** the complete set approved on 2026-12-09 at 8:38 am CT ("yes, agreed"): 16 fixes and 1 reject, with
+  the recommended fix check before pass 2, and L8 stated with no route.
+- **Folds,** each inside its approved action: the Trust boundary sentence on the acceptance (F4); Rollout's landing
+  step and its `cli-output-contract` line (F2, F3); the Testing line's chunked checks and recognition cases (F1, F6);
+  the Assumptions' list of limits (F4, F5); criterion 9's repeated run id case (F6); criterion 10's wording (F14).
+- **Author grounding** of the folds, at the symbols they name: `runDevBuildGuard`, `writeMarkerFromResult`,
+  `markerClearCommand`, `publishAttestReceipt` and `releaseMaterialization` (whose release step runs
+  `createNativeLocalSourceSweepRecords`), `validateActors`, `createLocalReviewSourceDescriptor`, and
+  `ARC_HOOK_ARC_COMMAND` in both harnesses' project hook settings. ARC creates links only in temporary directories
+  (the check runner's frozen sources, the test-cost reference), none under the Git common directory.
+
 ---
