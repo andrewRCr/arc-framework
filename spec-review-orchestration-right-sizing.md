@@ -91,8 +91,7 @@ until it ships.
 - **A setting that turns the independent criteria read off** (`review-activity-contracts`). Until then no such setting
   exists, and the read runs wherever a fresh reader can run.
 - **A host-read shape for required checks and host policy** (`host-policy-evidence`). It lands first, as the cohort's
-  order has it, and the checkpoint takes its host reads in that shape, the pull request's own run included (D1.2,
-  D2.12).
+  order has it, and the checkpoint takes its required-check and host-policy reads in that shape (D1.2, D2.12).
 - **A review request never requires a field its caller cannot produce** (`review-request-contracts`). Until then an
   Errand's entry request is composed as now, and every later step is carried by the CLI (D2.12).
 - **The driver that runs a chunk series** (`chunk-scope-binding`). A chunked change's ask is grouped by chunk here;
@@ -122,8 +121,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **Replacing the merge-safety core.**
 - **Autonomy levels, the grant that releases stops, and executor assignment.** This unit decides which stops exist and
   what each asks; `autonomy-levels` decides which of the remaining stops a level releases. No per-stop skip setting and
-  no override mechanism is added here. Approving fixes in advance is that unit's to decide (its inbound entry
-  `796c4af3`); here approval before a fix stays the rule.
+  no override mechanism is added here. Approving fixes in advance is that unit's to decide; here approval before a fix
+  stays the rule.
 - **Stack mechanics.** A stack member keeps today's review and landing, its Candidate machinery included, until the
   stack is rebuilt on this model (Delivery boundary). This unit sets no size bound on a work unit.
 - **Planning pass records.** Recording a planning review's looks, rounds and loop close so a session can read its
@@ -253,14 +252,15 @@ The review terms are shown at a gate that already exists (D2.5), so they add no 
 
 | Kind      | Stops                                                                                         |
 | --------- | --------------------------------------------------------------------------------------------- |
-| Progress  | A look's dispositions ask, the choice at the ceiling, publication, merge                      |
+| Progress  | A look's dispositions ask, the choice at the ceiling, publication                             |
 | Design    | A design question, a fix that needs new design, a hand-resolved merge with more than one      |
 |           | defensible resolution, the recurrence stop                                                    |
-| Gate      | A red gate with no in-scope fix, an unmet criterion, a refusal whose remedy needs the Owner   |
+| Gate      | A red gate with no in-scope fix, an unmet criterion                                           |
 | Break-out | A fix that grows past what was approved                                                       |
 
-- **What no level releases.** The design, gate and break-out stops above occur whenever their condition does (The
-  throughline). Which progress stops a level releases is `autonomy-levels`'.
+- **What no level releases.** The merge approval is the merge-safety core and is of no kind a level can release. The
+  design, gate and break-out stops occur whenever their condition does (The throughline). Which progress stops a level
+  releases is `autonomy-levels`'.
 - **Publication stays a stop.** Opening the pull request puts the change before people and CI. Earlier pushes of the
   branch stay under the push interlock.
 - **The CLI may grow.** Lighter for the person and the agent is the aim.
@@ -340,12 +340,13 @@ A singleton's review evidence takes a binding of its own, the work unit and the 
   a check reads (`checkContentKey`), so the checkpoint asks for the merge gate at the head, which reuses a pass for
   identical content or runs. It never cites an earlier run.
 - **The host's checks at the published head**, where the vehicle has a pull request. The run that counts is the pull
-  request's own run for that head. Where the project requires checks, the required-check rollup is read as today; where
-  it requires none, the checkpoint reads the pull request's own run by head, in `host-policy-evidence`'s shape
-  (Prerequisites); and where the project runs no CI on pull requests, the merge ask says there is no hosted witness. A
-  run dispatched with a diagnostic input is never the one that counts. A base move that Git merges cleanly starts no
-  other run and the earlier run still counts, as the checkpoint already admits a host test merge that lags only the base
-  (`testMergeLagsOnlyTheBase`). A project that wants a run on the current base uses the host's rule requiring one.
+  request's own run for that head. Where the project requires checks, the required-check rollup is read in
+  `host-policy-evidence`'s shape, which tells checks not yet created from none configured (Prerequisites). Where it
+  requires none, the checkpoint reads the pull request's own run for that head itself. Where the project runs no CI on
+  pull requests, the merge ask says there is no hosted witness. A run dispatched with a diagnostic input is never the
+  one that counts. A base move that Git merges cleanly starts no other run and the earlier run still counts, as the
+  checkpoint already admits a host test merge that lags only the base (`testMergeLagsOnlyTheBase`). A project that wants
+  a run on the current base uses the host's rule requiring one.
 - **The closed verification task.**
 
 An approved fix is carried by its fresh read and the gates at its head (D2.6), and a base merge by `arc check new-head`,
@@ -824,10 +825,11 @@ a proved chain can close the lane without it.
 
 #### D1.13 — Verification across a fix and a moved head
 
-**A fix's fresh read names the criteria the fix could affect.** The read is given the success criteria with the fix's
-range. It checks each criterion it names and reports what it found, and the author re-marks those criteria after it. The
-session does not say which criteria a fix touches, since that would be judging a check on its own commits. `arc check`
-covers the automated checks. An Errand has no criteria, so nothing changes there.
+**A code fix's fresh read names the criteria the fix could affect** (a criteria finding's fix is read by the criteria
+reader, D2.2). The read is given the success criteria with the fix's range. It checks each criterion it names and
+reports what it found, and the author re-marks those criteria after it. The session does not say which criteria a fix
+touches, since that would be judging a check on its own commits. `arc check` covers the automated checks. An Errand has
+no criteria, so nothing changes there.
 
 **The marks when the head moves.**
 
@@ -1104,13 +1106,14 @@ criteria walk is then the only verification, and the ask says so.
 
 **Which reader performs each read.**
 
-- A criteria finding's fix is read by the criteria reader, bounded to that fix. A project with code review off still
-  reads its criteria fixes this way.
+- A criteria finding's fix is read by the criteria reader, bounded to that fix, and the reader checks the criteria it
+  names. A project with code review off still reads its criteria fixes this way. Where code review runs, the fix also
+  moves the head, so the comparison calls for the code lane's read of it as well (D1.3), by the next two rules.
 - A code fix's read, and a read of a difference the comparison calls for, go to a local source where one is configured
   and can run.
-- Otherwise, where the vehicle has a pull request, the read is a complete hosted pass on it under the lane's ceiling. A
-  provider reads no range: `hosted/codex.ts` refuses an incremental request, and a range read needs `delegated-agent`
-  (`selectDeltaReviewSources`).
+- Otherwise, where the vehicle has a pull request, the read is a complete hosted pass on it, counted against the lane's
+  ceiling. ARC requests every hosted review at complete coverage (`hosted-incremental-unsupported`), and a range read
+  needs `delegated-agent` (`selectDeltaReviewSources`).
 - Otherwise the only exit is an accepted stop.
 
 A project with only hosted sources therefore pays a metered complete pass, or takes a stop, for each fix and each
@@ -1163,14 +1166,13 @@ Each look that leaves something to decide ends in one ask. It carries:
 After it, a stop is raised again only when a fix lands outside the findings' scope, grows past what was approved, or a
 new finding appears.
 
-**Large sets are shown grouped**, by chunk for a chunked change and otherwise by fix area. The Owner may approve per
-group: an approved group's fixes start, and a group left open holds its findings until it is answered. The set is bound
-whole, and the look's ask closes when every group is answered. One disposition can be changed without proposing the set
-again.
+**Large sets are shown grouped**, by chunk for a chunked change and otherwise by fix area. The Owner may answer per
+chunk or fix area in one reply, and the set stays bound whole: no fix starts until every group is answered. One
+disposition can be changed without proposing the set again.
 
 **Each finding is shown by its stable identity**, or by a label the result maps back to it, and a reference to an
-earlier look's finding names that look (inbound entry `86f00399`). Today `reportEntries` in `disposition-report.ts`
-numbers each look's findings `F1` to `Fn` by position.
+earlier look's finding names that look. Today `reportEntries` in `disposition-report.ts` numbers each look's findings
+`F1` to `Fn` by position.
 
 **The review terms are shown once.** They come from project policy and are shown at a gate that already exists before
 review: the last task approval for a work unit, the change gate for an Errand. The Owner is asked again only when review
@@ -1182,13 +1184,16 @@ responsibility. This changes what is recommended and never who approves.
 
 #### D2.6 — Fixes
 
-**Every approved fix gets a fresh read of its range by default,** a minor-only fix included. The read is authorized by
-the review terms shown once, is bound to the fix's range, and reopens no complete pass. An accepted stop given with the
-fix approval declines it (D1.11). The read reports on its range: it does not carry forward or report again findings
-outside it, and it records a verdict on each finding it re-examined. The fix-check rules of `review-model` § Convergence
-and permission and `review-triage` change with it, as do `incrementalBasis`, which returns `null` under `full-final` for
-a converged, nonbehavioral fix, and `buildIncrementalCorrectionScope`, which unions inherited findings with new ones
-where `resolveCoverageChain` refuses a scope that omits one. Planning review's rounds are not changed.
+**Every approved fix gets a fresh read by default,** a minor-only fix included. It is the read the comparison calls for
+(D1.8): the fix's range where base has not moved since the last starting point, and the comparison's whole difference
+where it has (D1.4). Its reader follows the read-source rule (D2.2), so where no local source can run it is a complete
+hosted pass or a stop. The read is authorized by the review terms shown once, and otherwise reopens no complete pass. An
+accepted stop given with the fix approval declines it (D1.11). The read reports on what it was given: it does not carry
+forward or report again findings outside it, and it records a verdict on each finding it re-examined. The fix-check
+rules of `review-model` § Convergence and permission and `review-triage` change with it, as do `incrementalBasis`, which
+returns `null` under `full-final` for a converged, nonbehavioral fix, and `buildIncrementalCorrectionScope`, which
+unions inherited findings with new ones where `resolveCoverageChain` refuses a scope that omits one. Planning review's
+rounds are not changed.
 
 **No verification scope is approved per fix.** `arc check` selects what a fix's content needs, and the merge gate is
 forced once, at the head that is published; a cached pass for identical content counts there (D1.2).
@@ -1220,11 +1225,13 @@ mode), so its choice is to reject or defer. It is not a line-count threshold.
   covering test is D1.3.
 
 **Each read counts its own findings.** The bar counts the code pass's critical and major findings only. A criteria
-read's findings make no lane progress, and each fix they draw gets its read like any fix. So a clean code pass beside a
-major criteria gap, fixed and read clean, meets the bar.
+read's findings make no lane progress. Each fix they draw gets the criteria reader's bounded read and, where code review
+runs, the code lane's read of it (D2.2). So a clean code pass beside a major criteria gap, fixed and read clean, meets
+the bar.
 
 **One counter is shown:** complete passes against the ceiling. Fix reads are listed under their pass, uncounted and
-uncapped, and bounded by the recurrence stop.
+uncapped, and bounded by the recurrence stop; a fix read that the read-source rule makes a complete hosted pass is
+counted as one.
 
 **The recurrence stop.** One cause drawing a material finding in three consecutive looks stops, whatever was approved in
 between. A cause's looks are counted across approved fixes: only the Owner's explicit decision on the cause restarts the
@@ -1357,8 +1364,8 @@ CLI at the step or refusal that needs it. Whether a stripped text still suffices
 `workflow-eval-harness`' to judge, and is not a gate of this unit.
 
 **A size bound.** The commit check `lint:arc:read-budget` holds each file to 39,000 bytes, or to its recorded size where
-it is already over. Each of the two workflows in D2.1 lands under 39,000 bytes. `integrate-work-unit` and `run-errand`
-land no larger than their recorded sizes. Raising a record needs the Owner's yes.
+it is already over. Each of the two workflows in D2.1 lands under 39,000 bytes. `integrate-work-unit`, `run-errand` and
+`adversarial-review` land no larger than their recorded sizes. Raising a record needs the Owner's yes.
 
 #### D2.13 — Reading a planning review's counts
 
@@ -1610,15 +1617,14 @@ Each gets a test of the refusal and a test of the continuation after it.
   resolve` included. A member mid-settlement keeps its records across the upgrade (D1.17).
 - **Both store arms.** State kept on the branch gets the archive case of D1.20, a cohort's last member included, and an
   interruption between the criteria read and its ask.
-- **The draft's own cases.** A design amended at a fixed head: which marks are voided, a superseded criterion with
+- **Cases the design names.** A design amended at a fixed head: which marks are voided, a superseded criterion with
   unchanged text included, and that the code pass's result stands with the ask saying what text it was given. A
   disposition set with no verification scope read through the ordinary reader, beside a stack member's with one. A
   hosted request replayed after teardown, read as a new request. A look pending at a head the change moved off, between
   emptying the source list and the landing command.
 - **Time limits of the suites this unit rewrites.** Where the build rewrites or adds a review or candidate suite, it
   re-derives that suite's time limits with `test-suite-contention-hardening`'s derivation tool and rule, and leaves no
-  case near its limit. If that unit has not landed by then, the build states the limits it set and why (inbound entry
-  `83f64a26`).
+  case near its limit. If that unit has not landed by then, the build states the limits it set and why.
 
 ### Rollout and compatibility
 
@@ -1655,6 +1661,7 @@ Each gets a test of the refusal and a test of the continuation after it.
 | `review-model`                                                 | Fix reads, the lane's end, the recurrence count, counts   | D2.6, D2.7, D2.13 |
 | `review-triage`                                                | One ask; fix reads under the review terms                 | D2.5, D2.6        |
 | `verification-review`, `validate-criteria`                     | The criteria read by default; the digest computed         | D1.2, D2.2        |
+| `adversarial-review` § Pass record                             | When a criteria record is written; its head               | D1.2              |
 | `archive-work-unit`                                            | Completion notes only on a deviation                      | D2.11             |
 | `reopen-work-unit`                                             | A no-task reopen resumes at the reads                     | D2.10             |
 | `strategy-integration`                                         | The throughline, the rule for a moved head and its limits | below             |
@@ -1773,8 +1780,8 @@ Each is checked at the unit's completion, by the test or the run it names.
 20. The publication ask and each Errand landing ask show the disclosure line in each of its four renderings.
 21. One cause drawing material findings in three consecutive looks stops, with approved fixes in between, a cause
     recognized late included; the shipped trend rule still fires as it does today.
-22. Each of the two workflows is under 39,000 bytes, and `integrate-work-unit` and `run-errand` are no larger than their
-    recorded sizes.
+22. Each of the two workflows is under 39,000 bytes, and `integrate-work-unit`, `run-errand` and `adversarial-review`
+    are no larger than their recorded sizes.
 23. The counting test passes on every vehicle: one common-directory resolution per command, one read of each exact-head
     fact within a lock scope and between fetches, and a new read across either.
 24. Each landing reports the measures of D2.14, each from the source D2.14 assigns it.
