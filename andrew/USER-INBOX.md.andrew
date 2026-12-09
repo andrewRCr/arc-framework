@@ -5222,3 +5222,25 @@
 - _Captured during:_ `review-orchestration-right-sizing`'s draft-design, 2026-12-08 (its edge to
   `frontline-lane-removal`).
 
+### `[ ]` **Let the Owner's review source or scope choice reach a settled pre-publication boundary**
+- _Shapes:_ `Operator Selection Override (D1.1, D1.5): where the one-pass override is carried, and whether a settled`
+- _WU_Target:_ `review-source-authority`
+- _Created:_ `2026-12-09`
+- _Id:_ `d07c3a95`
+
+- _Observation:_ The first `arc review pre-publication` call saves its lane judgment in the Candidate boundary and, with
+  a hosted-first source order, settles straight to `candidate-publish-ready` with a hosted reservation. A later call
+  that carries the Owner's choice of standard source (`invocation: { mode: "force" }`) or a chunked scope is refused
+  with "A settled Candidate boundary cannot replace its saved author judgment", and the remedy only re-enters the same
+  settled state. `arc attest --new-root` replaces only a blocked Candidate, so before publication there is no route
+  to the Owner's choice; after it, `arc review status --source` takes one. Seen at `git-read-reuse`'s
+  pre-publication, where the Owner asked for local chunked review in place of the reserved hosted pass.
+
+- _Approach:_ Let the selection override reach the pre-publication composition while no lane operation has started,
+  or have the refusal's remedy name a route that takes the choice.
+
+  boundary admits it. `review-orchestration-right-sizing`'s The sequence up to publication may instead remove the
+  settled boundary; check it first.
+
+- _Captured during:_ `git-read-reuse` Candidate preparation, 2026-12-08.
+
