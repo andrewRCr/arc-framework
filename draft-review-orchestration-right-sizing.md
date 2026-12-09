@@ -1825,8 +1825,8 @@ The owner-review class in `160d770a` is left out as a non-goal (the Owner, 2:34 
 ### At `create-spec`'s entry (confirmed by the Owner, 2026-12-08, 7:09 pm CT)
 
 The inbound entry and the three personal captures that named this unit when the spec stage opened, and two entries
-routed here during it. `83f64a26` was routed after the spec's first review and folded at the split. No entry
-stays held.
+routed here during it. `83f64a26` and `86f00399` were routed after the spec's first review and folded at the
+split. No entry stays held.
 
 | Entry      | Outcome                 | Where its substance sits, or the reason                                |
 | ---------- | ----------------------- | ---------------------------------------------------------------------- |
@@ -1837,6 +1837,7 @@ stays held.
 | `037c7786` | fold (8:51 pm CT)       | The sequence up to publication: an open review holds on an empty list  |
 | `9fb29599` | fold (9:03 pm CT)       | The sequence up to publication: the landing asks read the line         |
 | `83f64a26` | fold (12-09 7:31 am CT) | The spec, Testing: suites this unit rewrites re-derive time limits     |
+| `86f00399` | fold (12-09 7:39 am CT) | The spec, D2.5: findings shown by stable identity, looks qualified     |
 
 ## Provenance
 
