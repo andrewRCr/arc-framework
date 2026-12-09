@@ -18,7 +18,7 @@ reviews of its measure and narrowed at 6:05 pm CT: a review carries when local G
 equals its merge of the last read's change there, at a moved head or an unmoved one. The tree the host lands is a
 stated limit of that rule, not part of it. One question is open and is that unit's first decision at `create-spec` (the
 Owner, 6:28 pm CT): what base a hosted read or an accepted stop is measured from when base takes one of the change's
-own commits while a read, a hosted request or a fix is in flight. That unit builds the rule, removes both applicability
+own commits while a hosted request or a stop's fix is in flight. That unit builds the rule, removes both applicability
 stops, and delivers the amendment to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base merge
 lands ahead as an Errand.
 
