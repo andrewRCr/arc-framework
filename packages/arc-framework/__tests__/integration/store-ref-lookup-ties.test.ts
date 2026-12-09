@@ -6,12 +6,13 @@ import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import type { LookupInput } from "../../src/lib/store/index.js";
+import { lookupByRoute, withPointReadRoutes } from "../helpers/store/point-read-routes.js";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4");
 
 describe("ref lookup refusal tiers", () => {
-  it.each(["cohort", "Errands", "former Errands"] as const)("keeps a completed tie with %s ambiguous", async (holders) => {
+  it.each(withPointReadRoutes([["cohort"], ["Errands"], ["former Errands"]] as const))("keeps a completed tie with %s ambiguous (%s)", async (holders, route) => {
     const f = await createRefFixture();
     const references = [];
     const target = f.reference("work-item/meta", "shared").owner.name;
@@ -27,7 +28,7 @@ describe("ref lookup refusal tiers", () => {
       success(await f.store.write({ ...update(f, record, record.content), placement: { kind: "completed", quarter } }));
       references.push(record.reference);
     }
-    expect(await f.store.lookup({ kind: "slug", slug: target })).toMatchObject({ status: "refused", refusal: {
+    expect(await lookupByRoute(f, route, target)).toMatchObject({ status: "refused", refusal: {
       code: "ambiguous-match", tie: { liveness: "completed", name: holders === "former Errands" ? "former" : "current" },
       candidates: expect.arrayContaining(references),
       remedy: { text: expect.stringContaining("No lifecycle repair is available for completed holders:"), argv: ["arc", "status", "--json"] },
@@ -66,11 +67,11 @@ describe("ref lookup refusal tiers", () => {
 
 });
 
-it.each([
+it.each(withPointReadRoutes([
   ["work-item/meta", "work-item/meta"], ["work-item/meta", "cohort/document"],
   ["work-item/meta", "work-item/record"], ["work-item/record", "work-item/record"],
   ["cohort/document", "cohort/document"],
-] as const)("repairs a live slug clash between %s and %s", async (left, right) => {
+] as const))("repairs a live slug clash between %s and %s (%s)", async (left, right, route) => {
   const f = await createRefFixture();
   const references = [];
   for (const [index, kind] of [left, right].entries()) {
@@ -84,7 +85,7 @@ it.each([
     ]);
     references.push(reference);
   }
-  const result = await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") });
+  const result = await lookupByRoute(f, route, SlugSchema.parse("shared"));
   expect(result).toMatchObject({ status: "refused", refusal: { code: "ambiguous-match", candidates: expect.arrayContaining(references) } });
   if (result.status !== "refused" || result.refusal.code !== "ambiguous-match") throw new Error("Expected clash");
   expect(result.refusal.remedy).toEqual(clashRepair(result.refusal.candidates, { liveness: "live", name: "current" }));

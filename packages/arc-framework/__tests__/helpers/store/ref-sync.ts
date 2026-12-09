@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, onTestFinished } from "vitest";
 import { setupMultiClone } from "../multi-clone.js";
 import { makeGitExec } from "../integration.js";
@@ -31,14 +31,25 @@ afterAll(async () => {
 });
 
 export type RefSyncFixture = Awaited<ReturnType<typeof attachRefSync>>;
+type RestoreRefSync<T> = () => Promise<RefSyncFixture & T>;
 
 /** A fresh two-clone topology, which costs what a copy of it would. */
 export async function refSyncFixture(layout: RefSyncLayout = "default"): Promise<RefSyncFixture> {
+  const fixture = await buildRefSync(layout);
+  onTestFinished(fixture.cleanup);
+  return fixture;
+}
+
+async function buildRefSync(layout: RefSyncLayout): Promise<RefSyncFixture> {
   const root = await mkdtemp(join(tmpdir(), "arc-ref-sync-"));
   const cleanup = (): Promise<void> => removeGitBackedDir(root);
-  onTestFinished(cleanup);
-  await buildTopology(root, layout);
-  return attachRefSync(root, layout, cleanup);
+  try {
+    await buildTopology(root, layout);
+    return attachRefSync(root, layout, cleanup);
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
 }
 
 /**
@@ -48,13 +59,29 @@ export async function refSyncFixture(layout: RefSyncLayout = "default"): Promise
  */
 export async function preparedRefSync<T extends object>(key: string, layout: RefSyncLayout,
   build: (h: RefSyncFixture) => Promise<T>): Promise<RefSyncFixture & T> {
+  const restore = await prepareRefSync(key, layout, build);
+  const copy = await restore();
+  onTestFinished(copy.cleanup);
+  return copy;
+}
+
+/** Prepare a reusable two-clone template. The restorer's caller owns each copy's cleanup. */
+export function prepareRefSync<T extends object>(key: string, layout: RefSyncLayout,
+  build: (h: RefSyncFixture) => Promise<T>): Promise<RestoreRefSync<T>> {
+  return prepareRefSyncFrom(key, layout, () => buildRefSync(layout), build);
+}
+
+/** Extend another template on an independent copy and keep the resulting state until file teardown. */
+export async function prepareRefSyncFrom<F extends RefSyncFixture, T extends object>(key: string, layout: RefSyncLayout,
+  setup: () => Promise<F>, build: (h: F) => Promise<T>): Promise<RestoreRefSync<T>> {
   let prepared = templates.get(key);
-  if (!prepared) { prepared = buildSyncTemplate(key, layout, build); templates.set(key, prepared); }
+  if (!prepared) { prepared = buildSyncTemplate(key, setup, build); templates.set(key, prepared); }
   const { template, data, a, b } = await prepared;
-  const root = await copyPreparedRepository(template, syncShape(key));
-  const cleanup = (): Promise<void> => removeGitBackedDir(root);
-  onTestFinished(cleanup);
-  return { ...attachRefSync(root, layout, cleanup, { a, b }), ...relocate(data, template.root, root) as T };
+  return async () => {
+    const root = await copyPreparedRepository(template, syncShape(key));
+    const cleanup = (): Promise<void> => removeGitBackedDir(root);
+    return { ...attachRefSync(root, layout, cleanup, { a, b }), ...relocate(data, template.root, root) as T };
+  };
 }
 
 /** Bind a further independently configured clone to the fixture's actual state repository. */
@@ -63,22 +90,15 @@ export async function createRefSyncCheckout(root: string, layout: RefSyncLayout,
   return attachRefSyncCheckout(root, layout);
 }
 
-async function buildSyncTemplate<T extends object>(key: string, layout: RefSyncLayout,
-  build: (h: RefSyncFixture) => Promise<T>): Promise<SyncTemplate> {
-  const root = await mkdtemp(join(tmpdir(), "arc-ref-sync-"));
+async function buildSyncTemplate<F extends RefSyncFixture, T extends object>(key: string, setup: () => Promise<F>,
+  build: (h: F) => Promise<T>): Promise<SyncTemplate> {
+  const h = await setup();
   try {
-    let data: unknown, carried: { a: CheckoutCarry; b: CheckoutCarry } | undefined;
-    const template = await prepareRepositoryTemplate(syncShape(key), async () => {
-      await buildTopology(root, layout);
-      const h = attachRefSync(root, layout, async () => {});
-      data = structuredClone(await build(h));
-      carried = { a: h.a.carry(), b: h.b.carry() };
-      return root;
-    });
-    if (!carried) throw new Error("The prepared two-clone state carried no checkouts");
-    return { template, data, ...carried };
+    const data = structuredClone(await build(h));
+    const template = await prepareRepositoryTemplate(syncShape(key), async () => dirname(h.origin));
+    return { template, data, a: h.a.carry(), b: h.b.carry() };
   } catch (error) {
-    await removeGitBackedDir(root);
+    await h.cleanup();
     throw error;
   }
 }
@@ -125,7 +145,7 @@ function syncShape(key: string): PreparedRepositoryShape {
 
 /** Give a copy the template's data with each path naming the copy's root. */
 function relocate(value: unknown, from: string, to: string): unknown {
-  if (typeof value === "string") return value.replaceAll(from, to);
+  if (typeof value === "string") return value.replaceAll(from, () => to);
   if (Array.isArray(value)) return value.map(item => relocate(item, from, to));
   if (value instanceof Map) return new Map([...value].map(([key, item]) => [relocate(key, from, to), relocate(item, from, to)]));
   if (value !== null && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, relocate(item, from, to)]));

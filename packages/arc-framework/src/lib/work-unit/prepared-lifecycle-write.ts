@@ -52,9 +52,17 @@ function incomplete(reference: RecordReference, condition: string): StoreRefusal
 }
 
 /** Validate every acquired input even when the prepared plan contains no edits. */
-export async function revalidateLifecycleRecords(store: Pick<Store, "read">, records: readonly StoreRecord[]): Promise<StoreResult<true>> {
-  for (const record of records) {
-    const fresh = await store.read({ reference: record.reference });
+export async function revalidateLifecycleRecords(store: Pick<Store, "read" | "readMany">,
+  records: readonly StoreRecord[]): Promise<StoreResult<true>> {
+  let batch: StoreResult<StoreRecord>[] | undefined;
+  try {
+    batch = await store.readMany?.({ references: records.map(record => record.reference) });
+  } catch {
+    // A later read failure can hide an earlier refusal or version conflict. Read in order again.
+  }
+  for (const [index, record] of records.entries()) {
+    const fresh = batch === undefined ? await store.read({ reference: record.reference }) : batch[index];
+    if (fresh === undefined) throw new Error("Store readMany omitted an acquired record.");
     if (fresh.status === "refused") return fresh;
     if (fresh.result.version !== record.version) {
       return { status: "refused", refusal: { code: "version-conflict", class: "recoverable", records: [record.reference],

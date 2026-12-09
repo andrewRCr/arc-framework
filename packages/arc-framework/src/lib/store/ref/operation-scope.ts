@@ -71,9 +71,12 @@ export class RefOperationScope {
 
   /** Let a second backend own its call while the command yields readers and then refreshes evidence. */
   wrapStore(store: Store): Store {
+    const readMany = store.readMany?.bind(store);
+    const lookupSlugs = store.lookupSlugs?.bind(store);
     return {
       capabilities: store.capabilities,
       read: (...args) => this.nested(() => store.read(...args)),
+      ...readMany && { readMany: async input => input.references.length === 0 ? [] : this.nested(() => readMany(input)) },
       list: (...args) => this.nested(() => store.list(...args)),
       write: (...args) => this.nested(() => store.write(...args)),
       batch: (...args) => this.nested(() => store.batch(...args)),
@@ -81,6 +84,7 @@ export class RefOperationScope {
       history: (...args) => this.nested(() => store.history(...args)),
       changes: (...args) => this.nested(() => store.changes(...args)),
       lookup: (...args) => this.nested(() => store.lookup(...args)),
+      ...lookupSlugs && { lookupSlugs: async input => input.slugs.length === 0 ? [] : this.nested(() => lookupSlugs(input)) },
       pull: (...args) => this.nested(() => store.pull(...args)),
       push: (...args) => this.nested(() => store.push(...args)),
       maintain: (...args) => this.nested(() => store.maintain(...args)),

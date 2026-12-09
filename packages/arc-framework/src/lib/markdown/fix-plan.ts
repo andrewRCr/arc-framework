@@ -4,7 +4,10 @@ import type { GitExec } from "../git/index.js";
 import { join, relative, resolve, sep } from "node:path";
 import { ArcError, type ManagedPath } from "../kernel/index.js";
 import type { ProjectedSelectionReader } from "../checks/projected-selection.js";
-import { enumerateTrackedMarkdownPaths, validateExplicitMarkdownPaths, type ValidateExplicitMarkdownPathsOptions } from "./selection.js";
+import {
+  enumerateTrackedMarkdownPaths, resolveMarkdownGitDirectories, validateExplicitMarkdownPaths,
+  type ValidateExplicitMarkdownPathsOptions,
+} from "./selection.js";
 import { loadWorktreeMarkdownConfigurations } from "./configuration.js";
 import { selectMarkdownlintPaths } from "./lint-selection.js";
 import { validateMarkdownPath } from "./authority.js";
@@ -47,10 +50,13 @@ export async function prepareMarkdownFix(root: string, io: MarkdownFixIO,
   }
   const writable: ManagedPath[] = [];
   const skipped: { path: string; reason: string }[] = [];
+  let gitDirectories: readonly string[] | undefined;
+  const readGitDirectories = async (): Promise<readonly string[]> =>
+    (gitDirectories ??= await resolveMarkdownGitDirectories({ ...io, root }));
   for (const path of candidates) {
     try {
       await validateExplicitMarkdownPaths({ ...io, root, paths: [path], operation: "mutate",
-        allowIgnoredPaths: corpus.projectedPaths });
+        allowIgnoredPaths: corpus.projectedPaths, readGitDirectories });
       writable.push(path);
     } catch (error) {
       skipped.push({ path, reason: error instanceof Error ? error.message : String(error) });

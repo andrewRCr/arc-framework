@@ -62,6 +62,24 @@ describe.each(["default", "separate"] as const)("read-source store (%s)", (layou
     expect(success(await h.b.store.read({ reference: h.reference })).content).toBe("Local notes.\n");
   });
 
+  it("batches point reads from upstream state", async () => {
+    const h = await sourceFixture(layout);
+    const local = await addLocalOnly(h);
+    success(await h.b.store.pull());
+    if (!h.source.readMany || !h.source.lookupSlugs) throw new Error("Expected batched read-source operations");
+    const read = await h.source.read({ reference: h.reference });
+    const localRead = await h.source.read({ reference: local.reference });
+    expect(success(read).content).toBe("Upstream notes.\n");
+    expect(localRead).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+    expect(await h.source.readMany({ references: [local.reference, h.reference] })).toEqual([localRead, read]);
+
+    const slugs = [SlugSchema.parse("alpha"), SlugSchema.parse("local-only")];
+    expect(await h.source.lookupSlugs({ slugs })).toEqual([
+      { status: "ok", result: { reference: h.primary } },
+      expect.objectContaining({ status: "refused", refusal: expect.objectContaining({ code: "not-found" }) }),
+    ]);
+  });
+
   it("lists only the upstream's records", async () => {
     const h = await sourceFixture(layout);
     await addLocalOnly(h);
