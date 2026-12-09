@@ -52,6 +52,27 @@ it("labels clean and findings looks and marks the proposed material count provis
   ]);
 });
 
+it("counts the material findings the triage gave one cause once in a look's count", async () => {
+  const fixture = await laneWithDelta("findings");
+  const producer = await fixture.resultReader.readResult(fixture.delta.operationId);
+  const record = approvedRecord(producer, [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix" }]);
+  const { dispositionSetId, ...fields } = currentApprovedDispositionNode(record).approvedDisposition.dispositionSet;
+  void dispositionSetId;
+  const [base] = fields.findings;
+  if (base === undefined) throw new Error("expected a recorded finding");
+  const finding = (findingId: string, verifiedSeverity: "critical" | "major" | "minor", cause?: string) => ({ ...base,
+    findingId, sourceVerification: "verified" as const, verifiedSeverity, disposition: "fix" as const,
+    ...(cause === undefined ? {} : { cause }) });
+  const proposed = proposeDispositionSet(createDispositionSet({ ...fields, findings: [
+    finding("F1", "major", "record-gap"), finding("F2", "major", "record-gap"), finding("F3", "critical", "record-gap"),
+    finding("F4", "major"), finding("F5", "major"), finding("F6", "minor", "lookup-race"), finding("F7", "major", "lookup-race"),
+  ] }));
+  const facts = await deriveNextPassFacts({ progress: fixture.progress(), dispositions: [record], proposed,
+    nextPassContext: { completePasses: 1, convergence: "unconverged", responseDue: false, incremental: null },
+    target: fixture.currentTarget(), ceiling: 4, exec: async () => { throw new Error("Git unavailable"); } });
+  expect(facts.materialTrend.at(-1)).toMatchObject({ producerId: producer.producerId, materialCount: 4, provisional: true });
+});
+
 it.each([true, false])("reports the proven chain and its range against the target: admitted=%s", async admitted => {
   const fixture = await laneWithDelta();
   const root = await fixture.resultReader.readResult(fixture.original.operationId);

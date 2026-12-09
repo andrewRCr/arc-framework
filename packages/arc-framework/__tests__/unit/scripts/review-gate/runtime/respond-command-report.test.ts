@@ -171,3 +171,19 @@ it("requires a tag for each fix at first approval and accepts the corrected appr
     tags: [{ findingId: records.finding.findingId, tag: "local-correction" }] }, deps))
     .resolves.toMatchObject({ state: "ready-to-fix" });
 });
+
+it("carries a finding's cause key into the proposed set and its status line, and refuses a malformed key", async () => {
+  const records = fixture();
+  const deps = dependencies(records);
+  const request = proposalRequest(records);
+  const [finding] = request.proposal.findings;
+  const withCause = (cause: string) => ({ ...request,
+    proposal: { ...request.proposal, findings: [{ ...finding, cause }] } });
+  const response = await respondToReviewCommand(withCause("boundary-rule"), deps);
+  if (response.state !== "awaiting-approval") throw new Error("expected a proposed report");
+  expect(response.payload.proposal.dispositionSet.findings[0]).toMatchObject({ cause: "boundary-rule" });
+  expect(response.payload.dispositionReportText)
+    .toContain("🟠 major · FIX (new design) · cause `boundary-rule` · fails Correctness and failure behavior\n");
+  await expect(respondToReviewCommand(withCause("Boundary rule"), deps)).rejects
+    .toMatchObject({ issues: [expect.objectContaining({ path: ["proposal", "findings", 0, "cause"] })] });
+});

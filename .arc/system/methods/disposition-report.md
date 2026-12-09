@@ -86,6 +86,7 @@ confirmed at its reviewer's grade:
 
 - after the grade, `Not supported · reviewer graded <grade>` for a refuted finding, or `reviewer graded <grade>` when
   verification changed the grade;
+- after the action, `` cause `<key>` `` for a finding the triage gave a shared cause;
 - last, `fails <anchor>`, naming the rubric item or success criterion the finding fails in the review's own terms. An
   anchor of `none` keeps its reason and drops `fails`.
 
@@ -96,12 +97,12 @@ line, `---`, and another blank line. Set the last section off the same way from 
 
 **Trend.** Render it only when the lane has two or more looks; a first look has no trend. Lead with the
 [review-model][review-model-trend] reading and, in a sentence or two, where the review stands: what the counts show and
-where what remains comes from. Then list the critical and major findings at each look, one bullet per complete pass
-followed by its fix checks. Name the review kind briefly at the start of each bullet, since a line may be quoted
-alone, and mark the current look: `Standard pass 2: 2 → 1 (this look)`, or `Criteria pass 3: 1 (this look)`. When no
-look found a critical or major finding, the list is the single line `No critical or major findings at any look.` Leave
-out minor findings, which the header counts for this look, the pass limit, and the origins, tags, and change signals
-behind the reading.
+where what remains comes from. Then list the critical and major findings at each look, counting a cause's instances
+once, one bullet per complete pass followed by its fix checks. Name the review kind briefly at the start of each bullet,
+since a line may be quoted alone, and mark the current look: `Standard pass 2: 2 → 1 (this look)`, or
+`Criteria pass 3: 1 (this look)`. When no look found a critical or major finding, the list is the single line
+`No critical or major findings at any look.` Leave out minor findings, which the header counts for this look, the pass
+limit, and the origins, tags, and change signals behind the reading.
 
 **Decisions.** Render the block only when something is left to decide: the decision a fix creates about the next
 pass, an offer, or a finding's open question. Give each its recommendation. A fix's decision names every look the lane
