@@ -617,3 +617,23 @@ The draft holds each decision, by subject. Settled so far:
   non-convergence. The hosted read's base has drawn a critical or major finding at four consecutive looks (fix check
   rounds 3 and 4, narrow checks 1 and 2), so the design question it raises goes to the Owner before another round, with
   the method's re-entry offer. Material counts by look: 25, then 12, 7, 8, 5, 5, 5.
+- Dispositions for narrow check 2 (the Owner, 8:29 pm CT, "yes, agreed", on an ask that named each): F1 rejected, the
+  limit standing, with the ruling the ask recommended recorded in the draft: the 7:21 pm rule's (c) reaches what ARC can
+  observe, a hosted receipt is trusted for the pull request's diff where the three observed conditions hold, and what no
+  observation can witness stays the stated limit. F2 to F7 fixed, each a local correction: a stop takes the base of a
+  starting point standing at the head it is accepted at, and otherwise the merge base its ask observes (F2); each
+  refusal class has its frequency and cost, and a head with no single merge base is refused at the request (F3); after a
+  retarget that stays, the next pass waits on the pull request's return (F4); the observed base is the one the request
+  was admitted against, and the handoff to the rebuild is corrected (F5); two code-claim corrections (F6, F7). Decided
+  with them: the question is settled here and not returned to drafting; a third narrow round runs on the corrections;
+  `review-evaluator-isolation`'s disclosure line is folded into Coordination and the publication ask; and the probe of a
+  provider's stated range is captured to the personal inbox as `a0b86a2b`. Neither narrowing of the limit is built:
+  GitHub's base events, and that stated range.
+- Author grounding of these folds, 8:13 to 8:35 pm CT: the corrected stop base against check 2's rerun (the base its ask
+  observes carries at the head that holds the hand-resolved merge, and an earlier read at the same head carries);
+  `deriveLocalReviewTarget` reaches `deriveFromCheckout`, which throws `ambiguous-merge-base` and `no-merge-base`;
+  `classifyCandidates` returns `blocked / base-mismatch`; `deriveDeliveryMaterialization` sets a later member's
+  `requestBaseRef` to its predecessor's branch; `observeHostedReview` calls `readHead` before `observe`;
+  `readHostedAwaitReplay` returns a sealed result. The landings count is corrected to about 700: 701 first-parent merges
+  on `main` since 2026-10-02 when recounted at 8:31 pm CT, none with a merge base off the first-parent line and none
+  with more than one merge base; the earlier figure of exactly 700 was the script's own limit.
