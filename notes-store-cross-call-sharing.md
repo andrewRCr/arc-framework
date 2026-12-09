@@ -183,6 +183,34 @@ The planning and review history of this work unit.
       observations, F1's and F2's folds). Both go back to the Owner as questions with the fix check's set; neither
       is changed on the relay alone. `--refmap=` (D9) prevents a write and carries nothing; the pull's skip (D21)
       drops a re-read on stated terms, decided at 5:16 pm.
+- **Fix check, round 1 since pass 1,** returned 7:27 pm CT: 10 findings (reviewer: 9 major, 1 minor); runner
+  independent; report kept as `942cc128….md`, prompt `a250703e….md`, checked draft `9bded7f3….md`. Verified by the
+  primary and read under the 7:21 pm bar: material 6, from 5 causes all named at pass 1; corrections 4. Four of the
+  six were defects in the primary's own folds (for F7, F8, F9, F10 and F11).
+- **Round 1's dispositions, approved whole** (Owner, 7:36 pm CT: "ok, agreed; yes to teh fix check"). Labels are
+  the round's own; X is the report's number:
+    - F1 (X1), material: the skip let session start and push see a moved ref. **Decision 66**: the skip stays for
+      every caller, and one re-read of the skipped refs after the merge restarts the pull if any moved. Tagged new
+      design; the one new rule of the round.
+    - F2 (X2), material: store results are not read-only. **Decision 67** replaces the 7:11 pm answer on shared
+      results: they are frozen recursively, as the prototype measured, and a kind whose parser result is not
+      value-like is not kept.
+    - F3 (X4), material, and F7 (X3), correction: the session's `version()` is today's function over its tips; the
+      fold's rule that it always returns a computed version is cut.
+    - F4 (X5), material: the frame lists the project's Errands itself, so the Errand listing stays in a unit's
+      checkout; the fold for pass 1's F7 is cut.
+    - F5 (X6), material: an incremental refresh lists twice, so view selection's one capture is restored for that
+      path; the cut for pass 1's F11 is reversed.
+    - F6 (X8), material: **Decision 65** replaces 50's restart with the typed refusal alone, under the
+      stop-and-re-read rule. Fires only when a layout migration runs during the command; costs one rerun.
+    - F8 (X7), F9 (X9), F10 (X10), corrections: the dependency assertion names what only a lookup gives; the
+      `--refmap=` claim is narrowed to refs the store reads; the underscore loss is stated as narrowly as it is.
+    - The apply guards stay as approved at 7:11 pm, with a sentence on how often a guard refuses and what a rerun
+      costs. The alternative, one re-list and compare before the write, was put and not taken.
+- **Author grounding of round 1's repairs:** names cited by the repairs checked at source
+  (`classifyDependencyEdge`, the `dependency-retired` warning, `acquireStoreClaims`, `planOwnerRefresh`,
+  `mergeRefSets`' `restart`); the prototype report's own words on freezing read. No correction.
+- **Fix check, round 2 since pass 1,** launched 7:38 pm CT (Owner, 7:36 pm). Its brief carries the 7:21 pm bar.
 
 ## Moved from the draft at its consolidation
 
