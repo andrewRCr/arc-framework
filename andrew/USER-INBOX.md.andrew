@@ -4920,6 +4920,33 @@
 - _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; capture confirmed by the Owner at 9:23 pm
   CT.
 
+### `[ ]` **Have `arc wu reconcile --apply` observe the transition records its plan relied on**
+- _Created:_ `2026-12-09`
+- _Id:_ `85ae5d05`
+
+- _Observation:_ `arc wu reconcile --apply` guards only the unit's own records (`acquireLifecycleRecords`); it reads
+  transition records apart from them (`storeLineageEnumeration`) and guards none. A transition record its plan read
+  that changes or goes missing in the seconds the apply runs is not detected, and the apply lands the edit its plan
+  made from the record as read. An apply with nothing to write revalidates only the plan's own records
+  (`applyStoreCurrentWuReconcile`). This is today's behavior, stated as a limit in `store-cross-call-sharing`'s draft
+  (D17), which names this capture as its route to closing.
+
+- _Approach:_ that unit's decision 47, as decided on 2026-12-08: "`arc wu reconcile --apply` observes the transition
+  records its plan relied on. They join the record versions its write already carries (`observations`), so a
+  transition record or former name that changes between its read and its write refuses the write."
+  `PreparedLifecycleWrite.observations` are checked inside the batch's admission (`checkRecordObservations`, refusing
+  `version-conflict`); an observation needs its owner's UID (`observationReference`), which every transition record
+  has (`lineage/<uid>.json`). An apply with nothing to write needs the same check without a write. A transition
+  record's version covers only its own blob (that unit's decision 70), so a change to a unit's former names or current
+  name alone moves no version: closing that part takes a guard that compares the registry entry beside the record's
+  version, as an observation already compares a record's conflicts.
+
+- _Scope:_ decision 71 (2026-12-09) withdrew 47 from `store-cross-call-sharing` after its review found the guard
+  covered only an apply that writes; that unit keeps today's behavior. The project loses nothing it has today and
+  gains the guard when this capture is built. The drain may find it a work unit rather than an Errand.
+
+- _Captured during:_ `store-cross-call-sharing` draft-design, third review loop, pass 4.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
