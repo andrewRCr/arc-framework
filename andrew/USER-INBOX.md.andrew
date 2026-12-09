@@ -4892,6 +4892,16 @@
   compaction seed), so the stop fires only when the summary and durable state disagree.
 - _Captured during:_ `guidance.ARC`'s guidance queue, items 4 and 5, 2026-12-08 (Owner-approved friction capture).
 
+### `[ ]` **Stamp a routed entry's Created date with the local calendar date, not the UTC one**
+- _Created:_ `2026-12-09`
+- _Id:_ `d807b0de`
+
+- _Observation:_ `arc route` stamped two inbound entries routed at about 7:40 and 8:33 pm CT on 2026-12-08 with the Created date 2026-12-09. `ff3a7670` is in `review-source-authority`'s list and `037c7786` in `review-orchestration-right-sizing`'s. That is the UTC date, so any entry routed in the evening in a zone behind UTC is dated the next day. The Created date is the aging anchor for the inbox reminder nudge (`inbox.remind_after_days`) and the date a reader sees on the entry, so both read a day late. Separately, an entry whose title quotes the Created field's literal italic key is refused as an invalid Created value, since the parser reads it out of the heading.
+
+- _Approach:_ Stamp the Created date from the local calendar where the entry is written, or record the zone with the date. Check `arc user` inbox writes and any other verb that stamps a date the same way, and parse descriptor fields only from descriptor bullets.
+
+- _Captured during:_ `local-review-default` create-spec, routing entries `ff3a7670` and `037c7786` (2026-12-08).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
