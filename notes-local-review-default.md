@@ -240,6 +240,30 @@ reviewed versions.
     - **Z4:** D4's closing note.
     - **Pass 3 of the spec review, over `Heavy`'s cap of 2.** A fresh complete pass on Codex, its brief carrying the
       7:21 pm bar (a) and the scoped rule (c).
+- Pass 3, over the cap of 2 (approved by the Owner, 8:56 pm CT): prompt `ef36f03a…`, report `e57d2621…`, reviewed spec
+  `2ed5e469…`, Codex (independent), 1168 s. 7 major and 2 minor. A8 and A9 are corrections. The material findings
+  fall under 5 causes:
+    - D3's account of a review under way (A2, A3);
+    - the meaning of Errand status's `settled` for its consumers (A1, A4);
+    - the reservation exception's reach (A6);
+    - the default under a failed configuration read (A5);
+    - D7's account of the prerequisite (A7).
+- **Origins:** six of the seven material findings sit in text written by folds since pass 2. A5 is in the original D1.
+- **Reading:** sustained non-convergence. D3's account of a review under way had three looks since the Owner's 8:31 pm
+  decision, and D7 three since 6:22 pm. Pass 2 recounted 9 material, 5 causes and 4 corrections; pass 3 has 7, 5 and 2.
+  These went to project-manager.ARC as asked.
+- **Approved** (the Owner, 9:24 pm CT, "yes, agreed"):
+    - **D3, observation rather than guarantee.** No rule carries a review under way. Existing stops apply where they
+      observe it, and it drops where none does. Two limits are stated with loss, frequency and route: another clone
+      (capture `2018e794`, on project-manager.ARC's recommendation, citing the state-storage register's closed row on
+      machine-local state), and a pass admitted under `[]` before the upgrade. Universal claims were removed.
+    - **D7 lists three open cases with their closers.** D1 waits for none of them (re-affirmed).
+    - **The Errand drop's corrected loss.** An owed host reply stops only for an earlier head's result, and a
+      mismatched override only where status refuses first (re-affirmed). `037c7786`, D4's sixth limit and the cohort
+      clause were amended.
+    - **A5 stated as a consequence,** with no refusal added.
+    - **A4 and A6 fixed; A8 and A9 corrected.**
+    - **Re-entry declined.** Fix check round 1 since pass 3 is next, then Gate 1.
 
 ### Test inventory from the spec review
 
@@ -279,8 +303,12 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - An Errand claim whose latest attempt at its head is pending, or has findings not yet answered, reads `settled`
       (today a bare `review-required`). This is the dropped Errand review that D4 states as a limit.
     - A work unit's boundary settled by pre-publication reads `settled`.
-    - An Errand claim with a host reply still owed keeps today's refusal (`pendingHostedSettlement`, which
-      `review-status-errand-correction.test.ts` already asserts stops status and resolve).
+    - An Errand claim whose earlier head's result still owes a host reply keeps today's refusal
+      (`pendingHostedSettlement`, which `review-status-errand-correction.test.ts` already asserts after a verified fix
+      moves the head).
+    - An Errand claim whose current-head findings result has an approved defer or reject and an unsettled host thread
+      reads `settled`; `arc review respond` still returns `ready-to-settle / settle-hosted` for it. Test the two heads
+      apart.
 - **`arc review pre-publication` with `[]` (criteria 6 and 7).**
     - With a pending lane review or a pending findings response, pre-publication keeps today's stop
       (`refusePendingLaneReview`, and the pending-response branch of `projectPrePublicationReview`).
@@ -289,8 +317,14 @@ commands, not policy helpers; this list is where task generation starts, not a c
         - Landing after that read and before the readiness write, it meets the locked recheck, which refuses with
           `lane-moved` (`persistPrePublicationOutcome`). Admit it after the composition read to exercise this case.
         - Landing after the readiness write, it meets `arc publish`'s comparison of live progress with the saved
-          boundary, which refuses and sends the work back to pre-publication. This needs a prepare that a
-          publish-ready boundary admits, such as an Owner-authorized additional pass.
+          boundary, which refuses and sends the work back to pre-publication, then a publish retry; if the pass is still
+          pending, that pre-publication stops on it. This needs a prepare that a publish-ready boundary admits, such as
+          an Owner-authorized additional pass.
+    - A pass that today's prepare admitted under `[]` through its fallback, before the upgrade, is a review under way
+      afterwards: the new CLI's pre-publication stops on it while it is pending (the walk's Errand step 25 records
+      today's admission under `[]`).
+    - Not tested, a stated limit (D3): another clone of the same work unit does not see a pending pass, which stays in
+      the admitting clone's execution record.
     - A work unit that retains a local attempt reaches `candidate-publish-ready` with no reservation. Today composition
       rejects the attempt's source in `validateConfiguredAttempts`.
     - A stored hosted reservation restores its own sources when the boundary is composed again: from a pending boundary,
@@ -306,6 +340,8 @@ commands, not policy helpers; this list is where task generation starts, not a c
       same validation rejects it.
     - A findings result with no approved dispositions keeps today's refusal (`bindReviewPolicyEvidence`). Work-unit
       pre-publication passes `allowUnapprovedFindings` for its pending response, and the Errand route does not.
+- **Direct `arc review resolve` for a work unit holding a stored hosted reservation, with `[]` (criterion 7).** It returns
+  `no-op`; today a forced standard source fails the list check against the live `[]`.
 - **The findings response with `[]` (criterion 7).** Use a proposal that carries a material fix; a record-only
   response projects no fix and misses the case.
     - With no stored reservation, the response projects no successor: no next pass and no ceiling decision. Today
@@ -317,6 +353,9 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - A hosted source ahead of `delegated-agent`, whole-target, reaches `candidate-publish-ready` with a reservation
       bound to the plan; the pass after material fixes keeps `delegated-agent` (`selectMaterialFixReviewSources`).
     - `[]` at chunked scope reaches `candidate-publish-ready` with no reservation.
+- **A failed configuration read (Consequences).** With `arc-config.yml` unreadable, `readConfigSettings` warns and
+  applies the catalog default `[delegated-agent]`, so resolve asks for a local pass; once the file reads `[]` again, a
+  pass admitted meanwhile is a review under way.
 - **The change-request lookup (criterion 9).**
     - A blocked result carries `reason` and `detail`; an ambiguous one carries candidate pull requests and no reason.
     - `host-failure` can come back with no bound repository (`targetRef: null`). Prepare then takes a local target, and
