@@ -461,13 +461,13 @@ delivery member's review stops the same way; the two moved-head rows are for a w
   pass is prepared: beside a clean replacement's result; after the recorded result's response is performed, which is the
   approved `arc review respond` call and, where it approved a fix, the commit and its verified-fix replay
   (`code-review.md` § Findings round); or once the review is cancelled, where no replacement will run. The session then
-  verifies each finding at source, at the head that leaves, and presents what the recorded result did not also report.
-  It waits because a response confirms its target from the checkout and refuses one with uncommitted changes
-  (`confirmResponseTarget`), and a commit under a pending review moves its target. `review-triage.md` words that report
-  as author self-review today; this unit has it say what the report is: an author's run, a run whose runner was not
-  established, a separation failure that was not accepted, or a replaced chunk or seam report. A child report the
-  recorded aggregate incorporated is triaged once, through the aggregate. Whether a run counts and whether its findings
-  are true are separate questions.
+  verifies each finding at source as the head then stands, and presents what the recorded result did not also report. It
+  waits because a work unit's or an Errand's response confirms its target from the checkout and refuses one with
+  uncommitted changes (`confirmResponseTarget`), and a commit under a pending review moves its target.
+  `review-triage.md` words that report as author self-review today; this unit has it say what the report is: an author's
+  run, a run whose runner was not established, a separation failure that was not accepted, or a replaced chunk or seam
+  report. A child report the recorded aggregate incorporated is triaged once, through the aggregate. Whether a run
+  counts and whether its findings are true are separate questions.
 - **A head that moved,** for a work unit or an Errand, takes the lane's existing route on either side of the append:
   `stale-target`, and a review of the current head. A finding only the stale run saw is the session's to raise as
   discovered work.
