@@ -364,8 +364,9 @@ cases found in review for criteria 5 to 9, each with its command.
    lookup that binds no repository leaves prepare on a local target, as today.
 10. `arc init`'s closing note states D5's six points. A read of the config's comments and of both setup-workflow
     passages, in the package and in the `.arc/` copies, finds the same six points in each, and a read of
-    `code-review.md` § Local operation, in both copies, finds D2's sentence. `review-gate-workflows.test.ts` passes, asserting that
-    standard review is on by default and the other choices default off. None of these texts, nor the remedies in D3 and
+    `code-review.md` § Local operation, in both copies, finds D2's sentence. `review-gate-workflows.test.ts` passes,
+    asserting that standard review is on by default and the other choices default off. None of these texts, nor the
+    remedies in D3 and
     D4, names a work unit, a planned change, or "until".
 11. A new ADR under `.arc/reference/adr/` records the decisions listed in D8. It is checked by reading it.
 
