@@ -1,0 +1,98 @@
+findings:
+  - title: Extending the transition version invalidates retirement evidence already stamped in checkouts
+    severity: major
+    locus: "D16–D17, Former names, lines 375–386, and the husk comparison at lines 287–288"
+    evidence: >-
+      In packages/arc-framework/src/lib/work-unit/store-retirement-evidence.ts, readRetiredOrigin puts the transition's version and content digest in the retirement evidence. store-self-teardown-husk.ts persists it in the checkout marker. In store-retirement-husk.ts, huskEvidenceMatches compares that stamp to fresh evidence with isDeepStrictEqual. A mismatch suppresses the current-husk advisory and readHusk blocks teardown. lib/store/ref/record-version.ts currently hashes the transition blob and format version.
+    rationale: >-
+      An abandoned, previously renamed unit can have a valid detached-checkout stamp when the new CLI is installed. Its alias-aware version differs even if nobody changed the store. Rereading yields the new version again. Specify how an existing stamp reaches safe cleanup, or distinguish alias-sensitive reconcile evidence from retirement evidence. The compatibility case needs an old stamp with a nonempty alias set and a check that genuinely changed retirement evidence still blocks cleanup.
+    fails: Source-grounding propagation of the version change and design-audit compatibility with persisted state.
+
+  - title: A former slug that parses as a UID bypasses the registry alias lookup
+    severity: major
+    locus: "D16, Former names, lines 402–409"
+    evidence: >-
+      An in-memory probe of the slug and UID patterns and lineageCandidates in packages/arc-framework/src/lib/store/ref/lookup.ts returned zero candidates for a valid UUID-shaped slug stored in another UID's lineageFormerSlugs. The byUid branch returns only exact UID matches. lib/user-reference-scratch.ts and lib/session-init/paused-work.ts currently follow a not-found lineage lookup with a former-name search.
+    rationale: >-
+      Give a unit a UUID-shaped former slug distinct from its UID, rename it to final, then abandon it. The registry can hold the former slug and terminal history can confirm it. Removing the fallback turns an ended scratch advisory into missing and leaves the pause prerequisite unresolved. Specify how these name-based callers use the registry on a UID miss while preserving exact-UID lookup for callers that request it.
+    fails: Design-audit mechanism validity and source-grounding of the claim that direct lookup supplies both callers.
+
+  - title: A transition observation can miss a change to the name the reconcile plan uses
+    severity: major
+    locus: "D16–D17, lines 372–401 and 814–818, and review-evidence/notes-extract.md decisions 46–47"
+    evidence: >-
+      In packages/arc-framework/src/lib/store/ref/write-rename.ts, renameLineageOwner updates lineage[uid] separately from lineageFormerSlugs[uid]. An in-memory probe of that function and mergeLineageAliases showed that after alpha → beta → alpha, one more rename to beta leaves the same sorted aliases [alpha, beta]. store-ref-lineage-rename-reads.test.ts exercises a rename that preserves the transition blob. path-decode.ts takes the listed owner's current name from lineage[uid]. read.ts matches a UID-bearing observation by UID, and record-observations.ts compares only version and conflicts.
+    rationale: >-
+      A work-unit reconcile can plan against alpha and reach admission after the other unit is renamed to beta. The alias map's target and the name it excludes have changed. Hashing the former names alone accepts the old observation. Hashing both the current name and former names refuses it. Define which registry fields bind the plan and exercise the return to a previously held name.
+    fails: Assess-draft-readiness criterion 1 and design-audit validity of D17's fail-closed write guard.
+
+  - title: Removing the linked-checkout slot loses session-note coverage on the in-repository backend
+    severity: major
+    locus: "D8 and D20, lines 170–185, 452–468 and 829–832"
+    evidence: >-
+      packages/arc-framework/src/lib/store/create.ts selects the in-repository backend through ARC_IN_REPO_STORE. In handlers/status.ts, composeSessionInitStatus reads that backend's session notes through surfaces.sessionNotesPath(slug). Its currentWuReconcile branch calls listCurrentWuArtifactPaths, which in lib/work-unit/reference-reconcile.ts lists matching artifacts only beside the meta. The two paths read different files. The upstream spec-git-read-reuse.md §2.1 also excludes this backend from the batch methods D8's session offers.
+    rationale: >-
+      An ordinary renamed unit mentioned solely in a linked checkout's SESSION-NOTES.md loses its advisory under the shared slot change. The primary's proposed unitless scan cannot recover that text. Specify the backend boundary for the session and the status schema, or provide equivalent coverage for the separate notes.
+    fails: Assess-draft-readiness criterion 1 and design-audit compatibility with the shipped alternate backend.
+
+  - title: The latency check can pass an inbox listing that skipped the work being measured
+    severity: major
+    locus: "D22–D23, What a measured run must show and Commands measured, lines 568–624"
+    evidence: >-
+      The draft specifies workload assertions for session start and project status, but gives no required inbox entry or expected row for any of its three selectors. In packages/arc-framework/src/lib/inbox/lists.ts, readList accepts a missing record and projectList accepts an empty listing. In lib/inbox/listing.ts, rowsInList returns an empty array for either and listInbox reports listed. Plain status also returns an envelope when an active or projection probe fails, through safeProbe in commands/status/run.ts and handleCompositeStatus in handlers/status/session.ts.
+    rationale: >-
+      A fixture with empty inboxes, or a regression that drops an expected row at both sizes, can satisfy start-count equality, both count ceilings and the time limit. One engineer can accept the listed state while another requires evidence that the command reached its data. Require a distinct expected row for each inbox selector and a successful representative result for the other measured commands that lack an output assertion.
+    fails: Assess-draft-readiness criterion 2 and design-audit validity of the claim that a faster command which skipped the work cannot pass.
+
+  - title: A layout migration can leave a version behind before the directory switches
+    severity: minor
+    locus: "D12, A store directory replaced under it, lines 257–267"
+    evidence: >-
+      In packages/arc-framework/src/lib/store/ref/migrate-layout-build.ts, buildLayoutMove pins the latest cut, captures the keeper and state refs, and builds the destination from those object IDs. migrate-layout.ts installs the completed directory later in switchLayout. In manifest.ts, saveCapturedManifest writes the supplied cut's manifest in the bound repository and returns its version even if the keeper compare-and-swap loses.
+    rationale: >-
+      Correction to the stated window. Let the session hold A and migration capture the newer keeper B. The session can check the old location and finish retaining A before the directory switch, after migration has selected everything to copy. The new location can lack A even though the location stayed put throughout the check and write. Describe the overlap from ref selection through the switch. The layout lock can exclude concurrent retention during a move, but migration still carries the keeper it selects. The rare one-token loss and rerun cost remain credible.
+    fails: Source-grounding of the accepted race window and design-audit characterization of its route to closure.
+
+  - title: An equal tip at both captures cannot establish that the ref stayed put
+    severity: minor
+    locus: "D21, The pull's skip, lines 501–511 and 836–840"
+    evidence: >-
+      In packages/arc-framework/src/lib/store/ref/sync-merge.ts, mergeCapturedSyncRef compares the source tip under its lock. In sync-pull-lifecycle.ts, captureMergeRefs returns the tips at the end of each merge. For a ref that moves from A to B and back to A between captures, the final comparison sees A. The old locked read could have seen B and restarted if its turn fell between the two updates.
+    rationale: >-
+      Correction to the claim that any intervening change restarts the pull. D21 has chosen endpoint comparison. State that two updates restoring the same tip during one merge can change whether the pull retries, even though the final skipped tip agrees. Another endpoint read cannot establish the intervening history.
+    fails: Source-grounding of the restart claim and design-audit characterization of the accepted limit.
+
+  - title: The two session-context scans also differ on cohort-labelled prose
+    severity: minor
+    locus: "D20, lines 452–462 and 829–832"
+    evidence: >-
+      In packages/arc-framework/src/lib/work-unit/reference-reconcile.ts, cohortFieldValueRanges excludes the rest of every matching line anywhere in the artifact. In lib/user-reference-reconcile.ts, scanProse scans the whole session-context body. Given a rename from old-name to new-name and the valid context line “- **Cohort:** Follow up with old-name before moving the group.”, an in-memory probe returned a review-rename advisory from scanProse and a ready plan with zero advisories from planReferenceReconcile.
+    rationale: >-
+      Correction to the coverage claim on the ref backend. A cohort-labelled bullet can mention a work unit in its explanatory text. That advisory also disappears with the linked-checkout slot. Record this loss beside decomposition and underscores, or limit the field exclusion to the metadata field it represents.
+    fails: Source-grounding of the stated exceptions to equivalent session-context coverage.
+
+  - title: The repeatability evidence comes from the 20- and 200-unit fixtures
+    severity: minor
+    locus: "D6 and D22, lines 548–559 and 774–777"
+    evidence: >-
+      The growth table at lines 81–89 and review-evidence/notes-extract.md place 212 starts at 20 units and 842 at 200. D23's two fixtures are 200 and 2,000 units. The supplied 2,000-unit unswitched control finished in 1,335 seconds, and the draft attributes 1,020 seconds of that first run to a projection 1,500 commits behind. D23 measures a first-command catch-up separately from warmed comparisons.
+    rationale: >-
+      Correction to “each fixture” and to the inference from 842 versus 23,351. Those observations establish neither warmed repeatability at 2,000 units nor a like-for-like post-landing start count. D6's unconditional build order can stand on decision 64.
+    fails: Artifact source-grounding of which populations and workloads the measurement supports.
+
+  - title: Two reader behaviors are attributed to the wrong source symbols
+    severity: minor
+    locus: "D9–D10, lines 216–225"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/operation-scope.ts defines RefOperationScope.invoke, which resets the batch reader before fetch. In lib/store/ref/read.ts, listCapturedRecords calls saveCapturedManifest, while its caller listBoundRecords catches RefGitLockError and constructs the refusal.
+    rationale: >-
+      Correction to the named actors. The proposed reset and per-call refusal behaviors can stay as written.
+    fails: Source-grounding's named-actor requirement.
+
+withstood:
+  - The supplied 2,000-unit unswitched and level-4 status outputs are equal after replacing the checkout-root prefix. review-evidence/proto4-report.md records 40 top-level Git starts at each size with projection skipped. The draft keeps those results distinct from the unmeasured agenda, pull and twenty-checkout latency target.
+  - At 9b622b2c03, runSessionInitStatus uses the published primary fallback for the moved sweeps and additionally requires a successful identity probe for primaryIdentity. D20 explicitly chooses the former gate.
+  - D21 can reuse the captures already taken by mergeCapturedRefState, including prepareRefCopy's logical-ref capture. Its deadline check and ordinary restart cost are grounded.
+  - The ADR dispositions account for D1 through D29. The two proposed ADRs record the latency contract and read-session semantics. D26 makes the optional transaction process contingent on measured savings and resolved platform behavior.
+
+verdict: "Andrew, the draft is not formalization-ready at artifact scope. Runner independent. No session files loaded. The clone cannot independently establish the live inbound count or the exact wording of decisions 64–69."
