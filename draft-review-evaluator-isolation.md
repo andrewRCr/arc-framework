@@ -448,8 +448,8 @@ delivery member's review stops the same way; the two moved-head rows are for a w
   no producer: a standalone report through `review-triage.md`, approved as a complete set, with no response command.
   That route does not wait on a findings ask, so a clean replacement changes nothing. Where the recorded result has
   findings of its own, the report is presented no earlier than that findings ask, and none of its fixes is committed
-  while a response to the recorded result is outstanding at that head, since a first response is refused once its target
-  has moved (`resolveResponsePosition`). `review-triage.md` words that report as author self-review today; this unit has
+  while a response to the recorded result is outstanding at that head, since a first response is refused once the
+  change under its target has moved (`resolveResponsePosition`). `review-triage.md` words that report as author self-review today; this unit has
   it say what the report is: an author's run, a run whose runner was not established, a separation failure that was not
   accepted, or a replaced chunk or seam report. A child report the recorded aggregate incorporated is triaged once,
   through the aggregate. Whether a run counts and whether its findings are true are separate questions.
