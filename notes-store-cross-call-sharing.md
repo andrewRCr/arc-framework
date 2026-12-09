@@ -413,6 +413,13 @@ The planning and review history of this work unit.
 - **Pass 4 recorded** as `draft-readiness` 6 (`sha256:e250cd10…`), with its over-limit approval, the round's set and
   stop reason `cap-exhausted`. `arc check increment` passed. The review clone and the kept reviewed versions were
   removed; the prompts and reports stay under the work unit's scratch `adversarial-review/`.
+- **The draft was approved at the workflow's gate** (Owner, 2026-12-09, 7:10 am CT: "lgtm - approved. after advance,
+  let's handoff before create-spec"), with § Open's six items accepted as recommended and `Class` `Heavy`.
+- **Post-settle reread** over the settled draft against the readiness bar: the inbound list is empty, every decision
+  D1 to D29 carries an ADR disposition, the check is the success signal, and § Open is accepted. Corrections, all
+  bookkeeping or wording: the header's readiness state and decision count, § Decided's pointer to the decisions, the
+  skip's deadline line (its test at a ref's turn is kept), § Open's and § Continuity's state. `arc check increment`
+  passed after them.
 
 ## Moved from the draft at its consolidation
 
