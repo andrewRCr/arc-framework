@@ -543,9 +543,7 @@ describe("handleSync orchestrator matrix dispatch", () => {
     });
   });
 
-  it("rebase-in-progress surfaces guidance before refusing sync", async () => {
-    setConfig("manual");
-    setWorktree("clean");
+  function simulateRebaseInProgress(): void {
     mockAccess.mockImplementation(async (path: unknown) => {
       if (path === "/repo/.git/rebase-merge") return;
       throw new Error("path absent");
@@ -564,9 +562,14 @@ describe("handleSync orchestrator matrix dispatch", () => {
       }
       return { stdout: "", stderr: "" };
     });
+  }
+
+  it("a manual skip succeeds during a rebase, since no branch move is scheduled", async () => {
+    setConfig("manual");
+    setWorktree("clean");
+    simulateRebaseInProgress();
 
     const outcome = await captureSyncJson();
-    const stderrText = capturedStderr.join("");
 
     expect(outcome).toEqual({
       cell: "noop",
@@ -575,8 +578,26 @@ describe("handleSync orchestrator matrix dispatch", () => {
         syncInterlock: { value: "on-handoff", source: "default" },
       },
       worktree: { action: "skip", result: "skipped", detail: "not-configured" },
-      exitCode: 1,
+      exitCode: 0,
       recommendedSummaryLine: null,
+    });
+    expect(capturedStderr.join("")).not.toContain("rebase in progress");
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("a scheduled push surfaces guidance and refuses during a rebase", async () => {
+    setConfig("on-sync");
+    setWorktree("local-ahead", 2);
+    simulateRebaseInProgress();
+
+    const outcome = await captureSyncJson();
+    const stderrText = capturedStderr.join("");
+
+    expect(pushedBranchInvocations()).toEqual([]);
+    expect(outcome).toMatchObject({
+      cell: "worktree-only",
+      worktree: { action: "push", result: "blocked", detail: "rebase-in-progress" },
+      exitCode: 1,
     });
     // Under --json, diagnostics route to stderr (not to Clack) so stdout stays pure.
     expect(stderrText).toContain("Branch leg skipped: rebase in progress");

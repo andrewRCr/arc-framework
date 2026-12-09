@@ -1078,7 +1078,7 @@ export async function handleMaterialize(
         `Branch:    ${candidate.branch}`,
         `Worktree:  ${result.worktreePath}`,
         ``,
-        `Run \`arc user pull\`, then re-run session init to resume.`,
+        `Re-run session init to resume.`,
       ],
       result.advisories,
     );
@@ -1117,7 +1117,7 @@ export async function handleMaterialize(
         `Branch:    ${candidate.branch}`,
         `Worktree:  ${result.worktreePath}`,
         ``,
-        `Run \`arc user pull\` in the materialized checkout, then re-run session init to resume.`,
+        `Re-run session init in the materialized checkout to resume.`,
       ],
       result.advisories,
     );

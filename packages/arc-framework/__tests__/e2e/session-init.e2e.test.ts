@@ -1174,6 +1174,7 @@ describe("session-init E2E — request-scoped remote acquisition", () => {
       });
       expect(allHeadsReads).toHaveLength(1);
       expect(availabilityBatches).toHaveLength(1);
+      expect(commands.filter((fields) => argsFor(fields).join(" ").includes("refs/notes/"))).toEqual([]);
       const batchOids = (await readFile(trace.batchInputPath, "utf8")).trim().split("\n").sort();
       expect(batchOids).toEqual([mainOid, topicOid].sort());
 
@@ -1760,6 +1761,7 @@ describe("session-init E2E — in-repo store arms", () => {
       });
       expect(allHeadsReads).toHaveLength(1);
       expect(availabilityBatches).toHaveLength(1);
+      expect(commands.filter((fields) => argsFor(fields).join(" ").includes("refs/notes/"))).toEqual([]);
       const batchOids = (await readFile(trace.batchInputPath, "utf8")).trim().split("\n").sort();
       expect(batchOids).toEqual([mainOid, topicOid].sort());
 

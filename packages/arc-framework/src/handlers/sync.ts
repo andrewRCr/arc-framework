@@ -387,7 +387,7 @@ async function decideStoreWorktree(run: StoreSyncRun): Promise<StoreWorktreeActi
   const { leg, store, baseBranch, worktreeAction } = run;
   if (worktreeAction.kind === "skip-blocked-worktree" && worktreeAction.reason === "detached-head"
     && await isDetachedPlanningAtBase({ exec: leg.io.exec, cwd: leg.cwd, store, baseBranch })
-    && await detectRebaseSaveBlock(leg) === null) return { kind: "skip-planning-base" };
+    && await detectRebaseBlock(leg) === null) return { kind: "skip-planning-base" };
   return worktreeAction;
 }
 
@@ -429,8 +429,7 @@ function emitStoreSyncOutcome(run: StoreSyncRun, outcome: SyncOutcome): void {
 
 /** The branch leg alone, as the worktree decision directs it. */
 async function executeBranchLeg(ctx: BranchLegContext, worktree: StoreWorktreeAction): Promise<{ record: LegOutcomeRecord; failed: boolean }> {
-  const moves = worktree.kind === "push" || worktree.kind === "push-with-upstream-init" || worktree.kind === "inbound-ff-pull";
-  if (moves && await detectRebaseSaveBlock(ctx) !== null) {
+  if (isBranchMove(worktree) && await detectRebaseBlock(ctx) !== null) {
     ctx.output.log.warn("Branch leg skipped: rebase in progress; complete or abort the rebase, then run `arc sync` again.");
     return { record: rebaseWorktreeRecord(worktree), failed: true };
   }
@@ -528,9 +527,9 @@ interface BranchLegContext {
 async function execute(ctx: ExecuteContext): Promise<ExecutedOutcome> {
   const { decision } = ctx;
 
-  const rebaseBlock = await detectRebaseSaveBlock(ctx);
-  if (rebaseBlock !== null) {
-    return executeRebaseBlocked(ctx);
+  // Only a scheduled push or fast-forward can collide with a rebase; a skip proceeds.
+  if (isBranchMove(decision.worktree) && await detectRebaseBlock(ctx) !== null) {
+    return executeRebaseBlocked(ctx, decision.worktree);
   }
 
   if (decision.worktree.kind === "skip-blocked-worktree") {
@@ -544,7 +543,7 @@ async function execute(ctx: ExecuteContext): Promise<ExecutedOutcome> {
   return executeSingleLeg(ctx);
 }
 
-async function detectRebaseSaveBlock(
+async function detectRebaseBlock(
   ctx: BranchLegContext,
 ): Promise<PushabilityCondition | null> {
   const pushability = await runPushabilityStatus({
@@ -555,26 +554,26 @@ async function detectRebaseSaveBlock(
   return pushability.conditions.find((c) => c.kind === "rebase-in-progress") ?? null;
 }
 
-function executeRebaseBlocked(ctx: ExecuteContext): ExecutedOutcome {
+function executeRebaseBlocked(ctx: ExecuteContext, worktree: BranchMove): ExecutedOutcome {
   ctx.output.log.warn("Branch leg skipped: rebase in progress; complete or abort the rebase, then run `arc sync` again.");
   return {
     cell: ctx.decision.cellName,
-    worktree: rebaseWorktreeRecord(ctx.decision.worktree),
+    worktree: rebaseWorktreeRecord(worktree),
     exitCode: 1,
   };
 }
 
-function rebaseWorktreeRecord(worktree: WorktreeAction): LegOutcomeRecord {
-  if (worktree.kind === "push" || worktree.kind === "push-with-upstream-init") {
-    return { action: "push", result: "blocked", detail: "rebase-in-progress" };
-  }
-  if (worktree.kind === "inbound-ff-pull") {
-    return { action: "inbound-ff-pull", result: "blocked", detail: "rebase-in-progress" };
-  }
-  if (worktree.kind === "skip-blocked-worktree") {
-    return { action: "skip", result: "blocked", detail: worktree.reason };
-  }
-  return { action: "skip", result: "skipped", detail: "not-configured" };
+/** A worktree action that moves the branch: a push, an upstream-initializing push, or an inbound fast-forward. */
+type BranchMove = Extract<WorktreeAction, { kind: "push" | "push-with-upstream-init" | "inbound-ff-pull" }>;
+
+function isBranchMove(worktree: StoreWorktreeAction): worktree is BranchMove {
+  return worktree.kind === "push" || worktree.kind === "push-with-upstream-init" || worktree.kind === "inbound-ff-pull";
+}
+
+function rebaseWorktreeRecord(worktree: BranchMove): LegOutcomeRecord {
+  return worktree.kind === "inbound-ff-pull"
+    ? { action: "inbound-ff-pull", result: "blocked", detail: "rebase-in-progress" }
+    : { action: "push", result: "blocked", detail: "rebase-in-progress" };
 }
 
 function executeBlockedWorktree(

@@ -101,8 +101,10 @@ describe("session-init E2E — real remote-access boundaries", () => {
       const published = await git(remote, listRegistry);
       expect(published).toMatch(/^[0-9a-f]+$/u);
 
-      const bare = await runArc(["status", "--local", "--json"], client);
+      const trace = join(client, ".git", "bare-status.trace");
+      const bare = await runArc(["status", "--local", "--json"], client, { env: { GIT_TRACE: trace } });
       expect(bare.exitCode, bare.stderr).toBe(0);
+      expect(await readFile(trace, "utf8")).not.toContain("refs/notes/");
       expect(await git(client, listRegistry)).toBe("");
 
       const session = await runArc(["status", "--session-init", "--no-fetch", "--json"], client);

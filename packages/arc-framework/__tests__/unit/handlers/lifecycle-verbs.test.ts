@@ -1044,6 +1044,11 @@ describe("handleMaterialize", () => {
       expect.stringContaining("Worktree:  /repos/myrepo-feat-foo"),
       "Materialized",
     );
+    expect(mockNote).toHaveBeenCalledWith(
+      expect.stringMatching(/\nRe-run session init in the materialized checkout to resume\.$/u),
+      "Materialized",
+    );
+    expect(mockNote).not.toHaveBeenCalledWith(expect.stringContaining("arc user"), expect.anything());
   });
 
   it("dispatches an in-place materialize under `--here` after fetching the remote ref", async () => {
@@ -1075,6 +1080,11 @@ describe("handleMaterialize", () => {
       expect.stringContaining("Worktree:  /repo"),
       "Materialized (in place)",
     );
+    expect(mockNote).toHaveBeenCalledWith(
+      expect.stringMatching(/\nRe-run session init to resume\.$/u),
+      "Materialized (in place)",
+    );
+    expect(mockNote).not.toHaveBeenCalledWith(expect.stringContaining("arc user"), expect.anything());
   });
 
   it("stops the spinner and reports a materialize rejection", async () => {
