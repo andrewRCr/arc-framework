@@ -4947,6 +4947,20 @@
 
 - _Captured during:_ `store-cross-call-sharing` draft-design, third review loop, pass 4.
 
+### `[ ]` **Refresh the stale install-manifest hashes and find what lets them drift**
+- _Created:_ `2026-12-09`
+- _Id:_ `0bba96d7`
+
+- _Observation:_ At `main` `6ba21605e7`, 100 of the 155 Framework and Configurable entries in
+  `.arc/system/.internal/manifest.json` record a `pristine_hash` that differs from the installation's own render of
+  that default (`renderTemplate`, then `hashContent`, as `buildManifestFiles` computes it). Among them are files no
+  in-flight unit touched, such as `integrate-work-unit.md`, the briefs and most strategies. No check compares the
+  hashes, so the drift is silent, and `arc update` reads them as each file's unmodified default.
+- _Approach:_ Regenerate the drifted hashes from the current package source, then decide whether a commit-gate
+  check or a sync step should keep them current. `naming-conventions` refreshes only the entries it changes (its
+  notes, § Execution rules 6); its scratch `install-hashes.mts` reports the drift.
+- _Captured during:_ `naming-conventions` task 1.2, refreshing install hashes, 2026-12-09.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
