@@ -844,11 +844,12 @@ From the inbound entries:
   reads and closes at the ask that ends the first look. On a clean landing the criteria report and both reads' results
   arrive in the publication ask; with findings they arrive with the dispositions. A work unit's publication ask also
   shows the disclosure line of the lane's last local result, with the head it reviewed, or says the lane has no local
-  review: `review-evaluator-isolation` builds that line at the publish-ready result, which goes with the Candidate here
-  (Coordination; the Owner, 8:29 pm CT). The task still closes at a structured approval before any commit, so
-  `DEV-RULES.ARC` § Task interlock is not amended. One case keeps today's stop: when verification itself changed tracked
-  files, that commit needs its approval before the reads can see a head. How often that happens is not measured; if it
-  is common, verification's cleanup moves into the last implementation task so that verification only reads.
+  review: `review-evaluator-isolation` has `arc review pre-publication` add that line to its publish-ready result, which
+  goes with the Candidate here, and the ask shows it without storing it (Coordination; the Owner, 8:29 pm CT). The task
+  still closes at a structured approval before any commit, so `DEV-RULES.ARC` § Task interlock is not amended. One case
+  keeps today's stop: when verification itself changed tracked files, that commit needs its approval before the reads
+  can see a head. How often that happens is not measured; if it is common, verification's cleanup moves into the last
+  implementation task so that verification only reads.
 - Two workflows, split at publication (the Owner, 2026-12-08). One runs to the publication ask: gates, author check,
   criteria walk, both reads, the ask, fixes. One runs after it: push, checks, then the archive and the merge in the
   cadence's order. `prepare-work-unit` goes for a singleton and stays for a unit with a private delivery plan until
@@ -1625,12 +1626,14 @@ than forecast, the cut returns to the Owner with measured numbers.
   a typed stop the session takes to the Owner as accept or rerun. Nothing is written or cancelled on that refusal, so
   the cancel mark is not involved. A void of a run that counted is the lane's existing Owner-directed additional
   complete pass (`code-review` § Convergence); what holds a review open on that decision is designed here (`9021e687`,
-  `5d49a058`). That unit also builds its line at the publish-ready result of `arc review pre-publication` for a
-  singleton Candidate: the last local result's line among the standard lane's attempts, with the head it reviewed, or
-  that the lane has no local review (the Owner, 8:03 pm CT, in that unit's session; its own fix check on that text had
-  not returned when its session relayed it at 8:06 pm CT). This unit removes that result with the Candidate for a
-  singleton, so it carries the line into the publication ask (The sequence up to publication; the Owner, 8:29 pm CT). So
-  this unit's asks carry one new stop and one new line, and the two units meet at that one result.
+  `5d49a058`). That unit also has `arc review pre-publication` add its line each time it writes a publish-ready result
+  for a singleton Candidate, as a display field that is stored nowhere: the last local result's line among the standard
+  lane's reviews of the Candidate and the Candidates it superseded, with the head it reviewed, or that the lane has no
+  local review (the Owner, 8:03 and 8:29 pm CT, in that unit's session, as its session relayed it at 8:06 and 8:33 pm
+  CT; that unit's second fix check on the text had not returned). This unit removes that result with the Candidate for a
+  singleton, so it carries the line into the publication ask, shown and not stored (The sequence up to publication; the
+  Owner, 8:29 pm CT). So this unit's asks carry one new stop and one new line, and the two units meet at that one
+  result.
 - This unit's build rewrites `DEV-RULES.PROJECT` § Hosted CI before verification attests (The head-bound model). While
   `guidance.ARC` owns edits to the rule files, that edit goes through the project manager.
 
