@@ -84,8 +84,9 @@ This unit's own design.
 ### Decided
 
 - **A limit is a hang detector** (Owner, 7:20 am CT 2026-12-09). Limits are derived from measured hosted durations
-  with a stated margin wide enough for the nightly spread, so a slow night changes a margin and not a verdict. A case whose passing time nears its limit is flagged to be sped up, split, or moved up a class
-  with evidence (below). A stage getting slower surfaces through `test-cost-budgets`, not through case limits.
+  with a stated margin wide enough for the nightly spread, so a slow night changes a margin and not a verdict. A case
+  whose passing time nears its limit is flagged to be sped up, split, or moved up a class with evidence (below). A
+  stage getting slower surfaces through `test-cost-budgets`, not through case limits.
 - **One factor per platform, over a few named classes** (Owner, 7:51 am CT 2026-12-09). Each limit is its class's
   value times its platform's factor. About four named classes replace the roughly 17 distinct literal values declared
   today. Per-file factors and per-case derived limits were set aside: they buy tighter hang detection, which no goal
