@@ -1,0 +1,514 @@
+```yaml
+findings:
+  - title: "Incomplete work lacks a finite, unambiguous lane exit"
+    severity: major
+    locus: >-
+      Rule 7 and The verbs, draft lines 277–283 and 340–354.
+    evidence: >-
+      .arc/system/methods/adversarial-review.md, Bounded orchestration and reuse, requires changing an
+      unfinishable assignment and reporting incomplete coverage with a finite continuation when no honest
+      split helps. .arc/system/methods/review-chunking.md explicitly allows an irreducible large closure.
+      Rule 7 offers the child another issuance or a split. Only the aggregate gets an incomplete end. In
+      runtime/local-attest-command.ts, `attestLocalReviewFromWorkingState` ends a failed attempt, while
+      partial returns not-attestable and unavailable also releases the root. Right-sizing D2.8 makes
+      cancellation before a recorded result eligible for replacement, while attested failure still blocks.
+    rationale: >-
+      Cause — a series result and the prepared lane attempt can end differently. A single inseparable file
+      can exceed its reader’s capacity. Repeating it unchanged, stopping with the attempt pending,
+      cancelling, and recording terminal failure have different retry, approval and accounting consequences.
+      Specify the incomplete exit for irreducible children and the lane fate of an incomplete aggregate.
+      Distinguish recoverable unavailability. Preserve findings and the gap. No extra evaluator tier is
+      needed.
+    fails: >-
+      Readiness 1, design-audit failure behavior and source-grounding propagation.
+  - title: "A cancelled or failed series can strand findings from an accepted child"
+    severity: major
+    locus: >-
+      The series and rule 7, draft lines 241–245 and 277–283.
+    evidence: >-
+      In review-input/neighbours/draft-review-evaluator-isolation.md, Every way a run ends, findings without
+      a recorded producer go through standalone triage after the review, and a child incorporated in a
+      recorded aggregate is triaged once there. `cancelLocalReviewCommand` and the failed branch of
+      `attestLocalReviewFromWorkingState` end the lane attempt without a receipt. Rule 7 hands on replaced
+      and refused reports.
+    rationale: >-
+      Cause — acceptance by the series is mistaken for incorporation into a producer. Let a child return a
+      material finding, then cancel before the aggregate runs. That child was accepted, never replaced or
+      refused, and never incorporated. Keeping a hash-named copy does not bring its finding to anyone.
+      Define the fate of accepted, unincorporated reports on every receiptless end, including stale
+      retirement, and keep duplicate findings out of the ordinary response.
+    fails: >-
+      Design-audit failure behavior and source-grounding propagation of the no-producer routing rule.
+  - title: "A retired assignment’s late report can displace its valid replacement"
+    severity: major
+    locus: >-
+      Rules 2 and 3, The verbs / replace, and Limits / duplicate launch, draft lines 255–263, 350 and
+      424–425.
+    evidence: >-
+      Rule 2 orders a new issuance for the scope whenever a submitted report fails currency. Rule 3
+      preserves the current issuance until answered or retired, and retires it only for changed inputs or a
+      replacement. Limits prices a duplicate launch as just one wasted run.
+      .arc/system/methods/adversarial-review.md, Bounded orchestration and reuse, preserves unaffected
+      completed work.
+    rationale: >-
+      Cause — stale submission and stale current reader have the same remedy. After A1 is replaced by A2, A1
+      can report after A2 and its seam have finished. Reissuing A discards valid work. Refusing A1 and
+      handing on its findings preserves it. Conversely a current B that discloses reading A1 really does
+      need reissue, including B’s dependents. Settle which assignment is affected. Incidence is unmeasured
+      and requires a late report or an ambiguous dependency. Cost ranges from no fresh read for the late
+      submission to the affected reader chain, possibly the aggregate.
+    fails: >-
+      Readiness 1, design-audit failure behavior and proportionality (disproportionate-rigor).
+  - title: "A required prior need not have one identifiable owning path"
+    severity: major
+    locus: >-
+      Rules 1 and 4, The stages / Scope, and Binding / A chunked fix read, draft lines 249–254, 264–267,
+      304–310 and 372–374.
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/core/finding-records.ts accepts free text in
+      `ReviewFindingLocusSchema`. `IncrementalReviewScopeSchema` in core/incremental-review-scope.ts carries
+      the prior’s producer, ID and that text. In
+      review-input/evidence/standard-pass-8-fix-check-1/local-prepare-result.json, AGG-04 mixes full paths,
+      bare filenames and a symbol. .arc/system/methods/review-chunking.md assigns a prior to the seam when
+      no chunk contains its locus. The neighbouring right-sizing spec D2.6 excludes priors outside the fix
+      read.
+    rationale: >-
+      Cause — path ownership doubles as the test of which priors are owed. A symbol-only locus can have no
+      path owner. A multi-file prior can be assigned to an owner of just one of its sites. Refusing the
+      whole series, asking the session to resolve the sites, and silently treating one site as sufficient
+      produce different coverage. Fix the set of owed prior IDs from the range supplier before partitioning.
+      Specify who resolves ambiguous loci and when a seam must cover multiple sites or the read must stop.
+      The representation can stay open.
+    fails: >-
+      Readiness 1 and design-audit coverage and compatibility.
+  - title: "Correction reads can omit the required search for sibling defects"
+    severity: major
+    locus: >-
+      Rule 1, rule 9, The stages / Evaluator and Binding / A chunked fix read, draft lines 249–254, 292–296,
+      311–318 and 372–374.
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts, `localReviewerInstructions`
+      requires a sibling search over the complete change set, beyond the correction range, while forbidding
+      wholesale re-review of the earlier range. It also distinguishes the delta-check axes from the
+      fix-check axes. `projectLocalReviewGuidance` supplies the rubric portion.
+      review-input/evidence/standard-pass-8-fix-check-1/build-fix-check.mjs explicitly puts propagation in
+      the child and seam briefs. The pre-pass capture `c134567b` conditions scoping on retaining regression
+      context. Right-sizing D2.6 later changes what a fix read reports.
+    rationale: >-
+      Cause — partition ownership of known sites is used to define a search for as-yet-unknown recurrences.
+      Suppose an unchanged site in the previously reviewed part of the change repeats the defect being
+      fixed. A driver can faithfully partition the correction range, filter all the pointers, and reconcile
+      every returned finding while assigning nobody that search. Another can assign a targeted cross-range
+      check. Settle who owns that search and which correction instructions survive scoping under each range
+      supplier. This requires no second whole-target review.
+    fails: >-
+      Readiness 1, design-audit partial efficacy and source-grounding propagation of the shipped correction
+      rule.
+  - title: "Read coverage is not resolved when a report both claims completion and names an omission"
+    severity: major
+    locus: >-
+      Rules 1, 4 and 7 and The stages / Report, draft lines 249–254, 264–267, 277–283 and 318–325.
+    evidence: >-
+      review-input/evidence/standard-pass-8/audit-reports.mjs rejects missing rubric dimensions and nonempty
+      unreviewed lists. Its audit-scoped-unreviewed.mjs accepts a complete report only after classifying
+      every named omission as outside the assigned scope. .arc/system/methods/code-review-standard.md, Clean
+      rule, requires complete coverage and explicit treatment of every effective dimension. A partition with
+      exact union can receive either report. In that round’s progress.json, S01 and S02 have four and five
+      such notes respectively.
+    rationale: >-
+      Cause — coverage of the assignment and coverage returned by its reader are different facts. A report
+      may name a genuine in-scope gap, or it may truthfully list sibling files it was never assigned. A
+      boolean-only check, rejection of all omissions, and a scope-relative reconciliation give different
+      readiness for the seam. Require explicit in-scope gaps, ambiguous coverage or missing effective
+      dimensions to block completion, and allow demonstrably out-of-scope notes. This uses what the report
+      states, within the attention limit.
+    fails: >-
+      Readiness 1 and design-audit efficacy of the coverage proof.
+  - title: "A proofless historical receipt can exhaust the allowance for its replacement"
+    severity: major
+    locus: >-
+      Rule 6, The verbs / Resume, and Spec obligations / reading a chunked receipt without the member, draft
+      lines 272–276, 352–354 and 443–444.
+    evidence: >-
+      `replayCompletedNativeLocalAdmission` in runtime/local-completed-replay.ts returns review-complete for
+      an existing matching complete clean receipt. `reduceLocalReceipt` in runtime/reduce-command.ts reports
+      advisory-complete for that clean receipt. `validateTerminalPassProgress` in
+      policy/review-policy-driver.ts rejects a terminal attempt that has chunkSeriesComplete false.
+      policy/incremental-coverage-basis.ts, `resolveCoverageChain`, consumes the earlier complete producer
+      when validating later corrections. review-input/neighbours/spec-review-signal-convergence.md says
+      completed logical passes and adequate coverage are distinct. That spec expressly preserves historical
+      spend without granting current-target clearance.
+    rationale: >-
+      Cause — the status of the old proof is specified but its effect on replay and retry authority is
+      missing. A clean pre-upgrade receipt can already have spent the last authorized pass. Replaying its
+      old clearance, rechristening it as a free retry, and retaining its historical spend while requiring
+      fresh coverage produce different decisions. State how to preserve the shipped spend rule, whether
+      descendants still have a usable starting point, and how a lane at its ceiling obtains a newly
+      authorized read. Preserve the original findings and dispositions.
+    fails: >-
+      Readiness 1 and design-audit compatibility.
+  - title: "A chunked admission with no eligible series has no defined continuation"
+    severity: major
+    locus: >-
+      Rules 1, 6 and 9, The verbs / Resume, and Binding in either landing order, draft lines 249–254,
+      272–276, 292–296 and 352–370.
+    evidence: >-
+      `resolveStablePendingLocalReplay` in
+      packages/arc-framework/src/scripts/review-gate/runtime/local-pending-replay.ts restores the saved
+      scope on a prepare retry. `requireConsumedReviewRetryAttempts` in core/conditional-retry-contract.ts
+      rejects a changed scope on retry of a consumed grant. `cancelLocalReviewCommand` records terminal
+      failure without a receipt. review-input/neighbours/spec-local-review-default.md, Scope boundary / The
+      cancel rule, records the same-head restriction before right-sizing. Rule 1 also produces no series for
+      an empty or unestablished surface. Right-sizing D1.3 and D1.8 distinguish a proved carry from an
+      unavailable comparison.
+    rationale: >-
+      Cause — new proof is mandatory for first publication, but old pending work is ineligible to create it.
+      On the same head, another prepare can replay the ineligible admission and whole-target can change the
+      grant’s terms. Specify the continuation and fate of any consumed approval for already-pending work,
+      including a previously admitted chunked Errand. State when a replacement chunked preparation works and
+      when a new decision is necessary. No Errand driver is required. Give fresh admissions that turn out
+      empty or indeterminate a compatible lane exit too. A failed inventory supplies no evidence for a
+      carry.
+    fails: >-
+      Readiness 1 and design-audit rollout and recovery.
+  - title: "The stored-format inventory omits the inputs saved at prepare"
+    severity: major
+    locus: >-
+      The series, rules 9–10 and Coordination / frontline-lane-removal, draft lines 235–239, 292–300 and
+      531–533.
+    evidence: >-
+      `publishLocalReviewPreparation` in core/local-prepare.ts writes the rendered reviewerInstructions.
+      `LocalReviewStateSchema` in core/operation-state-schema.ts has guidance and the admitted correction
+      scope, without structured fixed pointers or incremental basis. `ReviewInFlightRecordSchema` in
+      core/in-flight-state-schema.ts embeds the strict local state. hosts/local/operation-state-store.ts
+      also parses the operation on the repository arm.
+      review-input/neighbours/draft-frontline-lane-removal.md, Delivery shape / The cut, assigns the format
+      boundary to store-format-boundary, which can land before the lane deletion. `LocalOperationStateStore`
+      on the repository arm names its file from the operation ID alone, whereas
+      `nativeReviewInFlightRecordName` also takes an owner UID.
+    rationale: >-
+      Cause — the rollout inventory starts at the first chunk verb, after the new persistence obligation has
+      already arisen. Adding the prepare inputs to existing records affects older readers and sweeps.
+      Starting the series only at the first chunk verb cannot preserve the earlier transient inputs by
+      itself. Include the prepare-time persistence in the compatibility rule whichever representation the
+      spec chooses, and key rollout to the extracted boundary being in main. An old operations or in-flight
+      sweep does not enumerate the new series namespace. It can refuse a new member of a strict format it
+      already reads. Those cases have different consequences.
+    fails: >-
+      Readiness 1 and source-grounding of the complete format inventory and its owning unit.
+  - title: "The stale-retirement count cannot measure how many chunked passes were redone"
+    severity: major
+    locus: >-
+      Decisions / A head that moves and Limits / A head that moves mid-series, draft lines 159 and 406–413.
+      Prior finding F4 was rejected.
+    evidence: >-
+      In runtime/local-attest-command.ts, `attestLocalReviewFromWorkingState` checks `confirmTarget` before
+      and after publication.
+      packages/arc-framework/__tests__/unit/scripts/review-gate/runtime/local-attest-command.test.ts
+      explicitly expects a retained receipt on the second check. In runtime/local-pending-replay.ts,
+      `retireStalePendingAdmission` rechecks target and receipts and can retire a pending prepare before the
+      first chunk call. `confirmLocalReviewTarget` compares the whole target for a change set and only
+      verifies member commits for a delivery target. `incrementalBasis` in policy/review-next-pass.ts can
+      return null even after a retained result.
+    rationale: >-
+      Cause — a stale admission is used as a census of lost chunk work. An unstarted prepare or a base-only
+      target change can increment the count. A head moving across publication leaves a receipt for the old
+      head and no stale pending retirement. It does not guarantee an incremental successor. Preserve the
+      published result, distinguish observed pre-publication staleness from the later current-target
+      decision, and qualify the metric on which the project manager would escalate. A head that moves away
+      and back between observations is invisible. The immutable reviewed bytes still match on return, so no
+      historical watcher is needed. The incidence of a move in the publication window is unmeasured. The
+      additional cost after publication ranges from no lost work on the old target to a fresh check or a
+      full pass on the new one, as the applicable policy directs.
+    fails: >-
+      Readiness 1 and source-grounding of the redo policy and its escalation measure.
+  - title: "The common-ancestor edge rule concentrates work the prototype distributed"
+    severity: major
+    locus: >-
+      The stages / Scope, Alternatives and Grooming Status, draft lines 23–24 and 304–310.
+    evidence: >-
+      In review-input/evidence/standard-pass-8/build-seams.mjs, the four top seams own cross-domain edges by
+      consumer, including edges to other top groups. Joining partition.json edges to seam-manifest.json
+      leafScopes gives 2,252 edges whose endpoints belong to different top groups. In a tree with the four
+      recorded groups as siblings, every one goes to the root under the proposed rule.
+      .arc/system/methods/review-chunking.md calls for bounded local and higher seams.
+      .arc/system/methods/adversarial-review.md requires decomposition to reduce the parent’s attention
+      burden too. The recorded inventory is 3,845 edges across 40 primary chunks, 13 local seams and four
+      top groups.
+    rationale: >-
+      Cause — exclusive edge ownership is equated with inspection at the common ancestor. The charter
+      requires one responsible reviewer per boundary and complete reconciliation. The prototype supplies a
+      cheaper alternative for this real partition: assign bounded use-site questions to the consumer-side
+      seam, name the external declaration, and have the parent reconcile summaries and residual questions.
+      Retain the rooted hierarchy and the exact edge inventory. Either permit that allocation or justify the
+      marginal benefit and bounded workload of compulsory common-ancestor inspection. This changes an
+      in-scope design choice.
+    fails: >-
+      Proportionality (disproportionate-rigor), existing-substrate composition and design-audit fit. See
+      .arc/system/rules/DEV-RULES.ARC.md § Proportionality.
+  - title: "Running the guard grants more authority than the stated closure loss covers"
+    severity: major
+    locus: >-
+      Rule 8, Limits / A guard the change under review edits, and Scope boundary, draft lines 284–291,
+      416–420 and 513–515.
+    evidence: >-
+      packages/arc-framework/src/handlers/check/run.ts, `executeSelectedCheck`, sends a routed check to the
+      configured runner and otherwise executes natively. .arc/system/arc-checks.yml declares both kinds. The
+      draft proposes local execution with the session’s access from the reviewed tree.
+      `createLocalReviewSourceDescriptor` places the tree in the shared Git common directory, and
+      `GitCommonStatePublisher` uses that directory for ARC’s records. The candidate can affect guard code
+      or its declaration before the partition is accepted.
+    rationale: >-
+      Cause — the draft prices execution of candidate-controlled code solely as a potentially wrong edge
+      list. A project may route its ordinary checks away from the reviewing session. The proposed local
+      guard can affect review-state integrity and other data accessible to that session. State whether the
+      candidate’s declaration itself grants those privileges and record the actual loss, frequency and
+      limits of the deferred base-binding remedy. A guard or dependency changed earlier in the branch need
+      not appear in this correction range. If local execution is not authorized, the existing unchecked
+      continuation is available. This finding requires no sandbox or base-binding implementation in this
+      unit.
+    fails: >-
+      Design-audit trust boundary and source-grounding of the limit.
+  - title: "A distinct writer ID does not enforce the pass’s declared evaluator profile"
+    severity: major
+    locus: >-
+      Rule 5 and The stages / Evaluator and Report, draft lines 268–271 and 311–324.
+    evidence: >-
+      .arc/system/methods/adversarial-review.md, Bounded chunk-series carrier mode, requires a stable
+      evaluator profile across chunks and seam.
+      review-input/evidence/standard-pass-7-fix-check-7/audit-reports.mjs checks the configured model and
+      effort alongside freshness. In core/local-review-result.ts, `LocalReviewEvaluatorResultSchema`
+      distinguishes evaluatorIdentity from reviewRunId. `createLocalReviewReceipt` matches the aggregate’s
+      identity to the request.
+    rationale: >-
+      Cause — writer uniqueness and evaluator kind are separate requirements. A seam can declare a different
+      profile from its child while both supply unique run IDs and valid disclosures. One driver accepts it,
+      another requires replacement. Carry the stable-profile requirement into scoped instructions and settle
+      the response to an observable mismatch. Proof of the process actually launched stays within the relay
+      limit.
+    fails: >-
+      Readiness 1 and source-grounding propagation of the bounded carrier rule.
+  - title: "The upstream partition seed has no owner in the proposed verbs"
+    severity: major
+    locus: >-
+      Purpose, Rule 1, Scope, The verbs / next and Inbound / f5b2bdc9, draft lines 7–12, 249–254, 304–310,
+      344–348 and 542–545.
+    evidence: >-
+      review-input/neighbours/spec-review-chunking.md, Proposed Design / Seed and Forward-compat (procedure
+      substrate), places the deterministic seed, closure-leak and coverage checks in this follow-on.
+      .arc/system/methods/review-chunking.md says to seed from logical commits and the module tree. `next`
+      returns the mandatory paths and prior findings. Every listed verb starts with that inventory or an
+      already authored partition. review-input/evidence/standard-pass-8/build-partition-draft.mjs actually
+      extracts initial groupings and commit votes before judgment.
+    rationale: >-
+      Cause — the input inventory is treated as the entire mechanical preparation for partition judgment.
+      One builder can require the session to reconstruct commit and module groupings each round. Another can
+      return those exact-target inputs with the inventory. The former leaves an expressly handed-off verb
+      gap despite meeting all ten rules. Either preserve that small deterministic input or explicitly retire
+      or transfer the upstream obligation. The session can still draw every boundary. No clustering engine
+      or extra verb is implied.
+    fails: >-
+      Readiness 1 and source-grounding propagation of the upstream handoff.
+  - title: "The lane interface has no qualifying ADR disposition"
+    severity: minor
+    locus: >-
+      ADR dispositions, draft lines 211–224, especially the two final `none` entries.
+    evidence: >-
+      The proposed ADR expressly includes tree structure and reuse. For the right-sizing seam, the stated
+      reason for `none` is only that the other unit records the interface.
+      .arc/system/methods/assess-draft-readiness.md, The bar, requires a named qualifying ADR or one of the
+      permitted grounds for `none`. .arc/reference/strategies/arc/strategy-adr-methodology.md, When to Write
+      an ADR, includes system structure and external contracts. Rule 9 also adds a new prepare refusal even
+      though the vehicle disposition says no behavior changes.
+    rationale: >-
+      Cause — recording an interface in a spec is treated as an ADR disposition. The new series-to-launch
+      handoff and unchanged retry terms have different architectural weight from verb spelling. Include the
+      relevant interface and admission decision in the ADR already planned, cite a qualifying ADR that
+      covers them, or give a qualifying reason for `none`. No additional document is necessary.
+    fails: >-
+      Readiness 4 (needs-detail).
+  - title: "correction: The currency examples omit harness-loaded reports"
+    severity: minor
+    locus: >-
+      Rule 2, its spec obligation and the cost of re-reading, draft lines 255–259 and 436–437.
+    evidence: >-
+      review-input/neighbours/draft-review-evaluator-isolation.md, The disclosure and its final spec
+      corrections, distinguishes self-found, harness-loaded, procedure-assigned and caller-directed reports.
+      A harness-loaded report can count as independent and need not include the writer’s run ID. The draft’s
+      operational list is handed or disclosed as found. Its spec obligation covers found reads.
+    rationale: >-
+      Cause — the examples enumerate fewer origins than the governing rule. The universal requirement that
+      every same-series report read must be current already settles the safety decision. Include
+      harness-loaded reports explicitly in the spec obligation so that an independent label or absent writer
+      ID is never mistaken for evidence that the report was unrelated. An unresolved reference calls for the
+      existing re-read rule.
+    fails: >-
+      Source-grounding propagation of isolation’s disclosure vocabulary. The currency decision itself holds.
+  - title: "correction: The prototype and checkout capture establish less than the draft attributes to them"
+    severity: minor
+    locus: >-
+      Grooming Status / Depth and Class, Entry Read / What the agent scripts today, and Concurrency, draft
+      lines 21–24, 106–119 and 395–403.
+    evidence: >-
+      In review-input/evidence/standard-pass-8, build-partition-draft.mjs seeds the partition from an
+      earlier one and uses commit votes, build-seams.mjs computes seam ownership, and retire-launch.mjs
+      refuses to retire an already audited scope. The fix-check builder emits its partition as JSON from
+      code. In review-input/inbound-chunk-scope-binding.before-pass.md, `bbb12236` saw four checkouts at one
+      head surviving a sibling unit’s integration, with scope carried separately. It does not identify all
+      four as one checkout per chunk of one pass.
+    rationale: >-
+      Cause — a stage-level precedent is promoted to evidence for each mechanism and for the origin of all
+      four checkouts. Credit the observed partitioning judgment and generated manifests. Treat replacement
+      of accepted readers and the proposed edge allocation as design choices. The evidence still establishes
+      repeated translation work and supports avoiding a checkout per chunk.
+    fails: >-
+      Source-grounding, external evidence and restored pass-1 F27. The driver and one-root choice survive
+      the corrections.
+  - title: "correction: The entry read overstates when policy, measurement and root release take their stated paths"
+    severity: minor
+    locus: >-
+      Entry Read / The seed against today’s code, draft lines 80–103, and The verbs / Resume, lines 352–354.
+    evidence: >-
+      Under packages/arc-framework/src/scripts/review-gate, `correctedTerminalRequest` constructs corrected
+      input for terminal evidence validation. `bindReviewPolicyEvidence` does not unconditionally set the
+      flag on its successful path. `resolveReviewPolicy` returns chunk-pending only when its earlier exits
+      do not apply. `resolveReviewChunkingCommand` skips `resolveChangeStats` when automatic consideration
+      is disabled, and `resolveReviewChunkingPolicy` derives advice. `canRelease` protects ordinary
+      owner-aware release. `sweepLocalReviewSources` can reap an expired pending source.
+      `resumeLocalReviewFromWorkingState` returns suspended/wait on its live pending path and has separate
+      receipt, stale and failure exits. `DispositionReportItemSchema` in core/disposition-records.ts and
+      `ReviewFindingContentSchema` in core/finding-records.ts accept no chunk label. The current state claim
+      holds once both actors are named.
+    rationale: >-
+      Cause — a filename, command or representative branch stands in for the executing symbol and its
+      preconditions. Name the actors and qualify the paths. The receipt remains the correct proof carrier,
+      the change-size signal remains advisory, and physical root release remains distinct from ending the
+      series.
+    fails: >-
+      Source-grounding, behavior-grade and named actor. No change to those decisions.
+  - title: "correction: The neighbouring specs make narrower commitments about chunked review and rendering"
+    severity: minor
+    locus: >-
+      Problem / Motivation, Entry Read / From the neighbouring units, The stages / Attest and Inbound, draft
+      lines 37–40, 123–127, 330–338 and 554–560.
+    evidence: >-
+      review-input/neighbours/spec-review-orchestration-right-sizing.md D2.5 groups large finding sets and
+      permits either a stable identity or a display label mapped back to it. Its delivery section expressly
+      names three review chunks and a seam. review-input/neighbours/spec-local-review-default.md D9
+      establishes one work unit and describes a small line forecast. Neither D9 nor that spec’s verification
+      record commits its own review to a chunked partition.
+    rationale: >-
+      Cause — a compatible local choice is described as the other unit’s commitment. Attribute grouping and
+      rendering to D2.5 on its actual terms. Attribute any separate decision about how local-review-default
+      itself would be reviewed to evidence that says so, or omit it. One durable identity and the
+      right-sizing example still stand.
+    fails: >-
+      Source-grounding, neighbouring-record claims. No driver decision depends on requiring one display
+      spelling or a second example.
+withstood:
+  - >-
+    The end-to-end success signal clears readiness criterion 2. A real pass goes from partition to scoped
+    instructions, replacement, aggregate attest and a grouped findings ask. A run before the project guard
+    lands can demonstrate that machine closure is explicitly unchecked.
+  - >-
+    The supplied pre-pass list has eight distinct entries. The current Inbound section accounts for each,
+    including the explicit supersession of 7c67f7a7’s manual path and the split of 104d9860. The meta names
+    review-chunking and review-evaluator-isolation as dependencies. Accounting for a capture is distinct
+    from proving that its full behavior was incorporated.
+  - >-
+    One aggregate is the right authority boundary. .arc/system/methods/code-review.md, Local operation, and
+    review-input/neighbours/spec-review-signal-convergence.md, Logical passes and coverage, support one
+    terminal producer and one logical attempt. Per-chunk receipts and a second reducer would add authority
+    and recovery states without helping the stated goal. The standards also support keeping hosted review
+    whole and merge units separate.
+  - >-
+    The receipt is the common durable record. `bindReviewFamilyPorts` selects native family ports only with
+    off-branch state. `publishLocalReviewReceipt` otherwise appends to the repository ledger.
+    `publishResumeReceipt` can republish an existing receipt without a live series. Rule 6’s
+    first-publication versus replay distinction repairs pass-1 F3.
+  - >-
+    The current identity has the stated gap. `LocalOperationIdentityPreimageSchema` carries scope mode and
+    coverage admission. `LocalPrepareRequestSchema` and `ReviewReceiptV2Schema` carry no per-chunk
+    assignment. The choice to bind the aggregate to the series preserves the existing operation identity and
+    source authority.
+  - >-
+    At a fixed target, reuse is bounded by the composed inputs and reports actually read. Changing a
+    question or annotation invalidates its reader. Changing a disjoint scope need not restart an unaffected
+    seam. An unresolved same-series dependency calls for a reread, and a definitely unrelated report stays
+    within isolation’s jurisdiction. Issuance replay, the digest representation and concurrency control are
+    legitimate spec obligations.
+  - >-
+    Whole-file ownership, mandatory conflict paths, explicit path treatments, and semantic questions even
+    with no import edge fit the review-chunking method. `classifyPathTreatment` takes the owning unit and
+    projection context. Right-sizing D1.3 and D1.8 supply the immutable comparison; D2.6 supplies its fix
+    read. The review-projection strategy’s whole-file rule applies when projecting a stack. The series can
+    adopt that grain without making a chunk a merge unit.
+  - >-
+    The aggregate index has a real workload to serve. SHA-256 over the copied report bytes matched the
+    recorded audit for 59/59 reports in standard-pass-8, 8/8 and 5/5 in its two fix checks, and 12/12 in
+    standard-pass-7-fix-check-7. Those totals include the aggregate. Pass 8’s 58 child reports contain 95
+    findings. The fourth pass’s progress records 61 launches and the 242 earlier pointers in 66,516
+    characters. The index, links to complete reports, scoped context and whole-file assignment each have a
+    concrete use.
+  - >-
+    The disclosure design preserves evaluator-authored answers, distinct run identities and the
+    same-evaluator correction of a missing statement. Isolation’s two assigned-report checks still run at
+    attest. The isolation table identifies child summaries as assigned and treats session-authored material
+    according to its contents. Labelling each composed section’s writer supports that distinction. Roster
+    completeness is a separate series guarantee. No new launch service or attention attestation is needed.
+  - >-
+    The relay and attention limits are accurately distinguished. The series can witness its issued inputs,
+    accepted bytes and roster. It cannot establish what a session actually delivered or what a reviewer
+    read. The draft states the loss and unmeasured incidence for both. The launch draft only closes relay on
+    a process ARC starts. Nothing in that draft promises proof of attention or sandbox confinement.
+  - >-
+    Reusing one root per operation creates no checkout for a chunk. `createLocalReviewSourceDescriptor` and
+    `nativeReviewInFlightRecordName` explain why root lifetime can differ from an owner’s series. The
+    root-placement draft explicitly leaves the report location and checkout cap to this unit. Returning the
+    cap for reconsideration if placement changes is proportionate. Exact prompts kept by the session and
+    exact returned reports kept outside the root match adversarial-review’s retention rule.
+  - >-
+    The guard’s partition-specific input and result justify a separate setting. `OrdinaryCheckSchema` allows
+    checks without a gate deadline. Rule 8 distinguishes a leak, an invalid or failed invocation, explicitly
+    proceeding unchecked, and an absent guard. A failed invocation can be retried for an environmental
+    problem without changing the target. Coverage disclosure and seam judgment also work for prose and for
+    boundaries outside the guard’s reach.
+  - >-
+    The stages form an internal series under one lane launch. Right-sizing D1.2, D2.6, D2.8 and D2.12
+    support the head binding, read range, cancellation terms and outer continuation. `localRetryContract`
+    pins source and coverage but has no partition. A new partition of the same mandatory surface does not
+    itself change the authorization. Delivery members keep their pinned commit pair under
+    `confirmLocalReviewTarget` until delivery-rebuild-continuity. A new chunked Errand is refused before
+    admission.
+  - >-
+    An immutable look-qualified ID, a scope group and a locator into the aggregate and merged children
+    address the hand-kept finding map. `reportEntries` currently joins producer findings to dispositions by
+    finding ID and numbers the displayed rows. D2.5 permits rendering through that durable mapping. A
+    cross-group merge has an explicit aggregate group. A field name or locator encoding can wait.
+  - >-
+    The project’s .arc/system/methods/assess-boundary-fit.md treats about 10,000 changed lines as a decision
+    trigger. The draft records a hold-whole decision, gives a review plan by stages with a seam and calls
+    for a new forecast at spec. The right-sizing spec likewise calls for three chunks and a seam in its own
+    review. There is no rule that the forecast alone forces a split. The planned ADR now explicitly covers
+    both the seam tree and reuse after repartition. The four method files named for coordinated edits
+    currently match their shipped package copies byte for byte.
+not-checked:
+  - >-
+    Readiness criterion 3 cannot be verified from this snapshot. The provided list is the before-pass copy.
+    The clone has no refs/arc records or live work-unit inbox from which to verify the required zero pending
+    count. The eight historical dispositions can be checked. A live zero cannot be inferred from them.
+  - >-
+    The recipient inbox records for 56906d2a, 76e6fd86, 86f00399, 79145738, 8b383867, 8f59c7c2 and cf6a71da
+    are not supplied. The neighbouring drafts substantiate several division-of-work claims and mention some
+    IDs, but cannot confirm the exact routed entries or their acceptance. The personal guard and moved-head
+    captures f11f9f52 and 9ce486c9, the promised per-drain monitoring, the quoted chunked-delivery cohort
+    record and independent records of session approvals were unavailable within the permitted material. No
+    author-side file was opened to fill those gaps.
+  - >-
+    The supplied external evidence is four rounds of scripts and outputs plus standard-pass-4/progress.json.
+    The full 47-directory, 323-script census, the cited pass-1 fix-map, and the fourth pass’s report bodies
+    cannot be independently audited from this copy. The local review checks used read-only source traces,
+    JSON joins and hashes. The proposed driver and its future cross-unit integrations do not exist here to
+    exercise end to end.
+verdict: "Not formalization-ready at artifact scope. Runner independent. Author-side session files loaded: none."
+```
