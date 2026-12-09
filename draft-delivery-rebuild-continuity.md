@@ -99,9 +99,10 @@ recorded beside the original, never edited into agreement.
       when new resolutions per stack are more than occasional. Members go through the driver by default; a member
       built by hand with Git is not observed and not counted.
 
-   What the project loses: a conflict the top's base merge already resolved is resolved again per member where `rerere`
-   holds no match (about a third of recorded refresh and absorption merges carried a resolution) — reduced, not gone. It
-   comes back when `history-policy` makes the top rewritable, so members become interior refs, on the trigger above.
+   What the project loses: a conflict the top's base merge already resolved is resolved again per member where
+   `rerere` holds no match (about a third of recorded refresh and absorption merges carried a resolution) — reduced,
+   not gone. It comes back when `history-policy` makes the top rewritable, so members become interior refs, on the
+   trigger above.
 
 2. **Where the driver and the inert projection layer go.** Decided (the Owner, 8:33 am CT, "yes, ok, agreed", relayed by
    `project-manager.ARC`): this unit takes a thin member-authoring driver, which runs Git, stops on conflict and
@@ -124,8 +125,8 @@ addition), `e0d8ddaa` (the bound-reopen end-to-end case on the store), `be3bf08d
 (the applicability stop goes) and `24b22b95` (the Candidate response's index read goes; verify). Admitted and folded:
 `b082df4c`, `fc876e9d`, `71f74dd2` (fork 3).
 
-**Next:** consolidate the draft around the map, re-derive the spec from
-it, and run a full adversarial pass.
+**Next:** consolidate the draft around the map, re-derive the spec from it, and run a full adversarial pass. The
+hosted-read and stop parts of the head-bound move wait for right-sizing's spec review.
 
 ---
 
