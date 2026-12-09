@@ -4865,6 +4865,20 @@
 - _Captured during:_ `review-orchestration-right-sizing`'s `create-spec`, the second narrow check of the open
   question's answer (the Owner, 2026-12-08, 8:29 pm CT).
 
+### `[ ]` **Move format and procedure out of the six other ARC skills over 2 KB**
+- _Created:_ `2026-12-09`
+- _Id:_ `c38da38f`
+
+- _Observation:_ A harness re-injects a skill's whole body each time it runs and after each later compaction.
+  `arc-inbox` shrank from 6,197 to 4,593 bytes once `arc route` took over the entry's shape and field grammar, in the
+  `route-entry-grammar` Errand. Six skills remain over 2 KB: `arc-task-review` (4,086), `arc-design-audit` (2,897),
+  `arc-amend-design` (2,881), `arc-task-audit` (2,476), `arc-commit` (2,289) and `arc-errand` (2,178).
+- _Approach:_ for each skill, keep what is judgment; move what is format or procedure to the command or the method the
+  skill already names.
+- _Captured during:_ the `route-entry-grammar` Errand (from entry `060380b8`, the second half of its approach),
+  2026-12-08, Owner-approved. Entry `977bccc5` in `loadset-composition`'s inbound list carries the re-injection
+  measurement.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
