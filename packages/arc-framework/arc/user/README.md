@@ -21,7 +21,7 @@ user/
 ├── README.md                    # This file (tracked)
 └── andrew/                      # Your personal workspace
     ├── WORKING-MEMORY.md        # Cross-work-unit context, reviewed at each handoff
-    ├── USER-INBOX.md            # Personal task capture, read with `arc inbox personal`
+    ├── INBOX.USER.md            # Personal task capture, read with `arc inbox personal`
     └── scratch/                 # Your own files
 ```
 

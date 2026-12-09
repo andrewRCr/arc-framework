@@ -47,7 +47,7 @@ import { personalReference } from "../helpers/store/personal-fixture.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 
 // Init and join seed each identity's working memory and inbox as store records.
-const PERSONAL_SEEDS = [["personal/working-memory", "WORKING-MEMORY.md"], ["personal/inbox", "USER-INBOX.md"]] as const;
+const PERSONAL_SEEDS = [["personal/working-memory", "WORKING-MEMORY.md"], ["personal/inbox", "INBOX.USER.md"]] as const;
 async function seededPersonal(cwd: string, io: ReturnType<typeof makeIOContext>, identity: string,
   kind: (typeof PERSONAL_SEEDS)[number][0]): Promise<string> {
   const store = openPersonalIdentityStore(cwd, io.exec, identity);
@@ -225,7 +225,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
 
   // --- User Directory ---
 
-  it("seeds WORKING-MEMORY.md and USER-INBOX.md in user directory (cross-PM-mode)", async () => {
+  it("seeds the personal inbox and working memory from their templates", async () => {
     const io = makeIOContext(tempDir);
     for (const [kind, filename] of PERSONAL_SEEDS) {
       const template = await readFile(join(internalTemplateDir, "user", filename));
@@ -236,13 +236,8 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
     }
   });
 
-  it("does not install user/ATOMIC-INBOX.md at user root (seed path retired)", async () => {
-    try {
-      await stat(join(arcDir, "user/test-user/ATOMIC-INBOX.md"));
-      expect.fail("user/ATOMIC-INBOX should not exist post-WOR seed-path retirement");
-    } catch (err: unknown) {
-      expect((err as NodeJS.ErrnoException).code).toBe("ENOENT");
-    }
+  it("does not seed a project inbox in the identity directory", async () => {
+    await expect(stat(join(arcDir, "user/test-user/INBOX.PROJECT.md"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   // --- Manifest ---

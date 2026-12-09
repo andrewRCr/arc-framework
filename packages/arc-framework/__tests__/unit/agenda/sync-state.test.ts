@@ -33,7 +33,7 @@ describe("agenda synchronization decisions", () => {
   it.each(["base-sync:pull", "user-references:apply"])("omits a completed %s before constructing it", async id => {
     const references = projectUserReferenceSessionResult({ status: "ready", ref: "main", remoteEvidence: "exact",
       transitions: [{ subject: "before", outcome: { kind: "rename", targetSlug: "after" } }],
-    }, { userInbox: { path: "USER-INBOX.md",
+    }, { userInbox: { path: "INBOX.USER.md",
       content: "# User Inbox\n\n## Work Unit\n\n### `[ ]` **Concern**\n\n- _WU_Target:_ `before`\n" } }, "/repo");
     const value = createAgendaFixtureInput(await sessionInitFixture({
       active: async () => activeSessionInit({ resolution: "single", path: ".arc/active/meta-work.md", sessionType: "execution" }),

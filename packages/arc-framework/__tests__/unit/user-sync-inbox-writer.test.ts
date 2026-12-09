@@ -127,7 +127,7 @@ describe("mutateInboxEntries", () => {
     ])).toThrow(/source digest changed/);
     expect(() => mutateInboxEntries(INBOX, [
       { kind: "unmark", title: "Missing", sourceDigest },
-    ])).toThrow(/Missing USER-INBOX entry/);
+    ])).toThrow(/Missing INBOX\.USER entry/);
 
     const duplicate = INBOX.replace(
       "## Work Unit",
@@ -135,12 +135,12 @@ describe("mutateInboxEntries", () => {
     );
     expect(() => mutateInboxEntries(duplicate, [
       { kind: "unmark", title: "First atomic", sourceDigest },
-    ])).toThrow(/Duplicate USER-INBOX entry title/);
+    ])).toThrow(/Duplicate INBOX\.USER entry title/);
 
     const malformed = INBOX.replace("### `[ ]` **First atomic**", "### `[ ]` First atomic");
     expect(() => mutateInboxEntries(malformed, [
       { kind: "unmark", title: "Second atomic", sourceDigest: inboxEntrySourceDigest(INBOX, "Second atomic") },
-    ])).toThrow(/Malformed USER-INBOX entry heading/);
+    ])).toThrow(/Malformed INBOX\.USER entry heading/);
   });
 
   it("reports a stable conflict code when an entry generation changes", () => {
@@ -213,7 +213,7 @@ describe("mutateInboxEntries", () => {
     );
     expect(() => mutateInboxEntries(malformed, [
       { kind: "remove", title: "First atomic", sourceDigest },
-    ])).toThrow(/Malformed USER-INBOX disposition fields/);
+    ])).toThrow(/Malformed INBOX\.USER disposition fields/);
 
     const legacy = FIRST_MARKED.replace(
       "- _Disposition:_ `execute-bound`",
@@ -222,7 +222,7 @@ describe("mutateInboxEntries", () => {
     // The read reports the unreadable entry instead of discarding the whole queue with it.
     const listing = listExecuteBoundInboxEntries(legacy);
     expect(listing.entries).toEqual([]);
-    expect(listing.diagnostics).toEqual([expect.stringMatching(/Malformed USER-INBOX disposition fields/)]);
+    expect(listing.diagnostics).toEqual([expect.stringMatching(/Malformed INBOX\.USER disposition fields/)]);
   });
 
   it("names the offending descriptor and rule for each disposition-grammar defect", () => {
@@ -238,7 +238,7 @@ describe("mutateInboxEntries", () => {
       "\n\n- _Disposition:_ `execute-bound`",
       "\n\n- _Blocked by:_ something\n\n- _Disposition:_ `execute-bound`",
     ))).toBe(
-      "Malformed USER-INBOX disposition fields for 'First atomic': descriptor '_Blocked by:_' precedes "
+      "Malformed INBOX.USER disposition fields for 'First atomic': descriptor '_Blocked by:_' precedes "
       + "'_Disposition:_' at body line 1; move '_Blocked by:_' after the disposition.",
     );
 
@@ -276,7 +276,7 @@ describe("mutateInboxEntries", () => {
     const listing = listExecuteBoundInboxEntries(corrupted);
 
     expect(listing.entries).toEqual([{ title: "Second atomic", sourceDigest: secondDigest }]);
-    expect(listing.diagnostics).toEqual([expect.stringMatching(/Malformed USER-INBOX entry heading/)]);
+    expect(listing.diagnostics).toEqual([expect.stringMatching(/Malformed INBOX\.USER entry heading/)]);
   });
 });
 
@@ -448,7 +448,7 @@ describe("removeInboxEntry", () => {
 `;
 
     expect(() => removeInspectedInboxEntry(duplicate, inspected))
-      .toThrow("Duplicate USER-INBOX entry title 'Same title'.");
+      .toThrow("Duplicate INBOX.USER entry title 'Same title'.");
   });
 });
 

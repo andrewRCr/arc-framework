@@ -46,7 +46,7 @@ it.each(["add", "init", "join"])("registered %s creates only the missing record 
         ["...", ".arc/active/**", ".arc/backlog/**", ".arc/completed/**", ".arc/user/*/**"]);
       await expect(access(join(cwd, ".zed/settings.json"))).rejects.toMatchObject({ code: "ENOENT" });
     }
-    await expect(access(join(cwd, ".arc/user/alice/USER-INBOX.md"))).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(access(join(cwd, ".arc/user/alice/INBOX.USER.md"))).rejects.toMatchObject({ code: "ENOENT" });
     if (verb !== "add") expect((await exec("git", ["config", "--get", "arc.identity"])).stdout.trim()).toBe("alice");
     else expect((await exec("git", ["config", "--get", "arc.identity"])).stdout.trim()).toBe("configured-person");
     expect(process.exitCode).toBeUndefined();
@@ -87,7 +87,7 @@ it("registered legacy join retains its workspace seeds and no-input completion",
   try {
     binding.store = null; process.chdir(cwd); process.exitCode = undefined;
     await dispatchRegisteredCli(["--no-input", "join", "--tools", "", "--identity", "matrix"]);
-    expect(await readFile(join(cwd, ".arc/user/matrix/USER-INBOX.md"), "utf8")).toContain("User Inbox");
+    expect(await readFile(join(cwd, ".arc/user/matrix/INBOX.USER.md"), "utf8")).toContain("User Inbox");
     expect(await readFile(join(cwd, ".arc/user/matrix/WORKING-MEMORY.md"), "utf8")).toContain("Working Memory");
     expect(output).toContain("Workspace setup complete");
     expect(process.exitCode).toBeUndefined();

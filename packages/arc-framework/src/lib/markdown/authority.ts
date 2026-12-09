@@ -102,7 +102,7 @@ export function isMarkdownPathExcluded(path: ManagedPath): boolean {
   const segments = path.split("/");
   return segments.some((segment) => segment === "node_modules" || segment === "venv" || segment.startsWith(".venv"))
     || path.startsWith(".arc/completed/")
-    || /^\.arc\/user\/[^/]+\/(?:WORKING-MEMORY|USER-INBOX)\.md$/u.test(path)
+    || /^\.arc\/user\/[^/]+\/(?:WORKING-MEMORY|USER-INBOX|INBOX\.USER)\.md$/u.test(path)
     || /^\.arc\/(?:.*\/)?temp-[^/]*\.md$/u.test(path)
     || path.startsWith("arc/");
 }

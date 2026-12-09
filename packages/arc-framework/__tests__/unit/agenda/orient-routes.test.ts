@@ -149,7 +149,7 @@ it("soft-offers Housekeep from the primary's real routable inbox count", async (
   expect(result.ok, JSON.stringify(result)).toBe(true);
   if (!result.ok) throw Error("Expected Orient");
   expect(result.agenda.steps).toContainEqual({ type: "offer", id: "housekeep:drain", ask: "orientation",
-    text: "**Housekeep:** no active design unit; `USER-INBOX` has 1 pending capture(s) — housekeep?",
+    text: "**Housekeep:** no active design unit; `INBOX.USER` has 1 pending capture(s) — housekeep?",
     choices: [{ kind: "signal", label: "Housekeep", signal: "housekeep", value: true,
       recompile: ["arc", "agenda", "session-init", "--json", "--housekeep", "--done", "fragment:discover-next-work"] }] });
 });

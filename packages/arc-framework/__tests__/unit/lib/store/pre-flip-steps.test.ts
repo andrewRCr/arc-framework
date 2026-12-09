@@ -32,27 +32,27 @@ describe("pre-flip steps", () => {
   });
 
   it.each([
-    { list: "personal", target: undefined, step: /^Read the personal inbox, USER-INBOX\.md in your personal workspace\.$/u },
+    { list: "personal", target: undefined, step: /^Read the personal inbox, INBOX\.USER\.md in your personal workspace\.$/u },
     { list: "personal", target: "example",
-      step: /^Read the personal inbox, USER-INBOX\.md in your personal workspace, for the captures whose WU_Target names example\.$/u },
-    { list: "project", target: undefined, step: /^Read the project inbox, \.arc\/backlog\/ATOMIC-INBOX\.md\.$/u },
+      step: /^Read the personal inbox, INBOX\.USER\.md in your personal workspace, for the captures whose WU_Target names example\.$/u },
+    { list: "project", target: undefined, step: /^Read the project inbox, \.arc\/backlog\/INBOX\.PROJECT\.md\.$/u },
     { list: "example", target: undefined,
-      step: /^Read the personal inbox, USER-INBOX\.md in your personal workspace, for the captures whose WU_Target names example; .*Inbound Buffer — Pending Integration/u },
+      step: /^Read the personal inbox, INBOX\.USER\.md in your personal workspace, for the captures whose WU_Target names example; .*Inbound Buffer — Pending Integration/u },
   ])("inbox $list (target $target) names the file that lists it", ({ list, target, step }) => {
     expect(inboxListStep(list, target)).toMatch(step);
   });
 
   it("route names each hand-written destination", () => {
     const step = routeStep();
-    expect(step).toContain("USER-INBOX.md in your personal workspace with a WU_Target line");
+    expect(step).toContain("INBOX.USER.md in your personal workspace with a WU_Target line");
     expect(step).toContain("_Shapes:_");
     expect(step).toContain("Inbound Buffer — Pending Integration");
-    expect(step).toContain(".arc/backlog/ATOMIC-INBOX.md");
+    expect(step).toContain(".arc/backlog/INBOX.PROJECT.md");
     expect(step).not.toMatch(/route-discovered-work|Binding/u);
   });
 
   it("errand queue names its read separately from its write", () => {
-    expect(errandQueueStep("read")).toMatch(/execute-bound entries in the Errand section of USER-INBOX\.md.*arc errand next/u);
+    expect(errandQueueStep("read")).toMatch(/execute-bound entries in the Errand section of INBOX\.USER\.md.*arc errand next/u);
     expect(errandQueueStep("set")).toBe("Mark and order the queue with arc user inbox-mark-execute-bound.");
   });
 

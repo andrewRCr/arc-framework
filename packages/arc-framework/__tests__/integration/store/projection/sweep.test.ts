@@ -509,7 +509,7 @@ describe("the sweep's ignore guard", () => {
     ["unrecorded", "fresh"], ["unrecorded", "cached"], ["unrecorded", "partial-refusal"],
     ["no-index", "fresh"], ["no-index", "partial-refusal"],
   ] as const)("keeps %s personal copies outside a %s guard's roots, then permits authorized recovery", async (mode, verdict) => {
-    const path = ".arc/user/andrew/USER-INBOX.md";
+    const path = ".arc/user/andrew/INBOX.USER.md";
     const reference = RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "andrew" } });
     const left = await leftBy("afterMove", { path, reference, contents: [
       "# User Inbox\n\n## Errand\n", "# User Inbox\n\n## Errand\n\n## Work Unit\n",

@@ -150,7 +150,7 @@ describe("routing workflow contract", () => {
     expect(binding).toMatch(softWrappedProse("with no `--section`: every such home has one section"));
     expect(binding).toMatch(softWrappedProse("no Errand carries it"));
     expect(binding).toContain("`survivor.home`");
-    for (const retired of ["Inbound Buffer", "Writer line", "Named gap", "route-only", "owner adoption", "USER-INBOX",
+    for (const retired of ["Inbound Buffer", "Writer line", "Named gap", "route-only", "owner adoption", "INBOX.USER",
       "planning-grooming", "grooming PR"]) {
       expect(binding).not.toContain(retired);
     }
@@ -245,7 +245,7 @@ describe("routing workflow contract", () => {
     expect(workflow).toContain("`arc errand queue set <file | ->`");
     expect(workflow).toMatch(softWrappedProse("pass the confirmed member's qualified selector unchanged"));
     for (const retired of ["arc review planning-grooming resolve", "arc review planning-lane", "gh pr", "arc merge lock",
-      "`integration-interlock`", "arc housekeep check", "inbox-mark-execute-bound", "ATOMIC-INBOX", "USER-INBOX",
+      "`integration-interlock`", "arc housekeep check", "inbox-mark-execute-bound", "INBOX.PROJECT", "INBOX.USER",
       "owner-adoption", "named wait", "--inbox-entry-file"]) {
       expect(workflow).not.toContain(retired);
     }
@@ -555,7 +555,7 @@ describe("routing workflow contract", () => {
     expect(errandEntry).not.toContain("route-discovered-work");
     expect(housekeep).not.toContain("write-context");
     for (const skill of [inbox, errandEntry, housekeep]) {
-      expect(skill).not.toMatch(/USER-INBOX\.md|route-only|owner-adoption|named wait/u);
+      expect(skill).not.toMatch(/INBOX\.USER\.md|route-only|owner-adoption|named wait/u);
     }
   });
 });

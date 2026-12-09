@@ -32,6 +32,7 @@ describe("staged Markdown gate", () => {
     "notes.txt",
     ".arc/completed/old.md",
     ".arc/user/andrew/USER-INBOX.md",
+    ".arc/user/andrew/INBOX.USER.md",
     ".arc/active/temp-draft.md",
   ])("ignores unrelated or excluded path %s", (path) => {
     expect(isMarkdownGateTriggerPath(path)).toBe(false);

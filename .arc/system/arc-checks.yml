@@ -66,6 +66,7 @@ checks:
       - '!.arc/completed/**'
       - '!.arc/user/*/WORKING-MEMORY.md'
       - '!.arc/user/*/USER-INBOX.md'
+      - '!.arc/user/*/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
       - '!.arc/reference/adr/README.md'
@@ -101,6 +102,7 @@ checks:
       - '!.arc/completed/**'
       - '!.arc/user/**/WORKING-MEMORY.md'
       - '!.arc/user/**/USER-INBOX.md'
+      - '!.arc/user/**/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
   lint:md:underwrap:selection:
@@ -114,6 +116,7 @@ checks:
       - '!.arc/completed/**'
       - '!.arc/user/*/WORKING-MEMORY.md'
       - '!.arc/user/*/USER-INBOX.md'
+      - '!.arc/user/*/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
       - '!packages/arc-framework/__tests__/fixtures/**'
@@ -146,6 +149,7 @@ checks:
       - '!**/venv/**'
       - '!.arc/user/*/WORKING-MEMORY.md'
       - '!.arc/user/*/USER-INBOX.md'
+      - '!.arc/user/*/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
     reads_index: true
@@ -169,6 +173,7 @@ checks:
       - '!.arc/completed/**'
       - '!.arc/user/*/WORKING-MEMORY.md'
       - '!.arc/user/*/USER-INBOX.md'
+      - '!.arc/user/*/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
       - '!packages/arc-framework/__tests__/fixtures/**'
@@ -192,6 +197,7 @@ checks:
       - '!**/venv/**'
       - '!.arc/user/*/WORKING-MEMORY.md'
       - '!.arc/user/*/USER-INBOX.md'
+      - '!.arc/user/*/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
     reads_index: true

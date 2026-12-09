@@ -430,7 +430,7 @@ describe("session-init envelope schema", () => {
     // A complete pending edit supplies the positive control for the command contract.
     const realApplyCommand = clone(emptyPendingPlan);
     setPath(realApplyCommand, ["userReferenceReconcile", "value", "plan", "edits"], [{
-      path: "/tmp/USER-INBOX.md", content: "Updated target", replacements: [{ subject: "old", targetSlug: "new" }],
+      path: "/tmp/INBOX.USER.md", content: "Updated target", replacements: [{ subject: "old", targetSlug: "new" }],
     }]);
     expectValid(realApplyCommand);
 

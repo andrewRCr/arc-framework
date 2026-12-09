@@ -323,7 +323,7 @@ describe("arc wu reconcile", () => {
   it("reconciles managed user targets", async () => {
     const userRoot = join(repo, ".arc", "user", "test-user");
     const sessionRoot = join(userRoot, "dependent");
-    const inboxPath = join(userRoot, "USER-INBOX.md");
+    const inboxPath = join(userRoot, "INBOX.USER.md");
     const workingMemoryPath = join(userRoot, "WORKING-MEMORY.md");
     const sessionNotesPath = join(sessionRoot, "SESSION-NOTES.md");
     await mkdir(sessionRoot, { recursive: true });

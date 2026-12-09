@@ -178,7 +178,7 @@ describe("agenda work-unit resume", () => {
   it("orders delivery, locus, degraded probes and published guidance while keeping remedies as text", async () => {
     const references = projectUserReferenceSessionResult({ status: "ready", ref: "main", remoteEvidence: "exact",
       transitions: [{ subject: "origin", outcome: { kind: "decompose" } }],
-    }, { userInbox: { path: "USER-INBOX.md", content: "# User Inbox\n\n## Work Unit\n\n### `[ ]` **Concern**\n\n- _WU_Target:_ `origin`\n" } });
+    }, { userInbox: { path: "INBOX.USER.md", content: "# User Inbox\n\n## Work Unit\n\n### `[ ]` **Concern**\n\n- _WU_Target:_ `origin`\n" } });
     expect(references.recommendedAction).toBe("surface");
     const row = workUnitRow();
     const value = await input({ derivedLocusState: async () => frameWithRow({ ...row, diagnostics: [{ code: "context-unavailable", message: "Inspect a local concern" }] }),

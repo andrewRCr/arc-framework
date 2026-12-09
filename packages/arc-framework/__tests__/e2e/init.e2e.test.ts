@@ -207,9 +207,8 @@ describe("init", () => {
       expect(await pathExists(join(tmpDir, ".arc", root)), root).toBe(false);
     }
 
-    // Per-user file set seeded (cross-PM-mode); legacy user/ATOMIC-INBOX retired.
     await expectPersonalFileSet(tmpDir, "test-user");
-    expect(await pathExists(join(tmpDir, ".arc", "user", "test-user", "ATOMIC-INBOX.md"))).toBe(false);
+    expect(await pathExists(join(tmpDir, ".arc", "user", "test-user", "INBOX.PROJECT.md"))).toBe(false);
 
     // Config reflects pm.mode
     const configContent = await readFile(join(tmpDir, ".arc", "system", "arc-config.yml"), "utf-8");

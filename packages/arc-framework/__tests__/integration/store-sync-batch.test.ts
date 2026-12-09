@@ -32,7 +32,7 @@ describe("Store cross-substrate batch", () => {
     expect(result).toMatchObject({ status: "refused", refusal: { code: "unsupported", class: "recoverable", case: "cross-substrate-batch" } });
     if (result.status === "refused") expect(result.refusal.remedy.text).toMatch(/split|sequence/iu);
     await expect(readFile(join(h.cloneA, ".arc/active/meta-example.md"))).rejects.toMatchObject({ code: "ENOENT" });
-    expect(await readFile(join(h.cloneA, ".arc/user/andrew/USER-INBOX.md"), "utf8")).toBe(personal.content);
+    expect(await readFile(join(h.cloneA, ".arc/user/andrew/INBOX.USER.md"), "utf8")).toBe(personal.content);
     expect((await h.a.exec("git", ["rev-parse", syncErrandRef])).stdout).toBe(identityBefore);
     expect((await h.a.exec("git", ["write-tree"])).stdout).toBe(indexBefore);
     for (const write of writes) success(await h.a.store.write({ ...write, provenance: syncProvenance }));

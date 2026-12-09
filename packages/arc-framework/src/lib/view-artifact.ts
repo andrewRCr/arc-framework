@@ -88,7 +88,7 @@ async function resolveViewArtifactUnchecked(
         options.cwd,
         resolveArcPath({ kind: "arc-root" }),
         "backlog",
-        "ATOMIC-INBOX.md",
+        "INBOX.PROJECT.md",
       ),
       null,
       dependencies,
@@ -105,7 +105,7 @@ async function resolveViewArtifactUnchecked(
     });
     const path = kind === "working-memory"
       ? surfaces.workingMemoryPath
-      : surfaces.identityGlobalPath("USER-INBOX.md");
+      : surfaces.identityGlobalPath("INBOX.USER.md");
     return presentOrAbsent(kind, path, null, dependencies);
   }
 

@@ -7,7 +7,7 @@ import { PRODUCTION_REGISTRATIONS } from "../../../../src/lib/store/kinds/regist
 import { Command } from "commander";
 import { registerProjectionHooks } from "../../../../src/lib/store/projection/command-hooks.js";
 import { bindSpawnMaterialization, materializeSpawnedProjection } from "../../../../src/lib/store/projection/spawn-materialization.js";
-import { ProjectionPartitionMismatch } from "../../../../src/lib/store/projection/index-memory.js";
+import { ProjectionPartitionMismatch, projectionIndexGroup, stringifyProjectionJson } from "../../../../src/lib/store/projection/index-memory.js";
 import { acquireAdvisoryLock, releaseAdvisoryLockConfirmed, type AdvisoryLockHandle } from "../../../../src/lib/advisory-lock.js";
 import { ADVISORY_LEASE_DURATION_MS } from "../../../../src/lib/renewable-lease.js";
 import { access, chmod, constants, mkdtemp, mkdir, readdir, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
@@ -15,7 +15,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createEngineFixture, configureEngineCheckout, overrideEngineStore } from "../../../helpers/store/projection/engine-fixture.js";
-import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../../../helpers/temp-repo.js";
+import { createReferenceFixture } from "../../../helpers/store/reference-fixture.js";
 import { seed, success, update } from "../../../helpers/store/suite-tools.js";
 import { boundWorkUnitSubject } from "../../../helpers/store/bound-checkout.js";
 import { OwnerIdentitySchema, RecordReferenceSchema, recordReferences } from "../../../../src/lib/store/identity.js";
@@ -35,7 +36,7 @@ import { parseStampedFile, renderStampedFile } from "../../../../src/lib/store/p
 import type { ProjectionIndex } from "../../../../src/lib/store/projection/index-schema.js";
 import type { ProjectionSource } from "../../../../src/lib/store/projection/record-source.js";
 import { PERSONAL_NPM_IGNORE_CONTENT } from "../../../../src/lib/personal-npm-ignore.js";
-import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
+import { PROJECTION_INDEX_FILE, readProjectionIndex, type ProjectionIndexHeader } from "../../../../src/lib/store/projection/index-file.js";
 import { nameAsideFile, createStagedFile } from "../../../../src/lib/store/projection/aside.js";
 import { commitProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { projectionSelectionResult } from "../../../../src/lib/store/projection/selection.js";
@@ -43,9 +44,10 @@ import { readProjectionStatus } from "../../../../src/lib/store/projection/statu
 import { saveProjectionChanges } from "../../../../src/lib/store/projection/save-changed.js";
 import { endProjection } from "../../../../src/lib/store/projection/engine.js";
 import { gitBlobId } from "../../../../src/lib/store/projection/blob-id.js";
-import { evidenceHeldProjectionMark, withheldProjectionMark } from "../../../../src/lib/store/projection/materialization-file.js";
+import { evidenceHeldProjectionMark, projectionEntryForRecord, withheldProjectionMark } from "../../../../src/lib/store/projection/materialization-file.js";
+import { readStat } from "../../../../src/lib/store/projection/change-detection.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
-import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../../../src/lib/kernel/index.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -166,7 +168,7 @@ it("never creates the scratch folder through a linked ancestor", async () => {
 
 
 it.each([
-  ["personal/inbox", ".arc/user/andrew/USER-INBOX.md", null],
+  ["personal/inbox", ".arc/user/andrew/INBOX.USER.md", null],
   ["personal/working-memory", ".arc/user/andrew/WORKING-MEMORY.md", null],
   ["personal/document", ".arc/user/andrew/scratch/materialized.md", "scratch/materialized.md"],
   ["personal/session-context", ".arc/user/andrew/work-item-one/SESSION-NOTES.md", "work-item-one"],
@@ -346,11 +348,113 @@ async function heldRebuild(target: Awaited<ReturnType<typeof fixture>>,
   return { index: held.value.index, version, personal, published, source };
 }
 
-async function settledIndex(target: Awaited<ReturnType<typeof fixture>>): Promise<ProjectionIndex> {
+async function settledIndex(target: Pick<Awaited<ReturnType<typeof fixture>>, "location">): Promise<ProjectionIndex> {
   const disk = await readProjectionIndex(target.location, true, { groups: "all" });
   if (disk.kind !== "index") throw new Error("Index disappeared");
   return disk.index;
 }
+
+const inboxIdentity = SlugSchema.parse("andrew");
+const personalInbox = { oldPath: ".arc/user/andrew/USER-INBOX.md", newPath: ".arc/user/andrew/INBOX.USER.md",
+  reference: recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: inboxIdentity })),
+  content: "# User Inbox\n\nSaved personal entry.\n" };
+const projectInbox = { oldPath: ".arc/backlog/ATOMIC-INBOX.md", newPath: ".arc/backlog/INBOX.PROJECT.md",
+  reference: recordReferences["project-inbox/inbox"](OwnerIdentitySchema.parse({ type: "project", name: "project" })),
+  content: "# Project Inbox\n\nSaved project entry.\n" };
+
+async function priorInboxProjection(inboxes: readonly (typeof personalInbox | typeof projectInbox)[], options: {
+  edited?: boolean; unsettled?: boolean;
+} = {}) {
+  const checkout = await createTempRepoCore({ prefix: "arc-inbox-projection-", objectFormat: "sha1" });
+  directories.push(checkout);
+  await configureEngineCheckout(checkout);
+  const fixture = createReferenceFixture();
+  fixture.identity(inboxIdentity);
+  const { store } = fixture;
+  const location = await locateProjection(checkout, createProjectionEnginePorts(checkout));
+  await mkdir(location.stateDir, { recursive: true });
+  const groups: ProjectionIndexHeader["groups"] = {};
+  const files = [];
+  for (const inbox of inboxes) {
+    const record = await seed(fixture, inbox.reference, inbox.content);
+    const path = join(checkout, inbox.oldPath);
+    const entry = projectionEntryForRecord(record, inbox.oldPath, "sha1");
+    const stamp = entry.base.blob;
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, renderStampedFile({ content: record.content, stamp }));
+    const stat = await readStat(path);
+    const bytes = stringifyProjectionJson({ [inbox.oldPath]: { ...entry, stat, pending: false } });
+    const name = `index-${gitBlobId(bytes, "sha1")}`;
+    await writeFile(join(location.stateDir, name), bytes);
+    groups[projectionIndexGroup(inbox.oldPath)] = { name, unsettled: false };
+    if (options.edited) {
+      await writeFile(path, renderStampedFile({ content: `${record.content}\nUnsaved checkout edit.\n`, stamp }));
+    }
+    files.push({ ...inbox, record, bytes: await readFile(path, "utf8") });
+  }
+  const header = { format: 3, state: options.unsettled ? null : success(await store.version()),
+    projectedUnder: { identity: inboxIdentity, claim: null, view: { mode: "mine", pins: [] }, layoutActive: "nested" },
+    groups, withheldCopies: [], tripwires: {}, ignoreFiles: null, ignoreGuard: null,
+  } satisfies Omit<ProjectionIndexHeader, "format"> & { format: 3 };
+  await writeFile(join(location.stateDir, PROJECTION_INDEX_FILE), stringifyProjectionJson(header));
+  return { checkout, store, location, files };
+}
+
+async function laidInboxContent(checkout: string, path: string): Promise<string | null> {
+  try { return parseStampedFile(await readFile(join(checkout, path), "utf8")).content; }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+it("lays stored inboxes at their new names and withholds both old files, including local edits", async () => {
+  for (const edited of [false, true]) {
+    const h = await priorInboxProjection([personalInbox, projectInbox], { edited });
+    expect(await startProjection(h)).toMatchObject({ kind: "ready" });
+    await endProjection(h);
+    const index = await settledIndex(h);
+    for (const file of h.files) {
+      const scenario = edited ? "edited" : "unedited";
+      expect.soft(await laidInboxContent(h.checkout, file.newPath), `${file.newPath} (${scenario})`).toBe(file.record.content);
+      expect.soft(index.entries[file.oldPath], `${file.oldPath} (${scenario})`).toMatchObject({
+        kind: "ownerless", withheld: true, refused: { reason: expect.stringMatching(/^withheld:/u) },
+      });
+      expect.soft(await laidInboxContent(h.checkout, file.oldPath)).toBe(parseStampedFile(file.bytes).content);
+    }
+  }
+  const h = await priorInboxProjection([personalInbox]);
+  expect(await startProjection(h)).toMatchObject({ kind: "ready" });
+  await endProjection(h);
+  await expect(access(join(h.checkout, projectInbox.newPath))).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it("holds the old personal inbox for evidence until its listing recovers and the new inbox is laid", async () => {
+  const h = await priorInboxProjection([personalInbox], { edited: true, unsettled: true });
+  const refusal = StoreRefusalSchema.parse({ code: "namespace-corrupt", class: "terminal", namespace: "refs/arc/user/andrew/personal",
+    condition: "The personal inbox inventory is unavailable.", remedy: { text: "Repair the personal inventory and retry." } });
+  const blocked = { ...h, store: overrideEngineStore(h.store, { list: input => input.family === "personal"
+    ? Promise.resolve({ status: "refused", refusal }) : h.store.list(input) }) };
+  expect(await startProjection(blocked)).toMatchObject({ kind: "ready" });
+  await endProjection(blocked);
+  expect(projectionProcessState().diagnostics).toContainEqual(expect.objectContaining({
+    mark: expect.objectContaining({ reason: expect.stringContaining(refusal.condition) }),
+  }));
+  const held = await settledIndex(h);
+  expect.soft(held.entries[personalInbox.oldPath]).toMatchObject({
+    kind: "ownerless", withheld: true, refused: evidenceHeldProjectionMark(personalInbox.oldPath),
+  });
+  await expect(access(join(h.checkout, personalInbox.newPath))).rejects.toMatchObject({ code: "ENOENT" });
+
+  expect(await startProjection(h)).toMatchObject({ kind: "ready" });
+  await endProjection(h);
+  expect.soft(await laidInboxContent(h.checkout, personalInbox.newPath)).toBe(personalInbox.content);
+  const settled = await settledIndex(h);
+  expect(settled.entries[personalInbox.oldPath]).toMatchObject({
+    kind: "ownerless", withheld: true, refused: { reason: expect.stringMatching(/^withheld:/u), remedy: { text:
+      "Copy out anything wanted, then delete the withheld file. If it held an edit to a record, reapply the edit in that record's file once it is projected." } },
+  });
+});
 
 it("holds files a no-index rebuild cannot place and settles them after a read-only repair", async () => {
   const target = await fixture();
@@ -533,7 +637,7 @@ it("materializes work-item companions, paired specs, inbound prose, and the proj
     [RecordReferenceSchema.parse({ kind: "work-item/companion", owner, key: "spec-prd" }), ".arc/active/current/spec-work-item-one-prd.md"],
     [RecordReferenceSchema.parse({ kind: "work-item/companion", owner, key: "spec-rfc" }), ".arc/active/current/spec-work-item-one-rfc.md"],
     [recordReferences["work-item/inbound"](owner), ".arc/active/current/inbound-work-item-one.md"],
-    [target.h.reference("project-inbox/inbox"), ".arc/backlog/ATOMIC-INBOX.md"],
+    [target.h.reference("project-inbox/inbox"), ".arc/backlog/INBOX.PROJECT.md"],
   ] as const;
   const records = await Promise.all(cases.map(async ([reference, path]) => ({ record: await seed(target.h, reference), path })));
   await materialize(target);
@@ -654,7 +758,7 @@ it.each(["same-identity", "missing-policy", "another-identity", "no-identity"] a
       await target.h.exec("git", ["config", "--worktree", "arc.identity", "andrew"], { cwd: target.checkout });
     }
     expect(await startProjection({ checkout: target.checkout, store: target.h.store })).toMatchObject({ kind: "ready" });
-    if (scenario === "another-identity") expect(parseStampedFile(await readFile(join(target.checkout, ".arc/user/bob/USER-INBOX.md"), "utf8")).stamp).not.toBeNull();
+    if (scenario === "another-identity") expect(parseStampedFile(await readFile(join(target.checkout, ".arc/user/bob/INBOX.USER.md"), "utf8")).stamp).not.toBeNull();
   }
 });
 

@@ -33,7 +33,7 @@ describe("execute-bound next offer", () => {
       parentCheckoutPath: null,
     })).toMatchObject({
       kind: "refused",
-      reason: expect.stringContaining("Malformed USER-INBOX entry heading"),
+      reason: expect.stringContaining("Malformed INBOX.USER entry heading"),
     });
   });
 

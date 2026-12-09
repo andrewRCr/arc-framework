@@ -22,7 +22,7 @@ it("classifies a work-unit meta and entry lists, and excludes directories and co
   const meta = identifyArcFileAddress(".arc/active/meta-demo.md");
   expect(meta).not.toBeNull(); if (meta === null) throw new Error("Expected meta");
   expect(classifyStoreAddress(meta)).toEqual({ kind: "work-item/meta", workItem: "demo", entryList: false });
-  const inbox = identifyArcFileAddress(".arc/user/alice/USER-INBOX.md"); if (inbox === null) throw new Error("Expected inbox");
+  const inbox = identifyArcFileAddress(".arc/user/alice/INBOX.USER.md"); if (inbox === null) throw new Error("Expected inbox");
   expect(classifyStoreAddress(inbox)).toEqual({ kind: "personal/inbox", identity: "alice", entryList: true });
   expect(identifyArcFileAddress(".arc/active")).toBeNull(); expect(identifyArcFileAddress("src/app.ts")).toBeNull();
 });

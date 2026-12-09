@@ -31,8 +31,8 @@ function index(): ProjectionIndex {
   ignoreFiles: null, ignoreGuard: null, entries: {
     ".arc/active/current/a.md": held,
     ".arc/completed/2026-q4/a.md": held,
-    ".arc/user/andrew/USER-INBOX.md": held,
-    ".arc/user/beth/USER-INBOX.md": held,
+    ".arc/user/andrew/INBOX.USER.md": held,
+    ".arc/user/beth/INBOX.USER.md": held,
   } };
 }
 
@@ -84,12 +84,12 @@ it("keeps derived indexes' loaded groups and entries independent", async () => {
   const source = await disk();
   const branch = withProjectionEntry(source, ".arc/active/current/a.md", { ...held, stat: null });
   expect(Object.keys(source.entries)).toEqual([]);
-  expect(branch.entries[".arc/user/beth/USER-INBOX.md"]).toEqual(held);
+  expect(branch.entries[".arc/user/beth/INBOX.USER.md"]).toEqual(held);
   expect(Object.keys(source.entries)).toEqual([]);
   expect(source.entries[".arc/active/current/a.md"]).toEqual(held);
   expect(Object.keys(source.entries)).toEqual([".arc/active/current/a.md"]);
   expect(branch.entries[".arc/active/current/a.md"]?.stat).toBeNull();
-  expect(Object.hasOwn(branch.entries, ".arc/user/andrew/USER-INBOX.md")).toBe(true);
+  expect(Object.hasOwn(branch.entries, ".arc/user/andrew/INBOX.USER.md")).toBe(true);
   expect(".arc/active/current/a.md" in branch.entries).toBe(true);
 });
 
@@ -138,7 +138,7 @@ it("treats inherited property names as absent paths without reading a fabricated
 
 it("reads back every group its writer forms, including dot folders and unslugged user folders", async () => {
   const written: ProjectionIndex = { ...index(), entries: {
-    ".arc/completed/.hidden/a.md": held, ".arc/user/Blair/notes.md": held, ".arc/user/andrew/USER-INBOX.md": held } };
+    ".arc/completed/.hidden/a.md": held, ".arc/user/Blair/notes.md": held, ".arc/user/andrew/INBOX.USER.md": held } };
   await writeProjectionIndex(location, written);
   const disk = await readProjectionIndex(location, true, { groups: "all" });
   if (disk.kind !== "index") throw new Error(`The written index read back as ${disk.cause}`);
@@ -160,7 +160,7 @@ it("refuses to replace a path in a root partition the pass did not enumerate", a
   loadProjectionGroups(source, [".arc/active"]);
   const groups = loadedProjectionGroups(source);
   const entries = Object.fromEntries(Object.entries(source.entries));
-  expect(() => replaceLoadedProjectionEntries(source, { ...entries, ".arc/user/beth/USER-INBOX.md": held }, groups))
+  expect(() => replaceLoadedProjectionEntries(source, { ...entries, ".arc/user/beth/INBOX.USER.md": held }, groups))
     .toThrow(/did not read in full/u);
 });
 
@@ -176,7 +176,7 @@ it("keeps a root partition loaded after the pass enumerated its entries", async 
   const after = await disk();
   loadProjectionGroups(after, "all");
   expect(after.entries[".arc/active/current/a.md"]).toEqual(pending);
-  expect(after.entries[".arc/user/beth/USER-INBOX.md"]).toEqual(held);
+  expect(after.entries[".arc/user/beth/INBOX.USER.md"]).toEqual(held);
 });
 
 it("deletes an entry the pass leaves out of an enumerated root and keeps every other root", async () => {
@@ -184,11 +184,11 @@ it("deletes an entry the pass leaves out of an enumerated root and keeps every o
   const source = await disk();
   loadProjectionGroups(source, [".arc/active", ".arc/user/andrew"]);
   const groups = loadedProjectionGroups(source);
-  const entries = Object.fromEntries(Object.entries(source.entries).filter(([path]) => path !== ".arc/user/andrew/USER-INBOX.md"));
+  const entries = Object.fromEntries(Object.entries(source.entries).filter(([path]) => path !== ".arc/user/andrew/INBOX.USER.md"));
   await commitProjectionIndex({ location, checkout, index: replaceLoadedProjectionEntries(source, entries, groups) });
   const after = await disk();
   loadProjectionGroups(after, "all");
-  expect(Object.keys(after.entries).sort()).toEqual([".arc/active/current/a.md", ".arc/completed/2026-q4/a.md", ".arc/user/beth/USER-INBOX.md"]);
+  expect(Object.keys(after.entries).sort()).toEqual([".arc/active/current/a.md", ".arc/completed/2026-q4/a.md", ".arc/user/beth/INBOX.USER.md"]);
 });
 
 const blob = gitBlobId("alpha\n", "sha1"), v1 = RecordVersionSchema.parse("v1");
@@ -218,9 +218,9 @@ it.each<[string, Partial<RecordEntry>, boolean]>([
 
 it("loads a marked cold partition on the walked load and leaves an unmarked one unread", async () => {
   await writeProjectionIndex(location, { ...index(), entries: {
-    ".arc/active/current/a.md": settled, ".arc/user/andrew/USER-INBOX.md": settled,
+    ".arc/active/current/a.md": settled, ".arc/user/andrew/INBOX.USER.md": settled,
     ".arc/completed/2026-q3/a.md": settled, ".arc/completed/2026-q4/a.md": { ...settled, pending: true },
-    ".arc/user/beth/USER-INBOX.md": settled } });
+    ".arc/user/beth/INBOX.USER.md": settled } });
   const groups = (await header()).groups;
   for (const cold of [".arc/completed/2026-q3", ".arc/user/beth"]) {
     await writeFile(join(location.stateDir, groups[cold]!.name), "corrupted but unvisited");
@@ -228,7 +228,7 @@ it("loads a marked cold partition on the walked load and leaves an unmarked one 
   const source = await disk();
   loadProjectionGroups(source, "walked");
   expect([...loadedProjectionGroups(source)].sort()).toEqual([".arc/active", ".arc/completed/2026-q4", ".arc/user/andrew"]);
-  expect(Object.keys(source.entries).sort()).toEqual([".arc/active/current/a.md", ".arc/completed/2026-q4/a.md", ".arc/user/andrew/USER-INBOX.md"]);
+  expect(Object.keys(source.entries).sort()).toEqual([".arc/active/current/a.md", ".arc/completed/2026-q4/a.md", ".arc/user/andrew/INBOX.USER.md"]);
   expect(source.entries[".arc/completed/2026-q4/a.md"]).toMatchObject({ pending: true });
 });
 

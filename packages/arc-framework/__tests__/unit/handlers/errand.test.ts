@@ -48,7 +48,7 @@ describe("arc errand next result", () => {
       state: "refused",
       nextAction: "stop",
       reason: "queue malformed",
-      remedy: "Repair the reported `USER-INBOX` condition.",
+      remedy: "Repair the reported `INBOX.USER` condition.",
       retryCommand: "arc errand next --json",
     });
     expect(formatErrandNextResult(refused, true)).toEqual({

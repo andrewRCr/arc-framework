@@ -105,7 +105,7 @@ it("preserves the capture when the in-repo backend refuses removal after recordi
   useInRepoStore();
   const h = await lifecycleRepository();
   const notes = ".arc/active/notes-example.md";
-  const inbox = ".arc/user/test-user/USER-INBOX.md";
+  const inbox = ".arc/user/test-user/INBOX.USER.md";
   const title = "Survey concern";
   const disposition = `Dismissed personal capture ${title}: the survey already covers this.`;
   await mkdir(dirname(join(h.repo, notes)), { recursive: true });

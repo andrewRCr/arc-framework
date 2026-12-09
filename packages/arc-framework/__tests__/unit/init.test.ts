@@ -325,7 +325,7 @@ function userTemplateFiles(internalDir: string): Record<string, string> {
   return {
     [`${internalDir}/user/SESSION-NOTES.md`]: "# Session Notes\n",
     [`${internalDir}/user/WORKING-MEMORY.md`]: "# Working Memory\n",
-    [`${internalDir}/user/USER-INBOX.md`]: "# User Inbox\n",
+    [`${internalDir}/user/INBOX.USER.md`]: "# User Inbox\n",
   };
 }
 
