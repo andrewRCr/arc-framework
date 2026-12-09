@@ -107,6 +107,20 @@ This unit's own design.
   `review-orchestration-right-sizing`'s build; their limits are re-derived when that build rewrites those suites.
 - **Store-suite order with `store-cross-call-sharing`.** This unit derives the store suites' limits now; that unit's
   read session then makes those cases cheaper, and the next derivation lowers their limits. Neither waits.
+- **Build order** (7:53 am CT): route every declared limit through one function that applies its class and the
+  platform factor, with today's values and a factor of 1, so nothing changes yet; measure with limits lifted, through
+  one dispatch of the nightly workflow with a large factor, so the cases that always time out report a real Windows
+  duration; derive the classes, the factors and each case's first class; then add the near-limit list and
+  re-derivation.
+- **Re-derivation is a script a session runs** (Owner, 7:53 am CT). It reads the last nightly reports and rewrites the
+  class and factor table as an ordinary reviewed diff, when the near-limit list asks for it or on a set cadence. A
+  scheduled workflow opening bot pull requests was set aside: the table changes rarely and is a reviewed record.
+  Deriving limits at run time from recent durations was rejected: a run's verdict would depend on history, not code.
+- **This unit produces the near-limit list; `test-cost-budgets` carries it to sessions** (Owner, 7:53 am CT). A
+  nightly step lists the cases whose passing time used more than a set share of their limit, as a machine-readable
+  file and in the run summary. `test-cost-budgets` holds the carry in scope (its inbound `ab78103a`) beside its own
+  breaches. Until it lands, the list sits in the nightly summary, where only someone looking finds it; it reaches
+  sessions when `test-cost-budgets`, ranked right behind this unit, ships.
 - **Assertions stay strict.** No loosened stderr or behavioral assertion stands in for a limit.
 - **Free GitHub-hosted runners only** (Owner, 2026-11-16).
 
@@ -118,10 +132,9 @@ This unit's own design.
 - The factor's margin, and whether `nestedRunLimit`'s Windows ×3 folds into the platform factor.
 - How the declared per-case literals (about 1,000 sites) reach their class: a function at each call site, or one
   wrapper module the tests import.
-- When limits are re-derived and what runs the derivation; how a limit near a fixed product deadline is handled
-  (`cc741dc1`).
-- The near-limit flag: what share of a limit flags a case, what evidence a class move carries, and where the flag
-  surfaces.
+- The re-derivation cadence and how many nights one derivation reads; how a limit near a fixed product deadline is
+  handled (`cc741dc1`).
+- The near-limit list: what share of a limit lists a case, and what evidence a class move carries.
 - Shard composition: whether the store suites should stay off a runner while the lifecycle cases run (`bde1c40b`).
 - Helper process limits beside case limits: `CALL_LIMIT`, `runScript`'s 10 s in the integrity script's tests, and the
   store writer's 60 s.
