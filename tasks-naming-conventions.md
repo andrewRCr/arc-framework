@@ -144,7 +144,7 @@ its references and batch-verified.
 - _Outcome:_ 2,389 sites at `b8216fc208` assigned to tasks 2.2–3.5 (notes § Enumerations), and 26 kept sites joined
   the allow-list. State-only.
 
-### `[ ]` **2.2 The inboxes laid as `INBOX.USER.md` and `INBOX.PROJECT.md` under a new index format — § 3, § 6**
+### `[x]` **2.2 The inboxes laid as `INBOX.USER.md` and `INBOX.PROJECT.md` under a new index format — § 3, § 6**
 
 - _Goal:_ After updating, each checkout's first projecting command rebuilds it from no index. By the first rebuild with
   complete evidence, an existing personal inbox record is laid as `INBOX.USER.md` and an existing project inbox record
