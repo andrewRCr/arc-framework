@@ -1,0 +1,269 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Run mechanics: this is a fix check, an independent review of the changes made to a specification after an earlier fix
+check of it. You are in a disposable clone of the repository at commit a51edea99e. The specification as it now
+stands and the draft it was written from were copied in under `.arc/active/current/`, and the specification as the
+earlier fix check reviewed it under `review-inputs/`; none of them are tracked files. Do the work yourself; do not
+delegate, and do not consult an advisor. Change no file except under `review-probes/`. You need no test run for this
+check; read source, and probe only where a behavior claim is cheap to execute against a disposable copy. Write your
+report early and keep it current, so a stopped run still leaves findings. Your final message is the report.
+
+Rubric:
+
+The gate question: were the approved actions on the earlier fix check's findings carried out, so that each finding is
+resolved, and did the change introduce any defect?
+
+Attack the change against these four axes:
+
+- **closure:** does each fix resolve its finding?
+- **behavioral grounding:** `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed: every claim the
+  changed text makes about what shipped code or shipped text does holds at source, at the symbol it names, at this
+  clone's commit.
+- **propagation and completeness:** `source-grounding`'s sweep: every other passage of the specification that the
+  change should have reached was reached, and none now contradicts it.
+- **new failure:** did a fix introduce a defect, including one against `.arc/system/methods/spec-review.md` at the
+  `detailed` form or `.arc/system/methods/assess-design-proportionality.md`?
+
+Grading bar, set by the project's owner for every design and specification review and binding on this one:
+
+- A wrong or incomplete claim about what today's code does is a material finding only where a decision in the
+  specification would change if the claim were corrected. Where no decision rests on it, report it as a `minor` finding
+  whose `fails` reads `none: correction, no decision rests on it`.
+- Where a rule would have to hold exactly across an in-flight race, or across a Git history ARC cannot witness, the
+  intended design is to stop and redo (fail closed) instead of writing an exact carry rule, and to state each such
+  stop's expected frequency and cost. A stop of that kind is not itself a finding; it is one where its frequency or
+  cost is unstated, or where the stop can record something wrong.
+- That rule reaches what ARC can observe. What no observation can witness is a stated limit: grade it as a stated
+  limit, and check that what it says about its loss, its frequency and its route to closing is true. Do not grade a
+  stated limit as a missing exact rule.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/spec-review-evaluator-isolation.md`: the specification as it now stands (the later kept
+  version).
+- `review-inputs/spec-review-evaluator-isolation.earlier.md`: the specification as the earlier fix check reviewed it
+  (the earlier kept version).
+- `.arc/active/current/draft-review-evaluator-isolation.md`: the draft it was written from, its upstream. It did not
+  change.
+
+The specification is a `detailed` RFC (`.arc/reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md`).
+Both documents name other work units' drafts and inbound entries. Those records are not in this clone; a claim about
+their content is outside this check and is not a finding.
+
+Key files, not necessarily complete:
+
+- `packages/arc-framework/src/scripts/review-gate/core/local-review-result.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/local-carrier.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/local-review-payload.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/gate-contract-v2-schema.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/forward-receipt-ledger-schema.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/fixed-finding-pointers.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/disposition-records.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/operation-state-schema.ts`
+- `packages/arc-framework/src/scripts/review-gate/core/review-command-envelope-registry.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-composition.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-attestation.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-outcome-receipts.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/family-ports.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-cancel-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-resume-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/local-pending-replay.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/reduce-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/lane-read-composition.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/review-materialization.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/source-sweep-records.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/receipt-store.ts`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/live-context.ts`
+- `packages/arc-framework/src/lib/store/kinds/review/outcome/`
+- `packages/arc-framework/src/lib/store/projection/command-hooks.ts`
+- `packages/arc-framework/src/lib/compaction-seed/`
+- `packages/arc-framework/src/lib/recover/`
+- `packages/arc-framework/src/lib/config/status-reader.ts`
+- `packages/arc-framework/src/handlers/recover.ts`
+- `packages/arc-framework/src/cli.ts`
+- `packages/arc-framework/arc/system/.internal/harness-hooks/common/`
+- `.arc/system/methods/code-review.md`
+- `.arc/system/methods/code-review-standard.md`
+- `.arc/system/methods/review-chunking.md`
+- `.arc/system/methods/review-triage.md`
+- `.arc/system/methods/adversarial-review.md`
+- `.arc/system/workflows/arc/session-lifecycle/session-recover.md`
+- `.arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md`
+- `.arc/reference/adr/adr-029-right-size-review-authority.md`
+- `.arc/reference/adr/adr-036-ground-planning-claims-then-review-adversarially.md`
+- `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+- `.arc/system/rules/DEV-RULES.ARC.md`
+- `.arc/system/rules/DEV-RULES.PROJECT.md`
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The earlier fix check's findings, as it reported them:
+
+```yaml
+findings:
+  - title: The selected CLI can fail before the review-root refusal runs
+    severity: major
+    locus: D9 post-compaction walkthrough, D10 When the refusal starts, and Rollout At landing
+    evidence: >-
+      packages/arc-framework/bin/arc.js:10–13 imports ../dist/cli.js before any CLI hook can run.
+      pre-compact-seed.mjs:21–26,58–67 and session-start-compact.mjs:11–12,48–59 spawn the configured
+      command. codex-recovery-marker.mjs:549–557 prints it without fixing its resolution. In a disposable
+      linked worktree with the tracked manifests and launcher, npm 11.20.0 selected the primary bundle at
+      the clean root. In packages/arc-framework and at the root with a local bin, it exited
+      ERR_MODULE_NOT_FOUND with no reviewed bundle and loaded the reviewed bundle once supplied.
+      session-recover.md:17–35 routes ordinary audit failure to a stop.
+    rationale: >-
+      The package-directory rollout check builds the bundle first, so it can pass while a review with an
+      unbuilt bundle gets neither the refusal nor its continuation. Merging base leaves that path open.
+      The recovery contract needs to specify what happens when the launcher selected by the hook or
+      evaluator cannot load its bundle.
+    fails: closure, behavioral grounding, and detailed spec-review binding completeness
+
+  - title: The rollout can upgrade attest while a delivery member still runs the old recovery CLI
+    severity: major
+    locus: D10 When the refusal starts, L7 loss and frequency, and Rollout At landing
+    evidence: >-
+      local-prepare.ts:875–886 and repository-target.ts:214–218,256–269 derive a member review from its
+      recorded base and head independently of the authoring checkout's HEAD. review-materialization.ts:169–177
+      materializes that exact head. confirmLocalReviewTarget at repository-target.ts:288–309 verifies the
+      member's recorded commits, and lib/delivery/refresh.ts:78–85 does not require refresh for base movement
+      alone. The package-directory probe selected the reviewed bundle. handlers/recover.ts:175–205 calls
+      resolveRecoveryWorkingMemoryPath, which uses resolvePrimaryWorktreePath in working-memory-path.ts:11–14.
+    rationale: >-
+      Updating the live checkout before attest can leave the retained member head unmodified. With a built
+      older bundle at that head, the recovery exposure in L7 can occur despite following the rollout.
+      The new attestor can still count the review if its disclosure reports the recovery read as incidental.
+      The frequency and remedy for the root's executable need to follow the reviewed head independently
+      of the checkout that attests.
+    fails: closure, propagation and completeness, and stated-limit frequency and recovery
+
+  - title: Two disclosures can identify distinct assigned reports with the same writer ID
+    severity: major
+    locus: D1 statement 2, D4 checks 2 and 3, L2, and criterion 9
+    evidence: >-
+      D4 puts the aggregate's and contributors' separately reported names and IDs in one request, but the
+      new duplicate-name check is per disclosure. The aggregate can name seam S and report A, and S can name
+      child report B, with distinct reported report paths for A and B but the same ID X. The list can hold S
+      and only A at X. All three D4 checks pass. code-review-standard.md:46–60 and review-chunking.md:78–84
+      allow seam and aggregate consumption. local-review-result.ts:15–21 accepts a supplied run ID, and D4
+      gives children no receipts.
+    rationale: >-
+      The request itself can show two distinct assignments under X, yet it lets A's disclosure stand for B's.
+      Criterion 9 only exercises a collision within one disclosure. Where the request shows the ambiguity,
+      the check needs to stop while allowing repeated references to one report. L2 should describe the cases
+      the reported references leave indistinguishable.
+    fails: closure and detailed spec-review binding completeness
+
+  - title: Naming an assigned report once can erase a caller-directed read of that report
+    severity: major
+    locus: D1 statement 2 and its origin rule, D2 label, and D4 seam inputs
+    evidence: >-
+      review-chunking.md:73–80 permits a seam to consume bounded child summaries, and
+      code-review-standard.md:48–55 distinguishes seam inputs from the reports supplied to the aggregate.
+      Under D4 the caller could separately direct a seam to the child report's full text and later hand it the
+      assigned summary. D1 now requires that report to be named once and gives each name one origin. D2 makes
+      the caller-directed read a separation failure. source-grounding.md:128–135 likewise gives caller-carried
+      excluded inputs precedence over incidental exposure.
+    rationale: >-
+      The one-entry rule leaves implementers without a specified way to preserve both the caller-directed
+      exposure and the assigned writer binding. Choosing assigned can let the result count without acceptance.
+      Choosing caller-directed alone removes the assigned reference from D4's writer check. Deduplication needs
+      to retain both facts.
+    fails: new failure and detailed spec-review binding completeness
+
+  - title: A mixed-version cleanup failure does not establish that attest recorded a receipt
+    severity: major
+    locus: L6 Loss and D6 Every way a run ends
+    evidence: >-
+      The complete path in local-attest-command.ts:409–411 publishes before release. The same file at
+      lines 226–266 reaches releaseMaterialization for failed or unavailable results without publishing a receipt.
+      local-attest-composition.ts:69–75 uses the same off-branch cleanup inventory for each, and
+      source-sweep-records.ts:33–43 reads the outcome of each retained owner for that operation. On the stored
+      route a failed result records a terminal outcome, and replay at local-attest-command.ts:140–174 can
+      return terminal-operation before target confirmation. Exact replay with a receipt compares it before
+      it can yield stale-target with receiptRecorded true. Initial publication can yield stale-target with false
+      at lines 368–382.
+    rationale: >-
+      L6 presents a failed sweep as evidence of an earlier receipt and prescribes stale-target as the retry
+      outcome for a work unit or Errand. The same mixed-version error can occur after a failed result with a
+      durable terminal outcome and no receipt. State the distinct recovery consequences of an unpublished
+      complete result, exact replay of a recorded result, and cleanup following a failed or unavailable result.
+    fails: closure, behavioral grounding, and stated-limit loss and recovery
+```
+
+The approved action on each, in the same order, with where the specification changed:
+
+1. The selected CLI failing before the refusal: `fix`. D10, When the refusal starts: cut to one rule, with a sentence on
+   a CLI that has no refusal or cannot load. Rollout, At landing: the reason for the primary's rebuild, and the refusal
+   checked at a prepared root's top level only.
+2. A delivery member on the old recovery CLI: `fix`. L7 rewritten over the attesting checkout, the reviewed head and the
+   primary checkout. The project's owner accepted which CLI runs in a root as this stated limit.
+3. Two disclosures with one writer id: `fix`. No check across disclosures is added. D4's second check: the clause on one
+   disclosure naming two reports is removed. Criterion 9: its case is removed. L2: the sentence on two writers with one
+   id. The project's owner accepted two writers under one id as this stated limit.
+4. Naming an assigned report once: `fix`. D1, statement 2: the rule is removed.
+5. A cleanup failure and the receipt: `fix`. L6: the loss sentences are cut to one rule.
+
+No other change was made to the specification between the two versions, apart from re-wrapped lines and the `arc-base`
+save marker on its first line.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
