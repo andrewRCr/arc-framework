@@ -19,7 +19,8 @@
   Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and D2's two rules with TSCH at 8:11 am CT. The
   design review's first loop ended at 7:56 am CT on 2026-12-10 with a return to shaping for one part, how a failing case
   is tracked and settled. The Owner settled that at 8:03 am CT as the known-failures list (D9). The fresh loop's first
-  pass was folded at 8:38 am CT its fix check at 10:36 am CT, and its second pass at 11:41 am CT.
+  pass was folded at 8:38 am CT its fix check at 10:36 am CT, its second pass at 11:41 am CT, and that pass's fix check
+  at 11:57 am CT.
 - **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
   resolved-path comparison against Git's worktree listing. Nothing has to be invented, so not `Novel`.
@@ -186,10 +187,10 @@ The other held Windows Errands are product changes that no failing nightly case 
 package. A check reads every whole-suite run against it (D9).
 
 - **An entry** is one known failure on one platform: a test, or a hook, suite or file that fails outside any test. It
-  holds the platform, file, name and cause. The cause is a shared fix (S1–S8, S10), the per-file queue, or the ID of a
-  capture. S3b's cases start under S3, and the re-read after S3 keeps or moves them; S9's are in the per-file queue. A
-  listed test has a name of its own in its file: the three failing groups whose tests share one
-  (`rename-reference-sweep`, `view/artifact`) get distinct names here.
+  holds the platform, file, name and cause. The rules below say "case" for all of these, a listed hang included. The
+  cause is a shared fix (S1–S8, S10), the per-file queue, or the ID of a capture. S3b's cases start under S3, and the
+  re-read after S3 keeps or moves them; S9's are in the per-file queue. A listed test has a name of its own in its file:
+  the three failing groups whose tests share one (`rename-reference-sweep`, `view/artifact`) get distinct names here.
 - **Message text:** a capture's entry, and one for a failure outside any test, also holds the part of the message that
   stays the same from run to run, such as "Executable `/bin/bash` not found". Every error the entry covers must contain
   it.
@@ -201,11 +202,14 @@ package. A check reads every whole-suite run against it (D9).
   On the three measured nights 128, 117 and 109 Windows timeouts recorded another error afterwards, nearly all a failed
   cleanup.
 - **The evidence** is one record that each shard's own test runner writes after it closes, holding every error Vitest
-  holds, in order, and the runner's own. It comes from the last attempt that ran the shard.
+  holds, in order, and the runner's own. It comes from the last attempt that ran the shard. The shard still uploads its
+  JSON report, which `portability-verdict` and D3's skip baseline read, and the record names a test the same way.
 - **The proof** is a test for each kind of error, showing that it turns the check red beside a listed failure. The spec
   settles the rest.
 - **It reports, and stays green,** for those timeouts (D2), a listed case that passed, and an entry whose test is gone.
-  Cases that flip between nights would otherwise turn it red for no new defect: six did on 12-10.
+  Its summary also lists each error recorded after a time limit that is not a failed cleanup: one, three and six Windows
+  tests on the measured nights. Cases that flip between nights would otherwise turn it red for no new defect: six did on
+  12-10.
 - **The two timing jobs** keep their own result and have no list. A whole-suite run is green only when the check and
   both timing jobs are, whatever failed in them, a timeout included. They passed on all three measured nights.
 - **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix in place, three
@@ -224,7 +228,8 @@ Stated limits:
   often is unknown. It closes when the case passes, and whoever removes or moves an entry reads the case's current
   failure first.
 - A second failure inside a message that an entry's text matches is excused until the entry goes. How often is unknown.
-- An error that a test records after a time limit shows only once the limit stops firing, which TSCH's limits bring.
+- An error that a test records after a time limit does not turn the check red until the limit stops firing, which TSCH's
+  limits bring. The summary lists it, and D3 has it read.
 - A listed test that another branch renames shows the next night as one unlisted failure and one entry whose test is
   gone. It costs that night's reader one edit.
 
@@ -287,7 +292,9 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
       under load handed to TSCH (D2). As with a skip (D4), a capture covers only what its defect breaks, splitting a
       case where needed. A failure that a test change can fix holds D3 until it is fixed, whatever tracks it.
     - **Timeouts** the check reads are TSCH's and stay outside these nights (D2). A timeout in a timing job fails that
-      job, and the night does not count.
+      job, and the night does not count. Before a night counts, the verification Errand reads each error the summary
+      lists after a time limit. One that the limit did not cause gets an entry or a capture, under the same rule as any
+      other failure.
     - **Skips**, meaning tests that a platform skips or filters out before they are collected, are compared by test
       name, not by total, with run `48270535003`, leaving out the 37 Windows tests it skipped only because their suite
       failed. Every test skipped since is one D4 names, or is read again before the night counts. That run's full
@@ -306,7 +313,7 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
   tactical test-fixture choice, stated in each fixture.
 - **D5 — Keeping it green** composes what exists:
     - the nightly and its check, which stays after this unit: a new non-timeout failure in a case the list does not hold
-      turns the nightly red the night it lands;
+      turns the nightly red the night it lands, unless it follows a time limit, when the summary lists it;
     - the phase-close platform dispatch that `portability-verdict` (#1493) scripts;
     - once `main` is green, few of a dispatch's red cases match a failure on `main`, so the attribution procedure in
       `DEV-RULES.PROJECT` § Platform feedback at phase close keeps its conditions and takes less work to run.
@@ -423,8 +430,8 @@ pinning was delivered before it opened.
     - the fresh loop's first pass: 16 findings fixed (Owner, 8:38 am CT 2026-12-10), and its fix check: seven fixed,
       three left to the build and one rejected (Owner, 10:36 am CT);
     - its second pass: the check's rule rewritten, 11 findings fixed and two left to the build (Owner, 11:41 am CT
-      2026-12-10).
+      2026-12-10), and its fix check: four fixed, two left to the build and one not supported (Owner, 11:57 am CT).
 - **Open:** none for the draft. The unknowns above resolve at spec or at the Errand cut.
-- **Next:** the fix check and the third and last full pass the Owner approved, then create-spec.
+- **Next:** the third and last full pass the Owner approved, then create-spec.
 - **Dropped in this rewrite:** the 2026-06-27 matrix-generalization plan, which #1452's nightly delivered, and the
   pinning facet's approach text, since the pins landed. Facets 2 and 3 move to D6.
