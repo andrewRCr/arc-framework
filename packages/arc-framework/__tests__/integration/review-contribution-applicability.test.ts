@@ -152,6 +152,67 @@ describe("review contribution applicability against Git", () => {
     });
   });
 
+  it("measures a moved head from its reviewed base after the base takes in part of the reviewed change", async () => {
+    const repository = await createTempRepoCore({ prefix: "arc-review-absorbed-" });
+    roots.push(repository);
+    const run = async (args: string[]): Promise<string> => (
+      await execFileAsync("git", args, { cwd: repository })
+    ).stdout.trim();
+    const commit = async (path: string, message: string): Promise<string> => {
+      await writeFile(join(repository, path), `${message}\n`, "utf8");
+      await run(["add", path]);
+      await run(["commit", "-m", message]);
+      return run(["rev-parse", "HEAD"]);
+    };
+
+    const priorBase = await commit("root.txt", "root");
+    await run(["checkout", "-b", "reviewed"]);
+    const firstReviewed = await commit("first.txt", "first reviewed change");
+    const priorHead = await commit("second.txt", "second reviewed change");
+
+    // The base fast-forwards to the first reviewed commit, so that commit becomes its merge base with the review.
+    const projectAfterMerging = async (currentBase: string) => {
+      await run(["checkout", "--detach", priorHead]);
+      await run(["merge", "--no-ff", "--no-edit", currentBase]);
+      const currentHead = await run(["rev-parse", "HEAD"]);
+      return projectGitReviewContributionApplicability({
+        selector: {
+          schemaVersion: 1,
+          repositoryId: "repository-1",
+          repository: "owner/repository",
+          pullRequest: 42,
+          lane: "standard",
+          sourceId: "codex-pr",
+          priorAttemptId: "attempt-prior",
+          priorHead,
+          currentHead,
+          priorBase,
+          currentBase,
+        },
+        exec: createRawGitExec(repository),
+        observeEndpoints: async () => ({ head: currentHead, base: currentBase }),
+      });
+    };
+
+    await run(["checkout", "-b", "base-keeps", firstReviewed]);
+    const keepingBase = await commit("base.txt", "unrelated base movement");
+    await expect(projectAfterMerging(keepingBase)).resolves.toMatchObject({
+      state: "applicable",
+      proof: "mechanical-reapply",
+      contributionChanged: false,
+    });
+
+    await run(["checkout", "-b", "base-reverts", firstReviewed]);
+    await run(["revert", "--no-edit", firstReviewed]);
+    const revertingBase = await run(["rev-parse", "HEAD"]);
+    await expect(projectAfterMerging(revertingBase)).resolves.toMatchObject({
+      state: "decision-required",
+      nextAction: "request-authority",
+      paths: ["first.txt"],
+      contributionChanged: true,
+    });
+  });
+
   it("validates a private member through the production Git target observer", async () => {
     const repository = await createTempRepoCore({ prefix: "arc-member-applicability-" });
     roots.push(repository);

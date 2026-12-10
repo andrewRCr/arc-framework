@@ -57,6 +57,7 @@ const standardReview = {
 
 function carriedProofExec(mechanical = true): RawGitExec {
   const trees = new Map([
+    [objectId("0"), objectId("1")],
     [objectId("1"), objectId("4")],
     [objectId("a"), objectId("5")],
     [objectId("2"), objectId("6")],
@@ -65,11 +66,6 @@ function carriedProofExec(mechanical = true): RawGitExec {
     [objectId("c"), objectId("9")],
   ]);
   const bytes = (value: string) => ({ stdout: new TextEncoder().encode(value) });
-  const mergeBases = new Map([
-    [`${objectId("a")} ${objectId("2")}`, objectId("1")],
-    [`${objectId("a")} ${objectId("3")}`, objectId("1")],
-    [`${objectId("b")} ${objectId("3")}`, objectId("2")],
-  ]);
   const mergedTrees = new Map([
     [`${objectId("2")} ${objectId("a")}`, objectId("d")],
     [`${objectId("3")} ${objectId("a")}`, objectId("e")],
@@ -87,11 +83,6 @@ function carriedProofExec(mechanical = true): RawGitExec {
         const match = /^([0-9a-f]+)\^\{(commit|tree)\}$/u.exec(args.at(-1) ?? "")!;
         return bytes(`${match[2] === "commit" ? match[1] : trees.get(match[1]!)}\n`);
       }],
-    },
-    {
-      match: { predicate: (args) => args[0] === "merge-base" && args[1] === "--all" &&
-        mergeBases.has(`${args[2]} ${args[3]}`) },
-      responses: [({ args }) => bytes(`${mergeBases.get(`${args[2]} ${args[3]}`)}\n`)],
     },
     {
       match: { predicate: (args) => args[0] === "merge-tree" && !args.includes("--name-only") },
@@ -500,7 +491,7 @@ describe("local review coverage selection", () => {
       observeTarget: async () => currentTarget,
     })).resolves.toBe("unavailable");
     expect(exec).toHaveBeenCalledWith(
-      ["merge-base", "--all", predecessor.target.headSha, currentTarget.diffBaseSha],
+      ["rev-parse", "--verify", `${predecessor.target.diffBaseSha}^{commit}`],
       { objectAccess: "local-only" },
     );
   });
