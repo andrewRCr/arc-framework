@@ -18,16 +18,17 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task 1.1.a — write the leftover-term check into `notes-naming-conventions.md` § Leftover-term check
+- **Next Action:** Start Task 3.1 — `reference/briefs/` becomes `reference/agent-briefs/`, resuming the deferred range
 
-- **State at Handoff:** `d405599332422eefcf4977a13a1d69a3377f1f71`
-- **Commit at Handoff:** `6ce6ecd1be4fc43b4cbc7098da77d639ade7a460`
+- **State at Handoff:** `22fc8666f70fb7fe3aa8dbf330481f194188f9ee`
+- **Commit at Handoff:** `4679129d4f9711ed35e335ce403f4c041a67d152`
 
 ## Session Context
 
 ### Uncommitted Work
 
-[none]
+- Nothing to commit. `packages/arc-framework/.scratch/` is untracked on purpose (notes § Deferred review, Operating
+  notes for the range) and never staged.
 
 ### Remaining Work Before Returning to Task List
 
@@ -35,17 +36,18 @@
 
 ### Blockers
 
-- Activation is held until the three removals below are merged to `main`: Owner direction on 2026-12-03 at 7:09 pm
-  CT, answering this unit's activation timing (activating now to run only 1.1.a–b was declined). At 6:51 pm CT, with
-  `main` at `2586256be3`: `cutover-documentation` shipped and merged (#1433); `cutover-notes-removal` and
-  `cutover-tracked-state-removal` were Active; `cutover-decompose-removal` was in Planning, with no session and its task
-  generation not yet run, which the PM cleared to start from the planning side (6:55 pm CT).
-- Re-check each with `arc status <slug>` and its pull request's merge commit before activating. Task 1.1.c repeats
-  that check and stops until all four merge commits are ancestors of `origin/main` and the head.
+[none]
 
 ### Additional Context
 
-- Once the removals land, the Owner's shape (6:51 pm CT) is to activate, then hand off so implementation opens in a
-  fresh session.
+- The deferred range resumes at Task 3.1. Tasks 1.1–2.3 are done but stay open until the range's approval, so the
+  cursor still reads 1.1.a; start from notes § Deferred review, not the cursor.
+- Phases 1 and 2 were reported to the Owner with their judgment calls on 2026-12-09. The answer, 2026-12-10 at 7:22 am
+  CT ("yes, agreed - then handoff"), approved pushing the branch at `4679129d4f`, its platform run and this handoff. It
+  did not approve the range's closes or any later push.
+- CI run `48556066078` was still running at handoff. Read its result before dispatching another run on the branch.
+- The range's report also owes one item no outcome holds: 2.2's four behavior tests were written together before the
+  code, because the format raise and the rename land as one edit.
+
 
 ---
