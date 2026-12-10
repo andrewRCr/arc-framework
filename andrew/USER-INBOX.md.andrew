@@ -5068,6 +5068,20 @@
   `packages/arc-framework/src/lib/store/projection/refresh.ts`, ADR-035 § Risks
 - _Captured during:_ the `projection-rebuild` Errand's review, 2026-12-10
 
+### `[ ]` **Name the right materialize command when a checkout's claim is missing**
+- _Created:_ `2026-12-10`
+- _Id:_ `a8b0f01c`
+
+- _Observation:_ When a checkout has no active, bound claim, the projection's refusal says to "materialize the intended
+  work item here with arc materialize" (`missingClaim` in `lib/store/projection/adoption-claim.ts`). `readLiveClaim`
+  reaches that remedy for design units and Errands alike, but `arc materialize` takes only a design unit, and without
+  `--here` it creates a separate worktree instead of binding this one. An Errand needs `arc errand materialize <slug>`.
+  Someone recovering an Errand's checkout is sent to a command that cannot help.
+- _Approach:_ Where the marker names its subject, give that subject's command: `arc materialize <slug> --here` for a
+  design unit, `arc errand materialize <slug>` for an Errand. Where it names none, name both. Check whether an Errand can
+  be bound in place at all before promising "here".
+- _Captured during:_ `naming-conventions`' verification, 2026-12-10. The text is the same on `main`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
