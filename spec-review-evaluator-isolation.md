@@ -168,11 +168,11 @@ may be answered "cannot say" where the evaluator no longer knows, as after a com
 5. **Whether it worked on the change** under review, or continues a conversation that did: yes or no. A fork of the
    authoring session answers yes.
 
-Each name in the first two statements carries its **origin**, one of four: found by the evaluator itself; loaded by its
-harness; assigned by the review procedure; or directed there by the caller, at launch or afterwards. A caller-directed
-name carries one line saying what the evaluator read there. The cut between the last origin and the others is
-`source-grounding` § Runner's: reasoning the caller's inputs carried is a separation failure, and a file the evaluator
-loaded itself is incidental exposure.
+Each name in the first two statements carries every **origin** by which it reached the evaluator, of four: found by the
+evaluator itself; loaded by its harness; assigned by the review procedure; or directed there by the caller, at launch or
+afterwards. A caller-directed name carries one line saying what the evaluator read there. The cut between the last
+origin and the others is `source-grounding` § Runner's: reasoning the caller's inputs carried is a separation failure,
+and a file the evaluator loaded itself is incidental exposure.
 
 The evaluator makes all five statements. ARC's instructions are one printed text, so anything else the evaluator was
 given came from the caller or the procedure, and the instruction asks the evaluator to name its kind. A caller that
@@ -379,7 +379,7 @@ delivery member's review stops the same way; the two moved-head rows are for a w
 
 ### D7 — Where the line is shown
 
-The line renders a recorded result's label, each named file and report with its origin, where the evaluator worked, the
+The line renders a recorded result's label, each named file and report with its origins, where the evaluator worked, the
 kinds of what it was given, with the one-line notes D1 requires, and, for an accepted separation failure, the acceptor
 and time. A receipt with no disclosure member renders "disclosure not recorded".
 
@@ -541,8 +541,9 @@ Each change is made in the package source and its `.arc/` copy, and names no wor
 - **`review-triage.md`:** a standalone report from a run that was not recorded says what it is (an author's run, a run
   whose runner was not established, a separation failure that was not accepted, or a replaced chunk or seam report) in
   place of today's wording as author self-review.
-- **`session-recover.md`:** one line: in a local review's root every ARC command is refused; that is not a recovery
-  stop; clear a pending marker, and continue the review whether or not that succeeds.
+- **`session-recover.md`:** one line: recovery does not apply in a local review's root, where every ARC command is
+  refused; whether the command was refused or failed, clear a pending marker, and continue the review whether or not
+  that succeeds.
 
 ### D12 — The new ADR
 
@@ -850,8 +851,9 @@ Each criterion names how it is checked.
    with no titles and no mention of listed defect classes. Unit tests over `localReviewerInstructions` and
    `projectFixedFindingPointers`.
 5. **The label.** A table-driven unit test: a fifth statement of yes gives an author's run; an excluded kind, or a
-   caller-directed name, gives a separation failure; names found, harness-loaded or assigned, and neutral pointers, give
-   independent; any statement missing or answered "cannot say", by the evaluator or a contributor, gives no label.
+   caller-directed name, one also listed as assigned included, gives a separation failure; names found, harness-loaded
+   or assigned, and neutral pointers, give independent; any statement missing or answered "cannot say", by the evaluator
+   or a contributor, gives no label.
 6. **Attest on an independent result.** An evaluator's search reaches an earlier report: the result names it as found,
    it is recorded, the receipt carries the disclosure and label, and the line names the report. An evaluator whose
    harness loaded working memory stating a preferred fix, with ARC's text as its only brief, is recorded with the file
