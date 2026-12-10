@@ -1304,6 +1304,19 @@ hunks are plain substitutions a filter removes, and the scopes share the renamed
 - Spec § Testing's removal check against an index of another format was missing (1:05 pm CT). `03c1d7a5d2`; the case
   fails with the format put back to 3.
 
+**Independent pass 1 of 2** over `03c1d7a5d2`, recorded with `arc review adversarial record` under `verification`. Seven
+findings: one major and six minor after source verification. Dispositions approved by the Owner on 2026-12-10 at 1:30 pm
+CT, with no second pass:
+
+- **Fixed:** two messages that still said "work-unit", which the check's token sense had allowed, and a cohort refusal
+  that left Errands out (`1d1c03fdc4`); an inbox test that never read the edit it protects (`209215215e`); and the
+  check's two broad senses, now narrower (§ Leftover-term check). All 96 matches those senses allowed were read, and the
+  two messages were the only leftovers.
+- **Deferred:** stale install-manifest hashes (personal inbox entry `0bba96d7`) and a claim remedy that gives Errands the
+  design-unit command (`a8b0f01c`). Both are the same on `main`.
+- **Rejected:** restoring the old `ATOMIC-INBOX.md` name in four seed tests. No code writes that file, and the
+  `surface-names` lint refuses the name outside the layout resolver.
+
 ## Design review
 
 The draft's adversarial review loop: design review (`draft-readiness`), cap 2 at `Heavy`, fold verification on. Each
