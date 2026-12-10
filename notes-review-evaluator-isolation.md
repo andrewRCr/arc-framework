@@ -1086,4 +1086,52 @@ Findings, as presented (the report's order: F2, F1), with their approved actions
 - **Author grounding** of the folds: `session-recover.md`'s paragraph on an agent given a delegated task and its stop
   section; every passage of the spec that names an origin.
 
+#### Pass 2 of 2 (2026-12-10; limit reached, not converged)
+
+- **Artifact:** `spec-review-evaluator-isolation.md`, sha256
+  `6fa9715b567a35a7923397754e968dcddfa9caf0a45460dea349fcdca48c1024`; the draft unchanged; notes at launch
+  `2accb74c…`.
+- **Look:** one fresh whole-target reviewer, headless Codex on the registry's review route, on a push-disabled
+  disposable clone detached at 3dfb9b3491. Given what pass 1's was, with every earlier look's findings and approved
+  actions as context. Rubric as in pass 1. Runner: independent; no session files loaded. 1,022 s. Look files: prompt
+  `1aaa8689ac8284352864737cdf4c095b2bbbb34d2119ca89a3bcc0ffe07deeb8.md`; report
+  `d990fa40794e774531c43628fffbee1916bff0a064bfa68227afd28d4f119fc6.md`.
+- **Result:** 12 findings, 4 major and 8 minor as verified (the reviewer graded eight major and four minor).
+- **Signal:** sustained non-convergence. D11 leaving out rules stated elsewhere drew major findings in three looks (pass
+  1, its fix check round 1, here F2). F2 fixes it at the cause, and a return to design was not recommended.
+- **Withstood:** a report both assigned and caller-directed; both result digests covering the receipt; a stop kept on
+  the pending attempt.
+
+Findings, numbered as presented (the report's order: F1, F5, F2, F6, F3, F4, F7, F8, F9, F10, F11, F12), with their
+approved actions:
+
+- **F1** (major; `fix`, local correction). A worktree of the same repository made inside a root escaped the refusal.
+  Recognition compares the common directory with the root's path, still in one Git call.
+- **F2** (major; `fix`, local correction). D11 left out what the caller does when a contributor returns. D11 now points
+  to every rule D4 gives the caller, and criterion 16 checks them.
+- **F3** (major; `fix`, new design). A recorded finding's report can sit in the root attest removes. A returned report
+  leaves the root and is kept while its findings are unanswered (D4, D11).
+- **F4** (major; `fix`, new design). A replacement could read the report it replaces. F3's rule removes it first; a
+  replacement that still read it is rerun.
+- **F5** (minor; `reject`, accept). The clear command runs the reviewed head's script; the evaluator reads that change
+  anyway.
+- **F6** (minor; `fix`, local correction). Rollout orders the base merge before the cancel and the new prepare.
+- **F7** (minor; `reject`, accept). An evaluator can answer wrongly while remembering. The trust boundary says the
+  disclosure is its own account; a longer L9 would describe the loss and not prevent it.
+- **F8** (minor; `fix`, local correction). The third statement names every place the evaluator worked.
+- **F9** (minor; `reject`, accept). The introduction describes one storage layout; nothing is built from it.
+- **F10** (minor; `reject`, leave to the build). Off-branch, another clone can show the line again; a test covers it.
+- **F11** (minor; `reject`, leave to the build). Argument errors print before the refusal, and the command never runs.
+- **F12** (minor; `reject`, accept). L2 understates when a left-out report shows in the line.
+
+- **Dispositions:** the complete set approved on 2026-12-10 at 8:41 am CT ("yes, agreed"): 6 fixes and 6 rejects under
+  the findings rule in force from 8:39 am CT, then one fix check, then the review ends with no third pass.
+- **Other approved changes:** L6's route is the base merge alone, since `frontline-lane-removal`'s boundary handles a
+  raised format number and this design raises none; the purpose as first chartered stands beside the current one.
+- **Proportionality** of the new-design folds: one method rule and no mechanism, traced to the August failure and to the
+  charter's report storage.
+- **Author grounding** of the folds: `releaseWithinLock`, `ensureCheckout`, `verifyCheckout`, the finding schema,
+  `review-triage.md` on the `Fails:` line, and a five-case probe of the recognition rule. A grounding correction: the
+  new D11 line avoids "until", which criterion 16 bars from the shipped text.
+
 ---
