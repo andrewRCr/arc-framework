@@ -18,8 +18,8 @@
 
 ## Grooming Status
 
-- **Readiness:** not yet. The fifth design review's approved changes are in; the author's checks and the independent
-  check of those changes have not run.
+- **Readiness:** ready by the author's readiness, proportionality and grounding checks, run on this version on
+  2026-12-10. The independent check of the fifth review's changes has not run.
 - **Depth and Class:** depth `high`; `Heavy` holds on scale, for the review gate's surface the removal has to navigate.
 - **Boundary fit:** stays one work unit. The forecast, about 17,000–20,000 changed lines, is past the project's
   10,000-line mark, so the call is the Owner's: one unit, because most of its lines are whole-file deletions a reviewer
@@ -259,15 +259,17 @@ The standard lane's records keep their exact form. The frontline lane's records 
       of a failure's `detail` (`policy/frontline-outcome.ts`), an in-flight attempt's binding, a disposition set's
       `frontlineBinding`, the `lane-skip` choice, the in-flight `frontline-run` state and the lane value `frontline`.
       `arc store repair-review-roots` keeps working on them.
-    - **Nothing starts, resumes or waits on frontline work,** and the removal adds no code that looks for it.
+    - **Nothing starts or resumes a frontline review or waits for one,** and the removal adds no code that looks for
+      frontline work.
     - **Stated limit: a live unit with leftover frontline work.** Where a standard record names a frontline response,
-      today's refusals fire once the lane's own lookups are gone: at the checkpoint (`resolveApprovedOriginTarget`), for
-      a later Candidate (`readCandidateInheritedLaneProgress`) and for an approved fix nobody made
-      (`readPendingCandidateReviewFixAuthority`). Their remedy is to finish the unit on the version that has the lane.
-      An unanswered finding that no standard record names is neither shown nor blocking, and a saved frontline response
-      is refused as input. Loss: that unit finishes on the old build, or merges with the finding unseen. Frequency: no
-      live unit has any, and the check below looks again. Route to closing: the old build; in this repository, not
-      merging `main` into that unit until it is done.
+      today's refusals fire once the lane's own lookups are gone: at the checkpoint (`resolveApprovedOriginTarget`), and
+      for a later Candidate when the earlier one has only frontline responses (`readCandidateInheritedLaneProgress`).
+      Their remedy is to finish the unit on the version that has the lane. An approved frontline fix nobody made is
+      still offered as pending, as today (`readPendingCandidateReviewFixAuthority`), and the unit is refused at its
+      checkpoint once a Candidate names it. An unanswered finding that no standard record names is neither shown nor
+      blocking, and a saved frontline response is refused as input. Loss: that unit finishes on the old build, or merges
+      with the finding unseen. Frequency: no live unit has any, and the check below looks again. Route to closing: the
+      old build; in this repository, not merging `main` into that unit until it is done.
 - **The check before the merge.** When this unit's merge is close, its session reads every live unit's stored records
   and this clone's in-flight records for frontline findings, frontline responses, saved frontline steps and the reason
   `frontline-inactive`, and takes any to the Owner. On 2026-12-10 there were none. A search of all 480 store refs and of
@@ -341,8 +343,8 @@ records:
   back, which was run.
 - **Ignoring an outstanding frontline finding bypasses the Owner.** Not stopped and not listed: the Owner cut both. Live
   units are checked before the merge.
-- **An approved frontline fix is still required at merge.** Not carried: the unit is refused and finishes on the old
-  build. No live unit has one.
+- **An approved frontline fix is still required at merge.** Not carried: the fix is still offered, and the unit is then
+  refused at its checkpoint and finishes on the old build. No live unit has one.
 - **A saved continuation can name a removed command.** Covered: the frontline part is dropped, or pre-publication runs
   again.
 - **Settlement replays the stored request as strict input.** Covered: the request's schema keeps the flag.
