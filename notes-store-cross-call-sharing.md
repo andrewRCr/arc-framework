@@ -1801,6 +1801,8 @@ this file keeps in full.
   a row that moved, and no part of the check.
 - **The two timing jobs** whose matrices gain a Linux leg are also `ci-cross-platform-hardening`'s ground. Read where that
   unit stands before editing `ci.yml` and `full-portability.yml`.
+- **The rule files** are `naming-conventions`' to edit until its sweep lands. Task 1.6 changes one phrase of
+  `DEV-RULES.PROJECT.md`, so check whether the sweep has landed first.
 - **Not measured at the draft's close:** hosted Windows and macOS for commands; any command while other sessions run; the
   agenda, the pull, the fan-out and command start at 2,000 units; how cost grows with checkouts; cost against live units
   alone.
@@ -1865,3 +1867,13 @@ the outer one, though each has its own operation scope. In the two files SC10 co
 `store.version()` in `buildLayoutMove`, with one transaction each time. With those transactions left out and the outer
 session closed after each, the removable starts are 1,294 of 12,051 (10.7%) in `store-ref-follow-copy-handoff.test.ts`
 and 1,224 of 10,841 (11.3%) in `store-ref-copy-journal-exits.test.ts`.
+
+### The task list's review
+
+**Decision 102** (Owner, 2026-12-10, 1:19 pm CT: "yes, go ahead"). One independent pass over the task list runs. A second
+pass is a decision of its own.
+
+**Pass 1 of 2,** launched 1:20 pm CT on 2026-12-10: headless Codex on a fresh disposable clone at `5e2698accd` (`main`).
+Rubric: `task-audit` at full depth over the whole list, with the bar's parts (a) to (c). Supplied: the task list, the
+spec, the state-storage cohort's document, and the two entries of § For the build that task 1.6 cites. Reviewed versions:
+tasks `7d8d490f….md`, spec `e366f204….md`, notes `d4b48ef3….md`; prompt `07776cf8….md`.
