@@ -1476,7 +1476,7 @@ unchanged; prompt `6615d791….md`. Supplied: both specs, the draft, the spec st
 report, the measurement records and an account of each change by locus, with no rationale.
 
 Returned 7:59 am CT, report `9004478c….md`: 11 findings (reviewer: 8 major, 3 minor). Each was verified at source by the
-primary: 3 major, 8 minor. Dispositions await approval.
+primary: 3 major, 8 minor. Dispositions below.
 
 **Its runner is `separation-failure`, so it does not count as the fix check unless the Owner accepts it.** The supplied
 record of the spec stage (`create-spec-record.md`) carries the author's decisions and probe results. Pass 1 was given
@@ -1496,17 +1496,51 @@ changes a unit's purpose, problem and success signal, and an ask that cuts or na
   speed: fold in `session-init-performance`, and add a command-latency gate, since nothing fails when a command gets
   slower. The bar: session start at most 2 s, other read commands at most 1 s, a write's fan-out within 750 ms.
 
-| Cut or narrowed, each approved                                   | Decision | Where it went                        |
-| ---------------------------------------------------------------- | -------- | ------------------------------------ |
-| Configuration answers and object readers shared across calls     | 17       | Closed, no home                      |
-| A green `main` as the store-suite goal, now lower cost           | 79       | `test-suite-contention-hardening`    |
-| "Other read commands", now the named ones                        | 2, 61    | No home                              |
-| 2 s held at 2,000 units, and decodes equal at both sizes         | 21, 27   | `query-cache`                        |
-| A guard on cost that grows with live units                       | 11, 60   | `query-cache`, inbound `f0f5c973`    |
-| A slowdown that moves no count fails nightly, not a pull request | 6        | The timing jobs                      |
-| Sync-ref capture reuse, on its measurement                       | 16       | Closed, no home                      |
-| View selection's shared load                                     | 81       | Personal `2c9b393d`                  |
-| A stale personal reference shown in a unit's checkout            | 63       | The primary checkout's session start |
-| The unit apply's guard on transition records (none today)        | 71       | Personal `85ae5d05`                  |
-| The review commands' reads                                       | Draft    | `review-orchestration-right-sizing`  |
-| The tracked-state guard's repeats                                | Draft    | Personal `407e5efd` and `66d98e09`   |
+| Cut or narrowed, each approved                                                                        | Decision | Where it went                        |
+| ----------------------------------------------------------------------------------------------------- | -------- | ------------------------------------ |
+| Configuration answers and object readers shared across calls                                          | 17       | Closed, no home                      |
+| A green `main` as the store-suite goal, now lower cost                                                | 79       | `test-suite-contention-hardening`    |
+| "Other read commands", now the named ones                                                             | 2, 61    | No home                              |
+| 2 s held at 2,000 units, and decodes equal at both sizes                                              | 21, 27   | `query-cache`                        |
+| A guard on cost that grows with live units                                                            | 11, 60   | `query-cache`, inbound `f0f5c973`    |
+| A slowdown that moves no count fails nightly, not a pull request                                      | 6        | The timing jobs                      |
+| Sync-ref capture reuse, on its measurement                                                            | 16       | Closed, no home                      |
+| View selection's shared load                                                                          | 81       | Personal `2c9b393d`                  |
+| A stale personal reference shown in a unit's checkout                                                 | 63       | The primary checkout's session start |
+| The unit apply's guard on transition records (none today)                                             | 71       | Personal `85ae5d05`                  |
+| The review commands' reads                                                                            | Draft    | `review-orchestration-right-sizing`  |
+| The tracked-state guard's repeats                                                                     | Draft    | Personal `407e5efd` and `66d98e09`   |
+| The draft's three lists for the spec (slug-lookup callers, status and inbox reads, parser exceptions) | 85       | No home: the spec's rules cover them |
+
+### Fix check, round 1 since pass 1: dispositions
+
+**Decisions 85 to 87** (Owner, 2026-12-10, 8:09 am CT: "yes, agreed"), on the set as revised under the rule on cuts.
+
+- **85. Ten fixes and one cut.** Labels are this round's own; the report's number is in parentheses. All ten are local
+  corrections.
+    - F1 (3), major: the pull event carries the pull's notices, and any notice fails the run.
+    - F2 (5), major: replay decodes are counted, and the project identity's and a conflict target's parses are kept and
+      counted. First proposed as an exclusion, and not narrowed.
+    - F3 (7), major: the long-idle case runs `arc status --json` at both sizes with its own rows, starts equal at both.
+      First proposed at 200 units only, and not narrowed.
+    - F4 (1) and F5 (2), minor (reviewer: major): a history retry's two moments, and a store moved out and back to the
+      same path, are stated limits, each today's behavior. Stopping the command for F4 was set aside.
+    - F6 (4), F7 (6) and F8 (8), minor (reviewer: major): the archived folder's key, the handoff's author in the fixture,
+      and an excluded record's presence.
+    - F9 (9), minor: rejected, and named as a cut of the draft's three lists.
+    - F10 (10) and F11 (11), minor: SC7's condition, and `query-cache` named.
+- **86. A count must match its row exactly,** below as well as above (new design, § 1.1). What a measured run proves had
+  drawn a material finding in four draft passes, spec pass 1 and this round, so the fix is one rule at the cause. The
+  listed evidence stays. The counts must be shown steady first.
+- **87. The fix check is rerun** over everything changed since pass 1, without the spec stage's record.
+
+Shared causes, each continuing one of pass 1's: what a measured run proves (F1, F3, F7), what counts as one parse or
+decode (F2, F6), and when the session starts and ends (F4, F5).
+
+**Author grounding of the folds** (author-run, at `1c28661657`). Made while carrying out the approved actions:
+
+1. F2: the pull parses lineage records directly too, one for each ended unit that has history and no archived folder
+   (`observeTerminalEndedTwice`), a cost that grows with the store and that no event showed. The table names it, and
+   states the rule behind its list: whatever in the ref store decodes or parses a stored blob publishes.
+2. F2: the two checks keep their own key beside the kind's content parse, since each is apart from it on purpose.
+3. Decision 86: steady means five runs of each case with the same counts, on a development machine and in CI.
