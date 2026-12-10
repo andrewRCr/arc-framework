@@ -600,8 +600,8 @@ for planning reviews, and ADR-029's division of review authority.
 - **`none`** for appending the instruction in `localReviewerInstructions`, for which command returns the line at each
   stop, and for how a finding refers to its report, where the caller keeps it and how a release cleans a root: tactical
   choices.
-- **`none`** for cancelling pending local reviews at landing instead of reading them: a temporary choice under the
-  pre-release posture.
+- **`none`** for cancelling pending local reviews at landing instead of reading them, and for stating Limit L6 and its
+  way out instead of landing the receipt's reader first: temporary choices under the pre-release posture.
 
 **Boundary fit:** `stays one WU`. The disclosure, what attest does with it and the refusal in a review root are one
 concern: what an evaluator may have loaded and how that counts. Where the root sits and ARC launching the evaluator are
@@ -729,6 +729,9 @@ other.
   attest, and a local review pending there is cancelled and prepared again after that merge, once. The refusal is then
   checked once at a prepared root's top level. The project manager times these with this repository's switch of
   `review.standard_sources`.
+- **An abandoned branch.** Before removing the checkout of a branch that ran a local review on this design and will not
+  land, run `arc review local resume` there for its last review. It first releases every finished review still pinned
+  (`sweepLocalReviewSources`), which an older build cannot do for a receipt it cannot read (Limit L6).
 - **Rule files.** The `session-recover.md` line goes through the project manager to the session that owns the rule
   files, `naming-conventions`' session since its activation.
 - **`cli-output-contract`** (held) composes the stale-build refusal as a typed verdict in the same `preAction` hook.
@@ -813,14 +816,19 @@ What no observation ARC makes can witness, with each limit's loss, frequency and
   what sits beside the root, and `review-evaluator-launch` sets a launched evaluator's reach.
 - **L6 — An older build meets a newer receipt.** `ReviewReceiptFieldsSchema` is a strict object, so a CLI built before
   this design rejects a receipt carrying the member as malformed. In this repository each checkout runs the CLI built
-  from its own branch, and a checkout that has not merged base meets a newer receipt where it reads one: chiefly another
-  work item's outcome, which the source sweep reads to decide whether a pinned review's sources can be released
-  (`createNativeLocalSourceSweepRecords`). On the in-repository route the ledger is one record for the repository, so
-  every ledger read fails once one newer receipt is in it. Loss: that command stops with the malformed-record error
-  until the checkout merges base. Whatever it had recorded stays recorded. For an attest, that merge also moves a work
-  unit's or an Errand's target, so the current target is then reviewed: one review. Frequency: only between this
-  design's landing and each checkout's base merge, which the rollout times; where one installed CLI serves every
-  checkout no older build remains after the upgrade. Route: the base merge.
+  from its own branch, so these receipts exist from the first local review run on a build that holds this design,
+  including this unit's own branch before it lands. An older checkout reads another work item's outcome only to decide
+  whether a pinned review's sources can be released (`createNativeLocalSourceSweepRecords`), under the lock in which
+  attest records its receipt and releases the review (`withRepositoryLocalReviewLock`). It therefore meets one only if
+  attest recorded it without releasing the review: attest was interrupted, the release failed, or another work item's
+  unfinished review shares the operation. On the in-repository route, which this repository does not use, the ledger is
+  one record for the repository, so every ledger read fails once one newer receipt is in it, and only merging base ends
+  that. Loss: that command stops with the malformed-record error until the checkout merges base or the review is
+  released. Whatever it had recorded stays recorded. For an attest, that merge also moves a work unit's or an Errand's
+  target, so the current target is then reviewed: one review. Frequency: not measured; it takes one of those three cases
+  before the checkout merges base, and where one installed CLI serves every checkout no older build remains after the
+  upgrade. Route: merging base, or releasing the review from a build that holds this design. If the writing branch never
+  lands, only the second works (Rollout and coordination).
 - **L7 — A CLI from before this design.** Where the checkout that attests has not merged base, its CLI applies none of
   the stops, and its receipt has no disclosure and renders "disclosure not recorded". Where the reviewed head or the
   primary checkout has not, the CLI that runs in the root can lack the refusal, so recovery there can name the author's
