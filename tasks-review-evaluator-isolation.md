@@ -23,13 +23,15 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
 
     - New `core/evaluator-disclosure.ts` under `scripts/review-gate/`: the schema an evaluator returns, in which a
       statement may be absent; the complete schema a receipt keeps; and the label derivation
-    - `EvaluatorOwnedLocalReviewResultShape` gains the optional `disclosure` member, so `LocalReviewEvaluatorResultSchema`
-      and `NormalizedLocalReviewResultSchema` both carry it and `normalizeLocalReviewResult` passes it through unchanged
-    - The four excluded kinds come from `STANDARD_REVIEW_BASELINE_CONTRACT.evaluatorBoundary.excludedContext`, so the
-      disclosure and the rubric cannot name different ones
+    - `EvaluatorOwnedLocalReviewResultShape` gains the optional `disclosure` member, so
+      `LocalReviewEvaluatorResultSchema` and `NormalizedLocalReviewResultSchema` both carry it and
+      `normalizeLocalReviewResult` passes it through unchanged
+    - The kinds are the disclosure's own closed list, since a receipt stores them and a later rubric edit must not
+      narrow it; a test holds that the list covers every id in
+      `STANDARD_REVIEW_BASELINE_CONTRACT.evaluatorBoundary.excludedContext`
 
     - Build `test-first` (one behavior at a time):
-        - A fifth statement of yes gives `author-run`, whatever the other statements say
+        - With every statement answered, a fifth of yes gives `author-run`, whatever the other answers are
         - Each excluded kind gives `separation-failure`; so does a caller-directed name in either of the first two
           statements, including one that is also listed as assigned
         - Names found, harness-loaded or assigned, the method's text and every neutral pointer give `independent`
@@ -69,9 +71,9 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
     - A pending review replayed by `replayReadyLocalAdmission` keeps its stored instructions
 
     - Build `test-first` (one behavior at a time):
-        - Each of the three forms names the returned review root as where to work, the five statements with their origins
-          and notes, "cannot say", a `reviewRunId` unique to the run by which each finding refers to its report, and the
-          continuation after a compaction
+        - Each of the three forms names the returned review root as where to work, the five statements with their
+          origins and notes, "cannot say", a `reviewRunId` unique to the run by which each finding refers to its report,
+          and the continuation after a compaction
         - A complete successor after a fix round lists locations only: no title and no mention of listed defect classes
         - A locus is printed as the earlier evaluator wrote it
 
@@ -84,24 +86,30 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
   comparison and `publishAttestReceipt`; that function is already over the size limit. The three stop envelopes go in
   their own file, as `local-cancel-envelope.ts` does for cancel, since `review-command-envelope.ts` is near its limit.
 
+- _Note:_ The subtasks land in one commit: the stops turn every existing test that attests a complete result red until
+  1.4.d gives it a disclosure.
+
     - `[ ]` **1.4.a Render the line**
         - One renderer for a recorded disclosure and for a stop: the label, each named file and report with its origins,
           everywhere the evaluator worked, the kinds it was given, the one-line notes, each contributor's disclosure
           under its `reviewRunId`, and the acceptor and time of an acceptance
         - A neutral pointer shows its kind and never its content; a receipt without the member renders "disclosure not
           recorded"
-        - `attested-current` returns it as `disclosureLine`, from both the first attest and a replay; a result recorded as
-          its target goes stale returns no line
+        - `attested-current` returns it as `disclosureLine`, from both the first attest and a replay; a result recorded
+          as its target goes stale returns no line
 
     - `[ ]` **1.4.b The three stops**
         - States and next actions: `disclosure-missing / complete-disclosure`, `author-run / rerun-review` and
           `separation-failure / accept-or-rerun`. Each names its condition and continuations; only the last carries the
           digest and offers an acceptance
+        - Attest composes the receipt (`createLocalReviewReceipt`) before it compares one already recorded, on both
+          routes, so a disclosure with no label, or a separation failure with no acceptance, has to reach that
+          comparison and differ there, not fail while the receipt is composed
         - Build `test-first` (one behavior at a time):
             - Each condition of D5 returns its stop, with no receipt, no state change and no lane attempt beyond the
               pending one, and the root still in place
-            - Every refusal attest has today still comes first: failed, unavailable and partial results, an expired root,
-              a stale target, and an authority or guidance mismatch
+            - Every refusal attest has today still comes first: failed, unavailable and partial results, an expired
+              root, a stale target, and an authority or guidance mismatch
             - A retry of a recorded attest replays its receipt and never meets the check; a retry with a different
               disclosure, an incomplete one included, is a conflicting replay
             - A result from an evaluator that never returned is attested as unavailable with no disclosure
@@ -115,27 +123,28 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
             - The acceptance of the digest a stop carried records the result, with its label and the acceptance
             - The same result and acceptance sent against another prepared review, or another work item's, stop again as
               `separation-failure` with that review's own digest
-            - An acceptor who is not the active local identity is refused as invalid input, as `validateActors` refuses a
-              disposition's approver
+            - An acceptor who is not the active local identity is refused as invalid input, as `validateActors` refuses
+              a disposition's approver
             - An acceptance never turns `disclosure-missing` or `author-run` into a recorded result
             - A target that moved before the acceptance, by a commit or by base moving, answers `stale-target`
 
     - `[ ]` **1.4.d Existing tests disclose**
         - Every test that attests a complete result now needs a disclosure. One shared fixture supplies an independent
-          one, used by `localReviewResult` in `helpers/in-process-review.ts`, the delivery-position and candidate-lineage
-          suites, and the end-to-end, integration and unit tests that build an attest request themselves
+          one, used by `localReviewResult` in `helpers/in-process-review.ts`, the delivery-position and
+          candidate-lineage suites, and the end-to-end, integration and unit tests that build an attest request
+          themselves
         - Tests that build a receipt directly stay as they are: they show the member is optional
 
 ### `[ ]` **1.5 One evaluator's review, end to end** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds through the built CLI on both storage routes.
 
-    - Scenarios in a new end-to-end file beside `review-protocol.e2e.test.ts`, which is near its size limit:
+    - Scenarios in an end-to-end file of their own beside `review-protocol.e2e.test.ts`, reusing its setup:
         - a search that reached an earlier report, named as found: recorded, and the line names the report
-        - working memory stating a preferred fix, loaded by the harness, with ARC's text as the only brief: recorded, and
-          the line names the file
-        - a later message pointing the evaluator at the author's session notes, and a brief carrying a preferred fix: each
-          stops as `separation-failure` and shows its note
+        - working memory stating a preferred fix, loaded by the harness, with ARC's text as the only brief: recorded,
+          and the line names the file
+        - a later message pointing the evaluator at the author's session notes, and a brief carrying a preferred fix:
+          each stops as `separation-failure` and shows its note
         - a fork of the authoring session, and a statement answered "cannot say": each stops with no acceptance offered
         - an accepted separation failure whose findings then reach `arc review respond` from the receipt
         - a rerun by the same kind of evaluator on the same prepared review, and one by another kind, refused until the
@@ -177,9 +186,9 @@ every contributor, and once accepted returns the same line from attest, resume a
 
 - _Goal:_ A session that returns to a recorded local review can show the Owner the line without attesting again.
 
-    - `disclosureLine` joins the `review-complete` and `respond-to-findings` results of `arc review local resume`, on the
-      stored route (`resumeEndedLocalReview`) and the in-repository one (`resumeLocalReviewFromWorkingState`, where a
-      receipt exists), and the `findings`, `settled` and `advisory-complete` results of `reduceLocalReceipt`
+    - `disclosureLine` joins the `review-complete` and `respond-to-findings` results of `arc review local resume`, on
+      the stored route (`resumeEndedLocalReview`) and the in-repository one (`resumeLocalReviewFromWorkingState`, where
+      a receipt exists), and the `findings`, `settled` and `advisory-complete` results of `reduceLocalReceipt`
     - A pending review's resume, a frontline reduction, and what `arc review lane read` and `arc review pre-publication`
       return stay as they are, their existing tests unaltered
 
@@ -194,7 +203,8 @@ every contributor, and once accepted returns the same line from attest, resume a
     - A delivery member whose evaluator reports a preferred fix from its brief stops as `separation-failure`, end to end
       in the delivery-position suite
     - A complete successor, chunked and whole-target, given the earlier findings as reported and a list of where fixes
-      were made: the first is named as assigned without `samePassRunId`, the second shows by its kind, and the run counts
+      were made: the first is named as assigned without `samePassRunId`, the second shows by its kind, and the run
+      counts
     - An attest whose reply was lost, sent again unchanged, replays the recorded receipt on both storage routes
 
 ### `[ ]` **2.4 A chunked review, end to end** — validate exit criterion at segment scope
@@ -210,9 +220,9 @@ no code with the earlier phases, and it is the part that depends on the platform
 
 _Mode:_ `slice` — closes on an evaluator that compacts in a review root and is led back to its review.
 
-_Exit criterion:_ In a root that `arc review local prepare` made, each harness's compaction hooks run with payloads, every
-command they name is refused with the continuation, no author file is named, and the review is then attested from the
-author's checkout and its root removed.
+_Exit criterion:_ In a root that `arc review local prepare` made, each harness's compaction hooks run with payloads,
+every command they name is refused with the continuation, no author file is named, and the review is then attested from
+the author's checkout and its root removed.
 
 ### `[ ]` **3.1 Recognising a review root — D9**
 
@@ -224,8 +234,8 @@ author's checkout and its root removed.
     - The module loads at every command start, so it imports nothing from `scripts/review-gate/`
 
     - Build `test-first` (one behavior at a time):
-        - The root, a directory inside it, a worktree of the same repository made inside it and a separate repository made
-          inside it are all recognised, with `/` and with `\` separators
+        - The root, a directory inside it, a worktree of the same repository made inside it and a separate repository
+          made inside it are all recognised, with `/` and with `\` separators
         - A path without the segments is answered from the string alone, with no Git process
         - A path that only looks like a root costs one Git call, made at the path up to the operation id, and is not a
           root
@@ -237,40 +247,40 @@ author's checkout and its root removed.
 
     - Registered in `cli.ts` as the first program-level `preAction` hook, ahead of `runDevBuildGuard` and
       `registerProjectionHooks`, and reading no command option
-    - The refusal goes to stderr prefixed `error:`, with nothing on stdout and exit status 1. Its text gives the condition
-      and the continuation D9 states, and avoids the phrase "arc dev build is stale", on which the Codex seed hook starts
-      a rebuild (`hasStaleBuildWarning`)
+    - The refusal goes to stderr prefixed `error:`, with nothing on stdout and exit status 1. Its text gives the
+      condition and the continuation D9 states, and avoids the phrase "arc dev build is stale", on which the Codex seed
+      hook starts a rebuild (`hasStaleBuildWarning`)
 
     - Build `test-first` (one behavior at a time):
         - Each command the spec's first success criterion lists is refused at the root, in a directory inside it, and in
           a worktree and a separate repository with no `.arc` made inside it, starting no Git process beyond the
           confirming call
         - `arc --help`, a subcommand's `--help` and `arc --version` answer in a root
-        - A command in an ordinary checkout starts the same Git processes as before, and one in a checkout whose path only
-          looks like a root starts one more and runs
+        - A command in an ordinary checkout starts no Git process for the check, and the same command in a checkout
+          whose path only looks like a root starts exactly one more and runs
 
 ### `[ ]` **3.3 Releasing a root removes what an evaluator left — D9**
 
 - _Goal:_ A repository or worktree left inside a root never blocks the root's removal after attest has recorded.
 
-    - `releaseWithinLock` cleans with `git clean -ffdx`
+    - `releaseWithinLock` cleans with `git clean -ffdx`. Git keeps a prunable registration for a worktree left inside,
+      which adds a row to `arc locus` and stops no command, so the release does not clear it
     - Build `test-first` (one behavior at a time):
         - With a separate repository left inside the root, and with a worktree left there, attest returns its recorded
           result and the root is gone
-        - The worktree left behind is no longer registered once the release has finished
 
 ### `[ ]` **3.4 A compaction inside a root, through the hook scripts — D9**
 
 - _Goal:_ ARC's unchanged hooks, run in a root, end with the evaluator told to continue its review.
 
-    - Cases beside the existing ones in `integration/harness-hooks/`, driving the shipped scripts with a payload that has
-      no `agent_id`, the built CLI as `ARC_HOOK_ARC_COMMAND` and a real root as the project directory
+    - Cases beside the existing ones in `integration/harness-hooks/`, driving the shipped scripts with a payload that
+      has no `agent_id`, the built CLI as `ARC_HOOK_ARC_COMMAND` and a real root as the project directory
     - Claude Code: the boundary seed write is refused, the injection follows, and the audit it names is refused with the
       continuation
     - Codex: the seed command is refused and the fallback marker written; the commands the injected text names are
       refused; after the printed clear command, nothing more is injected
     - Codex with the clear script missing from the root: the clear fails, and nothing is injected until a later
-      compaction. With the primary checkout read-only: no marker and no injection
+      compaction. With the primary checkout read-only, a POSIX-only case: no marker and no injection
 
 ### `[ ]` **3.5 The refusal, end to end** — validate exit criterion at segment scope
 
@@ -298,11 +308,11 @@ planned change or "until".
   shows the Owner the line.
 
     - § Local operation: where a separate session starts; the caller, not the evaluator, submits to attest, from its own
-      checkout, on every outcome; where a returned report is kept and how a finding refers to it; what the session does on
-      each of the three stops
+      checkout, on every outcome; where a returned report is kept and how a finding refers to it; what the session does
+      on each of the three stops
     - § Findings round, and wherever the method reports a clean result: show the line
-    - Findings of a run that was not recorded: the standalone-report route of § Author check, taken up once no review is in
-      flight and no further pass is prepared
+    - Findings of a run that was not recorded: the standalone-report route of § Author check, taken up once no review is
+      in flight and no further pass is prepared
     - § Convergence: a void is the Owner-directed additional complete pass, asked because of the line
 
 ### `[ ]` **4.2 The chunked pass and the report's shape — D4, D11**
@@ -310,11 +320,11 @@ planned change or "until".
 - _Goal:_ A caller running a chunked review hands on reports as written, reruns exactly what a discarded report reached,
   and gives the aggregate every contributor's disclosure.
 
-    - `code-review-standard.md` § Chunked local-carrier mode and `review-chunking.md` hold D4's caller rules between them,
-      each rule in one place: disclosure by every contributor, unedited reports, summary sections written by the child,
-      reports kept outside the root, and what happens when a contributor returns
-    - `adversarial-review.md`: the report's two optional parts, the disclosure and the summary section, and `prior-findings`
-      handed as reported
+    - `code-review-standard.md` § Chunked local-carrier mode and `review-chunking.md` hold D4's caller rules between
+      them, each rule in one place: disclosure by every contributor, unedited reports, summary sections written by the
+      child, reports kept outside the root, and what happens when a contributor returns
+    - `adversarial-review.md`: the report's two optional parts, the disclosure and the summary section, and
+      `prior-findings` handed as reported
     - `pr-lifecycle.test.ts` pins "fresh non-author aggregate context" in both chunked texts; keep the phrase
 
 ### `[ ]` **4.3 `review-triage.md` and `session-recover.md` — D6, D9, D11**
