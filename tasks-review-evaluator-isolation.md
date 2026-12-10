@@ -180,10 +180,8 @@ the author's checkout and its root removed.
 
 - _Goal:_ A repository or worktree left inside a root never blocks the root's removal after attest has recorded.
 
-    - `releaseWithinLock` cleans with `git clean -ffdx`
-    - Build `test-first` (one behavior at a time):
-        - With a separate repository left inside the root, and with a worktree left there, attest returns its recorded
-          result and the root is gone
+- _Outcome:_ `releaseWithinLock` cleans with `git clean -ffdx`, so a repository or a worktree an evaluator left in the
+  root no longer stops its removal; with either left there, attest through the built CLI records and the root is gone.
 
 ### `[ ]` **3.4 A compaction inside a root, through the hook scripts — D9**
 
