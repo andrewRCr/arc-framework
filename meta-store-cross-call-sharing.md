@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-work-unit Step 4 — Publish the work branch
+- **Next Action:** process-task-loop — Task 1.1 Publish the five diagnostics events
 
 - **State at Handoff:** `75fd3c451644ee132d65e46770c789a695d95edf`
 - **Commit at Handoff:** `71bd1cb8d044339712baa5f3f69d47b9aa123202`
