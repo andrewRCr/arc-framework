@@ -39,19 +39,10 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
 - _Goal:_ An evaluator holding only ARC's printed text knows where to work, what to disclose and how to continue after a
   compaction, and its pointers to earlier fixes carry locations only.
 
-    - `localReviewerInstructions` appends the three parts to every form it returns: a first pass, a complete successor
-      and an incremental correction. The disclosure part names the fields and values of § Disclosure shape, so the
-      evaluator's answer goes to attest as returned
-    - `FixedFindingPointer` loses `title`; the sentence beside the pointers asks for siblings of whatever was fixed at
-      those locations
-    - A pending review replayed by `replayReadyLocalAdmission` keeps its stored instructions
-
-    - Build `test-first` (one behavior at a time):
-        - Each of the three forms names the returned review root as where to work, the five statements with their
-          origins and notes, "cannot say", a `reviewRunId` unique to the run by which each finding refers to its report,
-          and the continuation after a compaction
-        - A complete successor after a fix round lists locations only: no title and no mention of listed defect classes
-        - A locus is printed as the earlier evaluator wrote it
+- _Outcome:_ The three parts are one printed text, `policy/local-evaluator-instructions.ts`, appended to every form
+  `localReviewerInstructions` returns. It gives the disclosure under the names attest reads, with a JSON example the
+  complete schema accepts, and tells chunk, seam and aggregate evaluators which part of it each returns, since a chunked
+  review has one instruction text.
 
 ### `[ ]` **1.4 Attest stops, or records with the line — D5, D6, D7**
 
