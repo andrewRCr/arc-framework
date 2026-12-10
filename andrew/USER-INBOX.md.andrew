@@ -1366,10 +1366,10 @@
 
 - _Approach:_ give the hook script a shebang the framework can resolve on Windows (for example `#!/usr/bin/env bash`),
   checking the other hook scripts and the hook-manager fixture; confirm on hosted Windows.
-- _Also fails:_ the pre-push hook the same way. Four `hook-manager-push.e2e.test.ts` cases (the repaired pushes of
-  `HEAD` and `refs/heads/feat/native-hooks`, the disabled push, and the force-push advisory) fail at nightly run
-  `48270535003` (2026-12-09) with `ARC Pre-Push … Failed` and "Executable `/bin/bash` not found".
-  `ci-cross-platform-hardening` excludes them by this capture until it runs (2026-12-09).
+- _Also fails:_ the pre-push hook the same way. Eight cases record "Executable `/bin/bash` not found" at nightly run
+  `48270535003` (2026-12-09): four in `hook-manager-commit.e2e.test.ts`, one each in `hook-manager-fixers.e2e.test.ts`
+  and `hook-manager-partial-staging.e2e.test.ts`, and two in `hook-manager-push.e2e.test.ts` (the disabled push and the
+  force-push advisory). `ci-cross-platform-hardening` excludes those eight by this capture until it is fixed.
 
 - _Captured during:_ Windows portability runs for "Let the pre-commit gate check a partly staged file's staged
   content", 2026-11-19 (Owner-approved capture).
@@ -4861,12 +4861,13 @@
 
 - _Observation:_ `parseArcConfig` (`src/lib/config/index.ts`) strips a value's surrounding quotes the way the shell's
   `sed` does and unescapes nothing, so a hand-written `storage.backing_repository: "C:\\Users\\…"`, valid YAML for
-  `C:\Users\…`, reads back with doubled backslashes and names a path that does not exist. ARC's own writer,
-  `writeBackingRepository` (`src/lib/config/status-reader.ts`), writes the value single-quoted and round-trips. Found
+  `C:\Users\…`, reads back with doubled backslashes. Windows collapses repeated separators, so the path may still
+  resolve; whether Git and the store then reach the intended repository is this capture's first question. ARC's own
+  writer, `writeBackingRepository` (`src/lib/config/status-reader.ts`), writes the value single-quoted and round-trips. Found
   when `store-ref-follow-copy-handoff.test.ts` failed at nightly run `48270535003` (2026-12-09): its fixture writes the
   pointer as `JSON.stringify(path)`. That fixture failure is `ci-cross-platform-hardening`'s (its draft, S4), so no test
   waits on this capture.
-- _Approach:_ decide whether the reader unescapes a double-quoted value as YAML does, refuses one with a backslash
+- _Approach:_ first check on Windows what the doubled path reaches. Then decide whether the reader unescapes a double-quoted value as YAML does, refuses one with a backslash
   escape and names the single-quoted form, or keeps the shell's reading and documents it; the shell-side readers that
   `parseArcConfig` mirrors move with it.
 - _Captured during:_ `ci-cross-platform-hardening` draft-design, 2026-12-09.
