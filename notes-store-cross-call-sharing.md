@@ -1852,3 +1852,16 @@ in the table.
 unit, with the ref-update session in it, on the task list's size: seven phases with verification, and an expected 800 to
 1,100 lines. The alternative shown was a split of the ref-update session into its own unit. The decision and its reason
 are in the spec's § 9.
+
+**The retained process and Git's maintenance.** The operation scope closes its object readers before a `fetch`,
+`maintenance` or `gc`, and § 8's conditions do not close the ref-update session there. Checked on 2026-12-10 on both ref
+formats, with Git 2.55.0 on Linux and Git for Windows 2.56.0: beside a retained `update-ref` process that had committed
+a transaction on a packed object, `repack -ad`, `gc` and a fetch's own maintenance each removed the packs they replaced,
+and the process's next transaction committed. So § 8 stands. Closing there as well would have cut the removable starts
+to 9.2% and 9.1%, below SC10's 10%.
+
+**The saving with nested store calls apart.** The landing re-measure counted a store call made inside another as part of
+the outer one, though each has its own operation scope. In the two files SC10 counts, the only nested call is
+`store.version()` in `buildLayoutMove`, with one transaction each time. With those transactions left out and the outer
+session closed after each, the removable starts are 1,294 of 12,051 (10.7%) in `store-ref-follow-copy-handoff.test.ts`
+and 1,224 of 10,841 (11.3%) in `store-ref-copy-journal-exits.test.ts`.
