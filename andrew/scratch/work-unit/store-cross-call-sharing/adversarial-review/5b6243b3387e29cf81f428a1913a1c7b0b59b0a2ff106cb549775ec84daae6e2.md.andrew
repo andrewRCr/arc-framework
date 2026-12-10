@@ -1,0 +1,96 @@
+findings:
+  - title: The timing fixture can skip the code-remote observation and still establish its exact rows
+    severity: major
+    locus: §§ 1.2–1.3, “Where the cost is,” and SC5
+    evidence: >-
+      In `lib/store/ref/designation.ts`, `readRefDesignation` permits a push state remote with a name other than `origin`. In `handlers/status-remote-context.ts`, `createSessionRemoteContextReader` returns `not-needed` before `readRemoteHeadSnapshot` when the code checkout has no `origin`. `lib/git/worktree-sync.ts` then reports `no-remote`. `commands/agenda/row.ts` can still select the entering work unit, and `commands/agenda/resume.ts` can still produce its freshness note.
+    rationale: >-
+      Two fixtures can satisfy the pull, reconcile and agenda assertions while only one pays for the `ls-remote` and advertised-head work included in session-start cost. Exact counts preserve whichever workload established the row. Give the measured checkout a local code `origin` with the expected base and upstream heads, and require evidence that the code-head observation succeeded.
+    fails: Design-audit mechanism validity and detailed spec-review binding completeness of the latency fixture.
+
+  - title: A linked checkout with a missing upstream still reports other units’ completion state
+    severity: major
+    locus: G4, § 5 “What a unit’s session start reports,” and SC7
+    evidence: >-
+      `lib/git/worktree-sync.ts` returns `branch-gone` when the upstream branch is missing from the advertised tips, independently of whether the checkout holds a unit. In `commands/status/run.ts`, that state opens the roster gate even when `active.resolution` is `single`. A successful roster runs `workUnitState`, which enumerates the operator’s Integrating units in `lib/session-init/work-unit-state.ts`. `commands/status/schema.ts` requires the slot whenever the roster succeeds. The draft names the branch-gone exception.
+    rationale: >-
+      Removing `userReferenceReconcile` still leaves a project-wide completion report in this linked checkout. G4 promises otherwise. Make the recovery exception explicit or narrow the completion sweep, and cover a branch-gone checkout holding one unit while another Integrating unit appears in its roster.
+    fails: Detailed spec-review binding completeness and artifact source-grounding of the claimed primary-only gate.
+
+  - title: The checkout-identity fallback produces an envelope the CLI rejects before printing
+    severity: major
+    locus: § 5 “The schema,” SC7, and the failed checkout-identity test
+    evidence: >-
+      With a known user, a successful worktree probe and a failed `worktreeIdentity` probe, `commands/status/run.ts` publishes `primary` and omits `errandSweep` and `inboxState`. The spec preserves those omissions. `commands/status/schema.ts` requires both slots when `identityKnown && primaryCheckout` is true, as it is for that published envelope. `handleSessionInitStatus` in `handlers/status.ts` validates before printing, and `lib/session-envelope/validation.ts` throws `session-envelope.invalid`. The draft assigns this mismatch to Errand `ea5e814b`.
+    rationale: >-
+      Changing the `userReferenceReconcile` presence rule alone cannot produce the JSON that SC7 requires. Carry forward the dependency on the schema repair or specify how this unit produces a valid envelope while preserving the stricter hygiene gate. Validate the complete CLI response for this case.
+    fails: Design-audit system coherence and detailed spec-review binding completeness across the producer, schema and output boundary.
+
+  - title: A retained Git reader can return a packed object that a fresh read reports missing
+    severity: major
+    locus: § 3.3 “Decodes kept for the session,” § 2.3 reader reopening, and § Testing
+    evidence: >-
+      `GitBatchReadScope` in `lib/git/batch-reader.ts` reuses the same `cat-file` child until reset or close. `readStoredObjects` in `lib/store/ref/batch-read.ts` accepts the bytes it returns. In `review-probes/pack-reader.py`, I moved a pack and its index out of a disposable repository’s object directory. The retained child still returned the 11-byte blob by ID. A fresh child immediately answered `missing` for the same ID. The repository path stayed the same.
+    rationale: >-
+      Sending another query to the session reader cannot by itself preserve today’s missing-object behavior across public reads. Define availability in terms of the retained reader and state the frequency, duration and cost of that limit, or identify the fresh observation needed for equivalence. The packed-object case distinguishes the two contracts before and after reopening.
+    fails: Design-audit mechanism validity and detailed spec-review grounding of the read-session failure guarantee.
+
+  - title: A later reconcile cannot restore a dependency removed by a stale apply
+    severity: minor
+    locus: § 4 “What binds an apply” and the concurrency table’s cost for a changed transition or former name
+    evidence: >-
+      In `lib/work-unit/side-effects/store-dependency-rows.ts`, `resolveDisposition` produces no targets for an abandoned dependency. `planStoreDependencyReconcile` builds the new list by iterating existing edges. `lib/work-unit/store-current-wu-reconcile.ts` writes that list with `writeMetaDependsOn`. After a stale deletion, the next reconcile starts from a list that lacks the original edge.
+    rationale: >-
+      This corrects the stated cost, “The next reconcile.” Rerunning refreshes a stale report. Recovering an applied deletion can require inspecting history and restoring the edge. The accepted guard decision can stand with that cost documented.
+    fails: Design-audit failure consequences and artifact source-grounding of the stated limit.
+
+  - title: A conflict already visible at the personal apply’s re-read can pass its guard
+    severity: minor
+    locus: § 4 “What binds an apply,” personal under-lock re-read
+    evidence: >-
+      `completeRecords` in `lib/store/user-reference-authority.ts` rejects a conflicted transition during acquisition. `establishConflicts` in `lib/store/ref/conflicts-read.ts` can return new sibling conflict evidence on a successful point read. `revalidateLifecycleRecords` in `lib/work-unit/prepared-lifecycle-write.ts` compares only `version`. `refRecordVersion` in `lib/store/ref/record-version.ts` excludes conflicts.
+    rationale: >-
+      This corrects the promise that a changed acquired record refuses the apply by the time of the re-read. A newly conflicted transition can retain its version and pass, although fresh preparation would refuse. Qualify the promise as a version comparison and distinguish this observable conflict-only change from the post-read window.
+    fails: Detailed spec-review coherence and artifact source-grounding of failure behavior.
+
+  - title: An already-retained version succeeds even while the keeper is locked
+    severity: minor
+    locus: § 2.4 opening paragraph and the keeper-lock row in the concurrency table
+    evidence: >-
+      `listCapturedRecords` in `lib/store/ref/read.ts` passes captured tips to `saveCapturedManifest`. In `lib/store/ref/manifest.ts`, that function returns immediately when the captured keeper equals the manifest version, before `writeObjectTrees` or `updateStoreRefTransaction`.
+    rationale: >-
+      This is a correction to the lock-refusal condition. Refusal requires an attempted keeper update that encounters the lock. The first listing of a session can find the keeper current and succeed without touching that lock.
+    fails: Artifact source-grounding of version retention and failure behavior.
+
+  - title: The zero-process point-read guarantee omits Git’s damage-diagnosis path
+    severity: minor
+    locus: § 2.1 “No change to the Store contract” and the read-session tests
+    evidence: >-
+      In `lib/store/ref/batch-read.ts`, `readAfterFailure` handles a completed Git failure on a single-object batch by calling `namesDamagedObject`. That function starts `cat-file -e` and, when the first command succeeds, `cat-file -p` to distinguish object damage from an unrelated execution failure. `lib/git/batch-reader.ts` also closes a failed native reader.
+    rationale: >-
+      This is a correction to the unconditional zero-start claim. Scope it to ordinary reads through an open reader so an implementation can preserve the existing diagnostics on failure.
+    fails: Detailed spec-review coherence and artifact source-grounding of failure behavior.
+
+  - title: The draft’s configuration and remote-read measurement loses its reporting obligation
+    severity: minor
+    locus: Draft “The conditional tail,” D27, versus spec Non-Goals and §§ 8–9
+    evidence: >-
+      D27 closes cross-call reuse regardless of the remeasurement and expressly says its figure is still reported. The spec records the ref-transaction and sync-ref-capture figures and requires a Windows timing report. It carries neither the figure nor a reporting requirement for repeated configuration and remote reads across public calls.
+    rationale: >-
+      This is a draft-to-spec correction. Carry the figure or the reporting obligation alongside the exclusion. The decision to omit cross-call reuse can stand.
+    fails: Detailed spec-review binding completeness against the approved draft.
+
+  - title: The rebuild is assigned two snapshot loads that its inventory already serves
+    severity: minor
+    locus: Non-Goals, “View selection’s two listings in a projection refresh,” lines 159–165
+    evidence: >-
+      In `lib/store/projection/refresh-rebuild.ts`, `planProjectionRebuild` passes the inventory from `readProjectionInventory` to `desiredProjectionPaths`. In `lib/store/projection/inventory.ts`, that inventory filters its held work-item listing for a request at its own version. Both active queries in `lib/store/projection/view-selection.ts` meet that condition.
+    rationale: >-
+      This is a correction. The two physical snapshot loads belong to an incremental refresh using the underlying source. The rebuild answers both queries from its existing inventory.
+    fails: Detailed spec-review coherence and artifact source-grounding.
+
+withstood:
+  - The configuration-aware counts in `review-evidence/remeasure/removable-variants.txt` give 1,320 removable starts out of 12,051 and 1,249 out of 10,841 in the two SC10 files. Both clear the threshold used to select the ref-update session. § 8 separately addresses configuration changes made by the call and the accepted external hook-path window.
+  - The specified handoff fixture matches the task-list and notes change query in `deriveStoreRestateCandidates`. The reported timing and start-count ranges agree with the three samples of each in `review-evidence/handoff-2026-12-10.txt`.
+
+verdict: The detailed specification is not ready to finalize for task generation. Scope was the complete artifact and its supplied referents, runner independent, no session files loaded.
