@@ -426,9 +426,9 @@ sooner: the command's own store write, or a fetch from the store's remote.
       through the context's sync port.
 - **A pull must leave the command where it was.** The pull is a whole one, so it can bring in other changes beside the
   history. When it settles, fulfilled or rejected, the handle selects the store's location again and takes the next
-  session's capture. The command goes on only if the location is the ended session's and so is every ref a version
-  names. History refs are not among those (`isManifestRef`), so a pull that brought only history leaves the version as
-  it was, and the whole command reads one state. Otherwise the command stops with `store-moved` (§ 2.6), whose condition
+  session's capture. The command goes on only if the location and every ref a version names are as the ended session had
+  them. History refs are not among those (`isManifestRef`), so a pull that brought only history leaves the version as it
+  was, and the whole command reads one state. Otherwise the command stops with `store-moved` (§ 2.6), whose condition
   says whether the location or the state moved. It stops before the compaction seed is written, since recovery reads
   what the seed keeps under that version.
 - **What it costs.** The retry is expected rarely, only where a read reaches a state whose history this repository has
@@ -551,7 +551,7 @@ says to run the command again. The rerun opens its session on the new location.
 #### 2.8 Checks that compare two reads
 
 They guard one read against another taken at a different moment, and none gates a write at session start, so they read
-the snapshot, where none can fail on a race : `resolveAliases` (`lib/store/user-reference-authority.ts`),
+the snapshot, where none can fail on a race: `resolveAliases` (`lib/store/user-reference-authority.ts`),
 `capturedLookup` (`lib/store/user-reference-targets.ts`) and `terminalAliasRecord` (`lib/user-reference-scratch.ts`)
 refuse when a lookup no longer matches the listing it was captured beside; `corroborateMarkerIdentity` and
 `readWorkUnitLineage` compare a read's reference with its lookup's. Each keeps its other refusals: `capturedLookup`
