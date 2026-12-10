@@ -1639,3 +1639,16 @@ fix-check rounds' sets and no stop reason, since the loop continues.
 `d7ba1f2d66` (`main`). Reviews spec `28392f39….md`, draft unchanged; prompt `d42174bc….md`. Supplied: the
 spec, the draft, the upstream chain, raw measurement records, every earlier look's findings as reported, and each change
 by locus. Left out: the spec stage's record and the prototype reports.
+
+**Pass 2 returned** at 10:59 am CT on 2026-12-10, report `5b6243b3….md`; runner `independent`, no session files loaded,
+1,137 s. 10 findings (reviewer: 4 major, 6 minor). Each was verified at source by the primary: 1 major, 8 minor, 1 not
+supported. Dispositions await approval.
+
+**Found while verifying it.** Every session-start and handoff figure in § Where commands stand comes from this planning
+checkout, which has no branch. Its `worktree` and `baseDistance` slots read `detached-head` with remote evidence
+`not-applicable`, so those runs left out what a unit on a branch also reads from the code remote.
+
+**The figure D27 asked for,** from the landing re-measure's rows (`6ba21605e7`) through `git-read-reuse`'s
+`cross-call.mjs`: configuration and remote reads that repeat an earlier store call's in the same test case are 474 of
+12,051 starts (3.9%), 583 of 10,841 (5.4%) and 3,168 of 33,727 (9.4%), in § Store-suite cost's order of files.
+
