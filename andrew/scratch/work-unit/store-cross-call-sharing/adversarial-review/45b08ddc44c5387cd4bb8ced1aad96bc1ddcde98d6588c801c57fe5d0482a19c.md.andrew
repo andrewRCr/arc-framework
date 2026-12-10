@@ -1,0 +1,154 @@
+findings:
+  - title: The once-per-blob gate spans operations that the design keeps separate
+    severity: critical
+    locus: Spec §§1.1, 1.3, 2.2, 2.5, 3.3 and SC3
+    evidence: In lib/store/ref, mergeCapturedRefState calls readPendingArchiveHistories. Its readLifecycleFolders parses archived metadata through archivedFolders and readRefMetadata. After the pull, appendArchivedLookupTrees and captureArchivedFolders reach the same blobs on the large fixture. Draft D22 explicitly scoped duplicate-key rejection to parses through the session.
+    rationale: A correct pull and a correct session can parse the same blob twice. SC3 rejects that run, although §3.3 keeps parsed answers only inside the session and §2.5 leaves change-window parsing independent. Distinguish whole-command budgets from per-session uniqueness, or specify a mechanism that meets the stronger promise.
+    fails: Design-audit mechanism validity and spec-review coherence.
+
+  - title: The personal apply has a second race after its last authority read
+    severity: major
+    locus: Spec §4, final paragraph and concurrency table
+    evidence: In lib/user-reference-reconcile.ts, runPreparedUserReferenceReconcile revalidates all acquired records under the personal lock, then passes only edited inbox records to applyPreparedLifecycleWrite. The batch in lib/work-unit/prepared-lifecycle-write.ts has no transition observation.
+    rationale: The draft distinguished a change observed at revalidation, which refuses the apply and costs a rerun, from a concurrent lifecycle write or pull after that read, which can leave the old edit committed. Restore that rare limit. Closing it requires an observation at batch admission.
+    fails: Spec-review binding completeness and grounding of failure behavior.
+
+  - title: A nested review read can pull after the session has opened
+    severity: major
+    locus: Spec §§2.2–2.3, 2.5 and 2.9
+    evidence: lib/locus/subject-meta.ts reaches inspectRepositoryDeliveryEntry through handlers/derived-locus-state-probe.ts. Its resolveReviewInvocation installs retryEndedItemHistory. When a saved read returns state-unresolvable with named history refs, lib/store/history-retry.ts and pull-consumption.ts call store.pull before retrying. lib/store/ref/snapshot-read.ts and missing-history.ts produce that refusal when the owner has no live ref and saved objects are missing.
+    rationale: A read-only view throws on this recovery. A forwarding handle can fetch midway through a frame assembled from the earlier snapshot. Specify the refusal or report restart, when it is expected, and its cost. Exercise the missing-history path.
+    fails: Design-audit failure modes and source-grounding propagation through retry paths.
+
+  - title: The projection can write store state after the command handler returns
+    severity: major
+    locus: Spec §§2.2–2.3 and 2.9, lifetime of the read session
+    evidence: lib/store/projection/command-hooks.ts calls endProjection in postAction. engine-end.ts runs runSecondCheck under the checkout lease. A late edit to an aside copy reaches settleAsideCopy, the root's takeIn port and submitProjectionBatch. That batch uses the hook's store and bypasses the handler's handle.
+    rationale: Define the session's end relative to the last report or compaction-seed read and the postAction write. Closing its reader before settlement preserves the report snapshot while letting the late edit reach the store. Test that boundary.
+    fails: Source-grounding of the complete write inventory and design-audit system coherence.
+
+  - title: A layout change can be observable after the last pre-retention check
+    severity: major
+    locus: Spec §2.6 and the store-moved tests
+    evidence: lib/store/ref/repository.ts checks storeDirectoryVanished after a successful operation as well as on an exception. readRefRepository immediately returns an already-bound input. The spec checks before retention and on failed reads, then remembers successful retention. handlers/derived-locus-state-probe.ts also converts a refused version to null, and commands/status/result-composition.ts converts thrown errors into probe results.
+    rationale: An open reader can succeed after the separate directory disappears. A lasting switch is detectable at completion. Specify a final reselection from the unbound context and propagate a detected move to the whole command before output. This requires no claim about a change after the final observation.
+    fails: Design-audit mechanism validity and spec-review binding completeness for the promised recoverable stop.
+
+  - title: The pull outcome available to the named publisher cannot establish that the merge ran
+    severity: major
+    locus: Spec §1.3 Pull event and SC5
+    evidence: lib/session-init/store-user-pull.ts receives the projected result from sync.pull. lib/store/operational-sync-bindings.ts discards per-ref detail. lib/store/ref/pull.ts can return noop both after an equal-tip merge and after a read-role fetch that never entered the merge.
+    rationale: The fixture has equal tips, so counting changed refs gives zero in both cases. Define what is counted for equal-tip refs and carry evidence from the designated merge. pullRemote already exposes an onMerged callback after completion.
+    fails: Spec-review binding completeness of the acceptance observable and design-audit mechanism validity.
+
+  - title: A content-parse count cannot detect repeated full record decodes
+    severity: major
+    locus: G2, §§1.1 and 3.3, SC3–SC4 and the reads-sized-by-need test
+    evidence: In lib/store/ref/codec.ts, decodeRecord applies owner validation, conflict and placement assembly, refRecordVersion and StoreRecordSchema after readRefContent. The two parse channels in §1.3 observe neither record assembly nor its reuse. review-evidence/proto4-report.md measured full decodes separately and recorded 4,006 on the 2,000-unit session fixture at level 6.
+    rationale: Removing the assembled-record cache can make every listing repeat that work with identical Git and parse counts. Give the one-decode requirement an independent observable and regression case.
+    fails: Design-audit mechanism validity and spec-review binding completeness for the one-decode goal.
+
+  - title: Removing the terminal lookup fallback also removes its completeness and conflict checks
+    severity: major
+    locus: Spec §§2.8 and 4, removal of terminalAliasRecord and terminalPrerequisiteRecord
+    evidence: On a lineage lookup miss, terminalAliasRecords in both lib/user-reference-scratch.ts and lib/session-init/paused-work.ts rejects an incomplete listing and checks its records for conflicts. In lib/store/ref/lookup.ts, lineageCandidates examines registry names and transition paths without validating every transition's content or conflicts.
+    rationale: On a miss with an unrelated conflicted transition, scratch reconciliation currently stops and pause review reports unresolved lineage. Removing the fallback can turn either into an ordinary missing target. Specify whether these refusals survive and test the chosen behavior.
+    fails: Source-grounding of the complete impact claim and design-audit failure behavior.
+
+  - title: Terminal alias ambiguity is resolved differently by the two consumers
+    severity: major
+    locus: Spec §4 “The map keeps today's rules” and the former-names acceptance test
+    evidence: lib/store/user-reference-authority.ts first accepts a successful current slug lookup even with two terminal targets. __tests__/unit/lib/store/user-reference-authority.test.ts covers that case. lib/work-unit/store-reconcile-context.ts returns the alias map and checks ambiguity only for a queried name, giving an explicit UID precedence.
+    rationale: Refusing while building the map can break unrelated reconciliation, a valid current owner or a UID-qualified query. Bind the refusal to each consumer's decision point.
+    fails: Spec-review coherence with the existing consumer contracts and source-grounding of the refusal rule.
+
+  - title: The long-idle fixture can measure a successful rebuild as a catch-up
+    severity: major
+    locus: Spec §1.2 long-idle checkout and §1.3 projection completion witness
+    evidence: In lib/store/projection/refresh.ts, refreshProjectionRoot calls planProjectionRebuild on a state-unresolvable change window irrespective of its length. Both the incremental plan and the rebuild flow to applyProjectionRefresh, and both can advance the same stale index to the target version.
+    rationale: A stale index that advances to the target and reports ready satisfies the proposed check on either path. Seed a resolvable baseline and verify that the measured run consumed its incremental change window.
+    fails: Design-audit mechanism validity and binding completeness for draft decision D23.
+
+  - title: The full record cache has no binding definition of when two answers are interchangeable
+    severity: major
+    locus: Spec §§2.4 and 3.3, “the same one”
+    evidence: lib/store/ref/content-read.ts tolerates a failed registered parse on a point read and reports it on a listing. Saved and live diagnostics have different remedies. lib/store/ref/codec.ts also consumes the reference, metadata, conflicts and placement override. The draft's prototype section and review-evidence/proto4-report.md distinguish those full-answer inputs from the parse key.
+    rationale: A blob, kind or record version can match while the required answer differs. Specify when full answers can be reused and exercise the same content in point, listing, validation-only and saved modes.
+    fails: Spec-review binding completeness and design-audit failure modes at the cache boundary.
+
+  - title: The named content event misses a second parse of the fixture's transition records
+    severity: major
+    locus: G2, §§1.1, 1.3, 3.3 and SC3
+    evidence: lib/store/kinds/lineage/registration.ts registers decodeLineageContent, which readRefContent invokes on listing. lib/work-unit/store-reconcile-context.ts then passes each listed transition's content to validateTransitionRecordEnumeration. In lib/work-unit/transition-record-enumeration.ts that calls parseLineageRecord, which invokes decodeLineageContent again outside readRefContent.
+    rationale: The seeded fixture can run the registered parser twice and publish one event. Scope the guarantee to store parsing, or reuse parsed fields in the consumer while preserving its enumeration checks and observing actual parser calls.
+    fails: Source-grounding propagation and design-audit mechanism validity of the parse guarantee.
+
+  - title: The latency target and its fixture specify different checkout counts
+    severity: major
+    locus: Introduction “20 registered checkouts”, §1.2 “twenty linked checkouts” and §1.3 locus output
+    evidence: In __tests__/integration/store-ref-projection-timing.test.ts, fanOutMedians keeps the original checkout and asserts twenty linked destinations. lib/locus/derived-reader.ts projects every topology worktree, including the primary, and commands/locus.ts renders every roster row.
+    rationale: Twenty linked destinations give twenty-one registered checkouts. Specify the primary and linked counts used to calibrate the commands and the expected roster. The separate fan-out measurement can retain twenty destinations.
+    fails: Spec-review coherence of the fixture, latency target and output witness.
+
+  - title: The project-status witness can pass a failed lookup for a retired dependency
+    severity: major
+    locus: Spec §1.3 project-status output and SC5
+    evidence: In lib/status/store-project-dependencies.ts, resolveRetired returns unsatisfied with dependency-retired for an abandoned edge. A store refusal becomes unsatisfied with a store-read-failed warning. In lib/status/project-view.ts, classifyDependencyEdge preserves both as blocked and can also accept unsatisfied without a warning. None produces dangling-dependency.
+    rationale: A seeded abandoned edge can keep the expected depth and readiness after a failed lineage read. Require its named dependency-retired warning and reject store-read-failed. The draft specifically called for the retired-edge witness.
+    fails: Design-audit mechanism validity and spec-review binding completeness of D22.
+
+  - title: Plain status reaches the two inventory listings with the default view
+    severity: minor
+    locus: Spec Non-Goals, “View selection's two listings”
+    evidence: handlers/status/session.ts passes readProjectionViewStatus to readProjectionStatus. In lib/store/projection/view-status.ts, selectStatusView calls selectProjectionView without a scope. lib/store/projection/view-selection.ts then calls readViewInventory, which lists active work units and Errands at one version before applying the view.
+    rationale: Correct the reachability claim for plain status. Decision 81 can still defer sharing the projection refresh's load, and §2.2 already puts the status reader on the command handle.
+    fails: Artifact source-grounding correction.
+
+  - title: SC7 requires opposite slot states for a primary checkout holding a unit
+    severity: minor
+    locus: Spec §5, Testing and SC7
+    evidence: Section 5 requires the slot when identity is known and the published checkout is primary, even when it holds a unit. SC7 also requires absence in any checkout holding a unit. commands/status/run.ts and commands/status/schema.ts carry identity, primary status and unit ownership separately.
+    rationale: Correct SC7 and Testing to use the §5 predicate, including the unknown-identity case.
+    fails: Spec-review coherence correction.
+
+  - title: The draft's required probe and lookup inventory was left as examples
+    severity: minor
+    locus: Spec §§2.2, 2.9 and 3 against the draft's “For the spec” list
+    evidence: The draft asks for the per-probe store writes and offered commands, the slug-lookup callers and the status and inbox read mapping. Section 2.9 says “among them” and omits the personal apply offer used by commands/agenda/prefix.ts. The §3 table also labels acquireLifecycleRecords a batched read. lib/work-unit/prepared-lifecycle-write.ts lists by owner and point-reads extra records there. Its optional readMany belongs to revalidation.
+    rationale: Complete the caller mapping, including the three paths in lib/inbox/lists.ts, and correct the acquisition row. The draft also requests the registered kinds whose parser output cannot be kept. Section 3.3 defers that inventory to a fixture that need not exercise every kind.
+    fails: Spec-review binding completeness and artifact source-grounding correction.
+
+  - title: The freshness note's endpoint limit disappeared from the specification
+    severity: minor
+    locus: Spec §§1.2–1.3 and 2.5 against draft D19
+    evidence: In commands/agenda/context.ts, unitReferences collects the union of the selected owners' records at the baseline and current version. A record created and removed between them is absent from both. The draft explicitly accepts this omission. The spec tests changes to the unit and cohort and exclusion of another unit.
+    rationale: Restore the endpoint selection and the accepted loss so the note can be validated without broadening the history scan.
+    fails: Spec-review binding completeness of an accepted exclusion.
+
+  - title: The live-unit threshold has lost its owner and its action
+    severity: minor
+    locus: Spec Non-Goals, “Cost that grows with live units”, against draft D25
+    evidence: Draft D25 assigns project-manager.ARC to read the count at each inbox drain and bring query-cache forward past about 250–300 live units. The spec retains the cadence and number but says only that the count is watched. No decision in review-evidence/create-spec-record.md replaces D25.
+    rationale: Monitoring alone satisfies the written spec. Carry forward the owner and the action triggered by crossing the threshold.
+    fails: Spec-review binding completeness.
+
+  - title: The Windows estimate required alongside the Linux transaction count is absent
+    severity: minor
+    locus: Store-suite cost, §8 and SC10 against draft D26
+    evidence: The draft's conditional-tail rule asks for one measured suite's Windows timing and expected saving in seconds. The spec gives the Linux count reductions and a 4–12× historical range across files. The Windows records in review-evidence/remeasure establish Git behavior but supply no estimate in seconds for a file.
+    rationale: Restore the non-gating reporting requirement or give the estimate and its basis. Decision 79 separates the suite cost goal from time limits and supplies no replacement for this commitment.
+    fails: Spec-review binding completeness of the measurement commitment.
+
+  - title: The prototype control ran with projection enabled
+    severity: minor
+    locus: Prototype evidence, introductory sentence and Unchanged row
+    evidence: The draft labels the control “Unswitched, projection on”. review-evidence/control-2000/unswitched-result.txt records 1,335 seconds. review-evidence/proto2-report.md documents the stale projection baseline, while review-evidence/proto4-report.md records the optimized matrix using --skip-projection.
+    rationale: Correct the control label so the 22-minute result cannot be attributed entirely to the store-read changes.
+    fails: Artifact source-grounding correction.
+
+withstood:
+  - The config-change closure rule yields 1,320 removable starts out of 12,051 and 1,249 out of 10,841. The counter, closure variants and capture counts in review-evidence/remeasure and review-evidence/create-spec-record.md support retaining the ref-update work and dropping sync-capture reuse.
+  - The Git for Windows 2.53.0 log and probe source cover files and reftable, including an intervening writer, a stale expected value, the retained hook path and the empty refmap. The spec records the hook-path admission loss and the conditions under which it matters.
+  - The equal-tip skip retains endpoint validation and accounts for the merge's own source deletion, destination update and archive-quarter writes. The stated change-and-restore limit correctly identifies the missed restart and the lock needed to close that window.
+
+verdict: The detailed specification is not ready to finalize. The whole-command parse gate conflicts with the session lifetime, and recovery and acceptance paths remain underspecified. Scope artifact, runner independent, no personal or session-context files loaded. The supplied decision extract was reviewed.
