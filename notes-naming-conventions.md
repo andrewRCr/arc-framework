@@ -735,6 +735,19 @@ const STORED_WORKFLOW_FILES = [
   "src/lib/recover/audit.ts",
   "src/lib/delivery/entry-inspection.ts",
   "src/lib/locus/subject-meta.ts",
+  "src/commands/agenda/context.ts",
+  "src/handlers/delivery-execution.ts",
+  "src/handlers/status/lifecycle.ts",
+  "src/lib/recover/integration-correction.ts",
+  "src/lib/recover/page.ts",
+  "src/lib/recover/state-basis.ts",
+  "src/lib/store/active-review-access.ts",
+  "src/lib/store/kinds/meta/lifecycle-rules.ts",
+  "src/lib/work-unit/lifecycle-executor.ts",
+  "src/lib/work-unit/lifecycle-transitions.ts",
+  "src/lib/work-unit/verbs/attest.ts",
+  "src/lib/work-unit/verbs/publish-store.ts",
+  "src/lib/work-unit/verbs/publish.ts",
 ].map((f) => PKG + f);
 const MARKDOWN_EXCLUSION_FILES = [".markdownlint-cli2.jsonc", ".arc/system/arc-checks.yml", `${PKG}src/lib/markdown/selection.ts`, `${PKG}src/lib/markdown/authority.ts`];
 const DORMANT = [/^packages\/arc-framework\/src\/lib\/store\/in-repo\//, /^packages\/arc-framework\/src\/lib\/user-surface-migration\.ts$/,
@@ -785,7 +798,22 @@ const KEPT_INBOX_TESTS: Record<string, string> = {
 const DATED_INBOX_ADRS = ["adr-012-adopt-unified-user-directory-model.md", "adr-019-work-unit-lifecycle-reform.md",
   "adr-021-introduce-errand-work-class.md", "adr-022-managed-operational-state-documents.md"];
 
+/** ADRs whose old workflow names sit in dated statements or revision-pinned paths. */
+const DATED_WORKFLOW_ADRS = ["adr-008-decompose-framework-into-core-and-pm-layers.md",
+  "adr-012-adopt-unified-user-directory-model.md", "adr-013-adopt-on-demand-method-loading.md",
+  "adr-018-interlock-value-extension.md", "adr-019-work-unit-lifecycle-reform.md",
+  "adr-020-adopt-principle-anchored-scalable-core.md", "adr-021-introduce-errand-work-class.md",
+  "adr-038-retire-inactive-extension-points.md"];
+
+/** Shipped lines that quote a stored or projected workflow value rather than name its document. */
+const SHIPPED_WORKFLOW_VALUES = ["with `workflow: prepare-work-unit`", "`Current Workflow` returns to `prepare-work-unit`",
+  "session init and recovery project `verify-work-unit`", "and `workflow: prepare-work-unit`"];
+
 const ALLOW: Array<{ sense: string; test: (m: Match) => boolean }> = [
+  { sense: "ADR-019's own file name", test: (m) => m.term === "work-unit-lifecycle" && m.context.includes("adr-019-work-unit-lifecycle-reform") },
+  { sense: "a dated statement in an ADR naming an old workflow", test: (m) => (m.term === "renamed workflow/method" || m.term === "work-unit-lifecycle") && DATED_WORKFLOW_ADRS.some((f) => m.file === `.arc/reference/adr/${f}`) },
+  { sense: "a shipped line quoting a stored or projected workflow value", test: (m) => /design-unit-lifecycle\/(?:prepare|reopen)-design-unit\.md$/.test(m.file) && /^(?:prepare|verify)-work-unit$/.test(m.text) && SHIPPED_WORKFLOW_VALUES.some((v) => m.context.includes(v)) },
+  { sense: "a stored Current Workflow value in a test", test: (m) => m.file.startsWith(`${PKG}__tests__/`) && m.term === "renamed workflow/method" && /^(?:prepare|integrate|verify)-work-unit$/.test(m.text) },
   { sense: "a dated statement in an ADR naming an old inbox", test: (m) => (m.term === "USER-INBOX" || m.term === "ATOMIC-INBOX") && DATED_INBOX_ADRS.some((f) => m.file === `.arc/reference/adr/${f}`) },
   { sense: "a test that names an old inbox on purpose (KEPT_INBOX_TESTS)", test: (m) => (m.term === "USER-INBOX" || m.term === "ATOMIC-INBOX") && m.file.startsWith(`${PKG}__tests__/`) && KEPT_INBOX_TESTS[m.file.slice(`${PKG}__tests__/`.length)] !== undefined },
   { sense: "reviewed site (exact entry)", test: (m) => EXACT.some((e) => e.file === m.file && m.context.includes(e.includes)) },
