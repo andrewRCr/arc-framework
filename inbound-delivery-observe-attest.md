@@ -157,3 +157,16 @@
 - _Approach:_ read `fbedda92` without that wait. If the deletion removes a stored shape, it follows the rule above.
 - _Captured during:_ project-manager.ARC's follow-through on that decision
 
+### `[ ]` **Take the stored-format rule from the `state-storage` register, not from `7401900e`**
+- _Shapes:_ `` the inbound entry `7401900e` ``
+- _Created:_ `2026-12-10`
+- _Id:_ `22fb5233`
+
+- _Observation:_ `7401900e` says a replaced kind "stays registered with no readers". The Owner settled the wording on
+  2026-12-10, 10:37 am CT: an old kind stays registered, nothing resumes work from it, and what reads or counts its
+  records as history still does. The rule covers records that hold work in progress or history; what a build can
+  regenerate is still cleared.
+- _Approach:_ if the layer-3 deletion removes a stored shape, follow the register's row on record formats across CLI
+  builds. The rest of `7401900e` stands.
+- _Captured during:_ project-manager.ARC's follow-through on `frontline-lane-removal`'s fourth design review
+
