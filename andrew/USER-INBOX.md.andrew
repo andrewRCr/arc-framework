@@ -5040,6 +5040,29 @@
   still goes to the approver. Land it after `naming-conventions`' sweep.
 - _Captured during:_ project-manager.ARC's findings audit with the Owner, 2026-12-10
 
+### `[ ]` **Decide whether a refresh may save an unopened archived file's edit when its own record did not change**
+- _Created:_ `2026-12-10`
+- _Id:_ `c4c25b80`
+
+- _Observation:_ Archived files are laid read-only, and `arc edit` opens one for correction. A refresh still saves an
+  edit made without it whenever it visits the file. A change to an archived item's main record makes an ordinary command
+  visit every file of that item, so an unopened edit to a companion whose own record did not change is saved, with no
+  message. With the archive's ignore rule missing, the file is left pending and the next command saves it. History keeps
+  the earlier text.
+
+- _Evidence:_ Reproduced on `1c28661657` with an edited attachment and with a hand-edited conflicted notes file, each
+  with and without the ignore rule. The visit comes from `refresh-owners.ts`, and the save from the replace guard's
+  take-in (`replace-guard.ts`, `engine-binding.ts`).
+
+- _Approach:_ Either leave such a file alone and report it with the `arc edit` remedy, as sync's restoration does
+  (`restoreWithoutArchiveTakeIn` in `sync-materialization.ts`), or state that a refresh saves it. A file whose own record
+  changed must still reconcile with the local edit. A rebuild follows replay here, so one answer covers both.
+
+- _Files:_ `packages/arc-framework/src/lib/store/projection/` (`refresh-owners.ts`, `materialization-file.ts`,
+  `replace-guard.ts`, `refresh-rebuild.ts`)
+
+- _Captured during:_ the `projection-rebuild` Errand's review.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
