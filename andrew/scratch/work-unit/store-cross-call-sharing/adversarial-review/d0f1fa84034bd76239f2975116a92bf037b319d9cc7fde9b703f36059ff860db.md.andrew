@@ -1,0 +1,135 @@
+findings:
+  - title: Equal manifests can hide a changed retained-history basis across a retry
+    severity: major
+    locus: Spec §§ 2.3, 2.5–2.6 and 10, concurrency table, and read-session retry test
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/manifest.ts:41–63` excludes history refs.
+      In the same directory, `history.ts:28–56` takes their tips from the capture, and
+      `changes-lifecycle.ts:22–61` lists them to choose revisions even for saved windows.
+      In `review-probes/fold-retry.mjs`, a real named-history pull repaired one archived
+      read while an interleaved ref deletion made a previously readable archive history
+      and its unchanged saved window refuse. The location and manifest stayed identical,
+      and the deleted tip was visible in the captures.
+    rationale: >-
+      The continuation rule can carry earlier results into a session with a different
+      history basis. Distinguish acquisition of missing history from observable movement
+      of a history tip the command already relied on. A competing history change during
+      a rare retry would cost one fresh invocation.
+    fails: Closure and new failure of the one-state retry rule.
+
+  - title: The pull witness accepts stale tracking refs from the warm-up
+    severity: major
+    locus: Spec § 1.3, Testing, and SC5
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/fetch.ts:52–71` captures the whole tracking
+      namespace after fetching. `pull.ts:103–123,156–161` builds the merge callback payload
+      from that namespace. In `review-probes/fold-retry.mjs`, the second of two shipped pulls
+      omitted the work-family fetch refspec. Its callback still named the exact expected
+      remote state refs and the pull reported zero notices.
+    rationale: >-
+      The callback can establish merge input coverage while a measured run skips fetching
+      an entire family. An exact row calibrated from that lighter run can still pass.
+      The check needs evidence of this invocation's acquisition as well as its merge inputs.
+    fails: Closure and completeness of the whole-run pull witness.
+
+  - title: The handoff fixture can still measure the restricted query
+    severity: major
+    locus: Spec § Where the cost is, §§ 1.2–1.3, and SC5
+    evidence: >-
+      `packages/arc-framework/src/lib/handoff/write.ts:33–47` writes the anchor while
+      preserving the meta's Owner. `restate-store.ts:28–49,59–70` chooses the query from
+      the historical Owner that introduced the anchor. In `review-probes/fold-handoff.mjs`,
+      Alice wrote the handoff, owned the unit at measurement, and invoked the probe in
+      both cases. Changing the Owner at anchor creation changed the query from the whole
+      store to two references. Both runs returned the same closed task and notes without
+      a baseline signal.
+    rationale: >-
+      The fixture's current Owner and writer leave the historical Owner unconstrained.
+      Its output assertions can certify a fixture that already takes the cheap branch.
+      Bind the Owner at the anchor explicitly and verify that the fixed same-Owner query
+      submits the task-list and notes filters.
+    fails: Closure and completeness of the handoff fixture.
+
+  - title: The transition-field shortcut still changes parser authority
+    severity: major
+    locus: Spec § 3.3 listed transition records, § 4 fallbacks, and Testing
+    evidence: >-
+      The built-in `LINEAGE_REGISTRATION` and `parseLineageRecord` both use
+      `decodeLineageContent`. `packages/arc-framework/src/lib/store/ports.ts:70` and
+      `lib/store/ref/context.ts:38–46` allow a supplied registry.
+      `lib/store/ref/content-read.ts:16–27,63–70` accepts optional fields and checks
+      the origin of schema-valid fields. `lib/work-unit/store-reconcile-context.ts:87–105,183–188`
+      reparses the stored content. In `review-probes/fold-decoding.mjs`, enumeration and
+      UID lookup still found abandonment when `decodeRecord` supplied either no fields
+      or fields for a valid rename.
+    rationale: >-
+      The shortcut works with the default parser. Applying it to a supplied registry
+      can replace an abandonment with a rename or report corruption for a valid record.
+      Reuse a result backed by the built-in parser and preserve its authority for other
+      stores.
+    fails: Closure and new failure of the transition parse repair.
+
+  - title: The archive decode rule omits the ordinary other-family outcome
+    severity: major
+    locus: Spec § 1.3 Decode event, § 3.3 kept decodes, and SC3
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/lookup-trees.ts:102–114` visits archives for
+      both families. `archive-read.ts:67–109` reads acquired metadata before
+      `decodeArchiveFolderControls` returns undefined for a folder of the other family.
+      `review-probes/fold-decoding.mjs` passed the same acquired metadata to both family
+      reads. One returned its folder and the other returned neither a folder nor a diagnostic.
+    rationale: >-
+      The blob was acquired, so the missing-object exception does not apply. With only
+      two outcomes specified, one implementation can repeat a counted decode while
+      another can omit its event. Define family admission before the counted decode or
+      retain the no-folder outcome without exposing it as a diagnostic.
+    fails: Propagation and completeness of the decode outcomes and the once-per-key check.
+
+  - title: A stopped command may need another history pull on rerun
+    severity: minor
+    locus: Spec § 2.3 What it costs, concurrency table, and Testing
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/sync-pull-lifecycle.ts:59–90` can apply
+      ordinary state while requested history is absent. `archive-resolution.ts:35–47,75–78`
+      continues to refuse when retained history is missing. In `review-probes/fold-retry.mjs`,
+      the remote advanced the manifest while missing the requested history ref. The pull
+      returned `pulled`, and a fresh read still refused for that exact history.
+    rationale: >-
+      This is a correction to the stated cost. One rerun suffices when the first pull
+      repaired the history. Continued absence can cause another fetch or require the
+      existing restore remedy. The fail-closed decision still holds.
+    fails: Behavioral grounding of the retry cost.
+
+  - title: Directory identity would miss a round trip back to the default layout
+    severity: minor
+    locus: Spec § 2.6 stated limit and its route to closing
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/repository.ts:14–19` selects the existing
+      common Git directory in the default layout. `migrate-layout.ts:149–162` installs or
+      removes the separate directory while leaving the common directory in place.
+      `review-probes/fold-retry.mjs` exercised both selections and observed the same
+      common-directory device and inode before and after returning to the default layout.
+    rationale: >-
+      This is a correction to the stated limit's closure route. Directory identity can
+      distinguish a replacement separate store. A round trip back to the existing common
+      directory needs an observable layout generation or equivalent evidence.
+    fails: Behavioral grounding of the stated limit's route to closing.
+
+withstood:
+  - >-
+    The post-pull location selection closes the earlier gap when the store remains at a
+    different location. The selector probe detected the new separate layout, and § 2.6
+    places the final check before the seed write in `handleSessionInitStatus`.
+  - >-
+    The archive acquisition rule preserves the distinction between a missing object and
+    an acquired object of the wrong type. The decode probe also confirmed that
+    `decodeRecord` refuses a newer format before invoking the content parser in both live
+    and saved reads.
+  - >-
+    The projection probe confirmed both incremental triggers and that a rebuild in the
+    default view answers the two view-selection queries from its held inventory.
+  - >-
+    `review-evidence/handoff-2026-12-10.txt` confirms three timed runs and two trace
+    samples at 207 starts.
+
+verdict: "The fold does not resolve all findings without defects. Scope fold. Runner independent. No author-side session files loaded."
