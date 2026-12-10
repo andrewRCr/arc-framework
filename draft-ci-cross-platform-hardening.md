@@ -12,7 +12,7 @@
 
 - **State:** maturing. Re-measured at the 2026-12-09 nightly. The shape follows the Owner's 2026-12-07 split, and the
   Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and D2's two rules with TSCH at 8:11 am CT. The
-  design review's first pass was folded at 8:36 am CT.
+  design review's first pass was folded at 8:36 am CT, and its first fix check at 7:23 am CT on 2026-12-10.
 - **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
   resolved-path comparison against Git's worktree listing. Nothing has to be invented, so not `Novel`.
@@ -44,7 +44,7 @@ report records as `STACK_TRACE_ERROR`, or a helper's own process limit (`runScri
 - **Suite-level failures** on Windows, which case counts miss:
     - `markdown-file-lint` (its `beforeAll` hook hits 10 s, skipping 25 cases);
     - `pre-push.e2e` (path spelling in a suite assertion, 9 skipped);
-    - `install-script-policy` (`spawn EINVAL`, 3 skipped);
+    - `install-script-policy` (`npm.cmd` passed to `execFile`, 3 skipped), which S10's fix covers;
     - `build-config` (a blocked unit-process launch).
 - **Skips:** Windows skips 1,814 cases and macOS 1,670. The difference is platform skips plus the suite-level failures
   above.
@@ -58,7 +58,8 @@ report records as `STACK_TRACE_ERROR`, or a helper's own process limit (`runScri
 
 Counts are upper bounds: case-level failure messages, with the 2026-12-07 triage's per-file labels filling gaps. A
 message or a temporary-directory name does not decide a bucket: the spec confirms each case's bucket from the call
-that fails, and moves a case whose failing call is elsewhere. The per-case list is kept with the measurement evidence.
+that fails, and moves a case whose failing call is elsewhere. The per-case list, kept with the measurement evidence,
+assigns each case as this table does.
 The shared causes, S1–S8 and S10, are this unit's landing set. S3b counts toward it only if the spec confirms it
 follows from S3.
 
@@ -66,16 +67,16 @@ follows from S3.
 | --- | ------------------------------------------------------------------------------------------ | ----: | ----: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1  | In-memory filesystem fakes keyed by POSIX paths while the code joins native paths          |  ~199 |    11 | Adopt `fixturePath` (`__tests__/helpers/fixture-path.ts`, which tests already import)                                                                                                                                                                       |
 | S2  | POSIX fixture roots (`/project`, `/repo`) that `validateRoot` refuses on Windows           |  ~109 |    19 | Spell each root through `path.resolve`, no new helper; `validateRoot` in `src/lib/layout/materialization.ts`                                                                                                                                                |
-| S3  | Fake `gh`/`git`/shell executables Windows cannot run or bypasses (`EINVAL`, `EFTYPE`)      |   ~44 |     9 | One platform-runnable fake writer, replacing the fake writers in `helpers/store/native-delivery-repository.ts`, `helpers/store/native-hosted-refusal.ts`, `helpers/base-advance.ts`, `helpers/session-init-wrappers.ts` and the suite helpers the spec maps |
+| S3  | Fake `gh`/`git`/shell executables Windows cannot run or bypasses (`EINVAL`, `EFTYPE`)      |   ~43 |     8 | One platform-runnable fake writer, replacing the fake writers in `helpers/store/native-delivery-repository.ts`, `helpers/store/native-hosted-refusal.ts`, `helpers/base-advance.ts`, `helpers/session-init-wrappers.ts` and the suite helpers the spec maps |
 | S3b | Review commands' `unexpected-failure` ("could not resolve exact change-request authority") |   ~36 |     9 | Likely downstream of S3: the real `gh` answers where the fake should; confirm after S3                                                                                                                                                                      |
-| S4  | Path spelling: Git's `C:/…` worktree listing, doubled escapes, separators                  |   ~76 |    33 | `registersCheckout` (`__tests__/helpers/store/projection-retirement.ts`) and assertions; also the assertions that pass vacuously and the backing-pointer writes (below)                                                                                     |
+| S4  | Path spelling: Git's `C:/…` worktree listing, doubled escapes, separators                  |   ~93 |    33 | `registersCheckout` (`__tests__/helpers/store/projection-retirement.ts`) and assertions; also the assertions that pass vacuously and the backing-pointer writes (below)                                                                                     |
 | S5  | Parent directories never created in the multi-clone fixtures (`ENOENT … src\…`)            |   ~57 |     5 | `writeRepositoryFile` in `__tests__/helpers/base-advance.ts` finds the parent with `lastIndexOf("/")`, which a native Windows path lacks, so it skips `mkdir`; use the native `dirname`                                                                     |
 | S6  | Restricted hook subprocess exits `3221225781` (a DLL not found)                            |    39 |     5 | `__tests__/helpers/restricted-git-path.ts`                                                                                                                                                                                                                  |
 | S7  | Unreadability fixtures built with POSIX `chmod`                                            |    34 |     3 | `__tests__/helpers/store/in-repo-fixture.ts` and two file-local fixtures                                                                                                                                                                                    |
 | S8  | File locks (`EPERM`, `EBUSY`) on a prepared copy's linked `.git` files and on removal      |    18 |     4 | The linked `.git` pointer rewrite in `__tests__/helpers/prepared-repository.ts` (16 cases); the two removals, with `edd3e5b5`'s cleanup half (`3ebac08b`). The mid-test rename in `store-ref-adoption-existing` goes per file                               |
 | S9  | Filesystem limits: a newline in a filename, path length, case-insensitive directories      |   ~43 |     8 | Per case. `check-matching` (28) creates its newline-named file in shared setup; move it to the tests that need it. `link-skills` (unsorted `readdir`) and `vitest-controller-logic` (literal `/package` paths) are ordinary fixes, not skips                |
 | S10 | Real programs launched directly: a `.sh` script and `npm.cmd` passed to `execFile`         |    37 |     3 | Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does; launch `npm.cmd` the way Node allows on Windows (`one-shot-script-entrypoints`, `root-test-forwarding`)                                                       |
-| —   | Unclassified                                                                               |  ~365 |    99 | Read per file in the Errand split                                                                                                                                                                                                                           |
+| —   | Unclassified                                                                               |  ~347 |    99 | Read per file in the Errand split                                                                                                                                                                                                                           |
 
 S4 also covers negative assertions that compare a native path with Git's raw `git worktree list --porcelain` output,
 such as `missing-folder-lock-remedies.test.ts` and `linked-worktree-stale-registration.test.ts` (`c42fc517`). They pass
@@ -103,8 +104,14 @@ ref name (`store-ref-invalid-name-reads`, 1) and one new case in `store-session-
   `574bc228` asks whether it should unescape, refuse or keep the shell's reading. The failing cases are this unit's
   (S4).
 - ARC's hooks under the pre-commit framework on Windows: the framework resolves the hook script's `#!/bin/bash`
-  literally ("Executable `/bin/bash` not found"), personal Errand capture `29085403`. Four `hook-manager-push.e2e`
-  cases fail on it for the pre-push hook and are excluded by that capture (D3).
+  literally ("Executable `/bin/bash` not found"), personal Errand capture `29085403`. The eight cases that record that
+  text are excluded by the capture (D3): four in `hook-manager-commit.e2e`, two in `hook-manager-push.e2e`, and one each
+  in `hook-manager-fixers.e2e` and `hook-manager-partial-staging.e2e`. The two repaired-push cases in
+  `hook-manager-push.e2e` do not record it, so they stay unclassified.
+- This repository's lint script: `executeLinter` (`src/scripts/lint-markdown-worktree.ts`) starts `markdownlint-cli2.cmd`
+  without a shell, which Node refuses on Windows (`spawn EINVAL`), personal Errand capture `0b1516d6`.
+  `markdown-selection-recipes` runs the repository's real check declaration, so no fixture clears its case, which is
+  excluded by that capture (D3).
 - `c42fc517`'s relative skill link written as `..\..\.arc\…` (`provisioning-runtime`), and `constitution.test.ts`'s
   `.arc\system\rules\…` path. The Errand that takes each file decides first whether the product or the test is wrong,
   and captures a product defect before fixing anything.
@@ -118,14 +125,16 @@ sets.
 
 1. **Shared fixes,** ordered by cases cleared per helper changed: S1, S2, S3 (then re-read S3b), S10, S4's helper and
    assertion fixes, S5, S6, S7, S8. Each fix touches its helper and its adopting files only.
-   - **`naming-conventions` first:** the build starts after that unit's rename sweep lands on `main`, or merges it in if
-     it lands mid-build. At pickup it re-reads that unit's branch and task list; a file the branch still changes waits.
+   - **`naming-conventions`:** the build may start before that unit's rename sweep lands. It re-reads open branches'
+     changes to its files at pickup and before each push. A file that `naming-conventions`' branch changes waits for the
+     sweep to land, after which the build merges `main` in. Where such a file carries shared-cause cases, as some do now,
+     this unit's landing waits with it (D1).
 2. **Re-measure** at the first complete nightly containing the merge (§ Evidence). The queue's first Errand owns it:
    it classifies the unclassified remainder per file, since the shared fixes will clear part of it, and turns any
    shared-cause case still failing into a per-file Errand.
 3. **Per-file Errands** on disjoint file sets:
    - **Overlap check:** at cut time, against every live branch and every live unit's task list. A file that
-     `naming-conventions`' sweep touches waits for the sweep to land or goes into it.
+     `naming-conventions`' branch changes waits for its sweep to land, as in step 1.
    - **Review-area files** are fixed now unless `review-orchestration-right-sizing`'s build deletes the test outright.
      A test that build rewrites carries the fix with it. Holding them would keep Windows `main` red until that build
      lands, weeks out.
@@ -150,9 +159,8 @@ The other held Windows Errands are product changes that no failing nightly case 
 ### Overlap (2026-12-09)
 
 - **Open code branches:** PR #1493 (`portability-verdict`), the only one touching a failing file, merged on 2026-12-09.
-- **`naming-conventions`:** Active. Its local branch already changes 253 files, 10 of them failing here, and 6 of those
-  carry shared-cause cases: `readiness-store` (S1), `lifecycle-verbs`, `start` and `assemble-user-view` (S2), and the
-  two review `access` suites. Step 1 sets the order.
+- **`naming-conventions`:** Active. Its branch's rename sweep is still growing and already changes files that fail here,
+  some with shared-cause cases, such as `readiness-store` (S1) and `lifecycle-verbs` (S2). Step 1 sets the order.
 - **`review-orchestration-right-sizing`:** its Part 1 rewrites or deletes the tests that assert Candidate state on
   singleton and Errand paths. 42 failing files with ~297 cases are review-area suites. Its build is weeks out, so these
   are fixed now (step 3).
@@ -165,17 +173,18 @@ Which run proves what, and who reads it.
 - **This unit's landing (D1):** a whole-suite pair dispatch at the pull request's head (`run_full_portability_pair`),
   showing the shared causes' cases at zero. It is a measurement run and attests nothing for verification.
 - **The re-measure:** the first complete nightly containing the merge, read by the queue's first Errand.
-- **A per-file Errand's fix:** its own named-file run (`portability_files`). That run also decides whether a straddler
-  it fixed still times out and returns to TSCH (D2).
+- **A per-file Errand's fix:** its own named-file run (`portability_files`). A straddler that times out in it is rerun
+  alone (D2).
 - **Linux:** a `ci.yml` dispatch at the nightly's head with no diagnostic inputs, its integration and E2E jobs passing.
   A push run skips both, and `ci.yml`'s own schedule runs only on Mondays.
-- **What a nightly counts for:**
-    - only with every shard's report present (14 Windows, 9 macOS) and both timing reports. A missing report costs a
-      rerun of its job or the next nightly;
-    - a case clears only with an executed `passed` outcome, never by its absence from the failure list;
-    - a suite-level failure counts as failing, with the cases it skipped. A handed-over hook timeout's skipped cases
-      stay with TSCH until its fix;
-    - a renamed or new case is read again, not matched by name.
+- **What a run counts for:** only what it shows unambiguously, from each shard's report of the last attempt that ran that
+  shard, the timing jobs included, and each case's own executed outcome. Anything else is read again, with a rerun of the
+  file (a few minutes) or its shard where needed, and counts as neither cleared nor excluded until that reading settles
+  it. That covers a missing or earlier-attempt report, a case that did not run and is not a platform skip (D3), repeated
+  names whose occurrences cannot be told apart, a straddler that timed out before its asserting line, and failure text
+  that differs from the recorded one.
+- **Timeouts other than a straddler's** are TSCH's and excluded (D3), not read again. A handed-over hook timeout takes its
+  failed file and the cases it skipped with it, so it does not count as a suite-level failure.
 
 ## Decisions
 
@@ -193,8 +202,8 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
       mark.
     - ADR: `none`, a temporary delivery choice for this unit.
 - **D2 — The timeout straddlers** stay here, as `test-suite-contention-hardening` agreed: the straddlers above, both
-  ways. Each returns to TSCH only if it still times out after its fix, read from the run that proves that fix
-  (§ Evidence). ADR: `none`, a temporary boundary between two units.
+  ways. A straddler that times out in the run meant to prove its fix proves nothing: it is rerun alone, and returns to
+  TSCH only if it times out there too (§ Evidence). ADR: `none`, a temporary boundary between two units.
     - The two rules below were agreed with TSCH and approved by the Owner at 8:11 am CT.
     - **Hangs come here.** `test-suite-contention-hardening`'s build runs the nightly once with every limit lifted by a
       large factor. A handed-over case that still does not finish is a hang, a defect, and joins this unit's scope: its
@@ -206,18 +215,17 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
     - **Deadlines under load go back.** A failure whose cause is a product deadline under load, such as the twenty-clone
       burst cases' 120 s sync deadline (`cc741dc1`), returns to TSCH even when its message is not a timeout. TSCH's fix
       is scaling the case's concurrency to the runner, and where the twenty simultaneous publishers stay covered is
-      TSCH's to state.
+      TSCH's to state. Those cases stay red until that fix lands.
 - **D3 — Criteria.**
     - **Pass:** on three consecutive nightlies, Windows and macOS have zero non-timeout failures and zero suite-level
       failures, and a `ci.yml` run at each nightly's head passes on Linux, each run counted under § Evidence. Three
       nights matches the 12-07 "steady" definition.
     - **Exclusions:** timeouts (TSCH's), the failures handed back to TSCH as deadlines under load (D2), and the cases of
-      each captured product defect, listed by capture until that defect is fixed. Each exclusion is bound to its
-      recorded failure text: a case failing with other text is read again before it is excluded, by
-      `portability-verdict`'s comparison. Stated limit: while a captured defect stands, its failing assertion can hide a
-      later regression in the same case; how often is unknown, and it closes when the capture is fixed. Hangs TSCH
-      routes here count once routed (D2; the Owner, 8:11 am CT).
-    - **Skips:** the platform-skip count changes only by the skips S9 names.
+      each captured defect, listed by capture until that defect is fixed. A case is excluded only while its recorded
+      failure text is the excluded failure's own; with other text it is read again (§ Evidence). Stated limit: while a
+      captured defect stands, its failing assertion can hide a later regression in the same case; how often is unknown,
+      and it closes when the capture is fixed. Hangs TSCH routes here count once routed (D2; the Owner, 8:11 am CT).
+    - **Skips:** the platform-skip count changes only by the skips S9 names and any S7 skip D4's probe forces.
     - **Proof:** the nightly run IDs and the Linux runs at their heads.
     - **This unit's own landing:** the shared causes' cases at zero on a whole-suite pair run at its head (D1).
     - ADR: `none`, this unit's own success criteria.
@@ -231,11 +239,10 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
 - **D5 — Keeping it green** composes what exists:
     - the nightly, plus the phase-close platform dispatch that `portability-verdict` (#1493) scripts;
     - once `main` is green, few of a dispatch's red cases match a failure on `main`, so the attribution procedure in
-      `DEV-RULES.PROJECT` § Platform feedback at phase close keeps its conditions and takes less work to run. Any
-      proposal to shorten it goes at spec to the rule files' owner as `IN-FORCE.md` names it then.
+      `DEV-RULES.PROJECT` § Platform feedback at phase close keeps its conditions and takes less work to run.
     - Set aside: the whole suite on Windows and macOS for every pull request, about an hour of hosted shards per run.
-      Nothing is lost against today, since pull-request events do not run the portability pair now. Relevance-gated
-      pre-merge platform signal belongs to `ci-tiered-portability-gating` (provisional), whose Purpose holds it.
+      Relevance-gated pre-merge platform signal belongs to `ci-tiered-portability-gating` (provisional), whose Purpose
+      holds it; § Scope boundary states the loss until then.
     - ADR: `none`. It keeps the posture #1452 set and changes no structure or contract. The posture is recorded where
       it lives, in `full-portability.yml` and `DEV-RULES.PROJECT` § Platform feedback at phase close.
 - **D6 — The draft's other facets.**
@@ -281,13 +288,13 @@ The draft's module-graph facet went to the personal inbox as Errand capture `6d0
 
 ## Unknowns and Assumptions
 
-| Unknown                                                                     | Resolved by                                                   | When                                  |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------- |
-| Whether S3b is downstream of S3                                             | This unit                                                     | After S3, a routed run                |
-| Which failing review-area tests RORS's Part 1 deletes outright              | This unit, reading that spec's Part 1                         | Spec                                  |
-| Which failing files NC's sweep touches beyond today's 10                    | This unit, against `naming-conventions`' branch and task list | Shared-fix pickup, and the Errand cut |
-| Whether an ACL gives S7 a file denial, a listing denial and a clean restore | This unit, by a `desktop-windows` probe                       | Spec                                  |
-| The ~365 unclassified cases                                                 | This unit's first Errand, per file                            | The re-measure                        |
+| Unknown                                                                     | Resolved by                                                   | When                                             |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------ |
+| Whether S3b is downstream of S3                                             | This unit                                                     | After S3, a routed run                           |
+| Which failing review-area tests RORS's Part 1 deletes outright              | This unit, reading that spec's Part 1                         | Spec                                             |
+| Which failing files NC's sweep touches                                      | This unit, against `naming-conventions`' branch and task list | Shared-fix pickup, each push, and the Errand cut |
+| Whether an ACL gives S7 a file denial, a listing denial and a clean restore | This unit, by a `desktop-windows` probe                       | Spec                                             |
+| The ~347 unclassified cases                                                 | This unit's first Errand, per file                            | The re-measure                                   |
 
 Assumption: the nightly's Windows and macOS images stay as they are (`windows-latest`, `macos-latest`). An image
 change can add or clear failures; the three-night criterion reads that as a new measurement.
@@ -301,13 +308,12 @@ Each item routed out names a receiver that holds it, what the project loses mean
   lifted-limit run shows hung, which comes back here (D2).
 - **Product defects** found in tests → captured and ranked by `project-manager.ARC`, never folded into a fixture fix.
   Loss: their cases stay red, listed by capture. They return when each capture runs.
-- **Whole-suite platform runs on every pull request** are set aside, with nothing lost against today: pull-request
-  events do not run the portability pair now. Relevance-gated pre-merge platform signal → `ci-tiered-portability-gating`
-  (provisional), whose Purpose holds it (D5).
+- **Relevance-gated pre-merge platform signal** → `ci-tiered-portability-gating` (provisional), whose Purpose holds it
+  (D5). Loss: no automatic Windows or macOS signal before merge, as today, so phase-close dispatches stay manual and a
+  regression they miss first shows in the nightly. It returns when that unit delivers it. Whole-suite platform runs on
+  every pull request are set aside, not routed.
 - **The timing suites' Linux leg** (`portability-timing`, `full-portability-timing`) → `store-cross-call-sharing`, which
   adds it. This unit does not touch those jobs. Loss: no Linux timing signal until that unit lands it, when it returns.
-- **Rule-file edits** → the rule files' owner as `IN-FORCE.md` names it when the proposal is ready, as proposals.
-  Loss: none meanwhile, since the attribution procedure stays as written. A change returns when that owner lands it.
 
 ## Continuity
 
@@ -319,7 +325,9 @@ Each item routed out names a receiver that holds it, what the project loses mean
     - D1–D7 (Owner, 7:32 am CT 2026-12-09) and D8 (7:58 am CT);
     - the inbound pass, with the list empty;
     - the design review's first pass: 22 findings fixed (Owner, 8:36 am CT 2026-12-09), adding § Evidence and S10 and
-      re-cutting S3, S4, S6 and S8.
+      re-cutting S3, S4, S6 and S8;
+    - its first fix check: 12 findings fixed and one rejected (Owner, 7:23 am CT 2026-12-10), replacing § Evidence's
+      counting list with one rule and adding capture `0b1516d6`.
 - **Open:** none for the draft. The unknowns above resolve at spec or at the Errand cut.
 - **Next:** the design review's next looks as the Owner approves them, the readiness check, then create-spec.
 - **Dropped in this rewrite:** the 2026-06-27 matrix-generalization plan, which #1452's nightly delivered, and the
