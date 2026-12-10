@@ -1332,6 +1332,50 @@ CT, with no second pass:
 - **Rejected:** restoring the old `ATOMIC-INBOX.md` name in four seed tests. No code writes that file, and the
   `surface-names` lint refuses the name outside the layout resolver.
 
+**Criteria report** at design-unit scope, over the flat Success Criteria (no Delivery Plan). Span: the diff
+`6ba21605e7..209215215e` and the complete design-unit tree at `209215215e`, with no boundary-order deviation. Each entry
+gives its locus, digest and state:
+
+1. `Success Criteria > 1`, `sha256:0a319f39e40cdbf960b40d711f3c961f0260271c55bbe469e9d3464a12109a9f`, `[x]`. All 206
+   help pages read at `209215215e` keep one old term, `review status --work-unit <slug>`, a flag the spec keeps among
+   the machine-read names. `arc wu` is an unknown command, and `arc design-unit reconcile --help` lists `arc wu
+   reconcile`'s `--apply` and `--json`; the tests that drive it pass. Output and refusals: criterion 5's check, after
+   the independent pass's two messages.
+2. `Success Criteria > 2`, `sha256:06cdb92dcb7f6aad235f19fe2301fe1e2bbeeab2fedb60ef94e15d7eddefd5e5`, `[x]`. The three
+   renamed folders hold 7, 4 and 13 files in each copy and the old ones none; the inbox seed is
+   `templates/user/INBOX.USER.md` with no `USER-INBOX.md`. `init-recipe.json` and the install manifest name no old path,
+   and `framework-sync.test.ts` passes.
+3. `Success Criteria > 3`, `sha256:ac78831b56b56c1220271379f9b975fb528d5ed0b6ef794a0c3dcbc608febfc4`, `[x]`. The
+   projection index format moves from 3 to 4, so the first projecting command rebuilds from no index. The regeneration
+   tests in `materialization.test.ts`, now reading the held edit through a refused listing, and `removal-check.test.ts`,
+   with an index of another format, pass. This checkout lays `.arc/user/andrew/INBOX.USER.md` and
+   `.arc/backlog/INBOX.PROJECT.md`.
+4. `Success Criteria > 4`, `sha256:44dff011281dda3deced139010695d8a3a9c4d45096a239fc991c56962f2d6b9`, `[x]`.
+   `strategy-file-classification.md` states the rule, the no-qualifier cases and the explorer sort; ADR-044 is Accepted
+   (2026-12-10); ADR-021 carries its 2026-12-10 amendment; ADR-022's § Coordination names `naming-conventions` and its
+   2026-12-10 amendment declines `MEMORY.USER`.
+5. `Success Criteria > 5`, `sha256:873c006b4e187db1a1be7c7d4d563a0b4e67455aecf6cfbf83fa4ead7cf13dbe`, `[x]`. At
+   `209215215e`: 0 reported, 857 allowed in 20 senses, coverage 0. The output is in task 6.1's verification record.
+6. `Success Criteria > 6`, `sha256:e2364ea9501c9b9d1ac9083060640bf4f1f042cbe61e81453040fe22415c5c12`, `[x]`. CI run
+   `48644235871` at `209215215e`, with no diagnostic inputs, passed on its second attempt, which reran only E2E shard 3
+   after three 30 s time-limit failures in the first: two in `candidate-lineage-settlement.e2e` and one in
+   `integrate-base-movement.e2e`. The change is wording, paths and one command name. The one persisted-format change is
+   the projection index format, a local index each checkout rebuilds, and no stored schema literal changed, so no stored
+   data is migrated. The platform runs attribute no failure to this unit (§ Deferred review).
+7. `Success Criteria > 7`, `sha256:5593b9f1ac7e795d091c38cf2074ed0f1542f562232da3a19ee68e48905a962c`, `[x]`. The forced
+   merge gate at `209215215e` passed 24 checks, and run `48644235871` ran the 4 CI-only ones.
+8. `Success Criteria > 8`, `sha256:6e3400fca90dcb0c0f525a97a0a95374806d40ee0e68fea7e2323786a1b6f82f`, `[x]`. The
+   criteria above hold and every gate passed. The base conflict with #1501 is settled at integration (§ Deferred
+   review).
+
+Summary: 8 met, none superseded, no gap.
+
+**Delivery integrity.** The leftover-term check fails when an old term survives outside its allow-list, as it did for
+the two messages before their fix, and the end-to-end refusal of `arc wu`, `framework-sync.test.ts` and the regeneration
+tests fail when a rename or a rebuild is missed. The inbox regeneration is proven by tests and in this checkout, not yet
+in another project's update. The one part of the original intent left out, renaming identifiers and stored names, is
+owned by the planned design unit `internal-naming`; the `MEMORY.USER` rename was declined, not deferred.
+
 ## Design review
 
 The draft's adversarial review loop: design review (`draft-readiness`), cap 2 at `Heavy`, fold verification on. Each
