@@ -200,6 +200,10 @@ of the range, so the closes below still wait for the range's report, and pushes 
 | 4.3  | `033bc5e05f`               | `arc task close 4.3.a 4.3.b 4.3.c --commit 033bc5e05f`                     |
 | 4.4  | `a89615e4b6`               | `arc task close 4.4 --commit a89615e4b6`                                   |
 | 4.5  | `6447a7c2ab`               | `arc task close 4.5.a 4.5.b 4.5.c --commit 6447a7c2ab`                     |
+| 5.1  | `f712d9d002`               | `arc task close 5.1 --commit f712d9d002`                                   |
+| 5.2  | `7aa8b9c3f7`               | `arc task close 5.2 --commit 7aa8b9c3f7`                                   |
+| 5.3  | `c87b98541d`               | `arc task close 5.3.a 5.3.b 5.3.c --commit c87b98541d`                     |
+| 5.4  | none                       | `arc task close 5.4.a 5.4.b 5.4.c --state-only`                            |
 
 **Phases 1 and 2's platform run.** The branch is pushed at `4679129d4f`, and CI run `48556066078` takes both phases'
 files on Windows and macOS (rule 11); its result goes in the range's report, read against `main`'s nightly results by
@@ -967,6 +971,198 @@ if (classes.has("source")) {
 process.stdout.write(`${out.join("\n")}\n`);
 }
 ```
+
+## Landing step
+
+Owed after the terminal merge and the integration workflow's post-merge cleanup. The integrating session runs it from
+the primary checkout as its last act, or its handoff names the run as the next action (§ Execution rules 10). A rerun
+repeats each step and changes nothing already done.
+
+**Before the primary takes the merged base:** run `arc save` there and settle everything `arc status` lists under
+`files` or `copies`. Then update it to the merged base and run `npm run build:fast`. Its next command rebuilds it from
+no index. Check its old inbox files as the notice below tells every checkout's owner to.
+
+1. **Sync.** `npx arc sync`, so the store holds what the designated remote holds.
+2. **Write the two inbox lines and prove them.**
+    - In `.arc/backlog/INBOX.PROJECT.md`, when the project inbox exists, the H1 `# Atomic Inbox` becomes
+      `# Project Inbox`.
+    - In the personal `INBOX.USER.md`, the opening note's `strategy-session-operations.md` § USER-INBOX pointer becomes
+      § INBOX.USER.
+    - Run `npx arc save`. It exits 0 even while an edit stays pending or refused, so read both records back with
+      `Store.read` (`project-inbox/inbox` and `personal/inbox`) from a scratch `.mts` and go on only when each holds its
+      new line.
+3. **Take the inventory.** Write the script below to `packages/arc-framework/.scratch/landing-inventory.mts` and run it
+   from `packages/arc-framework` with `npx tsx .scratch/landing-inventory.mts <checkout root> <identity>`. It takes one
+   store version after step 2's writes, lists and reads every record at that version, and exits 1 when a listing or a
+   record could not be read. Those are reported as not scanned, never as clean. It takes about two minutes.
+4. **Sync again** with `npx arc sync`, and report the push result with the inventory. A failed, blocked or skipped push
+   is reported, not passed over.
+
+**Rehearsed read-only on 2026-12-10** at store version `e388f82caf`: 1,557 records scanned, none unread, no open
+conflict, 2,343 matches. Outside this unit, whose own records are completed by then, the one executable pointer is
+`local-review-default`'s verification task. Against a stand-in store, each failure is listed by name and never counted
+as clean: a refused listing, an unreadable family, a listing that missed records, an entry diagnostic, a refused read
+and a record with an open conflict.
+
+```ts
+/**
+ * Landing step 3: list every renamed path or name that open stored records still hold, at one store version.
+ * Run from packages/arc-framework: npx tsx .scratch/landing-inventory.mts <checkout root> <identity> > inventory.md
+ * It writes no record and syncs nothing.
+ */
+import { pathToFileURL } from "node:url";
+import type { Store } from "../src/lib/store/contract.js";
+import { createStore } from "../src/lib/store/create.js";
+import { createDefaultStorePorts } from "../src/lib/store/default-store-ports.js";
+import { OwnerIdentitySchema, type RecordReference } from "../src/lib/store/identity.js";
+import type { ListInput, StoreRecord } from "../src/lib/store/read.js";
+
+const VERBS = "activate|archive|deactivate|decompose|integrate|park|prepare|promote|reopen|resume|verify|init|classify|clean";
+/** Old path or name, and what it is now. */
+const TERMS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\barc wu\b(?: reconcile)?|(?<![\w-])wu reconcile\b/g, "arc design-unit reconcile"],
+  [/USER-INBOX/g, "INBOX.USER"],
+  [/ATOMIC-INBOX/g, "INBOX.PROJECT"],
+  [/(?<=^|\n)# Atomic Inbox\b/g, "# Project Inbox"],
+  [/reference\/briefs\b|(?<![\w./-])briefs\//g, "reference/agent-briefs/"],
+  [/templates\/arc\/work-unit\b/g, "templates/arc/design-unit"],
+  [/(?<!adr-019-)work-unit-lifecycle/g, "design-unit-lifecycle"],
+  [new RegExp(`\\b(?:${VERBS})-work-unit\\b(?:\\.md)?`, "g"), "the same name ending in -design-unit"],
+  [/\btest-first\.md\b|\btest-first(?=`? method\b)|(?<=methods\/)test-first\b|(?<=^\s*- )test-first$/gm, "test-sequencing"],
+];
+/** Lines that hold a stored name, which keeps its spelling. */
+const KEPT = [/^\s*- \*\*Current Workflow:\*\*/, /\bworkflow: `?(?:prepare|integrate|verify)-work-unit\b/];
+const KINDS = new Set(["work-item/meta", "work-item/draft", "work-item/spec", "work-item/notes", "work-item/task-list",
+  "work-item/companion", "work-item/description", "work-item/inbound", "cohort/document", "project-inbox/inbox"]);
+
+export interface Match { record: string; owner: string; state: string; line: number; text: string; now: string; executable: boolean; context: string }
+export interface Inventory { version: string; scanned: number; matches: Match[]; failures: string[]; review: string[] }
+
+const name = (r: RecordReference): string =>
+  `${r.owner.name} · ${r.kind.split("/")[1]}${r.key === undefined ? "" : ` · ${typeof r.key === "string" ? r.key : JSON.stringify(r.key)}`}`;
+const inScope = (r: RecordReference): boolean => KINDS.has(r.kind) || r.kind.startsWith("personal/") && !r.kind.endsWith("conflict-record");
+
+/** Take the inventory at one store version, reporting every listing or record it could not read. */
+export async function takeInventory(store: Pick<Store, "version" | "list" | "read">, identity: string): Promise<Inventory> {
+  const at = await store.version();
+  if (at.status === "refused") throw new Error(`The store has no readable version: ${at.refusal.condition}`);
+  const asOf = at.result;
+  const failures: string[] = [], review: string[] = [], matches: Match[] = [], records: StoreRecord[] = [];
+  const queries: ListInput[] = [
+    { family: "work-item", asOf, filter: { locations: ["active", "planned", "provisional"] } },
+    { family: "cohort", asOf }, { family: "project-inbox", asOf },
+    { family: "personal", asOf, owner: OwnerIdentitySchema.parse({ type: "person", name: identity }) },
+  ];
+  for (const query of queries) {
+    const listing = await store.list(query);
+    if (listing.status === "refused") { failures.push(`Family ${query.family}: the listing was refused. ${listing.refusal.condition}`); continue; }
+    if (listing.result.status === "absent") continue;
+    if (listing.result.status === "unreadable") { failures.push(`Family ${query.family}: unreadable. ${listing.result.condition}`); continue; }
+    if (listing.result.missed) failures.push(`Family ${query.family}: the listing missed records, so it is incomplete.`);
+    for (const d of listing.result.diagnostics) failures.push(`Family ${query.family}, record ${d.key}: ${d.kind}. ${d.condition}`);
+    records.push(...listing.result.records);
+  }
+  const subject = new Map<string, { owner: string; state: string }>();
+  for (const { reference, fields, placement } of records) {
+    if (reference.kind !== "work-item/meta" && reference.kind !== "work-item/record") continue;
+    const f = (fields ?? {}) as { owner?: string | null; state?: string | null };
+    const place = placement?.kind === "backlog" ? placement.commitment : placement?.kind;
+    subject.set(reference.owner.name, { owner: f.owner ?? "unassigned", state: [f.state, place].filter(Boolean).join(", ") });
+  }
+  let scanned = 0;
+  for (const { reference, placement } of records) {
+    if (!inScope(reference) || reference.kind === "cohort/document" && placement?.kind === "completed") continue;
+    const read = await store.read({ reference, asOf });
+    if (read.status === "refused") { failures.push(`Record ${name(reference)}: could not be read. ${read.refusal.condition}`); continue; }
+    scanned++;
+    if (read.result.conflicts.length > 0) review.push(`${name(reference)}: ${read.result.conflicts.length} open conflict(s); the other side is not scanned`);
+    const who = reference.owner.type === "person" ? { owner: reference.owner.name, state: "personal" }
+      : reference.owner.type === "work-item" ? subject.get(reference.owner.name) ?? { owner: "unknown", state: "unknown" }
+      : { owner: "shared", state: reference.owner.type };
+    const { content } = read.result, lines = content.split("\n");
+    for (const [pattern, now] of TERMS) for (const found of content.matchAll(pattern)) {
+      const line = content.slice(0, found.index).split("\n").length, context = lines[line - 1]!;
+      if (KEPT.some((kept) => kept.test(context))) continue;
+      const executable = reference.kind === "work-item/task-list" && /`?\[ \]`?/.test(context);
+      matches.push({ record: name(reference), ...who, line, text: found[0], now, executable, context: context.trim() });
+    }
+  }
+  return { version: asOf, scanned, matches, failures, review };
+}
+
+/** Render the inventory, executable task-list pointers first and nothing unread counted as clean. */
+export function render(i: Inventory): string {
+  const out = [`Store version \`${i.version}\`; ${i.scanned} records scanned, ${i.matches.length} matches.`, ""];
+  const section = (title: string, rows: string[]): void => { out.push(`## ${title} (${rows.length})`, "", ...(rows.length > 0 ? rows : ["None."]), ""); };
+  section("Not scanned or incomplete", i.failures.map((f) => `- ${f}`));
+  section("Open conflicts, for their owners to review", i.review.map((r) => `- ${r}`));
+  const executable = i.matches.filter((m) => m.executable);
+  section("Executable task-list pointers", executable.map((m) => `- ${m.record} (${m.owner}; ${m.state}), line ${m.line}: \`${m.text}\` is now ${m.now}`));
+  const rest = new Map<string, Match[]>();
+  for (const m of i.matches) if (!m.executable) rest.set(m.record, [...(rest.get(m.record) ?? []), m]);
+  section("Other references, by record", [...rest].sort(([a], [b]) => a.localeCompare(b)).map(([record, ms]) =>
+    `- ${record} (${ms[0]!.owner}; ${ms[0]!.state}): ${[...new Set(ms.map((m) => m.text))].map((t) => `\`${t}\` at ${ms.filter((m) => m.text === t).map((m) => m.line).join(", ")}`).join("; ")}`));
+  return out.join("\n");
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]!).href) {
+  const [root, identity] = process.argv.slice(2);
+  if (root === undefined || identity === undefined) throw new Error("Usage: landing-inventory.mts <checkout root> <identity>");
+  const result = await takeInventory(createStore(createDefaultStorePorts({ checkoutRoot: root })), identity);
+  console.log(render(result));
+  if (result.failures.length > 0) process.exitCode = 1;
+}
+```
+
+### Landing notice
+
+Send it with the inventory to the records' owners, every live session and every checkout's owner.
+
+> **ARC's renames have landed.** "Work unit" is now "design unit", and either a design unit or an Errand is a "work
+> item". `arc wu reconcile` is `arc design-unit reconcile`. The personal inbox is laid as
+> `.arc/user/<identity>/INBOX.USER.md` and the project inbox as `.arc/backlog/INBOX.PROJECT.md`. The briefs are in
+> `reference/agent-briefs/`, the lifecycle workflows in `design-unit-lifecycle/` under names ending in
+> `-design-unit.md`, and the `test-first` method is `test-sequencing`. Stored values such as
+> `Current Workflow: prepare-work-unit` and the inbox's `## Work Unit` section keep their names.
+>
+> **Every checkout**
+>
+> 1. Before updating, run `arc save` and settle anything `arc status` lists under `files` or `copies`. Do the same
+>    before running an older build in an updated checkout.
+> 2. Update. The first command on the new build rebuilds the checkout.
+> 3. Check each old inbox file (`USER-INBOX.md`, `ATOMIC-INBOX.md`) that `arc status` lists under `files`. If one is
+>    held because the store's evidence was incomplete, resolve the condition it reports and run any command first. Copy
+>    any edit it holds into the inbox's new file.
+> 4. Run `arc save`, which also clears the rebuild's changed marks on the files it accepts. Delete an old file only once
+>    `arc status` lists nothing under `files` or `copies` for the new one.
+> 5. Removing or closing a checkout refuses while its index is in a format the remover's build does not read. From an
+>    updated checkout, wait until the other one has updated and run a command. From an older one, update your own first.
+>
+> **Live sessions:** update a checkout between sessions, and start fresh rather than recovering when the session's
+> recovery seed predates the update.
+>
+> **Owners of open records:** the inventory lists the old names your records hold.
+>
+> - Update an executable task-list pointer before that unit's verification, and any other current reference when you
+>   next work the record. Leave dated history as written.
+> - Leave frozen or bound text as written: a completed task's Goal, or a parent task's Goal under a bound delivery plan.
+>   If such a reference is still followed, correct it forward through `amend-design`.
+> - A record listed with an open conflict needs your review, since only one side was scanned.
+> - A record held only in a clone that has not synced is not in the inventory: check it with the same patterns.
+>
+> **Every other identity:** your personal records are not visible from this clone. Update your inbox's opening note to
+> point to § INBOX.USER, and check your records with the same patterns.
+>
+> **Other installations:** `arc update` installs each renamed file at its new path and keeps a Configurable one at its
+> old path for review. By hand:
+>
+> - For `classify-work-unit.md` and `test-first.md`, carry only your own content onto the new default: the override
+>   section's body under the new `## <new-name>.override` heading, its `override-active` and `override-mode`
+>   frontmatter, and the link definitions the body uses, renaming any label the default already defines.
+> - For `AGENT-BRIEF.PROJECT.md`, carry the old file's content to `reference/agent-briefs/`.
+> - Delete the old paths.
+> - Update your own references to a renamed path or method: `arc.methods` entries, `related:` lists, links, documents
+>   copied from a starter template, check selectors in `arc-checks.yml`, and your inbox's opening note.
 
 ## ADR number
 
