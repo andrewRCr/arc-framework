@@ -33,17 +33,20 @@
   `frontline-lane-removal`; if not, drop it.
 - _Captured during:_ project-manager.ARC's follow-through on that decision
 
-### `[ ]` **State what the new planning-pass kind costs a checkout that cannot read it yet**
+### `[ ]` **State what the new planning-pass kind costs, bring the way back, and settle its numbering here**
 - _Shapes:_ `the new kind for planning passes, and pass numbering`
 - _Created:_ `2026-12-10`
 - _Id:_ `e5511629`
 
-- _Observation:_ This adds to `29865b12`. A stored path no kind admits keeps `refreshProjectionRoot` on its old index,
-  so an older checkout's files go stale for every owner, not only this unit's, until it merges a `main` that admits the
-  path. If the branch that first writes the new kind is abandoned, that never comes, and removing the record does not
-  help, because `changeWindowReferences` still reads the trees in between. The rule for the old kind is also clearer
-  now: nothing resumes work from it, but its passes are still read and still count, so the next pass number is above the
-  highest one stored in either kind (`nextPassNumber`).
-- _Approach:_ State the limit in this unit's draft with its loss, frequency and route to closing. Consider landing the
-  kind's registration on `main` ahead of its first write, which avoids it.
-- _Captured during:_ `frontline-lane-removal`'s fourth design review (findings F9 and F11)
+- _Observation:_ This adds to `29865b12` and corrects it on numbering (the Owner, 2026-12-10, 11:34 am CT). `29865b12`
+  says the next pass number must count older passes (`nextPassNumber`). That contradicts this unit's D3.2, which numbers
+  a pass within its loop, and older records name no loop. Older passes stay readable as history; how this unit's own
+  numbers relate to them is its decision. Separately, a stored path no kind admits keeps `refreshProjectionRoot` on its
+  old index, so an older checkout's files go stale for every owner until it merges a `main` that admits the path. If the
+  branch that first writes the new kind is abandoned, that never comes, and removing the record does not help, because
+  `changeWindowReferences` still reads the trees in between.
+- _Approach:_ Keep D3.2's numbering or change it on its own merits, and drop D3.2's line that puts earlier records
+  outside the new reader. The first unit to add a kind brings the way back for a checkout frozen by an abandoned writer,
+  before its first write; the open Errand `projection-rebuild` adds a rebuild that may serve. Landing the registration
+  ahead of the first write prevents it for checkouts that have merged that `main`.
+- _Captured during:_ `frontline-lane-removal`'s fourth design review and its fix check
