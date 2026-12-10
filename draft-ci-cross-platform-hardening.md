@@ -15,12 +15,12 @@
   am CT 2026-12-09). The known-failures list and its nightly check join the unit, and D3 states the success signal
   through them (8:03 am CT 2026-12-10). § Scope boundary names what has left the unit.
 
-- **State:** maturing. Re-measured at the 2026-12-09 nightly. The shape follows the Owner's 2026-12-07 split, and the
-  Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and D2's two rules with TSCH at 8:11 am CT. The
-  design review's first loop ended at 7:56 am CT on 2026-12-10 with a return to shaping for one part, how a failing case
-  is tracked and settled. The Owner settled that at 8:03 am CT as the known-failures list (D9). The fresh loop's first
-  pass was folded at 8:38 am CT, its fix check at 10:36 am CT, its second pass at 11:41 am CT, that pass's fix check at
-  11:57 am CT, and its third and last full pass at 12:16 pm CT.
+- **State:** formalization-ready (Owner, 12:54 pm CT 2026-12-10). Re-measured at the 2026-12-09 nightly. The shape
+  follows the Owner's 2026-12-07 split, and the Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and
+  D2's two rules with TSCH at 8:11 am CT. The design review's first loop ended at 7:56 am CT on 2026-12-10 with a return
+  to shaping for one part, how a failing case is tracked and settled. The Owner settled that at 8:03 am CT as the
+  known-failures list (D9). The fresh loop ran three full passes, each with a fix check, and the Owner stopped it at
+  12:54 pm CT.
 - **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
   resolved-path comparison against Git's worktree listing. Nothing has to be invented, so not `Novel`.
@@ -210,8 +210,8 @@ package. A check reads every whole-suite run against it (D9).
   settles the rest.
 - **It reports, and stays green,** for those timeouts (D2), a listed case that passed, and an entry whose test is gone.
   Cases that flip between nights would otherwise turn it red for no new defect: six did on 12-10. Its summary also
-  groups every error recorded after a time limit by its message, failed cleanups included: 14, 13 and 16 groups on the
-  measured nights.
+  groups every error recorded after a time limit by its message, failed cleanups included, and names each test in a
+  group: about fifteen groups a night.
 - **The two timing jobs** keep their own result and have no list. A whole-suite run is green only when the check and
   both timing jobs are, whatever failed in them, a timeout included. They passed on all three measured nights.
 - **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix in place, three
@@ -255,9 +255,10 @@ Which run proves what.
 Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
 
 - **D1 — Delivery shape.** This unit's pull request carries the known-failures list, its check and the shared fixes. It
-  lands once a whole-suite pair run at its head is green, as § The known-failures list defines it, and no entry names a
-  shared fix. The per-file Errands then run as a queue, which the queue's first Errand writes at the re-measure. The
-  queue's last item is a verification Errand that confirms D3's criterion.
+  lands once a whole-suite pair run at its head is green, as § The known-failures list defines it, no entry names a
+  shared fix, and no failed cleanup of a prepared copy follows a time limit in that run (S8). The per-file Errands then
+  run as a queue, which the queue's first Errand writes at the re-measure. The queue's last item is a verification
+  Errand that confirms D3's criterion.
     - The gain: a change of a few thousand lines lands early, and the Errands start sooner. The cost: the unit closes
       before `main` is green, so the queue carries the end goal.
     - Set aside: keeping the unit Active until every Errand lands, with its own pull request last. That costs a
@@ -295,9 +296,9 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
       case where needed. A failure that a test change can fix holds D3 until it is fixed, whatever tracks it.
     - **Timeouts** the check reads are TSCH's and stay outside these nights (D2). A timeout in a timing job fails that
       job, and the night does not count. Before a night counts, the verification Errand reads each group of errors the
-      summary shows after a time limit. The failed cleanups of prepared copies (`3ebac08b`, 66, 63 and 48 Windows tests
-      on the measured nights) must be gone, since S8 fixes them. Any other group is shown to come from the limit, or
-      gets an entry or a capture, under the same rule as any other failure.
+      summary shows after a time limit. The failed cleanups of prepared copies (`3ebac08b`, about half of all failed
+      cleanups there) must be gone, since S8 fixes them. Any other group is shown to come from the limit, or gets an
+      entry or a capture, under the same rule as any other failure.
     - **Skips**, meaning tests that a platform skips or filters out before they are collected, are compared by test
       name, not by total, with run `48270535003`, leaving out the 37 Windows tests it skipped only because their suite
       failed, and with the other platform's tests on the same night, which shows a newer test that one platform filters
@@ -352,7 +353,7 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
 - **D9 — Known failures are listed, and the nightly is read against the list** (Owner, 8:03 am CT 2026-12-10). § The
   known-failures list states the rules.
     - **Why:** today a new failure hides among about 1,280 known ones. With the list, the nightly's result says whether
-      `main` has a failure nobody has recorded, and every deferral is a line in a reviewed diff.
+      `main` has a failing case nobody has recorded, and every deferral is a line in a reviewed diff.
     - **Prior art:** Chromium's and web-platform-tests' expectation files, LLVM's `XFAIL`, and ESLint's suppressions
       file, which this repository already uses.
     - **Composes** the repository's own test runner, whose `executeVitestSelection` (`src/lib/vitest-execution.ts`)
@@ -435,8 +436,9 @@ pinning was delivered before it opened.
       three left to the build and one rejected (Owner, 10:36 am CT);
     - its second pass: the check's rule rewritten, 11 findings fixed and two left to the build (Owner, 11:41 am CT
       2026-12-10), and its fix check: four fixed, two left to the build and one not supported (Owner, 11:57 am CT);
-    - its third and last full pass: five fixed and two left to the build (Owner, 12:16 pm CT 2026-12-10).
+    - its third and last full pass: five fixed and two left to the build (Owner, 12:16 pm CT 2026-12-10), and its fix
+      check: three fixed and three accepted, where the Owner stopped the review (12:54 pm CT).
 - **Open:** none for the draft. The unknowns above resolve at spec or at the Errand cut.
-- **Next:** the fix check the Owner approved, the draft's approval, then create-spec.
+- **Next:** create-spec.
 - **Dropped in this rewrite:** the 2026-06-27 matrix-generalization plan, which #1452's nightly delivered, and the
   pinning facet's approach text, since the pins landed. Facets 2 and 3 move to D6.
