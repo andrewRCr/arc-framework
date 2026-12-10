@@ -14,9 +14,16 @@ import {
   IncrementalReviewScopeSchema,
   type IncrementalReviewScope,
 } from "../../../../../src/scripts/review-gate/core/incremental-review-scope.js";
+import {
+  CompleteEvaluatorDisclosureSchema,
+  DISCLOSED_GIVEN_KINDS,
+} from "../../../../../src/scripts/review-gate/core/evaluator-disclosure.js";
+import type { FixedFindingPointer } from "../../../../../src/scripts/review-gate/core/fixed-finding-pointers.js";
 import { createLocalReviewSource } from "../../../../../src/scripts/review-gate/core/local-review-source.js";
 import { projectLocalReviewGuidance } from
   "../../../../../src/scripts/review-gate/policy/local-review-guidance.js";
+import { answeredStatements } from "../../../../fixtures/evaluator-disclosure.js";
+import { assertSchemaAccepts } from "../../../../helpers/schema-assertion.js";
 
 const digest = (value: string) => canonicalDigest({ value });
 const objectId = (character: string): string => character.repeat(40);
@@ -175,7 +182,7 @@ describe("local prepare incremental reviewer instructions", () => {
 
   async function preparedInstructions(requiredFindings: CorrectionScopeInput["requiredFindings"] | undefined,
     incrementalBasis?: "fix-check" | "delta-check",
-    fixedFindingPointers?: readonly { locus: string; title?: string }[],
+    fixedFindingPointers?: readonly FixedFindingPointer[],
     coveredBasisHeadSha = basisHeadSha) {
     const records = fixture(requiredFindings === undefined ? undefined : {
       schemaVersion: 1,
@@ -199,6 +206,7 @@ describe("local prepare incremental reviewer instructions", () => {
       instructions: preparation.state.reviewerInstructions,
       diffBaseSha: records.target.diffBaseSha,
       headSha: records.target.headSha,
+      reviewRoot: preparation.reviewRoot,
     };
   }
 
@@ -208,25 +216,58 @@ describe("local prepare incremental reviewer instructions", () => {
     expect(instructions).toContain(projectLocalReviewGuidance().reviewerInstructions);
   });
 
-  it("gives complete reviewers fixed-finding pointers without a closure claim", async () => {
-    const { instructions } = await preparedInstructions(undefined, undefined, [
-      { locus: "src/a.ts:10", title: "Missing authorization check" }, { locus: "src/b.ts:20" },
-    ]);
+  it("gives complete reviewers the locations of fixed findings, as written, without a closure claim", async () => {
+    const asWritten = "src/a.ts:10 — the retry loop, *both* branches";
+    const { instructions } = await preparedInstructions(undefined, undefined, [{ locus: asWritten }, { locus: "src/b.ts:20" }]);
     expect(instructions).toContain("Fails:");
-    expect(instructions).toContain("src/a.ts:10 — Missing authorization check");
-    expect(instructions).toContain("src/b.ts:20");
+    expect(instructions).toContain(`\n- ${asWritten}\n`);
+    expect(instructions).toContain("\n- src/b.ts:20\n");
     expect(instructions).toContain("Previously reported and fixed");
     expect(instructions).toContain("the fix and the code around it stay in scope");
     expect(instructions).toContain("Search independently");
-    expect(instructions).toContain("sweep for siblings");
+    expect(instructions).toContain("sweep for siblings of whatever was fixed at those locations");
+    expect(instructions).not.toMatch(/listed defect classes/iu);
     expect(instructions).not.toMatch(/fix (?:is |was )?(?:verified|closed)|clean so far|converged/iu);
+  });
+
+  describe.each<[string, Parameters<typeof preparedInstructions>]>([
+    ["a first pass", [undefined]],
+    ["a complete successor", [undefined, undefined, [{ locus: "src/a.ts:10" }]]],
+    ["an incremental correction", [[{ producerId: "local-predecessor", findingId: "finding-1", locus: "src/a.ts:10" }], "fix-check"]],
+  ])("tell the evaluator of %s", (_form, args) => {
+    it("to work in the returned review root", async () => {
+      const { instructions, reviewRoot } = await preparedInstructions(...args);
+      expect(instructions).toContain(`Work in the review root, \`${reviewRoot}\`. A separate session starts there.`);
+    });
+
+    it("what to disclose, under the names attest reads", async () => {
+      const { instructions } = await preparedInstructions(...args);
+      const names = [...Object.keys(answeredStatements()), "name", "origins", "note", "samePassRunId", "contributors",
+        "found", "harness", "assigned", "caller", ...DISCLOSED_GIVEN_KINDS];
+      expect(names.filter(name => !instructions.includes(`\`${name}\``))).toEqual([]);
+      expect(instructions).toContain('`"cannot-say"`');
+      const example = /```json\n(?<shape>.+?)\n```/su.exec(instructions)?.groups?.shape;
+      assertSchemaAccepts(CompleteEvaluatorDisclosureSchema, JSON.parse(example ?? "null"));
+    });
+
+    it("to name its run, and to refer each finding to its report by that run", async () => {
+      const { instructions } = await preparedInstructions(...args);
+      expect(instructions).toContain("Report a `reviewRunId` unique to this run");
+      expect(instructions).toContain("`evidenceUrlOrId` is the `reviewRunId` of the run whose report explains it");
+    });
+
+    it("how to continue after a compaction", async () => {
+      const { instructions } = await preparedInstructions(...args);
+      expect(instructions).toContain("Continue this review from these instructions. Every ARC command is refused in the review root");
+      expect(instructions).toContain("clear it with the command the recovery text printed, and continue whether or not that succeeds");
+    });
   });
 
   it.each([false, true])("names all fix-check axes and the sibling sweep with earlier findings=%s", async carried => {
     const { instructions } = await preparedInstructions(carried
       ? [{ producerId: "local-predecessor", findingId: "finding-1", locus: "src/a.ts:10" }] : []);
     expect(instructions).toContain("Fails:");
-    expect(instructions).toMatch(/closure/iu);
+    expect(instructions).toMatch(/\bclosure\b/iu);
     expect(instructions).toMatch(/behavioral grounding/iu);
     expect(instructions).toMatch(/propagation and completeness/iu);
     expect(instructions).toMatch(/new failure/iu);
@@ -237,7 +278,7 @@ describe("local prepare incremental reviewer instructions", () => {
     const { instructions, headSha } = await preparedInstructions([
       { producerId: "local-predecessor", findingId: "finding-1", locus: "src/a.ts:10" },
     ], "delta-check");
-    expect(instructions).not.toMatch(/closure/iu);
+    expect(instructions).not.toMatch(/\bclosure\b/iu);
     expect(instructions).toMatch(/behavioral grounding/iu);
     expect(instructions).toMatch(/propagation and completeness/iu);
     expect(instructions).toMatch(/new failure/iu);

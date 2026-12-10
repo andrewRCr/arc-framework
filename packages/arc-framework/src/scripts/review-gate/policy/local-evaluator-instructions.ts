@@ -1,0 +1,72 @@
+/** What every local evaluator is told about its place in the review, beside the rubric it applies. */
+
+import type { EvaluatorDisclosure } from "../core/evaluator-disclosure.js";
+
+const SHAPE_EXAMPLE: EvaluatorDisclosure = {
+  statements: {
+    sessionFiles: [{ name: "name of a file", origins: ["harness"] }],
+    otherReviews: [{ name: "name of a report", origins: ["assigned"], samePassRunId: "its-writers-run-id" }],
+    workedIn: ["review-root"],
+    given: [{ kind: "procedure-assigned" }, { kind: "review-scope" }],
+    workedOnChange: false,
+  },
+};
+
+const DISCLOSURE = [
+  "### What to disclose",
+  "Return a `disclosure` with your result: five statements about what you loaded beyond the reviewed source and these "
+    + "instructions. Answer every one, with an empty list where there is nothing to name. Where you no longer know, as "
+    + "after a compaction, answer `\"cannot-say\"` in place of that statement's value.",
+  [
+    "- `sessionFiles`: every author-side session file you loaded, or your harness loaded for you: session context, "
+      + "working memory, what a recovery page had you read, the harness's memory and its global instruction files.",
+    "- `otherReviews`: every report or record of another review that you read. On a report of this same pass, "
+      + "`samePassRunId` gives its writer's `reviewRunId`; a report of an earlier pass never has it.",
+    "- `workedIn`: every checkout or directory you worked in: `review-root` for the review root, any other by its path.",
+    "- `given`: the kind of each thing you were given beyond these instructions, at launch or afterwards.",
+    "- `workedOnChange`: `true` if you worked on the change under review or continue a conversation that did, as a fork "
+      + "of the authoring session does; otherwise `false`.",
+  ].join("\n"),
+  "Each entry of `sessionFiles` and `otherReviews` has a `name` and its `origins`, every way it reached you: `found` by "
+    + "you, loaded by your `harness`, `assigned` by the review procedure, or `caller` where the session that launched you "
+    + "directed you to it. An entry with `caller`, and no other, has a one-line `note` saying what you read there.",
+  "Each entry of `given` has one `kind`:",
+  [
+    "- `procedure-assigned`: what the review procedure assigns your role, such as another evaluator's report as returned.",
+    "- `method-text`: the review method's own prompt text.",
+    "- `review-scope`: which source or scope to read.",
+    "- `governing-documents`: which governing documents to read.",
+    "- `partition-and-coverage`: how a chunked pass is divided and what it covers.",
+    "- `fix-locations`: where fixes were made.",
+    "- `author-conclusions`, `preferred-fixes`, `self-verification-claims` or `suspected-weak-spots`: the author's "
+      + "reasoning. These four, and no other kind, have a one-line `note` saying what you were told.",
+  ].join("\n"),
+  "The shape, with placeholders for your own answers:",
+  `\`\`\`json\n${JSON.stringify(SHAPE_EXAMPLE, null, 2)}\n\`\`\``,
+  "In a chunked review, each chunk or seam evaluator puts its `reviewRunId` beside its `statements` in its report. The "
+    + "aggregate evaluator lists those, as returned, in `contributors` beside its own `statements`.",
+  "Report a `reviewRunId` unique to this run: at most 128 letters, digits and `._:/-`. Each finding's `evidenceUrlOrId` "
+    + "is the `reviewRunId` of the run whose report explains it, never a path.",
+].join("\n\n");
+
+const AFTER_COMPACTION = [
+  "### After a compaction",
+  "Continue this review from these instructions. Every ARC command is refused in the review root, and recovery and "
+    + "session entry do not apply there. If a recovery marker is pending, clear it with the command the recovery text "
+    + "printed, and continue whether or not that succeeds.",
+].join("\n\n");
+
+/**
+ * Render where an evaluator works, what it discloses and how it continues after a compaction.
+ *
+ * @param reviewRoot - The checkout this review's preparation returns
+ * @returns Instructions that hold nothing the authoring session wrote
+ */
+export function renderLocalEvaluatorInstructions(reviewRoot: string): string {
+  return [
+    "### Where to work",
+    `Work in the review root, \`${reviewRoot}\`. A separate session starts there.`,
+    DISCLOSURE,
+    AFTER_COMPACTION,
+  ].join("\n\n");
+}

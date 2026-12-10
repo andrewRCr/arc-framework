@@ -13,7 +13,7 @@ it.each([false, true])("publishes the admitted delta scope or explicit complete=
       headSha: state.target.headSha, requiredFindings: [] },
   });
   if (!explicitComplete) {
-    expect(state.reviewerInstructions).not.toMatch(/closure/iu);
+    expect(state.reviewerInstructions).not.toMatch(/\bclosure\b/iu);
     const replayed = await fixture.prepare();
     expect(replayed.operationId).toBe(state.operationId);
     expect(replayed.coverageAdmission).toEqual(state.coverageAdmission);

@@ -704,10 +704,10 @@ describe("local review member preparation", () => {
 
       it("replays a pending admission before current policy and evaluator selection", async () => {
         const context = fixture();
-        context.dependencies.readFixedFindingPointers = async () => [{ locus: "src/original.ts:5", title: "Boundary check" }];
+        context.dependencies.readFixedFindingPointers = async () => [{ locus: "src/original.ts:5" }];
         const first = await prepareLocalReview(request, context.dependencies);
         if (first.state !== "ready") throw new Error("first local preparation was not ready");
-        expect(first.payload.reviewerPayload.reviewerInstructions).toContain("src/original.ts:5 — Boundary check");
+        expect(first.payload.reviewerPayload.reviewerInstructions).toContain("- src/original.ts:5\n");
         context.dependencies.readFixedFindingPointers = async () => { throw new Error("current pointers drifted"); };
         const admittedAuthority = context.resolveAuthority.getMockImplementation();
         context.resolveAuthority.mockImplementation(async (evaluatorIdentity, memberHeadObjectId) => {
