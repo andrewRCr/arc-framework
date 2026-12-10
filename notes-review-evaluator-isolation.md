@@ -57,7 +57,8 @@ receipt both name the member `disclosure`.
   as it knows it. An earlier report never carries it, even where its run id is known, or the writer match would stop a
   successor pass.
 - **A contributor's report** carries its disclosure in the form `contributors` keeps, its own `reviewRunId` beside its
-  `statements`, so a report with no findings still names its run.
+  `statements`, so a report with no findings still names its run. Its summary section gives the same id, since a seam is
+  handed only that section.
 - **The request's acceptance** has the receipt's three fields. A digest that does not match is no acceptance, so attest
   stops again as `separation-failure`; an acceptor who is not the active local identity is invalid input.
 
@@ -1292,5 +1293,57 @@ with their approved actions; every fix is a local correction:
 - **Author grounding** of the folds: `normalizeLocalReviewResult`, `selectRequestChecks`, the two functions named
   `runArcWithStdin`, `E2E_CASES`, `init-recipe.json` and a probe of a branch held by a removed worktree, at 6effef5dda.
   No correction beyond the approved actions.
+
+##### Task-list fix check, round 1 since pass 1 (2026-12-10)
+
+- **Artifact:** from the version pass 1 reviewed (`467f7cd6…`) to `tasks-review-evaluator-isolation.md`, sha256
+  `4a35baa9de568e6593b1f7fc9688c59f428465b825afa6d329f4c51cd3d01fd6`, and § Disclosure shape in both versions; the spec
+  unchanged; notes at launch `5947bfb8…`.
+- **Look:** one fresh reviewer, headless Codex on the registry's fix-check route, on a push-disabled disposable clone
+  detached at 6effef5dda, given both versions, the spec, and pass 1's findings with their approved actions. Runner:
+  independent; no session files loaded. 449 s. Look files: prompt
+  `e868db6584ae2752725df840fe08e7225cda53f84f24d0a3b0a0f4f56b30cac5.md`; report
+  `feaeed3fcd06d28005b15e76c2e54500bf90c04555778bd532ddd698a4d0cb8f.md`.
+- **Result:** 5 findings, 1 major and 4 minor as verified (the reviewer graded all five major). Each originates in a fix
+  of pass 1: here F1 in its F1, F2 in its F10, F3 in its F2, F4 in its F3, F5 in its F4.
+- **Shared cause:** F3 and F4 are siblings of pass 1's F2 and F3: the scenarios said what happens and not all that each
+  test proves. Task 1.5 now takes its assertions from the spec's criteria.
+- **Withstood:** the contributor fixtures landing with the check that needs them; the delivery member's two mechanisms;
+  Tasks 2.4 and 3.4 ahead of their verifiers; Phase 4's package boundary.
+
+Findings, numbered as presented (the report's order: F2, F3, F4, F5, F1), with their approved actions; every fix is a
+local correction:
+
+- **F1** (major; `fix`). A seam is handed only the summary section, which lacked the run id. The evaluator writes the id
+  in both parts (Task 4.2, § Disclosure shape).
+- **F2** (minor; the reviewer's major; `fix`). The stop offered an acceptance one subtask before the request took one.
+  The two are one subtask, 1.4.c.
+- **F3** (minor; the reviewer's major; `fix`). The case of an acceptance sent against another review could pass on
+  another mismatch. Only the operation now differs, and the case names the stop and its digest.
+- **F4** (minor; the reviewer's major; `fix`). The end-to-end stops did not assert that nothing is written. Task 1.5
+  does.
+- **F5** (minor; the reviewer's major; `fix`). Task 3.3's sentence on the leftover registration left out the prune a
+  repeated release makes. The sentence is removed; the leftover stays accepted.
+
+- **Dispositions:** the complete set approved on 2026-12-10 at 1:05 pm CT ("yes, agreed"): 5 fixes, with the two spec
+  changes below.
+- **Stop reason: Owner-accepted,** an accepted-risk terminus and not a converged result. No second pass and no further
+  round runs. Named at the ask: only the author's final read covers these five fixes and the L6 text.
+- **Author grounding** of the folds: `LocalAttestRequestSchema`, `createLocalReviewAdmission`,
+  `nextLocalRetryGeneration` and `releaseWithinLock` at 6effef5dda.
+
+### Inbound entry settled at the task-list stage
+
+- **`5700445b`** (correct L6; from `frontline-lane-removal`'s design review): `fold`, approved with the set above. L6's
+  frequency and route are corrected, and Rollout gains the step for an abandoned branch. Landing the receipt's reader
+  first was the alternative: a separate pull request with its own review and merge, which helps a checkout only once it
+  has merged that `main`. It was declined for a rare stop that one command ends. The case is narrower than the entry
+  says, since attest records and releases under the lock the other checkout's sweep takes.
+- **The version boundary** that the spec review's pass 2 named under its other approved changes was dropped on
+  2026-12-10 at 8:13 am CT. The stored-records rule in `cohort-state-storage.md`'s register replaced it, and the
+  corrected L6 does not rest on it.
+- **Spec after this change:** sha256 `d98f6ddeb6c9377a1bb06eefb1583a773793b873966e4afa2f404b5e7814f7df`. The author's
+  `spec-review` of the changed passages covered both reader checks, coherence and grounding; it added the choice to the
+  decision record's `none` dispositions.
 
 ---
