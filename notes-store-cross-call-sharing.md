@@ -1557,4 +1557,29 @@ without them. The spec is left as the rerun is reading it until then.
 
 **The rerun returned** at 8:26 am CT on 2026-12-10, report `1d059f25….md`; runner `independent`, no session files loaded,
 so it counts as the fix check. 8 findings (reviewer: 6 major, 2 minor). Each was verified at source by the primary: 3
-major, 5 minor. Dispositions await approval.
+major, 5 minor. Dispositions below.
+
+### Fix check, round 1 since pass 1, rerun: dispositions
+
+**Decisions 88 to 90** (Owner, 2026-12-10, 8:38 am CT: "ok, agreed").
+
+- **88. Eight fixes.** Labels are the rerun's own, in the report's order.
+    - F1 and F2, major, new design: a pull in the middle of a command must leave it where it was. The command goes on
+      only if the store's location and version are unchanged, and otherwise stops with `store-moved`. This reverses
+      decision 85's F4, which accepted a report that joins two moments on the primary's statement that nothing acts on
+      it. The compaction seed keeps that report's data for recovery.
+    - F3, major, local correction: the pull event names each ref handed to the merge, compared with all the fixture's
+      remote holds. The rule is stated in § 1.3: evidence is whole, never a sample.
+    - F4, minor (reviewer: major): one identity owns the unit, wrote its handoff and runs the check. Decision 85's F7
+      named the writer, where `readAnchorOwner` reads the Owner.
+    - F5, minor (reviewer: major): § 3.3 says the two lineage parsers are one.
+    - F6, minor (reviewer: major): only an outcome decoded from acquired blobs is kept. The clause decision 85's F6 added
+      to the archived folder's key is cut.
+    - F7 and F8, minor: an incremental refresh, and the handoff row's two sample counts.
+- **89. § 3.2's "older format" example goes,** for `decodeRecord`'s refusal of a newer format, and § 3.3's "another
+  outcome" with it, since `draft-design.FLR` adds no such check.
+- **90. Fix check, round 2 since pass 1, runs** on these edits.
+
+**Trend named to the Owner:** sustained non-convergence on three rules: when the session ends, what proves a run did its
+work, and what counts as a decode. If round 2 finds another major issue in one of them, the primary recommends returning
+that rule to drafting instead of another repair.
