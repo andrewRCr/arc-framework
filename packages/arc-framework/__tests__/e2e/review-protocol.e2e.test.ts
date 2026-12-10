@@ -14,10 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { fakeCodeRabbitCompletionLines } from "../helpers/fake-coderabbit.js";
-import { makeMetaFixture } from "../helpers/meta-fixture.js";
-import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
-import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { removeStoreRecord } from "../helpers/store/seed-store.js";
@@ -28,72 +25,20 @@ import {
   git,
   runArc,
   runArcWithStdin,
-  type RunResult,
 } from "./helpers.js";
 
-interface ReviewTarget {
-  schemaVersion: 2;
-  semanticsVersion: "review-gate/v2";
-  kind: "change-set";
-  repositoryId: string;
-  baseRef: string;
-  diffBaseSha: string;
-  diffBaseTree: string;
-  targetId: string;
-  headSha: string;
-  headTree: string;
-}
-
-interface LocalPreparePayload {
-  operationId: string;
-  operationRef?: string;
-  target: ReviewTarget;
-  request: { evaluatorIdentity: string };
-  reviewerPayload: {
-    reviewRoot: string;
-    sourceDigest: string;
-    guidanceDigest: string;
-    guidance: {
-      rubricVersion: string;
-      rubricDigest: string;
-    };
-  };
-}
-
-interface ReviewEnvelope {
-  state: string;
-  nextAction: string;
-  payload: unknown;
-}
-
-interface ProposedDispositionState {
-  schemaVersion: 2;
-  semanticsVersion: "review-gate/v2";
-  state: "proposed";
-  dispositionSet: {
-    schemaVersion: 2;
-    semanticsVersion: "review-gate/v2";
-    targetId: string;
-    policyVersion: string;
-    rubricVersion: string;
-    rubricDigest: string;
-    proposedBy: string;
-    proposedVerification: "targeted" | "focused" | "full";
-    findings: unknown[];
-    dispositionSetId: string;
-  };
-}
-
-interface AwaitingApprovalPayload {
-  proposal: ProposedDispositionState;
-}
-
-interface ReductionFindingsPayload {
-  responseSource: {
-    kind: "attested-local";
-    receiptRef: string;
-  };
-}
+import {
+  approvedRejection,
+  commitState,
+  continuation,
+  envelope,
+  invoke,
+  localPrepareRequest,
+  prepareLocal,
+  seedReviewWorkUnit,
+  type LocalPreparePayload,
+  type ReductionFindingsPayload,
+} from "../helpers/review-protocol.js";
 
 interface FrontlineTerminalPayload {
   operationId: string;
@@ -106,101 +51,11 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map(async (root) => cleanupTempDir(root)));
 });
 
-function envelope(result: RunResult): ReviewEnvelope {
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  return JSON.parse(result.stdout.trim()) as ReviewEnvelope;
-}
-
-async function invoke(root: string, command: string[], request: unknown): Promise<ReviewEnvelope> {
-  return envelope(await runArcWithStdin(command, root, `${JSON.stringify(request)}\n`));
-}
-
-/** Whether the running case composes the ref store, which every case does unless it sets the in-repo override.
- * @returns True on the ref store.
- */
-function onStore(): boolean {
-  return process.env[IN_REPO_STORE_OVERRIDE] !== "1";
-}
-
-const META_FIELDS = {
-  owner: "test-user",
-  branch: "feat/review-protocol",
-  workClass: "Light",
-  priority: "P2",
-  taskList: "tasks-review-protocol.md",
-  lastCompleted: "verification",
-  nextAction: "verification complete",
-} as const;
-const CLOSED_TASKS = "# Task List: Review Protocol\n\n## **Phase 1:** Verification\n\n"
-  + "### `[x]` **1.1 Verification complete**\n";
-
-/** Commit the state a verb left, which only the in-repo store keeps as tracked files; the store writes its records off
- * the branch, so on it the checkout must hold nothing staged and no commit lands. */
-async function commitState(root: string, message: string): Promise<void> {
-  if (onStore()) expect(await git(root, ["diff", "--cached", "--name-only"])).toBe("");
-  else await git(root, ["commit", "-m", message]);
-}
-
-/** A verified work unit on its branch, its reviewed change committed and its Candidate attested. The store holds the
- * work unit bound in place; the in-repo store tracks its meta and task list on the branch. */
 async function fixture(): Promise<string> {
   const root = await createTempRepo("arc-review-protocol-");
   roots.push(root);
-  const initialized = await runArc(["init", "--yes", "--name", "review-protocol"], root);
-  expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
-  await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
-  await git(root, ["commit", "-m", "install ARC"]);
-  await git(root, ["switch", "-c", "feat/review-protocol"]);
-  if (onStore()) {
-    await seedWorkUnit(root, "review-protocol", { identity: "test-user", branch: "feat/review-protocol", bind: root,
-      meta: { state: "Active", ...META_FIELDS }, taskList: CLOSED_TASKS });
-    await writeFile(join(root, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", { flag: "a" });
-  } else {
-    await mkdir(join(root, ".arc", "active"), { recursive: true });
-    await writeFile(join(root, ".arc", "active", "meta-review-protocol.md"),
-      makeMetaFixture("review-protocol", META_FIELDS), "utf8");
-    await writeFile(join(root, ".arc", "active", "tasks-review-protocol.md"), CLOSED_TASKS, "utf8");
-    await git(root, ["add", ".arc/active/meta-review-protocol.md", ".arc/active/tasks-review-protocol.md"]);
-  }
-  await writeFile(join(root, "reviewed.txt"), "reviewed change\n", "utf8");
-  await git(root, ["add", "reviewed.txt"]);
-  await git(root, ["commit", "-m", "add reviewed change"]);
-  const attested = await runArc(["attest", "review-protocol", "--json"], root);
-  expect(attested.exitCode, attested.stderr || attested.stdout).toBe(0);
-  await commitState(root, "record verified Candidate");
-  expect(await git(root, ["status", "--porcelain"])).toBe("");
+  await seedReviewWorkUnit(root);
   return root;
-}
-
-/** The operation a continuation names: the store also takes the owner-bearing reference its preparation emitted. */
-function continuation(prepared: { operationId: string; operationRef?: string }): { operationId: string; operationRef?: string } {
-  return { operationId: prepared.operationId,
-    ...(prepared.operationRef === undefined ? {} : { operationRef: prepared.operationRef }) };
-}
-
-function localPrepareRequest(freshnessMs?: number) {
-  return {
-    schemaVersion: 1,
-    evaluatorIdentity: "reviewer-1",
-    routingFacts: {
-      contentKind: "code-bearing",
-      reviewRisk: "routine",
-      changeDeterminacy: "ordinary",
-      ownership: "self",
-      surfaceAuthority: "ordinary",
-    },
-    ...(freshnessMs === undefined ? {} : { freshnessMs }),
-  };
-}
-
-async function prepareLocal(root: string, freshnessMs?: number): Promise<LocalPreparePayload> {
-  const prepared = await invoke(
-    root,
-    ["review", "local", "prepare", "-"],
-    localPrepareRequest(freshnessMs),
-  );
-  expect(prepared).toMatchObject({ state: "ready", nextAction: "launch-review" });
-  return prepared.payload as LocalPreparePayload;
 }
 
 function localResult(
@@ -229,46 +84,6 @@ function localResult(
           evidenceUrlOrId: "review:finding-1",
         }]
       : [],
-  };
-}
-
-async function approvedRejection(
-  root: string,
-  source: ReductionFindingsPayload["responseSource"],
-) {
-  const prepared = await invoke(root, ["review", "respond", "-"], withReviewReport({
-    schemaVersion: 1,
-    source,
-    proposal: {
-      proposedVerification: "full",
-      severityGatingPolicy: { minorGating: "record-only" },
-      findings: [{
-        findingId: "finding-1",
-        sourceVerification: "verified",
-        verificationRefs: ["source:reviewed.txt:1"],
-        verifiedSeverity: "major",
-        disposition: "reject",
-        title: "Finding title",
-        issue: "The reviewer's claim.",
-        rationale: "The reviewed source supports recording this disposition.",
-        recommendation: "Record the rejected finding.",
-        openQuestions: [],
-      }],
-    },
-  }));
-  expect(prepared).toMatchObject({ state: "awaiting-approval", nextAction: "obtain-approval" });
-  const proposal = (prepared.payload as AwaitingApprovalPayload).proposal;
-  return {
-    ...proposal,
-    state: "approved" as const,
-    approval: {
-      schemaVersion: 2 as const,
-      semanticsVersion: "review-gate/v2" as const,
-      targetId: proposal.dispositionSet.targetId,
-      dispositionSetId: proposal.dispositionSet.dispositionSetId,
-      approvedBy: "test-user",
-      approvedAt: "2026-07-23T21:00:00Z",
-    },
   };
 }
 
