@@ -1693,3 +1693,14 @@ spec's own text, carried from the draft.
 disposable clone at `d439cfc094` (`main`). Checks spec `29463aad….md` against `28392f39….md`, draft unchanged; prompt
 `9cdac0f9….md`. Supplied: both specs, the draft, pass 2's findings as reported, raw measurement records, and each
 change by locus.
+
+**Round 1 returned** by 11:54 am CT, report `13894fe7….md`; runner `independent`, no session files loaded, 665 s. Six
+findings (reviewer: 2 major, 4 minor). Each was verified at source by the primary: 6 minor. Dispositions await approval,
+the two changed grades among them, since decision 96 ends the review only if nothing is major.
+
+- The agenda run's code-remote evidence (reviewer: major). Confirmed, and graded minor: the two status runs prove the
+  same fixture has the remote and the branch, the agenda composes the same status, and a skipped read lowers its Git
+  starts below their exact row. Cause `run-evidence`, now in six looks.
+- SC7 on a failed checkout-identity probe (reviewer: major). Confirmed, and graded minor: § 5 and § Testing already say
+  what happens there, and no decision changes.
+
