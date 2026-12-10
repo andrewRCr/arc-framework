@@ -1118,6 +1118,51 @@ jobs:
       run: node --import tsx packages/arc-framework/src/scripts/run-build.ts prepare
       env:
         ARC_E2E_SKIP_BUILD: ''
+    - name: Wait for VM load to settle
+      shell: bash
+      run: |
+        node --input-type=module <<'JS'
+        import { availableParallelism, cpus, loadavg } from "node:os";
+        import { setTimeout as sleep } from "node:timers/promises";
+
+        const windows = process.platform === "win32";
+        const metric = windows ? "cpu-percent" : "loadavg-1m";
+        // Windows measures CPU activity between samples. On macOS, allow one runnable task per logical CPU.
+        const threshold = windows ? 25 : availableParallelism();
+        const pollMs = 5_000;
+        const startedAt = performance.now();
+        const deadline = startedAt + 120_000;
+
+        function cpuTotals() {
+          let idle = 0;
+          let total = 0;
+          for (const { times } of cpus()) {
+            idle += times.idle;
+            total += times.user + times.nice + times.sys + times.idle + times.irq;
+          }
+          return { idle, total };
+        }
+
+        let previous = windows ? cpuTotals() : undefined;
+        let load = windows ? NaN : loadavg()[0];
+        while (!(load <= threshold)) {
+          const remaining = deadline - performance.now();
+          if (remaining <= 0) break;
+          await sleep(Math.min(pollMs, remaining));
+          if (previous === undefined) {
+            load = loadavg()[0];
+          } else {
+            const current = cpuTotals();
+            const elapsed = current.total - previous.total;
+            load = elapsed > 0 ? 100 * (1 - (current.idle - previous.idle) / elapsed) : NaN;
+            previous = current;
+          }
+        }
+
+        const sample = Number.isFinite(load) ? load.toFixed(2) : "unavailable";
+        const waitedMs = Math.round(performance.now() - startedAt);
+        console.log(`Portability timing preflight: metric=${metric} load=${sample} threshold=${threshold} waitedMs=${waitedMs} timedOut=${!(load <= threshold)}`);
+        JS
     - name: Log VM load
       if: ${{ runner.os == 'Windows' }}
       shell: pwsh
