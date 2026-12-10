@@ -29,8 +29,8 @@ fan-out budget. Nothing fails today when a command gets slower.
 
 Measured on 2026-12-09 at `1c28661657` with the built CLI in a checkout holding a current work unit: Linux, 20
 registered checkouts, three runs each. Git processes are counted from Git's own trace (`GIT_TRACE2_EVENT`, top-level
-processes). Load average was 2.6 to 9.2, with other sessions running. The handoff row was measured the same way on
-2026-12-10, at a load average of about 2.5.
+processes). Load average was 2.6 to 9.2, with other sessions running. The handoff row is from 2026-12-10, measured the
+same way at a load average of about 2.5, with three runs timed and two counted.
 
 | Command                               | Wall time   | Git starts | Bar |
 | ------------------------------------- | ----------- | ---------- | --- |
@@ -161,10 +161,10 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **View selection's two listings in a projection refresh.** `readViewInventory`
   (`lib/store/projection/view-selection.ts`) lists active work units and active Errands at one version. Plain
   `arc status` reaches it through `readProjectionViewStatus`, and there both listings read through the session and share
-  its capture (§ 2.4). A projection refresh reaches it only in the cohort view or after an incomplete re-plan, which no
-  measured run does (the default view is `mine`). There each listing loads that version's snapshot view
-  (`snapshotView`), about 130 ms apiece on a 177-ref store as measured on 2026-12-08. Sharing that load is left to a
-  later change.
+  its capture (§ 2.4). An incremental refresh reaches it only in the cohort view or after an incomplete re-plan, which
+  no measured run does (the default view is `mine`); a rebuild reaches it too, and answers both listings from the
+  inventory it already holds. In those two cases each listing loads that version's snapshot view (`snapshotView`), about
+  130 ms apiece on a 177-ref store as measured on 2026-12-08. Sharing that load is left to a later change.
 - **A projection's long catch-up.** On a 2,000-unit store a 1,500-commit catch-up takes minutes; it is the case a
   projection rebuild answers.
 - **The review commands' reads** (`arc review local prepare`, `attest` and their movement checks).
@@ -253,10 +253,11 @@ bar names), current unit, active and backlog units, dependency edges and persona
   catch-up starts as many processes at both is not yet measured: the check's first run shows it (§ 9), and a difference
   comes back as a design amendment. The state alone cannot show a catch-up: `refreshProjectionRoot` falls back to
   `planProjectionRebuild` when the window does not resolve, and a rebuild ends `ready` at the same version.
-- **A handoff baseline 250 store writes behind,** written by the identity the check runs as, since the handoff probe
-  reads every change only then today, with other units' writes among them, so neither the freshness note's window nor
-  the handoff probe's is empty. Inside it the current unit closes a task and changes its notes, and the handoff's commit
-  is in the fixture's Git history.
+- **A handoff baseline 250 store writes behind,** other units' writes among them, so neither the freshness note's window
+  nor the handoff probe's is empty. Inside it the current unit closes a task and changes its notes, and the handoff's
+  commit is in the fixture's Git history. One identity owns the current unit, wrote its handoff and runs the check:
+  today the handoff probe reads every change only when the unit's Owner at that handoff is the person asking
+  (`readAnchorOwner`).
 - **A current unit in a cohort** whose document changes inside that window, since the freshness note reads the cohort
   only for a unit that names one (`unitOwners`) and that case costs more.
 
@@ -274,7 +275,7 @@ nothing without a subscriber. Shipped code publishes five events:
 | Metadata parse   | `parseRefMetadata`                                                                                                                                                                                                                                                                                    | the blob ID and the session                                                                                       |
 | Content parse    | `readRefContent` when it runs a parser, and each check that parses content apart from it: the project identity's (`checkProjectIdentity`, `projectOwnerFromEntries`), a conflict's target (`conflictTarget`), and the pull's lineage checks (`publishedTerminalLineage`, `observeTerminalEndedTwice`) | the blob ID, the record kind or the check, the session and whether the result is kept                             |
 | Projection start | the command start hook (`registerProjectionHooks`)                                                                                                                                                                                                                                                    | the `ProjectionStart` outcome, and whether the checkout replayed a change window, rebuilt or had nothing to apply |
-| Pull             | `pullRemote`, where it calls `onMerged`                                                                                                                                                                                                                                                               | the remote, the number of incoming refs handed to the merge, and every notice the fetch and the merge raised      |
+| Pull             | `pullRemote`, where it calls `onMerged`                                                                                                                                                                                                                                                               | the remote, the name of each incoming ref handed to the merge, and every notice the fetch and the merge raised    |
 
 The session an event carries is the read session the work ran through, or none.
 
@@ -285,13 +286,14 @@ The test subscribes by preloading a module into the CLI's process. No handler is
 switch is added to shipped code.
 
 **What a measured run must show.** A faster run that skipped work does not pass. A run passes only when it shows that
-each part it measures ran to completion:
+each part it measures ran to completion. The evidence is whole: it is compared with everything the fixture seeded for
+that part, never with a sample or a count above zero:
 
 - the start hook's projection start ended `ready` (the hook ignores the result today);
-- in the two session-start commands, the pull's event arrived with a nonzero count of refs and no notice. The count
-  alone is not enough, since it includes refs the merge then held back (`captureLifecycleHolds`), each of which raises a
-  notice. The pull's own result cannot show a merge either: the fixture's tips are equal, and `pullRemote` reports
-  `noop` both for a merge that changed nothing and for a fetch that never merged;
+- in the two session-start commands, the pull's event names exactly the refs the fixture's remote holds, history refs
+  aside, and carries no notice. A ref the merge then held back (`captureLifecycleHolds`) is still named, and raises a
+  notice. The pull's own result cannot show a merge: the fixture's tips are equal, and `pullRemote` reports `noop` both
+  for a merge that changed nothing and for a fetch that never merged;
 - the command's own work, shown in its output from records the fixture seeds for it:
     - `arc status --session-init --json`: the envelope's reconcile slot carries the seeded renames;
     - `arc agenda session-init --json`: the agenda resumes the intended unit, and its freshness note lists the seeded
@@ -413,7 +415,7 @@ The session ends when the command's handler returns. Only an event that can move
 sooner: the command's own store write, or a fetch from the store's remote.
 
 - **A write or a pull through the handle,** or a pull through the context's sync port, ends the session before it
-  reaches the live store. The next read waits for it to settle, fulfilled or rejected, and opens a new session, so reads
+  reaches the live store. The next read waits for it to settle, fulfilled or rejected, and reads a new session, so reads
   after the command's own write see it (ADR-043 rule 3). Reads already running on the ended session finish on it.
 - **Two bound paths are known to do this,** each a retry for an ended or saved state whose history objects are missing
   here.
@@ -422,13 +424,18 @@ sooner: the command's own store write, or a fetch from the store's remote.
       missing history (`state-unresolvable` naming history refs) pulls those refs and runs once more.
     - The handoff probe's history reads (`deriveStoreRestateCandidates`), which `readStateHistory` retries the same way
       through the context's sync port.
-- **What that retry leaves.** The pull is a whole one, so it can bring in other changes beside the history. Reads that
-  name the earlier version still resolve at it, as the locus frame's and the handoff probe's do, and the compaction seed
-  keeps it; reads that name none, `lookup` among them, read the new session. So a report can join two moments, a stated
-  limit, where today each store operation reads at its own. Nothing acts on the report (§ 2.9), and running the command
-  again, with the history now here, reads one snapshot.
-- **What it costs.** It is expected rarely, only where a read reaches a state whose history this repository has not
-  fetched. It costs the fetch, as today, and the new session's capture and decodes.
+- **A pull must leave the command where it was.** The pull is a whole one, so it can bring in other changes beside the
+  history. When it settles, fulfilled or rejected, the handle selects the store's location again and takes the next
+  session's capture. The command goes on only if the location is the ended session's and so is every ref a version
+  names. History refs are not among those (`isManifestRef`), so a pull that brought only history leaves the version as
+  it was, and the whole command reads one state. Otherwise the command stops with `store-moved` (§ 2.6), whose condition
+  says whether the location or the state moved. It stops before the compaction seed is written, since recovery reads
+  what the seed keeps under that version.
+- **What it costs.** The retry is expected rarely, only where a read reaches a state whose history this repository has
+  not fetched. It costs the fetch, as today, and a second capture and its decodes. It stops the command when the same
+  pull brings another change, or another process writes the store before it settles: in a command that pulled at its
+  start, only a change made in those seconds; in one that did not (`arc locus`, the handoff probe), whenever the remote
+  is ahead. The cost is one rerun, which finds the history already here.
 - **No other bound path is known to.** Session start's and the handoff's probes report and offer (§ 2.9), session
   start's own pull runs before the session opens, the compaction seed only takes the version (`emitCompactionSeed`
   accepts `Pick<Store, "version">`), and delivery's fetch moves neither namespace (below). The session's own keeper
@@ -499,20 +506,21 @@ when another process moves the store's layout. A session holding one capture can
 two locations, so the command stops instead: a typed, recoverable refusal, `store-moved`, that names the moved store and
 says to run the command again. The rerun opens its session on the new location.
 
-- **Trigger:** the store's selected location is no longer the one the session opened on, in either direction: a store
-  directory placed or removed, or the default layout taken up or left. A session on the default layout has no store
-  directory to miss (`storeDirectoryVanished` returns false for a binding with no `gitDir`), so a missing directory
-  cannot be the only test.
+- **Trigger:** the store's selected location is no longer the one the session opened on, or a pull in the middle of the
+  command moved its state (§ 2.3). The location can change in either direction: a store directory placed or removed, or
+  the default layout taken up or left. A session on the default layout has no store directory to miss
+  (`storeDirectoryVanished` returns false for a binding with no `gitDir`), so a missing directory cannot be the only
+  test.
 - **Detection:** the session records its selected location at opening: the common Git directory and the bound store
   directory, or none (`readRefRepository`). Twice it selects the location again and refuses on any difference: before it
   retains a version, the one write it makes, and at its end. It selects from the context with no repository bound, since
   `readRefRepository` returns a bound one unchanged. A read failure that `storeDirectoryVanished` attributes to the
   bound store is refused the same way, instead of restarting.
 - **The check at the end** runs once the command's results are composed, before it writes its compaction seed or its
-  output; for a session that a write or a pull ends early, it runs before that write or pull reaches the live store. It
-  is needed because an open object reader can keep reading a store directory that is gone, which is why
-  `restartOnVanishedStore` also checks after an operation that succeeds. A move after this check is not seen, as one
-  after an operation's last check is not today.
+  output; for a session that a write or a pull ends early, it runs before that write or pull reaches the live store, and
+  after a pull the location is checked again (§ 2.3). It is needed because an open object reader can keep reading a
+  store directory that is gone, which is why `restartOnVanishedStore` also checks after an operation that succeeds. A
+  move after this check is not seen, as one after an operation's last check is not today.
 - **A stated limit.** The checks compare locations, so a store moved out and back to the same path between two of them
   is not seen, as today's check sees only whether the directory is there (`storeDirectoryVanished`). The report then
   describes the departed copy, and a version retained in it may not resolve. It needs two layout moves inside one
@@ -543,12 +551,12 @@ says to run the command again. The rerun opens its session on the new location.
 #### 2.8 Checks that compare two reads
 
 They guard one read against another taken at a different moment, and none gates a write at session start, so they read
-the snapshot, where none can fail on a race unless a history retry replaced the session between the two reads (§ 2.3):
-`resolveAliases` (`lib/store/user-reference-authority.ts`), `capturedLookup` (`lib/store/user-reference-targets.ts`) and
-`terminalAliasRecord` (`lib/user-reference-scratch.ts`) refuse when a lookup no longer matches the listing it was
-captured beside; `corroborateMarkerIdentity` and `readWorkUnitLineage` compare a read's reference with its lookup's.
-Each keeps its other refusals: `capturedLookup` still refuses a name that a record outside its listing holds.
-`validateStoreHuskEvidence` compares a checkout's stamp with the store, not two store reads, and is unchanged.
+the snapshot, where none can fail on a race : `resolveAliases` (`lib/store/user-reference-authority.ts`),
+`capturedLookup` (`lib/store/user-reference-targets.ts`) and `terminalAliasRecord` (`lib/user-reference-scratch.ts`)
+refuse when a lookup no longer matches the listing it was captured beside; `corroborateMarkerIdentity` and
+`readWorkUnitLineage` compare a read's reference with its lookup's. Each keeps its other refusals: `capturedLookup`
+still refuses a name that a record outside its listing holds. `validateStoreHuskEvidence` compares a checkout's stamp
+with the store, not two store reads, and is unchanged.
 
 #### 2.9 Session start writes nothing it read
 
@@ -598,10 +606,8 @@ diagnosing a malformed later one and refusing on an unreadable one each need eve
 A listing filtered by placement decides from each unit's metadata before it decodes content, and returns only the units
 it selects; today `filterListingLocations` filters after decoding. To keep every listing's diagnostics, an excluded
 record's content is still validated. That validation applies every rule `decodeRecord` applies before content
-validation, so a record that decoding would drop or refuse is dropped or refused the same way there, with no diagnostic
-of its own. A rule added to `decodeRecord` ahead of content parsing runs on this path too, such as one that returns its
-own "older format" outcome for a record below its kind's oldest readable format, and the session keeps that outcome like
-any other.
+validation, such as its refusal of a format newer than the build supports, so a record that decoding would refuse is
+refused there with the same diagnostic. A rule added to `decodeRecord` ahead of content parsing runs on this path too.
 
 An excluded record still counts as present, so each listing answers as it does today: `readableRefListing` decides that
 a kind is absent before it filters, and a listing at a version whose records all sit in other placements is complete and
@@ -617,15 +623,15 @@ covers the store's own decoding and parsing, not a caller that parses the conten
 
 - **Decodes kept for the session.** A decoded record, a validated excluded record and a decoded archived folder are each
   kept for the session and served to every read whose decode key is the same. What is kept is the outcome as
-  `decodeRecord` decided it, whether a record, a diagnostic or another outcome, and none is turned into another. Each
-  call still acquires its trees and blobs through the reader, so a read whose object has gone missing fails as it does
-  today, also after the reader reopens.
+  `decodeRecord` decided it, whether a record or a diagnostic, and neither is turned into the other. Only an outcome
+  decoded from blobs the read acquired is kept: where an object is missing or is not a blob, the read answers as it does
+  today, and that answer is neither kept nor counted as a decode. Each call still acquires its trees and blobs through
+  the reader, so a read whose object has gone missing fails as it does today, also after the reader reopens.
 - **The decode key** is everything the outcome depends on: the reference, the content blob, the metadata blob, the
   stored path, the conflicts passed in, the placement override, the mode (point read, listing or validation only) and
   the source (live or at a version). Blob and kind are not enough: `readRefContent` tolerates a failed parse on a point
   read and reports it on a listing, and a diagnostic's remedy differs between live and saved state (`recordDiagnostic`).
-  An archived folder's key is its family, archive ref, folder root, entries, source and whether its metadata blob was
-  there, which are what `decodeArchiveFolder` reads.
+  An archived folder's key is its family, archive ref, folder root, entries and source.
 - **Metadata parsed once a blob.** The schema-parsed metadata is kept by blob ID, and `parseRefMetadata`'s namespace
   slug rule runs at each use. The kept parse also serves the point read's registry parse (`readPointMetadata` parses the
   registry's whole metadata for each read of a transition record today).
@@ -640,9 +646,11 @@ covers the store's own decoding and parsing, not a caller that parses the conten
 - **Listed transition records are not parsed again.** `validateTransitionRecordEnumeration` parses each listed record's
   content a second time (`parseLineageRecord`), outside `readRefContent`. For records read from the store
   (`storeLineageEnumeration`, `queryUidDisposition`) it uses the record's parsed `fields` instead and answers
-  `namespace-corrupt` for a record without them, as it does today for one that does not parse. Its other checks stay.
-  The two fallbacks of § 4 read their listed records' `fields` the same way. The callers that enumerate a Git tree or
-  index (`git-transition-record-enumeration.ts`) hold raw bytes and still parse them.
+  `namespace-corrupt` for a record without them, as it does today for one that does not parse. The answer is the same:
+  the kind's registered parser is `decodeLineageContent` (`LINEAGE_REGISTRATION`), which `parseLineageRecord` wraps, and
+  no shipped command registers another. Its other checks stay. The two fallbacks of § 4 read their listed records'
+  `fields` the same way. The callers that enumerate a Git tree or index (`git-transition-record-enumeration.ts`) hold
+  raw bytes and still parse them.
 - **Kept results are frozen.** A kept record, its parsed metadata and an archived folder's data are frozen recursively
   at first decode, so no caller can change what the next one reads (`StoreRecord`'s types are not read-only). The raw
   path bytes a folder keeps for an entry with an invalid name (`rawPath`) cannot be frozen; they stay private to the
@@ -896,13 +904,14 @@ start's report scope with the supplied checkout observation; the pull's skip; th
   session, and that these block pull requests; that time is bounded where the timing suites run; that the bounds are a
   reviewed table with no waiver; what the larger store grows; and that a unit's session reports on its own unit.
 - **New ADR: sharing within a command's and a store call's lifetime.** It records the read session (one snapshot for a
-  command's reads, taken after its pull and replaced after its own write or pull; its lifetime, version and guarantee;
-  what stays live; reads sized by need; the registry as the record of former names; the seams for a later index) and the
-  ref-update session (one process a store call, its conditions and the accepted configuration staleness). Both are
-  decisions ADR-043 left to later. The read session is a new holder whose lifetime is one command, beside the two rule 5
-  names (the reader's own call and one store operation scope); the ref-update session is held by the existing operation
-  scope, and its hook-path limit is recorded on its own, since ADR-043's staleness rules cover read answers. Its
-  rejected alternatives are those in § Alternatives & Rationale.
+  command's reads, taken after its pull, replaced after its own write, and kept across a later pull only where that pull
+  moved nothing it reads; its lifetime, version and guarantee; what stays live; reads sized by need; the registry as the
+  record of former names; the seams for a later index) and the ref-update session (one process a store call, its
+  conditions and the accepted configuration staleness). Both are decisions ADR-043 left to later. The read session is a
+  new holder whose lifetime is one command, beside the two rule 5 names (the reader's own call and one store operation
+  scope); the ref-update session is held by the existing operation scope, and its hook-path limit is recorded on its
+  own, since ADR-043's staleness rules cover read answers. Its rejected alternatives are those in § Alternatives &
+  Rationale.
 - **ADR-043 is superseded** by the sharing ADR, which restates the rules that still stand and adds the read session to
   rule 5's holders, since a change to a Decision section is a supersession, not an amendment.
 - **The state-storage cohort's shared contracts** (`cohort-state-storage.md` § Shared contracts) gain the transition
@@ -932,6 +941,9 @@ start's report scope with the supplied checkout observation; the pull's skip; th
   user, writers among them, and needs the bypass A avoids.
 - **Restarting the whole report when the store moves (declined).** It would need a rule for what the first attempt's
   pull had already done; a recoverable refusal and one rerun carry no state through the race.
+- **A report that joins two moments after a history retry (declined).** It saves one rerun in a rare case. Reads at the
+  earlier version beside lookups at the new one can give an answer neither state gives, and the compaction seed would
+  keep it.
 - **Walking history for former names, kept beside the registry (declined).** Two sources can disagree, and the walk is
   the per-unit cost § 4 removes.
 - **Leaving the pull to lock every ref (declined).** One lock and one capture a ref is the pull's own cost at session
@@ -963,33 +975,34 @@ scope awaits it before removing directories (§ 8, condition 4).
 
 ### Concurrency and stated limits
 
-| Case                                                           | Behavior                                                                                                         | Expected                                     | Cost                                      |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------- |
-| Another process writes the store during a session              | Reads keep the session's snapshot (§ 2.5)                                                                        | Often; session start reports and offers only | None: no probe acts on it                 |
-| The keeper's lock is held when the session retains a version   | That one call is refused, as today (§ 2.4)                                                                       | Rarely                                       | The caller's policy                       |
-| A read finds its history missing here                          | The handle pulls it, and later reads open a new session; the report can join two moments, a stated limit (§ 2.3) | Rarely                                       | One fetch, as today, and a second capture |
-| The store's location changes under a session                   | The whole command stops with `store-moved`, recoverable (§ 2.6)                                                  | Rarely: a one-time layout move               | One rerun                                 |
-| The store moves out and back to the same path in one command   | Not seen: a stated limit (§ 2.6)                                                                                 | Very rarely: two layout moves                | One rerun                                 |
-| A skipped ref changes during the pull's merge                  | The pull restarts (§ 6)                                                                                          | Rarely                                       | One restart                               |
-| A skipped ref changes and is restored within one merge         | Not seen: a stated limit (§ 6)                                                                                   | Very rarely                                  | One missed restart                        |
-| A transition record or a former name changes during an apply   | Stated limits (§ 4)                                                                                              | Rarely                                       | The next reconcile                        |
-| Another process changes `core.hooksPath` during one store call | The old hook admits the call's later transactions (§ 8)                                                          | Very rarely                                  | A stated limit                            |
+| Case                                                           | Behavior                                                                                                                              | Expected                                     | Cost                                                             |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------- |
+| Another process writes the store during a session              | Reads keep the session's snapshot (§ 2.5)                                                                                             | Often; session start reports and offers only | None: no probe acts on it                                        |
+| The keeper's lock is held when the session retains a version   | That one call is refused, as today (§ 2.4)                                                                                            | Rarely                                       | The caller's policy                                              |
+| A read finds its history missing here                          | The handle pulls it and goes on over the same state; if the location or the state moved, the command stops with `store-moved` (§ 2.3) | Rarely                                       | One fetch, as today, and a second capture; one rerun if it stops |
+| The store's location changes under a session                   | The whole command stops with `store-moved`, recoverable (§ 2.6)                                                                       | Rarely: a one-time layout move               | One rerun                                                        |
+| The store moves out and back to the same path in one command   | Not seen: a stated limit (§ 2.6)                                                                                                      | Very rarely: two layout moves                | One rerun                                                        |
+| A skipped ref changes during the pull's merge                  | The pull restarts (§ 6)                                                                                                               | Rarely                                       | One restart                                                      |
+| A skipped ref changes and is restored within one merge         | Not seen: a stated limit (§ 6)                                                                                                        | Very rarely                                  | One missed restart                                               |
+| A transition record or a former name changes during an apply   | Stated limits (§ 4)                                                                                                                   | Rarely                                       | The next reconcile                                               |
+| Another process changes `core.hooksPath` during one store call | The old hook admits the call's later transactions (§ 8)                                                                               | Very rarely                                  | A stated limit                                                   |
 
 ### Testing
 
 - **The check** (§ 1), its fixture builder's own test, and the timing cases' assertions; a count below its row fails as
-  one above it does; a ref the merge holds back fails the run although the pull's count is not zero; a replay's content
-  reads are counted; a session built without its decode cache fails the decode rule while the parse counts hold; a
-  long-idle checkout whose window does not resolve rebuilds and fails its case.
+  one above it does; a ref the merge holds back fails the run, and so does a pull that leaves out a family of refs; a
+  replay's content reads are counted; a session built without its decode cache fails the decode rule while the parse
+  counts hold; a long-idle checkout whose window does not resolve rebuilds and fails its case.
 - **The read session:** reads from one capture start no Git process; writes through the view throw; a write through the
   handle ends the session, and the next read opens a new one that sees the write; a review read whose history is missing
-  pulls through the handle, and a handoff read through the sync port, and each succeeds on a new session; when that pull
-  also moves a ref, reads at the earlier version keep it and reads that name none see the new one; a late edit the end
-  hook takes in lands after the session has ended; the version is retained by the first listing or `version()` and a
-  failure refuses only that call; a read naming another version reads that version's manifest once; `lookup` and
-  `history` read the snapshot; an entry in the module-level lookup capture from before a fetch is not served; delivery's
-  fetch closes and reopens the reader and keeps the capture; the landing fetch writes no ref under `refs/replace/` or
-  `refs/arc/`.
+  pulls through the handle, and a handoff read through the sync port, and each succeeds on a new session; a pull that
+  brings only the history goes on at the same version; a pull that also moves a ref, and a store that moves while the
+  pull runs, each stop the whole command before its compaction seed is written, and the rerun succeeds without that
+  pull; a late edit the end hook takes in lands after the session has ended; the version is retained by the first
+  listing or `version()` and a failure refuses only that call; a read naming another version reads that version's
+  manifest once; `lookup` and `history` read the snapshot; an entry in the module-level lookup capture from before a
+  fetch is not served; delivery's fetch closes and reopens the reader and keeps the capture; the landing fetch writes no
+  ref under `refs/replace/` or `refs/arc/`.
 - **`store-moved`:** from each layout, a store directory placed and one removed under an open session each refuse before
   the version is retained, and each refuse at the check at the end when the move comes after retention; a move found
   inside a probe stops the whole command; and the rerun succeeds on the new location.
@@ -1035,9 +1048,9 @@ bounds are set from the fixture once the build lands.
 4. **SC4.** The check runs in the e2e tier on every pull request that tier covers, and a change that adds a Git start, a
    decode or a parse to a measured command, or removes one without lowering its row, fails it with a message naming the
    command, the store size, the count and its row.
-5. **SC5.** Every measured run shows the projection start `ready`, the pull's merge event with no notice where the
-   command pulls, a replayed change window in the long-idle case, and the command's seeded output (§ 1.3); a skipped or
-   refused part fails the run.
+5. **SC5.** Every measured run shows the projection start `ready`, the pull's merge event with every seeded ref and no
+   notice where the command pulls, a replayed change window in the long-idle case, and the command's seeded output
+   (§ 1.3); a skipped or refused part fails the run.
 6. **SC6.** The timing cases fail on a median over bound on Linux, macOS and Windows, and both timing jobs run a Linux
    leg.
 7. **SC7.** `arc status --session-init --json` carries no user-reference slot in a linked checkout holding a unit. Where
