@@ -1707,7 +1707,8 @@ Each gets a test of the refusal and a test of the continuation after it.
 | `adversarial-review` § Pass record                             | When a criteria record is written; its head               | D1.2              |
 | `archive-work-unit`                                            | Completion notes only on a deviation                      | D2.11             |
 | `reopen-work-unit`                                             | A no-task reopen resumes at the reads                     | D2.10             |
-| `session-init`, `session-recover`, `strategy-session-operations` | The route to the two workflows, with no Candidate         | D2.1              |
+| `session-init`, `session-recover`,                             | The route to the two workflows, with no Candidate         | D2.1              |
+| `strategy-session-operations`                                  |                                                           |                   |
 | `strategy-integration`                                         | The throughline, the rule for a moved head and its limits | below             |
 | `arc-config.yml`                                               | `storage.track_design_docs`                               | D2.4              |
 
