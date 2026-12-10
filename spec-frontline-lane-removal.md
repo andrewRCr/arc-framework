@@ -18,7 +18,7 @@ review before publication, run with `arc review frontline resolve` and `arc revi
 
 The lane no longer fits. Once the standard lane can run locally before publication, frontline is one more pass at the
 same point, at most a slot for another model. It still costs every reader of the review gate: 37 source files and 43
-test files carry its name, and 117 other source files name it.
+test files are named for it, and 117 other source files mention it.
 
 Removing it is not mostly deletion, because of two facts about stored state:
 
@@ -31,8 +31,8 @@ Removing it is not mostly deletion, because of two facts about stored state:
 Terms used below:
 
 - **Older build / new build:** an ARC build from before, or from after, this change.
-- **Stored review record:** a record of the kinds `review/outcome`, `review/evidence`, `review/decision`,
-  `review/candidate` or `review/integration-boundary`.
+- **Stored review record:** a record of the kinds `review/outcome`, `review/evidence`, `review/evidence-root-selection`,
+  `review/decision`, `review/candidate` or `review/integration-boundary`.
 - **In-flight record:** a review operation's machine-local state in the Git common directory, read through
   `ReviewInFlightRecordSchema`.
 - **Saved checkpoint:** the composition `arc integrate checkpoint` saves and `arc integrate merge` reads back through
@@ -151,7 +151,8 @@ lane's records are history and nothing new is written to them, so re-deriving th
 Three rules hold the tolerance in place:
 
 - **A tolerant shape never counts as standard-lane evidence.** `validateReviewOutcome` keeps requiring exactly one
-  source binding, and the lane `frontline`, the `frontline` binding and the source kind `frontline` imply one another.
+  source binding. The lane `frontline`, the `frontline` binding and the source kind `frontline` still occur together or
+  not at all.
 - **Old frontline outcomes never block a new standard one.** The set rules run per lane (`checkReviewOutcomeSet`), and a
   standard outcome written beside stored frontline ones is admitted.
 - **`arc store repair-review-roots` keeps working on frontline evidence.** `reviewOutcomeResultDigest` and
@@ -213,8 +214,8 @@ One function builds the remedy from the stored routing, and all of these use it.
 
 - **Work unit:** "This review was started with the frontline method off, which this ARC version no longer records.
   Finish the review on the ARC version that started it, and rerun pre-publication there with the judgments it was first
-  given, until it reports candidate-publish-ready. Then continue on this version. On the earlier version, run: `arc
-  review pre-publication <wu>`."
+  given, until it reports candidate-publish-ready. Then continue on this version. On the earlier version, run:
+  `arc review pre-publication <wu>`."
 - **Errand:** "This review was started with the frontline method off, which this ARC version no longer records. Finish
   the review and its response on the ARC version that started it, until its review is settled. Then continue on this
   version. On the earlier version, run: `arc review status`", with the Errand's target when the refusal has one.
@@ -242,7 +243,7 @@ names the version that can finish it:
 - **`selectPendingCandidateReviewFixRecord`**, when the pending approved fix has a frontline source. It refuses with a
   reason of its own. The four places that print the bare reason today print the remedy for this one:
   `projectPrePublicationCandidateRead`, `readPendingFixRefusal` for review status, the subject read in
-  `lib/locus/subject-meta.ts`, and `selectCandidateBoundaryTarget` for `arc active`'s status.
+  `lib/locus/subject-meta.ts`, and `selectCandidateBoundaryTarget` for `arc active status`.
 - **`readCandidateInheritedLaneProgress`**, when a superseded Candidate has review responses and no standard-lane owner.
   Two causes are possible, so the text names both: the responses were frontline ones, or the shared review operation is
   missing, as it says today.
@@ -267,8 +268,8 @@ on the host, and records the landing link without running the plan.
   (`PrePublicationReplayInputSchema` and its version 2). Decoding drops `lanes.frontline` and `frontlineCeilingHeadSha`
   and keeps the rest. `prePublicationJudgmentMatchesSaved` compares the caller's judgments with what is left.
 - **Saved actions.** `readUnreservedObligation` hands a boundary's saved action to `arc review status`. Where that
-  action names `arc review frontline resolve -`, or a response with a frontline source, status gives `arc review
-  pre-publication <wu>` in its place, which derives the action afresh. The stored record is not rewritten.
+  action names `arc review frontline resolve -`, or a response with a frontline source, status gives
+  `arc review pre-publication <wu>` in its place, which derives the action afresh. The stored record is not rewritten.
 
 ### 8. The request for an Owner-accepted stop
 
@@ -299,6 +300,8 @@ it, `{ "invocation": { "mode": "skip" } }`, is refused as an unknown key. No oth
       `process-task-loop`;
     - the strategies `strategy-configurability-architecture` and `strategy-session-operations`;
     - `AGENT-BRIEF.ARC`, whose rule against inferring merge safety stops naming the method.
+- **A category goes with its only member.** `strategy-configurability-architecture` describes dual-scope settings, which
+  a project sets and a developer can override. `review.frontline_sources` is the only one, so the category goes too.
 - **Examples change lane, not subject.** Where `disposition-report` and `review-triage` use a frontline pass as their
   example, the example becomes a standard one.
 - **This repository's own files** follow: the installed copies and the manifest, `arc-config.yml`, `arc-checks.yml`, and
@@ -353,9 +356,8 @@ not see another clone's in-flight or unsynced records.
 
 **Boundary:** this stays one work unit. The forecast is 17,000–20,000 changed lines: 12,000–13,000 removed, almost all
 of them whole lane-named files that a reviewer confirms by listing them, and 4,000–7,000 changed around them, which
-carry one design. Splitting would leave one part with a half-removed lane. The count was checked again for this spec: 37
-source files (4,539 lines), 43 test files (8,607 lines), and 249 lines in the two provider files without the lane's
-name. Three exports move, about 150 lines.
+carry one design. The count was checked again for this spec: 37 source files (4,539 lines), 43 test files (8,607 lines),
+and 249 lines in the two provider files without the lane's name. The three moves add about 100 lines elsewhere.
 
 | Decision                                                                                                                     | Disposition                                                          |
 | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -473,8 +475,8 @@ for the old keys from config validation, and sees the method file listed by `arc
    its host faked as the suite does today; an Errand's local review and its hosted review are settled.
 6. A stored request with `frontlineActive: true` keeps it through every update, a pending policy projection included,
    and replays against a submitted request that says `false`.
-7. A review started where the method was off is refused with § 5's remedy at each command in its table, for a work unit
-   and, where the command serves one, for an Errand. With records as the older build leaves them at
+7. A review started where the method was off is refused with § 5's remedy at each command in its table, for each of a
+   work unit and an Errand that the command serves. With records as the older build leaves them at
    `candidate-publish-ready`, the new build publishes.
 8. A unit with leftover frontline work is refused with § 6's remedy: one whose Candidate names a frontline response, one
    with an approved frontline fix nobody made, one whose superseded Candidate had only frontline responses, and one with
