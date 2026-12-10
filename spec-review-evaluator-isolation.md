@@ -271,8 +271,8 @@ record of a chunk, so the caller hands every evaluator its inputs.
 - **A report goes on as its evaluator returned it.** The caller writes no summary of a report and edits none: a seam
   reads the summary section its child wrote.
 - **A returned report leaves the review root.** In every local review, chunked or not, the caller keeps a returned
-  report outside the root until the review's findings are answered, and leaves no copy in the root. A finding's
-  explanation is in the report it refers to and not in the receipt, and attest removes what is in the root
+  report outside the root for as long as the review's findings are unanswered, and leaves no copy in the root. A
+  finding's explanation is in the report it refers to and not in the receipt, and attest removes what is in the root
   (`releaseWithinLock`).
 - **A successor's earlier findings** reach it as the earlier evaluator reported them, where the method in force directs:
   `adversarial-review.md` gives pass two onward its `prior-findings`. They count as assigned on the evaluator's
@@ -430,7 +430,7 @@ state. The hook scripts and the recovery handlers do not change.
   working directory's path contains those segments, separated by either `/` or `\`, so a directory anywhere inside a
   root matches. That is a string comparison with no Git process and no store read. Only on a match does it ask Git, in
   one call, for the repository's common directory, and it is a root when the path up to and including the operation id
-  is that one under the common directory, compared after resolving each to its real path. So a worktree of the same
+  is that path under the common directory, compared after resolving each to its real path. So a worktree of the same
   repository made inside a root is refused with it; a separate repository there is not, and recovery in one names no
   file of the author's. A command run from any path the comparison excludes pays nothing more; a checkout whose path
   only looks like a root pays the one call and is not refused. ARC makes no link at or below `arc/` in the Git common
@@ -537,9 +537,9 @@ Each change is made in the package source and its `.arc/` copy, and names no wor
     - § Local operation: a separate-session evaluator starts in the returned review root; the evaluator returns its
       result and disclosure to the caller, and the caller submits them to `arc review local attest` from its own
       checkout, on every outcome, in place of today's sentence that the evaluator submits to attest; the caller keeps a
-      returned report outside the review root until its findings are answered, and leaves no copy in the root (D4); the
-      session reads each returned disclosure; on `disclosure-missing` it asks the evaluator for the answers and reruns
-      only where it cannot; on `author-run` it reruns with an evaluator that did not work on the change; on
+      returned report outside the review root for as long as its findings are unanswered, and leaves no copy in the root
+      (D4); the session reads each returned disclosure; on `disclosure-missing` it asks the evaluator for the answers
+      and reruns only where it cannot; on `author-run` it reruns with an evaluator that did not work on the change; on
       `separation-failure` it takes accept or rerun to the Owner, never chooses itself, and sends an acceptance with the
       same result.
     - The findings round and the clean report: show the line (D7).
@@ -842,11 +842,11 @@ What no observation ARC makes can witness, with each limit's loss, frequency and
 Each criterion names how it is checked.
 
 1. **The root refusal.** In a review root, `arc recover audit` (with no seed, and with the seed path of the author's
-   checkout), `arc status --session-init`, `arc status --session-init --write-compaction-seed --skip-projection`, `arc
-   agenda session-init`, `arc status --recover`, `arc locus --json`, `arc view draft`, `arc check increment` and `arc
-   review local attest --schema`, run at the root, from a directory inside it and from a worktree of the same repository
-   made inside it, each exit non-zero with the refusal and its continuation on stderr and nothing on stdout, and none
-   reads the store; `arc --help` and `arc --version` answer. Integration tests.
+   checkout), `arc status --session-init`, `arc status --session-init --write-compaction-seed --skip-projection`,
+   `arc agenda session-init`, `arc status --recover`, `arc locus --json`, `arc view draft`, `arc check increment` and
+   `arc review local attest --schema`, run at the root, from a directory inside it and from a worktree of the same
+   repository made inside it, each exit non-zero with the refusal and its continuation on stderr and nothing on stdout,
+   and none reads the store; `arc --help` and `arc --version` answer. Integration tests.
 2. **Recognition cost.** A command run in a checkout whose path lacks a root's shape starts no Git process it did not
    start before; in a checkout elsewhere whose path has that shape, or a separate repository made inside a root, it
    makes one confirming Git call and runs. Integration test counting Git starts.
@@ -913,9 +913,9 @@ Each criterion names how it is checked.
     request and the attest, resume and reduce responses change only as D5 and D7 state. Unit tests over the digests and
     the schema registry.
 16. **The method text.** A read of the passages D11 names, in the package and in the `.arc/` copies, finds each point it
-    lists, in the two chunking methods each rule D4 gives the caller, including that the caller, not the evaluator,
-    submits the result to attest; the package-project sync check passes; and none of those passages names a work unit, a
-    planned change, or "until".
+    lists, including that the caller, not the evaluator, submits the result to attest, and, in the two chunking methods,
+    each rule D4 gives the caller; the package-project sync check passes; and none of those passages names a work unit,
+    a planned change, or "until".
 17. **The ADR.** A new ADR under `.arc/reference/adr/` records D12's decision and everything it covers. Checked by
     reading it.
 
