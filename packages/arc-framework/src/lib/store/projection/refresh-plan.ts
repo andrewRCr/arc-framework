@@ -71,7 +71,7 @@ export async function planProjectionRefresh(input: ProjectionRefreshPlanInput): 
 }
 
 /** A meta, an Errand's record, or a cohort document: the record whose change decides where its owner's files project. */
-function isOwnerPrimary(reference: RecordReference): boolean {
+export function isOwnerPrimary(reference: RecordReference): boolean {
   return ["work-item/meta", "work-item/record", "cohort/document"].includes(reference.kind);
 }
 

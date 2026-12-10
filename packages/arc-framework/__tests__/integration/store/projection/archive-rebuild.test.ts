@@ -14,10 +14,10 @@ import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
 import { startProjection, endProjection } from "../../../../src/lib/store/projection/engine.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
-import { renderStampedFile } from "../../../../src/lib/store/projection/stamp.js";
+import { parseStampedFile, renderStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 import { registerProjectionHooks } from "../../../../src/lib/store/projection/command-hooks.js";
 import { handleSave } from "../../../../src/handlers/save.js";
-import { RecordReferenceSchema, recordReferences } from "../../../../src/lib/store/identity.js";
+import { RecordReferenceSchema, recordReferences, sameReference } from "../../../../src/lib/store/identity.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -109,12 +109,75 @@ for (const route of rebuilds) {
     expect(await readFile(file, "utf8")).toBe(local);
     expect(await entry(marked)).toEqual(laid);
   });
-  it(`restores a missing archive file in a ${route} rebuild`, async () => {
-    const { own, record, file } = await settledArchiveFile("andrew", true);
+  it.each(["a missing ignore rule", "an unreadable record"])(
+    `leaves an unopened archive change alone at the command after a ${route} rebuild that met %s`, async fault => {
+      const { own, record, laid, file } = await settledArchiveFile("andrew", false);
+      const local = renderStampedFile({ content: `${record.content}\nA forced correction.\n`, stamp: laid.base.blob });
+      await chmod(file, 0o644); await writeFile(file, local);
+      const excludes = join(own.checkout, ".git/info/exclude"), rules = await readFile(excludes, "utf8");
+      const { command } = await rebuildCommand(own, route), refusing = createRefusingStore(command.store);
+      if (fault === "an unreadable record") refusing.refuse("read", { code: "namespace-corrupt", class: "terminal", namespace: "archive",
+        condition: "The record cannot be read.", remedy: { text: "Restore the record." } });
+      else {
+        expect(rules).toContain(".arc/completed/\n");
+        await writeFile(excludes, rules.replace(".arc/completed/\n", ""));
+      }
+      await startProjection({ ...command, store: refusing.store }); await endProjection({ ...command, store: refusing.store });
+      expect(await entry(own)).toEqual(laid);
+      await writeFile(excludes, rules);
+      await startProjection(own); await endProjection(own);
+      expect(success(await own.store.read({ reference: record.reference }))).toMatchObject({ content: record.content, version: record.version });
+      expect(await readFile(file, "utf8")).toBe(local);
+      expect(await entry(own)).toEqual(laid);
+    });
+  it(`restores a missing or emptied archive file in a ${route} rebuild, but not one emptied a moment ago`, async () => {
+    const { own, file } = await settledArchiveFile("andrew", true), emptied = join(own.checkout, own.folder, "meta-alpha.md");
+    const markdown = success(await own.store.read({ reference: own.primary.reference })).content;
+    const rebuild = async () => { const { command } = await rebuildCommand(own, route); await startProjection(command); await endProjection(command); };
+    const stored = await readFile(file, "utf8"), later = new Date(Date.now() + 3_600_000);
     await rm(file);
-    const { command } = await rebuildCommand(own, route);
-    await startProjection(command); await endProjection(command);
-    expect(await readFile(file, "utf8")).toBe(record.content);
+    await chmod(emptied, 0o644); await writeFile(emptied, ""); await utimes(emptied, later, later);
+    await rebuild();
+    expect(await readFile(file, "utf8")).toBe(stored);
+    expect(await readFile(emptied, "utf8")).toBe("");
+    expect(await entry({ ...own, path: `${own.folder}/meta-alpha.md` })).toMatchObject({ pending: false });
+    await utimes(emptied, new Date(0), new Date(0));
+    await seed(own.f, recordReferences["work-item/companion"](own.primary.reference.owner, "another.txt"), "Another.\n");
+    await rebuild();
+    expect(parseStampedFile(await readFile(emptied, "utf8")).content).toBe(markdown);
+  });
+  it(`visits an archive item's files in a ${route} rebuild only once its own record, conflicts or main record changed`, async () => {
+    const { own } = await settledArchiveFile("andrew", true);
+    const notes = await seed(own.f, recordReferences["work-item/notes"](own.primary.reference.owner), "opening\nbase\nclosing\n");
+    success(await own.store.write(update(own.f, notes, "opening\nstored side\nclosing\n")));
+    const clashed = success(await own.store.write(update(own.f, notes, "opening\nincoming side\nclosing\n"))).conflicts[0]!;
+    await startProjection(own); await endProjection(own);
+    const marked = join(own.checkout, own.folder, "notes-alpha.md");
+    expect(await readFile(marked, "utf8")).toContain("<<<<<<<");
+    const visits = async () => {
+      const { command } = await rebuildCommand(own, route);
+      let count = 0;
+      const store = overrideEngineStore(command.store, { history: input => {
+        if (sameReference(input.reference, notes.reference)) count++;
+        return own.store.history(input);
+      } });
+      await startProjection({ ...command, store }); await endProjection({ ...command, store });
+      return count;
+    };
+    await seed(own.f, recordReferences["work-item/companion"](own.primary.reference.owner, "unrelated.txt"), "Unrelated.\n");
+    expect(await visits()).toBe(0);
+    const conflict = success(await own.store.read({ reference: clashed }));
+    success(await own.store.write({ action: "remove", reference: clashed, expected: conflict.version, resolves: [clashed],
+      provenance: { verb: "resolve", lifecycleAction: "resolve" } }));
+    await visits();
+    expect(await readFile(marked, "utf8")).not.toContain("<<<<<<<");
+    expect(await entry(own)).toMatchObject({ protected: false });
+    const primary = success(await own.store.read({ reference: own.primary.reference }));
+    const transferred = primary.content.replace("`andrew`", "`bob`");
+    expect(transferred).not.toBe(primary.content);
+    success(await own.store.write(update(own.f, primary, transferred)));
+    await visits();
+    expect(await entry(own)).toMatchObject({ protected: true });
   });
 }
 it.each([["andrew", "refresh"], ["bob", "refresh"], ["andrew", "requested"], ["bob", "requested"]] as const)(

@@ -19,7 +19,6 @@ import type { ProjectionProtectionEvidence } from "./protection-evidence.js";
 import { createProjectionProtectionEvidence } from "./protection-evidence.js";
 import { isEvidenceHeldEntry, prepareMaterializationFile, projectionEntryForRecord, settleHeldMarks } from "./materialization-file.js";
 import { readReference } from "./change-detection.js";
-import { leavesUnopenedArchiveChange } from "./settled-in-place.js";
 import { withProjectionEntry } from "./index-memory.js";
 import { commitProjectionIndex } from "./index-file.js";
 import { reportRebuildMarks } from "./rebuild-notice.js";
@@ -246,8 +245,6 @@ async function settleEvidenceHeldFile(input: IndexedFileInput): Promise<IndexedF
 
 async function prepareCurrentFile(input: IndexedFileInput, entry: RecordEntry, record: StoreRecord): Promise<{ index: ProjectionIndex; file?: SwapFile; unresolved: boolean }> {
   const { root, path } = input;
-  if (input.rebuilding && await leavesUnopenedArchiveChange({ checkout: root.checkout, path, prior: input.index.entries[path], record,
-    reference: input.reference, format: root.context.format })) return { index: input.index, unresolved: false };
   let rendered: RenderedRecord | undefined;
   if (entry.markers !== null && !entry.withheld && root.blockedByLink(path) === null) {
     const gate = await gateRead({ path: join(root.checkout, path), markdown: false });

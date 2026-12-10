@@ -8,7 +8,7 @@ import { StoreRecordSchema, type StoreRecord } from "../../../../src/lib/store/r
 import { gitBlobId } from "../../../../src/lib/store/projection/blob-id.js";
 import type { FileStat, RecordEntry } from "../../../../src/lib/store/projection/index-schema.js";
 import type { RenderedRecord } from "../../../../src/lib/store/projection/record-render.js";
-import { keepSettledFileInPlace, leavesUnopenedArchiveChange, type SettledInPlaceInput } from "../../../../src/lib/store/projection/settled-in-place.js";
+import { keepSettledFileInPlace, type SettledInPlaceInput } from "../../../../src/lib/store/projection/settled-in-place.js";
 import { renderedRecordText } from "../../../../src/lib/store/projection/staging.js";
 
 let checkout: string;
@@ -104,37 +104,5 @@ describe.each([".arc/user/andrew/scratch/note.md", ".arc/user/andrew/scratch/not
   ])("lays the file when its entry is %s", async (_label, overrides) => {
     const { input } = await laid(path, overrides);
     expect(await keepSettledFileInPlace(input)).toBeNull();
-  });
-});
-
-describe("a local change to an archived file", () => {
-  /** An archived file laid from the record's current version, then changed by hand. */
-  async function changed(path = ".arc/completed/2026-q4/01_alpha/data.txt", overrides: Partial<RecordEntry> = {}) {
-    const { input, prior, current, text } = await laid(path, overrides);
-    await writeFile(join(checkout, path), text + "A hand edit.\n");
-    return { ...input, prior: { ...prior, base: { ...prior.base, version: current.version } } };
-  }
-
-  it("stays while its record is the one it was laid from", async () => {
-    expect(await leavesUnopenedArchiveChange(await changed())).toBe(true);
-  });
-
-  it("is not left once its file is opened, outside the archive, or where nothing local changed", async () => {
-    expect(await leavesUnopenedArchiveChange(await changed(undefined, { opened: true }))).toBe(false);
-    expect(await leavesUnopenedArchiveChange(await changed(".arc/user/andrew/scratch/note.txt"))).toBe(false);
-    expect(await leavesUnopenedArchiveChange(await changed(undefined, { pending: true }))).toBe(false);
-    const input = await changed();
-    await rm(join(checkout, input.path));
-    expect(await leavesUnopenedArchiveChange(input)).toBe(false);
-  });
-
-  it("is not left once its record or its open conflicts changed in the store", async () => {
-    const input = await changed(), other = { ...input.record, conflicts: [conflict] };
-    expect(await leavesUnopenedArchiveChange({ ...input, record: record(input.path, "v3") })).toBe(false);
-    expect(await leavesUnopenedArchiveChange({ ...input, record: other })).toBe(false);
-    for (const held of [{ notices: [conflict] }, { unshown: [conflict] }]) {
-      expect(await leavesUnopenedArchiveChange({ ...input, prior: { ...input.prior, ...held }, record: other })).toBe(true);
-      expect(await leavesUnopenedArchiveChange({ ...input, prior: { ...input.prior, ...held } })).toBe(false);
-    }
   });
 });

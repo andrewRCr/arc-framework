@@ -408,17 +408,19 @@ records without re-laying their unchanged neighbors or visiting a settled archiv
 for it, loading only the partitions those owners' coordinates name, and lays the cohort view's members again when the
 checkout's own unit moves cohort. `refresh-removals.ts` removes obsolete paths through the ordinary take-in guard,
 carrying a moved record's changed mark to its new path, and `refresh-conflicts.ts` maps conflict changes to the files
-they concern. Where the index has no state version, or its saved state can no longer be read, `refresh-rebuild.ts` plans
-a complete refresh over every partition, removing an old path only under complete listing evidence. What a refresh lays
-leaves out side files, the legacy derived views (the roadmap and each identity's status file), and machine-local paths
-(`laidProjectionPaths`): a record stored at one is never laid and owes no arrival, so the local bytes there stay
-untouched and are never taken in. A refresh, a rebuild over a usable index among them, keeps in place each settled file
-whose record renders to the bytes it was laid with, under the same protection, while the file still holds them: only its
-entry takes the record's version, and the file keeps its inode and mtime (`settled-in-place.ts`). A path whose ownership
-handoff is in flight is left to reconciliation, and the index takes the new state only once nothing the plan reached is
-left unresolved and every arrival, each record it lays at a path the index did not already bind to that record, is
-installed and confirmed or withheld on that record's own basis. `held-refresh.ts` refreshes a root under a lease another
-checkout's command holds, leaving publication to that command.
+they concern. Where the index has no state version, its saved state can no longer be read or is too many commits back to
+replay, or the command asks for it, `refresh-rebuild.ts` plans a complete refresh over every partition, removing an old
+path only under complete listing evidence. It visits an archived file only where a replay would, or where the file is
+missing, so an edit made there without `arc edit` stays where it is. What a refresh lays leaves out side files, the
+legacy derived views (the roadmap and each identity's status file), and machine-local paths (`laidProjectionPaths`): a
+record stored at one is never laid and owes no arrival, so the local bytes there stay untouched and are never taken in.
+A refresh, a rebuild over a usable index among them, keeps in place each settled file whose record renders to the bytes
+it was laid with, under the same protection, while the file still holds them: only its entry takes the record's version,
+and the file keeps its inode and mtime (`settled-in-place.ts`). A path whose ownership handoff is in flight is left to
+reconciliation, and the index takes the new state only once nothing the plan reached is left unresolved and every
+arrival, each record it lays at a path the index did not already bind to that record, is installed and confirmed or
+withheld on that record's own basis. `held-refresh.ts` refreshes a root under a lease another checkout's command holds,
+leaving publication to that command.
 
 `desired-paths.ts` places each visible record at the path the layout addresses commands use, binding lifecycle
 placement to the checkout's own and in-flight folders under its claim, view, and `layout.active`; `selection-plan.ts`
