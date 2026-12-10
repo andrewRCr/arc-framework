@@ -82,16 +82,16 @@ and those renamed-path terms, and the tests that pin its literals pass.
   `STATUS.USER` only through their next render, now read "design unit" too; tests and the render-identity fixture
   follow. Commit `c18ebf3c91`.
 
-### `[ ]` **1.5 Visible text: review, delivery and integration — § 2.1, § 1**
+### `[x]` **1.5 Visible text: review, delivery and integration — § 2.1, § 1**
 
 - _Goal:_ Every visible literal in review, delivery, integration, errands and decomposition reads in the decided terms,
   "a design unit" wherever only a design unit is admissible, and the tests that pin those literals assert the new text.
 
-    - `[ ]` 1.5.a `scripts/review-gate/`, `scripts/integration/` and `handlers/review.ts`
+    - `[x]` 1.5.a `scripts/review-gate/`, `scripts/integration/` and `handlers/review.ts`
 
-    - `[ ]` 1.5.b `lib/delivery/`, `lib/git/`, `handlers/release/` and the candidate handlers
+    - `[x]` 1.5.b `lib/delivery/`, `lib/git/`, `handlers/release/` and the candidate handlers
 
-    - `[ ]` **1.5.c `lib/errand/` and `lib/decompose/`**
+    - `[x]` **1.5.c `lib/errand/` and `lib/decompose/`**
         - `checkDecomposeHomes` (`lib/decompose/check-homes.ts`) tells people to allocate content to "a design unit or
           member", since `resolveHome` refuses an Errand (§ 1).
 
