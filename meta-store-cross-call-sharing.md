@@ -9,7 +9,7 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-store-cross-call-sharing.md`
-- **Task List:** [none]
+- **Task List:** `tasks-store-cross-call-sharing.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks — derive the task list from `spec-store-cross-call-sharing.md`
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `75fd3c451644ee132d65e46770c789a695d95edf`
 - **Commit at Handoff:** `71bd1cb8d044339712baa5f3f69d47b9aa123202`
