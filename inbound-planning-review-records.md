@@ -38,7 +38,12 @@
 - _Created:_ `2026-12-10`
 - _Id:_ `e5511629`
 
-- _Observation:_ This adds to `29865b12`. A stored path no kind admits keeps `refreshProjectionRoot` on its old index, so an older checkout's files go stale for every owner, not only this unit's, until it merges a `main` that admits the path. If the branch that first writes the new kind is abandoned, that never comes, and removing the record does not help, because `changeWindowReferences` still reads the trees in between. The rule for the old kind is also clearer now: nothing resumes work from it, but its passes are still read and still count, so the next pass number is above the highest one stored in either kind (`nextPassNumber`).
-- _Approach:_ State the limit in this unit's draft with its loss, frequency and route to closing. Consider landing the kind's registration on `main` ahead of its first write, which avoids it.
+- _Observation:_ This adds to `29865b12`. A stored path no kind admits keeps `refreshProjectionRoot` on its old index,
+  so an older checkout's files go stale for every owner, not only this unit's, until it merges a `main` that admits the
+  path. If the branch that first writes the new kind is abandoned, that never comes, and removing the record does not
+  help, because `changeWindowReferences` still reads the trees in between. The rule for the old kind is also clearer
+  now: nothing resumes work from it, but its passes are still read and still count, so the next pass number is above the
+  highest one stored in either kind (`nextPassNumber`).
+- _Approach:_ State the limit in this unit's draft with its loss, frequency and route to closing. Consider landing the
+  kind's registration on `main` ahead of its first write, which avoids it.
 - _Captured during:_ `frontline-lane-removal`'s fourth design review (findings F9 and F11)
-
