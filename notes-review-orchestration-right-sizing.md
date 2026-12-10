@@ -1017,6 +1017,6 @@ The draft holds each decision, by subject. Settled so far:
 - **Pass record:** pass 2 recorded as `review/adversarial-pass`, activity `spec-finalization`, stored number 3,
   version `sha256:c680f4f2bc670a3a87d7fc286a24ed389b7d5779402c320c67eda33d1f0817d0`; 54 fix, no stop reason. Pass 3's
   record carries the over-limit approval of 3:05 pm CT.
-- **Pass 3 (over limit), launched 3:22 pm CT:** four fresh readers, the pass 2 partition, Codex on a disposable clone at
+- **Pass 3 (over limit), launched 3:19 pm CT:** four fresh readers, the pass 2 partition, Codex on a disposable clone at
   `5e2698accd`, given pass 2's findings and a change account. Kept copies and prompts in the run folder under
   `spec-review-loop-2-pass-3` (spec sha256 `02174ff4d41631df87c0c3f8f914452a29dfd38e2a194fbfee570b244a9baa6c`).
