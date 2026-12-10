@@ -296,9 +296,9 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
       case where needed. A failure that a test change can fix holds D3 until it is fixed, whatever tracks it.
     - **Timeouts** the check reads are TSCH's and stay outside these nights (D2). A timeout in a timing job fails that
       job, and the night does not count. Before a night counts, the verification Errand reads each group of errors the
-      summary shows after a time limit. The failed cleanups of prepared copies (`3ebac08b`, about half of all failed
-      cleanups there) must be gone, since S8 fixes them. Any other group is shown to come from the limit, or gets an
-      entry or a capture, under the same rule as any other failure.
+      summary shows after a time limit. The failed cleanups of prepared copies (`3ebac08b`, about half of the failed
+      cleanups on Windows) must be gone, since S8 fixes them. Any other group is shown to come from the limit, or gets
+      an entry or a capture, under the same rule as any other failure.
     - **Skips**, meaning tests that a platform skips or filters out before they are collected, are compared by test
       name, not by total, with run `48270535003`, leaving out the 37 Windows tests it skipped only because their suite
       failed, and with the other platform's tests on the same night, which shows a newer test that one platform filters
