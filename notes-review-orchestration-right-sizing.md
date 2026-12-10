@@ -992,3 +992,12 @@ The draft holds each decision, by subject. Settled so far:
 - **Pass 2 of 2, launched 2026-12-10:** four fresh readers as in pass 1, on a disposable clone at `5e2698accd`, each
   given this loop's findings with their approved actions and the Owner's 12-10 decisions as stated limits. Kept version
   and prompts in the run folder under `spec-review-loop-2-pass-2`. At this cap the carried-list rule applies.
+- **Pass 2 of 2 returned 2:47 pm CT:** 54 entries (7 critical, 33 major, 14 minor), 52 distinct after two overlaps
+  (S7/S17, S6/S30). Checked at source by the author: all hold; S2 and S17 regraded major. Every Git probe reproduced.
+  About half sit on text written on 2026-12-10, read as sustained non-convergence.
+- **Proposed at 2:51 pm CT, not yet approved:** no further repair round; 50 findings carried in the spec's list with the
+  answer the spec's rules give, by chunk, under the cap rule of 2026-12-09, 7:17 am CT; two cuts for the Owner (a stored
+  verdict on each re-examined finding, D2.6, draft commitment 9d4c9076; a fix's reader naming criteria, D1.13). Table in
+  the run folder under `spec-review-loop-2-pass-2`, `dispositions-proposed.md`.
+- **2:54 pm CT:** the Owner asked for `project-manager.ARC`'s input before deciding; the proposal was sent to it for
+  review. Nothing is applied and no pass record is written until the Owner answers.
