@@ -19,26 +19,10 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
 
 - _Goal:_ The same disclosure always gives the same label, and one that lacks an answer gives none.
 
-- **Additional Context:** `notes-review-evaluator-isolation.md` § Disclosure shape
-
-    - New `core/evaluator-disclosure.ts` under `scripts/review-gate/`: the schema an evaluator returns, in which a
-      statement may be absent; the complete schema a receipt keeps; and the label derivation
-    - `EvaluatorOwnedLocalReviewResultShape` gains the optional `disclosure` member, so
-      `LocalReviewEvaluatorResultSchema` and `NormalizedLocalReviewResultSchema` both carry it and
-      `normalizeLocalReviewResult` passes it through unchanged
-    - The kinds are the disclosure's own closed list, since a receipt stores them and a later rubric edit must not
-      narrow it; a test holds that the list covers every id in
-      `STANDARD_REVIEW_BASELINE_CONTRACT.evaluatorBoundary.excludedContext`
-
-    - Build `test-first` (one behavior at a time):
-        - With every statement answered, a fifth of yes gives `author-run`, whatever the other answers are
-        - Each excluded kind gives `separation-failure`; so does a caller-directed name in either of the first two
-          statements, including one that is also listed as assigned
-        - Names found, harness-loaded or assigned, the method's text and every neutral pointer give `independent`
-        - A statement left out or answered "cannot say" gives no label, by the evaluator or by any contributor, even
-          where another statement alone would give one
-        - With contributors, the worst label across all of them governs
-        - A caller-directed name or an excluded kind without its one-line note is refused as invalid input
+- _Outcome:_ `core/evaluator-disclosure.ts` holds the returned schema, the complete one and `deriveEvaluatorLabel`, in
+  the shape the notes settle (`notes-review-evaluator-isolation.md` § Disclosure shape). A note is refused anywhere the
+  shape does not ask for one, and an evaluator's words are kept as written, since a stored value can be widened later
+  and not narrowed.
 
 ### `[ ]` **1.2 The receipt keeps the disclosure — D10**
 
