@@ -177,6 +177,9 @@ On 2026-12-10 at 7:58 am CT the Owner confirmed the range on the same terms: "I 
 /delegate where applicable with atomic commits as you go under deferred review". It was read as approval to run the rest
 of the range, so the closes below still wait for the range's report, and pushes still need their own approval.
 
+On 2026-12-10 at 11:34 am CT the Owner approved pushing the branch once 5.5 passes, and one Windows and macOS run over
+Phases 3 to 5 ("great. yes, go ahead"). It approved no close and no later push.
+
 | Task | Commits                    | Close                                                                      |
 | ---- | -------------------------- | -------------------------------------------------------------------------- |
 | 1.1  | none                       | `arc task close 1.1.a 1.1.b 1.1.c 1.1.d --state-only`                      |
@@ -197,13 +200,14 @@ of the range, so the closes below still wait for the range's report, and pushes 
 | 3.6  | none                       | `arc task close 3.6 --state-only`                                          |
 | 4.1  | `2acf47050b`               | `arc task close 4.1 --commit 2acf47050b`                                   |
 | 4.2  | `0a168d8502`               | `arc task close 4.2.a 4.2.b --commit 0a168d8502`                           |
-| 4.3  | `033bc5e05f`               | `arc task close 4.3.a 4.3.b 4.3.c --commit 033bc5e05f`                     |
+| 4.3  | `033bc5e05f`, `714e0e3765` | `arc task close 4.3.a 4.3.b 4.3.c --commit 033bc5e05f --commit 714e0e3765` |
 | 4.4  | `a89615e4b6`               | `arc task close 4.4 --commit a89615e4b6`                                   |
 | 4.5  | `6447a7c2ab`               | `arc task close 4.5.a 4.5.b 4.5.c --commit 6447a7c2ab`                     |
 | 5.1  | `f712d9d002`               | `arc task close 5.1 --commit f712d9d002`                                   |
 | 5.2  | `7aa8b9c3f7`               | `arc task close 5.2 --commit 7aa8b9c3f7`                                   |
 | 5.3  | `c87b98541d`               | `arc task close 5.3.a 5.3.b 5.3.c --commit c87b98541d`                     |
 | 5.4  | none                       | `arc task close 5.4.a 5.4.b 5.4.c --state-only`                            |
+| 5.5  | none                       | `arc task close 5.5 --state-only`                                          |
 
 **Phases 1 and 2's platform run.** The branch is pushed at `4679129d4f`, and CI run `48556066078` takes both phases'
 files on Windows and macOS (rule 11); its result goes in the range's report, read against `main`'s nightly results by
@@ -224,13 +228,19 @@ the newest whose head is an ancestor of the branch:
   `errand`, `rename`, `session-envelope-compat` and `wu-reconcile`; two `candidate-lineage-settlement` cases on macOS.
 - **Beside those timeouts:** three more Windows cases in `candidate-lineage.test.ts`, which share a fixture with the
   timed-out ones. A knock-on is suspected, not shown.
-- **This unit's by the rule, cause unknown:** on macOS, `init.test.ts`, "installs a commit-msg hook accepted by the
-  integrity verifier", and two `markdown-file-lint.test.ts` cases on file names with pattern characters. Both nightlies
-  pass them, and both files pass natively on `m4-mini-macos` at `08d5e6c696`. The hosted job ran on image
-  `macos-26-arm64` `20261207.0551.1` and the nightlies on `20261130.0538.1`, so the image is suspected, not shown.
+- **Not this unit's, cause shown:** on macOS, `init.test.ts`, "installs a commit-msg hook accepted by the integrity
+  verifier", and two `markdown-file-lint.test.ts` cases on file names with pattern characters. They failed in both
+  attempts, the second on the nightlies' runner image. `ci.yml`'s "Run named files only" step starts
+  `run-focused-tests.ts` with `node` rather than through npm, so `node_modules/.bin` is not on `PATH`, and these cases
+  start tools from there. On Linux the same three fail when started that way, and pass through `npm run test:file` or
+  with that folder on `PATH`. `main` still starts the step this way, so any such run over these files fails there.
 
-Attempt 2, the one rerun of the failed jobs, started on 2026-12-10 at about 9:50 am CT. Its result settles the last three
-groups.
+Attempt 2, the one rerun of the failed jobs, started on 2026-12-10 at about 9:50 am CT. On macOS both timeouts passed,
+and only the three cases above failed.
+
+**Phases 3 to 5's platform run.** One run takes the three phases' files from `4679129d4f`: the 470 test files
+`vitest list --changed` selects, and 89 more that were changed or that read a changed document or fixture. Their paths
+pass the 32,000-character limit, so the dispatch names 19 folders whole, which adds 136 unit and 2 integration files.
 
 **The integration content check cannot launch every shard here.** arc-offload refuses shards of `arc check run
 test:integration:content` that it places on `linux-box-host` with "Prepared Git context changed", every time on
