@@ -16,6 +16,7 @@
     - [Leftover-term check](#leftover-term-check)
     - [Landing step](#landing-step)
 - Review records
+    - [Verification](#verification)
     - [Design review](#design-review)
     - [Spec review](#spec-review)
     - [Task-list review](#task-list-review)
@@ -192,38 +193,38 @@ CT ("you can batch all non-verification phases under deferred review … with at
 one push with the platform run for Phases 3 to 5 (11:34 am CT, "great. yes, go ahead") and, after the range's report,
 the closes of tasks 1.1–5.5 (11:57 am CT). Each task's outcome names its commits.
 
-**Phases 1 and 2's platform run.** The branch is pushed at `4679129d4f`, and CI run `48556066078` takes both phases'
-files on Windows and macOS (rule 11); its result goes in the range's report, read against `main`'s nightly results by
-`DEV-RULES.PROJECT` § Platform feedback at phase close. Each phase's selection is narrowed by that section, since
-`vitest list --changed` selects 2,418 of 3,065 test files from `6ba21605e7` and 2,367 from `b8216fc208`: the phase's
-changed test files, the tests named for its changed source modules, and the tests that import its changed fixtures, 332
-files for Phase 1 and 183 for Phase 2. Their union, 486 files, passes the 32,000-character limit, so the dispatch names
-`unit/lib/store/kinds/review/`, `unit/work-unit/verbs/` and `unit/store/projection/` whole, which adds 84 unit test
-files. A second dispatch on the branch cancels one still running.
+**Phases 1 and 2's platform run** is CI run `48556066078` at `4679129d4f`, read against `main`'s nightly run
+`48270535003` by `DEV-RULES.PROJECT` § Platform feedback at phase close. `vitest list --changed` selects nearly the whole
+suite for either phase, so the dispatch named each phase's changed test files, the tests of its changed modules and the
+tests that import its changed fixtures. Both attempts failed on both platforms:
 
-**That run's first attempt failed on both platforms** at `4679129d4f`. Read against `main`'s nightly run `48270535003`,
-the newest whose head is an ancestor of the branch:
+- **macOS, attempt 2:** three failures, none this unit's: the `PATH` cause below. Attempt 1's two timeouts passed.
+- **Windows, attempt 2:** 393 failing cases, of which 373 fail on the nightly too. Of the other 20, 18 are timeouts and
+  two are `TypeError … reading 'target'` in `candidate-lineage.test.ts`. Twelve cases that pass on the nightly failed in
+  both attempts.
+- **Seven of those twelve pass on a desktop Windows machine** at `714e0e3765`, each file run alone: four in
+  `errand.e2e`, and one each in `rename.e2e`, `session-envelope-compat.e2e` and `wu-reconcile.e2e`. On the nightly they
+  take 20 to 29 s, the limit being 30 s for all but `rename`'s 45 s, and this job runs end-to-end tests about 1.4 times
+  slower than the nightly. A slow job is the likely cause.
+- **Five are unattributed,** all in `integration/candidate-lineage.test.ts`: the cases on an unresolved carrier, on
+  malformed and unrelated disposition residue, on a disposition whose source disappeared, and on a malformed
+  Candidate-named disposition. The desktop cannot answer for them, since its temporary folder is deep enough that Git
+  hits Windows' path limit first. The branch does not move that limit: the longest installed path is 76 characters
+  before and after.
 
-- **Pre-existing:** 374 of the 391 failing Windows cases fail there too. On macOS,
-  `store-session-personal-reconcile.e2e.test.ts`, "refuses changed supporting prose before writing…", does, with the
-  same text.
-- **Timeouts, pending one rerun of the job:** 14 on Windows, in `candidate-lineage`, `store-ref-withdraw-entry-inverse`,
-  `errand`, `rename`, `session-envelope-compat` and `wu-reconcile`; two `candidate-lineage-settlement` cases on macOS.
-- **Beside those timeouts:** three more Windows cases in `candidate-lineage.test.ts`, which share a fixture with the
-  timed-out ones. A knock-on is suspected, not shown.
-- **Not this unit's, cause shown:** on macOS, `init.test.ts`, "installs a commit-msg hook accepted by the integrity
-  verifier", and two `markdown-file-lint.test.ts` cases on file names with pattern characters. They failed in both
-  attempts, the second on the nightlies' runner image. `ci.yml`'s "Run named files only" step starts
-  `run-focused-tests.ts` with `node` rather than through npm, so `node_modules/.bin` is not on `PATH`, and these cases
-  start tools from there. On Linux the same three fail when started that way, and pass through `npm run test:file` or
-  with that folder on `PATH`. `main` still starts the step this way, so any such run over these files fails there.
+**The `PATH` cause.** `ci.yml`'s "Run named files only" step starts `run-focused-tests.ts` with `node` rather than
+through npm, so `node_modules/.bin` is not on `PATH`, and tests that start tools from there fail: one case in
+`init.test.ts`, two in `markdown-file-lint.test.ts` and seven in `scripts/verify-integrity.test.ts`. On Linux the same
+cases fail when started that way and pass with that folder on `PATH`. `main` starts the step the same way (personal
+inbox entry `8595fa38`).
 
-Attempt 2, the one rerun of the failed jobs, started on 2026-12-10 at about 9:50 am CT. On macOS both timeouts passed,
-and only the three cases above failed.
+**Phases 3 to 5's platform run** is CI run `48610787740` at `714e0e3765`, over 697 test files: the 470 that
+`vitest list --changed` selects from `4679129d4f`, 89 more that were changed or that read a changed document or fixture,
+and the rest of the folders named whole to stay under the dispatch's length limit.
 
-**Phases 3 to 5's platform run.** One run takes the three phases' files from `4679129d4f`: the 470 test files
-`vitest list --changed` selects, and 89 more that were changed or that read a changed document or fixture. Their paths
-pass the 32,000-character limit, so the dispatch names 19 folders whole, which adds 136 unit and 2 integration files.
+- **macOS:** 16 failed and 9,661 passed. Ten are the `PATH` cause, four fail on the nightly with the same text
+  (`store-lifecycle-storage.test.ts`), and two time out at 30 s there too (`candidate-lineage-settlement.e2e`). None is
+  this unit's.
 
 **The integration content check cannot launch every shard here.** arc-offload refuses shards of `arc check run
 test:integration:content` that it places on `linux-box-host` with "Prepared Git context changed", every time on
@@ -1272,6 +1273,31 @@ counted here.
 
 The root `README.md` has one site, for 5.2. A § pointer or link fragment to a renamed heading went with the batch that
 renamed the heading: `assess-boundary-fit.md`'s § WU sizing standard and the pointers to § Work Unit State with 4.5.
+
+## Verification
+
+**Subject:** `03c1d7a5d2` against merge base `6ba21605e7`, target
+`sha256:37fb01d4084398d0303752cc6a0b7345f4a4bb593e0c7856b847f8a2baad8cdd`, 816 files and 11,331 changed lines. The sizing
+check returned `consider-chunks`. The author's walk took the change in four scopes that cover every file, with the
+consumer of each renamed path, name and command checked across them:
+
+- the CLI's text, command group and path literals, with their tests: 478 files, one of them audit configuration;
+- the inbox names and the index format: 111 files;
+- the shipped files in both copies, with the recipe and manifest: 212 files;
+- the convention, the ADRs and this repository's own documents: 15 files.
+
+The independent pass takes the whole target with one reviewer. It checks criteria rather than every file's body, most
+hunks are plain substitutions a filter removes, and the scopes share the renamed names, so a split would mostly add seams.
+
+**Author check.** Findings, each approved by the Owner on 2026-12-10 before its commit:
+
+- Labels padded for "Work unit:" no longer lined up beside "Design unit:" (12:03 pm CT). `5603e39bea`, with
+  `46ad9f446d` restoring the cohort rename line, which the first commit had widened too (12:49 pm CT).
+- ADR-044 still read Proposed, which `lint:adr:status` refuses at the merge gate (12:49 pm CT). `54f80b970b`.
+- The identifier and stored-name rename this unit leaves out had no owner (12:49 pm CT). `internal-naming` is planned
+  for it.
+- Spec § Testing's removal check against an index of another format was missing (1:05 pm CT). `03c1d7a5d2`; the case
+  fails with the format put back to 3.
 
 ## Design review
 
