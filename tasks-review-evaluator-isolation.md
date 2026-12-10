@@ -54,11 +54,11 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
   their own file, as `local-cancel-envelope.ts` does for cancel, since `review-command-envelope.ts` is near its limit.
 
     - `[ ]` **1.4.a Existing tests disclose**
-        - Every test that attests a complete result gains a disclosure, while none is required yet. One shared fixture
-          supplies an independent one, used by `localReviewResult` in `helpers/in-process-review.ts`, the
-          delivery-position and candidate-lineage suites, and the end-to-end, integration and unit tests that build an
-          attest request themselves
-        - Tests that build a receipt directly stay as they are: they show the member is optional
+        - Every test that attests a complete result, in 21 files, sends `evaluatorDisclosure()` from the shared
+          fixture, through `localReviewResult`, the delivery-position, candidate-lineage and fan-out helpers, or its own
+          request. A temporary guard refusing an undisclosed complete result found none left in the unit, integration
+          and affected end-to-end runs
+        - Tests that build a receipt directly, or assert a schema's or envelope's exact shape, are unchanged
 
     - `[x]` **1.4.b Render the line**
         - `runtime/evaluator-disclosure-line.ts` renders one line for the evaluator and one for each contributor under
