@@ -1583,3 +1583,8 @@ major, 5 minor. Dispositions below.
 **Trend named to the Owner:** sustained non-convergence on three rules: when the session ends, what proves a run did its
 work, and what counts as a decode. If round 2 finds another major issue in one of them, the primary recommends returning
 that rule to drafting instead of another repair.
+
+**Fix check, round 2 since pass 1,** launched 8:40 am CT on 2026-12-10 (decision 90): headless Codex on a fresh disposable
+clone at `1c28661657`. Checks spec `0d54e625….md` against `558dab1c….md`; notes `9b218534….md`, draft unchanged; prompt
+`e242d1ed….md`. Supplied: both specs, the draft, the rerun's findings as reported, raw measurement records, and each
+change by locus.
