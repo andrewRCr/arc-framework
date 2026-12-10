@@ -107,23 +107,10 @@ every contributor, and once accepted returns the same line from attest, resume a
 - _Goal:_ In a chunked review, every report of the pass that an evaluator names as assigned has its writer's disclosure,
   or nothing is recorded.
 
-    - The checks run over the request and the prepared state's `scopeMode`, inside the module from 1.4; each failure is
-      `disclosure-missing`
-    - The first check applies only to a review prepared as chunked. A report belongs to this pass when its entry carries
-      `samePassRunId`
-    - Existing tests that attest a chunked review, such as those in `review-extra-pass-continuation.test.ts` and the
-      delivery-position suite, gain a contributor whose report the aggregate names as assigned
-
-    - Build `test-first` (one behavior at a time):
-        - The aggregate names A and B as assigned and the list holds only A's disclosure: stopped
-        - A chunked review whose aggregate names no report of its own pass: stopped, whatever the list holds
-        - Two disclosures with one `reviewRunId`, or one with the aggregate's: stopped
-        - A seam that names its children's summary sections as assigned, each child listed: the label is unchanged
-        - A sibling's report found in the shared root: named as found, recorded, shown in the line, and its writer's
-          disclosure not required
-        - A contributor's separation failure, the session's own summary handed to a seam included: stopped as
-          `separation-failure`, showing every contributor's disclosure
-        - A listed disclosure no one names still counts toward the worst label
+- _Outcome:_ `samePassDisclosureGaps` in `runtime/local-attest-disclosure.ts` runs once a disclosure has a label, so a
+  missing answer still stops first; its failures stop as `disclosure-missing`, naming each one. Existing chunked attests
+  send `chunkedEvaluatorDisclosure()`, an aggregate naming one chunk's report with that chunk listed: the fan-out
+  harness picks it from the delivery admission's scope, and the extra-pass and delivery-position cases pass it.
 
 ### `[ ]` **2.2 Resume and reduce return the line — D7**
 
