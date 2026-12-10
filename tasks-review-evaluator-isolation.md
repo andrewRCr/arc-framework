@@ -68,31 +68,13 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
           `stale-target` payload has one
 
     - `[ ]` **1.4.c The three stops and the acceptance**
-        - States and next actions: `disclosure-missing / complete-disclosure`, `author-run / rerun-review` and
-          `separation-failure / accept-or-rerun`. Each names its condition and continuations; only the last carries the
-          digest and offers an acceptance
-        - The digest covers the operation id, the work item the operation reference names where the store keys the
-          operation under one, and the normalized result. `LocalAttestDependencies` gains that work item from the same
-          invocation `retainReviewOperationReference` reads
-        - The request's optional `acceptance` holds who accepted, when, and the digest
-        - Attest composes the receipt (`createLocalReviewReceipt`) before it compares one already recorded, on both
-          routes, so a disclosure with no label, or a separation failure with no acceptance, has to reach that
-          comparison and differ there, not fail while the receipt is composed
-        - Build `test-first` (one behavior at a time):
-            - Each condition of D5 returns its stop, with no receipt, no state change and no lane attempt beyond the
-              pending one, and the root still in place
-            - Every refusal attest has today still comes first: failed, unavailable and partial results, an expired
-              root, a stale target, and an authority or guidance mismatch
-            - A retry of a recorded attest replays its receipt and never meets the check; a retry with a different
-              disclosure, an incomplete one included, is a conflicting replay
-            - A result from an evaluator that never returned is attested as unavailable with no disclosure
-            - The acceptance of the digest a stop carried records the result, with its label and the acceptance
-            - The same result and acceptance sent against another prepared review, or another work item's, stop again as
-              `separation-failure` with that review's own digest
-            - An acceptor who is not the active local identity is refused as invalid input, as `validateActors` refuses
-              a disposition's approver
-            - An acceptance never turns `disclosure-missing` or `author-run` into a recorded result
-            - A target that moved before the acceptance, by a commit or by base moving, answers `stale-target`
+        - `runtime/local-attest-disclosure.ts` holds the check, the digest and what a receipt may keep; the stops'
+          envelopes are `core/local-attest-stop-envelope.ts`. Each stop's payload names its `condition`, its
+          `continuations` and the `disclosureLine`, and only `separation-failure` carries `resultDigest`
+        - A disclosure the receipt cannot keep composes a receipt no recorded one equals, so a retry differing in it,
+          an incomplete or unaccepted one included, is the existing conflicting replay on both routes
+        - An acceptance sent with an independent result is invalid input, as is one from anyone but the active local
+          identity, which attest reads from the authority it already resolves
 
 ### `[ ]` **1.5 One evaluator's review, through the built CLI — D5, D6, D7**
 
