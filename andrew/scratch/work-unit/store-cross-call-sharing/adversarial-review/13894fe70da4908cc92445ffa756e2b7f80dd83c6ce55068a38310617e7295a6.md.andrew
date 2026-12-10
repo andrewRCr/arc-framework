@@ -1,0 +1,61 @@
+findings:
+  - title: SC7 requires JSON in the checkout-identity fallback that the handler rejects
+    severity: major
+    locus: § 5 checkout-identity fallback, § Testing session-start report scope, and SC7
+    evidence: >-
+      `review-probes/fold-source.log` shows `runSessionInitStatus` publishing `primary` with a successful `userReferenceReconcile` slot and the schema rejecting the missing `inboxState` and `errandSweep` slots. The producer gates those two slots on a successful checkout-identity probe (`packages/arc-framework/src/commands/status/run.ts:168–199`). The schema uses the published identity (`packages/arc-framework/src/commands/status/schema.ts:557–568`). `handleSessionInitStatus` validates before printing (`packages/arc-framework/src/handlers/status.ts:200–204`).
+    rationale: >-
+      § 5 preserves the CLI failure and places the slot assertion at the producer. SC7 still requires the CLI JSON to carry the slot wherever the published identity is primary and the user is known. The producer can satisfy its assertion while the handler rejects the same result. SC7 needs the producer boundary for this case.
+    fails: Closure of finding 3 and propagation of the approved checkout-identity fallback.
+
+  - title: The agenda timing run can pass without evidence of its code-remote comparison
+    severity: major
+    locus: §§ 1.2–1.3, § Testing timing cases, and SC5
+    evidence: >-
+      `handleAgenda` prints the compiled agenda alone (`packages/arc-framework/src/commands/agenda/index.ts:36–44`). `resolveAgendaRow` can select the work-unit resume when the worktree state is `skipped`, and `worktreeStateSurface` emits nothing for that state (`packages/arc-framework/src/commands/agenda/row.ts:12–20`, `packages/arc-framework/src/commands/agenda/checkout.ts:41–70`). In `review-probes/fold-source.log`, the shipped compiler produced the same seeded freshness note and proceed gate with quiet skips in the remote-derived slots. The `base-drift` advisory disappeared.
+    rationale: >-
+      The new assertions witness the comparisons in the two standalone status invocations. The agenda has its own exact count rows, and its required resume and freshness output can pass when its remote comparisons are skipped. The measured agenda invocation needs its own evidence of completion before it can establish those rows.
+    fails: Closure of finding 1 and propagation of per-run completion evidence to the measured agenda.
+
+  - title: The latency ADR's instructions omit the branch-gone reporting exception
+    severity: minor
+    locus: G4 and § 5 versus § 10 latency-bar ADR
+    evidence: >-
+      `runSessionInitStatus` opens the roster on `branch-gone`, and a successful roster feeds recovery and `workUnitState` (`packages/arc-framework/src/commands/status/run.ts:297–322,358–371`). `runWorkUnitState` enumerates the operator's Integrating units from that roster (`packages/arc-framework/src/lib/session-init/work-unit-state.ts:172–199`). The linked single-unit probe exercised those gates while keeping `sweep` absent. G4 and § 5 carry the exception. The ADR instruction in § 10 records only the own-unit rule.
+    rationale: >-
+      This is a propagation correction. The ADR should carry the recovery exception so it records the approved scope of the rule.
+    fails: Propagation and completeness of finding 2's repair.
+
+  - title: The open-pack limit omits the delayed failure and its change to ADR-043
+    severity: minor
+    locus: § 3.3 “Decodes kept for the session,” the pack row of the concurrency table, and § 10 sharing ADR
+    evidence: >-
+      `GitBatchReadScope` keeps `cat-file` open until reset or close (`packages/arc-framework/src/lib/git/batch-reader.ts:20–49`). `buildRefManifest` encodes tips as gitlinks (`packages/arc-framework/src/lib/store/ref/manifest.ts:56–81`). In `review-probes/manifest-gc.log`, Git GC removed the captured tip after its live ref was deleted on both ref formats. The open reader still served the captured bytes. A fresh reader found the tip missing even though the keeper's manifest tree was present. ADR-043 rule 2 says the content read fails after collection (`.arc/reference/adr/adr-043-reuse-git-answers-within-one-command.md:85–89`).
+    rationale: >-
+      This is a correction to the accepted limit. The retained bytes are correct. A call can still succeed and return a version whose captured record a subsequent reader cannot resolve. The concurrency table says there is no cost, and § 3.3 attributes the new behavior to rule 2. State the delayed refusal and carry the changed read guarantee into the superseding ADR. The stated rarity and the fresh-reader route hold.
+    fails: Closure of finding 4's cost account, behavioral grounding of the ADR attribution, and propagation into the superseding decision.
+
+  - title: The personal apply can detect a new conflict through its scratch plan
+    severity: minor
+    locus: § 4 “What binds an apply,” personal under-lock re-read
+    evidence: >-
+      `runStoreUserReferenceReconcileCommand` passes scratch to the prepared apply (`packages/arc-framework/src/handlers/user-reference-store.ts:22–29`). Under the lock, `readPreparedReferencePlan` plans scratch before the version check, and the scratch lineage read rejects conflict evidence (`packages/arc-framework/src/lib/user-reference-reconcile.ts:640–680`, `packages/arc-framework/src/lib/user-reference-scratch.ts:111–123,155–157`). In `review-probes/fold-source.log`, adding a conflict at lock acquisition left the transition version unchanged and caused the scratch read to refuse before any batch.
+    rationale: >-
+      This is a correction to the guard's scope. The version-only re-read can let the conflict pass. A live scratch read can detect it. The stated limit should describe the version guard and prepared inbox write.
+    fails: Behavioral grounding of finding 6's repair across both paths of the personal apply.
+
+  - title: Detachment skips handoff's remote read and leaves session start's shared read active
+    severity: minor
+    locus: § 1.3 “Known ways a part ends early today”
+    evidence: >-
+      `createSessionRemoteContextReader` checks configuration and `origin`, then lists all heads without checking the current branch (`packages/arc-framework/src/handlers/status-remote-context.ts:86–111`). `composeSessionInitStatus` uses that shared result in `baseBranchSync` even when `worktree` and `baseDistance` return detached states (`packages/arc-framework/src/handlers/status.ts:415–438,465–528`). `runPassiveWorktreeInspection` returns before remote acquisition on detachment (`packages/arc-framework/src/lib/git/worktree-sync.ts:284–340`). The probe recorded one all-heads remote read and a clean, exact `baseBranchSync` for the detached start path, and zero remote reads for detached handoff.
+    rationale: >-
+      This is a baseline correction. A detached start can still pay for the code-remote snapshot while skipping its branch comparisons. The positive fixture requirements for the standalone status invocations still distinguish this case.
+    fails: Behavioral grounding of the added early-exit claim.
+
+withstood:
+  - The local `origin` topology reaches the intended standalone status comparisons. The Git probe got exact, clean worktree evidence and a diverged base comparison, while the local base matched the advertised base. Handoff used a branch-specific remote read and session start used an all-heads read.
+  - The apply changes preserve the version guard and document manual restoration. The probes confirmed that the version re-read can accept a conflict-only change, a record observation rejects it, and a rerun cannot restore a dependency edge deleted by a stale apply.
+  - The repeated configuration and remote-read figures round to 3.9%, 5.4%, and 9.4% in the stated file order at `6ba21605e7`. The added figures fulfill the draft's reporting requirement.
+
+verdict: The repairs leave material gaps in the timing proof and the fallback success criteria at fold scope. Runner independent. No session files loaded.
