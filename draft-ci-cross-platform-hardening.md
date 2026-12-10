@@ -182,9 +182,9 @@ A case is one test on one platform; tests that share a name are read as a group.
 - every suite that failed before its cases ran, other than on a timeout;
 - any hang TSCH returns (D2).
 
-The **landing list** is the cases whose failing call reaches what a shared fix changes (S1–S8 and S10). The spec builds it
-from source. S3b's cases join it if the re-read after S3 shows they follow from S3. This unit lands once every case on the
-list is settled (D1). The other cases go to the per-file queue, and D3 is met only once every case is settled.
+The **landing list** is the cases whose failing call reaches what a shared fix changes (S1–S8 and S10). The spec builds
+it from source. S3b's cases join it if the re-read after S3 shows they follow from S3. This unit lands once every case on
+the list is settled (D1). The other cases go to the per-file queue, and D3 is met only once every case is settled.
 
 | A run shows                      | What happens to the case                                                                                                                                              |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
