@@ -1963,3 +1963,78 @@ set and no stop reason, since the loop continues.
 **Pass 2 of 2** (decision 105), launched 2:03 pm CT on 2026-12-10: headless Codex on a fresh disposable clone at
 `37fc7d6094` (`main`). Reviews tasks `9fa03814….md` and spec `bc557695….md`; prompt `da429646….md`. Supplied as in pass
 1, with pass 1's and its fix check's findings and their approved actions as context.
+
+The pass finished at 2:20 pm CT with twelve findings, independent; report `b4475eb9….md` in scratch.
+
+### Task-list review, pass 2: dispositions
+
+**Decision 107** (Owner, 2026-12-10, 2:32 pm CT: "yes - agreed"). Twelve fixes, all local corrections, one of them a
+stated limit; a fix check of them; then the review stops instead of a third pass, at its cap of two. Verified: one
+major (F2), eleven minor; the reviewer graded ten major.
+
+| #   | Grade | Locus                                           | What changed                                                                                     |
+| --- | ----- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| F1  | minor | 1.4.a; spec § 1.3, § Testing                    | The pull names the state refs `fetchRefRemote` fetches for the identity, listed from the fixture |
+| F2  | major | 1.5.b; spec § 1.6, § Testing                    | The timed warm-up shows § 1.3's evidence, and each sample passes its output checks               |
+| F3  | minor | 2.1.b, 2.4.b, 2.5; spec § 2.1–2.3, § 2.6, § 2.9 | A push through the handle ends the session, and its pull takes § 2.3's rule                      |
+| F4  | minor | 2.3; spec § 2.4, § Testing                      | A call arriving during a retention attempt shares it, and retries if it failed                   |
+| F5  | minor | 2.8.a; spec § 2.2, § Testing                    | The first read waits for the pull only where the user identity is known                          |
+| F6  | minor | 2.8.c; spec § 2.2, § Testing                    | The seed's version is taken before the check at the end                                          |
+| F7  | minor | 2.8.e; spec § 2.7, § Testing                    | Only session start's call skips `revalidateLifecycleRecords`; the standalone preview keeps it    |
+| F8  | minor | 3.2; spec § 3.2, § Testing                      | An excluded record is checked against the whole of `StoreRecordSchema`                           |
+| F9  | minor | 4.3.b; spec § 6, § Testing                      | A quarter skipped in the first merge and rebuilt in the second replaces the same-merge case      |
+| F10 | minor | 6.5.a; spec § 8, § 10, limits table             | Reflog times under one retained `update-ref` process: a stated limit                             |
+| F11 | minor | spec § Non-Goals                                | The non-goal raises no existing limit; the new cases carry their own                             |
+| F12 | minor | 1.6; spec § 1.6                                 | `portability_timing_only`'s input description names Linux                                        |
+
+Shared causes: F5 and F7, a change at a shared function reaching a caller the task did not name; F1, F8 and F9, a task
+restating today's code more narrowly than it is, each fixed by stating the rule. Origins: none from pass 1's folds.
+Trend: discovering (F2 is a new class in text pass 1 read); material causes, pass 1: 6 → 0, pass 2: 1. No cause reached
+three looks. The ceiling choice was put in the same ask, with the stop recommended.
+
+**Author grounding of the folds.** F10 reproduced with Git 2.55.0: two transactions 2.2 s apart in one process logged
+the same second. F3's push carried into 2.5.a's location check and spec § 2.6 and § Testing. F2's warm-up evidence
+comes from the diagnostics channels' subscriber (§ 1.3).
+
+**Fix check, round 1 since pass 2** (decision 107), launched 2:36 pm CT on 2026-12-10: headless Codex on a fresh
+disposable clone at `baebe00c5a` (`main`). Checked versions: tasks `39c19e09….md`, spec `8c4ffb17….md`, notes
+`1157c655….md`; prompt `805de00a….md`.
+
+The round finished at 2:44 pm CT with four findings, independent; report `204a294d….md` in scratch.
+
+**Decision 108** (Owner, 2026-12-10, 2:49 pm CT: "yes, agreed"). Four fixes, all local corrections, and a second
+fix-check round. Verified: one major (FC1), three minor; the reviewer graded three major. The review's stop at its cap
+stands (decision 107).
+
+- FC1 (major; closure of F2): each event has a diagnostics channel of its own. The timed runs subscribe to the
+  projection start and the pull alone, so decoding and parsing do no work for them, and each sample shows that evidence
+  and passes its output checks (1.1.a, 1.5.b; spec § 1.3, § 1.6, § Testing).
+- FC2 (closure of F3): the handle compares when a push returns, after it has published; the push runs as today (2.4.b,
+  2.5.b; spec § 2.3).
+- FC3 (grounding of F10): the reflog limit covers any store ref with a reflog, whatever `core.logAllRefUpdates` says, and
+  the shared time is the process's first entry's (spec § 8, limits table). Reproduced with the setting `false` over a
+  reflog already there.
+- FC4: the spec's `store-moved` test entry, joined to the read session's by the fold script, is its own again.
+
+Origins: FC1 to FC3 from pass 2's folds; FC4 an editing slip. F2's cause has now drawn findings in two consecutive looks.
+
+**Fix check, round 2 since pass 2** (decision 108), launched 2:51 pm CT on 2026-12-10: headless Codex on a fresh
+disposable clone at `d0ffe6ff99` (`main`). Checked versions: tasks `a3212dbc….md`, spec `74898de1….md`, notes
+`c4230ca8….md`; prompt `61828417….md`.
+
+The round finished at 2:57 pm CT with two findings, independent; report `1aced5ca….md` in scratch.
+
+**Decision 109** (Owner, 2026-12-10, 3:03 pm CT: "yes, agreed"). Two cut-backs, and the review loop ends with no further
+fix-check round. Both findings verified minor; the reviewer graded the first major. Each was the third consecutive look
+with a finding on its cause, so the text was cut back rather than repaired again.
+
+- R1 (F3's cause: F3, FC2, R1): the handle offers no push. A push through it throws a programming error, as the view's
+  does, and a command that pushes uses the store it composes. The push rule leaves 2.1.b, 2.4.b and 2.5 and spec § 2.1
+  to § 2.3, § 2.6, § 2.9 and § Testing. Nothing a bound command does is lost: no bound command's handler calls a store
+  push (searched at `d0ffe6ff99`). A bound command that later pushes gets a programming error from its own tests, and
+  its author designs the rule then.
+- R2 (F10's cause: F10, FC3, R2): the reflog limit says only that an entry a retained process writes can carry an
+  earlier time from the same store call, for any store ref with a reflog, closed by one process per transaction (spec
+  § 8, limits table). Reproduced on reftable: a process's only reflog entry took its first, unlogged transaction's time.
+
+Trend: discovering at pass 2; material causes, pass 1: 6 → 0, pass 2: 1 → 1 → 0. The loop ends at its cap.
