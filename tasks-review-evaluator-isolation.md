@@ -120,7 +120,7 @@ every contributor, and once accepted returns the same line from attest, resume a
   and `advisory-complete` take it as optional, since a frontline reduction shares those states and returns none, and
   every local reduction sets it. Both commands render the receipt's member with the renderer attest uses.
 
-### `[ ]` **2.3 A delivery member, a later pass and a retry — D4, D5, D6**
+### `[x]` **2.3 A delivery member, a later pass and a retry — D4, D5, D6**
 
 - _Goal:_ The check holds on every path that shares attest, with no vehicle exempt.
 
