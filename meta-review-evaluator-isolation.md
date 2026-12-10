@@ -17,9 +17,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** generate-tasks — begin from `spec-review-evaluator-isolation.md`, with `notes-review-evaluator-isolation.md` § For the task
+  list as supplemental input
 
-- **State at Handoff:** `1f7b2908aede0b7aa1a5355211ccf9ff6952f164`
+- **State at Handoff:** `e69145f8903c28b190ac9fbe21dfd0d8e753fc50`
 - **Commit at Handoff:** `fc3d5274b3f75156b92f5187f2ce17b9dd262a05`
 
 - **PR URL:** [none]
@@ -41,14 +42,13 @@
 
 ### Additional Context
 
-- The spec states the passages on a stopped or discarded result the session holds in cut-back form: the rule and the
-  stated limit, without enumerated cases or priced sub-cases beyond what `draft-review-evaluator-isolation.md` § Carried
-  to the spec gives. The Owner was told this at the ask that ended the fourth design review loop (2026-12-08, 9:13 pm
-  CT); that cause drew findings in seven looks, and each enumerated rule added in a repair drew more.
-- Every reviewer brief for the spec's review carries the Owner's review bar for design and spec reviews (2026-12-08,
-  7:21 pm CT; its third rule narrowed at 8:29 pm CT so that what no observation can witness is graded as a stated
-  limit). The project manager holds the wording in force.
-- `arc check increment` fails `lint:md:selection` on inbound-list files that `arc route` wrote in other units' folders
-  (capture `29505251`). This unit's own files pass; read the log before treating that failure as this unit's.
+- Read source from `origin/main`, not this checkout's files: the checkout is detached at fc3d5274b3 and the spec's
+  source claims were last checked against `main` at d7ba1f2d66. The hooks the spec's D9 describes changed in between.
+- The project manager's rules in force bind the task list and its review: how findings on plans are disposed, what counts
+  as a cut, when a split is asked for, and stored formats. Three of them were set or rewritten on 2026-12-10, so read
+  their current wording before the first ask.
+- The Owner approved the spec as correct and then its finalizing (2026-12-10, by 11:44 am CT). Neither approval covers
+  the task list, its independent review or activation.
+
 
 ---
