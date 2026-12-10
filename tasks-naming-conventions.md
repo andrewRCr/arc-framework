@@ -401,7 +401,7 @@ and its coverage search comes back empty. The convention and the three ADR chang
   stand-in store, each failure and the conflicted record are listed by name. The run itself is owed after the merge
   (notes § Execution rules 10).
 
-### `[ ]` **5.5 The prose segment and the whole check closed** — validate exit criterion at segment scope
+### `[x]` **5.5 The prose segment and the whole check closed** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 5's exit criterion holds at this head, with `arc check segment`. The check runs over every surface class
   with the coverage search, every allow-list entry names its sense, and the list is reviewed with the change. This run
