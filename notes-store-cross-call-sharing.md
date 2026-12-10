@@ -1394,6 +1394,8 @@ Gate 1 stop: "ok, agreed, and yes to the review".
 | `65f7ae1d` | inbound  | A write epoch per repository               | § Non-Goals        |
 | `915f593c` | inbound  | View selection's two listings              | § Non-Goals        |
 | `7f8cad9b` | personal | The projection-rebuild Errand              | § 1.2, § Non-Goals |
+| `d33a2488` | inbound  | The handoff probe in the bar and the check | § The bar, § 1.4   |
+| `7d3f18f4` | personal | The handoff scan's own fix, an Errand      | § Non-Goals, § 9   |
 
 **Parsers traced for "not kept".** `work-item/cut-map` decodes through `decodeCutMapContent` (a zod wrapper, then
 `decodeCutMap`'s `CutMapSchema` output); `review/integration-boundary` through `decodeReviewIntegrationBoundary`
@@ -1459,3 +1461,11 @@ actions:
 
 **Handoff probe, timed for inbound `d33a2488`** (2026-12-10, this checkout at `1c28661657`, load 2.4): `arc status
 --session-handoff --json` took 7.8 to 8.3 s in three runs, with 207 Git starts and no pull.
+
+**Decisions 83 and 84** (Owner, 2026-12-10, 7:44 am CT: "yes to both").
+
+- **83. `arc status --session-handoff` joins the bar, at 2 s, and the check.** Inbound `d33a2488`, folded into § The bar,
+  § 1.2 to § 1.4, § 2.2, § 2.3, § 9 and SC1. Every session runs it at handoff, and nothing would catch its next slowdown.
+  Its scan's fix stays with Errand `7d3f18f4`, which lands before the bounds are set. A pull its history reads make goes
+  through the context's sync port, so a pull through that port also ends an open session.
+- **84. The fix check, round 1 since pass 1, runs,** after decision 83's text so that it is checked too.
