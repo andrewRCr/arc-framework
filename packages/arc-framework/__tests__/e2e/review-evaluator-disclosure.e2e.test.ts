@@ -6,11 +6,12 @@ import { afterAll, describe, expect, it, onTestFailed, onTestFinished } from "vi
 import { gitExec } from "../../src/lib/io-context.js";
 import type { EvaluatorDisclosure } from "../../src/scripts/review-gate/core/evaluator-disclosure.js";
 import type { LocalReviewEvaluatorResult } from "../../src/scripts/review-gate/core/local-review-result.js";
+import type { ReviewScopeMode } from "../../src/scripts/review-gate/core/review-primitives.js";
 import { LocalForwardReviewReceiptStore } from "../../src/scripts/review-gate/hosts/local/receipt-store.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { readLocalReviewReceipts } from "../../src/scripts/review-gate/runtime/local-outcome-receipts.js";
 import { resolveLocalReviewInvocation } from "../../src/scripts/review-gate/runtime/local-review-invocation.js";
-import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { answeredStatements, evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
 import {
@@ -56,7 +57,7 @@ async function reviewStores(root: string, prepared: LocalPreparePayload) {
   return { receipts, operations: family.ports.inFlight };
 }
 
-async function pendingReview(root: string, prepared: LocalPreparePayload) {
+async function pendingReview(root: string, prepared: LocalPreparePayload, scopeMode?: ReviewScopeMode) {
   const { receipts, operations } = await reviewStores(root, prepared);
   const read = async () => {
     const [ledger, snapshot] = await Promise.all([receipts(), operations.readOperationSnapshot()]);
@@ -66,7 +67,8 @@ async function pendingReview(root: string, prepared: LocalPreparePayload) {
   const before = await read();
   expect(before.ledger.receipts).toEqual([]);
   expect(before.operations).toContainEqual(expect.objectContaining({
-    state: expect.objectContaining({ kind: "local-review", operationId: prepared.operationId }),
+    state: expect.objectContaining({ kind: "local-review", operationId: prepared.operationId,
+      ...(scopeMode === undefined ? {} : { scopeMode }) }),
   }));
   const pending = before.operations.flatMap(({ state }) => state.kind === "lane-progress"
     ? state.attempts.filter(({ outcome }) => outcome === "pending") : []);
@@ -165,11 +167,11 @@ async function expectAttestRefusal(review: PendingReview, result: LocalReviewEva
   await review.expectUnchanged();
 }
 
-async function startReview(withIntermediateCommit = false) {
+async function startReview(withIntermediateCommit = false, scopeMode?: ReviewScopeMode) {
   const root = await createTempRepo("arc-evaluator-disclosure-");
   onTestFinished(() => cleanupTempDir(root));
   await seedReviewWorkUnit(root, withIntermediateCommit);
-  return pendingReview(root, await prepareLocal(root));
+  return pendingReview(root, await prepareLocal(root, undefined, undefined, scopeMode), scopeMode);
 }
 
 describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the %s", (route) => {
@@ -265,6 +267,49 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     const { responseSource } = reduced.payload as ReductionFindingsPayload;
     const proposed = await approvedRejection(root, responseSource);
     expect(proposed.dispositionSet.findings).toEqual([expect.objectContaining({ findingId: FINDING.findingId })]);
+  }, REVIEW_TIMEOUT_MS);
+
+  it("stops a chunked review over the seam's caller summary and returns its accepted disclosure on re-entry", async () => {
+    const review = await startReview(false, "chunked");
+    const { root, prepared } = review;
+    const summary = "session-chunk-summary.md";
+    const note = "The session summarized both chunk reports and concluded the retry needed no changes.";
+    const contributors = [
+      { reviewRunId: "chunk-1", statements: answeredStatements() },
+      { reviewRunId: "chunk-2", statements: answeredStatements() },
+      { reviewRunId: "seam", statements: answeredStatements({
+        otherReviews: [{ name: summary, origins: ["caller"], note }],
+      }) },
+    ];
+    const result = report(prepared, "aggregate", {
+      statements: answeredStatements({
+        otherReviews: contributors.map(({ reviewRunId }) => ({
+          name: `${reviewRunId}-report.md`, origins: ["assigned"], samePassRunId: reviewRunId,
+        })),
+      }),
+      contributors,
+    });
+    const contributorLines = [
+      "Contributor chunk-1: independent. Session files: none. Other reviews: none. Worked in: review-root. Given: nothing.",
+      "Contributor chunk-2: independent. Session files: none. Other reviews: none. Worked in: review-root. Given: nothing.",
+      `Contributor seam: separation-failure. Session files: none. Other reviews: ${summary} (caller: "${note}").`,
+    ].join("\n");
+
+    const accepted = acceptance(await separationStop(review, result, contributorLines));
+    const attested = await expectRecording(root, prepared, result,
+      `separation-failure, accepted by test-user at ${ACCEPTED_AT}.`, accepted);
+    expect(attested.disclosureLine).toContain(contributorLines);
+
+    expect(await git(root, ["status", "--porcelain"])).toBe("");
+    await expect(invoke(root, ["review", "local", "resume", "-"], operation(prepared))).resolves.toMatchObject({
+      state: "review-complete", nextAction: "reduce",
+      payload: { receiptRef: attested.receiptRef, disclosureLine: attested.disclosureLine },
+    });
+    expect(await git(root, ["status", "--porcelain"])).toBe("");
+    await expect(invoke(root, ["review", "reduce", "-"], operation(prepared))).resolves.toMatchObject({
+      state: "advisory-complete", nextAction: "none",
+      payload: { disclosureLine: attested.disclosureLine },
+    });
   }, REVIEW_TIMEOUT_MS);
 
   it("binds acceptance to the cancelled operation even at the same target with the same evaluator", async () => {

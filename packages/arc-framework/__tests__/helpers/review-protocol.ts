@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect } from "vitest";
 
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
+import type { ReviewScopeMode } from "../../src/scripts/review-gate/core/review-primitives.js";
 import { git, runArc, runArcWithStdin, type RunResult } from "../e2e/helpers.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { makeMetaFixture } from "./meta-fixture.js";
@@ -164,11 +165,13 @@ export function localPrepareRequest(freshnessMs?: number, evaluatorIdentity = "r
   };
 }
 
-export async function prepareLocal(root: string, freshnessMs?: number, evaluatorIdentity?: string): Promise<LocalPreparePayload> {
+export async function prepareLocal(root: string, freshnessMs?: number, evaluatorIdentity?: string,
+  scopeMode?: ReviewScopeMode): Promise<LocalPreparePayload> {
   const prepared = await invoke(
     root,
     ["review", "local", "prepare", "-"],
-    localPrepareRequest(freshnessMs, evaluatorIdentity),
+    { ...localPrepareRequest(freshnessMs, evaluatorIdentity),
+      ...(scopeMode === undefined ? {} : { policyJudgment: { scopeMode } }) },
   );
   expect(prepared).toMatchObject({ state: "ready", nextAction: "launch-review" });
   return prepared.payload as LocalPreparePayload;
