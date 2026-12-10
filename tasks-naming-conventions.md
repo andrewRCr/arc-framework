@@ -101,14 +101,14 @@ and those renamed-path terms, and the tests that pin its literals pass.
   state carries and code compares. Commits `0a9a3400ee`, and `3422d4de83` for an end-to-end test that pinned the old
   remedy wording.
 
-### `[ ]` **1.6 Visible text: the command surface, help and personal records — § 2.1**
+### `[x]` **1.6 Visible text: the command surface, help and personal records — § 2.1**
 
 - _Goal:_ Every remaining visible literal reads in the decided terms: `arc --help`, each command's help and option text,
   the handlers, and the personal-record commands. The tests that pin those literals assert the new text.
 
-    - `[ ]` 1.6.a `cli.ts`, `lib/cli-help-summaries.ts` and `lib/cli-help-content.ts`
+    - `[x]` 1.6.a `cli.ts`, `lib/cli-help-summaries.ts` and `lib/cli-help-content.ts`
 
-    - `[ ]` **1.6.b The remaining handlers and commands, and `lib/user-sync/`'s survivors**
+    - `[x]` **1.6.b The remaining handlers and commands, and `lib/user-sync/`'s survivors**
         - With every site 1.1.d assigned here from outside the named areas, including tooling under `src/scripts/`
           that the bundle leaves out, which § 2.1's rule covers as source. The root `scripts/` folder keeps its wording.
 
