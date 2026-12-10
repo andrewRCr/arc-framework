@@ -1,6 +1,7 @@
 /** Landed record mutations between exact saved manifests, grouped across physical refs. */
 import { StoreCreationReceiptReader } from "../commit-creation-receipt.js";
-import { ChangesInputSchema, type ChangesInput, type HistoryEntry } from "../contract.js";
+import type { ChangesInput, HistoryEntry } from "../contract.js";
+import { malformedChangesLimit } from "../malformed-input.js";
 import { restartOnVanishedStore } from "./repository.js";
 import type { StoreRefusal, StoreResult } from "../refusal.js";
 import { isCompletedGitFailure, isGitProcessError } from "../../git/process-error.js";
@@ -21,10 +22,8 @@ import type { ChangeWindowReader } from "./changes-graph.js";
 
 /** Compare immutable commit windows and retain each record's post-batch state once. */
 export async function changesRefRecords(context: RefBackendContext, input: ChangesInput): Promise<StoreResult<HistoryEntry[]>> {
-  const limit = ChangesInputSchema.shape.limit.safeParse(input.limit);
-  if (!limit.success) return { status: "refused", refusal: { code: "record-malformed", class: "recoverable", rule: "store.changes",
-    condition: `changes.limit: ${limit.error.issues[0]?.message ?? limit.error.message}`,
-    remedy: { text: "Pass a positive whole number of commits as the limit, or leave it out, then retry the comparison." } } };
+  const malformed = malformedChangesLimit(input.limit);
+  if (malformed) return { status: "refused", refusal: malformed };
   for (const reference of input.references ?? []) {
     const invalid = checkRefKey(reference, context.registry, false);
     if (invalid) return { status: "refused", refusal: invalid };

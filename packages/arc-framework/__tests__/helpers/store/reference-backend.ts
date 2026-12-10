@@ -8,6 +8,7 @@ import type {
 import { currentStateVersion, type MemoryState } from "./model.js";
 import { missingRecord, namespaceAdmission, ok, refused } from "./refusals.js";
 import { createReferenceContext, type ReferenceBackendOptions, type ReferenceContext, type ReferenceEnvironment } from "./context.js";
+import { malformedChangesLimit } from "../../../src/lib/store/malformed-input.js";
 import { changesReference, historyReference, listReference, readReference, checkedMemoryHistory } from "./read.js";
 import { batchReference, writeReference } from "./write.js";
 import { lookupReference } from "./lookup.js";
@@ -67,6 +68,8 @@ export class ReferenceBackend implements Store {
 
   /** Return every scoped landed mutation strictly after from and through to. */
   async changes(input: ChangesInput): Promise<StoreResult<HistoryEntry[]>> {
+    const malformedLimit = malformedChangesLimit(input.limit);
+    if (malformedLimit) return refused(malformedLimit);
     const namespace = namespaceAdmission(this.state);
     if (namespace) return refused(namespace);
     const missingIdentity = input.references?.find((reference) => reference.owner.type === "person" && this.environment.identity === undefined);

@@ -5,9 +5,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Command } from "commander";
 import { createAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
 import { openArchivedProjectionFile } from "../../../helpers/store/projection/open-file.js";
+import { overrideEngineStore } from "../../../helpers/store/projection/engine-fixture.js";
 import { createRefusingStore } from "../../../helpers/store/projection/refusing-store.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { seed, success, update } from "../../../helpers/store/suite-tools.js";
+import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
 import { startProjection, endProjection } from "../../../../src/lib/store/projection/engine.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
@@ -15,7 +17,8 @@ import { readProjectionIndex } from "../../../../src/lib/store/projection/index-
 import { renderStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 import { registerProjectionHooks } from "../../../../src/lib/store/projection/command-hooks.js";
 import { handleSave } from "../../../../src/handlers/save.js";
-import { recordReferences } from "../../../../src/lib/store/identity.js";
+import { RecordReferenceSchema, recordReferences } from "../../../../src/lib/store/identity.js";
+import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 async function fixture(owner = "andrew") {
@@ -37,14 +40,93 @@ async function save(h: Awaited<ReturnType<typeof fixture>>) {
   try { await program.parseAsync(["save", "--json"], { from: "user" }); }
   finally { stdout.mockRestore(); process.exitCode = exit; }
 }
-it.each(["andrew", "bob"])("takes in or refuses a forced archive edit at refresh under owner %s", async owner => {
+/** How a command reaches a rebuild over a usable index: its saved window refuses, or the command asks for one. */
+const rebuilds = ["window-too-long", "state-unresolvable", "requested"] as const;
+async function rebuildCommand(h: Awaited<ReturnType<typeof fixture>>, route: typeof rebuilds[number]) {
+  const disk = await readProjectionIndex(h.projected.location, true);
+  if (disk.kind !== "index") throw new Error("Missing archive index");
+  const anchor = disk.index.state, remedy = { text: "Lay current state instead." };
+  const refusal = route === "requested" ? null : StoreRefusalSchema.parse(route === "window-too-long"
+    ? { code: route, class: "recoverable", commits: 501, limit: 500, condition: "The window is too long.", remedy }
+    : { code: route, class: "recoverable", historyRefs: [], condition: "The saved state cannot be read.", remedy });
+  const compared = { count: 0 };
+  const store = overrideEngineStore(h.store, { changes: input => {
+    if (input.from === anchor) compared.count++;
+    return input.from === anchor && refusal !== null ? Promise.resolve({ status: "refused", refusal }) : h.store.changes(input);
+  } });
+  return { compared, command: { checkout: h.checkout, store, ...(route === "requested" ? { rebuildProjection: true } : {}) } };
+}
+/** A settled archived Markdown file or attachment, and a later stored change to another work item. */
+async function settledArchiveFile(owner: string, attachment: boolean) {
+  const h = await fixture(owner);
+  const record = attachment ? await seed(h.f, recordReferences["work-item/companion"](h.primary.reference.owner, "data.txt"), "Stored text.\n") : h.primary;
+  const own = { ...h, path: attachment ? `${h.folder}/data.txt` : h.path };
+  await startProjection(h); await endProjection(h);
+  const laid = await entry(own);
+  if (laid?.kind !== "record") throw new Error("Missing archive record");
+  await seed(h.f, RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "beta" } }),
+    makeMetaFixture("beta", { state: "Planning", currentWorkflow: "draft-design", workClass: "Light", priority: "P1", owner: "andrew" }),
+    { kind: "backlog", commitment: "planned" });
+  return { own, record, laid, file: join(h.checkout, own.path) };
+}
+for (const route of rebuilds) {
+  it.each([["andrew", "an edited Markdown file"], ["bob", "an edited Markdown file"], ["andrew", "an edited attachment"],
+    ["bob", "an edited attachment"], ["andrew", "an emptied attachment"], ["bob", "an emptied attachment"],
+  ])(`leaves owner %s's unopened archive change alone in a ${route} rebuild (%s)`, async (owner, change) => {
+    const { own, record, laid, file } = await settledArchiveFile(owner, change.endsWith("attachment"));
+    const local = change === "an emptied attachment" ? "" : change === "an edited attachment" ? "Local text.\n"
+      : renderStampedFile({ content: `${record.content}\nA forced correction.\n`, stamp: laid.base.blob });
+    await chmod(file, 0o644); await writeFile(file, local);
+    const { command, compared } = await rebuildCommand(own, route);
+    expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+    await endProjection(command);
+    expect(projectionProcessState().diagnostics).toEqual([]);
+    expect(compared.count).toBe(route === "requested" ? 0 : 1);
+    expect(success(await own.store.read({ reference: record.reference }))).toMatchObject({ content: record.content, version: record.version });
+    expect(await readFile(file, "utf8")).toBe(local);
+    expect(await entry(own)).toEqual(laid);
+    expect(await readProjectionIndex(own.projected.location, true)).toMatchObject({ kind: "index", index: { state: success(await own.store.version()) } });
+  });
+  it(`leaves an unopened archive file's hand-resolved conflict markers alone in a ${route} rebuild`, async () => {
+    const { own } = await settledArchiveFile("andrew", false);
+    const notes = await seed(own.f, recordReferences["work-item/notes"](own.primary.reference.owner), "opening\nbase\nclosing\n");
+    success(await own.store.write(update(own.f, notes, "opening\nstored side\nclosing\n")));
+    expect(success(await own.store.write(update(own.f, notes, "opening\nincoming side\nclosing\n"))).conflicts).toHaveLength(1);
+    await startProjection(own); await endProjection(own);
+    const marked = { ...own, path: `${own.folder}/notes-alpha.md` }, file = join(own.checkout, marked.path), laid = await entry(marked);
+    const text = await readFile(file, "utf8"), stored = success(await own.store.read({ reference: notes.reference }));
+    expect(text).toContain("<<<<<<<");
+    expect(stored.conflicts).toHaveLength(1);
+    const local = text.replace(/<<<<<<<[\s\S]*>>>>>>>[^\n]*\n/u, "a resolution by hand\n");
+    expect(local).not.toContain("<<<<<<<");
+    await chmod(file, 0o644); await writeFile(file, local);
+    await seed(own.f, recordReferences["work-item/companion"](own.primary.reference.owner, "unrelated.txt"), "Unrelated.\n");
+    const { command, compared } = await rebuildCommand(own, route);
+    await startProjection(command); await endProjection(command);
+    expect(projectionProcessState().diagnostics).toEqual([]);
+    expect(compared.count).toBe(route === "requested" ? 0 : 1);
+    expect(success(await own.store.read({ reference: notes.reference }))).toEqual(stored);
+    expect(await readFile(file, "utf8")).toBe(local);
+    expect(await entry(marked)).toEqual(laid);
+  });
+  it(`restores a missing archive file in a ${route} rebuild`, async () => {
+    const { own, record, file } = await settledArchiveFile("andrew", true);
+    await rm(file);
+    const { command } = await rebuildCommand(own, route);
+    await startProjection(command); await endProjection(command);
+    expect(await readFile(file, "utf8")).toBe(record.content);
+  });
+}
+it.each([["andrew", "refresh"], ["bob", "refresh"], ["andrew", "requested"], ["bob", "requested"]] as const)(
+  "takes in or refuses a forced archive edit under owner %s when its stored record changed (%s)", async (owner, route) => {
   const h = await fixture(owner), file = join(h.checkout, h.path), original = await entry(h);
   if (original?.kind !== "record") throw new Error("Missing archive record");
   const local = renderStampedFile({ content: h.primary.content + "\nA forced correction.\n", stamp: original.base.blob });
   await chmod(file, 0o644); await writeFile(file, local);
   const remote = h.primary.content.replace("- **Next Action:** —", "- **Next Action:** A stored change.");
   success(await h.store.write(update(h.f, h.primary, remote)));
-  await startProjection(h); await endProjection(h);
+  const command = route === "requested" ? (await rebuildCommand(h, route)).command : h;
+  await startProjection(command); await endProjection(command);
   const current = success(await h.store.read({ reference: h.primary.reference }));
   if (owner === "andrew") {
     expect(current.content).toContain("A forced correction.");

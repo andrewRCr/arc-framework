@@ -5,7 +5,6 @@ import { seed, success, update } from "../helpers/store/suite-tools.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
-import { StoreRefusalSchema } from "../../src/lib/store/refusal.js";
 import type * as Metadata from "../../src/lib/store/ref/metadata.js";
 import type * as Snapshots from "../../src/lib/store/ref/history-snapshots.js";
 import type * as Codec from "../../src/lib/store/ref/codec.js";
@@ -105,15 +104,6 @@ describe("change replay over a long window", () => {
       refusal: { code: "window-too-long", class: "recoverable", commits: 6, limit: 5 } });
     expect(metadataReads.count).toBe(0);
     expect(success(await f.store.changes({ from, to, limit: 6 }))).toHaveLength(6);
-  });
-
-  it("refuses a limit that is not a positive whole number as a malformed input", async () => {
-    const { f, from, to } = await personalWindow(2, 3);
-    for (const limit of [0, -1, 1.5]) {
-      const result = await f.store.changes({ from, to, limit });
-      expect(result).toMatchObject({ status: "refused", refusal: { code: "record-malformed", rule: "store.changes" } });
-      if (result.status === "refused") expect(StoreRefusalSchema.safeParse(result.refusal).success).toBe(true);
-    }
   });
 
   it("counts an item's edits up to its archive inside the window", async () => {
