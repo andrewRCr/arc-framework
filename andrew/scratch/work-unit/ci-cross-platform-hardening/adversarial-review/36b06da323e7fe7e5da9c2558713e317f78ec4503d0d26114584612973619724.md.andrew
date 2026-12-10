@@ -1,0 +1,132 @@
+findings:
+  - title: The backing-pointer repair leaves a measured failure outside S4
+    severity: major
+    locus: "review-input/draft-v3.md:88 and review-input/buckets-48270535003.json, store-follow.e2e"
+    evidence: >-
+      The 48270535003 extract records store-follow.e2e.test.ts:47 refusing the normal --to path because
+      the tracked pointer contains doubled separators. The ledger assigns that case U. The declared S4
+      helper deletedFollowSource writes JSON.stringify at __tests__/helpers/store/leave-source.ts:37.
+      resolveLeaveSource in src/lib/store/ref/leave-source-target.ts:27 compares the requested and
+      stored strings before destination lookup. The focused fix-check-round-2-paths.mjs probe confirms
+      that the guard refuses the target with the JSON-quoted pointer and admits it with the
+      single-quoted pointer. Another U case in store-ref-remote-crossing fails at convergeFollowers
+      in helpers/store/follow.ts:121, on the backing URL comparison after the JSON pointer write at line 112.
+    rationale: >-
+      The cause is following one failing assertion in one file instead of checking the writers and
+      consumers of the corrected pointer format. D1 requires the shared cases to clear before merge,
+      while Shape step 2 leaves U for the post-merge Errand. The leave-source case belongs to the
+      shared proof even though ARC rejects it before Git reaches the destination.
+    fails: "Closure (F2), behavioral grounding, and propagation and completeness."
+  - title: A second timeout can transfer a shared case without proving its fix
+    severity: major
+    locus: "review-input/draft-v3.md:174, :181, :187, :194 and :205"
+    evidence: >-
+      The two extracts show the accepted-original push case in store-ref-follow-copy-handoff timing
+      out and then failing its backing-URL assertion. The revised ledger puts it in S4.
+      store-ref-follow-copy-handoff.test.ts:63 writes the pointer, and line 138 checks it after the
+      intervening Git and CLI calls. The named-file paragraph describes the rerun for Errands, while
+      D2 applies it to the proving run generally and permits return to TSCH after the second timeout.
+    rationale: >-
+      The cause is leaving ownership transfer and proof of the shared assertion coupled. D2's
+      second timeout can still happen before line 138. One reader can hand back the case and remove
+      it from the landing inventory. Another can require an executed pass in the whole-suite run.
+      Each such timeout needs a same-head focused read, costing a case or file run, and an explicit
+      landing decision if the assertion remains unseen or only passes in isolation.
+    fails: "Closure (F5), propagation and completeness, and new failure."
+  - title: The evidence rule can exclude a hang already returned to this unit
+    severity: major
+    locus: "review-input/draft-v3.md:187 and D3 Exclusions"
+    evidence: >-
+      Evidence excludes every timeout other than a straddler's without a re-read. D3 explicitly says
+      a hang returned under D2 counts once routed. timeout-residue-48270535003.md lists all 13
+      local-vitest-related cases as timeouts on both nights, making them non-straddlers. D2 names
+      them as likely returnees. The regular Windows limits remain in helpers/call-limit.ts and
+      helpers/vitest-controller-fixture.ts, so a returned case can still report a plain timeout.
+    rationale: >-
+      The cause is treating the timer as sufficient to assign ownership even after TSCH returns
+      a case. One reader can exclude the same still-failing case each night while another blocks D3.
+      Apply the recorded return before classifying timeout exclusions, and stop for an ownership
+      read each time a timed-out case's returned status is uncertain. That costs a lookup against
+      the handoff, with a focused run if the observed failure also needs disambiguation.
+    fails: "Propagation and completeness, and new failure."
+  - title: The common evidence rule expects timing jobs from dispatches that omit them
+    severity: major
+    locus: "review-input/draft-v3.md:177 and :181"
+    evidence: >-
+      ci.yml:1030 runs a portability_files selection and uploads its named-file reports at line 1056.
+      The portability-timing predicate at line 1093 requires schedule, run_portability_pair,
+      run_full_portability_pair or portability_timing_only. A named-file-only dispatch and the plain
+      Linux dispatch in Evidence do not produce those jobs. A full-pair measurement and the nightly do.
+    rationale: >-
+      The cause is extending a whole-suite completeness rule to every proof without defining the
+      expected jobs by run type. One reader can accept the prescribed per-file run, while another
+      treats the timing reports as missing and keeps rerunning a dispatch that cannot produce them.
+      Determine the expected jobs once per proof and incur a rerun only for missing required evidence.
+    fails: "Behavioral grounding, propagation and completeness, and new failure."
+  - title: Naming ownership can still change after the last check
+    severity: major
+    locus: "review-input/draft-v3.md:129, :137, :163 and :296"
+    evidence: >-
+      The branch comparison in fix-check-round-2-evidence.py reproduces 253 paths at c18ebf3c91,
+      337 at 0a9a3400ee and 522 at the supplied refactor/naming-conventions head, with shared
+      errand.e2e and review-status-native-defaults cases appearing after the first snapshot.
+      run-errand.md:71 reads overlap at launch and falls back to local refs when remote evidence is
+      unavailable. assess-parallel-fit.md:91 makes that check advisory, and its behind-base protection
+      only sees work already on the base.
+    rationale: >-
+      The cause is applying an in-flight ownership decision from periodic snapshots without a stop
+      when a branch or task claim has moved or cannot be observed. The rename sweep can acquire an
+      overlapping file after this unit's final push or after an Errand is cut. Stop and refresh the
+      affected branch and task observations at integration and whenever they change or become
+      unavailable. Each affected integration costs a targeted comparison and coordination or a
+      rebase if it finds a collision. Private edits remain invisible to a fresh read. The draft gives
+      no limit for the resulting coordination and rework risk, whose frequency is unknown, or a way
+      to close it by publishing or coordinating new path claims.
+    fails: "Closure (F8), propagation and completeness, and the binding race rule."
+  - title: The twenty-publisher handoff leaves its fixed-load coverage undecided
+    severity: major
+    locus: "review-input/draft-v3.md:216 and § Scope boundary"
+    evidence: >-
+      store-ref-bursts.test.ts:15 fixes WRITERS at 20. Lines 87–109 bring those publishers to a
+      common barrier and resume them together, and lines 121–132 check the settlement of every clone.
+      The archived receiving draft at d7fd95f0ac^, draft-test-suite-contention-hardening.md, holds
+      the burst deadline in scope and offers a platform margin or scaled concurrency. It does not
+      identify a replacement twenty-publisher run. Both supplied nightly extracts report all four
+      burst cases passing on both platforms.
+    rationale: >-
+      The cause is recording the symptom until the handoff lands while leaving the coverage that
+      scaling can remove to the receiving unit to decide later. The handoff still permits a reduced
+      runner-specific load to replace the existing twenty-publisher proof. Record where the fixed-load
+      witness stays, or the coverage lost on scaled runners and the milestone that restores it.
+    fails: "Closure (F9) and the binding route-out rule."
+  - title: New cases still read as previous passes
+    severity: minor
+    locus: "review-input/buckets-48270535003.json, prev fields for validate-links and manifest/uncommitted"
+    evidence: >-
+      Git commit a5732f769c adds the literal-punctuation and literal-dot cases between the two
+      measured heads. Commit ccbcb6ec64 adds the index-flags case in manifest/uncommitted.test.ts.
+      The extracts show these Windows files growing from 33 to 35 and from five to six cases,
+      respectively. The regenerated ledger still labels all three new rows prev=passed.
+    rationale: >-
+      The cause is reclassifying the bucket while retaining an absence-as-pass comparison.
+      Their landing buckets are unaffected, so this is a correction for the spec and build.
+    fails: "Closure (F2), behavioral grounding, and propagation and completeness."
+
+withstood:
+  - >-
+    The enumerated moves landed. The raw extract supports the eight interpreter-error exclusions,
+    the two repaired-push cases left U, and the separate Markdown launcher capture. The Markdown
+    case runs the real lint declaration through executeLinter, and install-script-policy's beforeAll
+    reaches npm.cmd through execFile as stated. D3 no longer uses portability-verdict to read captures.
+  - >-
+    The hook-timeout handoff now carries the failed file and its 25 unexecuted cases under the same
+    exclusion. The residue covers all 213 Windows and 10 macOS timed-out cases plus that hook,
+    preserves the 27 forward straddlers and removes the stale reverse count. The extract comparison
+    independently yields 35 reverse straddlers. The S7 ACL fallback and the D3 skip allowance agree.
+  - >-
+    The removal of the rule-shortening proposal reached D5 and Scope boundary. The retained
+    rules still require manual phase-close dispatches, and the pre-cutover ci-tiered-portability-gating
+    draft explicitly owns relevance-gated pre-merge signal. The revised scope states the interim loss
+    and the return point.
+
+verdict: "The fold resolves several allocations and exclusions, with material gaps in the landing proof, overlap checks, and burst handoff. Fold-scope independent runner. No session files loaded. Receiver scope checks used pre-cutover drafts where available."
