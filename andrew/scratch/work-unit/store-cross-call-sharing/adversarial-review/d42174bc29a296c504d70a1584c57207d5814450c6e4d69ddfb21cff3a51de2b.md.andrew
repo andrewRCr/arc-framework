@@ -1,0 +1,186 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The gate question: is this specification ready to finalize, a correct, complete and grounded input that a task list
+can be built from and validated against? Attack it against all three of these, each read in full with its referents:
+- `.arc/system/methods/assess-design-proportionality.md`.
+- `.arc/system/methods/design-audit.md`.
+- `.arc/system/methods/spec-review.md`, at form `detailed` (full): its two common reader checks (reader independence
+  and binding completeness), coherence, and grounding by `.arc/system/methods/source-grounding.md` at scope
+  `artifact`: every claim about what shipped code, tools, workflows or configuration do is checked at source by
+  tracing or probing, including propagation and complete-list claims.
+
+The spec crystallizes the draft. Every binding decision, interface, invariant, failure case, exclusion and acceptance
+condition the draft settled must be carried by the spec, except where an approved decision changed it. The approved
+differences are listed under the draft in Artifacts and in the account of fixes below. A mismatch with the draft beyond
+those is in scope.
+
+Grading bar, for every finding:
+- A wrong or incomplete claim about today's code is `major` or `critical` only where a decision in the spec would
+  change if the claim were corrected. Otherwise report it as `minor` and say it is a correction.
+- Where a rule must hold across an in-flight race, or across Git history ARC cannot witness, the intended form is
+  that the design stops and re-reads (fails closed) and does not carry exact state through the race. Such a stop
+  should state how often it is expected and what it costs. A stop of that form is not itself a defect; a missing
+  frequency or cost is.
+- That form reaches what ARC can observe. Where no observation ARC can make witnesses a window, and a re-read would
+  have the same window, the spec states a limit: grade it as a stated limit and check that what it says about its
+  loss, its frequency and its route to closing is true. Do not grade it as a missing exact rule.
+
+Artifacts (paths — read them directly before forming any finding):
+- Under audit: `.arc/active/current/spec-store-cross-call-sharing.md` (copied into this clone; it is not tracked).
+- The draft it crystallizes: `.arc/active/current/draft-store-cross-call-sharing.md` (copied in, not tracked).
+- Where the spec differs from the draft by an approved decision, what changed: the ref-update session is built and
+  sync-ref capture reuse is dropped; another process's hook-path change inside one store call is a stated limit (§ 8);
+  the store-suite goal is lower cost; one new ADR covers both sessions and supersedes ADR-043; view selection's shared
+  load moves to § Non-Goals; `arc status --session-handoff` joins the bar; a count must match its row exactly; and the
+  spec carries no inventory of slug-lookup callers, of status and inbox reads, or of parser exceptions.
+- Upstream chain: `.arc/reference/adr/adr-043-reuse-git-answers-within-one-command.md`,
+  `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`,
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md` and
+  `.arc/backlog/planned/query-cache/draft-query-cache.md` (the last two copied in, not tracked).
+- The clone is the repository at `d7ba1f2d66`, the current `main`. The spec's source claims are about the code here; a
+  measured figure is from the commit the spec names beside it.
+- Key files, not necessarily complete: `packages/arc-framework/src/commands/status/`,
+  `packages/arc-framework/src/commands/agenda/`, `packages/arc-framework/src/handlers/status.ts`,
+  `packages/arc-framework/src/handlers/status/`, `packages/arc-framework/src/lib/store/`,
+  `packages/arc-framework/src/lib/store/ref/`, `packages/arc-framework/src/lib/store/projection/`,
+  `packages/arc-framework/src/lib/git/ref-transaction.ts`, `packages/arc-framework/src/lib/session-init/`,
+  `packages/arc-framework/src/lib/compaction-seed/`, `packages/arc-framework/src/lib/user-reference-reconcile.ts`,
+  `packages/arc-framework/src/lib/user-reference-reconcile-store.ts`,
+  `packages/arc-framework/src/lib/user-reference-scratch.ts`, `packages/arc-framework/src/lib/delivery/`,
+  `packages/arc-framework/src/lib/locus/`, `packages/arc-framework/src/lib/inbox/`,
+  `packages/arc-framework/src/lib/work-unit/`, `packages/arc-framework/src/lib/local-vitest-runner.ts`,
+  `packages/arc-framework/__tests__/helpers/store/ref-projection-timing.ts`,
+  `packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts`,
+  `packages/arc-framework/__tests__/integration/store-ref-transaction-deadline.test.ts`,
+  `.github/workflows/ci.yml`, `.github/workflows/full-portability.yml`, `.arc/system/arc-checks.yml`,
+  `packages/arc-framework/src/lib/handoff/`, `packages/arc-framework/src/scripts/review-gate/runtime/invocation.ts`.
+- Raw measurement records are in `review-evidence/` (timings, counts and probe logs), for comparing the figures. They are
+  not part of the artifact under audit, and not every figure's record is there: the runs cannot be reproduced in this
+  clone, and a figure with no record here is not a finding for that alone. Work units, Errands and entry IDs the draft
+  names that have no file here are records in the project's state store, which this clone does not carry.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass two. One complete pass and three checks of its fixes came before it. Their findings are supplied as their
+reviewers reported them, in `review-evidence/prior-findings-1.md` (the complete pass) and `prior-findings-2.md` to
+`prior-findings-4.md` (the checks, in order). They are context, not the search frontier and not evidence that a repair
+holds. A file they cite that is not in this clone is not supplied. Every approved action is a fix in place unless it says
+otherwise. Locus and what changed, numbered in each file's order.
+
+`prior-findings-1.md`:
+1. § 1.1, § 1.3, § 3.3, G2, SC3: the once-per-key rule spans one read session; work outside a session counts only toward
+   the rows.
+2. § 4, "What binds an apply": the personal apply's window after its re-read is a stated limit.
+3. § 2.1 to § 2.3, § 2.5, § 2.9, the concurrency table, § Testing: a pull through the handle ends the session.
+4. § 2.3, § 2.9, § Testing: the session ends when the command's handler returns.
+5. § 2.6, the concurrency table, § Testing: a check at the session's end, and a move stops the whole command.
+6. § 1.3, SC5: the pull event is published where `pullRemote` calls `onMerged`.
+7. § 1.1, § 1.3, § 3.3, G2, G3, SC3, SC4, § 10, § Testing: a decode event and count.
+8. § 4, § Testing: both terminal fallbacks and their refusals stay; the history walk is replaced.
+9. § 4, § Testing: building the map refuses nothing, and each consumer keeps its decision point.
+10. § 1.2, § 1.3, SC5, § Testing: the projection-start event says replay or rebuild; the long-idle case requires a replay.
+11. § 3.3, § Testing: the decode key is defined.
+12. § 3.3, § Testing: the enumeration uses a listed transition record's parsed `fields`.
+13. § 1.2, § 1.3: the primary and twenty linked checkouts, 21 in `arc locus`.
+14. § 1.3: `dependency-retired` required, `store-read-failed` rejected.
+15. § Non-Goals: view selection in plain status.
+16. SC7, § Testing: the user-reference slot in a primary holding a unit.
+17. § 2.9, the § 3 table: the rule in place of an inventory, and the acquisition row.
+18. § 1.3: the freshness note's endpoint limit.
+19. § Non-Goals: the live-unit threshold's action.
+20. § 8, § 9: the Windows report.
+21. § Prototype evidence: the control's label.
+
+`prior-findings-2.md`:
+1. § 2.3: replaced by the next file's items 1 and 2.
+2. § 2.6, the concurrency table: a replacement at the same path is a stated limit.
+3. § 1.3, SC5, § Testing: the pull event carries the pull's notices, and a notice fails the run.
+4. § 3.3: replaced by the next file's item 6.
+5. § 1.1, § 1.3, § 3.3, SC3, § Testing: a replay's content reads are counted; the project identity's check, a conflict's
+   target and the pull's lineage checks publish the content-parse event; the event table's rule is stated.
+6. § 1.2: replaced by the last file's item 3.
+7. § 1.1, § 1.2, § 9, SC2: the long-idle case runs `arc status --json` at both sizes, with its own rows and equal starts.
+8. § 3.2, § Testing: an excluded record still counts as present.
+9. Rejected: the spec carries no caller or parser inventory.
+10. SC7, § Testing: the slot follows the published worktree identity.
+11. § Non-Goals: `query-cache` is named.
+With that set: a count must match its row exactly, below as well as above, once the counts are shown steady (§ 1.1,
+§ 1.5, § 9, § 10, § Alternatives & Rationale, § Testing, G3, SC4).
+
+`prior-findings-3.md`:
+1 and 2. § 2.3, § 2.6, § 2.8, § 10, § Alternatives & Rationale, the concurrency table, § Testing: after a pull in the
+   middle of a command, the command goes on only if the store's location and every ref a version names are unchanged,
+   and otherwise stops with `store-moved` before the compaction seed is written.
+3. § 1.3, SC5: the pull event names each incoming ref handed to the merge.
+4. § 1.2: replaced by the next file's item 3.
+5. § 3.3: the registered lineage parser and the built-in one are stated to be the same.
+6. § 3.3: only an outcome decoded from blobs the read acquired is kept.
+7. § Non-Goals: view selection's reach is stated for an incremental refresh, and a rebuild's is named.
+8. § Where commands stand: the handoff row's samples.
+With that set: § 3.2's example of a rule ahead of content parsing is `decodeRecord`'s refusal of a newer format.
+
+`prior-findings-4.md`:
+1. Rejected: no change.
+2. § 1.1, § 1.3, § Testing: the check no longer promises to catch a pull that skips a family of refs.
+3. § 1.2, § Where commands stand, § Where the cost is, § Non-Goals, § 9: the sentence on the handoff fixture's identity is
+   removed, and the passages on the handoff's change scan follow the code as it is now.
+4. Rejected: no change.
+5. § 3.3: a kept decode is whatever the decode returned, including nothing.
+6. § 2.3: the cost no longer says what the rerun finds.
+7. § 2.6: the stated limit's route to closing.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author |
+                #   separation-failure | independent) by source-grounding's rule, and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Running notes for this environment: write only under `review-probes/`; change no file under review. Probes must not
+write to any checkout, ref, remote or shared user state; a probe that needs a repository builds its own under
+`review-probes/`. Run no test tiers or suites. Do the work yourself; do not delegate, and do not call an advisor. Keep a
+working copy of the report at `review-probes/report-draft.md`, current as you go, so a stopped run still leaves findings;
+your final message is the complete report in the shape above.
