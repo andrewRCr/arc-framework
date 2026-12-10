@@ -1,0 +1,44 @@
+findings:
+  - title: "Canonical JSON in a replay has two incompatible count rules"
+    severity: major
+    locus: "Specification §§ 1.3 and 3.3, Tasks 1.1.a and 3.1.e"
+    evidence: "packages/arc-framework/src/lib/store/ref/history-snapshots.ts:59 calls readRefContent with the kind's parser disabled and its projection setting intact. packages/arc-framework/src/lib/store/ref/content-read.ts:23 still calls JSON.parse for a never-projected kind. review-probes/parse-observation.mjs executed both function bodies and observed one JSON parse on the first transition read and zero on the memo hit. § 1.3 now counts every parsing invocation of readRefContent, while § 3.3 excludes replay canonicalization. Task 1.1.a's replay test requires only a decode."
+    rationale: "The two rules produce different exact count rows for a window that replays a transition blob. The replay can publish both a decode and a content parse with no session, so the parse affects the total while leaving the session repeat check unchanged."
+    fails: "Closure, behavioral grounding, and propagation for item 13."
+
+  - title: "A reopened reader can mix retained metadata with new transition content"
+    severity: major
+    locus: "Specification §§ 2.5 and 3.3, Task 3.1.b"
+    evidence: "packages/arc-framework/src/lib/store/ref/lookup.ts:142 resolves lineage from registry metadata and the transition path without reading the payload. In the same directory, read.ts:93 reacquires the metadata and payload for a subsequent point read, path-decode.ts:51 takes the owner's name from the metadata, and content-read.ts:63 compares it with the parsed origin. review-probes/git-observations.py verified on files and reftable that an atomic pair of blob replacements changes the bytes returned after reopen while both reported IDs stay the same."
+    rationale: "A lineage lookup can cache the old registry metadata before reopen. If both blobs are then replaced consistently, a later UID read can reuse the old metadata and parse the new payload for the first time. Both consistent pairs pass owner validation, but the mixed pair can refuse. The new text-and-fields test passes in that case. Define what happens when reacquisition witnesses changed bytes in evidence the record depends on, including the frequency and cost of stopping."
+    fails: "New failure and completeness of the item 3 repair across independently retained evidence."
+
+  - title: "The non-cacheable-kind exception is missing from the latency ADR brief"
+    severity: major
+    locus: "Specification §§ 10 and Testing, Task 6.4"
+    evidence: "packages/arc-framework/src/lib/store/ref/content-read.ts:25 returns parser data as fields, and packages/arc-framework/src/lib/store/ref/codec.ts:71 includes those fields in the record. Task 1.3.b and SC3 exempt approved kinds from both repeat checks. Specification § 10 tells Task 6.4 to put an unconditional no-repeat rule in the ADR, and § Testing repeats that unconditional rule alongside the case that reparses a Map result."
+    rationale: "A reviewed bounds-table entry can permit repeat decodes and parses in the implementation while the governing ADR forbids them. Carry the exception through the ADR brief and the verification rule."
+    fails: "Propagation and completeness for item 14."
+
+  - title: "The ref-update specification omits the restart boundary that the task now defines"
+    severity: major
+    locus: "Specification § 8, Task 5.2.b"
+    evidence: "packages/arc-framework/src/lib/store/ref/pull.ts:65 refreshes the operation scope before re-entering the pull. In the same directory, sync-merge.ts:46 can return restart after earlier refs have committed, and migrate-copy.ts:32 loops on the same target without refreshing. Task 5.2.b now closes the writer at the first boundary and keeps it at the second. § 8 lists scope exit, directory events and configuration changes without distinguishing the two retries."
+    rationale: "The transactions on either side of an ordinary pull restart can still be consecutive in one repository and one store operation. § 8 therefore permits sharing across a boundary that the task requires to close. State the attempt boundary and the copy exception in the specification that supplies the sharing ADR's conditions."
+    fails: "Propagation and completeness for item 9."
+
+  - title: "The stated object-loss limit describes only the name-read recheck"
+    severity: minor
+    locus: "Specification § 2.5 and its row in Concurrency and stated limits"
+    evidence: "packages/arc-framework/src/lib/store/ref/reference-resolution.ts:80 and packages/arc-framework/src/lib/store/ref/lookup-acquisition.ts:16 reacquire name-lookup evidence. In the same directory, snapshot-read.ts:46 and manifest-read.ts:8 independently read the saved manifest before selecting records. changes.ts:35 also opens both endpoint manifests. review-probes/git-observations.py confirmed that a saved root and a selected blob can remain readable while a directory the manifest names is missing."
+    rationale: "Correction to the stated limit. Rechecking reads by name leaves the saved-version case open. Closing that case requires rechecking the manifest on reuse. A later attempt refuses if it needs the same evidence and the object remains missing."
+    fails: "Behavioral grounding of the stated closing route and loss for items 4 and 5."
+
+withstood:
+  - "The early location check now precedes the live write and both pull entry points. The post-pull comparison covers existing history tips independently of the version, since isStateRef includes history and isManifestRef excludes it."
+  - "The new object-loss tests distinguish a session's retained archive plan or saved manifest from a fresh acquisition. The native directory checks and readArchivedRecord's separate payload acquisition support that distinction."
+  - "The placement filter now explicitly preserves sibling-conflict diagnostics for excluded records. Live and saved listings both reach decodeCapturedRef and attachOpenConflicts before placement filtering."
+  - "The execInput option preserves the interruption point used by the two counted recovery files. Isolated files and reftable probes confirmed that the shipped transaction function exposes the full input to wrappers before commit. Both version-retention callers converge on saveCapturedManifest, which the repair makes one-shot."
+  - "Working-memory prose yields an advisory without triggering the agenda's apply step. The separate inbox fixture exercises a managed target edit, and the checkout-identity failure test covers both the raw slot and the absence of a public envelope."
+
+verdict: "Andrew, the repairs leave decision-relevant defects at fold scope. Runner independent. The only session material loaded was review-evidence/notes-for-task-1.6.md."
