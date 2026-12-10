@@ -44,7 +44,7 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
   complete schema accepts, and tells chunk, seam and aggregate evaluators which part of it each returns, since a chunked
   review has one instruction text.
 
-### `[ ]` **1.4 Attest stops, or records with the line — D5, D6, D7**
+### `[x]` **1.4 Attest stops, or records with the line — D5, D6, D7**
 
 - _Goal:_ No complete result is recorded unless its disclosure is complete, its evaluator is not the author, and any
   separation failure carries the Owner's acceptance of that exact result on that prepared review.
@@ -63,7 +63,7 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
         - `attested-current` carries `disclosureLine` from the first attest and from a replay on both routes; neither
           `stale-target` payload has one
 
-    - `[ ]` **1.4.c The three stops and the acceptance**
+    - `[x]` **1.4.c The three stops and the acceptance**
         - `runtime/local-attest-disclosure.ts` holds the check, the digest and what a receipt may keep; the stops'
           envelopes are `core/local-attest-stop-envelope.ts`. Each stop's payload names its `condition`, its
           `continuations` and the `disclosureLine`, and only `separation-failure` carries `resultDigest`
