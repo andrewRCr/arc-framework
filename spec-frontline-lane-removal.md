@@ -133,10 +133,12 @@ early only when one owes a frontline pass. With none owed it ends on the plan's 
 records and live commands share today keep accepting the lane's shapes. Where a command reads its input, it uses a
 narrower form that admits the standard lane only.
 
-**Tolerant readers.** A frontline shape keeps its fields and values. The checks that re-derive its digests go: the
-lane's records are history and nothing new is written to them, so re-deriving their digests protects nothing. The checks
-that tie an outcome to its admission stay (`validateFrontline`: the attempt, pass, retry, source, target, lineage and
-coverage), since `arc store repair-review-roots` writes a new selection from these records.
+**Tolerant readers.** A frontline shape keeps its fields and values. The checks that re-derive its outcome and
+disposition digests go: the lane's records are history and nothing new is written to them, so re-deriving those digests
+protects nothing. The checks that tie an outcome to its admission stay, since `arc store repair-review-roots` writes a
+new selection from these records: `validateFrontline`'s comparisons of the attempt, pass, retry, source, target, lineage
+and coverage, and the admission's operation ID re-derived from its target, lineage, source, pass and retry
+(`frontlineAdmissionOperationId`).
 
 | Stored shape                                                                                          | Read by                                          | What the reader keeps                                                                                                                                               |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -159,8 +161,8 @@ Three rules hold the tolerance in place:
 - **Old frontline outcomes never block a new standard one.** The set rules run per lane (`checkReviewOutcomeSet`), and a
   standard outcome written beside stored frontline ones is admitted.
 - **`arc store repair-review-roots` keeps working on frontline evidence.** `reviewOutcomeResultDigest` and
-  `reviewOutcomeDispositionContext` read only typed fields of the binding above, and an outcome that fails
-  `validateFrontline`'s checks is refused, as today.
+  `reviewOutcomeDispositionContext` read only typed fields of the binding above, and an outcome that fails those checks
+  is refused, as today.
 
 **Live input.** Live commands refuse the lane value `frontline`, the source `coderabbit-cli`, a response source of kind
 `frontline`, and a `frontline` key in `--lanes`. They accept the flag of § 4. A `skip` invocation stays refused for the
@@ -203,7 +205,8 @@ the four source reasons) stay readable too and are no longer produced.
 
 A review that carries the reason therefore no longer matches a fresh routing. The commands that compare the two refuse,
 as they do for any mismatch. **Where the stored side has the reason, the refusal names the way back**, ahead of any
-other correction, since no other correction makes the two match:
+other correction, at every command below. The older version always finishes such a review, where a correction on this
+version may pass one command and meet the refusal again at the next:
 
 | Command                                                                            | Refused by                                                                            | Remedy today                                                         |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -212,9 +215,9 @@ other correction, since no other correction makes the two match:
 | `arc review local prepare`, on a unit with a reservation                           | `assertReservedLocalObligation`, at first prepare and in `confirmReservedLocalReplay` | none                                                                 |
 | `arc review hosted request`, for an Errand with a finished review at the same head | `ReviewProducerPolicyMismatchError`                                                   | none                                                                 |
 | `arc review respond`, a first response                                             | `ReviewProducerPolicyMismatchError`                                                   | none                                                                 |
+| `arc review respond`, an ordinary or a successor replay                            | the two comparisons in `respond-command.ts`                                           | replay the exact policy request                                      |
 
-A replay of `arc review respond` keeps today's remedy, which is to replay the exact stored policy request. That request
-carries the stored routing, reason included, so it matches.
+
 
 One function builds the remedy from the stored routing, and all of these use it. Its text, with `<wu>` filled in:
 
@@ -273,13 +276,16 @@ on the host, and records the landing link without running the plan.
 - **Replay tokens.** An integration boundary's saved command can carry a token with a frontline part
   (`PrePublicationReplayInputSchema` and its version 2). Decoding drops `lanes.frontline` and `frontlineCeilingHeadSha`
   and keeps the rest. `prePublicationJudgmentMatchesSaved` compares the caller's judgments with what is left.
-- **Saved actions.** Three commands show a boundary's saved action: `arc review status`, through
-  `readUnreservedObligation`; `arc status <wu>`, which prints what `readSubmissionBoundary` returns
-  (`handlers/status/lifecycle.ts`); and `arc active status`, through `recoverPrePublicationBoundary`. Where that action
-  names `arc review frontline resolve -`, or a response with a frontline source, one function replaces it for all three.
-  It gives the action's saved `resumeCommand`, which re-enters pre-publication with the caller's saved judgments and
-  loses only the token's frontline part, as above. An action saved without one gives `arc review pre-publication <wu>`,
-  which derives the action afresh. The stored record is not rewritten.
+- **Saved actions.** Every output that shows a stored boundary shows it through one projection: `arc review status`,
+  through `readUnreservedObligation`; `arc status <wu>`, in text and JSON, which shows what `readSubmissionBoundary`
+  returns (`handlers/status/lifecycle.ts`); `arc active status`, through `recoverPrePublicationBoundary`; and session
+  status, through `projectSubjectBoundary` (`lib/locus/subject-meta.ts`). Where the saved action names
+  `arc review frontline resolve -`, or a response with a frontline source, the projection replaces the whole action with
+  a `continue-pre-publication-review` action that carries only a command. That command is the action's saved
+  `resumeCommand`, which re-enters pre-publication with the caller's saved judgments and loses only the token's
+  frontline part, as above; or, for an action saved without one, `arc review pre-publication <wu>`, which derives the
+  action afresh. A version 1 boundary whose embedded `policy` holds a frontline state or action is shown with `policy`
+  null. The stored record is not rewritten.
 
 ### 8. The request for an Owner-accepted stop
 
@@ -342,8 +348,11 @@ build can regenerate is still cleared and rebuilt.
 **What a change that adds a shape or kind states.** An older build that meets a newer record stops, as it does today.
 That includes its own local review, since its cleanup reads the outcomes of other units' pinned reviews
 (`createNativeLocalSourceSweepRecords`). Merging a `main` that reads the record ends the stop. Each change that adds a
-shape or kind states this limit as its own. A writer that never lands leaves no such `main`, so the change also names
-how a review it has pinned is released, such as from the writer's own build. The first change that adds a kind also
+shape or kind states this limit as its own: what the stopped checkout loses (its local review, which merging `main` may
+repeat), how often it happens, and how it ends. A writer that never lands leaves no such `main`, so the change also
+names how a review it has pinned is released, such as from the writer's own build, and a newer claim that such a branch
+holds is released from the writer's checkout. A path no kind admits keeps a checkout's projection on its old index
+(`refreshProjectionRoot`), so that checkout's files go stale for every owner. The first change that adds a kind also
 brings, before its first write, the way back for a checkout whose projection an abandoned writer has frozen. When a
 claims kind gains a shape, live sessions are asked to merge `main` at that change's merge, since one person's checkouts
 read their claims on different builds. This change writes no shape or kind an older build cannot read.
@@ -364,10 +373,11 @@ the saved checkpoints for:
 - the routing reason `frontline-inactive`.
 
 The search includes a reason known to be present, as a control. It reads the local store refs as they are, without
-fetching onto them, and lists the published ones (`git ls-remote`). A published tip this clone does not hold is read in
-a disposable copy, never fetched onto a local name. If the published refs cannot be listed, the result says its coverage
-is incomplete. Anything found goes to the Owner before the merge. On 2026-12-10 there was nothing. The check does not
-see another clone's in-flight or unsynced records.
+fetching onto them, and lists the published ones at the store's publisher, which is the backing repository when one is
+set (`git ls-remote`). A published tip this clone does not hold is read in a disposable copy, never fetched onto a local
+name. If the published refs cannot be listed, or a listed tip cannot be read, the result says its coverage is
+incomplete. Anything found goes to the Owner before the merge. On 2026-12-10 there was nothing. The check does not see
+another clone's in-flight or unsynced records.
 
 ### 12. One unit, and the decisions an ADR records
 
@@ -432,8 +442,9 @@ the admission checks it keeps stop a mismatched one from backing a repair.
 
 - **In this repository** a checkout takes the new build by merging `main`, which moves the change under review. A
   finished review can then need a repeat, as after any merge of `main` today. Its passes, responses and attestation
-  stay. Live sessions are asked to finish or cancel a running review before that merge. A paused checkout that still
-  names the frontline source in its settings merges `main` when it resumes, before its next code review.
+  stay. When the merge is close, the unit's session has live sessions asked to finish or cancel a running review before
+  they merge `main`, and has each paused checkout that still names the frontline source in its settings told to merge
+  `main` when it resumes, before its next code review.
 - **In an installed project with the frontline method on,** a newer CLI does not move the change, and a review in
   progress carries on, unless its Candidate names a frontline response (§ 6). Where the version number changed, a
   prepared local review takes one more `arc review local prepare`, which rebinds it, before its result is attested. Any
@@ -506,10 +517,13 @@ for the old keys from config validation, and sees the method file listed by `arc
 10. Live commands refuse the lane value `frontline`, the source `coderabbit-cli`, a frontline response source and the
     `frontline` half of `--lanes`, and accept the flag. The request in § 8 records an Owner-accepted stop.
 11. A saved replay token that names both lanes resumes with its standard part. On a boundary whose saved action names
-    the removed command, review status, `arc status <wu>` and `arc active status` each give the action's saved resume
-    command, and `arc review pre-publication <wu>` for an action saved without one.
+    the removed command, or a response with a frontline source, review status, `arc status <wu>` in text and JSON,
+    `arc active status` and session status each give a continue action with the saved resume command, and
+    `arc review pre-publication <wu>` for an action saved without one. A version 1 boundary whose policy holds a
+    frontline state shows `policy` null.
 12. A standard outcome is stored beside frontline ones, and `arc store repair-review-roots` previews and applies a
-    selection over frontline evidence. A frontline outcome whose target differs from its admission's is refused.
+    selection over frontline evidence. A frontline outcome whose duplicated fields agree with its admission but whose
+    operation ID does not re-derive from them is refused.
 13. For a delivery plan, pre-publication selects the same member as the older build does when no frontline pass is owed.
 14. Both ADRs, the sentence in `DEV-RULES.PROJECT` and the register rows are in place.
 15. The check in § 11 has been run close to the merge, and its result, with anything found, has gone to the Owner.
