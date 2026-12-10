@@ -1688,3 +1688,8 @@ spec's own text, carried from the draft.
    (`analyzeAvailableBase`). The primary checkout's base is level with the remote's, so the agenda's sync prefix does not
    end in a command.
 3. F1: § The bar includes the code remote's local work, as it does the pull's.
+
+**Fix check, round 1 since pass 2** (decision 95), launched 11:43 am CT on 2026-12-10: headless Codex on a fresh
+disposable clone at `d439cfc094` (`main`). Checks spec `29463aad….md` against `28392f39….md`, draft unchanged; prompt
+`9cdac0f9….md`. Supplied: both specs, the draft, pass 2's findings as reported, raw measurement records, and each
+change by locus.
