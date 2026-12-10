@@ -1,10 +1,10 @@
 /** A local review prepared through the built CLI, for tests that run commands in its root. */
-import { rm, writeFile } from "node:fs/promises";
+import { access, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect } from "vitest";
 
 import { cleanupTempDir, commitAll, createTempRepo, git, runArcNoTty, runArcWithStdin } from "../e2e/helpers.js";
-import type { PreparedLocalReview } from "./in-process-review.js";
+import { localReviewResult, type PreparedLocalReview } from "./in-process-review.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
 
 const workUnit = "review-root";
@@ -61,3 +61,11 @@ export async function prepareReviewRoot(options: { omitClearScript?: boolean } =
 }
 
 export type ReviewRootFixture = Awaited<ReturnType<typeof prepareReviewRoot>>;
+
+export async function attestAndExpectReleased({ author, checkout, prepared }: ReviewRootFixture): Promise<void> {
+  const request = { ...localReviewResult(prepared, "review-root-run", []), operationRef: prepared.operationRef };
+  const result = await runArcWithStdin(["review", "local", "attest", "-"], author, JSON.stringify(request));
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ state: "attested-current", nextAction: "reduce" });
+  await expect(access(checkout)).rejects.toMatchObject({ code: "ENOENT" });
+}

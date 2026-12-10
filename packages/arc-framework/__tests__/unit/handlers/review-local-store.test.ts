@@ -73,7 +73,7 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
   let currentHead = head;
   const checkout = await createReviewCheckout(h, { script: [
     { match: ["reset", "--hard"], responses: [{ stdout: "" }] },
-    { match: ["clean", "-fdx"], responses: [{ stdout: "" }] },
+    { match: ["clean", "-ffdx"], responses: [{ stdout: "" }] },
     { match: { prefix: ["worktree", "remove"] }, responses: [async ({ args }) => {
       const root = args[2]; if (root === undefined) throw new Error("Expected materialization path");
       materialized.delete(root); await rm(root, { recursive: true, force: true }); return { stdout: "" };

@@ -59,7 +59,7 @@ export class RepositoryLocalReviewSourceSweepAdapter {
     const reviewRoot = join(commonDir, ...LOCAL_REVIEW_ROOT_SEGMENTS, operationId);
     if (await pathExists(reviewRoot)) {
       await git(this.exec, reviewRoot, ["reset", "--hard"]);
-      await git(this.exec, reviewRoot, ["clean", "-fdx"]);
+      await git(this.exec, reviewRoot, ["clean", "-ffdx"]);
       await git(this.exec, this.cwd, ["worktree", "remove", reviewRoot]);
     } else {
       await git(this.exec, this.cwd, ["worktree", "prune"]);
