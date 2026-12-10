@@ -5050,6 +5050,24 @@
 
 - _Captured during:_ Errand `review-proof-reviewed-base` (the Owner approved the capture, 2026-12-10, 12:11 pm CT).
 
+### `[ ]` **Say how to go on when a CLI version change refuses a finished local review**
+- _Created:_ `2026-12-10`
+- _Id:_ `c1d31655`
+
+- _Observation:_ `arc review local prepare` binds the review to `arc-cli/<version>` (`local-prepare-composition.ts`). If
+  the CLI's version changes before the finished result is submitted, `arc review local attest` refuses with "local
+  review attestation authority mismatch" and no remedy (`local-attest-command.ts`). The way on exists but nothing says
+  so: the same prepare request again rebinds the operation to the new version, and the finished result is then accepted.
+  Prepare itself answers `launch-review`, which `code-review.md` takes as an order to run the evaluator again, so a
+  person repeats a review they already have. Any version change does this; the package version has been `0.1.0` since
+  April, so the first release that changes it brings the case.
+- _Approach:_ Where only the runtime identity differs, give attest's refusal a remedy: rerun prepare with the same
+  request, then submit the same result for the same operation. Cover it with a test that changes the version between the
+  evaluator's finish and attest, with one evaluator run; `local-prepare-member.test.ts` already covers the rebinding.
+- _Files:_ `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts`,
+  `packages/arc-framework/src/handlers/review.ts`
+- _Captured during:_ `frontline-lane-removal`'s fifth design review, its fix check (the Owner, 2026-12-10, 12:51 pm CT)
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
