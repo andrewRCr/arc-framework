@@ -334,7 +334,8 @@ Four more cases:
 - **In an installed project that turned the frontline method on,** a newer CLI does not move the change, and a review in
   progress carries on. Where the version number changed, a prepared local review takes one more `arc review local
   prepare`, which rebinds it to the new version, before its finished result is attested; the review is not repeated
-  (`local-prepare-member.test.ts` covers it today).
+  (`local-prepare-member.test.ts` covers it today). Any version change does this today, and the refusal does not say so;
+  the capture `c1d31655` (personal, an Errand) is for that.
 - **In an installed project on the shipped default,** the method off, the review may have to be finished on the old
   build.
 
