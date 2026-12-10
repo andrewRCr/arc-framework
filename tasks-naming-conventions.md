@@ -369,16 +369,16 @@ and its coverage search comes back empty. The convention and the three ADR chang
 - _Outcome:_ The rule is in § Documentation style. The `README.md` had one occurrence left, since `main` had removed the
   other. Commit `7aa8b9c3f7`.
 
-### `[ ]` **5.3 The new ADR, the ADR-021 amendment and the ADR-022 correction and amendment — § 11, § 7**
+### `[x]` **5.3 The new ADR, the ADR-021 amendment and the ADR-022 correction and amendment — § 11, § 7**
 
 - _Goal:_ A new ADR records the `{TYPE}.{QUALIFIER}` convention and its alternatives, ADR-021's amendment records
   "design unit" with its alternatives and reach, and ADR-022 carries its slug correction and dated amendment.
 
-    - `[ ]` 5.3.a The new ADR
+    - `[x]` 5.3.a The new ADR
 
-    - `[ ]` 5.3.b The ADR-021 amendment
+    - `[x]` 5.3.b The ADR-021 amendment
 
-    - `[ ]` 5.3.c ADR-022
+    - `[x]` 5.3.c ADR-022
 
 - _Outcome:_ ADR-044 is written as Proposed, so its Status becomes Accepted with its date before the merge. Commit
   `c87b98541d`.
