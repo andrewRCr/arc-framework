@@ -2038,3 +2038,6 @@ with a finding on its cause, so the text was cut back rather than repaired again
   § 8, limits table). Reproduced on reftable: a process's only reflog entry took its first, unlogged transaction's time.
 
 Trend: discovering at pass 2; material causes, pass 1: 6 → 0, pass 2: 1 → 1 → 0. The loop ends at its cap.
+
+**Pass 2 recorded** with `arc review adversarial record` as `task-generation` 2 (`sha256:350fb182…`), with both fix-check
+rounds' sets and stop reason `cap-exhausted`. Every fold is a local correction or a cut-back, so the stage may advance.
