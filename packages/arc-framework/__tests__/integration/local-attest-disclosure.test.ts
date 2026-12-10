@@ -1,0 +1,263 @@
+/** Attest records a complete local result only with a disclosure it can label, and an acceptance where one is owed. */
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
+import { OwnerIdentitySchema } from "../../src/lib/store/identity.js";
+import { createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
+import type { EvaluatorDisclosure } from "../../src/scripts/review-gate/core/evaluator-disclosure.js";
+import type { LocalReviewState } from "../../src/scripts/review-gate/core/operation-state-schema.js";
+import { LocalForwardReviewReceiptStore } from "../../src/scripts/review-gate/hosts/local/receipt-store.js";
+import { attestLocalReviewCommand, type LocalAttestDependencies } from "../../src/scripts/review-gate/runtime/local-attest-command.js";
+import { readLocalReviewReceipts } from "../../src/scripts/review-gate/runtime/local-outcome-receipts.js";
+import { answeredStatements, evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { createLocalContinuationFixture } from "../fixtures/local-review-continuation.js";
+import { nativeLocalReview } from "../fixtures/native-local-review.js";
+
+const NOTE = "Keep the retry loop.";
+const ACCEPTED_AT = "2026-12-10T20:00:00Z";
+
+interface Route {
+  state: LocalReviewState;
+  dependencies: LocalAttestDependencies;
+  /** Everything a stop must leave as prepare left it. */
+  recorded(): Promise<unknown>;
+}
+
+async function ledgerRoute(fixture?: Awaited<ReturnType<typeof createLocalContinuationFixture>>): Promise<Route & {
+  fixture: Awaited<ReturnType<typeof createLocalContinuationFixture>>;
+}> {
+  const local = fixture ?? await createLocalContinuationFixture();
+  const root = await mkdtemp(join(tmpdir(), "arc-attest-disclosure-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const commonDir = join(root, "common.git");
+  await mkdir(commonDir, { recursive: true });
+  const publisher = new RepositoryGitCommonStatePublisher(async () => ({ stdout: `${commonDir}\n` }), root);
+  const state = local.original;
+  const dependencies: LocalAttestDependencies = {
+    withLocalReviewLock: action => action(),
+    operationStore: local.dependencies.operationStore,
+    sourceStore: local.dependencies.sourceStore,
+    receiptStore: new LocalForwardReviewReceiptStore(publisher, state.repositoryId),
+    resolveAuthority: async (evaluator, member, admission) =>
+      (await local.dependencies.resolveAuthority(evaluator, member, admission)).authority,
+    resolveGuidanceDigest: async () => state.guidanceDigest,
+    confirmTarget: target => local.dependencies.confirmTarget(target),
+    inspectMaterialization: async () => "materialized",
+    releaseMaterialization: vi.fn(async () => {}),
+    now: () => "2026-12-10T19:00:00Z",
+  };
+  return { fixture: local, state, dependencies, recorded: async () => ({
+    receipts: await dependencies.receiptStore.readReceipts(state.targetId),
+    operations: structuredClone([...local.operations.entries()]),
+  }) };
+}
+
+async function storedRoute(): Promise<Route> {
+  const h = await nativeLocalReview();
+  onTestFinished(h.cleanup);
+  const dependencies: LocalAttestDependencies = {
+    workItem: h.primary.reference.owner, outcomes: h.outcomes, operationStore: h.operations,
+    sourceStore: h.prepared.dependencies.sourceStore,
+    receiptStore: new LocalForwardReviewReceiptStore(h.publisher, h.state.repositoryId),
+    withLocalReviewLock: action => action(),
+    resolveAuthority: async (evaluator, member, admission) =>
+      (await h.prepared.dependencies.resolveAuthority(evaluator, member, admission)).authority,
+    resolveGuidanceDigest: async () => h.state.guidanceDigest, confirmTarget: h.prepared.dependencies.confirmTarget,
+    inspectMaterialization: async () => "materialized", releaseMaterialization: vi.fn(async () => {}),
+    now: () => h.prepared.dependencies.now(),
+  };
+  return { state: h.state, dependencies, recorded: async () => ({
+    outcome: await h.outcomes.read(h.state.operationId),
+    operations: await h.operations.readOperationSnapshot(),
+  }) };
+}
+
+const routes = [["the stored route", storedRoute], ["the in-repository route", ledgerRoute]] as const;
+
+function request(state: LocalReviewState, disclosure?: EvaluatorDisclosure, acceptance?: Record<string, string>) {
+  return { schemaVersion: 1, operationId: state.operationId,
+    result: { status: "complete", result: "clean", evaluatorIdentity: state.request.evaluatorIdentity,
+      reviewRunId: "run-1", applicabilityId: null, findings: [], ...(disclosure === undefined ? {} : { disclosure }) },
+    ...(acceptance === undefined ? {} : { acceptance }) };
+}
+
+function withoutWorkedIn() {
+  const { workedIn: _unanswered, ...statements } = answeredStatements();
+  void _unanswered;
+  return statements;
+}
+
+const separationFailure = evaluatorDisclosure({ given: [{ kind: "preferred-fixes", note: NOTE }] });
+
+const stops: [string, EvaluatorDisclosure | undefined, string, string][] = [
+  ["no disclosure", undefined, "disclosure-missing", "complete-disclosure"],
+  ["an unanswered statement", { statements: withoutWorkedIn() }, "disclosure-missing", "complete-disclosure"],
+  ["a statement the evaluator cannot say", evaluatorDisclosure({ given: "cannot-say" }), "disclosure-missing",
+    "complete-disclosure"],
+  ["a contributor that cannot say", { ...evaluatorDisclosure(), contributors: [{ reviewRunId: "chunk-1",
+    statements: answeredStatements({ workedOnChange: "cannot-say" }) }] }, "disclosure-missing", "complete-disclosure"],
+  ["a fork of the authoring session", evaluatorDisclosure({ workedOnChange: true }), "author-run", "rerun-review"],
+  ["a preferred fix in the brief", separationFailure, "separation-failure", "accept-or-rerun"],
+  ["the author's notes, pointed to by the caller", evaluatorDisclosure({ sessionFiles: [{ name: "notes.md",
+    origins: ["caller"], note: "The session's plan." }] }), "separation-failure", "accept-or-rerun"],
+];
+
+describe.each(routes)("on %s", (_route, open) => {
+  it.each(stops)("stops %s before recording anything", async (_case, disclosure, state, nextAction) => {
+    const route = await open();
+    const before = await route.recorded();
+    const stopped = await attestLocalReviewCommand(request(route.state, disclosure), route.dependencies);
+    expect(stopped).toMatchObject({ state, nextAction, payload: { operationId: route.state.operationId,
+      condition: expect.any(String), continuations: expect.arrayContaining([expect.any(String)]),
+      disclosureLine: expect.any(String) } });
+    expect("resultDigest" in stopped.payload).toBe(state === "separation-failure");
+    expect(await route.recorded()).toEqual(before);
+    expect(route.dependencies.releaseMaterialization).not.toHaveBeenCalled();
+  });
+
+  it("records a separation failure with the Owner's acceptance of the digest its stop carried", async () => {
+    const route = await open();
+    const stopped = await attestLocalReviewCommand(request(route.state, separationFailure), route.dependencies);
+    const resultDigest = (stopped.payload as { resultDigest: string }).resultDigest;
+    const acceptance = { acceptedBy: route.state.request.authorIdentity, acceptedAt: ACCEPTED_AT, resultDigest };
+    const accepted = request(route.state, separationFailure, acceptance);
+    const recorded = await attestLocalReviewCommand(accepted, route.dependencies);
+    expect(recorded).toMatchObject({ state: "attested-current", payload: { disclosureLine:
+      expect.stringContaining(`separation-failure, accepted by ${acceptance.acceptedBy} at ${ACCEPTED_AT}`) } });
+    const receipts = await readLocalReviewReceipts(route.dependencies, route.state.targetId);
+    expect(receipts.receipts.map(receipt => receipt.disclosure)).toEqual([
+      { ...separationFailure, label: "separation-failure", acceptance }]);
+    expect(await attestLocalReviewCommand(accepted, route.dependencies)).toMatchObject({ state: "attested-current",
+      payload: { disclosureLine: (recorded.payload as { disclosureLine: string }).disclosureLine } });
+    await expect(attestLocalReviewCommand(request(route.state, separationFailure), route.dependencies))
+      .rejects.toThrow("already has a terminal receipt");
+  });
+
+  it("replays a recorded result and refuses a retry whose disclosure differs, an incomplete one included", async () => {
+    const route = await open();
+    const independent = evaluatorDisclosure({ sessionFiles: [{ name: "AGENTS.md", origins: ["harness"] }] });
+    const first = await attestLocalReviewCommand(request(route.state, independent), route.dependencies);
+    expect(first).toMatchObject({ state: "attested-current",
+      payload: { disclosureLine: expect.stringMatching(/^independent\. Session files: AGENTS.md \(harness\)/u) } });
+    expect(await attestLocalReviewCommand(request(route.state, independent), route.dependencies)).toMatchObject({
+      state: "attested-current", payload: { disclosureLine: (first.payload as { disclosureLine: string }).disclosureLine } });
+    for (const differing of [evaluatorDisclosure(), evaluatorDisclosure({ given: "cannot-say" }), undefined]) {
+      await expect(attestLocalReviewCommand(request(route.state, differing), route.dependencies))
+        .rejects.toThrow("already has a terminal receipt");
+    }
+  });
+});
+
+describe("an acceptance", () => {
+  async function stoppedDigest(route: Route): Promise<string> {
+    const stopped = await attestLocalReviewCommand(request(route.state, separationFailure), route.dependencies);
+    return (stopped.payload as { resultDigest: string }).resultDigest;
+  }
+
+  it("of one prepared review stops another with that review's own digest", async () => {
+    const first = await ledgerRoute();
+    const acceptance = { acceptedBy: "author-1", acceptedAt: ACCEPTED_AT, resultDigest: await stoppedDigest(first) };
+    const moved = await first.fixture.moveHead();
+    const second = await attestLocalReviewCommand(request(moved, separationFailure, acceptance), first.dependencies);
+    expect(second).toMatchObject({ state: "separation-failure" });
+    expect((second.payload as { resultDigest: string }).resultDigest).not.toBe(acceptance.resultDigest);
+  });
+
+  it("for one work item stops the same operation keyed under another", async () => {
+    const route = await ledgerRoute();
+    const workItem = (name: string) => OwnerIdentitySchema.parse({ type: "work-item", name });
+    route.dependencies.workItem = workItem("first");
+    const acceptance = { acceptedBy: "author-1", acceptedAt: ACCEPTED_AT, resultDigest: await stoppedDigest(route) };
+    route.dependencies.workItem = workItem("second");
+    const other = await attestLocalReviewCommand(request(route.state, separationFailure, acceptance), route.dependencies);
+    expect(other).toMatchObject({ state: "separation-failure" });
+    expect((other.payload as { resultDigest: string }).resultDigest).not.toBe(acceptance.resultDigest);
+  });
+
+  it("from anyone but the active local identity is invalid input", async () => {
+    const route = await ledgerRoute();
+    const acceptance = { acceptedBy: "someone-else", acceptedAt: ACCEPTED_AT, resultDigest: await stoppedDigest(route) };
+    await expect(attestLocalReviewCommand(request(route.state, separationFailure, acceptance), route.dependencies))
+      .rejects.toMatchObject({ code: "invalid-input", message: expect.stringMatching(/not the active local identity/u) });
+  });
+
+  it("sent with an independent result is invalid input", async () => {
+    const route = await ledgerRoute();
+    const acceptance = { acceptedBy: "author-1", acceptedAt: ACCEPTED_AT, resultDigest: `sha256:${"a".repeat(64)}` };
+    await expect(attestLocalReviewCommand(request(route.state, evaluatorDisclosure(), acceptance), route.dependencies))
+      .rejects.toMatchObject({ code: "invalid-input", message: expect.stringMatching(/only to a separation failure/u) });
+  });
+
+  it.each<[string, EvaluatorDisclosure, string]>([
+    ["a missing answer", evaluatorDisclosure({ workedIn: "cannot-say" }), "disclosure-missing"],
+    ["an author's run", evaluatorDisclosure({ workedOnChange: true, given: [{ kind: "preferred-fixes", note: NOTE }] }),
+      "author-run"],
+  ])("never records %s", async (_case, disclosure, state) => {
+    const route = await ledgerRoute();
+    const acceptance = { acceptedBy: "author-1", acceptedAt: ACCEPTED_AT, resultDigest: await stoppedDigest(route) };
+    expect(await attestLocalReviewCommand(request(route.state, disclosure, acceptance), route.dependencies))
+      .toMatchObject({ state });
+  });
+
+  it.each([["a commit", { headSha: "e".repeat(40), headTree: "e".repeat(40) }],
+    ["base moving", { diffBaseSha: "9".repeat(40), diffBaseTree: "9".repeat(40) }]])(
+    "after the target moved by %s answers stale-target", async (_case, moved) => {
+      const route = await ledgerRoute();
+      const acceptance = { acceptedBy: "author-1", acceptedAt: ACCEPTED_AT, resultDigest: await stoppedDigest(route) };
+      const { targetId: _old, ...coordinates } = route.state.target;
+      void _old;
+      const currentTarget = createReviewTarget({ ...coordinates, ...moved });
+      route.dependencies.confirmTarget = async attemptedTarget => ({ state: "stale-target", attemptedTarget, currentTarget });
+      expect(await attestLocalReviewCommand(request(route.state, separationFailure, acceptance), route.dependencies))
+        .toMatchObject({ state: "stale-target", payload: { receiptRecorded: false, currentTarget } });
+      expect(await readLocalReviewReceipts(route.dependencies, route.state.targetId)).toMatchObject({ receipts: [] });
+    });
+});
+
+describe("refusals attest made before disclosures still come first", () => {
+  it.each(["partial", "unavailable", "failed"] as const)("a %s result is not attestable", async (status) => {
+    const route = await ledgerRoute();
+    const sent = request(route.state, separationFailure);
+    expect(await attestLocalReviewCommand({ ...sent, result: { ...sent.result, status, result: null } },
+      route.dependencies)).toMatchObject({ state: "not-attestable" });
+  });
+
+  it("an evaluator that never returned is attested as unavailable with no disclosure", async () => {
+    const route = await ledgerRoute();
+    const before = await route.recorded();
+    const unavailable = { ...request(route.state).result, status: "unavailable", result: null };
+    const attested = await attestLocalReviewCommand({ ...request(route.state), result: unavailable }, route.dependencies);
+    expect(attested).toMatchObject({ state: "not-attestable", nextAction: "rerun-review",
+      payload: { result: { status: "unavailable" } } });
+    expect((attested.payload as { result: object }).result).not.toHaveProperty("disclosure");
+    expect(await route.recorded()).toEqual(before);
+    expect(route.dependencies.releaseMaterialization).toHaveBeenCalledWith(route.state.operationId);
+  });
+
+  it.each<[string, (dependencies: LocalAttestDependencies, state: LocalReviewState) => void, unknown]>([
+    ["an expired root", deps => { deps.inspectMaterialization = async () => "absent"; }, { state: "expired" }],
+    ["a stale target", (deps, state) => { deps.confirmTarget = async () => ({ state: "stale-target",
+      attemptedTarget: state.target, currentTarget: { ...state.target, headSha: "f".repeat(40) } } as never); },
+    { state: "stale-target" }],
+  ])("%s", async (_case, change, expected) => {
+    const route = await ledgerRoute();
+    change(route.dependencies, route.state);
+    expect(await attestLocalReviewCommand(request(route.state, separationFailure), route.dependencies))
+      .toMatchObject(expected as object);
+  });
+
+  it.each<[string, (dependencies: LocalAttestDependencies) => void, RegExp]>([
+    ["an authority mismatch", deps => { const resolve = deps.resolveAuthority; deps.resolveAuthority = async (...args) =>
+      ({ ...await resolve(...args), authorIdentity: "another-author" }); }, /authority mismatch/u],
+    ["a guidance mismatch", deps => { deps.resolveGuidanceDigest = async () => `sha256:${"9".repeat(64)}`; },
+      /guidance changed/u],
+  ])("%s", async (_case, change, message) => {
+    const route = await ledgerRoute();
+    change(route.dependencies);
+    await expect(attestLocalReviewCommand(request(route.state), route.dependencies)).rejects.toThrow(message);
+  });
+});

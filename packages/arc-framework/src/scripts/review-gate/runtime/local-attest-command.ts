@@ -6,7 +6,7 @@ import { bindEndedLocalReview } from "./local-outcome-source.js";
 import { publishLocalReviewReceipt, readLocalReviewReceipts } from "./local-outcome-receipts.js";
 import { NativeReviewOperationRefSchema, nativeReviewOperationReferenceMatches } from "../core/review-operation-reference.js";
 
-import { canonicalize } from "../../../lib/kernel/index.js";
+import { canonicalize, type CanonicalDigest } from "../../../lib/kernel/index.js";
 import {
   ReviewIdentifierSchema,
   type ReviewReceiptV2,
@@ -17,6 +17,7 @@ import { assertLocalReviewClaimBinding } from "../core/local-operation.js";
 import {
   LocalReviewEvaluatorResultSchema,
   normalizeLocalReviewResult,
+  type NormalizedLocalReviewResult,
 } from "../core/local-review-result.js";
 import type { LocalReviewAuthority } from "../core/local-review-authority.js";
 import type { LocalReviewState } from "../core/operation-state-schema.js";
@@ -39,7 +40,16 @@ import {
 } from "../core/version-conflict.js";
 import type { LocalTargetConfirmation } from "../hosts/local/repository-target.js";
 import { renderRecordedDisclosureLine } from "./evaluator-disclosure-line.js";
-import { createLocalReviewReceipt } from "./local-attestation.js";
+import { createLocalReviewReceipt, type LocalReviewReceiptInput } from "./local-attestation.js";
+import {
+  checkLocalAttestDisclosure,
+  LocalAttestDisclosureInputError,
+  recordableDisclosure,
+  separationAcceptanceDigest,
+  UNRECORDABLE,
+} from "./local-attest-disclosure.js";
+import { SeparationAcceptanceSchema } from "../core/evaluator-disclosure.js";
+import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import type { DeliveryLocalReviewAdmission } from "../policy/delivery-local-review-admission.js";
 
 export const LocalAttestRequestSchema = z.strictObject({
@@ -47,11 +57,15 @@ export const LocalAttestRequestSchema = z.strictObject({
   operationId: ReviewIdentifierSchema,
   operationRef: NativeReviewOperationRefSchema.optional(),
   result: LocalReviewEvaluatorResultSchema,
+  /** The Owner's acceptance of a result a `separation-failure` stop returned, naming the stop's digest. */
+  acceptance: SeparationAcceptanceSchema.optional(),
 }).refine(request => request.operationRef === undefined
   || nativeReviewOperationReferenceMatches(request.operationRef, request.operationId),
 { path: ["operationRef"], message: "reference must match the requested operation" });
 
 export interface LocalAttestDependencies {
+  /** The work item the invocation's store keys the operation under, where it keys it under one. */
+  workItem?: OwnerIdentity;
   /** Encode source locators under the invocation's selected storage arm. */
   bindSourceReference?: ReviewSourceReferenceBinding;
   withLocalReviewLock<T>(action: () => Promise<T>): Promise<T>;
@@ -119,6 +133,44 @@ async function publishAttestReceipt(dependencies: LocalAttestDependencies, state
   return published;
 }
 
+type AttestRequest = z.infer<typeof LocalAttestRequestSchema>;
+type AttestReceiptInput = Omit<LocalReviewReceiptInput, "disclosure">;
+
+/** Compose the receipt a request would record; an unrecordable disclosure composes one no recorded receipt equals. */
+function composeAttestReceipt(request: AttestRequest, dependencies: LocalAttestDependencies, input: AttestReceiptInput):
+  { receipt: ReviewReceiptV2; recordable: boolean; resultDigest: CanonicalDigest } {
+  const resultDigest = separationAcceptanceDigest({ operationId: request.operationId,
+    ...(dependencies.workItem === undefined ? {} : { workItem: dependencies.workItem }) }, input.result);
+  const disclosure = recordableDisclosure(input.result, request.acceptance, resultDigest);
+  const recordable = disclosure !== UNRECORDABLE;
+  return { receipt: createLocalReviewReceipt({ ...input, ...(recordable ? { disclosure } : {}) }), recordable,
+    resultDigest };
+}
+
+function sameReceipt(recorded: ReviewReceiptV2, composed: ReturnType<typeof composeAttestReceipt>): boolean {
+  return composed.recordable && canonicalize(recorded) === canonicalize(composed.receipt);
+}
+
+const STOP_NEXT_ACTIONS = {
+  "disclosure-missing": "complete-disclosure", "author-run": "rerun-review", "separation-failure": "accept-or-rerun",
+} as const;
+
+/** Check the disclosure last before publication, returning the stop envelope when the result cannot be recorded. */
+function disclosureStop(request: AttestRequest, persistedVersion: number, result: NormalizedLocalReviewResult,
+  resultDigest: CanonicalDigest, activeIdentity: string): z.infer<typeof LocalAttestEnvelopeSchema> | null {
+  let stop;
+  try {
+    stop = checkLocalAttestDisclosure({ result, acceptance: request.acceptance, resultDigest, activeIdentity });
+  } catch (error) {
+    if (error instanceof LocalAttestDisclosureInputError) throw new LocalAttestCommandError("invalid-input", error.message);
+    throw error;
+  }
+  if (stop === null) return null;
+  const { state, ...payload } = stop;
+  return LocalAttestEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-local-attest", diagnostics: [], state,
+    nextAction: STOP_NEXT_ACTIONS[state], payload: { operationId: request.operationId, persistedVersion, ...payload } });
+}
+
 /** Load one immutable operation and project non-attestable results without side effects. */
 export async function attestLocalReviewCommand(
   requestInput: unknown,
@@ -159,11 +211,11 @@ async function replayEndedLocalAttestation(request: z.infer<typeof LocalAttestRe
       state: "terminal-operation", nextAction: "rerun-review", payload: base });
   }
   const retained = await replay.readRetainedSource();
-  const receipt = createLocalReviewReceipt({ target, requirement,
+  const composed = composeAttestReceipt(request, dependencies, { target, requirement,
     carrier: { target, request: local.request, attestation: local.attestation }, result,
     runtimeIdentity: local.attestation.runtimeIdentity, attestationMechanism: local.attestation.mechanism,
     sourceDigest: local.sourceDigest, guidanceDigest: local.guidanceDigest });
-  if (canonicalize(receipt) !== canonicalize(local.receipt)) {
+  if (!sameReceipt(local.receipt, composed)) {
     throw new LocalAttestCommandError("corrupt-state", "local review operation already has a terminal receipt");
   }
   if (retained !== null) await dependencies.releaseMaterialization(request.operationId);
@@ -300,7 +352,7 @@ async function attestLocalReviewFromWorkingState(
     || source.targetId !== state.targetId) {
     throw new LocalAttestCommandError("corrupt-state", "local review source snapshot mismatch");
   }
-  const receipt = createLocalReviewReceipt({
+  const composed = composeAttestReceipt(request, dependencies, {
     target: state.target,
     requirement: state.requirement,
     carrier: {
@@ -314,8 +366,9 @@ async function attestLocalReviewFromWorkingState(
     sourceDigest: state.sourceDigest,
     guidanceDigest: state.guidanceDigest,
   });
+  const receipt = composed.receipt;
   if (existing !== undefined) {
-    if (canonicalize(existing) !== canonicalize(receipt)) {
+    if (!sameReceipt(existing, composed)) {
       throw new LocalAttestCommandError("corrupt-state", "local review operation already has a terminal receipt");
     }
     const replay = await publishAttestReceipt(dependencies, state, receipt, ledger.ledgerVersion);
@@ -409,6 +462,8 @@ async function attestLocalReviewFromWorkingState(
   if (guidanceDigest !== state.guidanceDigest) {
     throw new LocalAttestCommandError("corrupt-state", "local review delivered guidance changed");
   }
+  const stop = disclosureStop(request, persisted.version, result, composed.resultDigest, authority.authorIdentity);
+  if (stop !== null) return stop;
   const appended = await publishAttestReceipt(dependencies, state, receipt, ledger.ledgerVersion);
   await dependencies.releaseMaterialization(request.operationId);
   const afterAppend = await dependencies.confirmTarget(state.target);

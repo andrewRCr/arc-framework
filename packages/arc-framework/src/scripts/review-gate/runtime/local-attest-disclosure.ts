@@ -1,0 +1,127 @@
+/** What attest does with a complete result's disclosure: keep it in the receipt, or stop before recording. */
+
+import { canonicalDigest, type CanonicalDigest } from "../../../lib/kernel/index.js";
+import type { OwnerIdentity } from "../../../lib/store/identity.js";
+import {
+  completeEvaluatorDisclosure,
+  deriveEvaluatorLabel,
+  type EvaluatorStatements,
+  type RecordedEvaluatorDisclosure,
+  type SeparationAcceptance,
+} from "../core/evaluator-disclosure.js";
+import type { NormalizedLocalReviewResult } from "../core/local-review-result.js";
+import { renderEvaluatorDisclosureLine } from "./evaluator-disclosure-line.js";
+
+/** A disclosure attest has to stop for, so no receipt may hold it. */
+export const UNRECORDABLE = Symbol("unrecordable disclosure");
+
+/** The coordinates an acceptance is bound to beside the result itself. */
+export interface AcceptanceBinding {
+  operationId: string;
+  /** The work item whose store keys the operation, where one does. */
+  workItem?: OwnerIdentity;
+}
+
+/**
+ * Digest one result on one prepared review, so an acceptance of it records nothing else.
+ *
+ * @param binding - The prepared review's operation and, where the store keys it under one, its work item
+ * @param result - The result as normalization returns it, bindings and disclosure included
+ * @returns The digest a stop carries and an acceptance must name
+ */
+export function separationAcceptanceDigest(binding: AcceptanceBinding, result: NormalizedLocalReviewResult):
+  CanonicalDigest {
+  return canonicalDigest({ domain: "arc.review.separation-acceptance/v1", operationId: binding.operationId,
+    workItem: binding.workItem ?? null, result });
+}
+
+/**
+ * Decide what a receipt keeps of a result's disclosure, before any refusal or comparison.
+ *
+ * @param result - The normalized result
+ * @param acceptance - The acceptance the request carried, if any
+ * @param resultDigest - This result's digest on this prepared review
+ * @returns The member to record, undefined for a result that disclosed nothing, or UNRECORDABLE
+ */
+export function recordableDisclosure(result: NormalizedLocalReviewResult, acceptance: SeparationAcceptance | undefined,
+  resultDigest: CanonicalDigest): RecordedEvaluatorDisclosure | undefined | typeof UNRECORDABLE {
+  if (result.disclosure === undefined) return undefined;
+  const complete = completeEvaluatorDisclosure(result.disclosure);
+  const label = deriveEvaluatorLabel(result.disclosure);
+  if (complete === null || label === null || label === "author-run") return UNRECORDABLE;
+  if (label === "independent") return acceptance === undefined ? { ...complete, label } : UNRECORDABLE;
+  return acceptance?.resultDigest === resultDigest ? { ...complete, label, acceptance } : UNRECORDABLE;
+}
+
+/** A stop attest returns instead of recording. */
+export interface LocalAttestDisclosureStop {
+  state: "disclosure-missing" | "author-run" | "separation-failure";
+  condition: string;
+  continuations: string[];
+  disclosureLine: string;
+  resultDigest?: CanonicalDigest;
+}
+
+/** Why a disclosure cannot be recorded as returned, as attest's final check finds it. */
+export class LocalAttestDisclosureInputError extends Error {}
+
+const RERUN_SAME_KIND = "Or rerun the review: `arc review local prepare`, called again, returns this pending review "
+  + "with its stored instructions for a fresh evaluator of the same kind, whose result is attested here under its own "
+  + "`reviewRunId`. For another kind of evaluator, cancel this review and prepare it again.";
+
+function unanswered(statements: EvaluatorStatements): string[] {
+  return (["sessionFiles", "otherReviews", "workedIn", "given", "workedOnChange"] as const)
+    .flatMap(name => statements[name] === undefined ? [`\`${name}\` unanswered`]
+      : statements[name] === "cannot-say" ? [`\`${name}\` answered "cannot-say"`] : []);
+}
+
+function missingAnswers(result: NormalizedLocalReviewResult): string {
+  const disclosure = result.disclosure;
+  if (disclosure === undefined) return "The result carries no disclosure.";
+  const accounts = [["the evaluator", disclosure.statements] as const,
+    ...(disclosure.contributors ?? []).map(({ reviewRunId, statements }) => [`contributor ${reviewRunId}`, statements] as const)];
+  const gaps = accounts.flatMap(([who, statements]) => unanswered(statements).map(gap => `${who} left ${gap}`));
+  return `The disclosure is incomplete: ${gaps.join("; ")}.`;
+}
+
+/**
+ * Check a complete result's disclosure, last before its receipt is published.
+ *
+ * @param input - The normalized result, the request's acceptance, the digest, and the active local identity
+ * @returns The stop to return, or null when the result may be recorded
+ * @throws LocalAttestDisclosureInputError for an acceptance from someone other than the active local identity, or for
+ * an acceptance sent with a result that needs none
+ */
+export function checkLocalAttestDisclosure(input: {
+  result: NormalizedLocalReviewResult;
+  acceptance?: SeparationAcceptance;
+  resultDigest: CanonicalDigest;
+  activeIdentity: string;
+}): LocalAttestDisclosureStop | null {
+  const { result, acceptance, resultDigest } = input;
+  const disclosureLine = renderEvaluatorDisclosureLine(result.disclosure);
+  const label = result.disclosure === undefined ? null : deriveEvaluatorLabel(result.disclosure);
+  if (label === null) return { state: "disclosure-missing", condition: missingAnswers(result), disclosureLine,
+    continuations: ["Ask the evaluator for the missing answers, then attest its result again with them.",
+      "Where it cannot give them, rerun the review. `arc review local prepare`, called again, returns this pending "
+        + "review with its stored instructions for a fresh evaluator of the same kind."] };
+  if (label === "author-run") return { state: "author-run", disclosureLine,
+    condition: "The disclosure shows an author's run: an evaluator worked on the change, or continues a conversation "
+      + "that did. It cannot count, and no acceptance can make it count.",
+    continuations: ["Rerun the review with an evaluator that did not work on the change. `arc review local prepare`, "
+      + "called again, returns this pending review with its stored instructions; for another kind of evaluator, cancel "
+      + "this review and prepare it again."] };
+  if (label === "independent") {
+    if (acceptance !== undefined) throw new LocalAttestDisclosureInputError("an acceptance applies only to a separation failure");
+    return null;
+  }
+  if (acceptance?.resultDigest !== resultDigest) return { state: "separation-failure", disclosureLine, resultDigest,
+    condition: "The disclosure shows the caller's reasoning reached the evaluator, so the result counts only with the "
+      + "Owner's acceptance of exactly this result on this prepared review.",
+    continuations: ["Show the Owner the disclosure line. With the Owner's acceptance, attest this same result again "
+      + "with `acceptance`: `acceptedBy`, `acceptedAt` and this `resultDigest`.", RERUN_SAME_KIND] };
+  if (acceptance.acceptedBy !== input.activeIdentity) {
+    throw new LocalAttestDisclosureInputError("acceptance acceptor is not the active local identity");
+  }
+  return null;
+}

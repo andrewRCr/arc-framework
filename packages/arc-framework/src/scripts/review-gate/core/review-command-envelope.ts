@@ -1,5 +1,6 @@
 /** Registered command-result envelopes for the public review transition protocol. */
 
+import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
 import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
@@ -450,7 +451,7 @@ export const LocalAttestEnvelopeSchema = z.union([
       ...OperationPayloadShape,
       result: NotAttestableResultSchema,
     }),
-  ),
+  ),  ...LocalAttestStopEnvelopeSchemas,
 ]);
 
 const HostedSettlementPlanSchema = z.strictObject({

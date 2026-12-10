@@ -779,7 +779,7 @@ describe("local attest command", () => {
         receiptRecorded: true,
         target: records.operation.target,
         sourceRef: records.operation.sourceRef,
-        disclosureLine: "disclosure not recorded",
+        disclosureLine: "independent. Session files: none. Other reviews: none. Worked in: review-root. Given: nothing.",
       },
     });
     expect(appendReceipt).toHaveBeenCalledOnce();
@@ -942,7 +942,7 @@ describe("local attest command", () => {
     expect(appendReceipt).toHaveBeenCalledOnce();
   });
 
-  it("replays an exact recorded receipt without requiring the reaped materialization", async () => {
+  it("replays a receipt recorded without a disclosure from its exact retry, with the materialization reaped", async () => {
     const records = fixture();
     records.laneProgress.attempts[0]!.outcome = "clean";
     records.laneProgress.attempts[0]!.terminalProducer = true;
@@ -973,7 +973,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result: { ...result, disclosure: evaluatorDisclosure() },
+      result,
     }, {
       withLocalReviewLock,
       operationStore: {
