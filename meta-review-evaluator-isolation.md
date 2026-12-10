@@ -17,10 +17,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** process-task-loop — Task 1.1, the disclosure's shape and its label
+- **Next Action:** Start Task 1.1 — The disclosure's shape and its label
 
-- **State at Handoff:** `e618e6ed104032d90974a7b68c8ae4ce158bbe6e`
-- **Commit at Handoff:** `fc3d5274b3f75156b92f5187f2ce17b9dd262a05`
+- **State at Handoff:** `6c9bb6e50cbd9d9e8a7db20f81ff2dd30b7aaea8`
+- **Commit at Handoff:** `5e2698accd5e4647dd33fa36e5be0c8ec685b400`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -41,12 +41,15 @@
 
 ### Additional Context
 
-- Read source from `origin/main`, not this checkout's files: the checkout is detached at fc3d5274b3 and the spec's
-  source claims were last checked against `main` at d7ba1f2d66. The hooks the spec's D9 describes changed in between.
-- The project manager's rules in force bind the task list and its review: how findings on plans are disposed, what counts
-  as a cut, when a split is asked for, and stored formats. All four were set or rewritten on 2026-12-10, so read their
-  current wording before the first ask.
-- The Owner approved the spec as correct and then its finalizing (2026-12-10, by 11:44 am CT). Neither approval covers
-  the task list, its independent review or activation.
+- The project manager's rules in force (`~/dev/agents/arc-framework/IN-FORCE.md`) bind this build beyond what ARC loads.
+  The ones that reach it: how confirmed findings are disposed in code and verification, what counts as a cut, stored
+  formats, and `naming-conventions`' session owning edits to the rule files until its sweep lands. Read their current
+  wording before the first ask, and again before Task 4.3 edits `session-recover.md`, whose line the project manager was
+  asked on 2026-12-10 to route to that session.
+- The plan's claims about source were checked at 6effef5dda. The branch starts one merge later (#1505), which touches
+  nothing the plan names. `naming-conventions`, in verification on 2026-12-10, changes `cli.ts`, `local-prepare.ts` and
+  the Phase 4 methods, so names the plan cites can move once it lands.
+- The Owner's approvals of 2026-12-10 cover the task list, its review's end and the activation (1:09 pm CT). No task and
+  no widened review increment is approved.
 
 ---
