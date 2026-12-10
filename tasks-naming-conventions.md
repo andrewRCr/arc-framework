@@ -230,7 +230,7 @@ passes.
   titles keep `clean-work-unit` (notes § Execution rules 2). Four phrases trimmed from `generate-tasks` and `run-errand`
   offset the longer name. Commit `7f84a998a1`.
 
-### `[ ]` **3.4 The work-unit templates move to `reference/templates/arc/design-unit/` — § 2.3, § 2.4**
+### `[x]` **3.4 The work-unit templates move to `reference/templates/arc/design-unit/` — § 2.3, § 2.4**
 
 - _Goal:_ The seven templates live under `design-unit/` in both copies, and decomposition and descriptor checks read
   them from there.
