@@ -4863,13 +4863,13 @@
   `sed` does and unescapes nothing, so a hand-written `storage.backing_repository: "C:\\Users\\…"`, valid YAML for
   `C:\Users\…`, reads back with doubled backslashes. Windows collapses repeated separators, so the path may still
   resolve; whether Git and the store then reach the intended repository is this capture's first question. ARC's own
-  writer, `writeBackingRepository` (`src/lib/config/status-reader.ts`), writes the value single-quoted and round-trips. Found
-  when `store-ref-follow-copy-handoff.test.ts` failed at nightly run `48270535003` (2026-12-09): its fixture writes the
-  pointer as `JSON.stringify(path)`. That fixture failure is `ci-cross-platform-hardening`'s (its draft, S4), so no test
-  waits on this capture.
-- _Approach:_ first check on Windows what the doubled path reaches. Then decide whether the reader unescapes a double-quoted value as YAML does, refuses one with a backslash
-  escape and names the single-quoted form, or keeps the shell's reading and documents it; the shell-side readers that
-  `parseArcConfig` mirrors move with it.
+  writer, `writeBackingRepository` (`src/lib/config/status-reader.ts`), writes the value single-quoted and round-trips.
+  Found when `store-ref-follow-copy-handoff.test.ts` failed at nightly run `48270535003` (2026-12-09): its fixture writes
+  the pointer as `JSON.stringify(path)`. That fixture failure is `ci-cross-platform-hardening`'s (its draft, S4), so no
+  test waits on this capture.
+- _Approach:_ first check on Windows what the doubled path reaches. Then decide whether the reader unescapes a
+  double-quoted value as YAML does, refuses one with a backslash escape and names the single-quoted form, or keeps the
+  shell's reading and documents it; the shell-side readers that `parseArcConfig` mirrors move with it.
 - _Captured during:_ `ci-cross-platform-hardening` draft-design, 2026-12-09.
 
 ### `[ ]` **Give arc-framework its own chunk guard for chunked reviews**
