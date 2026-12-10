@@ -173,6 +173,10 @@ and the tasks stay open until the range's approval closes them by the commits be
 direction, so each phase close's Windows and macOS run is owed until a push is approved. Tasks 3.1 and 3.5 each end a
 session (§ Execution rules 8), so the range resumes in a fresh session from this section.
 
+On 2026-12-10 at 7:58 am CT the Owner confirmed the range on the same terms: "I do approve the whole range, and using
+/delegate where applicable with atomic commits as you go under deferred review". It was read as approval to run the rest
+of the range, so the closes below still wait for the range's report, and pushes still need their own approval.
+
 | Task | Commits                    | Close                                                                      |
 | ---- | -------------------------- | -------------------------------------------------------------------------- |
 | 1.1  | none                       | `arc task close 1.1.a 1.1.b 1.1.c 1.1.d --state-only`                      |
@@ -185,6 +189,7 @@ session (§ Execution rules 8), so the range resumes in a fresh session from thi
 | 2.1  | none                       | `arc task close 2.1 --state-only`                                          |
 | 2.2  | `151e916ee4`               | `arc task close 2.2 --commit 151e916ee4`                                   |
 | 2.3  | `4679129d4f`               | `arc task close 2.3.a 2.3.b 2.3.c --commit 4679129d4f`                     |
+| 3.1  | `08d5e6c696`               | `arc task close 3.1 --commit 08d5e6c696`                                   |
 
 **Phases 1 and 2's platform run.** The branch is pushed at `4679129d4f`, and CI run `48556066078` takes both phases'
 files on Windows and macOS (rule 11); its result goes in the range's report, read against `main`'s nightly results by
@@ -194,6 +199,12 @@ changed test files, the tests named for its changed source modules, and the test
 files for Phase 1 and 183 for Phase 2. Their union, 486 files, passes the 32,000-character limit, so the dispatch names
 `unit/lib/store/kinds/review/`, `unit/work-unit/verbs/` and `unit/store/projection/` whole, which adds 84 unit test
 files. A second dispatch on the branch cancels one still running.
+
+**3.1's integration content run is incomplete.** `arc check run test:integration:content --range` passed shards 1–3 of 4
+twice and never launched shard 4 on `linux-box-host`: arc-offload refused it with "Prepared Git context changed", since
+the run's private copy of `.git` changed after it was prepared. That is a runner problem, not a test failure. The 39
+changed or fixture-reading test files passed by name, `framework-sync.test.ts` among them. The next batch's run covers
+the same range, so it supplies the missing shard.
 
 **Operating notes for the range.**
 
