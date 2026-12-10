@@ -51,16 +51,16 @@ and those renamed-path terms, and the tests that pin its literals pass.
   workflows in both copies, with their install hashes, moved to `design-unit`; a new e2e assertion shows `arc wu`
   refused as unknown. A clause trim leaves `integrate-work-unit.md` 5 bytes smaller. Commit `3445bf2408`.
 
-### `[ ]` **1.3 Visible text: design-unit lifecycle verbs and work-item records — § 2.1**
+### `[x]` **1.3 Visible text: design-unit lifecycle verbs and work-item records — § 2.1**
 
 - _Goal:_ Every visible literal in the lifecycle verbs, the work-item store kinds and the commands that start or list
   work reads in the decided terms, and the tests that pin those literals assert the new text.
 
-    - `[ ]` 1.3.a `lib/work-unit/`
+    - `[x]` 1.3.a `lib/work-unit/`
 
-    - `[ ]` 1.3.b `lib/store/`, `lib/layout/` and `lib/active/`
+    - `[x]` 1.3.b `lib/store/`, `lib/layout/` and `lib/active/`
 
-    - `[ ]` 1.3.c `handlers/lifecycle.ts`, `handlers/start.ts`, `commands/start.ts` and `commands/active/`
+    - `[x]` 1.3.c `handlers/lifecycle.ts`, `handlers/start.ts`, `commands/start.ts` and `commands/active/`
 
 - _Outcome:_ All 261 sites read "design unit", and the nine 1.3.b "work item" entries notes § Existing uses of the new
   terms marks become "design unit"; two messages an Errand reaches say "work item". The check reports none left in
