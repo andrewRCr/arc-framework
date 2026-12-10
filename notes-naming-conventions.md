@@ -206,11 +206,11 @@ tests that import its changed fixtures. Both attempts failed on both platforms:
   `errand.e2e`, and one each in `rename.e2e`, `session-envelope-compat.e2e` and `wu-reconcile.e2e`. On the nightly they
   take 20 to 29 s, the limit being 30 s for all but `rename`'s 45 s, and this job runs end-to-end tests about 1.4 times
   slower than the nightly. A slow job is the likely cause.
-- **Five are unattributed,** all in `integration/candidate-lineage.test.ts`: the cases on an unresolved carrier, on
-  malformed and unrelated disposition residue, on a disposition whose source disappeared, and on a malformed
-  Candidate-named disposition. The desktop cannot answer for them, since its temporary folder is deep enough that Git
-  hits Windows' path limit first. The branch does not move that limit: the longest installed path is 76 characters
-  before and after.
+- **Five were unattributed then,** all in `integration/candidate-lineage.test.ts` (settled below): the cases on an
+  unresolved carrier, on malformed and unrelated disposition residue, on a disposition whose source disappeared, and on
+  a malformed Candidate-named disposition. The desktop cannot answer for them, since its temporary folder is deep enough
+  that Git hits Windows' path limit first. The branch does not move that limit: the longest installed path is 76
+  characters before and after.
 
 **The `PATH` cause.** `ci.yml`'s "Run named files only" step starts `run-focused-tests.ts` with `node` rather than
 through npm, so `node_modules/.bin` is not on `PATH`, and tests that start tools from there fail: one case in
@@ -225,6 +225,17 @@ and the rest of the folders named whole to stay under the dispatch's length limi
 - **macOS:** 16 failed and 9,661 passed. Ten are the `PATH` cause, four fail on the nightly with the same text
   (`store-lifecycle-storage.test.ts`), and two time out at 30 s there too (`candidate-lineage-settlement.e2e`). None is
   this unit's.
+- **Windows:** 606 failed and 9,024 passed, in one job of 2 h 44 min. Of 603 distinct failing cases, 562 fail on the
+  nightly too. Of the other 41, 39 are time-limit failures, which count only after a rerun of the job, and none was
+  rerun. The last two are the `candidate-lineage.test.ts` errors below. None is attributed to this unit.
+
+**The five `candidate-lineage.test.ts` cases are not this unit's.** They pass in the nightly run above, which by the
+rule would make them the unit's, but other nightly runs on `main` fail them the same way: `47503573614` and
+`47789551373`, whose heads are ancestors of the merge base, and `48514273673`, at a later `main`. Each of those runs has
+the `TypeError … reading 'target'` text in one or two of the five and fails 13 of the file's 18 cases, as both branch
+runs do, while `47632426717` fails 11 and `48028489830` 8. The file fails intermittently on hosted Windows, and on Linux
+it passes all 18 at `209215215e`. The error hides the preparation's refusal, since the test helper reads the missing
+payload before printing it; a case in the same file that fails on `main` too shows Git hitting Windows' path limit.
 
 **The integration content check cannot launch every shard here.** arc-offload refuses shards of `arc check run
 test:integration:content` that it places on `linux-box-host` with "Prepared Git context changed", every time on
@@ -284,10 +295,10 @@ class.
 **The allow-list**, as named senses; each allow-listed match is listed by sense with `--show-allowed`:
 
 - a reviewed site, by exact entry (file and line text), added as segments settle them;
-- a stored or machine-read token, where `work-unit` sits inside a quoted kind, code, schema key or JSON value, or a flag;
-  a hyphenated compound in a sentence is reported;
-- the module path `lib/work-unit/`, and the test folders `__tests__/unit/work-unit/` and `__tests__/integration/work-unit/`
-  wherever a test list or a relative import names them;
+- a stored or machine-read token, where `work-unit` sits inside a quoted kind, code, schema key or JSON value, or a
+  flag; a hyphenated compound in a sentence is reported;
+- the module path `lib/work-unit/`, and the test folders `__tests__/unit/work-unit/` and
+  `__tests__/integration/work-unit/` wherever a test list or a relative import names them;
 - the stored personal-layout key `scratch/work-unit/`;
 - a stored `Current Workflow` value (`prepare-`, `integrate-`, `verify-work-unit`) in the files that read it;
 - the stored ref paths in `lib/store/registry.ts`, and in tests that name `<person>/USER-INBOX.md.<person>`;
@@ -1294,6 +1305,10 @@ consumer of each renamed path, name and command checked across them:
 The independent pass takes the whole target with one reviewer. It checks criteria rather than every file's body, most
 hunks are plain substitutions a filter removes, and the scopes share the renamed names, so a split would mostly add seams.
 
+**Final subject:** `209215215e`, after the independent pass's fixes, target
+`sha256:28c5b4e45d34e1d8a088ab1cc82cdfef97c0c28fa0955dbfcb375d0a02150338`, 816 files and 11,340 changed lines. Sizing
+again returns `consider-chunks`; the fixes fall in the first two scopes above, so the author walk keeps them.
+
 **Author check.** Findings, each approved by the Owner on 2026-12-10 before its commit:
 
 - Labels padded for "Work unit:" no longer lined up beside "Design unit:" (12:03 pm CT). `5603e39bea`, with
@@ -1312,8 +1327,8 @@ CT, with no second pass:
   that left Errands out (`1d1c03fdc4`); an inbox test that never read the edit it protects (`209215215e`); and the
   check's two broad senses, now narrower (§ Leftover-term check). All 96 matches those senses allowed were read, and the
   two messages were the only leftovers.
-- **Deferred:** stale install-manifest hashes (personal inbox entry `0bba96d7`) and a claim remedy that gives Errands the
-  design-unit command (`a8b0f01c`). Both are the same on `main`.
+- **Deferred:** stale install-manifest hashes (personal inbox entry `0bba96d7`) and a claim remedy that gives Errands
+  the design-unit command (`a8b0f01c`). Both are the same on `main`.
 - **Rejected:** restoring the old `ATOMIC-INBOX.md` name in four seed tests. No code writes that file, and the
   `surface-names` lint refuses the name outside the layout resolver.
 
