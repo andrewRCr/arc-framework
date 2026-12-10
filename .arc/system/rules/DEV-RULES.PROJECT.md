@@ -66,13 +66,8 @@ frequent automated feedback during deferred human review.
 
 Report which checks passed for the current change and which broader tiers have not run.
 
-At each increment boundary, run `arc check increment`, then request related unit and local E2E feedback together:
-
-```bash
-arc check run test:changed test:e2e:local --changed
-```
-
-Source-only changes select no E2E test; when changing code an E2E test drives, run that test with
+At each increment boundary, run `arc check increment`, which also runs the related unit tests and local E2E tests as
+feedback. Source-only changes select no E2E test; when changing code an E2E test drives, run that test with
 `npm run test:file -- <repository-relative-e2e-test>`.
 
 `test:changed` never reaches integration tests, and CI runs that whole tier on every pull request that changes code or
@@ -255,13 +250,9 @@ A mechanics-narrating line no verb covers is a **verb-gap signal** — surface i
 
 ## Commit Conventions (self-hosting)
 
-The universal format lives in the [commit-format][commit-format] and [commit-footer][commit-footer] methods. One
-project-specific adherence rule applies on top, because this repository is ARC:
-
-**`(arc)` is not the default scope here.** It marks edits to installed ARC artifacts, which is no signal in a repo
-where everything is ARC. Prefer the narrowest descriptive locus — `fix(brief)`, `fix(hook)`, `fix(strategy)`,
-`fix(method)`, `chore(backlog)`, `feat(session-init)` — and omit the scope for a genuinely cross-cutting change with
-no narrower home; lifecycle-ceremony commits (`chore(arc): verify/integrate/archive/handoff …`) keep `(arc)`.
+The universal format lives in the [commit-format][commit-format] and [commit-footer][commit-footer] methods. Here
+`(arc)` names no locus, since everything is ARC: the commit-message hook refuses it outside lifecycle-ceremony subjects
+and names the narrower scopes to use.
 
 ## Package-Project Sync
 

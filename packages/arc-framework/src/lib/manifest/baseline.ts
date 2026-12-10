@@ -10,9 +10,7 @@
  * @module
  */
 
-import { join } from "node:path";
-
-import { renderTemplate, type RenderContext } from "./apply.js";
+import { readConfigurableCopy, renderTemplate, type RenderContext } from "./apply.js";
 import { hashContent } from "./hash.js";
 import type { FileChangePlan } from "./plan.js";
 import { UserFacingError } from "../errors.js";
@@ -34,7 +32,7 @@ export interface MissingBaselineResolution {
 }
 
 /**
- * Resolve each Configurable merge the plan leaves without a stored baseline.
+ * Check Configurable copies before installation writes and resolve missing merge baselines.
  *
  * @param plan - The change plan over the stored baselines
  * @param manifest - The committed manifest, whose `pristine_hash` records each file's installed content
@@ -52,14 +50,9 @@ export async function resolveMissingBaselines(
 ): Promise<MissingBaselineResolution> {
   const resolution: MissingBaselineResolution = { recovered: {}, edits: [] };
   for (const entry of plan.merges) {
-    if (entry.classification !== "Configurable" || entry.pristineContent !== undefined) continue;
-    const path = join(arcDir, entry.outputPath);
-    let current: string;
-    try {
-      current = await reads.readFile(path);
-    } catch {
-      continue;
-    }
+    if (entry.classification !== "Configurable") continue;
+    const current = await readConfigurableCopy(arcDir, entry.outputPath, reads.readFile);
+    if (current === undefined || entry.pristineContent !== undefined) continue;
     const updated = await renderTemplate(
       renderCtx.templateDir, entry.templateFile,
       renderCtx.tokens, renderCtx.config, renderCtx.configKeyOverrides,

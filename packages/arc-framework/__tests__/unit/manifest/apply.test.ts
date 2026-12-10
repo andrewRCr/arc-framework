@@ -80,6 +80,43 @@ const noopMerge: FileMergeFn = vi.fn(async () => ({
 // --- Tests ---
 
 describe("applyChangePlan", () => {
+  test("refuses an unreadable Configurable file before applying an earlier Framework merge", async () => {
+    const arcDir = "/project/.arc";
+    const configurable = "rules.md";
+    const path = join(arcDir, configurable);
+    const plan: FileChangePlan = {
+      ...emptyPlan(),
+      merges: [
+        { outputPath: "framework.md", templateFile: "framework.md", classification: "Framework", pristineContent: "v1" },
+        { outputPath: configurable, templateFile: configurable, classification: "Configurable", pristineContent: "v1" },
+      ],
+    };
+    const { io, renderCtx } = mockRenderCtx({
+      [join(arcDir, "framework.md")]: "v1",
+      [path]: "v1",
+      [join("/templates", "framework.md")]: "v2",
+      [join("/templates", configurable)]: "v2",
+    });
+    const readFile = io.readFile;
+    io.readFile = async (requested) => {
+      if (requested === path) throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+      return readFile(requested);
+    };
+
+    const apply = () => applyChangePlan(plan, arcDir, makeManifest(), noopMerge, io, renderCtx);
+    await expect(apply()).rejects.toMatchObject({
+      code: "manifest.configurable-copy-unreadable",
+      whatHappened: expect.stringContaining(".arc/rules.md"),
+      whatToDo: expect.stringMatching(/restore read access.*retry/iu),
+    });
+    expect(io.writeFile).not.toHaveBeenCalled();
+    expect(io.mkdir).not.toHaveBeenCalled();
+
+    io.readFile = readFile;
+    expect(await apply()).toMatchObject({ updated: 2, conflicts: [] });
+    expect(io.writeFile).toHaveBeenCalledWith(path, "v2");
+  });
+
   describe("additions", () => {
     test("writes added files to disk and updates manifest/pristine", async () => {
       const plan: FileChangePlan = {

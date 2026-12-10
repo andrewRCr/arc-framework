@@ -1,1 +1,2 @@
 bash .arc/system/.internal/githooks/commit-msg "$1"
+node scripts/check-commit-scope.mjs "$1"

@@ -31,6 +31,7 @@ export function selectRequestChecks(checks: CheckDeclaration["checks"], form: Ch
   return Object.entries(checks).filter(([id, check]) => {
     if (form.kind === "run") return form.ids.includes(id);
     if (check.mode === "selection") return form.kind === "increment" || form.kind === "segment";
+    if (form.kind === "increment" && check.increment) return true;
     if (check.gate !== undefined && deadline !== undefined && membership[deadline].includes(check.gate)) return true;
     return form.kind === "increment" && check.gate === "push" && check.mode === "files";
   });
