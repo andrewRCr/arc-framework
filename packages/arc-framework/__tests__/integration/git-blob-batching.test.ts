@@ -49,6 +49,44 @@ describe("bulk Git blob reads", () => {
     await expect(assertIndexedMarkdownCheckerAlignment(options)).resolves.toBeUndefined();
   });
 
+  it("accepts Git's clean CRLF checkout and refuses a partially staged checker", async () => {
+    const path = "packages/arc-framework/src/checker.ts";
+    const worktreePath = join(root, path);
+    const original = "export const value = 1;\n";
+    const staged = "export const value = 2;";
+    await git(["config", "core.autocrlf", "true"]);
+    await writeFile(join(root, ".gitattributes"), "* text=auto\n");
+    await mkdir(join(root, "packages/arc-framework/src"), { recursive: true });
+    await writeFile(worktreePath, original);
+    await git(["add", "--", ".gitattributes", path]);
+    await rm(worktreePath);
+    await git(["checkout-index", "--", path]);
+
+    const reader = createIndexedMarkdownReader();
+    const options = { root, ...reader, readFile, runtimePaths: [path] };
+    expect(await readFile(worktreePath, "utf8")).toBe(original.replaceAll("\n", "\r\n"));
+    expect((await git(["show", `:${path}`])).stdout).toBe(original);
+    await expect(assertIndexedMarkdownCheckerAlignment(options)).resolves.toBeUndefined();
+
+    await writeFile(worktreePath, `${staged}\r\n`);
+    await git(["add", "--", path]);
+    await writeFile(worktreePath, "export const value = 3;\r\n");
+    expect((await git(["show", `:${path}`])).stdout).toBe(`${staged}\n`);
+    await expect(assertIndexedMarkdownCheckerAlignment(options)).rejects.toThrow(
+      `Indexed Markdown checker differs from executing worktree bytes: ${path}`,
+    );
+
+    await git(["add", "--", path]);
+    await expect(assertIndexedMarkdownCheckerAlignment(options)).resolves.toBeUndefined();
+
+    await writeFile(join(root, ".gitattributes"), "*.ts -text\n");
+    await expect(assertIndexedMarkdownCheckerAlignment(options)).rejects.toThrow(
+      `Indexed Markdown checker differs from executing worktree bytes: ${path}`,
+    );
+    await git(["add", "--renormalize", "--", path]);
+    await expect(assertIndexedMarkdownCheckerAlignment(options)).resolves.toBeUndefined();
+  });
+
   it("reads the explicitly selected index without modifying either index", async () => {
     const path = "notes résumé.md";
     const mainBytes = Buffer.from("main index\0bytes\n");
