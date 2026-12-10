@@ -45,6 +45,8 @@ and the parts that wait on `review-orchestration-right-sizing`'s spec review.
   CT).
 - D1 stays this unit's: right-sizing's spec states only review's moved-head form (`create-spec.RORS`, 8:31 am CT).
 - `Class: Heavy` and depth `high`, confirmed (§ Boundary and Class).
+- The driver's four detail choices, each as recommended (the Owner, 2026-12-10, in this session; § D10, Decided).
+- The boundary: one work unit, reviewed in chunks (the Owner, 2026-12-10, in this session; § Boundary and Class).
 
 **Proposed, for the Owner at the interlock:** the success criteria's amendments, withdrawals and additions; the scope
 text as re-scoped; publication requiring each member's review closed at its head (`3437fad3` asked whether to);
@@ -52,7 +54,7 @@ text as re-scoped; publication requiring each member's review closed at its head
 
 **Open:**
 
-1. The driver's four detail choices (§ D10, Open), for the Owner.
+1. Settled: the driver's four detail choices (§ D10, Decided).
 2. Settled: right-sizing read § D1's wording against its section and found that it agrees (`create-spec.RORS`, 8:56 am
    CT); it stands as proposed above.
 3. The parts that wait on right-sizing's spec review, whose pass 1 has run since 8:16 am CT: the hosted-read and stop
@@ -64,11 +66,10 @@ text as re-scoped; publication requiring each member's review closed at its head
    `1e198d444`. Under the review bar in force, a claim about today's code is material only where a decision rests on
    it.
 6. The route-outs whose receiver is to be confirmed (§ Coordination).
-7. **The boundary.** The forecast crosses the project's size marks, so the boundary decision returns to the Owner:
-   "stays one WU" with chunked review, or the cut the seams suggest (§ Boundary and Class).
+7. Settled: the boundary (§ Boundary and Class).
 
-**Next:** settle Open 1 and Open 7 with the Owner; then `create-spec`, re-deriving the spec from this draft, with the
-Open 3 parts after right-sizing's spec review; then a full adversarial pass and Gate 1.
+**Next:** Open 4 to 6, then the owner's pass over inbound and readiness; then `create-spec`, re-deriving the spec from
+this draft, with the Open 3 parts after right-sizing's spec review; then a full adversarial pass and Gate 1.
 
 **History.** Consolidated on 2026-09-21. Re-entered from `create-spec` four times through 2026-09-23, as adversarial
 passes three to fifteen found gaps, nearly all in the constructor (§ What went at the re-scope). Held on 2026-09-24
@@ -103,12 +104,12 @@ changed (§ D1).
 
 ## Boundary and Class
 
-**Boundary: the default read is `stays one WU`, and the size marks return it to the Owner.** The concern is one: a
-stack that works on the store and the head-bound model. The re-scope traded the constructor, the largest deliverable,
-for four smaller pieces — the driver, the member's move onto the head-bound model, the record's removal, and the review
-copy's exclusion. It lands single-branch (the Owner, 8:35 am CT), so its deliverables are build segments rather than
-stack members, and the first stack follows it. The 2026-09-15 widening past `evidence-applicability`'s narrower
-successor boundary stands.
+**Boundary: `stays one WU`, reviewed in chunks** (the Owner, 2026-12-10, after the size marks returned the decision).
+The concern is one: a stack that works on the store and the head-bound model. The re-scope traded the constructor, the
+largest deliverable, for four smaller pieces — the driver, the member's move onto the head-bound model, the record's
+removal, and the review copy's exclusion. It lands single-branch (the Owner, 8:35 am CT), so its deliverables are build
+segments rather than stack members, and the first stack follows it. The 2026-09-15 widening past
+`evidence-applicability`'s narrower successor boundary stands.
 
 **Size evidence.** The spec mark is crossed on the carried text alone. The superseded spec, at 2,949 lines, gave
 § D2, § D3, § D8 and § D9 about 525 lines, and the criteria, alternatives and cross-cutting sections they rely on run
@@ -135,9 +136,9 @@ What it buys: each review holds one part, and the first part's settled design ne
 review. It buys no earlier use. The first stack follows the second part either way, so the first part alone changes
 nothing a user runs.
 
-**Lean: stays one WU, reviewed in chunks**, the treatment the Owner gave `frontline-lane-removal` and right-sizing for
-their size. The reason one review can hold the change set is that it is reviewed in chunks along the three parts above,
-each chunk read whole, with a seam review across them. No part has value on its own.
+**Decided: stays one WU, reviewed in chunks** (the Owner, 2026-12-10), the treatment `frontline-lane-removal` and
+right-sizing get for their size. The recorded reason one review of the change set can hold it: it is reviewed in three
+chunks along the parts above, each read whole, with a seam review across them, and no part is useful on its own.
 
 **`Class: Heavy`**, confirmed rather than ratcheted. A design must be authored across authoring, review and stored
 state before a competent engineer can start, and every piece composes existing substrate: Git's rebase and `rerere`,
@@ -316,19 +317,19 @@ reaches where `rerere` holds no match — where a later member also changed the 
 recorded refresh and absorption merges carried a resolution. Reduced by seeded `rerere`, not gone. It comes back when
 `history-policy` makes the top rewritable and members become interior refs, on the count's trigger above.
 
-**Open, for the Owner:**
+**Decided** (the Owner, 2026-12-10, each as recommended):
 
-1. **What a rebuild does with the top's base merges.** Lean: replay only the top's non-merge commits onto the newest
+1. **What a rebuild does with the top's base merges.** Replay only the top's non-merge commits onto the newest
    base the top absorbed, then stop on any content the replay left out because it lived only in a base merge, naming
    the path and the member it belongs in, for the agent to amend (above). The alternatives are strictly worse. Keeping
    the merges in the members puts base content into a non-terminal member's pull request. Cutting each member's tree
    from the top's is the constructor that went.
-2. **A member's commits.** Lean: keep the top's commits as Git replays them, authorship preserved by Git with no ARC
+2. **A member's commits.** Keep the top's commits as Git replays them, authorship preserved by Git with no ARC
    commit writing, the pull request showing the history the author wrote; squashing is the host's merge method's job.
    The alternative, one squashed commit per member, needs ARC to write the message and keep authorship.
-3. **The bound correction route's rebuild.** Lean: the rematerialize route's recut of the suffix, from the selected
+3. **The bound correction route's rebuild.** The rematerialize route's recut of the suffix, from the selected
    member up with the fix already on the top, goes through the driver; § D8 makes the route reach it.
-4. **Where the count is recorded.** Lean: the driver's delivery operation record, one outcome per member (`none`,
+4. **Where the count is recorded.** The driver's delivery operation record, one outcome per member (`none`,
    `replayed`, `resolved`) — an addition.
 
 ### D13 — No review copy on any member
@@ -543,7 +544,7 @@ beside it with its reason.
   absorbed a base, including after a partial landing: disjoint movement reaches the terminal alone and every unselected
   member proves a mechanical reapplication; overlapping movement rebuilds the unlanded chain through the driver; and an
   entangled chain clears through the refresh its stop names, whether that restack is clean or conflicts (§ D8, § D9,
-  § D10; its rebuild clause rests on § D10's Open 3).
+  § D10; its rebuild clause rests on § D10's third decision).
 - **17, stands,** its "not carried" read as right-sizing's comparison owing a read (§ D9).
 - **18, amended:** a first cut anchors every member on the newest base the top absorbed, so only the terminal carries
   an absorption. A fixture shaped like `4ae7872f35` rebuilds complete with each member's content in the member it
