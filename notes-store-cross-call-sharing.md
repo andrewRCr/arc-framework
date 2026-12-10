@@ -1469,3 +1469,8 @@ actions:
   Its scan's fix stays with Errand `7d3f18f4`, which lands before the bounds are set. A pull its history reads make goes
   through the context's sync port, so a pull through that port also ends an open session.
 - **84. The fix check, round 1 since pass 1, runs,** after decision 83's text so that it is checked too.
+
+**Fix check, round 1 since pass 1,** launched 7:46 am CT on 2026-12-10 (decision 84): independent, headless Codex on a fresh
+disposable clone at `1c28661657`. Checked spec `0a3cd996….md` against `38aa038e….md`; notes `bba8800c….md`, draft
+unchanged; prompt `6615d791….md`. Supplied: both specs, the draft, the spec stage's record as pass 1 had it, pass 1's
+report, the measurement records and an account of each change by locus, with no rationale.
