@@ -168,11 +168,14 @@ older builds, so these limits concern later changes:
       drops the flag before the live schema reads the request, so a stored request still replays as command input.
     - New records leave the flag out. A build from before the change reads them, since its schema defaults the flag to
       `false`, and it consults the flag only for the frontline lane (`resolveReviewPolicy`).
-    - The routing reason `frontline-inactive` stays readable and is no longer produced. The five comparisons of routing
-      reasons ignore it: `resultMatchesPolicy`, `predecessorMatchesHostedReservationPolicy`, `samePolicy` in
-      `review-next-pass.ts`, `compatibleStandardPolicy`, and `assertReservedLocalObligation`. A review prepared where
-      the frontline method was off then still matches. The stored requirement keeps its own reasons and identity, and
-      the policy version does not hash them (`policyVersionFor`).
+    - **A review keeps the routing reason it started with.** New routing no longer produces `frontline-inactive`, and
+      the stored schemas still accept it. Where a unit's stored requirement, reservation or in-flight operation carries
+      it, fresh routing for that unit adds it back, at the three places that survive the removal and compute routing
+      (`pre-publication-request.ts`, `local-prepare.ts`, `local-reserved-obligation.ts`). Comparisons of routing and the
+      identities that hash it, a requirement's and a local operation's among them, then come out as on the earlier
+      build. Turned down: ignoring the reason where routing is compared, since there is no closed list of those places
+      (`hosted/request.ts` compares it twice more than a first count found) and it leaves the hashed identities
+      different.
 - **The frontline lane's own records:**
     - An outcome's `frontline` binding and an in-flight attempt's are kept as stored and not interpreted. A disposition
       set's `frontlineBinding`, the `lane-skip` choice, the in-flight `frontline-run` state and the lane value
@@ -202,9 +205,9 @@ older builds, so these limits concern later changes:
 `frontlineActive` and the `coderabbit-cli` source entry gone, read 490 of 490 stored records and 232 of 232 in-flight
 records to the same values as the build before it, apart from the dropped flag. All 166 stored policy requests parsed as
 command input. Both live Errands' outcomes, responses, decisions and operation snapshots were the same. The build before
-it read all 448 standard-lane records as the prototype parsed them. Not shown: a whole review run across the upgrade,
-the reason comparisons (traced only), the closing command, and tokens saved inside integration boundaries, which were
-not decoded.
+it read all 448 standard-lane records as the prototype parsed them. Not shown: a whole review run across the upgrade, a
+review that carries `frontline-inactive` (traced only), the closing command, and tokens saved inside integration
+boundaries, which were not decoded.
 
 ### How carrying on is proven
 
@@ -221,7 +224,7 @@ An approach close to this one, leaving the stored schemas as they were, failed `
 on 2026-12-08. It promised that frontline work in progress would carry on. This one does not. Each break about stored
 records:
 
-- **A standard review can carry `frontline-inactive`, or not.** Covered: the five comparisons ignore it.
+- **A standard review can carry `frontline-inactive`, or not.** Covered: a review keeps the reason it started with.
 - **Ignoring an outstanding frontline finding bypasses the Owner.** Covered: the unit stops until the person closes it.
 - **An approved frontline fix is still required at merge.** Covered: the same stop and the same decision.
 - **A saved continuation can name a removed command.** Covered: the frontline part is dropped, or pre-publication runs
@@ -329,8 +332,8 @@ anyway"):
   and 5).
 - **The lane field kept with one written value**, and **closing unfinished frontline findings by a recorded decision**:
   covered by the removal's ADR.
-- **The comparisons ignoring `frontline-inactive`, saved continuations and checkpoints**: covered by the stored-records
-  ADR, as its first application.
+- **A review keeping `frontline-inactive`, saved continuations and checkpoints**: covered by the stored-records ADR, as
+  its first application.
 - **One unit past the size mark**: `none`; a planning decision, recorded here.
 - **Configs naming the removed keys keep today's warning**: `none`, temporary under the pre-release posture.
 - **The `outcomes` namespace's files stay**: `none`, a tactical choice.
@@ -410,8 +413,8 @@ Measured at `a6cb1bece0`.
 - The frontline lane's code, tests, settings, methods and workflow text (What goes), with what surviving files use from
   it moved.
 - The tests that run a whole review across the upgrade (How carrying on is proven).
-- The readers that keep older review and in-flight records readable, the comparisons that ignore the retired reason, and
-  the stop and closing decision for unfinished frontline findings.
+- The readers that keep older review and in-flight records readable, the routing that keeps a started review's reason,
+  and the stop and closing decision for unfinished frontline findings.
 - The two ADRs: stored records stay readable, and the lane's removal.
 
 ## Non-goals
