@@ -207,9 +207,9 @@ package. A check reads every whole-suite run against it (D9).
 - **The proof** is a test for each kind of error, showing that it turns the check red beside a listed failure. The spec
   settles the rest.
 - **It reports, and stays green,** for those timeouts (D2), a listed case that passed, and an entry whose test is gone.
-  Its summary also lists each error recorded after a time limit that is not a failed cleanup: one, three and six Windows
-  tests on the measured nights. Cases that flip between nights would otherwise turn it red for no new defect: six did on
-  12-10.
+  Cases that flip between nights would otherwise turn it red for no new defect: six did on 12-10. Its summary also lists
+  each error recorded after a time limit that is not a failed cleanup: one, three and six Windows tests on the measured
+  nights.
 - **The two timing jobs** keep their own result and have no list. A whole-suite run is green only when the check and
   both timing jobs are, whatever failed in them, a timeout included. They passed on all three measured nights.
 - **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix in place, three
