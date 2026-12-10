@@ -1726,3 +1726,10 @@ Origins: all six, pass 2's fixes.
 
 1. F1: the case needs a known identity, as § 5 says; with an unknown one the envelope prints and carries no slot.
 2. F2: § Testing and SC5 carry the agenda's evidence beside the two status runs'.
+
+**Pass 2 recorded** with `arc review adversarial record` as `spec-finalization` 2 (`sha256:bd107fd7…`), with its fix
+check's set and the stop reason `owner-accepted`. The loop has ended, so the kept reviewed versions and the review clone
+are removed; every look's prompt and report stays in scratch `adversarial-review/`.
+
+**Author reread before Gate 1** (2026-12-10, author-run): the whole spec was reread for coherence after the last fixes.
+No correction. Finalize's own reread still runs after the notes migration.
