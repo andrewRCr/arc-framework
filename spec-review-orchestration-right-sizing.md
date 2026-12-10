@@ -136,6 +136,13 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **State kept on the branch.** The CLI refuses a checkout whose branch tracks ARC state and names the migration
   (`findTrackedStateRefusal`). The older arm is reached only through a test override (`ARC_IN_REPO_STORE`), and
   `cutover-in-repo-removal` removes it. It gets what it shares with the store's code and nothing more.
+- **A stored verdict on each finding a fix's read re-examined** (cut by the Owner, 2026-12-10). A repair that did not
+  hold shows as a new finding citing the original, from a local or a hosted reader, and a clean read of a fix is read as
+  the fix holding, which the draft's capture `9d4c9076` notes is not validation; that capture's other half, a fix read
+  reporting only on what it was given, stands (D2.6). It does not return.
+- **A fix's reader naming the criteria to re-mark** (cut by the Owner, 2026-12-10). After every fix read the author
+  re-marks every criterion, a mark and one evidence pointer each, where naming would have re-marked only the named ones
+  (D1.13). It does not return.
 - **A merge approval that carries to a later head.** An approval binds the head and the target ref, and disjoint base
   movement needs no reconcile commit, so the carry would help only where a base update makes a new head. Its witness
   does not exist: an accepted contribution proof (`proveGitDeliveryContribution`) shows the change's own diff is
@@ -164,8 +171,10 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 This stays one work unit (`assess-boundary-fit`, at this spec's review). The model (Part 1) and the sequence (Part 2)
 share decisions: taking the Candidate's attestation and its pre-publication step away from a singleton means defining
 what replaces them, and that is the sequence. Its size is answered by review and not by a split: it is built and
-reviewed in three chunks, each with its own tests, and a seam read across them. Planning pass records share no decision
-with Parts 1 and 2 and are `planning-review-records`, cut from this unit at that review (the Owner, 2026-12-09).
+reviewed in three chunks, each with its own tests, and a seam read across them. If chunk 2's build review again finds
+many plan-level problems in new places, chunk 2 becomes its own unit then, after chunks 1A and 1B land. Planning pass
+records share no decision with Parts 1 and 2 and are `planning-review-records`, cut from this unit at that review (the
+Owner, 2026-12-09).
 
 The chunks, in build order:
 
@@ -222,7 +231,9 @@ with the other units that change review and landing.
 |            | head, and what is read when it does not; the next command and the state it needs. It carries results |
 |            | between steps.                                                                                       |
 | The agent  | Verifying findings and proposing dispositions; authored text; resolving a base conflict that is not  |
-|            | a design question, disclosed at the merge ask.                                                       |
+|            | a design question, after a work unit's review obligation is settled, disclosed at the merge ask. An  |
+|            | Errand's resolution, and one made before that settlement, goes to the Owner before its commit        |
+|            | (D1.14).                                                                                             |
 | The Owner  | The review terms, once; each look's dispositions; leaving the terms by another pass or an accepted   |
 |            | stop; publication; merge.                                                                            |
 
@@ -286,10 +297,12 @@ A case in neither table is not claimed by this design. "Here" is this spec. "Tod
 | Case                               | What applies                                        | Where                    |
 | ---------------------------------- | --------------------------------------------------- | ------------------------ |
 | A local review source              | the whole sequence                                  | here                     |
-| Hosted sources only, or one        | code pass on the pull request, with its own ask     | here (D2.2)              |
-| selected first                     |                                                     |                          |
+| Hosted sources only, or one        | code pass on the pull request, with its own ask; on | here (D2.2)              |
+| selected first                     | a partial Errand, which has no pull request, an     |                          |
+|                                    | accepted stop                                       |                          |
 | A local source that cannot run     | a hosted complete pass, where a hosted source is    | here (D2.2)              |
-|                                    | configured and the vehicle has a pull request       |                          |
+|                                    | configured, the vehicle has a pull request and D1.6 |                          |
+|                                    | admits it; otherwise an accepted stop               |                          |
 | Code review off                    | no code pass, and the ask says so                   | `local-review-default`   |
 | No reader can run                  | criteria read skipped with a note; a zero-pass stop | here (D1.11, D2.2)       |
 | Commit stop `manual`               | each commit keeps its stop                          | today                    |
@@ -300,8 +313,10 @@ A case in neither table is not claimed by this design. "Here" is this spec. "Tod
 | A design amended after the reads   | which marks and reads it voids                      | here (D1.2)              |
 | A change reviewed in chunks        | the ask groups by chunk; the series driver          | `chunk-scope-binding`    |
 | A unit mid-review when this lands  | redoes its review                                   | here (D1.17)             |
+| A full Errand promoted mid-review  | its looks become history; its review starts over    | here (D2.6)              |
 | A stack member mid-settlement      | its records stay readable                           | here (D1.17)             |
-| An older checkout, a newer record  | it stops or goes stale until it merges `main`       | here (D1.17)             |
+| An older checkout, a newer record  | it stops or goes stale until its CLI registers the  | here (D1.17)             |
+|                                    | kind                                                |                          |
 | A rebase landing; a local driver   | not modeled: the third limit                        | here (D1.9)              |
 | Base takes a change's own commits  | each starting point's base; the fourth limit        | here (D1.5, D1.6, D1.9)  |
 | Pull request retargeted mid-pass   | a hosted read refused; the fourth limit             | here (D1.6, D1.9)        |
@@ -345,10 +360,11 @@ A singleton's review evidence takes a binding of its own, the work unit and the 
   request's own run for that head. Where the project requires checks, the required-check rollup is read in
   `host-policy-evidence`'s shape, which tells checks not yet created from none configured (Prerequisites). Where it
   requires none, the checkpoint reads the pull request's own run for that head itself. Where the project runs no CI on
-  pull requests, the merge ask says there is no hosted witness. A run dispatched with a diagnostic input is never the
-  one that counts. A base move that Git merges cleanly starts no other run and the earlier run still counts, as the
-  checkpoint already admits a host test merge that lags only the base (`testMergeLagsOnlyTheBase`). A project that wants
-  a run on the current base uses the host's rule requiring one.
+  pull requests, or no run exists for the head, as where CI starts only once a draft pull request is marked ready, the
+  merge ask says there is no hosted witness. A run dispatched with a diagnostic input is never the one that counts. A
+  base move that Git merges cleanly starts no other run and the earlier run still counts, as the checkpoint already
+  admits a host test merge that lags only the base (`testMergeLagsOnlyTheBase`). A project that wants a run on the
+  current base uses the host's rule requiring one.
 - **The closed verification task.**
 
 An approved fix is carried by its fresh read and the gates at its head (D2.6), and a base merge by `arc check new-head`,
@@ -360,7 +376,9 @@ nothing reads `HEAD` afterwards. The session never types a head.
 
 - The criteria walk is made against the head the launch will bind: the sizing that precedes the walk names the head
   (D2.12), the launch takes it from that result and not from the session, and it refuses where the checkout's head has
-  moved since, with re-marking as the remedy.
+  moved since, with re-marking as the remedy. The sizing that counts is the last one before the walk, so a fix from the
+  author's check is followed by sizing again, at no cost; only a commit made during the walk costs a re-marking. How
+  often that happens is not measured.
 
 - The launch runs on every path. Where no read can run, or the reads are off, it records the same binding and reports
   that no read ran.
@@ -374,16 +392,21 @@ nothing reads `HEAD` afterwards. The session never types a head.
   record, owned as the vehicle's other review records are; there is one per launch, and it is create-only.
 - **The launch names each look it admits,** by the request ID computed before admission, with the base tip observed for
   it (D1.6). Every later read, a fix's read and a hosted pass included, is launched by the same command and recorded the
-  same way. Its launch holds the marks as they stand and asks for none again; D1.13 says when they are made again.
+  same way. Its launch holds the marks as they stand and asks for none again; D1.13 says when they are made again. A
+  bounded criteria read's launch also names the criteria pass whose approved fixes it reads, so its conclusion is what
+  closure takes as those fixes read (D1.7).
 - A criteria read's pass record takes its head, its design parts and the criteria identities from the launch that bound
-  them. Today `recordApprovedAdversarialPass` reads the checkout's `HEAD` when it records, so a commit made between the
-  read and the approval is recorded as the head read. The record is written at the ask that disposes the read's
-  findings, or, for a clean read, at the publication ask that delivers it (D2.9). The record names the launch it came
-  from, since a criteria read has no lane request for a launch to name and several criteria launches can share a head
-  (D1.17). Until that record is written the read is unfinished. The ask that writes it is where it ends, so closure at
-  that ask reads it as ending there, and the act the ask approves needs the record. A session that resumes before the
-  ask runs the read again, at the cost of one more criteria read. A stack member's criteria read records as today until
-  the rebuild.
+  them. Its design parts are each part the launch handed out, both halves of a layered design included (D1.17). Today
+  `recordApprovedAdversarialPass` reads the checkout's `HEAD` when it records, so a commit made between the read and the
+  approval is recorded as the head read. The record is written at the first ask after the read returns: the look's
+  dispositions ask, which a clean criteria read shares with the code pass's findings (D2.2); where no look leaves
+  anything to decide, the publication ask (D2.9); and after publication, the merge ask. The record names the launch it
+  came from, since a criteria read has no lane request for a launch to name and several criteria launches can share a
+  head (D1.17). Until that record is written the read is unfinished. A read that has returned is not a pending look
+  (D1.7): a commit before its ask does not retire it, since the read's head is its launch's. The ask that writes it is
+  where it ends, so closure at that ask reads it as ending there, and the act the ask approves needs the record. A
+  session that resumes before the ask runs the read again, at the cost of one more criteria read. A stack member's
+  criteria read records as today until the rebuild.
 
 **A design part changed after the reads, at a fixed head.** An amendment can add or supersede a criterion with no code
 change. The launch record shows which parts each read was given, so the change voids exactly what read the old text: the
@@ -394,12 +417,14 @@ a new launch; where the criteria read is off or cannot run, the author's marks a
 says so. The code pass stands, since it reads the change and takes the design as context; the ask that follows the
 bounded read says the code pass was given the earlier text.
 
-**The hand dispatch of hosted CI goes.** `DEV-RULES.PROJECT` § Hosted CI before verification attests has the session
-dispatch CI at the pushed head before verification attests, and `code-review` § Findings round repeats the instruction.
-Both change: the pull request's run witnesses verification before the merge. The condition that a run with a diagnostic
-input attests nothing stays for any dispatched run. Integration and E2E results then arrive after publication, so a
-failure there is fixed on an open pull request; a project may run those tiers locally first where a late failure would
-cost more.
+**The hand dispatch of hosted CI goes for a singleton and an Errand.** `DEV-RULES.PROJECT` § Hosted CI before
+verification attests has the session dispatch CI at the pushed head before verification attests, and `code-review` §
+Findings round repeats the instruction. Both change: the pull request's run witnesses verification before the merge. The
+condition that a run with a diagnostic input attests nothing stays for any dispatched run. Integration and E2E results
+then arrive after publication, so a failure there is fixed on an open pull request; a project may run those tiers
+locally first where a late failure would cost more. A unit with a private delivery plan keeps the dispatch until the
+rebuild, since its retained attestation and private preparation start from that run (`prepare-work-unit`; Delivery
+boundary).
 
 #### D1.3 — One comparison decides whether a review carries
 
@@ -414,7 +439,10 @@ reapplied = git merge-tree --write-tree --merge-base <diff base> <tip> <head>
 would-land = git merge-tree --write-tree <tip> <current head>
 ```
 
-Both are local Git's merge, whatever merge method the project configures.
+Both are local Git's merge, whatever merge method the project configures. Every Git read the comparison makes, and those
+of a read's confirmation and of a hosted request's and completion's observations, disables replacement objects
+(`--no-replace-objects`), as ARC's identity reads already do (`activation-branch-plan.ts`), so a commit ID names one
+tree whatever `refs/replace/` holds.
 
 | Result                                           | What follows                                                       |
 | ------------------------------------------------ | ------------------------------------------------------------------ |
@@ -458,11 +486,12 @@ A look's target already stores the pair (`diffBaseSha` and `headSha` in `ReviewT
 - **Admission takes the diff base from the observed remote tip.** Today `deriveFromCheckout` resolves the local base
   branch and `assertLocalReviewTargetBase` requires it. The local branch is never the base: where it lags the remote, a
   hand-resolved merge that was read clean conflicts again on the next comparison.
-- **Confirming a read checks the head only.** Today `confirmLocalReviewTarget` derives the whole target again, so a move
-  of the local base branch during a read that changes the merge base makes the read stale. A base move during a read no
-  longer voids it and is measured afterwards like any other. A head that moved during the read is a stale target, as
-  now, and the read runs again: one more read, or for a held complete pass on a hosted source one more metered pass. How
-  often a head moves under its own running read is not measured; it needs a commit to the change during that read.
+- **Confirming a read checks the head only: its commit ID and the tree recorded for it (`headTree`).** Today
+  `confirmLocalReviewTarget` derives the whole target again, so a move of the local base branch during a read that
+  changes the merge base makes the read stale. A base move during a read no longer voids it and is measured afterwards
+  like any other. A head that moved during the read is a stale target, as now, and the read runs again: one more read,
+  or for a held complete pass on a hosted source one more metered pass. How often a head moves under its own running
+  read is not measured; it needs a commit to the change during that read.
 
 Nothing else is kept: no record of what earlier reads covered, and no verdict.
 
@@ -507,8 +536,9 @@ configured base, for a singleton and a full Errand):
    completion is accepted.
 2. The tip observed at completion descends from the tip observed at the request.
 3. The pull request still targets that base at completion.
-4. Where an earlier starting point stands, base's move since then changed nothing it covered: re-applied onto the tip
-   observed at the request, its change gives the same tree as merging its head does, both cleanly (D1.3).
+4. Where an earlier starting point stands, base's move since then changed nothing it covered, both at the request and at
+   completion: re-applied onto the tip observed then, its change gives the same tree as merging its head does, both
+   cleanly (D1.3).
 
 Its pair is then that merge base and the head the request named and the completion confirmed.
 
@@ -522,12 +552,14 @@ facts, since a replay observes nothing (`readHostedAwaitReplay`).
 **Where the fourth fails at the request, the request is not admitted** and no pass is spent: the pull request would not
 show what base changed. The exit is a local read, which is given the difference (D1.4), or an accepted stop. The same
 holds for an additional complete pass (D1.12). Base taking one of the change's commits and removing it is expected near
-never. A base conflict resolved by hand fails it where the conflict is on content an earlier read covered, since that
-pair no longer re-applies cleanly; on a project with only hosted sources each such conflict ends in an accepted stop,
-and how often that happens is not measured. A conflict only on content no read has covered, such as a later fix's, does
-not fail it: the pull request's diff shows that resolution against the current base. A stop given before any pass that
-has since ended is no earlier starting point here: nothing was read under it, and the complete pass it leaves owed
-(D1.11) is admitted as a first pass is.
+never. A base conflict resolved by hand on content an earlier read covered fails it where that pair no longer re-applies
+cleanly, as it usually does; where base made the read's own edit, it can re-apply cleanly and pass. On a project with
+only hosted sources each conflict that fails it ends in an accepted stop, and how often that happens is not measured. A
+conflict only on content no read has covered, such as a later fix's, does not fail it: the pull request's diff shows
+that resolution against the current base. An accepted stop that has since ended is no earlier starting point here; an
+earlier read that stands before it still is. Where none does, as for a stop given before any pass or after only refused
+completions, the complete pass the stop's end leaves owed (D1.11) is admitted as a first pass is, and the passes already
+spent still count against the ceiling.
 
 **There are three stops.**
 
@@ -541,15 +573,15 @@ has since ended is no earlier starting point here: nothing was read under it, an
 |                      |                                                                  | observed again.               |
 | A refused completion | Anything observed at completion differs: the merge base (none or | The pass it spent, and one    |
 |                      | several included), a tip that does not descend, or the pull      | more read once a request can  |
-|                      | request's base                                                   | be admitted.                  |
+|                      | request's base, or the fourth condition fails at completion      | be admitted.                  |
 
 - **Not admitted.** The remedy is the existing one for the condition observed: a retry; a base merge for two merge
   bases; and for none, confirming the branch is on the base it belongs to before any join. For the fourth condition it
   is the exit above. `composeCheckpointMovementPlan` already splits the two merge-base cases (`ambiguous-merge-base`;
   `base-unrelated`, with `checkpointUnrelatedBaseRemedy`).
-- **A completion not observed keeps its request and its receipt.** The provider has already run and the request is
-  recorded, so a retry observes the same completion again and requests nothing; the ask names the provider's run as
-  spent.
+- **A completion not observed keeps its request.** The provider has already run and the request is recorded, so a retry
+  observes that request's completion again and requests nothing. It takes the result it finds then, which can hold more
+  than an earlier poll saw; the ask names the provider's run as spent.
 - **A refused completion is still a completed look.** Its findings are verified and disposed like any look's, and it
   counts against the ceiling, as a clean or findings result does today (`consumedPass` in `recordHostedAwaitAttempt`).
 - **It gives no coverage.** Closure reads it neither as the latest complete pass nor as a concluded read. It does not
@@ -569,7 +601,9 @@ takes a commit the change also holds during the pass, as when a branch cut from 
 that branch lands by merge. A lower-bound count found none in about 700 pull-request landings on this repository's
 `main` over ten weeks, counting landings whose merge base lay off the first-parent line or that had more than one merge
 base; the count misses a branch that later merged base. Every other cause needs the base branch rewritten, replaced or
-unreachable, or the pull request retargeted, during one pass, and none has been seen here.
+unreachable, or the pull request retargeted, during one pass, and none has been seen here. Two merge bases already
+present when a request is made are history and not movement: admission refuses them with the base-merge remedy, and how
+often a request meets them is not measured; the landing count above does not speak to it.
 
 On a stack these observations are of whichever base the member's request was admitted against, and what the stops cost
 there is the rebuild's to price (Delivery boundary).
@@ -587,8 +621,9 @@ observed then:
 **Closure is a separate question.** The comparison says whether the last starting point still describes what would land.
 Closure says whether every look is finished, by one rule. Each look that a launch names for the change (D1.17) has its
 findings disposed and their approved responses performed, whether or not it counts as coverage. Each approved fix has
-had its read, or a stop that declines it (D1.11); a fix approved before code review was turned off owes no read, and the
-ask says it had none (D2.2). No look is pending, at whatever head it was admitted on (D2.2), and no decision for an
+had its read, or the comparison carries it (D1.8), or a stop declines it (D1.11). A code fix approved before code review
+was turned off owes no code read, and the ask says it had none; a criteria fix still owes the criteria reader's read
+where one can run (D2.2). No look is pending, at whatever head it was admitted on (D2.2), and no decision for an
 additional complete pass is unconsumed (D1.12). The rule takes in a criteria read, which makes no lane progress, and a
 hosted completion refused as a starting point (D1.6). Whether the lane's bar is met is a question of its own, read from
 the latest complete pass and the reads concluded since (D2.7). A pending look whose head the change has moved off cannot
@@ -613,12 +648,13 @@ plans a base reconcile does not change.
 `mergePinned` sends the head and the merge method and no base, so a base that moves inside that window is not seen, and
 a pull request retargeted inside it merges the approved head into another branch: `confirmPinned` sees the mismatch only
 after the merge. And between the last observation and a partial Errand's push, the push still fast-forwards where the
-remote tip has moved to an ancestor of the pushed commit. What the project goes without: a base push or a retarget in
-those seconds is not compared. How often either window is hit is not measured; each needs a base push or a retarget
-within seconds of the act. A pre-push check of the remote tip against the observed one would close the second window
-with no force flag: the installed pre-push hook reads the advertised old object ID, and receive-pack refuses a change
-after advertisement. It is not taken, since it adds a mechanism to the push path for a window of seconds (the Owner,
-2026-12-09). Nothing planned closes the first.
+remote tip has moved to an ancestor of the pushed commit, and where the base branch was deleted in those seconds, the
+push creates it again at the pushed commit. What the project goes without: a base push, a deletion or a retarget in
+those seconds is not compared. How often either window is hit is not measured; each needs a base push, a deletion or a
+retarget within seconds of the act. A pre-push check of the remote tip against the observed one would close the second
+window with no force flag: the installed pre-push hook reads the advertised old object ID, and receive-pack refuses a
+change after advertisement. It is not taken, since it adds a mechanism to the push path for a window of seconds (the
+Owner, 2026-12-09). Nothing planned closes the first.
 
 #### D1.8 — What a fresh read is given
 
@@ -630,17 +666,22 @@ change, and that difference where there is one (D1.4).
   The reader raises a loss as a finding if the change no longer stands. No further look is owed for it.
 - The reader is given a difference between two trees, so no path list is needed and no path bound applies.
 - **A difference made only of paths that are never reviewed carries.** The source is `classifyPathTreatment`, read with
-  a context that names the owning work unit and the projected paths (`PathTreatmentContext`); without that context the
-  same path reads `reviewable`. The vehicle supplies the context, as `workUnitPathTreatmentContext` does for status
-  today. It carries this way only when every differing path is exempt, and a conflict's paths are never filtered. Such
-  differences still occur with records stored off the branch: the regenerated roadmap, and the committed spec copy where
-  a project tracks one.
+  a context that names the owning work unit and the projected paths (`PathTreatmentContext`); without that context a
+  projected record's path reads `reviewable`, and the roadmap is exempt either way (`PROJECT_DOCUMENTS`). The vehicle
+  supplies the context, as `workUnitPathTreatmentContext` does for status today. It carries this way only when every
+  differing path is exempt, and a conflict's paths are never filtered. Such differences still occur with records stored
+  off the branch: the regenerated roadmap, and the committed spec copy where a project tracks one.
 - An edit after the gates and before the criteria walk takes its head moves the finished head. The look reads the
   current head and nothing stops. After the walk, the launch refuses and the criteria are marked again (D1.2).
 - A commit that fixes something no look recorded is the same case as any other commit: content no read covered, shown in
   the difference.
 - A fix's read where base has moved since the last starting point is this read: the comparison's whole difference, fix
   and base move together (D1.4).
+- A fix the comparison carries owes no read: base already holds what it changes, so nothing that would land differs. The
+  ask reports its finding as settled by base.
+- A chunked read of a difference is sized and bound by that difference, and the seam's coverage check takes its paths
+  and not the commits since the predecessor head (`code-review` § Chunk gate, `review-chunking` § Completeness and the
+  seam).
 - A material fix that a base merge follows before its read gets one read that covers both. The look that drew the fix
   did not meet the bar, so the lane's rule already asks for another complete pass or an accepted stop (D2.7).
 
@@ -652,11 +693,11 @@ Each is a case the comparison does not decide rightly, with what guards it and w
 unread lands and nothing is read. Base's own change may have had no review, where code review is off or a stop was
 accepted before any pass. The edge: where base takes one of the change's own commits and later reverts it, the loss is
 carried if a starting point made in between has a diff base holding that commit, a stop included, and read otherwise.
-One more case falls here: where a fix makes a change base has already made on its own, adding what base holds or
-deleting what base deleted, the fix's read does not show it, since it changes nothing that would land. If base later
-undoes its side, removing its copy or restoring the file, the fix's change lands unread. That needs a fix that repeats a
-change base made independently. The guard is the second limit's. How often base removes what a starting point's diff
-base held is not measured.
+One more case falls here: where base on its own already has a path as a fix leaves it, the fix's read does not show the
+fix's change there, since nothing that would land changes. The fix adds what base holds, deletes what base deleted, or
+removes the change's own copy of what base also added. If base later undoes its side, the fix's result lands unread.
+That needs a fix that leaves a path as base independently has it. The guard is the second limit's. How often base
+removes what a starting point's diff base held is not measured.
 
 **The second limit: where Git's own clean merge combines two edits wrongly, both sides of the comparison agree and the
 review carries.** Examples are a line the review deleted that base moved elsewhere in the file, a `merge=union`
@@ -742,7 +783,11 @@ whole difference (D1.4).
 | A merge driver configured only locally shapes the composition                     | Carries (third limit)           |
 | A fix adds a file base already holds on its own; base then removes its copy       | Carries (first limit)           |
 | A fix deletes a file base had also deleted; base then restores it                 | Carries (first limit)           |
+| A fix removes a reviewed file base also added; base then removes its copy         | Carries (first limit)           |
+| An approved fix makes a change base has already made on its own                   | Carries; no read owed           |
+| A replacement ref gives a reviewed commit another tree                            | Decided without replacements    |
 | Base advances to an ancestor of the pushed commit just before a partial push      | Lands (stated race)             |
+| The base branch is deleted just before a partial push                             | Recreated (stated race)         |
 | Base advances to a commit that is not an ancestor of the pushed commit            | Push refused; rebase, compare   |
 
 **Accepted stops**
@@ -759,6 +804,7 @@ whole difference (D1.4).
 | A base merge resolved by hand after the ask                                       | Read of the conflict; stop ends |
 | A head with two merge bases at the ask                                            | No stop is offered              |
 | A head with no merge base at the ask                                              | No stop is offered              |
+| A stop after a refused first hosted pass, later ended by base                     | Complete pass owed, as a first  |
 | The same head after base is merged in                                             | Holds at the ask                |
 
 **Hosted reads**
@@ -773,6 +819,7 @@ whole difference (D1.4).
 | The base branch is deleted and recreated behind its tip, with no force push       | Refused completion              |
 | The base is replaced by one with no common ancestor                               | Refused completion              |
 | Two merge bases first appear at completion                                        | Refused completion              |
+| Base advances and removes content an earlier read covered                         | Refused completion              |
 | The pull request is retargeted and left so, at an identical tip                   | Refused completion              |
 | The same, after the head is confirmed and before the receipt is observed          | Refused completion              |
 | A refused completion with an earlier read standing                                | Read `A correction`             |
@@ -782,6 +829,7 @@ whole difference (D1.4).
 | After a read, base advanced by unrelated work, before a fix's request             | A starting point                |
 | After a read, a conflict on a file the read covered was resolved by hand          | Not admitted                    |
 | A fix conflicted with base on a file no read covered, resolved by hand            | A starting point                |
+| After a read, a hand-resolved conflict on a line it changed that base also made   | A starting point                |
 | The same, after a stop given before any pass, which the conflict ended            | A starting point                |
 | Base takes a commit, the provider reads, base is rewound to where it was          | A starting point (fourth limit) |
 | Base is rewound and then advanced                                                 | A starting point (fourth limit) |
@@ -811,10 +859,11 @@ routes another metered pass on movement alone.
 
 **What ends it.** A difference in the comparison, a base merge resolved by hand included: the stop ends where what would
 land differs from what it accepted, and not on a commit that leaves that unchanged, such as an edit and its revert. The
-session then reports and asks once. Where the stop was given before any pass, its end leaves the change with no complete
-pass, so a complete pass is owed and not a read of the difference alone. A comparison that could not run is a retry. At
-an unmoved head the same comparison decides, since base can remove accepted content there; `run-errand` holds an
-Errand's stop today on `arc base drift`'s `movement: disjoint` alone.
+session then reports and asks once. Where no concluded read stands before the stop, given before any pass or after only
+refused completions, its end leaves the change with no complete pass, so a complete pass is owed and not a read of the
+difference alone. A comparison that could not run is a retry. At an unmoved head the same comparison decides, since base
+can remove accepted content there; `run-errand` holds an Errand's stop today on `arc base drift`'s `movement: disjoint`
+at the accepted head, with the accepted base an ancestor of the new one.
 
 **What it covers.**
 
@@ -867,26 +916,24 @@ a proved chain can close the lane without it.
 
 #### D1.13 — Verification across a fix and a moved head
 
-**A code fix's fresh read names the criteria the fix could affect** (a criteria finding's fix is read by the criteria
-reader, D2.2). The read is given the success criteria with the fix's range. It checks each criterion it names and
-reports what it found, and the author re-marks those criteria after it. A hosted pass is given the pull request and no
-criteria (D2.2), so it names none, and every criterion is re-marked after it. The session does not say which criteria a
-fix touches, since that would be judging a check on its own commits. `arc check` covers the automated checks. An Errand
-has no criteria, so nothing changes there.
+**After a fix's read, every criterion is re-marked.** A code fix's read is given the fix's range and no criteria, local
+or hosted alike, and a criteria finding's fix is read by the criteria reader (D2.2). No reader names which criteria a
+fix could affect, and the session does not say, since that would be judging a check on its own commits. Each re-marking
+is a mark and one evidence pointer per criterion. `arc check` covers the automated checks. An Errand has no criteria, so
+nothing changes there.
 
 **The marks when the head moves.**
 
 | Case                                                 | Marks                                             |
 | ---------------------------------------------------- | ------------------------------------------------- |
 | The comparison carries                               | Carry; the gates run at the new head, as now      |
-| A read of the difference runs                        | The read names the criteria; the author re-marks  |
-| The read is a hosted pass                            | Every criterion is re-marked at the new head      |
+| A read of the difference runs, local or hosted       | Every criterion is re-marked at the new head      |
 | No read runs: reads are off, or none can run         | Every criterion is re-marked at the new head      |
 | The head moved between the marks and the first look  | Every criterion is re-marked at the new head      |
 | An accepted stop given with fixes                    | None is re-marked; the ask says so (D1.11)        |
 
-Where no read names them, the session may not choose which criteria a difference touches, so it is every criterion or
-none. Each re-marking is witnessed by a new launch (D1.2), which checks the marks and not the merge gate (D2.12).
+The session may not choose which criteria a difference touches, so it is every criterion or none. Each re-marking is
+witnessed by a new launch (D1.2), which checks the marks and not the merge gate (D2.12).
 
 #### D1.14 — A base merge resolved by hand is read before its push
 
@@ -912,9 +959,9 @@ requires the exact remote head.
 
 **Where no local source can run,** no reader can read a difference before the push, and the read-source rule applies
 (D2.2): the merged head is pushed under the push interlock and gets a complete pass on the pull request under the lane's
-own rule where D1.6 admits it, and otherwise an accepted stop. A conflict on content an earlier read covered is never
-admitted (D1.6), so for one the ask that discloses the merge offers the stop. A partial Errand has no pull request, so
-its only exit is an accepted stop.
+own rule where D1.6 admits it, and otherwise an accepted stop. Where the fourth condition fails (D1.6), as it usually
+does for a conflict on content an earlier read covered, the ask that discloses the merge offers the stop. A partial
+Errand has no pull request, so its only exit is an accepted stop.
 
 #### D1.15 — The Candidate's removal from the singleton and Errand paths
 
@@ -937,7 +984,8 @@ in a look's ask and have a route on every vehicle, a published singleton include
 | `hosted-reservation-pending`                                               | Stays, for a project with a hosted source      |
 | `lifecycle-incomplete`                                                     | Stays                                          |
 
-The arms at merge time are unchanged: checks pending, checks failed, the head moved, the merge method moved.
+The arms at merge time are unchanged: checks pending, checks failed, check evidence unavailable (`checks-unavailable`),
+the head moved, the merge method moved.
 
 **A singleton's commands.** `arc attest` is not run for a singleton, and `arc review pre-publication`'s Candidate
 composition and its publish-ready mark do not apply to one. Both stay for a unit with a private delivery plan until the
@@ -948,9 +996,10 @@ rebuild.
 A carried result, bound to its own head, serves as the preceding look for the driver and for hosted admission, which see
 only current-head attempts today.
 
-**The Candidate's own proof goes with it.** `projectGitCandidateApplicability` measures from the merge base of the
-verified revision and the current base, so where base takes part of the change and reverts it, verification carries over
-the loss with no ask. A singleton and an Errand no longer use it.
+**The Candidate's own proof goes with it.** `projectGitCandidateApplicability` carries where the verified and current
+subject digests are equal, and otherwise measures from the merge base of the verified revision and the current base, so
+where base takes part of the change and reverts it, verification carries over the loss with no ask. A singleton and an
+Errand no longer use it.
 
 **Tests.** The measured surface is in Boundary and build shape. A test that asserts Candidate state on a singleton or
 Errand path is rewritten against the head-bound records or deleted with the behavior it covers; a test of a stack member
@@ -965,17 +1014,19 @@ Three terms bind the read to what lands:
 
 - **The read's range starts at the head's merge base with the remote base's tip**, as `pinRemoteBaseHead` fetches it. It
   never starts at that tip itself, which can hold commits the Errand lacks and would show them as deletions. It never
-  starts at the local base branch, which is the branch being worked on.
-- **The push sends the branch by its name, and only where its head is the commit the read covered or the comparison
-  carried.** `arc release push` sends whatever the branch holds today, so a commit made after the read could land with
-  it. The landing command checks the branch's head against that commit and then pushes by name, since a push of a bare
-  commit ID skips the push gate's checks (`classifyPushRef` selects only the checked-out branch or `HEAD`). It also
-  hands that commit to the push gate, which refuses the push where the commit it sends is another: today the gate checks
-  whatever commit the push advertises (`runPushEvent`), so a commit made during the push command would be checked and
-  sent in place of the reviewed one. Where no read is owed, because code review is off or routing owes none, the landing
-  pins the head it finds and pushes that, under the same check. A head that moved after the read re-enters D1.3. The
-  close path keeps the term: where the local head and the remote base differ, the remedy returns to the read and this
-  landing, and no other continuation pushes the branch.
+  starts at the local base branch, which is the branch being worked on. The author check reads the same range, since
+  `code-review-author` diffs from the parent branch, which here is the branch being worked on.
+- **The landing pushes exactly the commit the read covered or the comparison carried, to the observed base branch, after
+  running the push gate on it.** `arc release push` sends whatever the branch holds today, to wherever the remote's
+  configured push destination sends it, and the push gate's checks run only from the pre-push hook, which
+  `hooks.pre_push: disabled` turns off and which skips a push of a bare commit ID (`classifyPushRef` selects only the
+  checked-out branch or `HEAD`). The landing command checks the branch's head against that commit, runs the push gate's
+  checks on it itself (`arc check gate`), and pushes that commit by its ID to the remote base branch's full name. A
+  commit made during the push, a configured push destination and a disabled hook then change neither what lands, nor
+  where, nor whether the checks ran. Where no read is owed, because code review is off or routing owes none, the landing
+  pins the head it finds and does the same. A head that moved after the read re-enters D1.3. The close path keeps the
+  term: where the local head and the remote base differ, the remedy returns to the read and this landing, and no other
+  continuation pushes the branch.
 - **Every ARC push of that branch is the landing.** While the Errand's marker is live, `arc release push` refuses the
   branch, and `arc sync` skips the base-branch push and names the landing command; under `arc.pushInterlock: on-sync`,
   sync runs the landing command itself, with its checks. Today `arc sync` pushes an attached branch that is ahead unless
@@ -992,8 +1043,10 @@ rebases the unpushed commit and D1.3 decides: where the rebased commit would lan
 pushes, and a difference gets a read and an ask. The cost is a rebase and a comparison, and with a difference a read,
 the gates and an ask; how often base advances between a partial Errand's read and its push is not measured.
 
-**Its records.** They are owned by the checkout's Errand marker and discarded at close. A partial Errand still has no
-stored work-item record.
+**Its records.** A partial Errand has no stored work-item record, and the store's review ports need one
+(`requireReviewWorkItem`), so its review records, the outcome, the decisions and the stop included, sit in the Git
+common directory under its checkout marker's identity. Every checkout of the clone reads them there, the sweep included
+(D1.19), and they are removed at close.
 
 Today a partial Errand pushes and closes with no review step (`run-errand` § Ship — partial protection), and
 `resolveLocalReviewVehicle` refuses there because it finds an Errand only through a stored record with a branch.
@@ -1012,28 +1065,33 @@ other change adds a shape to a kind that exists.
 | The accepted stop's pair and what it covers              | A new choice in `review/decision`               | D1.5, D1.11  |
 | The additional-pass decision, held by the change         | A new choice in `review/decision`               | D1.12        |
 | A disposition set with no verification scope             | The scope becomes optional                      | below        |
-| A cancelled dispatch's mark                              | An optional member of the outcome               | D2.8         |
-| A partial Errand's in-flight record                      | An owner shape for the checkout's marker        | D1.16        |
-| The launch a criteria pass record came from              | An optional member of `review/adversarial-pass` | D1.2         |
+| A cancelled dispatch's mark                              | A new choice in `review/decision`, written      | D2.8         |
+|                                                          | before the outcome                              |              |
+| A partial Errand's review records                        | An owner shape for the checkout's marker, in    | D1.16        |
+|                                                          | the Git common directory                        |              |
+| The launch a criteria pass record came from, and its     | An optional member, and an artifacts shape      | D1.2, D1.17  |
+| design parts, a layered pair included                    | beside the single-spec one, in                  |              |
+|                                                          | `review/adversarial-pass`                       |              |
 
-Each row is added to the register when the unit opens.
+Each row is added to the register when the unit opens. The criteria pass's artifacts shape holds each design part the
+launch handed out, a single spec or a PRD and RFC pair, and a reader tells it from today's single-spec shape
+(`TaskArtifactsSchema`) by content.
 
 **A look counts only where a launch names it.** An older look has none, so on a singleton or an Errand it is history: no
 starting point, no part of the bar, and not read by closure. An older stop holds no pair and an older additional-pass
 decision is not held by the change, so neither binds, and an older approval belongs to an older look. A launch never
-names a request a stored attempt already has. A request's ID is derived from its content, so a review redone at an
-unchanged head on the same terms would reproduce an older one; the retry generation counts every stored attempt at that
-pass, counted or not, where `nextLocalRetryGeneration` counts only the attempts it selects today.
+names a request a stored attempt already has. A request's ID is derived from its content, the logical pass included, for
+a local and a hosted request alike (`HostedAdmissionPreimageSchema`), so a review redone at an unchanged head would
+reproduce an older one. A redo's passes therefore take logical pass numbers after every stored one, and each starts at
+retry generation zero, as the outcome set's rules require (`review.outcome.local-generation-gap`).
 
 **Nothing is added to a work unit's or a full Errand's in-flight record.** An older build in another checkout parses
 that record for every pinned review in the clone (`createNativeLocalSourceSweepRecords`) and stops on a field it does
 not know. A singleton's look bound to its head is a shape that build already reads, so this unit's own reviews stop no
-other checkout before it lands. Two windows are left.
+other checkout before it lands. A cancel's mark is a decision of its own, written before the ended outcome, and the
+outcome keeps today's shape, so an older build's sweep reads it as it reads a failed run's; a cancel interrupted between
+its writes leaves the look pending, and running the cancel again finishes it. One window is left.
 
-- A cancel interrupted between writing its marked outcome and ending the in-flight record stops an older build's cleanup
-  until the cancel is run again or that checkout merges `main`. It needs the cancel command to stop between its two
-  writes, which is expected near never. Running the cancel again with the build that wrote the mark releases it; merging
-  `main` does so only once this unit is in `main`.
 - A partial Errand has no stored owner, which the record requires today (`parseCleanupRecord`). Its record keeps the
   place and name an in-flight record has, so an older build never takes its source for unused. While a partial Errand's
   review is pinned, an older build in another checkout of that clone stops its own local review, until the review ends
@@ -1042,14 +1100,16 @@ other checkout before it lands. Two windows are left.
   retry once that review ends.
 
 **The launch's kind is registered in `main` first,** as a small change of its own, before any build writes a launch. A
-stored path that no kind admits keeps an older checkout's projected files at their old state for every unit, until it
-merges a `main` that admits the path. With the registration in `main`, merging `main` is always the way back, also if
-this unit is abandoned. A checkout that has not merged by the first launch has stale files until it does.
+stored path that no kind admits keeps an older checkout's projected files at their old state for every unit, until its
+CLI admits the path. With the registration in `main`, a CLI that registers the kind is always the way back, also if this
+unit is abandoned: in this repository, merging `main`; in another project, installing a release that carries it. A
+checkout whose CLI lacks the kind at the first launch has stale files until it has one.
 
 **A unit in the middle of its review redoes it,** with its older records in place. A review still pending is ended by
 the next review command, in place, and named in the next ask, as one whose head moved off is (D1.7). That ask also lists
 any older look left with findings not disposed or an approved fix not made, so nothing the Owner was shown is dropped
-unseen. A reply still owed on a hosted thread is made by hand.
+unseen. A reply still owed on a hosted thread is made by hand. Its review terms were shown at a gate it has already
+passed, so its first ask after the upgrade shows them, before any fix read relies on them (D2.5).
 
 **A stack member changes nothing.** Every shape it reads and writes today stays, its disposition sets with a scope
 included, so a member in the middle of settling a finding finishes as it would today. That is tested across the upgrade.
@@ -1080,7 +1140,7 @@ suite, and the response path lists review records on every call. The readers bui
   directory locates the review lock, so the freshness rule exempts it.
 
 **The reads whose freshness the design depends on** are never served from an earlier command, and are read again after
-the command's own fetch, which can change what a commit's tree resolves to through `refs/replace/`:
+the command's own fetch:
 
 - the remote base branch's tip at each comparison (D1.3, D1.7);
 - the head when a read is confirmed (D1.4);
@@ -1106,16 +1166,18 @@ whole directory before scoping by lineage. A review source that another live own
 stays, as the sweep decides today (`createNativeLocalSourceSweepRecords`). The same step removes the in-flight records
 of every owner the store shows as archived, so what units left behind before this lands goes at the first teardown or
 close after it, and so does what a crash skipped. Archived is not landed: under `archive.cadence: with-integration` a
-unit is archived before its merge, and the merge can still call for a read (D1.7). So a record of a look still pending
-is never taken, whoever owns it; nor is a record of a live unit or of an owner the store cannot read, and a record that
-a pinned source still depends on is left to the sweep. On 2026-12-10 one clone held 243 in-flight records from 96
+unit is archived before its merge, and the merge can still call for a read (D1.7). So a record of another owner's look
+still pending is never taken, nor a record of a live unit or of an owner the store cannot read, and a record that a
+pinned source still depends on is left to the sweep. A terminal act ends its own unit's pending looks first, as a cancel
+ends a local one (D2.8), and then removes their records. On 2026-12-10 one clone held 243 in-flight records from 96
 owners, 94 of them archived. Removal is best effort: a crash before it, or a teardown in another clone, leaves the state
 where it was. Keeping retained records out of another unit's read is `review-operation-state-isolation`'s.
 
 **The hosted-request owner index goes at the same point.** It is machine-local and has no delete today
 (`HostedRequestOwnerIndex`). Replay protection lasts while the unit is live on that machine. After teardown a replayed
 request finds no entry and is a new request, admitted or refused by stored progress like any other. Left in place, an
-entry answers a replayed request as ambiguous indefinitely.
+admitted entry whose operation is gone answers a replayed request as ambiguous until the lane advances past it
+(`readDurableHostedRequestReplay`).
 
 ### Part 2 — The landing sequence
 
@@ -1146,7 +1208,8 @@ published head, then the archive and the merge in the cadence's order.
   the reads can see a head. How often that happens is not measured; if it proves common, verification's cleanup moves
   into the last implementation task so that verification only reads.
 - Release notes and completion content are composed before publication, so on a clean landing nothing is authored after
-  review.
+  review. The one exception is a cohort's closeout where the archive finds this unit the cohort's last member: it is
+  written to the store at the archive and moves no head.
 
 **The Errand.** `run-errand` keeps only what differs for an Errand: it has no criteria, and its gate is the change gate.
 A full Errand's push moves behind its review. The code pass reads the Errand's local head, and the policy target already
@@ -1196,9 +1259,9 @@ criteria walk is then the only verification, and the ask says so.
 
 **Which reader performs each read.**
 
-- A criteria finding's fix is read by the criteria reader, bounded to that fix, and the reader checks the criteria it
-  names. A project with code review off still reads its criteria fixes this way. Where code review runs, the fix also
-  moves the head, so the comparison calls for the code lane's read of it as well (D1.3), by the next two rules.
+- A criteria finding's fix is read by the criteria reader, bounded to that fix, and the reader checks the criteria its
+  findings concern. A project with code review off still reads its criteria fixes this way. Where code review runs, the
+  fix also moves the head, so the comparison calls for the code lane's read of it as well (D1.3), by the next two rules.
 - A code fix's read, and a read of a difference the comparison calls for, go to a local source where one is configured
   and can run.
 - Otherwise, where the vehicle has a pull request, the read is a complete hosted pass on it, where D1.6 admits it,
@@ -1256,8 +1319,9 @@ Each look that leaves something to decide ends in one ask. It carries:
   rerun (Prerequisites).
 
 After it, a stop is raised again only when a fix lands outside the findings' scope or grows past what was approved, when
-a fix's read finds its finding unresolved, or when a new finding appears. An approval covers one fix, so an unresolved
-finding comes back to be disposed again.
+a fix's read finds its finding unresolved, when a new finding appears, or when the reader a fix's read was approved with
+can no longer run and the read that replaces it would be a complete hosted pass or a stop. An approval covers one fix,
+so an unresolved finding comes back to be disposed again.
 
 **Large sets are shown grouped**, by chunk for a chunked change and otherwise by fix area. The Owner may answer per
 chunk or fix area in one reply, and the set stays bound whole: no fix starts until every group is answered. One
@@ -1289,19 +1353,22 @@ Where the review methods already carry this rule when the unit is built, their t
 
 #### D2.6 — Fixes
 
-**Every approved fix gets a fresh read by default,** a minor-only fix included. It is the read the comparison calls for
-(D1.8): the fix's range where base has not moved since the last starting point, and the comparison's whole difference
-where it has (D1.4). Its reader follows the read-source rule (D2.2), so where no local source can run it is a complete
-hosted pass or a stop. The read is authorized by the review terms shown once, and otherwise reopens no complete pass. An
-accepted stop given with the fix approval declines it (D1.11). The read reports on what it was given: it does not carry
-forward or report again findings outside it, and it records a verdict on each finding it re-examined. The fix-check
-rules of `review-model` § Convergence and permission and `review-triage` change with it, as do `incrementalBasis`, which
-returns `null` under `full-final` for a converged, nonbehavioral fix, and `buildIncrementalCorrectionScope`, which
-unions inherited findings with new ones where `resolveCoverageChain` refuses a scope that omits one. Planning review's
-rounds are not changed.
+**Every approved fix gets a fresh read by default where the comparison calls for one,** a minor-only fix included; a fix
+the comparison carries owes none (D1.8). It is the read the comparison calls for (D1.8): the fix's range where base has
+not moved since the last starting point, and the comparison's whole difference where it has (D1.4). Its reader follows
+the read-source rule (D2.2), so where no local source can run it is a complete hosted pass or a stop. The read is
+authorized by the review terms shown once, and otherwise reopens no complete pass. An accepted stop given with the fix
+approval declines it (D1.11). The read reports on what it was given: it does not carry forward or report again findings
+outside it. No verdict on each finding it re-examined is stored: a repair that did not hold shows as a finding citing
+the original, from a local or a hosted reader, and a clean read of a fix is read as the fix holding (Non-Goals). The
+fix-check rules of `review-model` § Convergence and permission and `review-triage` change with it, as do
+`incrementalBasis`, which returns `null` under `full-final` for a converged, nonbehavioral fix, and
+`buildIncrementalCorrectionScope`, which unions inherited findings with new ones where `resolveCoverageChain` refuses a
+scope that omits one. Planning review's rounds are not changed.
 
 **No verification scope is approved per fix.** `arc check` selects what a fix's content needs, and the merge gate is
-requested once, at the head that is published, and not forced, so a pass for identical content counts there (D1.2).
+requested where a head is published and at the checkpoint, never per fix and never forced, so a pass for identical
+content counts there (D1.2).
 
 **A performed fix keeps its approved target's diff base.** The fix authorization binds the old and new targets to one
 diff base (`consumeFixAuthorization`), so the performed response's new target takes the head the fix was made at and
@@ -1314,7 +1381,10 @@ from the look's ask (SC3).
 **A fix that grows past what was approved stops.** The Owner's choices are to approve the wider fix (`review-response` §
 Correct an approved disposition before response performance, with `amend-design` where the unit's design has to change),
 reject the growth as outside the change, defer it to a work unit, or promote the Errand. A partial Errand cannot be
-promoted (`promoteOrdinaryErrand` refuses partial mode), so it has the first three. It is not a line-count threshold.
+promoted (`promoteOrdinaryErrand` refuses partial mode), so it has the first three. Promoting a full Errand ends its
+review there: its looks become history, as an older look does (D1.17), the promotion's ask lists any approved fix not
+yet made for the Owner to keep as the unit's work or withdraw, and the unit's review starts over under its own binding.
+It is not a line-count threshold.
 
 #### D2.7 — What ends a review lane
 
@@ -1342,9 +1412,9 @@ read's findings make no lane progress. Each fix they draw gets the criteria read
 runs, the code lane's read of it (D2.2). So a clean code pass beside a major criteria gap, fixed and read clean, meets
 the bar.
 
-**One counter is shown:** complete passes against the ceiling. Fix reads are listed under their pass, uncounted and
-uncapped, and bounded by the recurrence stop; a fix read that the read-source rule makes a complete hosted pass is
-counted as one.
+**One counter is shown:** complete passes against the ceiling, counting only passes a launch names and never the logical
+pass number (D1.17). Fix reads are listed under their pass, uncounted and uncapped, and bounded by the recurrence stop;
+a fix read that the read-source rule makes a complete hosted pass is counted as one.
 
 **The recurrence stop.** One cause drawing a finding in three consecutive looks stops, whatever its grade and whatever
 was approved in between. A cause's looks are counted across approved fixes: only the Owner's explicit decision on the
@@ -1362,16 +1432,17 @@ It blocks neither another source nor an accepted stop. An attested `failed` run 
 
 - Its record says the dispatch was cancelled before a result was recorded, and claims nothing about whether an evaluator
   ran: the session launches the evaluator between prepare and attest, so the CLI cannot know.
-- A cancel is told from a failed run by its own record. Both write the same one today (`terminal-failure` with
-  `consumedPass: false`), and the policy driver blocks on it before it reaches the stop check.
+- A cancel is told from a failed run by a decision of its own, written before the ended outcome (D1.17). Both write the
+  same outcome today (`terminal-failure` with `consumedPass: false`), and it keeps that shape; the policy driver blocks
+  on it before it reaches the stop check unless the decision marks it cancelled.
 - Its approval is not spent. It stays good for one replacement that keeps every term a pending retry must keep
   (`conditional-retry-contract.ts` compares the source, vehicle, scope, coverage, correction scope and rubric, and the
   request's actors, policy binding and attestation mechanism). Changing any of them is a new ask.
 - The ended outcome is how an execution ends: it prunes the in-flight record and releases a shared source. A cancel
-  keeps that ended record and adds its mark.
-- The policy driver reads the mark from the stored attempt for every vehicle. An Errand's request supplies its own
-  attempts today (`bindReviewPolicyEvidence` returns the supplied attempt), so a mark on the stored one would not reach
-  it.
+  keeps that ended record unchanged; its mark is the decision.
+- The policy driver reads the mark from the unit's decisions for every vehicle. An Errand's request supplies its own
+  attempts today (`bindReviewPolicyEvidence` returns the supplied attempt), so a mark carried on an attempt would not
+  reach it.
 - A hosted request refused because a local review holds the lane names that operation and how it ends.
 - The look's ask names each cancel.
 
@@ -1379,7 +1450,7 @@ It blocks neither another source nor an accepted stop. An attested `failed` run 
 
 On a clean landing the criteria marks and both reads' results arrive in the publication ask; where the code pass runs on
 the pull request, the ask reports the criteria result and the code pass still owed. A clean criteria read's pass record
-is written at that ask (D1.2). With findings they arrive with the dispositions.
+is written at the first ask after it returns (D1.2). With findings they arrive with the dispositions.
 
 **The disclosure line.** A work unit's publication ask and an Errand's landing ask, its merge ask or a partial Errand's
 push ask, show the disclosure line of the change's last local review, with the head it reviewed. Each ask reads the line
@@ -1421,7 +1492,10 @@ that fact changes with the text.
 
 **A fix made after publication**, whatever drew it (a hosted reviewer, a failed CI run, a local read), refreshes the
 release notes and the pull request's description where it changes a shipped outcome or adds a deferral, and counts as a
-deviation.
+deviation. Under `archive.cadence: with-integration` the unit is already archived when the checkpoint's read draws such
+a fix, so its release notes take it under `archive-work-unit` § Post-`Shipped` errata convention; where it is more than
+an erratum, the merge ask names it, and the Owner chooses between an erratum and a new unit linked to this one, as that
+convention has it.
 
 **The archive's place.** Under `archive.cadence: with-integration`, the default, the unit is archived before the merge,
 the checkpoint requires it, and it adds no approval of its own. Under `manual` the archive follows the merge on its own
@@ -1501,12 +1575,11 @@ A draft is held to its decisions: evidence and history go in the unit's notes, a
 
 #### D2.14 — Measures
 
-Each landing reports these measures. From its command results: machine wait, commands and repeats, output size, head
-changes after review, complete against partial passes, and a merge approval asked again or an overlapping reconcile
-where the results already know of one, so the count is copied and not reconstructed; the minutes of a local new-head
-check on a tree the host's CI also ran; and the overlapping base merges that fell between two fix rounds. From the
-session's transcript, which no command result sees: Owner asks by kind, attended time, and an ask presented twice. These
-feed the reopen conditions in Non-Goals.
+Each landing reports these measures, as the draft defines them. From the session's transcript: machine wait, commands
+and repeats, output size, head changes after review, complete against partial passes, Owner asks by kind, attended time,
+and an ask presented twice. From command results, which already know them, so they are copied and not reconstructed: a
+merge approval asked again, an overlapping reconcile, the minutes of a local new-head check on a tree the host's CI also
+ran, and the overlapping base merges that fell between two fix rounds. These feed the reopen conditions in Non-Goals.
 
 ### Delivery boundary
 
@@ -1516,12 +1589,16 @@ What `delivery-rebuild-continuity` starts from when it moves the stack onto this
   witness and its applicability stop are as now, a moved member recording its selection through `arc candidate
   applicability resolve`. The rebuild moves it onto the rules here: a fresh read bound to its head, one ask per look, a
   lane that ends by itself, and the rule for a moved head.
+- **A unit with a private delivery plan keeps the hosted CI dispatch** of `DEV-RULES.PROJECT` § Hosted CI before
+  verification attests and `code-review` § Findings round until the rebuild, since its retained attestation and private
+  preparation start from that run (`prepare-work-unit`). When its member checks move after publication is the rebuild's.
 - **The rebuild inherits the rule and not a reading of the stack.** A hosted read's conditions (D1.6) apply to whichever
   base the member's request was admitted against, and admission accepts the configured base or the member's own
   (`resolveHostedProgressContext`). A stop keeps the merge base its ask observed (D1.5). Which base a member is admitted
   on, when a landing moves or retargets it, and how often the refusals fall on a stack and what they cost there are the
-  rebuild's. The shipped `teardown-member` retargets an open terminal request to the protected base and then deletes the
-  member branch, as `deliver-stack` describes it.
+  rebuild's. The shipped `teardown-member`, where the member torn down is the one before the terminal request and that
+  request does not already target the protected base, retargets it there before deleting the member branch, as
+  `deliver-stack` describes it.
 - **The stack keeps the Candidate record until then,** and the rebuild deletes it as the stored-records rule allows: the
   kind stays registered, nothing resumes work from it, and its records are read as history (Prerequisites). Until then a
   member also keeps the Candidate's own proof, with the gap D1.15 names. Delivery is paused and the first stack runs
@@ -1638,8 +1715,8 @@ What `delivery-rebuild-continuity` starts from when it moves the stack onto this
 - **One combined count for both reads.** Turned down: nearly every landing would miss the bar on its first look, since
   the criteria read nearly always finds a gap.
 - **A threshold under `incremental` routing.** Not added: the ask shows the count and the session recommends.
-- **A line-count threshold for a fix that grows.** Turned down for the three choices at the stop; size is not what makes
-  growth a decision.
+- **A line-count threshold for a fix that grows.** Turned down for the choices at the stop (D2.6); size is not what
+  makes growth a decision.
 - **Leaving a cancelled review's approval spent.** Turned down, with the workaround it forces: moving to a new head to
   change source or take a stop.
 - **Ending a stop on any commit its ask did not cover.** Turned down (the Owner, 2026-12-09): an edit and its revert
@@ -1651,8 +1728,9 @@ What `delivery-rebuild-continuity` starts from when it moves the stack onto this
 
 - **The verification report as a stop.** Turned down by the stop test: it is not a decision unless a criterion is unmet
   or findings need disposing, and those stop anyway.
-- **The two reads in series.** Turned down: real rework that would waste the code pass is uncommon, and series costs a
-  second ask on every landing.
+- **The two reads in series.** Turned down: real rework that would waste the code pass is uncommon, and series makes
+  every landing wait for the second read to start, with an added ask wherever the first read's fixes come before the
+  second read.
 - **The criteria read folded into the code pass, or offered and not run by default.** Turned down: it has nearly always
   found a gap of a kind the code pass does not look for, and an offer was a stop that carried no decision.
 - **A committed copy of the spec for reviewers.** Turned down as the default: its removal is the only commit after
@@ -1702,7 +1780,7 @@ Each gets a test of the refusal and a test of the continuation after it.
 | Closure open on a pending look (D1.7)                        | Finish it, cancel it (D2.8), or an accepted stop         |
 | Closure open on a held additional pass (D1.12)               | That pass concluding, or a stop naming it                |
 | A launch refused: the head moved after the walk (D1.2)       | Re-mark at the current head                              |
-| A hosted completion not observed (D1.6)                      | Observe the same completion again                        |
+| A hosted completion not observed (D1.6)                      | Observe the request's completion again                   |
 | A partial Errand's branch pushed outside its landing         | The landing command                                      |
 | (D1.16)                                                      |                                                          |
 | A partial Errand's push refused because base moved (D1.16)   | Rebase, then the comparison                              |
@@ -1711,11 +1789,14 @@ Each gets a test of the refusal and a test of the continuation after it.
 
 - The new readers read each exact-head fact once per command within a lock scope and between fetches (D1.18), checked by
   a counting test.
-- The merge gate is requested once, at the published head, and no gate is forced; a pass for identical content counts
+- The merge gate is requested at publication and at the checkpoint, at the same head on a clean landing, and never per
+  fix or forced. The second request reuses the first's pass in the same checkout; in another checkout it runs again
   (D2.6).
-- With a local source the reads run before publication, so a clean landing waits on no hosted reviewer. With only hosted
-  sources the code pass is a provider's wait between publication and merge, and each fix read a complete hosted pass
-  (D2.2).
+- Where a local source can run and is selected first, the reads run before publication, so a clean landing waits on no
+  hosted reviewer. Where the code pass runs on the pull request, with only hosted sources, a hosted source selected
+  first, or a local one that cannot run, it is a provider's wait between publication and merge, and each fix read a
+  complete hosted pass (D2.2). A partial Errand with no local reader that can run takes an accepted stop and waits on
+  none.
 - Each landing reports its own waits and repeats (D2.14).
 
 ### Testing
@@ -1744,8 +1825,11 @@ Each gets a test of the refusal and a test of the continuation after it.
   in the next ask. Today's in-flight parser reads a singleton's new in-flight record. A checkout with the launch's kind
   registered admits a launch it did not write. A teardown clears an archived owner's ended in-flight records and leaves
   a pending look's, an archived unit's awaiting its merge included, and a live and an unreadable owner's. A partial
-  Errand's commit made during its landing's push is refused, and with review off its landing pushes the head it pinned.
-  A criteria read interrupted before its ask runs again, and two criteria launches at one head stay apart.
+  Errand's commit made during its landing's push does not land, and with review off its landing pushes the head it
+  pinned. An Errand's abandon ends its own pending look and clears it. A cancel interrupted between its writes finishes
+  when run again, and an older build's sweep reads a cancelled look's outcome. A redo's passes take logical pass numbers
+  after the stored ones, local and hosted, and the outcome set's rules hold. A criteria read interrupted before its ask
+  runs again, and two criteria launches at one head stay apart.
 - **Cases the design names.** A design amended at a fixed head: which marks are voided, a superseded criterion with
   unchanged text included, and that the code pass's result stands with the ask saying what text it was given. A
   disposition set with no verification scope read through the ordinary reader, beside a stack member's with one. A
@@ -1754,6 +1838,12 @@ Each gets a test of the refusal and a test of the continuation after it.
   refused hosted completion with findings not yet disposed: each holds the next act, after an interruption too. A repair
   whose read finds its finding unresolved. Three minor findings of one cause in three looks. A teardown while another
   unit still reads the same source.
+- **Five named cases, each a test in its chunk.** A hosted pass during which base moves forward and removes content an
+  earlier read covered is refused at completion (chunk 1A). A criteria fix approved before code review is turned off
+  still gets the criteria reader's read (chunk 2). A partial Errand's landing with `hooks.pre_push: disabled` runs the
+  push checks on the pinned commit, and only that commit lands, on the observed base branch (chunk 1B). A clean criteria
+  reread after publication has its record written at the merge ask (chunk 2). A criteria read of a layered design
+  records both parts (chunk 2).
 - **Time limits of the suites this unit rewrites.** Where the build rewrites or adds a review or candidate suite, it
   re-derives that suite's time limits with `test-suite-contention-hardening`'s derivation tool and rule, and leaves no
   case near its limit. If that unit has not landed by then, the build states the limits it set and why.
@@ -1764,7 +1854,7 @@ Each gets a test of the refusal and a test of the continuation after it.
   (Boundary and build shape).
 - **Stored records.** Older records stay readable, with no migration and no raised format. The launch's kind is
   registered in `main` before anything writes one (D1.17). A unit in the middle of its code review when this lands
-  redoes that review.
+  redoes that review, and is shown the review terms at its first ask.
 - **Two models until the stack is rebuilt** (Delivery boundary).
 - **A changed default.** `storage.track_design_docs` ships as `none`. A project that set `specs` keeps it. This
   repository sets `specs` explicitly today and changes to `none` in this unit's change.
@@ -1786,9 +1876,16 @@ Each gets a test of the refusal and a test of the continuation after it.
 | `run-errand`                                                   | Review before the push, under both protection modes       | D1.16, D2.1       |
 | `DEV-RULES.ARC` § Review finding mutation guard                | The author check's path                                   | D2.3              |
 | `DEV-RULES.ARC` § Review-Increment Invariant                   | A hand-resolved merge read before its push                | D1.14             |
-| `DEV-RULES.PROJECT` § Hosted CI before verification attests    | The hand dispatch goes (this repository only)             | D1.2              |
+| `DEV-RULES.PROJECT` § Hosted CI before verification attests    | The hand dispatch goes, but not for a private delivery    | D1.2              |
+|                                                                | plan (this repository only)                               |                   |
 | `code-review`                                                  | The findings round's ask; the dispatch instruction        | D1.2, D2.5        |
-| `code-review` § Author check, `code-review-author`             | The author check takes the in-scope path                  | D2.3              |
+| `code-review` § Author check, `code-review-author`             | The author check takes the in-scope path; a partial       | D1.16, D2.3       |
+|                                                                | Errand's range                                            |                   |
+| `code-review` § Chunk gate, `review-chunking`                  | A chunked read is sized and bound by the comparison's     | D1.8              |
+|                                                                | difference                                                |                   |
+| `pull-request-format`                                          | Local gates, not CI, precede publication                  | D1.2              |
+| `process-task-loop`                                            | The route after the last task, with the review terms at   | D2.1, D2.5        |
+|                                                                | its approval                                              |                   |
 | `disposition-report`                                           | The ask names the next look and the ceiling choice        | D2.5              |
 | `review-model`                                                 | Fix reads, the lane's end, the recurrence count, counts   | D2.6, D2.7, D2.13 |
 | `review-triage`                                                | One ask; fix reads under the review terms                 | D2.5, D2.6        |
@@ -1801,6 +1898,7 @@ Each gets a test of the refusal and a test of the continuation after it.
 | `strategy-session-operations`                                  |                                                           |                   |
 | `strategy-integration`                                         | The throughline, the rule for a moved head and its limits | below             |
 | `arc-config.yml`                                               | `storage.track_design_docs`                               | D2.4              |
+| `strategy-state-storage`                                       | `storage.track_design_docs` defaults to `none`            | D2.4              |
 
 The four limits and the two residual races are stated in the shipped text, since a project needs them to choose its host
 rules.
@@ -1818,7 +1916,9 @@ Each ADR file is written with the build and delivered in the change that complet
   verification report arriving in the publication ask; the criteria read running by default; one ask per look, with the
   review terms shown once; a fresh read for every approved fix; what ends a review lane, with each read counting its own
   findings; what an accepted stop survives and covers, zero passes included; a partial Errand's push landing under the
-  push interlock; and the rule for a moved head with its limits.
+  push interlock; the rule for a moved head with its limits; and this unit's use of the rule that older stored records
+  stay readable: a look counts only where a launch names it, and the launch's kind is registered in `main` before its
+  first write.
 - **The throughline's shipped home is `strategy-integration`,** where integration doctrine already lives. The ADR is
   this repository's internal rationale and is not installed, so the shipped text stands alone.
 - **An amendment to ADR-029** (the division among CLI, agent and human). Its third item keeps finding-driven fixes and
@@ -1834,15 +1934,15 @@ Each ADR file is written with the build and delivered in the change that complet
   Errand and a singleton; the amendment notes that the new ADR displaces it there.
 - **Covered as they stand.** ADR-029's first item already assigns the stop test, the step test and one dispatch carried
   by the CLI. ADR-036 already covers who disposes of a planning review's findings; what D2.5 has the session recommend
-  is review guidance.
+  is review guidance. ADR-042's sixth item, partial protection's records, covers a partial Errand's review records owned
+  by its checkout marker.
 
 - **No ADR, tactical.** Two workflows split at publication; the slimmer criteria walk; the design reaching reviewers
   through the brief and the `storage.track_design_docs` default; alignment checks and completion notes only on a
   deviation; one counter shown; counting a cause's looks across approved fixes; the one text; a cancelled review
   blocking nothing and keeping its approval; where the code pass runs with only hosted sources; the pull request's run
   as the hosted witness; the archive's place under each cadence; what the disposition set holds with no verification
-  scope; the launch's record; the owner index ending at teardown; and a partial Errand's review records owned by its
-  checkout marker.
+  scope; the launch's record; and the owner index ending at teardown.
 - **No ADR, meets no criterion.** The scope, the aim, the vocabulary, no new configuration axis, publication staying a
   stop, the composition with autonomy levels, the boundary decisions, and the non-goals.
 - **Decided in another unit, which carries the disposition.** The review posture and local review by default; and the
@@ -1853,7 +1953,8 @@ Each ADR file is written with the build and delivered in the change that complet
 - **The Owner** sees fewer asks, each carrying more: the table under The throughline. Each result gives a short reading
   first.
 - **A project with only hosted sources** has an ask for each read that leaves something to decide, the code pass's after
-  publication; each fix read is a complete hosted pass or a stop, and a stop after a base conflict resolved by hand; and
+  publication; each fix read is a complete hosted pass where D1.6 admits it, or a stop, a stop included after a base
+  conflict resolved by hand that fails D1.6's fourth condition; a partial Errand's only exit is an accepted stop; and
   its reviewer is given the pull request only (D2.2).
 - **A project that lands by rebase, or whose local Git may compose a merge differently from its host,** is told the
   third limit.
@@ -1873,8 +1974,9 @@ Each is checked at the unit's completion, by the test or the run it names.
    `arc sync` releases under `on-sync`, and the push word under `manual`.
 3. A look with findings ends in one disposition ask. After it, no further review ask is raised through the fixes' reads
    unless a fix lands outside the findings' scope or grows past what was approved, a fix's read finds its finding
-   unresolved, or a new finding appears; a commit or push stop under a `manual` interlock is a release stop, counted
-   apart.
+   unresolved, a new finding appears, or the reader a fix's read was approved with can no longer run and its replacement
+   would be a complete hosted pass or a stop; a commit or push stop under a `manual` interlock is a release stop,
+   counted apart.
 4. A lane whose last allowed pass met the bar ends with no ceiling ask; at the last allowed pass under `incremental`
    routing, the ask also offers closing on the fixes' reads where those are local.
 5. With hosted sources only, a singleton landing on which neither read finds anything asks twice, publication and merge,
@@ -1897,8 +1999,8 @@ Each is checked at the unit's completion, by the test or the run it names.
     refuse past it until that pass concludes or a stop naming it is given; where the pass can run only on the pull
     request, the merge refuses and publication does not. Cancelling a dispatch of it does not release it.
 12. A commit made on a partial Errand after its read lands, by any ARC push, `arc sync` included, only where the
-    comparison carries it or a read covers it, and the push gate's checks run on that push, against the commit the
-    landing pinned.
+    comparison carries it, a read covers it, or no read is owed for it (D1.7); the push gate's checks run on the commit
+    the landing pinned whatever `hooks.pre_push` says, and only that commit lands, on the observed base branch.
 13. With `storage.track_design_docs: none`, the head a singleton's reads covered is the head that merges on a clean
     landing, or one the comparison carries after a clean base reconcile.
 14. A local review cancelled before a result blocks neither another source nor an accepted stop at that head; an
@@ -1908,8 +2010,8 @@ Each is checked at the unit's completion, by the test or the run it names.
     named, not lost.
 16. At teardown or an Errand's close in the clone that ran the review, the unit's in-flight review state and its
     hosted-request owner entries are gone from that clone's Git common directory, except a review source that another
-    live review still holds, and so are the in-flight records of every owner the store shows as archived, except a
-    pending look's.
+    live review still holds, and so are the in-flight records of every owner the store shows as archived, except another
+    owner's pending look.
 17. A stack member's tests pass unmodified.
 
 **The CLI and the text**
