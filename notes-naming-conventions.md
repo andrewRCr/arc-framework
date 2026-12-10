@@ -194,6 +194,12 @@ of the range, so the closes below still wait for the range's report, and pushes 
 | 3.3  | `7f84a998a1`               | `arc task close 3.3 --commit 7f84a998a1`                                   |
 | 3.4  | `465058e1c3`               | `arc task close 3.4 --commit 465058e1c3`                                   |
 | 3.5  | `5ee2a6ef06`               | `arc task close 3.5 --commit 5ee2a6ef06`                                   |
+| 3.6  | none                       | `arc task close 3.6 --state-only`                                          |
+| 4.1  | `2acf47050b`               | `arc task close 4.1 --commit 2acf47050b`                                   |
+| 4.2  | `0a168d8502`               | `arc task close 4.2.a 4.2.b --commit 0a168d8502`                           |
+| 4.3  | `033bc5e05f`               | `arc task close 4.3.a 4.3.b 4.3.c --commit 033bc5e05f`                     |
+| 4.4  | `a89615e4b6`               | `arc task close 4.4 --commit a89615e4b6`                                   |
+| 4.5  | `6447a7c2ab`               | `arc task close 4.5.a 4.5.b 4.5.c --commit 6447a7c2ab`                     |
 
 **Phases 1 and 2's platform run.** The branch is pushed at `4679129d4f`, and CI run `48556066078` takes both phases'
 files on Windows and macOS (rule 11); its result goes in the range's report, read against `main`'s nightly results by
@@ -1012,6 +1018,18 @@ verdicts are checked against the guard each cites. Each batch applies the outcom
   43; `scripts/review-gate/runtime/review-work-unit.ts` 31.
 - **Stays, dormant** (4): `lib/store/in-repo/backend.ts` 78, 126; `lib/store/in-repo/transient-common.ts` 53.
 
+**Shipped prose at `5ee2a6ef06`** (task 4.1): 34 uses in the package copy, at the same places in `.arc/` apart from
+`03_configure-external-integration.md`, which only the package holds, and `02_define-project.md` line 153.
+
+- **Reworded, generic** (6): `DEV-RULES.ARC.md` 402, 432; `deactivate-design-unit.md` 101; `decompose-design-unit.md`
+  73; `02_define-project.template.md` 155; `session-loop.md` 54.
+- **Stays, meaning the family** (25): `strategy-concurrent-work.md` 279; `strategy-configurability-architecture.md` 245,
+  246 (2), 268, 270, 271; `strategy-file-classification.md` 101; `strategy-session-operations.md` 136, 635, 688;
+  `strategy-state-storage.md` 11, 33, 34, 86; `strategy-work-organization.md` 515, 625, 643, 940, 948, 1071, 1083;
+  `route-discovered-work.md` 203; `DEV-RULES.ARC.md` 501; `run-errand.md` 103.
+- **Stays, a name** (3): the `arc design-unit reconcile` command in `integrate-design-unit.md` 469 and
+  `resume-design-unit.md` 55, and "Azure DevOps Work Items" in `03_configure-external-integration.md` 26.
+
 ## Enumerations
 
 **Segment 1 at `6ba21605e7`** (task 1.1.d), from the check's source run with vocabulary terms, plus `wu` command and
@@ -1062,6 +1080,26 @@ the test folders and store-key fixtures under `work-unit/`, the stored ref paths
   recorded workflow IDs that keep their spelling; 3.5 decides each.
 - Internal-dev lines: 23 for 2.3, 2 for 3.1, 6 for 3.2, 3 for 3.3 and 49 for 3.5. A name inside a dated statement stays
   (spec § 7).
+
+**Segment 3 at `2acf47050b`** (task 4.1), from the check's shipped-file run with vocabulary terms. The check had first
+allowed hyphenated English compounds such as "cross-work-unit" as machine-read tokens; it now reports them, and they are
+counted here.
+
+| Task  | Files                                                                     | Package sites | `.arc/` sites |
+| ----- | ------------------------------------------------------------------------- | ------------- | ------------- |
+| 4.2.a | the briefs                                                                | 18            | 18            |
+| 4.2.b | rules, READMEs, templates, skills, hooks, shipped scripts, configuration  | 130           | 96            |
+| 4.3.a | the design-unit lifecycle workflows                                       | 216           | 216           |
+| 4.3.b | the planning stages, `process-task-loop`, the session-lifecycle workflows | 114           | 114           |
+| 4.3.c | the supplemental and initial-setup workflows                              | 62            | 60            |
+| 4.4   | the methods                                                               | 196           | 196           |
+| 4.5.a | `strategy-work-organization.md`                                           | 170           | 170           |
+| 4.5.b | the concurrent-work, session, planning-module and team strategies         | 184           | 184           |
+| 4.5.c | the remaining strategies and the index                                    | 78            | 78            |
+| Total |                                                                           | 1,168         | 1,132         |
+
+The root `README.md` has one site, for 5.2. A § pointer or link fragment to a renamed heading went with the batch that
+renamed the heading: `assess-boundary-fit.md`'s § WU sizing standard and the pointers to § Work Unit State with 4.5.
 
 ## Design review
 
