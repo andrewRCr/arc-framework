@@ -1076,9 +1076,9 @@ bounds are set from the fixture once the build lands.
    decode or a parse to a measured command, or removes one without lowering its row, fails it with a message naming the
    command, the store size, the count and its row.
 5. **SC5.** Every measured run shows the projection start `ready`, the pull's merge event with every seeded ref and no
-   notice where the command pulls, a replayed change window in the long-idle case, every slot answered as § 1.3 requires
-   in the two status envelopes and the agenda's advisories to match, and the command's seeded output (§ 1.3); a skipped
-   or refused part fails the run.
+   notice where the command pulls, a replayed change window in the long-idle case, the slots and advisories that § 1.3
+   requires of the two status envelopes and the agenda, and the command's seeded output (§ 1.3); a skipped or refused
+   part fails the run.
 6. **SC6.** The timing cases fail on a median over bound on Linux, macOS and Windows, and both timing jobs run a Linux
    leg.
 7. **SC7.** `arc status --session-init --json` carries no user-reference slot in a linked checkout holding a unit. Where
