@@ -1,0 +1,36 @@
+findings:
+  - title: "Timed samples cannot establish all the evidence SC5 requires"
+    severity: major
+    locus: "Task 1.5.b, both SC5 entries, and specification §§ 1.3 and 1.6"
+    evidence: "Task 1.5.b checks only command output for timing samples run without a diagnostics subscriber. In packages/arc-framework/src/lib/store/projection/engine.ts:58, startProjection returns the explicit skip without adding a diagnostic. registerProjectionHooks discards that result in command-hooks.ts:47. In lib/store/ref/pull.ts:117, pullRemote supplies the ref map via onMerged separately from its result. The probe in review-probes/timing-evidence.mjs confirmed that the skip produces no projection diagnostic and that projectPull gives the same noop for an unchanged merge and a read-source fetch."
+    rationale: "A passing warm-up can precede a timed sample that skips projection or omits the merge and still produces the expected status or agenda. Both SC5 entries require that evidence from every measured run. The timing recipe and SC5 need to agree on what the warm-up proves and what each sample must prove."
+    fails: "Closure of finding 2, propagation to acceptance criteria, and completeness of per-sample evidence."
+
+  - title: "The push tests leave publication timing unspecified"
+    severity: major
+    locus: "Tasks 2.1.b, 2.4.b and 2.5.b, and specification § 2.3 and Testing"
+    evidence: "In packages/arc-framework/src/lib/store/ref/push.ts:110, publishRefAttempt awaits pullPushBasis, which calls pullRefStore directly at line 231. The same attempt captures a push listing at line 125 and invokes publishListing at line 135 before the outer push returns. The new test checks for a refusal when the nested pull moves a ref and leaves publication unobserved."
+    rationale: "An implementation can compare at the end of the nested pull and refuse before publishing. Another can forward the entire push, publish a pending local write, then compare and return the same refusal. Both satisfy the stated test and have different effects on the remote. The task needs to pin which side of publication the check runs on."
+    fails: "Closure of finding 3, propagation of the pull-settlement rule through push, and completeness of acceptance coverage."
+
+  - title: "The reflog limit also applies when automatic reflog creation is off"
+    severity: major
+    locus: "Specification § 8 Reflog times, Concurrency and stated limits, § 10, and task 6.5.a"
+    evidence: "packages/arc-framework/src/lib/git/ref-transaction.ts:48 starts update-ref --stdin for each transaction today. In review-probes/git-behavior.py, Git 2.55.0 on both files and reftable gave two updates about two seconds apart the same timestamp in one retained process under both core.logAllRefUpdates=true and false, after git update-ref --create-reflog seeded refs/arc/project/inbox. A lookup between the updates returned the second value. On files with true, an initial transaction to a ref without a reflog left the following logged transaction with its own later timestamp."
+    rationale: "The stated limit applies to existing reflogs under more settings than the specification names. Its timestamp can also depend on which transaction first writes a reflog. The sharing ADR would understate the loss, and opening a fresh process only under always would leave the reproduced cases exposed."
+    fails: "Behavioral grounding of finding 10’s stated limit, its expected incidence, and its route to closing."
+
+  - title: "The store-moved test item became inline text"
+    severity: minor
+    locus: "Specification Testing, line 1096"
+    evidence: "review-evidence/spec-as-last-reviewed.md has a separate store-moved list item. The settled specification places its list marker after the previous sentence on the same line. Tasks 2.5.a and 2.8.c retain the cases."
+    rationale: "This is a formatting correction. Markdown renders the marker inline and merges the two test groups."
+    fails: "New defect in the structure of the testing list."
+
+withstood:
+  - "The fixture-derived pull expectation follows the registered state filter. The isolated fetch excluded code branches and another identity. Source tracing confirmed that fetchedSource filters out wildcard near-matches through isStateRef."
+  - "The identity gate preserves when session start initiates its pull. The extracted-source probe confirmed that userSlot suppresses the callback for a null identity even though calling probeStoreUserPull directly can start an enabled pull."
+  - "The keeper retry covers concurrent Errand and claim acquisitions. Taking the seed anchor before the final check also keeps a move observed during retention outside the seed writer’s error handling."
+  - "Validating the full record shape preserves both the malformed cohort’s placement and links diagnostics. The revised two-merge archive-quarter case matches the shared path used by pull and copy."
+
+verdict: "Andrew, the fixes do not fully close the prior findings at fold scope. Runner independent. Session material loaded only from review-evidence/notes-for-task-1.6.md."
