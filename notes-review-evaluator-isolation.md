@@ -1022,4 +1022,41 @@ Findings, in the report's order, with their approved actions:
   `attestLocalReviewFromWorkingState` and the ended replay's two `stale-target` results, and every use of
   `ReviewReceiptV2Schema`.
 
+##### Fix check, round 2 since pass 1 (2026-12-10)
+
+- **Artifact:** from the version round 1 reviewed (`29637f29…`) to `spec-review-evaluator-isolation.md`, sha256
+  `559881afff39a81f3728b0346679de95309a17cffedd467f494098ff746f0bd4`; the draft unchanged; notes at launch
+  `cda97d62…`.
+- **Look:** one fresh reviewer, headless Codex on the registry's fix-check route, on a push-disabled disposable clone
+  detached at a51edea99e, given what round 1's was, with round 1's findings and approved actions. Runner: independent;
+  no session files loaded. 457 s. Look files: prompt
+  `87d67884f3725c20d87b222b087d9aba908b2483e67a70981e065831da10bd99.md`; report
+  `0d8650b03d47996bbc35a12007d18e77df9a1d7e467439f1bbc6bf561d1fcfce.md`.
+- **Result:** 5 findings, 2 major and 3 minor as verified (the reviewer graded all five major). The fixes of C3, C4 and
+  C6 to C9 held.
+- **Signal:** sustained non-convergence. Two causes drew a material finding in all three looks: which CLI runs in a root
+  (pass 1 F2, C1, here F1) and two writers on one run id (pass 1 F6, C2, here F2). L6 drew a finding in all three, minor
+  here.
+
+Findings, as presented (the report's order: F3, F1, F4, F2, F5), with their approved actions:
+
+- **F1** (major; `fix`, local correction). A delivery member is reviewed at its recorded head, which a checkout's base
+  merge does not move, so L7's frequency was wrong. L7 is one rule over the attesting checkout, the reviewed head and
+  the primary checkout.
+- **F2** (major; `fix`, local correction). Naming an assigned report once, added while carrying out C2, could hide that
+  the caller also pointed to it. That sentence, C2's clause in D4's second check and its case in criterion 9 are
+  removed.
+- **F3** (minor; `fix`, local correction). The reviewed head's CLI can fail to load, so no refusal is shown. D10 is cut
+  to the rule, with the printed instructions as the continuation; the landing check is the top level's only.
+- **F4** (minor; `fix`, local correction). A run id can repeat across two disclosures. Report names are free text, so
+  ARC cannot tell two reports from two mentions of one; L2 states the whole case.
+- **F5** (minor; `fix`, local correction). Attest also releases after a failed or unavailable result, which has no
+  receipt. L6 is cut to its rule.
+
+- **Dispositions:** the complete set approved on 2026-12-10 at 7:40 am CT ("yes"): 5 fixes; both recurring causes
+  accepted as stated limits (L7 and L2) instead of returned to design; then fix check round 3; then pass 2, only if
+  round 3 finds nothing. The count of looks on both causes starts again from this decision.
+- **Author grounding** of the folds: `confirmLocalReviewTarget`, the delivery refresh's answer to a moved base,
+  `bin/arc.js` with no `dist`, and the failed and unavailable branch of `attestLocalReviewFromWorkingState`.
+
 ---
