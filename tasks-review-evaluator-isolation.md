@@ -159,7 +159,7 @@ _Exit criterion:_ In a root that `arc review local prepare` made, each harness's
 every command they name is refused with the continuation, no author file is named, and the review is then attested from
 the author's checkout and its root removed.
 
-### `[ ]` **3.1 Recognising a review root — D9**
+### `[x]` **3.1 Recognising a review root — D9**
 
 - _Goal:_ A root is recognised from any directory inside it, and a command run elsewhere pays nothing for the check.
 
