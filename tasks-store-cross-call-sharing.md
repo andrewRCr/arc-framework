@@ -213,7 +213,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
   shows the next night at `main`'s head.
 
 - **Additional Context:** `notes-store-cross-call-sharing.md` § For the build, on the other work that changes these two
-  jobs.
+  jobs and the rule files.
 
     - `ci.yml`'s `portability-timing` and `full-portability.yml`'s `full-portability-timing` each gain `ubuntu-latest`
       and a Linux step that logs the machine's load beside the other two. `ci.yml`'s wait for load to settle already
