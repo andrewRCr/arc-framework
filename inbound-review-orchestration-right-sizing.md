@@ -37,3 +37,18 @@
   already requires. If any row cannot be done this way, return it to the Owner with its cost.
 - _Captured during:_ project-manager.ARC's follow-through on that decision
 
+### `[ ]` **Read D2.5's recommendation rule with the Findings rule of 2026-12-10**
+- _Shapes:_ `D2.5, What the session recommends, by artifact`
+- _Created:_ `2026-12-10`
+- _Id:_ `f030a74a`
+
+- _Observation:_ D2.5 says that in code, minor findings are fixed in the unit, and that in a plan a fix is recommended only
+  for a finding that changes the work. On 2026-12-10, 8:39 am CT, the Owner put a fuller rule in force, refining both: in
+  code, minor findings worth fixing are fixed in the unit and not deferred, and a real finding not worth fixing is accepted
+  openly; in a plan, a finding is settled now if it is hard to undo, builders would diverge, the approach fails if it is
+  wrong, or the build would miss it, and is otherwise left to the build.
+- _Approach:_ replace D2.5's paragraph with the rule, or point to the methods once personal § Errand entry "Give review
+  triage a way to accept a real finding that is not worth fixing" lands there. Decide whether the disposition set needs
+  its own value for an accepted finding or keeps it under `reject`. Who approves does not change.
+- _Captured during:_ project-manager.ARC's findings audit with the Owner, 2026-12-10
+
