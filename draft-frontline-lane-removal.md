@@ -593,8 +593,12 @@ Measured at `a6cb1bece0`.
   `main`; this unit's session says when the merge is close, and runs the check before the merge then.
   `project-manager.ARC` has the four older checkouts that still configure `coderabbit-cli` merge `main` when they
   resume, before any code review.
-- `review-source-authority` builds after this unit: its three design sections are written against the frontline lane,
-  and its inbound entries on frontline targets and outcomes (`c7d9455d`, `26b6845e`) go moot with it.
+- `review-source-authority` builds after this unit: its three design sections are written against the frontline lane.
+  Its inbound entry `f4cb47e7` names what goes: D2.1, D2.2, and the entries that go moot with the lane (`c7d9455d`,
+  `26b6845e`, `61ca6487`) or keep only a part.
+- `review-activity-contracts` and `review-request-contracts` also build on the lane, in the two audit keys and in D4.4
+  and D4.5, and in entries they hold. Their inbound entries `3729600e` and `7c4cb291` say what goes moot and what
+  stands. Neither has an order with this unit.
 - `planning-review-records` and `delivery-rebuild-continuity`'s D12 no longer wait on this unit for a boundary;
   `project-manager.ARC` settles their order.
 - `store-cross-call-sharing` and `primary.ARC` agreed to a change of `decodeRecord` on 2026-12-09; this unit no longer
