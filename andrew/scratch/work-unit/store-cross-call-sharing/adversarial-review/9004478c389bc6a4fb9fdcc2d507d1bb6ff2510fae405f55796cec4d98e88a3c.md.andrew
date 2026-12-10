@@ -1,0 +1,108 @@
+findings:
+  - title: A history retry can publish results from two store captures under one version
+    severity: major
+    locus: §§ 2.2–2.5, § 10 sharing ADR, and the history retry test
+    evidence: >-
+      `packages/arc-framework/src/handlers/derived-locus-state-probe.ts:48–67` pins `read` and `list` to the original version and forwards `lookup` and `pull`. `lib/store/history-retry.ts:17–33` reruns only the refused operation. `lib/handoff/restate-store.ts:28–42` retains the selected version and meta across the retry. `handlers/status.ts:900–909` exports the frame’s original anchor to the compaction seed. A source probe retained version A on a pinned retry through session B and returned B on the next unversioned lookup.
+    rationale: >-
+      Section 2.3 expressly joins two captures even if the pull advances live state. A changed tip can alter name resolution while the report or seed still carries an exact selection from before the pull. Define which dependent results are discarded and reread, or require a recoverable stop when the pull moves their basis. Exercise a pull that changes a tip as well as one that only supplies missing objects.
+    fails: Closure, propagation, and new failure at the retry boundary.
+
+  - title: The final location check misses a replacement at the same store path
+    severity: major
+    locus: § 2.6 Detection and § Testing store-moved
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/repository.ts:14–27` reselects by pathname presence. `designation.ts:54–60` reduces `lstat` to a boolean. `migrate-layout.ts:149–162` renames the separate directory aside on a move into the code repository and installs a newly built directory on the reverse move. `migrate-switch-undo.ts:28–39` can move the layout back. A filesystem probe replaced the selected directory at the same path. Both specified checks missed it, while the directory identity differed.
+    rationale: >-
+      A layout switch and reversal between checks can leave the session bound to a departed repository. The replacement is observable before output or retention. Compare the selected repository instance and exercise same-path replacement.
+    fails: Closure and completeness of store-moved detection.
+
+  - title: The pull witness counts refs excluded from the merge
+    severity: major
+    locus: § 1.3 Pull event and measured-run rule, SC5
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/pull.ts:108–123` passes the incoming refs minus withheld refs to `onMerged`. `sync-pull-lifecycle.ts:57–60,80–106` also excludes blocked refs and unrequested histories from the merge inputs. `sync-merge.ts:53–63` can return complete with held-ref notices. In a source probe, the callback counted three refs, only the registry reached the merge, and the pull returned `noop` with a held-item notice.
+    rationale: >-
+      The call site proves that the state-remote merge returned. A positive count can still pass with no seeded work-item ref admitted, and equal tips make later output insensitive to that omission. Require evidence that the expected eligible refs reached the merge and preserve evidence of held inputs.
+    fails: Closure and behavioral grounding of the pull acceptance witness.
+
+  - title: The archive decode key omits the acquired metadata object
+    severity: major
+    locus: §§ 1.3 and 3.3, archived-folder key and reuse test
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/archive-read.ts:85–101` derives both the decoded folder and its missing-object diagnostic from the acquired objects. `metadata.ts:49–55` distinguishes a missing metadata object from a present blob. A source probe held the family, ref, root, entries, and source constant. The decoder returned a missing-object diagnostic before acquisition and a folder after it.
+    rationale: >-
+      Both acquisitions have the same specified key, even though § 3.3 keeps diagnostics and promises to honor object acquisition after the reader reopens. A recovered object can inherit a missing diagnostic, and a disappearing object can inherit a folder. Specify which acquisition evidence keys reuse or which transient outcomes bypass the cache, with the corresponding counting rule.
+    fails: Closure and new failure of the full decode key.
+
+  - title: The counters omit store-owned parsing and replay decodes covered by the rule
+    severity: major
+    locus: §§ 1.1, 1.3 and 3.3, SC3–SC4
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/read.ts:219–230,319–324` reaches project identity admission and a second check of the same blob. `project-identity.ts:16–27,60–73,144–148` parses it through both paths outside `readRefContent`. `conflicts-read.ts:47–62,72–86,137–142` also parses sibling conflict payloads outside that publisher. `history-snapshots.ts:60–64,139–145` decodes replay bytes with the registered parser disabled. Source probes observed the two identity parses and a replay decode with no registered parse. None of the listed Decode publishers runs on that replay path.
+    rationale: >-
+      Reusing transition fields fixes the specified second transition parse. Duplicate store-owned identity or conflict parsing can still escape the session check, and additional replay decodes can escape the whole-run counts. Bind the publisher coverage to the stated rule, including any explicit exclusions in the criteria.
+    fails: Propagation and completeness of the per-session and whole-run counting rules.
+
+  - title: The handoff fixture can exercise the already-restricted authorship branch
+    severity: major
+    locus: §§ 1.2–1.3 and 9, SC1 and SC5
+    evidence: >-
+      `packages/arc-framework/src/lib/handoff/restate-store.ts:25–51,59–70` omits the reference restriction only when the stored anchor’s owner matches the invoking identity. A different anchor owner already limits the query to tasks and notes. A source probe returned identical seeded task and notes results from the two paths and observed different query inputs. `review-evidence/handoff-2026-12-10.txt` records the cost of the unrestricted scan and its restricted counterpart.
+    rationale: >-
+      The fixture specifies the baseline’s age, content changes, and Git anchor, while leaving anchor ownership open. It can satisfy the output and latency criteria on the already-restricted path even if the separate scan fix regresses. Bind the fixture to a matching anchor owner and verify the restriction on that path.
+    fails: Behavioral grounding and completeness of the added handoff acceptance case.
+
+  - title: Long-idle and caught-up runs share one exact count row
+    severity: major
+    locus: §§ 1.1–1.3, SC2 and SC5
+    evidence: >-
+      `packages/arc-framework/src/lib/store/projection/refresh.ts:49–62` bypasses `source.changes` when the index has the target version. `lib/store/ref/changes.ts:66–80` and `changes-graph.ts:52–81` perform additional work for a nonempty replay. A source probe confirmed the different paths. Both cases count work under the spec, whose table is keyed by command, size, and applicable platform.
+    rationale: >-
+      At one command and size, the caught-up cap can reject an intended replay, while the replay cap can leave slack on the caught-up path. Identify the long-idle command, give its case a distinct counting rule or row, and state whether it participates in SC2.
+    fails: Propagation and completeness of the long-idle acceptance rule.
+
+  - title: Placement validation leaves saved-list presence unspecified
+    severity: major
+    locus: §§ 3.2–3.3 and the reads-sized-by-need test
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/snapshot-read.ts:32–42` and `write-views.ts:107–132` route saved listings to `readableRefListing`. `read.ts:242–245,264–277` determines whether a requested kind is present before placement filtering. The live wrapper collapses a complete empty listing to absent. A source probe showed that an active record under a planned-only filter yields a complete empty saved listing, while dropping the record before classification yields absent.
+    rationale: >-
+      Preserving excluded-record diagnostics alone can lose the distinction between a kind present outside the selected placement and a kind absent from saved state. The validation-only path needs to retain presence for valid excluded records. Exercise that outcome for both live and saved listings.
+    fails: Completeness and new failure of the validation-only path.
+
+  - title: The corrected acquisition row leaves the requested caller sweep incomplete
+    severity: minor
+    locus: §§ 2.9 and 3.3 and the § 3 table against Draft § For the spec
+    evidence: >-
+      The acquisition row now matches `packages/arc-framework/src/lib/work-unit/prepared-lifecycle-write.ts:16–37`. The draft also asks for slug lookup callers, the status and inbox mapping, and the parser inventory. `commands/agenda/prefix.ts:36–45` carries the personal apply offer. `lib/inbox/lists.ts:32–39,66–83,104–120` distinguishes a personal point read, a project listing, and a work-unit lookup with point reads and a retirement fallback. The spec leaves those paths unmapped and defers parser exceptions to the fixture.
+    rationale: >-
+      This is a completeness correction. A test of writes through the handle cannot show that all current paths reach it or that unmeasured registered kinds follow the parser rule. Carry the missing mapping and parser inventory into the spec or identify the evidence that replaces them.
+    fails: Closure and propagation of the inventory finding.
+
+  - title: The primary slot criterion omits the published-worktree condition
+    severity: minor
+    locus: § 5, § Testing and SC7
+    evidence: >-
+      `packages/arc-framework/src/commands/status/run.ts:168–182` distinguishes a failed `worktreeIdentity` probe, which supplies a primary fallback, from a failed `worktree` probe, which makes `primaryCheckout` false. `commands/status/schema.ts:557–567` derives primary status from the published worktree value. Section 5 follows the published identity, while SC7 requires the slot in any primary with a known user identity.
+    rationale: >-
+      This is a correction to the criterion. The identity-probe fallback can require the slot when the worktree value exists. A failed worktree probe publishes no primary designation for the schema to use. Apply the same predicate in the criterion and tests.
+    fails: Propagation of the slot presence rule.
+
+  - title: The live-unit threshold leaves the assigned role and work item implicit
+    severity: minor
+    locus: Non-Goals, cost that grows with live units
+    evidence: >-
+      Draft D25 assigns `project-manager.ARC` to read the count at each inbox drain and bring `query-cache` forward. `.arc/backlog/planned/query-cache/draft-query-cache.md:7–15` identifies the planned work and its latency tripwire. The settled paragraph leaves the count watcher unnamed and refers generically to the planning owner and a persisted index.
+    rationale: >-
+      This is a correction to the planning handoff. The threshold and action are present. Naming the role that reads the count and the work item that moves forward completes the commitment.
+    fails: Closure and propagation of D25.
+
+withstood:
+  - The postAction settlement is outside the handler’s read session. `registerProjectionHooks` calls `endProjection` after the action, and `engine-end.ts` passes the hook’s own `takeIn` port to `runSecondCheck`.
+  - The restored personal inbox apply limit distinguishes a change caught by the under-lock revalidation from a change after it. The subsequent batch carries only the edited inbox records, and a transition observation at batch admission is a grounded route for closing that window against ARC writes.
+  - The terminal fallbacks retain their completeness and conflict checks. The alias map can retain multiple targets while personal reconciliation, unit queries, prose scans, and fallbacks keep their own decision points.
+  - The revised project-status witness distinguishes a failed lineage read from a resolved retired dependency even when both leave the edge blocked. The locus witness also agrees with the primary plus twenty linked checkouts.
+  - The long-idle replay marker distinguishes incremental replay from rebuilding to the same ready version. The freshness note correctly describes the omission from its endpoint selection. The projection-on control label and the non-gating Windows timing report restore their respective qualifications.
+
+verdict: The fixes leave material defects in retry consistency, cache identity, and acceptance evidence. Scope fold at `1c28661657`, runner separation-failure because the caller supplied author-side decisions and probe assertions in `review-evidence/create-spec-record.md`. No personal files or full session-context files loaded.
