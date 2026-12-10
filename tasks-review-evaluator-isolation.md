@@ -61,7 +61,7 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
 ### `[ ]` **1.3 What `arc review local prepare` prints — D3**
 
 - _Goal:_ An evaluator holding only ARC's printed text knows where to work, what to disclose and how to continue after a
-  compaction, and that text carries nothing the authoring session wrote.
+  compaction, and its pointers to earlier fixes carry locations only.
 
     - `localReviewerInstructions` appends the three parts to every form it returns: a first pass, a complete successor
       and an incremental correction. The disclosure part names the fields and values of § Disclosure shape, so the
@@ -86,10 +86,14 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
   comparison and `publishAttestReceipt`; that function is already over the size limit. The three stop envelopes go in
   their own file, as `local-cancel-envelope.ts` does for cancel, since `review-command-envelope.ts` is near its limit.
 
-- _Note:_ The subtasks land in one commit: the stops turn every existing test that attests a complete result red until
-  1.4.d gives it a disclosure.
+    - `[ ]` **1.4.a Existing tests disclose**
+        - Every test that attests a complete result gains a disclosure, while none is required yet. One shared fixture
+          supplies an independent one, used by `localReviewResult` in `helpers/in-process-review.ts`, the
+          delivery-position and candidate-lineage suites, and the end-to-end, integration and unit tests that build an
+          attest request themselves
+        - Tests that build a receipt directly stay as they are: they show the member is optional
 
-    - `[ ]` **1.4.a Render the line**
+    - `[ ]` **1.4.b Render the line**
         - One renderer for a recorded disclosure and for a stop: the label, each named file and report with its origins,
           everywhere the evaluator worked, the kinds it was given, the one-line notes, each contributor's disclosure
           under its `reviewRunId`, and the acceptor and time of an acceptance
@@ -98,10 +102,13 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
         - `attested-current` returns it as `disclosureLine`, from both the first attest and a replay; a result recorded
           as its target goes stale returns no line
 
-    - `[ ]` **1.4.b The three stops**
+    - `[ ]` **1.4.c The three stops and the digest**
         - States and next actions: `disclosure-missing / complete-disclosure`, `author-run / rerun-review` and
           `separation-failure / accept-or-rerun`. Each names its condition and continuations; only the last carries the
           digest and offers an acceptance
+        - The digest covers the operation id, the work item the operation reference names where the store keys the
+          operation under one, and the normalized result. `LocalAttestDependencies` gains that work item from the same
+          invocation `retainReviewOperationReference` reads
         - Attest composes the receipt (`createLocalReviewReceipt`) before it compares one already recorded, on both
           routes, so a disclosure with no label, or a separation failure with no acceptance, has to reach that
           comparison and differ there, not fail while the receipt is composed
@@ -114,10 +121,7 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
               disclosure, an incomplete one included, is a conflicting replay
             - A result from an evaluator that never returned is attested as unavailable with no disclosure
 
-    - `[ ]` **1.4.c The digest and the acceptance**
-        - The digest covers the operation id, the work item the operation reference names where the store keys the
-          operation under one, and the normalized result. `LocalAttestDependencies` gains that work item from the same
-          invocation `retainReviewOperationReference` reads
+    - `[ ]` **1.4.d The acceptance**
         - The request's optional `acceptance` holds who accepted, when, and the digest
         - Build `test-first` (one behavior at a time):
             - The acceptance of the digest a stop carried records the result, with its label and the acceptance
@@ -128,16 +132,10 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
             - An acceptance never turns `disclosure-missing` or `author-run` into a recorded result
             - A target that moved before the acceptance, by a commit or by base moving, answers `stale-target`
 
-    - `[ ]` **1.4.d Existing tests disclose**
-        - Every test that attests a complete result now needs a disclosure. One shared fixture supplies an independent
-          one, used by `localReviewResult` in `helpers/in-process-review.ts`, the delivery-position and
-          candidate-lineage suites, and the end-to-end, integration and unit tests that build an attest request
-          themselves
-        - Tests that build a receipt directly stay as they are: they show the member is optional
+### `[ ]` **1.5 One evaluator's review, through the built CLI — D5, D6, D7**
 
-### `[ ]` **1.5 One evaluator's review, end to end** — validate exit criterion at segment scope
-
-- _Goal:_ The exit criterion holds through the built CLI on both storage routes.
+- _Goal:_ Every way a complete result from one evaluator can be recorded, stopped or turned away is shown by a run of
+  the built CLI, on both storage routes.
 
     - Scenarios in an end-to-end file of their own beside `review-protocol.e2e.test.ts`, reusing its setup:
         - a search that reached an earlier report, named as found: recorded, and the line names the report
@@ -146,9 +144,20 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
         - a later message pointing the evaluator at the author's session notes, and a brief carrying a preferred fix:
           each stops as `separation-failure` and shows its note
         - a fork of the authoring session, and a statement answered "cannot say": each stops with no acceptance offered
-        - an accepted separation failure whose findings then reach `arc review respond` from the receipt
+        - one prepared review stopped as `disclosure-missing`, `author-run` and `separation-failure` in turn, then
+          recorded with the Owner's acceptance, its findings reaching `arc review respond` from the receipt
+        - that report and acceptance sent against another prepared review, with the result's optional bindings left out
+          so that it reaches the digest: not recorded
+        - an acceptor who is not the active local identity: refused
+        - a target that moved before the acceptance, once by a commit and once by base moving: `stale-target`
         - a rerun by the same kind of evaluator on the same prepared review, and one by another kind, refused until the
           review is cancelled and prepared again
+
+### `[ ]` **1.6 One evaluator's review, end to end** — validate exit criterion at segment scope
+
+- _Goal:_ The exit criterion holds through the built CLI on both storage routes.
+
+    - Run the end-to-end file from 1.5 with `npm run test:file`, since `arc check segment` does not run it
     - Request `arc check segment`
 
 ## **Phase 2:** Chunked reviews, every vehicle and the line on re-entry
@@ -170,6 +179,8 @@ every contributor, and once accepted returns the same line from attest, resume a
       `disclosure-missing`
     - The first check applies only to a review prepared as chunked. A report belongs to this pass when its entry carries
       `samePassRunId`
+    - Existing tests that attest a chunked review, such as those in `review-extra-pass-continuation.test.ts` and the
+      delivery-position suite, gain a contributor whose report the aggregate names as assigned
 
     - Build `test-first` (one behavior at a time):
         - The aggregate names A and B as assigned and the list holds only A's disclosure: stopped
@@ -200,17 +211,28 @@ every contributor, and once accepted returns the same line from attest, resume a
 
 - _Goal:_ The check holds on every path that shares attest, with no vehicle exempt.
 
-    - A delivery member whose evaluator reports a preferred fix from its brief stops as `separation-failure`, end to end
-      in the delivery-position suite
+    - A delivery member whose evaluator reports a preferred fix from its brief stops as `separation-failure`. The case
+      is in the delivery-position suite, listed in its `E2E_CASES`, and attests through `runArcWithStdin` from
+      `e2e/helpers.ts`; the suite's own function of that name calls the handler
     - A complete successor, chunked and whole-target, given the earlier findings as reported and a list of where fixes
       were made: the first is named as assigned without `samePassRunId`, the second shows by its kind, and the run
       counts
     - An attest whose reply was lost, sent again unchanged, replays the recorded receipt on both storage routes
 
-### `[ ]` **2.4 A chunked review, end to end** — validate exit criterion at segment scope
+### `[ ]` **2.4 A chunked review, through the built CLI — D4, D7**
+
+- _Goal:_ A chunked review's stop, its acceptance and its line on re-entry are shown by one run of the built CLI.
+
+    - A scenario in the end-to-end file from 1.5: a review prepared as chunked, with two chunk evaluators, a seam handed
+      the session's own summary of their reports, and an aggregate. Attest stops as `separation-failure` and shows every
+      contributor; with the Owner's acceptance it records; attest, `arc review local resume` and `arc review reduce`
+      return the same line
+
+### `[ ]` **2.5 A chunked review, end to end** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds through the built CLI.
 
+    - Run the end-to-end file from 1.5 and the delivery-position end-to-end file with `npm run test:file`
     - Request `arc check segment`
 
 ## **Phase 3:** The refusal in a review root
@@ -263,8 +285,9 @@ the author's checkout and its root removed.
 
 - _Goal:_ A repository or worktree left inside a root never blocks the root's removal after attest has recorded.
 
-    - `releaseWithinLock` cleans with `git clean -ffdx`. Git keeps a prunable registration for a worktree left inside,
-      which adds a row to `arc locus` and stops no command, so the release does not clear it
+    - `releaseWithinLock` cleans with `git clean -ffdx`. A worktree left inside stays registered until
+      `git worktree prune`, and a branch checked out there cannot be checked out elsewhere before then; the release
+      leaves that as it is
     - Build `test-first` (one behavior at a time):
         - With a separate repository left inside the root, and with a worktree left there, attest returns its recorded
           result and the root is gone
@@ -274,20 +297,24 @@ the author's checkout and its root removed.
 - _Goal:_ ARC's unchanged hooks, run in a root, end with the evaluator told to continue its review.
 
     - Cases beside the existing ones in `integration/harness-hooks/`, driving the shipped scripts with a payload that
-      has no `agent_id`, the built CLI as `ARC_HOOK_ARC_COMMAND` and a real root as the project directory
+      has no `agent_id`, the built CLI as `ARC_HOOK_ARC_COMMAND` and a root that `arc review local prepare` made as the
+      project directory
     - Claude Code: the boundary seed write is refused, the injection follows, and the audit it names is refused with the
       continuation
     - Codex: the seed command is refused and the fallback marker written; the commands the injected text names are
       refused; after the printed clear command, nothing more is injected
     - Codex with the clear script missing from the root: the clear fails, and nothing is injected until a later
       compaction. With the primary checkout read-only, a POSIX-only case: no marker and no injection
+    - For each harness, the review is then attested from the author's checkout: it is recorded, and the root is removed
 
 ### `[ ]` **3.5 The refusal, end to end** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds on Linux, and recognition and release hold on Windows and macOS.
 
-    - Request `arc check segment`, and include this phase's recognition, refusal, release and hook tests in its Windows
-      and macOS run
+    - Run the hook cases from 3.4 with `npm run test:file`
+    - Request `arc check segment`
+    - Dispatch this phase's recognition, refusal, release and hook tests on Windows and macOS, a run of its own
+      (`DEV-RULES.PROJECT` § Platform feedback at phase close)
 
 ## **Phase 4:** The method text and the decision record
 
@@ -299,8 +326,8 @@ _Mode:_ `layer` — closes on shipped text that gives the caller every rule the 
 _Exit criterion:_ Each point D11 lists and each rule D4 gives the caller is found in both copies of the named passages,
 and the ADR covers everything D12 lists.
 
-_Design decisions:_ Each edit is made in the package source and synced to `.arc/`. None of the text names a work unit, a
-planned change or "until".
+_Design decisions:_ Each edit to a method or workflow is made in the package source and synced to `.arc/`, and none of
+that text names a work unit, a planned change or "until". The ADR has no package copy.
 
 ### `[ ]` **4.1 `code-review.md` — D6, D7, D8, D11**
 
@@ -324,16 +351,14 @@ planned change or "until".
       them, each rule in one place: disclosure by every contributor, unedited reports, summary sections written by the
       child, reports kept outside the root, and what happens when a contributor returns
     - `adversarial-review.md`: the report's two optional parts, the disclosure and the summary section, and
-      `prior-findings` handed as reported
-    - `pr-lifecycle.test.ts` pins "fresh non-author aggregate context" in both chunked texts; keep the phrase
+      `prior-findings` handed as reported. The disclosure part gives the run's own `reviewRunId` beside its statements,
+      so a report with no findings still carries the id its reader names it by
+    - `pr-lifecycle.test.ts` pins "fresh non-author aggregate context" in `code-review-standard.md`; keep the phrase
 
 ### `[ ]` **4.3 `review-triage.md` and `session-recover.md` — D6, D9, D11**
 
 - _Goal:_ A standalone report says which kind of unrecorded run it came from, and a session that reads the recovery
   workflow in a review root is sent back to its review.
-
-- _Note:_ `session-recover.md` is a rule file with an assigned owner. Its one line is agreed with that owner before the
-  commit that carries it.
 
     - `review-triage.md`: the four descriptions D11 gives, beside author self-review, which keeps its wording
     - `session-recover.md`: the one line D11 gives, placed where a refused or failed audit command leads
@@ -343,6 +368,7 @@ planned change or "until".
 - _Goal:_ A later reader can learn from one ADR why a local review's evaluator is kept a non-author by placement,
   disclosure and refusal, and not by sealing it.
 
+    - In `.arc/reference/adr/` only, since an ADR in the package would ship
     - The next free ADR number when it is written; another branch already holds ADR-044
     - It covers each point D12 lists and cites ADR-036 and ADR-029
 
