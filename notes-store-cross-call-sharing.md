@@ -1939,3 +1939,27 @@ Checked for F15: the parsed fields of all 21 kinds that have them in this projec
 
 Launched 1:50 pm CT on 2026-12-10: headless Codex on a fresh disposable clone at `37fc7d6094` (`main`). Checked
 versions: tasks `68b3b5c2….md`, spec `b9a4f46a….md`, notes `3c30e2ff….md`; prompt `49bf28b7….md`.
+
+The round finished at 1:59 pm CT with five findings, independent; report `cb432b32….md` in scratch.
+
+**Decision 106** (Owner, 2026-12-10, 2:00 pm CT: "yes, agreed"). Four fixes and one reject, all verified minor; the
+reviewer graded all but FC4 major. All four fixes are local corrections to the spec, and their origin is pass 1's fixes.
+
+- FC1: § 1.3's table exempts a replay's content read, which publishes its decode alone, as § 3.3 says.
+- FC2: § 3.3's opening rule, § 10's brief for the latency ADR and § Testing carry the exception for a kind that is not
+  kept.
+- FC3: § 8's fifth condition says that the scope's `refresh` closes the process, which directory events and a restarting
+  read, write, pull or push call, and that a copy that restarts keeps it.
+- FC4: § 2.5's route to closing its limit includes re-reading a version's whole manifest.
+- FC5, rejected. Accept: a reopened reader can pair kept metadata with a record whose blob another process replaced. It
+  needs a manual `git replace` of two store blobs during one command, ARC writes no replacement refs, and the loss is one
+  read, which a rerun reads whole. ADR-043's rule 2 accepts a missed replacement.
+
+Minor-only fixes end the fix checks.
+
+**Pass 1 recorded** with `arc review adversarial record` as `task-generation` 1 (`sha256:dfb36200…`), with the round's
+set and no stop reason, since the loop continues.
+
+**Pass 2 of 2** (decision 105), launched 2:03 pm CT on 2026-12-10: headless Codex on a fresh disposable clone at
+`37fc7d6094` (`main`). Reviews tasks `9fa03814….md` and spec `bc557695….md`; prompt `da429646….md`. Supplied as in pass
+1, with pass 1's and its fix check's findings and their approved actions as context.
