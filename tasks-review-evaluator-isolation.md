@@ -182,21 +182,15 @@ the author's checkout and its root removed.
 
 - _Outcome:_ `releaseWithinLock` cleans with `git clean -ffdx`, so a repository or a worktree an evaluator left in the
   root no longer stops its removal; with either left there, attest through the built CLI records and the root is gone.
+  The handler tests' scripted Git expects the new arguments.
 
 ### `[ ]` **3.4 A compaction inside a root, through the hook scripts — D9**
 
 - _Goal:_ ARC's unchanged hooks, run in a root, end with the evaluator told to continue its review.
 
-    - Cases beside the existing ones in `integration/harness-hooks/`, driving the shipped scripts with a payload that
-      has no `agent_id`, the built CLI as `ARC_HOOK_ARC_COMMAND` and a root that `arc review local prepare` made as the
-      project directory
-    - Claude Code: the boundary seed write is refused, the injection follows, and the audit it names is refused with the
-      continuation
-    - Codex: the seed command is refused and the fallback marker written; the commands the injected text names are
-      refused; after the printed clear command, nothing more is injected
-    - Codex with the clear script missing from the root: the clear fails, and nothing is injected until a later
-      compaction. With the primary checkout read-only, a POSIX-only case: no marker and no injection
-    - For each harness, the review is then attested from the author's checkout: it is recorded, and the root is removed
+- _Outcome:_ `session-start-compact.test.ts` (Claude Code) and `pre-compact-seed.test.ts` (Codex) drive the shipped
+  scripts in a root the built CLI prepared, sharing `helpers/prepared-local-review.ts`; every case ends by attesting
+  from the author's checkout and finding the root removed. The read-only case skips on Windows and when run as root.
 
 ### `[ ]` **3.5 The refusal, end to end** — validate exit criterion at segment scope
 
