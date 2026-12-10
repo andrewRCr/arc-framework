@@ -168,7 +168,7 @@ the author's checkout and its root removed.
   paths with the drive letter folded. `createLocalReviewSourceDescriptor` and `releaseWithinLock` build the root from
   the same segments.
 
-### `[ ]` **3.2 Every command is refused in a root — D9**
+### `[x]` **3.2 Every command is refused in a root — D9**
 
 - _Goal:_ Nothing an evaluator runs through `arc` in a root reads the store or names the author's files.
 
