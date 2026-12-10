@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { acceptedDisclosure, recordedDisclosure } from "../fixtures/evaluator-disclosure.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import {
   createReviewReceipt,
@@ -160,6 +161,21 @@ describe("local forward receipt authority", () => {
     await expect(records.store.appendReceipt({ ...records.receipt, reviewRunId: "run-2" }, 0))
       .rejects.toThrow(/version-conflict/u);
     await expect(readFile(path, "utf8")).resolves.toBe(before);
+  });
+
+  it("keeps receipts with and without a disclosure, and refuses a replay that differs in it", async () => {
+    const records = await fixture();
+    const independent = { ...records.receipt, reviewRunId: "run-2", disclosure: recordedDisclosure() };
+    const accepted = { ...records.receipt, reviewRunId: "run-3", disclosure: acceptedDisclosure() };
+    const receipts = [records.receipt, independent, accepted];
+    for (const [version, receipt] of receipts.entries()) await records.store.appendReceipt(receipt, version);
+
+    await expect(records.store.readReceipts(records.target.targetId)).resolves.toEqual({ ledgerVersion: 3, receipts });
+    for (const differing of [
+      { ...records.receipt, disclosure: recordedDisclosure() },
+      { ...records.receipt, reviewRunId: "run-2" },
+      { ...accepted, disclosure: acceptedDisclosure({ acceptedBy: "owner-2" }) },
+    ]) await expect(records.store.appendReceipt(differing, 3)).rejects.toThrow(/conflicting-replay/u);
   });
 
   it("fails closed on malformed and cross-repository ledgers", async () => {

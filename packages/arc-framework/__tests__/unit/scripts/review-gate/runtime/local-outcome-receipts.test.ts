@@ -1,19 +1,38 @@
 /** Native receipt publication retains immutable outcome references and leaves the old ledger inert. */
 import { expect, it, onTestFinished } from "vitest";
 import { nativeLocalReview } from "../../../../fixtures/native-local-review.js";
+import { acceptedDisclosure, recordedDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
+import type { RecordedEvaluatorDisclosure } from "../../../../../src/scripts/review-gate/core/evaluator-disclosure.js";
 import { createReviewReceipt } from "../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { LocalForwardReviewReceiptStore } from "../../../../../src/scripts/review-gate/hosts/local/receipt-store.js";
 import { attestLocalReviewCommand } from "../../../../../src/scripts/review-gate/runtime/local-attest-command.js";
 import { bindReviewSourceReference, parseReviewSourceReferenceForOwner } from "../../../../../src/scripts/review-gate/core/review-source-reference.js";
 import { publishLocalReviewReceipt, readLocalReviewReceipts } from "../../../../../src/scripts/review-gate/runtime/local-outcome-receipts.js";
 
-function receipt(h: Awaited<ReturnType<typeof nativeLocalReview>>, reviewRunId = "review-1") {
+function receipt(h: Awaited<ReturnType<typeof nativeLocalReview>>, reviewRunId = "review-1",
+  disclosure?: RecordedEvaluatorDisclosure) {
   const state = h.state;
   return createReviewReceipt({ target: state.target, requirement: state.requirement, request: state.request,
     applicabilityId: null, reviewRunId, evaluatorIdentity: state.request.evaluatorIdentity,
     attestingRuntimeIdentity: state.attestation.runtimeIdentity, attestationMechanism: state.attestation.mechanism,
-    providerEventIdentity: null, result: "clean", findings: [] });
+    providerEventIdentity: null, result: "clean", findings: [], disclosure });
 }
+
+it.each([["an independent run", recordedDisclosure()], ["an accepted separation failure", acceptedDisclosure()]])(
+  "keeps the disclosure of %s in the outcome and refuses a replay that differs in it", async (_case, disclosure) => {
+    const h = await nativeLocalReview();
+    onTestFinished(h.cleanup);
+    const value = receipt(h, "review-1", disclosure), context = { operationStore: h.operations, outcomes: h.outcomes,
+      receiptStore: new LocalForwardReviewReceiptStore(h.publisher, h.state.repositoryId) };
+    const input = { state: h.state, receipt: value, expectedLedgerVersion: 0, now: h.prepared.dependencies.now };
+    const { durableEvidenceRef } = await publishLocalReviewReceipt(context, input);
+    expect((await h.outcomes.read(durableEvidenceRef))?.value.local?.receipt?.disclosure).toEqual(disclosure);
+    expect(await publishLocalReviewReceipt(context, input)).toMatchObject({ durableEvidenceRef });
+    for (const other of [undefined, recordedDisclosure({ workedIn: ["/work/other"] })]) {
+      await expect(publishLocalReviewReceipt(context, { ...input, receipt: receipt(h, "review-1", other) }))
+        .rejects.toThrow("conflicting-replay");
+    }
+  });
 
 it("publishes a native receipt under its outcome key without appending a repository ledger", async () => {
   const h = await nativeLocalReview();

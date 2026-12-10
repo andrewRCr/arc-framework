@@ -2,7 +2,9 @@
 
 import { z } from "zod";
 
-const RunIdentifierSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u);
+import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
+
+const IdentifierSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u);
 /** One line of the evaluator's own words, kept as written. */
 const OneLineSchema = z.string().max(2048).refine((value) => value.trim() !== "" && !/[\r\n]/u.test(value), {
   message: "expected one non-empty line",
@@ -54,7 +56,7 @@ const DisclosedSessionFileSchema = z.strictObject(DisclosedNameShape).superRefin
 const DisclosedReviewSchema = z.strictObject({
   ...DisclosedNameShape,
   /** The writer's run, on a report of this pass only; an earlier pass's report never carries it. */
-  samePassRunId: RunIdentifierSchema.optional(),
+  samePassRunId: IdentifierSchema.optional(),
 }).superRefine(validateCallerNote);
 const DisclosedGivenSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.enum(PERMITTED_GIVEN_KINDS) }),
@@ -62,7 +64,7 @@ const DisclosedGivenSchema = z.discriminatedUnion("kind", [
 ]);
 
 const CompleteEvaluatorStatementsSchema = z.strictObject({
-  /** Author-side session files the evaluator or its harness loaded. */
+  /** Author-side session files it loaded, or that were loaded for it. */
   sessionFiles: z.array(DisclosedSessionFileSchema),
   /** Reports and records of other reviews it read. */
   otherReviews: z.array(DisclosedReviewSchema),
@@ -92,7 +94,7 @@ export type EvaluatorStatements = z.infer<typeof EvaluatorStatementsSchema>;
 export const EvaluatorDisclosureSchema = z.strictObject({
   statements: EvaluatorStatementsSchema,
   contributors: z.array(z.strictObject({
-    reviewRunId: RunIdentifierSchema,
+    reviewRunId: IdentifierSchema,
     statements: EvaluatorStatementsSchema,
   })).optional(),
 });
@@ -102,11 +104,34 @@ export type EvaluatorDisclosure = z.infer<typeof EvaluatorDisclosureSchema>;
 export const CompleteEvaluatorDisclosureSchema = z.strictObject({
   statements: CompleteEvaluatorStatementsSchema,
   contributors: z.array(z.strictObject({
-    reviewRunId: RunIdentifierSchema,
+    reviewRunId: IdentifierSchema,
     statements: CompleteEvaluatorStatementsSchema,
   })).optional(),
 });
 export type CompleteEvaluatorDisclosure = z.infer<typeof CompleteEvaluatorDisclosureSchema>;
+
+/** The Owner's word that one exact result counts although the caller's reasoning reached its evaluator. */
+export const SeparationAcceptanceSchema = z.strictObject({
+  acceptedBy: IdentifierSchema,
+  acceptedAt: z.iso.datetime({ offset: true }),
+  resultDigest: CanonicalDigestSchema,
+});
+export type SeparationAcceptance = z.infer<typeof SeparationAcceptanceSchema>;
+
+/** A disclosure as its receipt keeps it. An author's run is never recorded, so it has no label here. */
+export const RecordedEvaluatorDisclosureSchema = z.strictObject({
+  ...CompleteEvaluatorDisclosureSchema.shape,
+  label: z.enum(["independent", "separation-failure"]),
+  acceptance: SeparationAcceptanceSchema.optional(),
+}).superRefine((disclosure, context) => {
+  if ((disclosure.label === "separation-failure") === (disclosure.acceptance !== undefined)) return;
+  context.addIssue({
+    code: "custom",
+    message: "a recorded separation failure carries its acceptance, and an independent run carries none",
+    path: ["acceptance"],
+  });
+});
+export type RecordedEvaluatorDisclosure = z.infer<typeof RecordedEvaluatorDisclosureSchema>;
 
 /** What one complete disclosure says about whose reasoning reached the review. */
 export type EvaluatorLabel = "independent" | "separation-failure" | "author-run";

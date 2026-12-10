@@ -14,6 +14,7 @@ import {
   ProjectRoutingReasonSchema,
   ReviewRetriggerSchema,
 } from "../policy/routing-schema.js";
+import { RecordedEvaluatorDisclosureSchema } from "./evaluator-disclosure.js";
 import { NormalizedReviewFindingsSchema } from "./finding-records.js";
 
 export const ReviewGateV2SemanticsSchema = z.literal("review-gate/v2");
@@ -211,6 +212,8 @@ const ReviewReceiptFieldsSchema = z.strictObject({
   rubricDigest: ReviewCanonicalDigestSchema,
   result: z.enum(["clean", "findings", "unavailable", "failed"]),
   findings: NormalizedReviewFindingsSchema,
+  /** Absent from a receipt recorded before evaluators disclosed, whose digests must not change. */
+  disclosure: RecordedEvaluatorDisclosureSchema.optional(),
 });
 
 export const ReviewReceiptV2Schema = ReviewReceiptFieldsSchema.superRefine((receipt, context) => {
@@ -243,6 +246,7 @@ export const ReviewReceiptCreationInputSchema = z.strictObject({
   providerEventIdentity: ReviewIdentifierSchema.nullable(),
   result: z.enum(["clean", "findings", "unavailable", "failed"]),
   findings: NormalizedReviewFindingsSchema,
+  disclosure: RecordedEvaluatorDisclosureSchema.optional(),
 });
 export type ReviewReceiptCreationInput = z.infer<typeof ReviewReceiptCreationInputSchema>;
 

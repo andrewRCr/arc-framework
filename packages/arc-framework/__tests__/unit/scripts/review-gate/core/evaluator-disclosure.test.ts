@@ -4,12 +4,19 @@ import { describe, expect, it } from "vitest";
 import {
   DISCLOSED_GIVEN_KINDS,
   EvaluatorDisclosureSchema,
+  RecordedEvaluatorDisclosureSchema,
   deriveEvaluatorLabel,
   type EvaluatorDisclosure,
   type EvaluatorStatements,
 } from "../../../../../src/scripts/review-gate/core/evaluator-disclosure.js";
 import { STANDARD_REVIEW_BASELINE_CONTRACT } from "../../../../../src/scripts/review-gate/policy/standard-review.js";
-import { answeredStatements, evaluatorDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
+import {
+  acceptedDisclosure,
+  answeredStatements,
+  evaluatorDisclosure,
+  recordedDisclosure,
+} from "../../../../fixtures/evaluator-disclosure.js";
+import { assertSchemaAccepts, assertSchemaRefuses } from "../../../../helpers/schema-assertion.js";
 
 const CALLER_NOTE = "It says to keep the retry loop.";
 const EXCLUDED = ["author-conclusions", "preferred-fixes", "self-verification-claims", "suspected-weak-spots"] as const;
@@ -134,5 +141,21 @@ describe("the disclosure's shape", () => {
   it("has a kind for everything the rubric keeps from an evaluator", () => {
     expect(DISCLOSED_GIVEN_KINDS).toEqual(expect.arrayContaining(
       [...STANDARD_REVIEW_BASELINE_CONTRACT.evaluatorBoundary.excludedContext]));
+  });
+});
+
+describe("a recorded disclosure", () => {
+  it("carries an acceptance exactly when its label is a separation failure", () => {
+    const { acceptance, ...unaccepted } = acceptedDisclosure();
+    assertSchemaAccepts(RecordedEvaluatorDisclosureSchema, recordedDisclosure());
+    assertSchemaAccepts(RecordedEvaluatorDisclosureSchema, acceptedDisclosure());
+    assertSchemaRefuses(RecordedEvaluatorDisclosureSchema, unaccepted, ["acceptance"]);
+    assertSchemaRefuses(RecordedEvaluatorDisclosureSchema, { ...recordedDisclosure(), acceptance }, ["acceptance"]);
+  });
+
+  it("never holds an author's run or a missing answer", () => {
+    assertSchemaRefuses(RecordedEvaluatorDisclosureSchema, { ...recordedDisclosure(), label: "author-run" }, ["label"]);
+    assertSchemaRefuses(RecordedEvaluatorDisclosureSchema,
+      { ...recordedDisclosure(), statements: answeredStatements({ given: "cannot-say" }) }, ["statements", "given"]);
   });
 });
