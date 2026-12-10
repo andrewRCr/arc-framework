@@ -973,3 +973,11 @@ The draft holds each decision, by subject. Settled so far:
 - **Next step, same approval:** the pass record, closing this loop as owner-accepted, then a fix check over every section
   changed since the review. A critical or major problem in the new design is to come back with pass 2 recommended over
   carrying it.
+- **Pass record:** `review/adversarial-pass`, activity `spec-finalization`, stored number 2 (loop 2's pass 1 of 2), version
+  `sha256:2e6bcc6af2a39392bec32afb40431e89e1e73d050a010c7eb4d9989318554fb4`, stop reason owner-accepted. Over the 75
+  entries: 60 fix, 15 reject, none deferred. Neither ask listed fold tags, so the record marks its tags as the author's.
+- **Fix check, round 1, launched 2026-12-10** on the 1:36 pm CT approval: one fresh reader over every section changed
+  since the pass, Codex on a disposable clone at `5e2698accd`, with `frontline-lane-removal`'s and
+  `delivery-rebuild-continuity`'s specs and drafts and the stored-records register in the clone. Kept version: sha256
+  `d55f288d30771651f4d496c80f1c384b97b8e31d6d430ff59efaee4be50a54e2`; prompt
+  `ab81bc28cffc73fc461c180d5b8e21fd3ad63ea11c2043ebef95482c39cfbe87`. Files in the run folder under `spec-fix-check-1`.
