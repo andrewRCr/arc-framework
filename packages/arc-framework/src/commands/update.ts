@@ -297,7 +297,13 @@ export async function runUpdate(
   return {
     ...fileChanges,
     checkBootstrap,
-    reclassified: plan.reclassified,
+    reclassified: installed.flatMap(({ outputPath }) => {
+      const previous = manifest.files[outputPath]?.classification;
+      const current = newManifestFiles[outputPath]?.classification;
+      return previous !== undefined && current !== undefined && previous !== current
+        ? [`${outputPath}: ${previous} → ${current}`]
+        : [];
+    }),
     held: plan.held,
     previousVersion: manifest.framework_version,
     currentVersion,
