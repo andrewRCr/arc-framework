@@ -19,8 +19,7 @@
 
 ## Grooming Status
 
-- **Readiness:** maturing; the author's readiness check follows this rewrite, then the Owner is asked about a fresh
-  review.
+- **Readiness:** formalization-ready by the author's check (2026-12-10); no independent review has read this version.
 - **Depth and Class:** depth `high`; `Heavy` holds on scale, for the review gate's surface the removal has to navigate.
 - **Boundary fit:** stays one work unit. The forecast, about 17,000–20,000 changed lines, is past the project's
   10,000-line mark, so the call is the Owner's: one unit, because most of its lines are whole-file deletions a reviewer
@@ -32,8 +31,8 @@
     - The lane field, the removed config keys, the `outcomes` namespace's files and records one person's checkouts share
       (the Owner, 2026-12-09, 7:49 am CT; Details decided).
 - **Open:** none; detail under settled rules is carried to the spec with its reasons.
-- **Next:** the readiness and author checks, then the offer of a fresh design review with the ended loop's findings as
-  context.
+- **Next:** the Owner's call on a fresh design review, with the ended loop's findings as context; then the capture and
+  `create-spec`.
 
 ## Problem
 
@@ -173,9 +172,8 @@ older builds, so these limits concern later changes:
       it, fresh routing for that unit adds it back, at the three places that survive the removal and compute routing
       (`pre-publication-request.ts`, `local-prepare.ts`, `local-reserved-obligation.ts`). Comparisons of routing and the
       identities that hash it, a requirement's and a local operation's among them, then come out as on the earlier
-      build. Turned down: ignoring the reason where routing is compared, since there is no closed list of those places
-      (`hosted/request.ts` compares it twice more than a first count found) and it leaves the hashed identities
-      different.
+      build. Turned down: ignoring the reason where routing is compared, since those places have no closed list and the
+      hashed identities would still differ.
 - **The frontline lane's own records:**
     - An outcome's `frontline` binding and an in-flight attempt's are kept as stored and not interpreted. A disposition
       set's `frontlineBinding`, the `lane-skip` choice, the in-flight `frontline-run` state and the lane value
