@@ -29,18 +29,10 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
 - _Goal:_ A recorded result carries its disclosure, label and any acceptance on both storage routes, and every receipt
   written before this change reads and digests as it did.
 
-    - One optional `disclosure` member on `ReviewReceiptFieldsSchema` and `ReviewReceiptCreationInputSchema`, passed
-      through by `createReviewReceipt` and `createLocalReviewReceipt`. The label it stores is `independent` or
-      `separation-failure`; an acceptance is present exactly when the label is `separation-failure`
-    - No other stored schema changes: `ForwardReceiptLedgerRecordSchema` and `LocalOutcomeBindingSchema` gain the member
-      only through the receipt they embed
-
-    - Build `test-first` (one behavior at a time):
-        - A receipt without the member keeps its `localResultDigest` and `reviewOutcomeResultDigest`, pinned as literal
-          digests taken before the schema changes
-        - With the member, both digests cover the disclosure, the label and the acceptance
-        - The ledger and the `review/outcome` record each round-trip a receipt that has the member and one that lacks it
-        - Publishing a receipt whose disclosure differs from the recorded one is a conflicting replay on both routes
+- _Outcome:_ `RecordedEvaluatorDisclosureSchema` is the receipt's one optional member, and no other stored schema names
+  it. The digests of a receipt without it are pinned as literals taken before the schema changed. The row this shape
+  needs in the `state-storage` register was already there from planning. The review core bans runner vocabulary, and
+  its test now admits `harness` as a disclosed origin alone.
 
 ### `[ ]` **1.3 What `arc review local prepare` prints — D3**
 
