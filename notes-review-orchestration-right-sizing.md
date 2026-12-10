@@ -946,3 +946,30 @@ The draft holds each decision, by subject. Settled so far:
   test "re-applied onto the tip, the last-read head lands what merging it lands" refuses the four where base's move lost
   or conflicted with reviewed content and passes the five where it did not.
 - **Leftover in-flight records, counted 2026-12-10:** 243 in this clone from 96 owners, 94 of them closed.
+- **The held items, approved by the Owner 2026-12-10, 1:36 pm CT ("ageed, yes"),** with the four decisions as
+  recommended:
+    - **A1, narrowed:** a hosted pass counts after a base move unless that move changed something already covered (D1.6's
+      fourth condition). N47 follows: closing on the fixes' reads is offered only where they are local.
+    - **B, replaced:** older stored records stay readable and no format is raised (Prerequisites, D1.17). N7 and N30 are
+      fixed by it, and N14 changes from reject to fix: nothing is added to the in-flight record other checkouts parse.
+      The launch is the one new kind, and its registration goes to `main` first as a change of its own.
+    - **CUT: state kept on the branch (D1.20).** The shipped CLI refuses such a project, so nothing anyone can run is
+      lost, and `cutover-in-repo-removal` removes the arm. N28 and N37 fall away with it.
+    - **`664c2c44`:** closed here for a singleton and an Errand, which stop using the Candidate. A stack member's goes
+      with the record in `delivery-rebuild-continuity`.
+- **The other inbound outcomes** (same approval) are in the draft's table: all six entries folded.
+- **Left to the build,** recorded as `reject` under the Findings rule and listed in the spec's Open Questions: N23, N27,
+  N66, N67 and N73.
+- **Added while writing the approved text, for the fix check and the next ask:**
+    - D1.6: a stop given before any pass that has since ended is no earlier starting point, so the complete pass it
+      leaves owed is admitted as a first pass is. Without it a project with only hosted sources could never review such
+      a change.
+    - D1.2: every later read is launched by the same command, since a look counts only where a launch names it.
+    - D1.17: a partial Errand's in-flight record needs an owner shape of its own, since `parseCleanupRecord` requires a
+      stored owner. The approved text said nothing is added to any look's record. On a project under partial protection,
+      an older build in another checkout of the same clone stops its own local review while such a review is pinned.
+- **Probe:** today's parser reads a singleton's in-flight record bound to its head, with the request rebuilt by
+  `createReviewRequest`, and refuses the same record with one new field (`probes/stored-shapes.mts` in the run folder).
+- **Next step, same approval:** the pass record, closing this loop as owner-accepted, then a fix check over every section
+  changed since the review. A critical or major problem in the new design is to come back with pass 2 recommended over
+  carrying it.
