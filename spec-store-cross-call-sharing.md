@@ -901,10 +901,13 @@ The conditions it keeps:
 ### 9. Delivery and review
 
 One work unit, one pull request, reviewed in contract-cohesive chunks. The planning evidence crossed this project's size
-marks for the boundary decision (a 1,073-line design and a forecast of about 6,000 to 10,000 changed lines with tests,
-before the ref-update session). The boundary stays one unit on that evidence, with review chunked where one pass cannot
-hold the change, and is re-evaluated if the task list's or the change set's size calls for it. The parts share one check
-whose bounds are set from the build, which is why they land together.
+marks for the boundary decision twice: first with a 1,073-line design and a forecast of about 6,000 to 10,000 changed
+lines with tests, before the ref-update session, and then with a task list of seven phases. The boundary stays one unit
+on both. Review can hold it because each chunk named below is one contract that a pass can read on its own. The latency
+parts share one check whose bounds are set from the build, which is why they land together. The ref-update session is
+the one part that could land alone; it stays, because a unit of its own would add a design, a review and a merge, and
+would divide the decision record that covers both kinds of sharing (§ 10). The boundary is re-evaluated if the change
+set's size calls for it.
 
 Build order:
 
