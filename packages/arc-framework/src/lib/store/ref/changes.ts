@@ -4,7 +4,6 @@ import type { ChangesInput, HistoryEntry } from "../contract.js";
 import { malformedChangesLimit } from "../malformed-input.js";
 import { restartOnVanishedStore } from "./repository.js";
 import type { StoreRefusal, StoreResult } from "../refusal.js";
-import { isCompletedGitFailure, isGitProcessError } from "../../git/process-error.js";
 import { readRefManifest } from "./manifest-read.js";
 import type { RefBackendContext } from "./context.js";
 import { isLifecycleRef } from "./changes-ends.js";
@@ -12,6 +11,7 @@ import { lifecycleChangeWindows } from "./changes-lifecycle.js";
 import { isArchiveRef } from "./archive-read.js";
 import { createChangeWindowReader, type RefChangeWindow } from "./changes-graph.js";
 import { changeWindowReferences, changeWindowEvents, groupChangeBatches, type RefChangeEvent } from "./changes-records.js";
+import { isUnavailableGraphFailure } from "./history-graph.js";
 import { HistoricalReadMemo } from "./history-snapshots.js";
 import type { OwnerIdentity } from "../identity.js";
 import { checkRefKey } from "./path-admission.js";
@@ -94,7 +94,8 @@ async function countedWindows(context: RefBackendContext, before: ReadonlyMap<st
 
 /**
  * Count the ranges' commits, each once, before any window, end or lifecycle read, and refuse past the caller's limit. A
- * commit the count cannot reach leaves the decision to the window reads, which name what is missing.
+ * commit confirmed missing leaves the decision to the window reads, which name it; any other failure is thrown, since
+ * going on could start the long replay the limit exists to avoid.
  */
 async function windowsOverLimit(context: RefBackendContext, windows: readonly { upper: string; lower: string | undefined }[],
   limit: number): Promise<StoreRefusal | null> {
@@ -103,9 +104,9 @@ async function windowsOverLimit(context: RefBackendContext, windows: readonly { 
   let stdout: string;
   try {
     stdout = await context.execInput(["rev-list", "--count", "--stdin"], `${revisions.join("\n")}\n`,
-      { cwd: context.checkoutRoot, objectAccess: "local-only" });
+      { cwd: context.checkoutRoot, objectAccess: "local-only", diagnosticLocale: "stable" });
   } catch (error) {
-    if (isGitProcessError(error) && isCompletedGitFailure(error)) return null;
+    if (await isUnavailableGraphFailure(context, error)) return null;
     throw error;
   }
   const commits = Number.parseInt(stdout.trim(), 10);

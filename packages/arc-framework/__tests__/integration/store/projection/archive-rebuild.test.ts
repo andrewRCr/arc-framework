@@ -211,6 +211,23 @@ for (const route of rebuilds) {
     expect(await entry({ ...own, path: `${own.folder}/meta-alpha.md` })).toMatchObject({ protected: true });
     expect([await entry(own), await entry({ ...own, path: `${own.folder}/notes-alpha.md` })]).toEqual([companion, noted]);
   });
+  it(`protects an opened archive file again in a ${route} rebuild after its item changes owner`, async () => {
+    const { own } = await settledArchiveFile("andrew", false), opened = { ...own, path: `${own.folder}/notes-alpha.md` };
+    const notes = await seed(own.f, recordReferences["work-item/notes"](own.primary.reference.owner), "Notes.\n");
+    await openArchivedProjectionFile(own, opened.path);
+    const file = join(own.checkout, opened.path);
+    expect((await lstat(file)).mode & 0o200).toBe(0o200);
+    expect(await readFile(file, "utf8")).not.toContain("DO NOT EDIT");
+    const primary = success(await own.store.read({ reference: own.primary.reference }));
+    success(await own.store.write(update(own.f, primary, primary.content.replace("`andrew`", "`bob`"))));
+    const { command } = await rebuildCommand(own, route);
+    expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+    await endProjection(command);
+    expect(await entry(opened)).toMatchObject({ protected: true, pending: false });
+    expect((await lstat(file)).mode & 0o222).toBe(0);
+    expect(await readFile(file, "utf8")).toContain("DO NOT EDIT");
+    expect(success(await own.store.read({ reference: notes.reference }))).toMatchObject({ content: notes.content, version: notes.version });
+  });
 }
 it.each([["andrew", "refresh"], ["bob", "refresh"], ["andrew", "requested"], ["bob", "requested"]] as const)(
   "takes in or refuses a forced archive edit under owner %s when its stored record changed (%s)", async (owner, route) => {

@@ -33,7 +33,7 @@ import type { StoreRefusal } from "../refusal.js";
 
 /**
  * Past this many commits behind, a refresh lays current state instead of replaying the changes. On a 2,000-unit store
- * 1,500 commits behind, a replay took 161 s and a rebuild 45 s, so the two break even near 450 commits there; a
+ * 1,500 commits behind, a replay took 164 s and a rebuild about 40 s, so the two break even near 370 commits there; a
  * rebuild's cost grows with the store and a replay's with the commits.
  */
 export const PROJECTION_REPLAY_LIMIT = 500;
