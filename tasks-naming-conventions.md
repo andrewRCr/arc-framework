@@ -359,28 +359,29 @@ and its coverage search comes back empty. The convention and the three ADR chang
   kinds, the no-qualifier cases, that how a file is updated is not part of its name, that the sibling names the axis,
   and explorer sort as a naming criterion.
 
+- _Outcome:_ As the Goal states. Commit `f712d9d002`.
+
 ### `[ ]` **5.2 `DEV-RULES.PROJECT`'s spelled-out rule and the root `README.md` — § 1**
 
 - _Goal:_ `DEV-RULES.PROJECT` § Documentation Standards states that `DU`, like `WU`, is internal shorthand only, and
   that user-facing surfaces spell out "design unit". The root `README.md`'s two occurrences read in the decided terms.
+
+- _Outcome:_ The rule is in § Documentation style. The `README.md` had one occurrence left, since `main` had removed the
+  other. Commit `7aa8b9c3f7`.
 
 ### `[ ]` **5.3 The new ADR, the ADR-021 amendment and the ADR-022 correction and amendment — § 11, § 7**
 
 - _Goal:_ A new ADR records the `{TYPE}.{QUALIFIER}` convention and its alternatives, ADR-021's amendment records
   "design unit" with its alternatives and reach, and ADR-022 carries its slug correction and dated amendment.
 
-- **Additional Context:** `strategy-adr-methodology.md`, loaded before writing.
+    - `[ ]` 5.3.a The new ADR
 
-    - `[ ]` **5.3.a The new ADR**
-        - It takes the number 1.1.c recorded in notes § ADR number and records the inbox renames, the kept
-          `WORKING-MEMORY.md` and explorer sort.
+    - `[ ]` 5.3.b The ADR-021 amendment
 
-    - `[ ]` **5.3.b The ADR-021 amendment**
-        - It records the four naming alternatives § 11 carries and the reach decisions with their reasons.
+    - `[ ]` 5.3.c ADR-022
 
-    - `[ ]` **5.3.c ADR-022**
-        - The Tier 1 correction changes `doc-naming-convention` to `naming-conventions`, and the Tier 2 amendment
-          records that `WORKING-MEMORY.md` kept its name, pointing to the new ADR.
+- _Outcome:_ ADR-044 is written as Proposed, so its Status becomes Accepted with its date before the merge. Commit
+  `c87b98541d`.
 
 ### `[ ]` **5.4 The landing step's script and notice, rehearsed read-only — § 10, § 7, § 8**
 
@@ -389,42 +390,16 @@ and its coverage search comes back empty. The convention and the three ADR chang
   with executable pointers first, and lists an incomplete listing or unreadable record as such, not as clean, and a
   record with open conflicts for its owner to review.
 
-- _Note:_ The run itself is owed after the merge, as notes § Execution rules 10 records, so no task here closes it.
+    - `[ ]` 5.4.a The script, in notes § Landing step
 
-    - `[ ]` **5.4.a The script, in notes § Landing step**
-        - Before the primary checkout takes the merged base, save and settle it (§ 10); then § 10's four steps in full:
-          `arc sync`; write both inbox lines and save, then read both records back from the store (`Store.read`) and
-          confirm each holds its new line before going on; take the inventory at one store version through `Store.list`
-          and `Store.read` with `asOf`; `arc sync` again, reporting the push result.
+    - `[ ]` 5.4.b The landing notice
 
-    - `[ ]` **5.4.b The landing notice**
-        - It carries the inventory, the inboxes' new file names, and the request that each other identity update its
-          own inbox pointer and check its personal records with the same patterns.
-        - For records held only in a clone that has not synced since step 1: their owner checks them with the same
-          patterns (§ 10).
-        - For live sessions: update each checkout between sessions, and start a session fresh rather than recovering
-          when its seed predates the update (§ 8).
-        - For record owners: update a current reference when next working the record, and an executable task-list
-          pointer before that unit's verification; leave frozen or bound text as written, and correct a still-followed
-          one forward through `amend-design` (§ 8).
-        - For every checkout: save and settle before updating and before running an older build. The first command on
-          the new build rebuilds the checkout; then check each old inbox file `arc status` lists under `files`, first,
-          for a file held as evidence-held, resolving the condition it reports and running a command, and copy any edit
-          into the inbox's new file; run `arc save`, which also clears the rebuild's changed marks on the files it
-          accepts; and delete each old file only once `arc status` lists nothing under `files` or `copies` for the new
-          one. Removing or closing a checkout refuses while its index is in a format the remover's build does not read:
-          an updated remover waits for that checkout to update and run a command, and an older remover updates its own
-          checkout first (§ 6).
-        - For other installations: § 8's hand update, in the notice or as a pointer to it.
+    - `[ ]` 5.4.c The read-only rehearsal
 
-    - `[ ]` **5.4.c The read-only rehearsal**
-        - Step 3 alone, at the current store version, with no record write and no sync. Taking the version may update
-          a local manifest and token (`refStateVersion` in `lib/store/ref/manifest.ts`), which changes no record.
-        - Step 3 again against a stand-in store, a scratch harness that is never committed, returning a refused
-          `Store.list`, an `unreadable` family listing, a `complete` listing with `missed: true`, a listing with one
-          entry diagnostic, a refused `Store.read` (`ListingOutcomeSchema` in `lib/store/read.ts`), and a record read
-          with open conflicts whose own content holds no match. Each is listed as such, naming its family or record and
-          the failure or conflict, never as clean.
+- _Outcome:_ Notes § Landing step holds the steps, the script and the notice. The rehearsal read all 1,557 open records;
+  outside this unit, one open task points to a renamed file, `local-review-default`'s verification task. Against the
+  stand-in store, each failure and the conflicted record are listed by name. The run itself is owed after the merge
+  (notes § Execution rules 10).
 
 ### `[ ]` **5.5 The prose segment and the whole check closed** — validate exit criterion at segment scope
 
