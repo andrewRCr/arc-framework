@@ -10,28 +10,25 @@ planning pass of this unit; its prompt and report are named there by file name a
 | 1    | 1    | 1           | 12                | `re-entered` |
 | 2    | 1    | 2           | 13                | `re-entered` |
 | 3    | 1    | 3           | 17                | `re-entered` |
-| 4    | 1    | not yet     | 12                | open         |
+| 4    | 1    | 4           | 12                | `re-entered` |
+| 5    | 1    | not yet     | not yet           | open         |
 
 ### Loop 4, pass 1
 
-Reviewed draft `486de31d316a…` at `71bd1cb8d0`; the reviewer reported 4 critical, 10 major and 1 minor, verified as 2
-critical, 10 major and 3 minor. The Owner approved 14 fixes, 1 reject, two changed success-signal lines, the rule for
-which development state stays readable, and one fix check (2026-12-10, 10:37 am CT, "yes, agreed"). The second complete
-pass is a separate decision, after the fix check.
+Ended as `re-entered` after one fix-check round, which found 3 critical and 6 major problems in the fixes. The complete
+set, its accounts and the fix check are in the recorded pass. The Owner cut the stop on frontline findings and its
+closing command, approved the other six fixes and three changed success-signal points, and approved one fresh complete
+design review of the reworked draft (2026-12-10, 11:34 am CT, "yes, agreed").
 
-Corrections made while grounding the fixes, inside the approved actions:
+### Loop 5, pass 1
 
-- The closing decision covers the findings it names by a digest over their outcomes' keys, not by being later than them:
-  `reviewDecisionKey` leaves the time out, so an earlier skip at the same head would keep it from being recorded.
-- An Errand's last check is its review status. The Errand merge reads no review findings, and review status does not look
-  at the frontline lane today, so the stop there is new.
-- The limit on an older checkout continuing a newer review also covers a reservation made without `frontline-inactive`.
-- After the fix check's target was fixed (`58a0f6facbb7…`): the "no repeated review" cut is split in two, on
-  `project-manager.ARC`'s readiness check (10:46 am CT). Right-sizing takes back only a finished review; a running one
-  stays an accepted limit. The correction entries are cited, and Coordination gains the landing step.
+Approved at 11:34 am CT. It takes loop 4's findings as context, not its fixes. Its dispositions, and any fix check or
+second pass, need their own approval.
 
 ## For the landing
 
+- Check every live unit's stored outcomes and this clone's in-flight records for frontline findings before the merge,
+  and take any to the Owner. On 2026-12-10 there were none.
 - Tell `project-manager.ARC` when the merge is close, so that live sessions finish or cancel a running review before
   they merge `main`.
 - Working memory `438cc21a` tells sessions to pass `lanes.frontline.invocation` with an Owner-accepted stop. The new
