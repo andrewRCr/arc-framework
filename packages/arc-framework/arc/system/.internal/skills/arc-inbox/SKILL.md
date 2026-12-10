@@ -5,7 +5,7 @@ disable-model-invocation: false
 arc:
   methods:
     - route-discovered-work
-    - classify-work-unit
+    - classify-design-unit
 ---
 
 # ARC Inbox
@@ -49,9 +49,9 @@ inline / message / errand-now / defer call. `arc-housekeep` drains captures; `ar
    - Pick by _fate_ (the two-floor gate), not by destination — the section is the routing fate; the finer home
      (existing stub, new stub, standalone errand, shared flush) resolves later at the drain.
    - **Infra smell (advisory, never a gate):** touching load-bearing infrastructure is a review-lane signal.
-     For a second look at design hiding in an Errand capture, load `.arc/system/methods/classify-work-unit.md` and apply
-     boundary test 1's record questions; a design fork alone does not promote it. Capture stays coarse, and the drain
-     re-triages it.
+     For a second look at design hiding in an Errand capture, load `.arc/system/methods/classify-design-unit.md` and
+     apply boundary test 1's record questions; a design fork alone does not promote it. Capture stays coarse, and the
+     drain re-triages it.
 
 3. Write the entry.
 

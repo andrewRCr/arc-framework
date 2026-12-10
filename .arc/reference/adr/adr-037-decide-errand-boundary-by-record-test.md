@@ -21,7 +21,7 @@ inbound routing applies that very floor and needs one reading.
 
 ## Decision
 
-We decide the wrapper by four record questions, stated canonically in `classify-work-unit` boundary test 1:
+We decide the wrapper by four record questions, stated canonically in `classify-design-unit` boundary test 1:
 
 1. Are steps unknowable without mapping the code first, or does the Owner say one sitting will not hold the work?
    This reads the scale axis. Waiting does not count; no agent duration estimate is asked.

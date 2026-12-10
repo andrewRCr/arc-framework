@@ -7,7 +7,7 @@ arc:
   methods:
     - route-discovered-work
     - resolve-planning-depth
-    - classify-work-unit
+    - classify-design-unit
     - assess-boundary-fit
     - assess-draft-readiness
     - assess-design-proportionality
@@ -45,13 +45,13 @@ pointer for handoff.
 ## Resolve depth & Class
 
 Make **one derivation-axis read**, then run [`resolve-planning-depth`][resolve-planning-depth] and
-[`classify-work-unit`][classify-work-unit] off it: one read drives both, yielding this stage's **level** (`low`
+[`classify-design-unit`][classify-design-unit] off it: one read drives both, yielding this stage's **level** (`low`
 / `medium` / `high`) — which it maps to the spec **form** (`low` → `brief`, `medium` → `outline`, `high` →
 `detailed`) — and confirming-or-ratcheting **`Class`** against that same read. The methods own how the read maps
 to a level, and the mid-stage re-entry valve.
 
 Off the same read, run [`assess-boundary-fit`][assess-boundary-fit] — the boundary confirm paired with
-`classify-work-unit`. Dispatch its one selected outcome before crystallizing the spec:
+`classify-design-unit`. Dispatch its one selected outcome before crystallizing the spec:
 
 | Outcome                                  | Owner                   | Action                                                                                                                                                        |
 | ---------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -327,7 +327,7 @@ Run [generate-tasks.md](generate-tasks.md) when ready — it consumes this spec 
 
 [resolve-planning-depth]: ../../methods/resolve-planning-depth.md
 [assess-design-proportionality]: ../../methods/assess-design-proportionality.md
-[classify-work-unit]: ../../methods/classify-work-unit.md
+[classify-design-unit]: ../../methods/classify-design-unit.md
 [assess-boundary-fit]: ../../methods/assess-boundary-fit.md
 [assess-draft-readiness]: ../../methods/assess-draft-readiness.md
 [adr-methodology]: ../../../reference/strategies/arc/strategy-adr-methodology.md#proposed

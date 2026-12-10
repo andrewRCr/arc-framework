@@ -3,13 +3,13 @@ purpose: Promote a provisional backlog stub to planned, forcing a resolved Class
 audience: agent
 arc:
   methods:
-    - classify-work-unit
+    - classify-design-unit
 ---
 
 # Workflow: Promote Work Unit
 
 Promotes a work unit one rung up the readiness ladder — raising a backlog stub from provisional to planned via the
-`promote` transition, forcing a resolved `Class` via the [`classify-work-unit`][classify-work-unit] method. A
+`promote` transition, forcing a resolved `Class` via the [`classify-design-unit`][classify-design-unit] method. A
 backlog-internal move: no branch, no worktree, none of the start machinery — that belongs to
 [`init-work-unit`][init-work-unit].
 
@@ -24,7 +24,7 @@ rung; [`init-work-unit`][init-work-unit] covers `planned → active`.
 `[TBD]` is legal only on a provisional one. Planned-entry is the forcing point
 because the start decision — read off the ready list — precedes activation, and that decision needs the
 weight signal. This workflow states the _lifecycle constraint_; the triage that resolves the value lives in
-the [`classify-work-unit`][classify-work-unit] method (its single DRY home), loaded per the frontmatter
+the [`classify-design-unit`][classify-design-unit] method (its single DRY home), loaded per the frontmatter
 declaration.
 
 > [!NOTE]
@@ -45,10 +45,10 @@ Verify the promotion context is well-formed:
 If the stub is already planned, it has already been promoted — stop. If the work unit has started or completed,
 promotion does not apply.
 
-### 2) Force the Class estimate · `classify-work-unit`
+### 2) Force the Class estimate · `classify-design-unit`
 
 `arc promote` refuses to raise a stub whose `**Class:**` is still `[TBD]`, so resolve it **before** the move.
-Load the [`classify-work-unit`][classify-work-unit] method and apply it as a **confirm-or-ratchet** over the
+Load the [`classify-design-unit`][classify-design-unit] method and apply it as a **confirm-or-ratchet** over the
 work unit's `**Class:**` field:
 
 - A `[TBD]` value is resolved to `Light` / `Heavy` / `Novel` against the boundary tests — a best estimate when
@@ -95,6 +95,6 @@ The work unit is now a startable candidate on the ready list. When work begins, 
 
 ---
 
-[classify-work-unit]: ../../../methods/classify-work-unit.md
+[classify-design-unit]: ../../../methods/classify-design-unit.md
 [init-work-unit]: planning/init-work-unit.md
 [activate-work-unit]: activate-work-unit.md

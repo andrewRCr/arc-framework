@@ -55,9 +55,9 @@ entry has already left the list. Then recheck both lists as above.
 
 Before the Candidate exists, clean the WU content:
 
-- If `notes-{name}.md` exists, it stays with the work unit through its archive: follow [`clean-work-unit.md`][clean]
+- If `notes-{name}.md` exists, it stays with the work unit through its archive: follow [`clean-design-unit.md`][clean]
   `§ Notes File Consolidation` unless it is already reference-ready.
-- Apply [`clean-work-unit.md`][clean] `§ Task List Temporal-Noise Pass` when the task list carries temporal markers,
+- Apply [`clean-design-unit.md`][clean] `§ Task List Temporal-Noise Pass` when the task list carries temporal markers,
   ad-hoc inline status, or accumulated scratchpad content.
 
 Run [code-review's author check][code-author-check] over the aggregate diff before the merge gate below.
@@ -227,7 +227,7 @@ the first two, and the third when Step 1 rejected or dismissed a capture:
 [verification-walk]: ../../../methods/verification-review.md#author-criteria-walk
 [verification-companion]: ../../../methods/verification-review.md#independent-companion
 [task-list-formatting]: ../../../../reference/strategies/arc/strategy-task-list-formatting.md
-[clean]: ../supplemental/clean-work-unit.md
+[clean]: ../supplemental/clean-design-unit.md
 [review-chunking]: ../../../methods/review-chunking.md
 [route-discovered-work]: ../../../methods/route-discovered-work.md
 [prepare-work-unit]: prepare-work-unit.md

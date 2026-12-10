@@ -5,7 +5,7 @@
 Accepted (2026-11-04).
 
 The Class model is decided here — a three-value weight (`light` / `heavy` / `novel`) — and its constitutional core
-ships with Class Model Foundation — the DEV-RULES.ARC rule, the AGENT-BRIEF vocabulary, the `classify-work-unit`
+ships with Class Model Foundation — the DEV-RULES.ARC rule, the AGENT-BRIEF vocabulary, the `classify-design-unit`
 triage method, the meta `Class` schema, and the model's elaboration in `strategy-work-organization`. The remaining
 realization — the three spec forms' templates and the per-stage planning-depth grammar — is owned downstream by
 `scalable-authoring-pipeline`, and the cohort / `Cohort`-record semantics by `decomposition-machinery`.
@@ -150,7 +150,7 @@ reconciling the ADR-020 ↔ ADR-021 tension.
 
 **Document tiering (where the model lives).** The always-loaded surface carries only the minimum: DEV-RULES.ARC
 states the _ceremony-scales-discipline-doesn't_ rule plus a pointer; AGENT-BRIEF.ARC introduces the vocabulary.
-The boundary-test triage and the ratchet are packaged as the loadable `classify-work-unit` method; the model
+The boundary-test triage and the ratchet are packaged as the loadable `classify-design-unit` method; the model
 elaboration and worked examples live in `strategy-work-organization`; the meta `Class` field is schema-owned
 per [ADR-022][adr-022]; and the architectural reasoning — this Context and Decision — is this ADR's, its sole
 home.

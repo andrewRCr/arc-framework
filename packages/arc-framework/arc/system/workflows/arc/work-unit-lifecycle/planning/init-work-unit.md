@@ -4,7 +4,7 @@ audience: agent
 arc:
   methods:
     - branch-format
-    - classify-work-unit
+    - classify-design-unit
 ---
 
 # Workflow: Initialize Work Unit
@@ -120,8 +120,8 @@ holds the checkout for it as Step 2 does. On the normal readiness-ladder path th
 
 **Resolve `Class` first.** The transition's `class-resolved` guard refuses a stub whose `Class` is still
 `[TBD]`. A planned stub arrives with a resolved estimate; for a provisional stub's `[TBD]`, pass a best estimate (per
-[`classify-work-unit`][classify-work-unit]) as `--class`. Starting a provisional stub directly is otherwise tolerated
-only as a legacy / manual fallback.
+[`classify-design-unit`][classify-design-unit]) as `--class`. Starting a provisional stub directly is otherwise
+tolerated only as a legacy / manual fallback.
 
 ```bash
 arc start {name}          # spawn a dedicated worktree (default under full protection)
@@ -162,7 +162,7 @@ Two paths depending on Step 3's outcome. `State`, `Owner`, `Class`, and `Current
 **Path A — Started from a stub** (Step 3 ran):
 
 `arc start` (Step 3) already moved the meta to active placement. Confirm the resolved Class still holds, or ratchet
-it up to the realized floor via [`classify-work-unit`][classify-work-unit]. Persist any ratchet with
+it up to the realized floor via [`classify-design-unit`][classify-design-unit]. Persist any ratchet with
 `arc set-class <Class> {name}` before reconciling the remaining fields:
 
 1. **Design** → preserve a declared PRD/RFC pair and its `generate-tasks` stage. If the stub has a finalized
@@ -192,7 +192,7 @@ template to drift. It sets the fresh-WU values:
 Then reconcile the judgment fields the scaffold seeds at defaults:
 
 - **Design** → backticked `draft-{name}.md` filename when one exists; otherwise leave `[none]`
-- **Class** → resolve the `[TBD]` seed via [`classify-work-unit`][classify-work-unit] — a best estimate
+- **Class** → resolve the `[TBD]` seed via [`classify-design-unit`][classify-design-unit] — a best estimate
   against the boundary tests — and write it with `arc set-class <Class>`. Freely revisable; the ratchet protects only
   realized work, so an early estimate costs nothing.
 
@@ -240,7 +240,7 @@ task-list backfill. Carry any landed errand commit as context in the new WU's sp
 > before running the verb.
 
 1. **Identify the crossing.** Confirm the current derived subject is the in-flight Errand and apply
-   [classify-work-unit][classify-work-unit] boundary test 1. Question 1 names `scale`; questions 2–4 name
+   [classify-design-unit][classify-design-unit] boundary test 1. Question 1 names `scale`; questions 2–4 name
    `derivation`, which wins when both flip. Name the floor from the answers that flipped. This is the judgment
    `arc errand promote` cannot make; the rest is deterministic.
 
@@ -273,7 +273,7 @@ task-list backfill. Carry any landed errand commit as context in the new WU's sp
    If the push fails, retry before relying on cross-machine resume.
 
 5. **Continue into the routed planning stage** — by the floor crossed. Resolve `Class`
-   ([classify-work-unit][classify-work-unit]) here with `arc set-class <Class>` if it was not supplied at promotion.
+   ([classify-design-unit][classify-design-unit]) here with `arc set-class <Class>` if it was not supplied at promotion.
 
    - **Derivation** → the meta points at `draft-design`; work the design out, then [create-spec][create-spec], then
      [generate-tasks][generate-tasks], then `activate-work-unit`, which keeps the promoted branch when `--type` names
@@ -291,7 +291,7 @@ task-list backfill. Carry any landed errand commit as context in the new WU's sp
 [errand-class]: ../../../../../reference/strategies/arc/strategy-work-organization.md#errand-work-class
 [in-flight-scope-check]: ../in-flight-scope-check.md
 [branch-format]: ../../../../methods/branch-format.md
-[classify-work-unit]: ../../../../methods/classify-work-unit.md
+[classify-design-unit]: ../../../../methods/classify-design-unit.md
 [work-org-protection]: ../../../../../reference/strategies/arc/strategy-work-organization.md#branch-protection-modes
 [promote-work-unit]: ../promote-work-unit.md
 [work-planning]: ../../../../../reference/strategies/arc/strategy-work-planning.md

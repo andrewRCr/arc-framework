@@ -15,8 +15,8 @@ override-active: false
 >   level** — `low` / `medium` / `high`. The level is transient, per-stage, and never recorded; it sets the
 >   stage's depth and is re-derived from evidence at each stage rather than threaded forward — and re-fired
 >   mid-stage when a floor-raising signal surfaces (§ Mid-stage re-entry). Run **paired with — not merged into** —
->   [classify-work-unit][classify-work-unit]: one evidence read drives both, this method yielding the transient
->   depth and `classify-work-unit` the recorded `Class`.
+>   [classify-design-unit][classify-design-unit]: one evidence read drives both, this method yielding the transient
+>   depth and `classify-design-unit` the recorded `Class`.
 
 ## resolve-planning-depth.override
 
@@ -64,7 +64,7 @@ tricky stage. Depth is the per-context default, never a `Class`-lock. Two guardr
 
 - **Down-switch floor.** Down-switching is bounded by the **demand floor** — never below the forced
   derivation / scale floor the stage's axis requires. That floor is the realized `Class` floor, which only
-  ratchets up (per [classify-work-unit][classify-work-unit] § Estimate-vs-realized ratchet); depth floats freely
+  ratchets up (per [classify-design-unit][classify-design-unit] § Estimate-vs-realized ratchet); depth floats freely
   above it.
 - **No-demotion.** The choice is forward — how much to author going into a **not-yet-started** stage. A heavier
   artifact **already produced** is never torn down to match a lighter later pick; re-selection lowers the next
@@ -95,9 +95,9 @@ On accept, re-fire the keyed-axis read and route to the stage that owns the sign
   `create-spec` whose direction is unshaped routes to `draft-design`. A signal about the spec's form alone belongs
   to `create-spec` and takes its current level's branch above.
 
-The re-entry read is a `classify-work-unit` confirm-or-ratchet exactly as the entry read is: a floor-raising
+The re-entry read is a `classify-design-unit` confirm-or-ratchet exactly as the entry read is: a floor-raising
 signal ratchets `Class` **up** to the realized floor (scale → `Heavy`; derivation → `Heavy` / `Novel`),
-coordinating with [classify-work-unit][classify-work-unit]. Like the entry read, this ratchet is **decision-live
+coordinating with [classify-design-unit][classify-design-unit]. Like the entry read, this ratchet is **decision-live
 but persistence-deferred**: it drives the (re-)entered stage's depth immediately, but the `**Class:**` write
 defers to that stage's save, through `arc set-class` or the stage verb's `--class` flag, never a mid-stage meta edit —
 honoring meta-timing's no-mid-session-churn rule.
@@ -113,4 +113,4 @@ _authored_ (re-enter) or an existing decision _corrected_ (propagate).
 [draft-design]: ../workflows/arc/draft-design.md
 [create-spec]: ../workflows/arc/create-spec.md
 [generate-tasks]: ../workflows/arc/generate-tasks.md
-[classify-work-unit]: classify-work-unit.md
+[classify-design-unit]: classify-design-unit.md

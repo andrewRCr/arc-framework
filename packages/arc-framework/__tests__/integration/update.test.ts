@@ -285,7 +285,7 @@ describe("update integration — baseline (real recipe)", () => {
     const perFilePaths = [
       ...[
         "assess-boundary-fit", "assess-design-proportionality", "assess-draft-readiness", "adversarial-review",
-        "route-discovered-work", "classify-work-unit", "commit-footer", "commit-format", "code-review-frontline", "code-review-standard",
+        "route-discovered-work", "classify-design-unit", "commit-footer", "commit-format", "code-review-frontline", "code-review-standard",
         "implementation-audit", "review-chunking", "code-review-author", "design-audit",
         "disposition-report",
         "issue-triage", "resolve-plan-segmentation", "resolve-planning-depth",

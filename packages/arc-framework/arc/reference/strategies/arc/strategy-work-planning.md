@@ -81,7 +81,7 @@ differ only in **which axis** they read and **what evidence** is at hand:
 | `generate-tasks` | scale      | the implementation surface read directly — codebase-grounding breadth       |
 
 Because depth is never recorded, there is no value to thread forward — each stage re-derives from evidence.
-That same entry read doubles as the stage's [classify-work-unit][classify-work-unit] confirm-or-ratchet
+That same entry read doubles as the stage's [classify-design-unit][classify-design-unit] confirm-or-ratchet
 touchpoint: one evidence read drives both the stage's depth and any `Class` update.
 
 ### Why the axes are asymmetric
@@ -121,7 +121,7 @@ honest:
   design decision goes back to the spec, not into a deeper task pass).
 - **The floor never drops.** Down-switching is bounded by the work's demand floor, and a heavier artifact
   already produced is never torn down — the `Class` ratchet is one-way (see the
-  [classify-work-unit][classify-work-unit] method). Per-stage depth floats within the band the floor sets.
+  [classify-design-unit][classify-design-unit] method). Per-stage depth floats within the band the floor sets.
 
 ---
 
@@ -341,7 +341,7 @@ course-correction is still cheap.
 [create-spec]: ../../../system/workflows/arc/create-spec.md
 [activate-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/activate-work-unit.md
 [resolve-planning-depth]: ../../../system/methods/resolve-planning-depth.md
-[classify-work-unit]: ../../../system/methods/classify-work-unit.md
+[classify-design-unit]: ../../../system/methods/classify-design-unit.md
 [template-draft]: ../../templates/arc/work-unit/template-draft.md
 [adr-methodology]: strategy-adr-methodology.md
 [process-loop]: ../../../system/workflows/arc/process-task-loop.md

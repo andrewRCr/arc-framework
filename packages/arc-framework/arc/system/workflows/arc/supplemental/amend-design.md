@@ -4,7 +4,7 @@ audience: collaborative (human and agent)
 arc:
   methods:
     - resolve-planning-depth
-    - classify-work-unit
+    - classify-design-unit
     - resolve-plan-segmentation
     - task-audit
     - spec-review
@@ -145,7 +145,7 @@ The capture save below. The footprint includes removals and affected surrounding
   [`task-audit`][task-audit] over the affected phases; and [`resolve-plan-segmentation`][resolve-plan-segmentation] only
   when a new segment appears.
 - **`high`** — design that must be authored rather than corrected. Run the same procedures at scope and
-  [`classify-work-unit`][classify-work-unit] to ratchet `Class` to the realized floor; the write itself lands at the
+  [`classify-design-unit`][classify-design-unit] to ratchet `Class` to the realized floor; the write itself lands at the
   capture save (§ The capture save).
 
 **Stage procedures at scope move nothing.** They carry no lifecycle prerequisite beyond the artifacts existing, so
@@ -436,7 +436,7 @@ appended supersession lines — the same extent rule parent Goals follow. Stated
 [validate-criteria]: ../../../methods/validate-criteria.md
 [criteria-delta-check]: ../../../methods/validate-criteria.md#amendment-deltas
 [resolve-planning-depth]: ../../../methods/resolve-planning-depth.md
-[classify-work-unit]: ../../../methods/classify-work-unit.md
+[classify-design-unit]: ../../../methods/classify-design-unit.md
 [resolve-plan-segmentation]: ../../../methods/resolve-plan-segmentation.md
 [task-audit]: ../../../methods/task-audit.md
 [spec-review]: ../../../methods/spec-review.md

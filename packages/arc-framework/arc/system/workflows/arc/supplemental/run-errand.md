@@ -6,7 +6,7 @@ arc:
     - code-review
     - assess-evidence-applicability
     - route-discovered-work
-    - classify-work-unit
+    - classify-design-unit
     - assess-parallel-fit
     - classify-review-risk
     - commit-format
@@ -60,12 +60,12 @@ session at that checkout and stop before execution.
 
 Confirm the work is an Errand, check for in-flight overlap, then open or resume its allocated checkout.
 
-1. **Classify — errand vs. work unit.** Apply [classify-work-unit][classify-work-unit] boundary test 1. Show all
+1. **Classify — errand vs. work unit.** Apply [classify-design-unit][classify-design-unit] boundary test 1. Show all
    four record answers for the Owner's call only when one is Yes. Confirm the work is a single **self-evident**
-   concern that fits one session. The work-unit tell is **spec-worthiness**: design worth recording, or a
+   concern fitting one session. The work-unit tell is **spec-worthiness**: design worth recording, or a
    determinate concern large enough to need a durable cross-session plan — route those through
    [`init-work-unit`][init-work-unit]. A determinate sweep stays an errand however many commits, or in-session
-   passes, it takes. (Scope that _crosses a floor_ mid-execution is handled by Execute's promote primer.) See
+   passes, it takes. (Execute's promote primer handles scope that _crosses a floor_ mid-execution.) See
    [§ Errand Work Class][errand-class] for the boundary.
 
 2. **Check for foreign overlap — apply [`assess-parallel-fit`][assess-parallel-fit] (overlap read only).** Run the
@@ -121,7 +121,7 @@ cross-session plan). Propose the split and get approval first ("this is ~N passe
 pass as its own increment, tracked in-session only, never a task list. Staging review for ergonomics is not a
 work-unit signal; needing a _durable plan_ is.
 
-**Spec-worthy → promote.** The moment any answer in [classify-work-unit][classify-work-unit] boundary test 1 flips
+**Spec-worthy → promote.** Once any answer in [classify-design-unit][classify-design-unit] boundary test 1 flips
 Yes, stop and continue through the [Promote Errand path][promote-errand-to-wu]. Design worth recording or a durable
 cross-session plan crosses the floor; that path owns the floor judgment, generation-checked conversion, and capture
 settlement. Do not promote inline.
@@ -615,7 +615,7 @@ idempotent and may return the queue's next offer.
 [commit-footer]: ../../../methods/commit-footer.md
 [errand-class]: ../../../../reference/strategies/arc/strategy-work-organization.md#errand-work-class
 [route-discovered-work]: ../../../methods/route-discovered-work.md
-[classify-work-unit]: ../../../methods/classify-work-unit.md
+[classify-design-unit]: ../../../methods/classify-design-unit.md
 [pull-request-format]: ../../../methods/pull-request-format.md
 
 [code-author-check]: ../../../methods/code-review.md#author-check

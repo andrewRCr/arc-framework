@@ -3,9 +3,9 @@ name: route-discovered-work
 description: Decide disposition, home, integration, and re-triage for each discovered concern.
 arc:
   methods:
-    - classify-work-unit
+    - classify-design-unit
 related:
-  - classify-work-unit
+  - classify-design-unit
 override-active: false
 ---
 
@@ -56,7 +56,7 @@ Apply these tests in order to each concern:
 
 1. **Still live.** Verify against the current tree. `dismiss` a resolved or obsolete concern, naming what resolved
    it. Split partly resolved entries and run the residual through the gate independently.
-2. **Errand-shaped stays an Errand.** Load [classify-work-unit][classify-work-unit] and apply boundary test 1.
+2. **Errand-shaped stays an Errand.** Load [classify-design-unit][classify-design-unit] and apply boundary test 1.
    Touching load-bearing infrastructure is a review-lane signal, never a wrapper floor. An Errand-shaped concern
    returns `errand` whatever its target; show the four answers when proposing an unclear pair to the Owner.
 3. **Coupling.** A work-unit home must name the decision or section the concern shapes as
@@ -189,7 +189,7 @@ stays `hold <host>`. At the ready-making owner's pass, fold or reject instead of
 ### Fast-path judgments
 
 Gate before minting. A `new-stub` may not invent commitment, priority, a `Class` estimate from
-[classify-work-unit][classify-work-unit], a legible slug, origin, or dependencies. Its design carries the concern
+[classify-design-unit][classify-design-unit], a legible slug, origin, or dependencies. Its design carries the concern
 and opens with a one-sentence Purpose. Carry out minting through the binding below.
 
 ### Binding: carrying out outcomes
@@ -242,7 +242,7 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
 ---
 
 [amend-design]: ../workflows/arc/supplemental/amend-design.md
-[classify-work-unit]: classify-work-unit.md
+[classify-design-unit]: classify-design-unit.md
 [draft-design]: ../workflows/arc/draft-design.md
 [create-spec]: ../workflows/arc/create-spec.md
 [activate-work-unit]: ../workflows/arc/work-unit-lifecycle/activate-work-unit.md

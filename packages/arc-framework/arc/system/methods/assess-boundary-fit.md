@@ -20,7 +20,7 @@ override-active: false
 >   size never decides a cut. `decompose-work-unit` consumes the cut-map; slice-aware authoring consumes the delivery
 >   candidate. This method _decides_ only — it neither restructures nor publishes or binds delivery state. The full
 >   model lives in [strategy-work-organization][work-org] § Cohorts; this is the single boundary-decision home paired
->   with [classify-work-unit][classify-work-unit] (the lower-bound Errand-vs-WU test).
+>   with [classify-design-unit][classify-design-unit] (the lower-bound Errand-vs-WU test).
 
 ## assess-boundary-fit.override
 
@@ -28,7 +28,7 @@ override-active: false
 
 ## assess-boundary-fit.default
 
-The upper-bound boundary test — the mirror of `classify-work-unit`'s lower-bound Errand-vs-WU test. Where that
+The upper-bound boundary test — the mirror of `classify-design-unit`'s lower-bound Errand-vs-WU test. Where that
 method asks "is this big enough to warrant a WU?", this one asks whether the concern remains one WU and, if it
 does, whether its delivery surfaces deserve an authored plan. Apply the discriminator against the two guard rails,
 gated on design maturity, and return one of the three outcomes below.
@@ -65,7 +65,7 @@ quality — and splits later only if it destabilizes. **Concern multiplicity is 
 Both rails ship because a given author's bias presses on only one of them:
 
 - **Lower rail — don't split below WU-warrant.** Decompose only until each piece independently warrants a WU (the
-  Errand-vs-WU threshold `classify-work-unit` guards). A piece too small to stand alone is a **phase of a
+  Errand-vs-WU threshold `classify-design-unit` guards). A piece too small to stand alone is a **phase of a
   sibling** or an **Errand**, never a peer WU. ("Making a 3-task piece its own WU feels silly" is this rail
   firing.)
 - **Upper rail — don't split coupled one-design work for size alone.** Over-decomposition is a real failure mode
@@ -150,7 +150,7 @@ consumes the cut-map and runs the transform.
 
 ---
 
-[classify-work-unit]: classify-work-unit.md
+[classify-design-unit]: classify-design-unit.md
 [draft-design]: ../workflows/arc/draft-design.md
 [create-spec]: ../workflows/arc/create-spec.md
 [work-org]: ../../reference/strategies/arc/strategy-work-organization.md

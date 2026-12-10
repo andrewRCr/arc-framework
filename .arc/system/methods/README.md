@@ -76,9 +76,9 @@ when populating any `.override` section. Methods not listed here are independent
 | review-response               | review-triage                                                                          | Consumes approved finding dispositions               |
 | review-triage                 | disposition-report                                                                     | Renders code-review findings in its shape            |
 | disposition-report            | review-triage, adversarial-review                                                      | Shared finding-set presentation                      |
-| assess-boundary-fit           | classify-work-unit                                                                     | Upper/lower WU-boundary tests                        |
-| classify-work-unit            | route-discovered-work, assess-boundary-fit                                             | Wrapper floor and upper boundary                     |
-| route-discovered-work         | classify-work-unit                                                                     | Disposition applies the wrapper floor                |
+| assess-boundary-fit           | classify-design-unit                                                                   | Upper/lower WU-boundary tests                        |
+| classify-design-unit          | route-discovered-work, assess-boundary-fit                                             | Wrapper floor and upper boundary                     |
+| route-discovered-work         | classify-design-unit                                                                   | Disposition applies the wrapper floor                |
 | assess-design-proportionality | design-audit, adversarial-review                                                       | Material proportionality and broader fit             |
 | design-audit                  | assess-design-proportionality                                                          | Broader fit and material proportionality             |
 | testing-standards             | test-sequencing                                                                        | Planning/execution seam split                        |

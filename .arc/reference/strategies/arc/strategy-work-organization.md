@@ -76,13 +76,13 @@ individual tasks, and whole work units.
   planning pipeline rather than executing as-is. The line from atomic is not pass-count but **durability** — needing
   a plan that outlives the session, not merely more than one review pass.
 
-**Character is not the wrapper floor** — [classify-work-unit][classify-work-unit] boundary test 1 decides
+**Character is not the wrapper floor** — [classify-design-unit][classify-design-unit] boundary test 1 decides
 Errand versus Work Unit by its record test. An Errand is always atomic: one indivisible concern, bounded to a
 single session; a determinate sweep remains one concern however many files, commits, or in-session review passes
 it takes. A Work Unit is usually multi-step, though a small concern that clears the record test can be atomic too.
 
 **One indivisible concern, one session** describes atomic character, not a session-fit estimate for the wrapper.
-Apply the four questions in [classify-work-unit][classify-work-unit] test 1; the Owner decides with the agent's
+Apply the four questions in [classify-design-unit][classify-design-unit] test 1; the Owner decides with the agent's
 answers shown. A mis-call is cheap to correct through Errand-to-WU promotion when an answer flips.
 
 **Route by fate, not by wrapper.** Capture surfaces sort on what the work _becomes_ — Errand vs WU (spec-worthy?),
@@ -95,8 +95,9 @@ not which artifact happened to produce it. For the during-WU-vs-later routing ta
 
 A work unit's **`Class`** is its recorded _weight_ — `light`, `heavy`, or `novel` (`[TBD]` until resolved). Weight
 is the work a unit demands across _planning, execution, and review_ — intrinsic demand, not output volume. `Class`
-is the signal roadmap and parallelism planning read to balance a worklist; the [classify-work-unit][classify-work-unit]
-method is the triage that sets it, and this section is the model and reasoning behind that triage.
+is the signal roadmap and parallelism planning read to balance a worklist; the
+[classify-design-unit][classify-design-unit] method is the triage that sets it, and this section is the model and
+reasoning behind that triage.
 
 `Class` is the _weight_ question of a single work-sizing spectrum; the **Errand-vs-WU wrapper line**
 ([§ Work Character](#work-character)) is its companion _spec-worthiness_ question, and together they place any work
@@ -146,7 +147,7 @@ distinct planning shape (a discovery / research phase + an ADR), suggested, neve
 Apply in order. The first sorts work below the wrapper out of the model entirely; the next two each independently
 promote a WU to `heavy`; the last promotes `heavy → novel` on the derivation axis alone:
 
-1. **Errand vs. WU (the wrapper floor).** Apply [classify-work-unit][classify-work-unit] boundary test 1,
+1. **Errand vs. WU (the wrapper floor).** Apply [classify-design-unit][classify-design-unit] boundary test 1,
    the canonical record test. An Errand stops outside the `Class` model; a Work Unit continues here.
 2. **Derivation trigger (→ `heavy`).** _Must a real design be authored — concerns, alternatives, tradeoffs that do
    not exist until someone works them out — before a competent engineer can start?_ **Yes** → `heavy`. Count only
@@ -220,7 +221,7 @@ signal, not a retrospective effort tally.
 
 For backlog work, entry into `planned` is the [readiness ladder](#readiness-ladder)'s forcing point for a resolved
 `Class`. The weight signal must exist before the start decision. The [promote-work-unit][promote-work-unit] workflow
-uses the [classify-work-unit][classify-work-unit] method to make the estimate.
+uses the [classify-design-unit][classify-design-unit] method to make the estimate.
 
 ### Planning depth and spec forms
 
@@ -500,7 +501,7 @@ rungs can carry the same `Planning` phase.
 - **`provisional`** — pre-commitment thinking, projected under `backlog/provisional/`. `Class` may be `[TBD]`.
 - **`planned`** — candidates for the ready list, projected under `backlog/planned/`. Entry here is the forcing point
   for a resolved `Class` (`Light` / `Heavy` / `Novel`). The [promote-work-unit][promote-work-unit] workflow uses
-  [classify-work-unit][classify-work-unit] to make that estimate. Dependencies determine readiness.
+  [classify-design-unit][classify-design-unit] to make that estimate. Dependencies determine readiness.
 - **`active`** — the work unit has started. [init-work-unit][init-work-unit] takes a planned stub to active placement,
   where the holding checkout projects its files.
 
@@ -559,7 +560,7 @@ Variation above the invariants happens along two axes:
   project uses. Work-unit state and inbox records belong to the store. The spec-flow invariants hold in all modes.
 
 - **`Class`** — `light` / `heavy` / `novel`, the WU's recorded weight (see § Class Model and the
-  [classify-work-unit][classify-work-unit] method). `Class` scales the design-authoring ceremony a WU
+  [classify-design-unit][classify-design-unit] method). `Class` scales the design-authoring ceremony a WU
   carries — how much spec and planning the work demands — while the structural invariants apply
   uniformly at every resolved value.
 
@@ -578,7 +579,7 @@ escape-hatching to lighter ceremony than it warrants? Three mechanisms:
 
 - **The ratchet protects realized work.** `Class` is estimate-then-ratchet: once a stage has
   _authored_ design at some depth, `Class` never drops below that floor (see the
-  [classify-work-unit][classify-work-unit] method). An estimate is freely revisable until planning
+  [classify-design-unit][classify-design-unit] method). An estimate is freely revisable until planning
   substantiates a floor, but realized design-authoring is never silently shed — a WU cannot shrink
   away from `heavy` once its weight is real.
 
@@ -928,7 +929,7 @@ Code changes require branches and PR review. Work-unit planning and operational 
 
 ## Errand Work Class
 
-ARC defines two work classes that share commit and review machinery. [classify-work-unit][classify-work-unit]
+ARC defines two work classes that share commit and review machinery. [classify-design-unit][classify-design-unit]
 boundary test 1 routes the concern.
 
 - **Work Unit (WU)** — a concern that clears the record test. It carries a stored meta and follows the lifecycle from
@@ -955,7 +956,7 @@ Both modes share the Errand vocabulary, the [run-errand][run-errand] workflow, a
 Incidental work you have **committed to do yourself, soon** routes through this matrix. Defer other work as an inbox
 capture for later triage under [DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing. A coordination write-back
 your **own work unit's spec already claims** belongs to that work unit. For incidental work,
-[classify-work-unit][classify-work-unit] boundary test 1 decides whether the concern needs the Work Unit wrapper.
+[classify-design-unit][classify-design-unit] boundary test 1 decides whether the concern needs the Work Unit wrapper.
 **Self-contained vs. cross-cutting** decides how an Errand routes.
 
 | Once committed to act ↓             | **Self-contained** (own scope) | **Cross-cutting** (foreign-owned artifact)         |
@@ -1106,7 +1107,7 @@ guidance.
 [run-errand]: ../../../system/workflows/arc/supplemental/run-errand.md
 [init-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md
 [promote-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/promote-work-unit.md
-[classify-work-unit]: ../../../system/methods/classify-work-unit.md
+[classify-design-unit]: ../../../system/methods/classify-design-unit.md
 [activate-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/activate-work-unit.md
 [prepare-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md
 [integrate-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md

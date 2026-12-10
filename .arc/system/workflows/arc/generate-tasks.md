@@ -4,7 +4,7 @@ audience: collaborative (human and agent)
 arc:
   methods:
     - resolve-planning-depth
-    - classify-work-unit
+    - classify-design-unit
     - resolve-plan-segmentation
     - assess-boundary-fit
     - assess-design-proportionality
@@ -77,8 +77,8 @@ inbound list's pending count is zero.
 ## Resolve depth & Class
 
 Make **one scale-axis read** — the implementation surface and the codebase-grounding breadth a correct task plan
-needs — then run [`resolve-planning-depth`][arc-methods-rpd], [`classify-work-unit`][arc-methods-cwu], and
-[`resolve-plan-segmentation`][arc-methods-rps] from that read. One read drives all three, yielding this run's **level**
+needs — then run [`resolve-planning-depth`][arc-methods-rpd], [`classify-design-unit`][arc-methods-cwu], and
+[`resolve-plan-segmentation`][arc-methods-rps] from it. One read drives all three, yielding this run's **level**
 (`low` / `medium` / `high`), confirming, ratcheting, or correcting **`Class`**, and producing an ordered sequence of
 segments with modes. Segmentation also reads the spec's lifecycle statements. The methods own how the read maps to
 a level and the mid-stage re-entry valve.
@@ -643,7 +643,7 @@ Activation can be deferred if planning ahead. Activate when implementation is ab
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
 [arc-methods-rpd]: ../../methods/resolve-planning-depth.md
 [arc-methods-adp]: ../../methods/assess-design-proportionality.md
-[arc-methods-cwu]: ../../methods/classify-work-unit.md
+[arc-methods-cwu]: ../../methods/classify-design-unit.md
 [arc-methods-rps]: ../../methods/resolve-plan-segmentation.md
 [arc-methods-abf]: ../../methods/assess-boundary-fit.md
 [arc-methods-tf]: ../../methods/test-sequencing.md

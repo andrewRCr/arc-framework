@@ -7,7 +7,7 @@ arc:
   methods:
     - route-discovered-work
     - resolve-planning-depth
-    - classify-work-unit
+    - classify-design-unit
     - assess-boundary-fit
     - assess-draft-readiness
     - planning-review
@@ -44,7 +44,7 @@ For an idea with no work unit yet, choose a route by WU-worthiness and **confirm
 
 - **start now** — WU-worthy → `arc start <name> --new`, then draft in its checkout.
 - **stub** — defer → `arc stub <name>` with `--commitment provisional|planned` and `--priority`. For a planned
-  stub, resolve Class with [`classify-work-unit`][classify-work-unit] first and pass `--class <Class>`. Choose
+  stub, resolve Class with [`classify-design-unit`][classify-design-unit] first and pass `--class <Class>`. Choose
   `provisional` when Class is unresolved.
 - **errand** — atomic, off-work-unit → run it through the errand path, not a draft.
 
@@ -54,13 +54,13 @@ workflow opens.
 ## Resolve depth & Class
 
 Make **one derivation-axis read** — the problem framing / origin plus a quick compose-vs-invent scan — then run
-[`resolve-planning-depth`][resolve-planning-depth] and [`classify-work-unit`][classify-work-unit] off it: one
+[`resolve-planning-depth`][resolve-planning-depth] and [`classify-design-unit`][classify-design-unit] off it: one
 read drives both, yielding this stage's **level** (`low` / `medium` / `high`) and confirming-or-ratcheting
 **`Class`**, born here at its first touchpoint. The methods own how the read maps to a level, and the mid-stage
 re-entry valve.
 
 Off the same read, run [`assess-boundary-fit`][assess-boundary-fit] — the cheap boundary confirm paired with
-`classify-work-unit`'s lower-bound read. Dispatch its one selected outcome:
+`classify-design-unit`'s lower-bound read. Dispatch its one selected outcome:
 
 | Outcome                                  | Owner                   | Action                                                                                                                                         |
 | ---------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -253,7 +253,7 @@ planning-depth level is never recorded.
 
 [resolve-planning-depth]: ../../methods/resolve-planning-depth.md
 [assess-design-proportionality]: ../../methods/assess-design-proportionality.md
-[classify-work-unit]: ../../methods/classify-work-unit.md
+[classify-design-unit]: ../../methods/classify-design-unit.md
 [assess-boundary-fit]: ../../methods/assess-boundary-fit.md
 [assess-draft-readiness]: ../../methods/assess-draft-readiness.md
 [template-draft]: ../../../reference/templates/arc/work-unit/template-draft.md

@@ -5,7 +5,7 @@ arc:
   methods:
     - assess-parallel-fit
     - branch-format
-    - classify-work-unit
+    - classify-design-unit
     - route-discovered-work
 ---
 
@@ -104,7 +104,7 @@ unless the operator redirects.
 
 ### 3) Settle Class, then run the `activate` transition
 
-Settle `**Class:**` via [`classify-work-unit`][classify-work-unit] — pre-implementation is the last cheap
+Settle `**Class:**` via [`classify-design-unit`][classify-design-unit] — pre-implementation is the last cheap
 confirm-or-ratchet before execution. Ratchet up to the realized floor with `arc set-class <Class>` when planning
 authored design since the last touchpoint; otherwise confirm the value holds.
 
@@ -214,7 +214,7 @@ next task action is saved.
 [deactivate]: deactivate-work-unit.md
 [assess-parallel-fit]: ../../../methods/assess-parallel-fit.md
 [branch-format]: ../../../methods/branch-format.md
-[classify-work-unit]: ../../../methods/classify-work-unit.md
+[classify-design-unit]: ../../../methods/classify-design-unit.md
 [route-discovered-work]: ../../../methods/route-discovered-work.md
 [work-org-branching]: ../../../../reference/strategies/arc/strategy-work-organization.md#branching
 [dev-rules-discovered-routing]: ../../../../system/rules/DEV-RULES.ARC.md#discovered-work-routing

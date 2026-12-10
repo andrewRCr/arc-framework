@@ -1,12 +1,12 @@
 ---
-name: classify-work-unit
+name: classify-design-unit
 description: Boundary-test triage and estimate-vs-realized ratchet for a work unit's Class
 related:
   - route-discovered-work
 override-active: false
 ---
 
-# Method: classify-work-unit
+# Method: classify-design-unit
 
 > - **Workflow:** [init-work-unit.md][init-work-unit], [activate-work-unit.md][activate-work-unit],
 >   [draft-design.md][draft-design], [create-spec.md][create-spec],
@@ -20,11 +20,11 @@ override-active: false
 >   ratchet protects. The full model and reasoning live in
 >   [strategy-work-organization][work-org]; this method is the single triage home every touchpoint declares.
 
-## classify-work-unit.override
+## classify-design-unit.override
 
 [No override configured]
 
-## classify-work-unit.default
+## classify-design-unit.default
 
 Boundary-test triage, then ratchet against any realized design-authoring work.
 

@@ -1355,7 +1355,7 @@ describe("runActiveSessionInitStatus — sessionType inference", () => {
   it("emits sessionType=execution for non-integration lifecycle workflows (e.g., clean-work-unit)", async () => {
     const store = await holdStatus("technical", "foo", {
       taskList: "`.arc/active/tasks-foo.md`",
-      nextAction: "clean-work-unit Step 3 — Mode 1 mid-work cleanup",
+      nextAction: "clean-design-unit Step 3 — Mode 1 mid-work cleanup",
     });
     const result = await runActiveSessionInitStatus({ cwd: fixture.root, store, exec: defaultExec });
     expect(result.resolution).toBe("single");

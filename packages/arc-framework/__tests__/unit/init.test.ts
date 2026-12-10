@@ -194,7 +194,7 @@ describe("shipped install claims", () => {
   it("ships every planning method required by the installed authoring workflows", async () => {
     const { installed } = await resolvePackagedInstall();
     const files = installed.map(({ templatePath }) => templatePath);
-    expect(files).toContain("system/methods/classify-work-unit.md");
+    expect(files).toContain("system/methods/classify-design-unit.md");
     expect(files).toContain("system/methods/route-discovered-work.md");
     expect(files).toContain("system/methods/assess-boundary-fit.md");
     expect(files).not.toContain("system/methods/assess-cohort-fit.md");
@@ -252,7 +252,7 @@ describe("resolved package ownership", () => {
     expect(classifications.has("system/methods/assess-cohort-fit.md")).toBe(false);
     expect(classifications.get("system/methods/assess-draft-readiness.md")).toBe("Configurable");
     expect(classifications.get("system/methods/adversarial-review.md")).toBe("Configurable");
-    expect(classifications.get("system/methods/classify-work-unit.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/classify-design-unit.md")).toBe("Configurable");
     expect(classifications.get("system/methods/route-discovered-work.md")).toBe("Configurable");
     expect(classifications.get("system/methods/commit-format.md")).toBe("Configurable");
     expect(classifications.get("system/methods/design-audit.md")).toBe("Configurable");
