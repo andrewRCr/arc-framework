@@ -352,7 +352,7 @@ reviewed, and the landing step is ready to run after the merge.
 _Exit criterion:_ The leftover-term check over every surface class returns nothing outside its reviewed allow-list,
 and its coverage search comes back empty. The convention and the three ADR changes are present, and the suite passes.
 
-### `[ ]` **5.1 The `{TYPE}.{QUALIFIER}` convention codified — § 5**
+### `[x]` **5.1 The `{TYPE}.{QUALIFIER}` convention codified — § 5**
 
 - _Goal:_ `strategy-file-classification.md` § ALL-CAPS vs. lowercase states, in both copies, the rule for the ALL-CAPS
   files of a family, while lowercase repeatable files keep § Prefix patterns' rule. It also states the three qualifier
