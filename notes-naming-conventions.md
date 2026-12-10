@@ -284,7 +284,8 @@ class.
 **The allow-list**, as named senses; each allow-listed match is listed by sense with `--show-allowed`:
 
 - a reviewed site, by exact entry (file and line text), added as segments settle them;
-- a stored or machine-read token, where `work-unit` sits inside a kind, code, schema key, flag or JSON value;
+- a stored or machine-read token, where `work-unit` sits inside a quoted kind, code, schema key or JSON value, or a flag;
+  a hyphenated compound in a sentence is reported;
 - the module path `lib/work-unit/`, and the test folders `__tests__/unit/work-unit/` and `__tests__/integration/work-unit/`
   wherever a test list or a relative import names them;
 - the stored personal-layout key `scratch/work-unit/`;
@@ -295,7 +296,8 @@ class.
 - the old spellings `SURFACE_NAME` keeps;
 - the kept `USER-INBOX.md` Markdown exclusions;
 - the personal inbox's stored `Work Unit` section name;
-- `test-first` naming the approach or the task-list marker, that is, any match outside the method-name forms;
+- `test-first` naming the approach or the task-list marker, that is, any match outside the method-name forms, which
+  include a table's first column and an override of the method;
 - dormant code a later removal deletes: `lib/store/in-repo/` and `lib/user-surface-migration.ts`, with their tests;
 
 **Proof at `8e7757afc8`** (task 1.1.b), over a `git archive` tree of that commit. Every known instance in spec § 10
@@ -766,6 +768,7 @@ const EXACT: Array<{ sense: string; file: string; includes: string }> = [
   { sense: "the row kind `arc locus --json` prints", file: `${PKG}arc/system/methods/assess-start-readiness.md`, includes: "to be a `work-unit` whose" },
   { sense: "the personal inbox's two section names", file: ".arc/reference/strategies/arc/strategy-planning-module.md", includes: "Live capture in Errand or Work Unit" },
   { sense: "the personal inbox's two section names", file: `${PKG}arc/reference/strategies/arc/strategy-planning-module.md`, includes: "Live capture in Errand or Work Unit" },
+  { sense: "a dated ADR table naming the method as it then was", file: ".arc/reference/adr/adr-013-adopt-on-demand-method-loading.md", includes: "| test-first            | process-task-loop" },
   { sense: "an ADR naming the command it renames", file: ".arc/reference/adr/adr-021-introduce-errand-work-class.md", includes: "in place of `arc wu reconcile`" },
   { sense: "a captured hosted review, kept as received", file: `${PKG}__tests__/fixtures/coderabbit-hosted/actionable-findings-v1-review-body.txt`, includes: "" },
   { sense: "a retired template's old install path, which the update test replays removing", file: `${PKG}__tests__/integration/update.test.ts`, includes: 'const old = "reference/templates/arc/work-unit/template-pull-request.md"' },
@@ -774,7 +777,7 @@ const EXACT: Array<{ sense: string; file: string; includes: string }> = [
   { sense: "the Last Completed value promotion seeds into a stored meta, compared byte for byte on retry", file: `${PKG}src/lib/errand/promote-runtime.ts`, includes: 'lastCompleted: "Errand promoted to work unit"' },
 ];
 
-const TEST_FIRST_METHOD = /test-first\.md|test-first\.(?:override|default)|name: test-first|^\s*-\s+test-first\s*$|`test-first` method|test-first method|\[test-first\]|methods-tf|methods\/test-first/;
+const TEST_FIRST_METHOD = /test-first\.md|test-first\.(?:override|default)|name: test-first|^\s*-\s+test-first\s*$|`test-first` method|test-first method|^\|\s*`?test-first`?\s*\||overrid\w+ `?test-first|\[test-first\]|methods-tf|methods\/test-first/;
 
 /** Test files that name an old inbox on purpose, each with its sense; only the two old inbox names are allowed. */
 const KEPT_INBOX_TESTS: Record<string, string> = {
@@ -845,12 +848,14 @@ const ALLOW: Array<{ sense: string; test: (m: Match) => boolean }> = [
   { sense: "dormant code a later removal deletes", test: (m) => DORMANT.some((re) => re.test(m.file)) },
 ];
 
+/** Whether the term sits inside a longer token that the line quotes, or a flag, rather than in a sentence. */
 function tokenEmbedded(m: Match): boolean {
   const idx = m.context.indexOf(m.text);
   if (idx < 0) return false;
   const before = m.context[idx - 1] ?? "";
   const after = m.context.slice(idx + m.text.length, idx + m.text.length + 2);
-  return /[\w.\-/]/.test(before) || /^[-_.][\w]/.test(after);
+  return (/[\w.\-/]/.test(before) || /^[-_.][\w]/.test(after))
+    && /(?:--|[`"'])(?:[a-z]+-)*work-units?(?:-[a-z]+)*\b|\b(?:[a-z]+-)+work-units?(?:-[a-z]+)*[`"']/.test(m.context);
 }
 
 /** Whether the match sits in an English compound such as "cross-work-unit" rather than a quoted machine token. */
