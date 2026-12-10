@@ -102,7 +102,7 @@ _Mode:_ `slice` — closes on a chunked review whose contributors govern its lab
 _Exit criterion:_ A chunked review whose seam was handed the session's own summary stops as `separation-failure` showing
 every contributor, and once accepted returns the same line from attest, resume and reduce.
 
-### `[ ]` **2.1 The three chunked checks — D4**
+### `[x]` **2.1 The three chunked checks — D4**
 
 - _Goal:_ In a chunked review, every report of the pass that an evaluator names as assigned has its writer's disclosure,
   or nothing is recorded.
