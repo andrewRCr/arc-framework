@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { answeredStatements } from "../../../../fixtures/evaluator-disclosure.js";
 import { assertSchemaRefuses } from "../../../../helpers/schema-assertion.js";
 
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
@@ -74,6 +75,19 @@ describe("local review result normalization", () => {
     };
 
     assertSchemaRefuses(NormalizedLocalReviewResultSchema, withoutRepository);
+  });
+
+  it("carries the evaluator's disclosure through as written, missing answers included", () => {
+    const disclosure = {
+      statements: { sessionFiles: [{ name: " notes.md", origins: ["found"] }], given: "cannot-say" },
+      contributors: [{ reviewRunId: "chunk-1", statements: answeredStatements({ given: [{ kind: "review-scope" }] }) }],
+    };
+
+    expect(normalizeLocalReviewResult({ ...evaluatorResult, disclosure }, bindings)).toEqual({
+      ...evaluatorResult,
+      ...bindings,
+      disclosure,
+    });
   });
 
   it("assigns capture ordinals without treating opaque evidence references as labels", () => {
