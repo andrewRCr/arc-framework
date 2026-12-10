@@ -1,4 +1,5 @@
 /** Native attestation re-entry uses immutable outcomes after execution is pruned. */
+import { evaluatorDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 import { expect, it, onTestFinished } from "vitest";
 import { createLocalReviewSource } from "../../../../../src/scripts/review-gate/core/local-review-source.js";
 import { createReviewTarget } from "../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
@@ -26,10 +27,11 @@ function dependencies(h: Awaited<ReturnType<typeof nativeLocalReview>>): LocalAt
     now: () => h.prepared.dependencies.now() };
 }
 
-function resultRequest(h: Awaited<ReturnType<typeof nativeLocalReview>>) {
+function resultRequest(h: Awaited<ReturnType<typeof nativeLocalReview>>, status: "complete" | "failed" = "complete") {
   return { schemaVersion: 1, operationId: h.state.operationId,
-    result: { status: "complete", result: "clean", evaluatorIdentity: h.state.request.evaluatorIdentity,
-      reviewRunId: "native-review", applicabilityId: null, findings: [] } };
+    result: { status, result: status === "complete" ? "clean" : null, evaluatorIdentity: h.state.request.evaluatorIdentity,
+      reviewRunId: "native-review", applicabilityId: null, findings: [],
+      ...(status === "complete" ? { disclosure: evaluatorDisclosure() } : {}) } };
 }
 
 it("replays the same native attestation after its ended execution is pruned without rewriting the result", async () => {
@@ -146,7 +148,7 @@ it("keeps a receipt-less failed attempt terminal when a later complete result is
   const h = await nativeLocalReview();
   onTestFinished(h.cleanup);
   const request = resultRequest(h), ports = dependencies(h);
-  expect(await attestLocalReviewCommand({ ...request, result: { ...request.result, status: "failed", result: null } }, ports))
+  expect(await attestLocalReviewCommand(resultRequest(h, "failed"), ports))
     .toMatchObject({ state: "not-attestable" });
   const stored = await h.outcomes.read(h.state.operationId);
   expect(stored?.value).toMatchObject({ outcome: "terminal-failure" });

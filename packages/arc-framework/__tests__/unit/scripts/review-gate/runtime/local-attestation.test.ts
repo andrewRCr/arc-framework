@@ -1,3 +1,4 @@
+import { evaluatorDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 import { describe, expect, it, vi } from "vitest";
 import { CanonicalDigestSchema } from "../../../../../src/lib/kernel/index.js";
 
@@ -96,6 +97,7 @@ describe("local review attestation", () => {
       ...records,
       result: {
         ...records.result,
+        disclosure: evaluatorDisclosure(),
         result,
         findings: result === "findings" ? [{
           findingId: "finding-1",
@@ -132,6 +134,7 @@ describe("local review attestation", () => {
     });
     await expect(attestLocalReviewResult({
       ...records,
+      result: { ...records.result, disclosure: evaluatorDisclosure() },
       currentTarget: async () => stale,
       runtimeIdentity: records.carrier.attestation.runtimeIdentity,
       attestationMechanism: records.carrier.attestation.mechanism,
@@ -165,6 +168,7 @@ describe("local review attestation", () => {
     const records = fixture();
     const base = {
       ...records,
+      result: { ...records.result, disclosure: evaluatorDisclosure() },
       currentTarget: async () => records.target,
       runtimeIdentity: records.carrier.attestation.runtimeIdentity,
       attestationMechanism: records.carrier.attestation.mechanism,
@@ -174,11 +178,11 @@ describe("local review attestation", () => {
     };
     await expect(attestLocalReviewResult({
       ...base,
-      result: { ...records.result, rubricDigest: `sha256:${"e".repeat(64)}` },
+      result: { ...base.result, rubricDigest: `sha256:${"e".repeat(64)}` },
     })).rejects.toThrow(/rubric/iu);
     await expect(attestLocalReviewResult({
       ...base,
-      result: { ...records.result, evaluatorIdentity: "author-1" },
+      result: { ...base.result, evaluatorIdentity: "author-1" },
     })).rejects.toThrow(/evaluator/iu);
     await expect(attestLocalReviewResult({ ...base, runtimeIdentity: "other-attestor" }))
       .rejects.toThrow(/attesting runtime/iu);
@@ -189,6 +193,7 @@ describe("local review attestation", () => {
     const records = fixture();
     const base = {
       ...records,
+      result: { ...records.result, disclosure: evaluatorDisclosure() },
       currentTarget: async () => records.target,
       runtimeIdentity: records.carrier.attestation.runtimeIdentity,
       attestationMechanism: records.carrier.attestation.mechanism,
@@ -198,11 +203,11 @@ describe("local review attestation", () => {
     };
     await expect(attestLocalReviewResult({
       ...base,
-      result: { ...records.result, sourceDigest: `sha256:${"3".repeat(64)}` },
+      result: { ...base.result, sourceDigest: `sha256:${"3".repeat(64)}` },
     })).rejects.toThrow(/source/iu);
     await expect(attestLocalReviewResult({
       ...base,
-      result: { ...records.result, guidanceDigest: `sha256:${"4".repeat(64)}` },
+      result: { ...base.result, guidanceDigest: `sha256:${"4".repeat(64)}` },
     })).rejects.toThrow(/guidance/iu);
     expect(records.appendReceipt).not.toHaveBeenCalled();
   });

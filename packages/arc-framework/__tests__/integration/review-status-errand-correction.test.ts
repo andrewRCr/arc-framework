@@ -1,3 +1,4 @@
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { ReviewResolveEnvelopeSchema, type ReviewAdditionalPassAuthorization } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import type { ReviewCeilingOverride } from "../../src/scripts/review-gate/policy/review-ceiling-override.js";
@@ -398,7 +399,7 @@ async function attestErrandLocal(errand: LocalErrandFixture, prepared: PreparedL
   const output: string[] = []; const exitCodes: number[] = [];
   await handleReviewLocalAttest("-", { resolveRoot: () => errand.root,
     readText: async () => JSON.stringify({ schemaVersion: 1, operationId: prepared.payload.operationId,
-      result: { status: "complete", result: findings ? "findings" : "clean", evaluatorIdentity: "independent-reviewer",
+      result: { status: "complete", disclosure: evaluatorDisclosure(), result: findings ? "findings" : "clean", evaluatorIdentity: "independent-reviewer",
         reviewRunId: `local-pass-${prepared.payload.request.logicalPass}`, applicabilityId: null,
         findings: findings ? [{ findingId: "finding-1", severity: "major", locus: "change.txt:1", evidenceUrlOrId: "test://finding-1" }] : [] } }),
     attest: input => attestLocalReviewCommand(input, createLocalAttestDependencies({ cwd: errand.root, exec: errand.exec })),

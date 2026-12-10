@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { acceptedDisclosure, recordedDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { acceptedDisclosure, evaluatorDisclosure, recordedDisclosure } from "../fixtures/evaluator-disclosure.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import {
   createReviewReceipt,
@@ -285,6 +285,7 @@ describe("local forward receipt authority", () => {
       carrier: records.carrier,
       result: {
         status: "complete",
+        disclosure: evaluatorDisclosure(),
         result: "clean",
         repositoryId: records.target.repositoryId,
         targetId: records.target.targetId,

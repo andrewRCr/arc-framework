@@ -1,7 +1,7 @@
 /** Native receipt publication retains immutable outcome references and leaves the old ledger inert. */
 import { expect, it, onTestFinished } from "vitest";
 import { nativeLocalReview } from "../../../../fixtures/native-local-review.js";
-import { acceptedDisclosure, recordedDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
+import { acceptedDisclosure, evaluatorDisclosure, recordedDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 import type { RecordedEvaluatorDisclosure } from "../../../../../src/scripts/review-gate/core/evaluator-disclosure.js";
 import { createReviewReceipt } from "../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { LocalForwardReviewReceiptStore } from "../../../../../src/scripts/review-gate/hosts/local/receipt-store.js";
@@ -78,7 +78,7 @@ it("returns an outcome-backed owner-bound reference from the native attestation 
   onTestFinished(h.cleanup);
   const state = h.state;
   const result = await attestLocalReviewCommand({ schemaVersion: 1, operationId: state.operationId,
-    result: { status: "complete", result: "clean", evaluatorIdentity: state.request.evaluatorIdentity,
+    result: { status: "complete", disclosure: evaluatorDisclosure(), result: "clean", evaluatorIdentity: state.request.evaluatorIdentity,
       reviewRunId: "command-review", applicabilityId: null, findings: [] } }, {
     ...{ outcomes: h.outcomes },
     bindSourceReference: source => bindReviewSourceReference({ ...source,

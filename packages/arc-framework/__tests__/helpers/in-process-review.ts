@@ -1,4 +1,5 @@
 /** Review command handlers driven in this process, for setup a test does not assert on at the CLI boundary. */
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 
 import {
@@ -107,6 +108,7 @@ export function localReviewResult(
     operationId: prepared.operationId,
     result: {
       status: "complete",
+      disclosure: evaluatorDisclosure(),
       result: findings.length === 0 ? "clean" : "findings",
       targetId: prepared.target.targetId,
       headSha: prepared.target.headSha,

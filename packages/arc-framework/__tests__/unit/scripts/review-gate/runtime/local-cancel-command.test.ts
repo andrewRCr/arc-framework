@@ -1,4 +1,5 @@
 /** Cancellation preserves review provenance through interruption and retry. */
+import { evaluatorDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 import { expect, it } from "vitest";
 import { createLocalReviewPreparationFixture } from "../../../../fixtures/local-review-preparation.js";
 import type { ReviewReceiptV2 } from "../../../../../src/scripts/review-gate/core/gate-contract-v2-schema.js";
@@ -35,7 +36,7 @@ async function fixture() {
     releaseMaterialization: async () => { materialized = false; },
     now: local.dependencies.now,
   };
-  const result = { status: "complete" as const, result: "clean" as const,
+  const result = { status: "complete" as const, disclosure: evaluatorDisclosure(), result: "clean" as const,
     evaluatorIdentity: state.request.evaluatorIdentity, reviewRunId: "test-run-1", applicabilityId: null, findings: [] };
   const attest = (failLaneWrite = false) => attestLocalReviewCommand({ schemaVersion: 1,
     operationId: state.operationId, result }, {

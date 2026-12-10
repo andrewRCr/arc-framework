@@ -1,3 +1,4 @@
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -97,7 +98,7 @@ async function attest(root: string, operationId: string) {
     readText: async () => JSON.stringify({
       schemaVersion: 1, operationId,
       result: {
-        status: "complete", result: "clean", evaluatorIdentity: request.evaluatorIdentity,
+        status: "complete", disclosure: evaluatorDisclosure(), result: "clean", evaluatorIdentity: request.evaluatorIdentity,
         reviewRunId: "integration-run", applicabilityId: null, findings: [],
       },
     }),

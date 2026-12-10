@@ -1,3 +1,4 @@
+import { evaluatorDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 import { describe, expect, it, vi } from "vitest";
 
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
@@ -228,7 +229,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result: { ...records.evaluatorResult, status: "complete" },
+      result: { ...records.evaluatorResult, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -265,7 +266,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result: { ...records.evaluatorResult, status: "complete" },
+      result: { ...records.evaluatorResult, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -445,6 +446,7 @@ describe("local attest command", () => {
       const result = {
         ...records.evaluatorResult,
         status: "complete" as const,
+        disclosure: evaluatorDisclosure(),
         result: verdict,
         findings: verdict === "findings" ? [{
           findingId: "finding-1",
@@ -508,7 +510,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: current.operation.operationId,
-      result: { ...current.evaluatorResult, status: "complete" },
+      result: { ...current.evaluatorResult, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -556,6 +558,7 @@ describe("local attest command", () => {
       result: {
         ...records.result,
         status: "complete",
+        disclosure: evaluatorDisclosure(),
         sourceDigest: digest("different-source"),
       },
     }, {
@@ -589,7 +592,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result: { ...records.result, status: "complete" },
+      result: { ...records.result, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -633,7 +636,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result: { ...records.result, status: "complete" },
+      result: { ...records.result, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -690,7 +693,7 @@ describe("local attest command", () => {
       await expect(attestLocalReviewCommand({
         schemaVersion: 1,
         operationId: records.operation.operationId,
-        result: { ...records.result, status: "complete" },
+        result: { ...records.result, status: "complete", disclosure: evaluatorDisclosure() },
       }, {
         withLocalReviewLock,
         operationStore: {
@@ -747,7 +750,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result: { ...records.result, status: "complete" },
+      result: { ...records.result, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -802,7 +805,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result: { ...records.result, status: "complete" },
+      result: { ...records.result, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -861,7 +864,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result,
+      result: { ...result, disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -905,7 +908,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result: { ...records.result, status: "complete" },
+      result: { ...records.result, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -970,7 +973,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result,
+      result: { ...result, disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -1026,7 +1029,7 @@ describe("local attest command", () => {
     const outcome = await attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: current.operation.operationId,
-      result: { ...current.evaluatorResult, status: "complete" },
+      result: { ...current.evaluatorResult, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -1105,7 +1108,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: legacyOperation.operationId,
-      result: { ...records.evaluatorResult, status: "complete" },
+      result: { ...records.evaluatorResult, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -1148,7 +1151,7 @@ describe("local attest command", () => {
     await expect(attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result,
+      result: { ...result, disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
@@ -1186,7 +1189,7 @@ describe("local attest command", () => {
     ) => attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: records.operation.operationId,
-      result: { ...records.result, status: "complete" },
+      result: { ...records.result, status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {

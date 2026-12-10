@@ -6,6 +6,7 @@
  * runs over the production Candidate reader rather than a hand-built record: the host-dependent reads
  * ahead of it are stubbed, the Candidate reduction it branches on is not.
  */
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { captureCandidateFixResume, resumeVerifiedCandidate } from "./resume-verified-candidate.js";
 
@@ -811,6 +812,7 @@ async function reviewToFindings(root: string): Promise<{ kind: "attested-local";
     ...continuation,
     result: {
       status: "complete",
+      disclosure: evaluatorDisclosure(),
       result: "findings",
       targetId: prepared.target.targetId,
       headSha: prepared.target.headSha,

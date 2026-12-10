@@ -1,5 +1,6 @@
 /** Shared registration for delivery-position handler checks and its retained real-CLI smoke. */
 
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { makeInteractionContext } from "./interaction-context.js";
 import { collectCandidateSubjectTarget } from "./candidate-subject.js";
 import { makeMetaFixture } from "./meta-fixture.js";
@@ -4365,6 +4366,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
         operationId: localPreparation.payload.operationId,
         result: {
           status: "complete",
+          disclosure: evaluatorDisclosure(),
           result: "clean",
           targetId: localPreparation.payload.target.targetId,
           headSha: localPreparation.payload.target.headSha,

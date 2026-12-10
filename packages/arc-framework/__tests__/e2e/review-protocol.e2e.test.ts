@@ -1,3 +1,4 @@
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { delimiter, join } from "node:path";
 import {
@@ -208,6 +209,7 @@ function localResult(
 ) {
   return {
     status: "complete",
+    disclosure: evaluatorDisclosure(),
     result,
     targetId: prepared.target.targetId,
     headSha: prepared.target.headSha,

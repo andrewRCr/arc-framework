@@ -1,3 +1,4 @@
+import { evaluatorDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 import { withReviewNextPassContext } from "../../../../fixtures/review-next-pass.js";
 import { describe, expect, it, vi } from "vitest";
 import { createLocalReviewPreparationFixture as fixture, createDeliveryLocalReviewAdmission as deliveryAdmission, LOCAL_REVIEW_DELIVERABLE_ID as DELIVERABLE_ID, LOCAL_REVIEW_PLAN_ID as PLAN_ID } from "../../../../fixtures/local-review-preparation.js";
@@ -1479,6 +1480,7 @@ describe("local review member preparation", () => {
       expect(state.attestation.runtimeIdentity).toBe(runtimeIdentity);
       const attestationResult = {
         status: "complete" as const,
+        disclosure: evaluatorDisclosure(),
         result,
         targetId: target.targetId,
         headSha: target.headSha,

@@ -1,5 +1,6 @@
 /** Built-CLI proof that later same-head review reopens publication readiness. */
 
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -140,6 +141,7 @@ async function finishClean(root: string, prepared: PreparedLocalReview, runId: s
     ...operation,
     result: {
       status: "complete",
+      disclosure: evaluatorDisclosure(),
       result: "clean",
       targetId: prepared.target.targetId,
       headSha: prepared.target.headSha,
