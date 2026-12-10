@@ -4,8 +4,8 @@
 requirements. Covers the full lifecycle: idea → draft documents → specs → task lists, with
 conventions for each stage.
 
-**Layer:** Core with arc-in-git extensions. Drafts, specs, and task lists are stored work-unit records in all PM
-modes. The work unit's stored state and placement govern its lifecycle and projection. The arc-in-git layer
+**Layer:** Core with arc-in-git extensions. Drafts, specs, and task lists are stored design-unit records in all PM
+modes. The design unit's stored state and placement govern its lifecycle and projection. The arc-in-git layer
 supplies guidance for using the backlog as the project's planning pipeline.
 
 **Scope:** Planning artifact conventions, discovery guidance, and stage transitions. For backlog structure and triage,
@@ -166,21 +166,21 @@ permanent records.
 
 ### Convention
 
-**Naming:** `draft-{name}.md`, where `{name}` is the work unit's slug — category conveyed by directory placement.
+**Naming:** `draft-{name}.md`, where `{name}` is the design unit's slug — category conveyed by directory placement.
 
-**Location.** The draft is a work-unit record. A backlog stub projects its draft beside its meta under
-`.arc/backlog/{provisional,planned}/`, following any cohort path. Starting the work unit claims it for a checkout
+**Location.** The draft is a design-unit record. A backlog stub projects its draft beside its meta under
+`.arc/backlog/{provisional,planned}/`, following any cohort path. Starting the design unit claims it for a checkout
 and projects its draft with the in-flight work. See [State Storage][state-storage] for layout.
 
 **Lifecycle:**
 
 - Create a draft when the work needs exploration before it can become a spec, and revise it as understanding deepens.
-- When the spec captures the binding design, preserve supplemental execution context in the work unit's notes.
+- When the spec captures the binding design, preserve supplemental execution context in the design unit's notes.
   The [create-spec workflow][create-spec] governs saving the spec and updating the design pointer. For a started
-  Planning unit with a single spec, `arc repoint-design spec-finalized` points to the saved spec and removes the work
+  Planning unit with a single spec, `arc repoint-design spec-finalized` points to the saved spec and removes the design
   unit's draft. A pre-start stub keeps its draft available until start.
 - Multiple drafts can inform one spec, and one draft can inform several specs if discovery reveals natural scope
-  boundaries. Each work unit has its own design record.
+  boundaries. Each design unit has its own design record.
 
 **What to capture (guidance, not requirements):**
 
@@ -250,7 +250,7 @@ the display name is plain prose, matching the `# Metadata:` / `# Task List:` H1s
 which form and the form ↔ `Class` constraints, see [Work Organization][work-org] § Planning depth and spec
 forms.
 
-**Location.** Save the canonical spec in the store beside the work unit's meta and companions. It projects in the
+**Location.** Save the canonical spec in the store beside the design unit's meta and companions. It projects in the
 backlog for a pre-start stub and in the holding checkout's active projection for a started unit. Spawned planning
 runs detached at base. In-place planning keeps the checkout's existing HEAD. [Activation][activate-design-unit]
 records the move from Planning to Active and establishes the work branch, creating it at the base tip from a
@@ -258,7 +258,7 @@ detached or base checkout and selecting the work branch as described in [Work Or
 
 **Key conventions:**
 
-- **One spec per work unit** — the task list derives from that unit's spec. A request for both a PRD and an RFC
+- **One spec per design unit** — the task list derives from that unit's spec. A request for both a PRD and an RFC
   signals decomposition unless the [layered exception](#layered-specs) applies.
 - **Created during planning** — most specs are authored in a started checkout. A pre-start stub can also hold a spec.
 - **Living document with controlled change** — updated as understanding evolves during
@@ -269,16 +269,16 @@ detached or base checkout and selecting the work branch as described in [Work Or
   [Work Organization][work-org] § Validation contract.
 
 **Relationship to drafts.** The spec captures the binding conclusions of exploration. Save supplemental context
-in the work unit's notes when it has execution value. Finalizing a single spec repoints a started unit's design and
-removes its draft from the store. Activation also removes a draft that the work unit's Design field omits. One
+in the design unit's notes when it has execution value. Finalizing a single spec repoints a started unit's design and
+removes its draft from the store. Activation also removes a draft that the design unit's Design field omits. One
 draft can inform multiple specs when exploration reveals distinct deliverables, dependencies, or review boundaries.
 
 ---
 
 ## Layered Specs
 
-The **one-spec-per-work-unit** rule has a single sanctioned exception: a team with a genuine product /
-engineering role split may author a complementary **PRD and RFC** for the same work unit — the product
+The rule of **one spec per design unit** has a single sanctioned exception: a team with a genuine product /
+engineering role split may author a complementary **PRD and RFC** for the same design unit — the product
 requirements and the technical design as two documents with two distinct authors.
 
 This is an opt-in, non-default pattern. A developer-agent pair normally holds both roles in one loop, so a
@@ -312,7 +312,7 @@ define _what_ and _why_; implementation details belong in task planning.
 
 **Zombie drafts.** Resolve the draft's remaining value when finalizing the spec. Carry binding conclusions into
 the spec and useful execution context into the notes. For a single spec, then use the design transition that removes
-the superseded draft from the started work unit.
+the superseded draft from the started design unit.
 
 **Skipping discovery.** Jumping from "I have an idea" to "here are the requirements" without asking
 the hard questions about scope, alternatives, and risks. The draft stage exists to surface them while

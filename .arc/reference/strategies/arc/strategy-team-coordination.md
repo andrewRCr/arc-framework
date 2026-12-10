@@ -5,13 +5,13 @@
 > tracker complementarity reasoning.
 
 Cross-person coordination conventions for ARC projects with more than one developer. Enable team conventions with
-`team.mode: true` in `arc-config.yml`. ARC gives each work unit its own stored meta and task list. It projects the
+`team.mode: true` in `arc-config.yml`. ARC gives each design unit its own stored meta and task list. It projects the
 personal inbox and working memory for the checkout's identity. [State Storage][state-storage] describes how these
 records are saved, projected, and exchanged. Use `arc status --project` to see project readiness and work in flight.
 
-Team parallelism comes from multiple single-owner work units across identities. Each started unit has a checkout
+Team parallelism comes from multiple single-owner design units across identities. Each started unit has a checkout
 while it is held. Planning normally runs detached at base, and activation establishes the work branch.
-[Concurrent Work][concurrent-work] covers the per-work-unit mechanics.
+[Concurrent Work][concurrent-work] covers the mechanics for each design unit.
 
 **Prerequisite:** [Work Organization Strategy][work-org] (branching model, work categories,
 protection modes). This strategy layers team-specific patterns on top of that foundation.
@@ -42,27 +42,27 @@ shapes the framework's evolution.
 
 Solo and team workflows use the same record layout. Team workflows coordinate those records across identities.
 
-| Aspect          | Solo (default)                           | Team mode                                 |
-| --------------- | ---------------------------------------- | ----------------------------------------- |
-| Session handoff | Session Context in the meta              | Context travels with the work unit        |
-| Work status     | Stored meta and task list                | Shared through the store                  |
-| Personal inbox  | `user/<identity>/INBOX.USER.md`          | One record per identity                   |
-| Project inbox   | `backlog/INBOX.PROJECT.md` in arc-in-git | Same shared atomic queue                  |
-| Branching       | Work branch at activation                | Same lifecycle across parallel work units |
+| Aspect          | Solo (default)                           | Team mode                                   |
+| --------------- | ---------------------------------------- | ------------------------------------------- |
+| Session handoff | Session Context in the meta              | Context travels with the design unit        |
+| Work status     | Stored meta and task list                | Shared through the store                    |
+| Personal inbox  | `user/<identity>/INBOX.USER.md`          | One record per identity                     |
+| Project inbox   | `backlog/INBOX.PROJECT.md` in arc-in-git | Same shared atomic queue                    |
+| Branching       | Work branch at activation                | Same lifecycle across parallel design units |
 
 Atomic tasks as a concept (task list sections for off-plan work) are Core and always available.
 
-The active work unit's owner edits the meta and task list from the checkout that holds it. The task list's first open
-task is the work unit's next task, and session entry derives its cursor from it. The personal inbox and working memory
-follow their identity across work units. ARC applies record write checks to changes from every checkout and reconciles
+The active design unit's owner edits the meta and task list from the checkout that holds it. The task list's first open
+task is the design unit's next task, and session entry derives its cursor from it. The personal inbox and working memory
+follow their identity across work items. ARC applies record write checks to changes from every checkout and reconciles
 saved state on synchronization.
 
 ---
 
 ## Ownership
 
-Every work unit has a **single owner** — one Directly Responsible Individual (DRI) accountable for the work unit
-end to end. The stored meta's `Owner` field records that assignment throughout the work unit's lifecycle. Task
+Every design unit has a **single owner** — one Directly Responsible Individual (DRI) accountable for the design unit
+end to end. The stored meta's `Owner` field records that assignment throughout the unit's lifecycle. Task
 lists carry the unit's execution detail under that one assignment.
 
 Non-owner contribution happens through three channels:
@@ -74,9 +74,9 @@ Non-owner contribution happens through three channels:
   The verb checks for unshared branch work before it writes. The ownership change reaches another clone after
   publishing and pulling state. See [Person-to-Person Task Handoff](#person-to-person-task-handoff).
 
-Cross-person parallelism comes from running **multiple single-owner work units across identities**, not
-from multiple developers driving one WU's task list. When work surfaces that belongs to a _different_
-owner's work unit, the self/foreign asymmetry and the all-owner gate in [Concurrent Work][concurrent-work]
+Cross-person parallelism comes from running **multiple single-owner design units across identities**, not
+from multiple developers driving one design unit's task list. When work surfaces that belongs to a _different_
+owner's design unit, the self/foreign asymmetry and the all-owner gate in [Concurrent Work][concurrent-work]
 govern it — reorder and re-home your own work freely; foreign-owned work you coordinate, not appropriate.
 
 ---
@@ -88,7 +88,7 @@ rotation, workload rebalancing, or specialization change. Distinct from normal s
 (same person, different session) in that the _reader changes_, not just the time boundary.
 
 Follow [session-handoff][session-handoff] and [session-init][session-init]. A cross-clone transfer requires a shared
-work branch when the work unit has one, and publication of the store state containing the new Owner and Session
+work branch when the design unit has one, and publication of the store state containing the new Owner and Session
 Context.
 
 ### Outgoing Responsibilities
@@ -103,25 +103,26 @@ The outgoing developer runs a standard session handoff with these additions:
      dead ends
    - **Priority guidance** — if multiple tasks remain, what ordering matters and why
 
-2. **Transfer ownership and publish it.** Share the work branch when the work unit has one, and run
+2. **Transfer ownership and publish it.** Share the work branch when the design unit has one, and run
    `arc handover <slug> --to <identity>`. After it succeeds, publish the change with `arc sync --json` per the
    session-handoff workflow. If `state.push.result` is `success` or `noop`, run
    `arc status <slug> --json --skip-projection` to read the store after the pull. Confirm transfer only if the JSON
-   `owner` names the recipient and there is no conflict for this work unit's meta. Status refuses a work unit whose meta
-   has unresolved conflicts. If the manual interlock skips sync or the state push is `blocked`, `failed`, or `skipped`,
-   report the transfer as pending. Also report it as pending if status fails, `owner` differs from the recipient, or
-   sync reports a conflict for that meta. Give the observed reason and any reported remedy. Resolve the condition, retry
-   handover if the Owner change needs to be reapplied, then run or retry `arc sync --json` and repeat the check.
+   `owner` names the recipient and there is no conflict for this design unit's meta. Status refuses a design unit whose
+   meta has unresolved conflicts. If the manual interlock skips sync or the state push is `blocked`, `failed`, or
+   `skipped`, report the transfer as pending. Also report it as pending if status fails, `owner` differs from the
+   recipient, or sync reports a conflict for that meta. Give the observed reason and any reported remedy.
+   Resolve the condition, retry handover if the Owner change needs to be reapplied, then run or retry `arc sync --json`
+   and repeat the check.
 
 ### Incoming Bootstrap
 
 The incoming developer runs a standard session-init with these additions:
 
-1. **Refresh the clone.** Fetch the shared work branch when the work unit has one, and pull store state through
+1. **Refresh the clone.** Fetch the shared work branch when the design unit has one, and pull store state through
    session-init. If session-init skips the pull, run `arc sync --json` and check its state pull. Resolve a stopped
    pull or missing designation using the reported remedy, then retry.
 
-2. **Verify the transfer.** Check the work unit's stored `Owner` and `Session Context`. If the owner is still the
+2. **Verify the transfer.** Check the design unit's stored `Owner` and `Session Context`. If the owner is still the
    outgoing developer or their handoff context is missing, confirm publication with them and pull again before
    starting work.
 
@@ -134,7 +135,7 @@ The incoming developer runs a standard session-init with these additions:
 Person-to-person handoff works asynchronously — the outgoing developer may not be available
 when the incoming developer starts.
 
-- **Documents must stand alone.** The work unit's meta, including Session Context, and its task list should provide
+- **Documents must stand alone.** The design unit's meta, including Session Context, and its task list should provide
   complete orientation without a verbal walkthrough.
 - **Questions are expected.** The incoming developer may leave questions in commit messages,
   PR comments, or team channels.
@@ -185,24 +186,24 @@ notes.
 
 ### Session State Merge Behavior
 
-Session Context is part of the work unit's stored meta. The inbox, working memory, and saved personal documents use
+Session Context is part of the design unit's stored meta. The inbox, working memory, and saved personal documents use
 identity-scoped records. Each identity edits its own personal records. Repository read access governs who can fetch
 published state, including personal records. Two sessions using the same identity can still edit the same record.
 ARC uses its store merge rules and write checks for concurrent edits to any shared record version.
 
 ### Concurrent Sessions
 
-Each work unit has its own store records. Parallel work on distinct units keeps their metas and task lists
+Each design unit has its own store records. Parallel work on distinct units keeps their metas and task lists
 independent. Checkouts in the same clone share stored state, and saved changes reach eligible projections as they
-refresh. Another clone sees project changes after state publication and pull. The work unit's checkout locus
+refresh. Another clone sees project changes after state publication and pull. The design unit's checkout locus
 persists until exact teardown or `arc locus release`.
 
 The mechanics of running units concurrently, including rebase cadence, append-only discipline, merge ordering,
 and worktree operations, live in [Concurrent Work][concurrent-work].
 
-### Cross-WU Planning Dependencies
+### Planning Dependencies Across Design Units
 
-A work unit can depend on decisions, scope, or task structure in a sibling's evolving plan. Discuss the dependency
+A design unit can depend on decisions, scope, or task structure in a sibling's evolving plan. Discuss the dependency
 out of band during planning and use the stored planning artifacts to ground the discussion.
 
 - **Read a sibling's plan.** Use `arc view draft --for <slug>`, `arc view spec --for <slug>`, or
@@ -217,8 +218,8 @@ out of band during planning and use the stored planning artifacts to ground the 
 
 ### Configuration Notes
 
-`arc.inflightView` controls which other in-flight work units a checkout projects. The default, `mine`, shows other
-items owned by the current identity. `cohort` selects the current work unit's exact cohort, and `all` selects every
+`arc.inflightView` controls which other in-flight work items a checkout projects. The default, `mine`, shows other
+items owned by the current identity. `cohort` selects the current design unit's exact cohort, and `all` selects every
 other in-flight item. Set `arc.inflightPin` entries for specific slugs. These settings govern projected files.
 Use `arc view --for <slug>` to inspect an available record outside the projected selection.
 
@@ -229,22 +230,22 @@ Use `arc view --for <slug>` to inspect an available record outside the projected
 ### ARC as Execution Layer
 
 Teams using external project trackers (Jira, Linear, GitHub Issues) use the tracker's assignment and status views.
-ARC's work-unit records carry execution detail and handoff context.
+ARC's design-unit records carry execution detail and handoff context.
 
-| Concern               | External Tracker                      | ARC Work Unit                                   |
-| --------------------- | ------------------------------------- | ----------------------------------------------- |
-| Assignment            | Tracker item assignee                 | Work-unit ownership in the meta's `Owner` field |
-| Status                | Issue, board, or sprint status        | Stored lifecycle status and task progress       |
-| Implementation detail | Issue scope and discussion            | Subtasks, acceptance criteria, and notes        |
-| Session context       | Any discussion the team records there | Session Context in the stored work-unit meta    |
+| Concern               | External Tracker                      | ARC Design Unit                                   |
+| --------------------- | ------------------------------------- | ------------------------------------------------- |
+| Assignment            | Tracker item assignee                 | Design-unit ownership in the meta's `Owner` field |
+| Status                | Issue, board, or sprint status        | Stored lifecycle status and task progress         |
+| Implementation detail | Issue scope and discussion            | Subtasks, acceptance criteria, and notes          |
+| Session context       | Any discussion the team records there | Session Context in the stored design-unit meta    |
 
 ### Integration Mechanism
 
 `Origin` provides linkage to an external tracker item. ARC currently supplies no supported tracker notification or
 status-synchronization mechanism.
 
-The meta `**Owner:**` field records WU-level responsibility; external tracker assignment serves its own audience.
-These distinct assignment scopes do not require real-time synchronization.
+The meta `**Owner:**` field records responsibility for the design unit; external tracker assignment serves its own
+audience. These distinct assignment scopes do not require real-time synchronization.
 
 ---
 

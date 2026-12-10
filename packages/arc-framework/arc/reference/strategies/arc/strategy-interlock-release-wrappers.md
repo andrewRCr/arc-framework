@@ -59,8 +59,8 @@ flag or harness mode. Three components:
   make an additive commit and keep `--close` when closing its tasks. Explicitly authorized destructive Git
   operations route through raw `git` and its harness gate.
 - **Audit log.** One JSONL entry per invocation at `.arc/user/{identity}/.internal/.audit-log.jsonl` — captures
-  sanitized argv (commit message bodies redacted), resolved interlock state, active work-unit pointer, and outcome shape
-  (commit hash / push refStatus / refusal code). Local-only by default; per-developer; gitignored.
+  sanitized argv (commit message bodies redacted), resolved interlock state, active design-unit pointer, and outcome
+  shape (commit hash / push refStatus / refusal code). Local-only by default; per-developer; gitignored.
 
 This layer is the universal benefit. Opt-in always engages it.
 
@@ -299,7 +299,7 @@ audit-log writer hand-rolls schema validation. A bug that lets a bad operation t
 load-bearing failure mode the testing posture is sized for.
 
 The audit log is the forensic recovery surface — every wrapper invocation lands one entry with
-sanitized argv, resolved interlock state, active work-unit pointer, and outcome shape.
+sanitized argv, resolved interlock state, active design-unit pointer, and outcome shape.
 Identity-absent, no-arc-project, and dry-run paths skip the audit write and are documented as a
 structural blind spot for the identity-keyed audit-log destination.
 

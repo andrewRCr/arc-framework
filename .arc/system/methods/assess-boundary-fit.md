@@ -98,7 +98,7 @@ sub-cohort — identical to any backlog stub's openness, not a special provision
 ### Sizing heuristics — sensing oversize ahead
 
 Size doesn't trigger the cut, but it is the symptom that prompts the question. Apply the design-unit sizing standard
-this method consumes ([strategy-work-organization][work-org] § WU sizing standard) — not re-authored here:
+this method consumes ([strategy-work-organization][work-org] § Design unit sizing standard) — not re-authored here:
 
 - **Count distinct deliverables and independently-reviewable surfaces** — the primary signal. Several unrelated
   review surfaces in one design unit says _look closer_.

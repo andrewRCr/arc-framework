@@ -74,7 +74,7 @@ _Exit criterion:_ {specific scenario that proves the segment's capability}
 <!-- With a Delivery Plan, end each member task range with an assigned verification parent. It is the final
      assigned task in that member range, and its title must end with this exact suffix:
 ### `[ ]` **{task-id} {Member closing title}** — validate criteria at member scope
-     Repeat for every member. These member verifiers are distinct from the sole terminal work-unit verification
+     Repeat for every member. These member verifiers are distinct from the sole terminal design-unit verification
      task below. -->
 
 ## **Phase N:** Verification

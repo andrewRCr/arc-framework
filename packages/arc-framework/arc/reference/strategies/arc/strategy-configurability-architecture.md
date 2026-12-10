@@ -108,7 +108,7 @@ a configurability path (how teams adapt it).
 | Context footer on commits        | P6        | `Context: tasks-*.md (Task X.Y)`    | Config setting — `commit.context_footer`             |
 | Atomic commits                   | P6        | One logical change per commit       | Behavioral guidance — adjust unit of organization    |
 | Branch naming conventions        | P6        | `feature/`, `technical/`, etc.      | Behavioral guidance — any consistent scheme          |
-| Work-unit and personal records   | P5        | Meta handoff and identity records   | Store settings — projection and remote destination   |
+| Work-item and personal records   | P5        | Meta handoff and identity records   | Store settings — projection and remote destination   |
 | Session init/handoff ceremonies  | P5        | Structured document loading         | Behavioral guidance — ceremony adapted to agent type |
 | Commit interlock release         | P5        | Manual commit                       | Per-developer git config — `arc.commitInterlock`     |
 | Sync interlock release           | P5        | Sync at handoff                     | Per-developer git config — `arc.syncInterlock`       |
@@ -266,9 +266,9 @@ Strategy][interlock-release-wrappers] for the trust model and per-harness setup 
 
 Set the view with `git config --local arc.inflightView <mode>`; the last value wins. Add each pin with
 `git config --local --add arc.inflightPin <slug>`. `mine` selects active work items owned by the current identity,
-`cohort` selects the checkout work unit's other cohort members, and `all` selects every active work item. Pins add to
-each mode; the checkout's own work item is always excluded. `arc status` names unknown modes, which use `mine`, and
-pins naming no active work item, which add nothing.
+`cohort` selects other members of the cohort named by the checkout's design unit, and `all` selects every active work
+item. Pins add to each mode; the checkout's own work item is always excluded. `arc status` names unknown modes, which
+use `mine`, and pins naming no active work item, which add nothing.
 
 ### Settings with behavioral implications
 
