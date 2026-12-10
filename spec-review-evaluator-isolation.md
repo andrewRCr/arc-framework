@@ -156,8 +156,7 @@ may be answered "cannot say" where the evaluator no longer knows, as after a com
    reads of a recovery page, the harness's memory, the harness's global instruction files. A list of names as the
    evaluator gives them.
 2. **Other reviews:** every report or record of another review that it read. A list of names. A report assigned from the
-   same pass is named once, with its writer's `reviewRunId`; one from an earlier pass is named as the evaluator knows
-   it.
+   same pass names its writer's `reviewRunId`; one from an earlier pass is named as the evaluator knows it.
 3. **Where it worked:** the review root, or elsewhere with the path.
 4. **What it was given** beyond ARC's printed instructions, at launch or afterwards. A closed list of kinds: nothing;
    what the review procedure assigned; the review method's own prompt text, as the method gives it (for example
@@ -283,8 +282,7 @@ record of a chunk, so the caller hands every evaluator its inputs.
   prepared state:
     - in a review the prepared state records as chunked (`scopeMode` in `LocalReviewStateSchema`), the aggregate names
       at least one report of its own pass as assigned;
-    - the list holds at most one disclosure for each `reviewRunId` and none with the aggregate's, and no disclosure in
-      the request names two reports as assigned from this pass under one `reviewRunId`;
+    - the list holds at most one disclosure for each `reviewRunId`, and none with the aggregate's;
     - every report that any disclosure in the request names as assigned from this pass has its writer's disclosure in
       the list, matched by `reviewRunId`.
 
@@ -516,12 +514,10 @@ that case.
   CLI built from its own branch, so it starts for a checkout when its branch has merged a base that holds this design
   (Limit L7).
 - **When the refusal starts.** The refusal is the CLI's that runs in the root. Where one installed CLI serves the
-  project, that is the upgrade. In this repository the hooks and the commands they print run `npx arc`
-  (`ARC_HOOK_ARC_COMMAND` in the project's harness settings), which picks one of two builds. At a root's top level,
-  under the primary checkout's Git directory, it is the primary checkout's; from the root's `packages/arc-framework`, or
-  once dependencies are installed in the root, it is the reviewed head's own, which loads only where it has been built
-  in the root. So the refusal holds for both once the primary checkout is on a base that holds this design and is
-  rebuilt, and the reviewed branch has merged such a base (Rollout and coordination, Limit L7).
+  project, it starts at the upgrade. In this repository `npx arc` in a root can run the primary checkout's build or the
+  reviewed head's, so the refusal holds once both come from a base that holds this design (Rollout and coordination,
+  Limit L7). Where the CLI that runs has no refusal or cannot load, the instructions prepare printed (D3) carry the
+  continuation.
 
 ### D11 — Shipped method text
 
@@ -708,11 +704,11 @@ other.
   landing condition asks that a run that is the author's own never counts, that a run whose caller supplied the author's
   reasoning counts only with the Owner's acceptance, and that `arc review local attest` decides both from the
   evaluators' disclosures. D2 and D5 meet all three; the cases it leaves open are Limits L1 to L3, L8 and L9.
-- **At landing.** The primary checkout moves to a base that holds this design and is rebuilt, since at a root's top
-  level the refusal is that build's (D10). Local reviews pending on ARC's own projects are cancelled and prepared again,
-  once, and every live checkout with a local review in flight merges base before its next attest. The refusal is then
-  checked once in a prepared root: from its top level, and, with the CLI built there, from its `packages/arc-framework`.
-  The project manager times these with this repository's switch of `review.standard_sources`.
+- **At landing.** The primary checkout moves to a base that holds this design and is rebuilt, since a command in a root
+  can run that build (D10). Local reviews pending on ARC's own projects are cancelled and prepared again, once, and
+  every live checkout with a local review in flight merges base before its next attest. The refusal is then checked once
+  at a prepared root's top level. The project manager times these with this repository's switch of
+  `review.standard_sources`.
 - **Rule files.** The `session-recover.md` line goes through the project manager to the session that owns the rule
   files, `naming-conventions`' session since its activation.
 - **`cli-output-contract`** (held) composes the stale-build refusal as a typed verdict in the same `preAction` hook.
@@ -765,10 +761,10 @@ What no observation ARC makes can witness, with each limit's loss, frequency and
 - **L2 — A chunked review's completeness.** Attest cannot see a contributor left out of the list by a caller whose
   evaluators do not name its report as assigned, a chunk that never ran, or a report the aggregate was handed and did
   not read; the first shows in the line only where an evaluator names that report as found. Nor can it tell apart two
-  writers that reported one `reviewRunId` when the list holds only one of their disclosures and no one disclosure names
-  both their reports; otherwise D4 stops it. Loss: a chunked review can count with a contributor missing or a scope
-  unreviewed. Frequency: not measured. Route: `chunk-scope-binding`'s driver, which supplies the complete list and holds
-  a seam and the aggregate until what they read is audited.
+  writers that reported one `reviewRunId` when the list holds only one of their disclosures, since report names are the
+  evaluators' own; where it holds both, D4 stops it. Loss: a chunked review can count with a contributor missing or a
+  scope unreviewed. Frequency: not measured. Route: `chunk-scope-binding`'s driver, which supplies the complete list and
+  holds a seam and the aggregate until what they read is audited.
 - **L3 — A successor's earlier findings are taken on the evaluator's word.** Loss: a later pass handed a report the lane
   never recorded is not stopped; its line names what it was handed. Frequency: not measured. Route:
   `review-evaluator-launch`, where ARC hands a launched evaluator its inputs.
@@ -800,19 +796,18 @@ What no observation ARC makes can witness, with each limit's loss, frequency and
   work item's outcome, which the source sweep reads to decide whether a pinned review's sources can be released
   (`createNativeLocalSourceSweepRecords`). On the in-repository route the ledger is one record for the repository, so
   every ledger read fails once one newer receipt is in it. Loss: that command stops with the malformed-record error
-  until the checkout merges base. For a work unit's or an Errand's attest that merge also moves the target, so the retry
-  answers `stale-target` and the current target is reviewed: one review. Attest runs the sweep as it releases the root,
-  after publishing its receipt (`publishAttestReceipt`, then `releaseMaterialization`), so an older attest that stops
-  there has recorded its receipt for the earlier target, with no disclosure (L7), and left its root for a later sweep.
-  Frequency: only between this design's landing and each checkout's base merge, which the rollout times; where one
-  installed CLI serves every checkout no older build remains after the upgrade. Route: the base merge, and in general
-  the version boundary `frontline-lane-removal` puts in place, under which another owner's newer record is skipped
-  instead of refused.
-- **L7 — A checkout that has not merged base reviews after this design lands.** Its CLI applies none of the stops, and
-  its receipt has no disclosure and renders "disclosure not recorded". Where an evaluator builds the reviewed head's CLI
-  in its root, `npx arc` there can run it, and it has no refusal (D10), so recovery can name the author's files. Loss:
-  that review counts without the guarantee. Frequency: none where the rollout's base merge before the next attest is
-  followed; not measured otherwise. Route: the base merge.
+  until the checkout merges base. Whatever it had recorded stays recorded. For an attest, that merge also moves a work
+  unit's or an Errand's target, so the current target is then reviewed: one review. Frequency: only between this
+  design's landing and each checkout's base merge, which the rollout times; where one installed CLI serves every
+  checkout no older build remains after the upgrade. Route: the base merge, and in general the version boundary
+  `frontline-lane-removal` puts in place, under which another owner's newer record is skipped instead of refused.
+- **L7 — A CLI from before this design.** Where the checkout that attests has not merged base, its CLI applies none of
+  the stops, and its receipt has no disclosure and renders "disclosure not recorded". Where the reviewed head or the
+  primary checkout has not, the CLI that runs in the root can lack the refusal, so recovery there can name the author's
+  files; the disclosure's first statement names what the evaluator read. Loss: the review counts without the stops, or
+  its evaluator worked without the refusal. Frequency: not measured; only where a project builds the CLI from its own
+  checkouts, as this repository does, and until each of the three is on a base that holds this design. Route: that
+  merge.
 - **L8 — An acceptance is relayed.** Attest checks that the acceptor is the active local identity (`validateActors`)
   and binds the acceptance to one result by its digest, but nothing witnesses that the Owner gave it. Loss: a session
   can record an acceptance the Owner never gave, and the receipt reads as accepted. Frequency: not measured; it takes a
@@ -884,8 +879,7 @@ Each criterion names how it is checked.
       the line shows it, and attest does not require the sibling's disclosure;
     - the caller hands a seam its own summary of two chunk reports: the seam names it as caller-directed, and the
       aggregate's result stops as `separation-failure`;
-    - two disclosures in the list carry one `reviewRunId`: `disclosure-missing`, no acceptance offered; the aggregate
-      names two reports as assigned under one `reviewRunId` and the list holds one disclosure with it: the same stop.
+    - two disclosures in the list carry one `reviewRunId`: `disclosure-missing`, no acceptance offered.
 10. **A successor pass,** chunked or not, given the earlier pass's findings as reported and a list of where fixes were
     made: the first is named as assigned, the second as a neutral pointer, the run counts, and the line names the
     report and shows the second by its kind. Integration test.
