@@ -36,8 +36,8 @@ test or hook limit, or a test helper's limit on a process it started. Anything e
 - **A list built today** under § 7's rule holds 1,080 Windows tests in 200 files, 5 macOS tests, and the three
   failures outside any test above.
 
-**Prototype (2026-12-10).** Throwaway fixes for the fake-program, path-spelling, repository-file-parent,
-restricted-path, unreadable-file and linked-`.git` causes (§ 6) ran together on the local Windows desktop runner over
+**Prototype (2026-12-10).** Throwaway fixes for `fake-program`, `path-spelling`, `repository-file-parent`,
+`restricted-path`, `unreadable-acl` and `linked-git-file` (§ 6) ran together on the local Windows desktop runner over
 82 failing files. Of the 473 listed cases in them, 279 passed, 58 timed out and 136 still failed. Part of the rest is
 the prototype's own faults, named under each fix. The desktop also failed 56 cases on `Filename too long`, from its
 longer temporary path, which hosted runners do not show. The run shows how each mechanism behaves on Windows. It does
@@ -149,8 +149,10 @@ The record holds:
 - every collected test, with its file, full name (as § 2 names it) and state;
 - every error Vitest holds for each test, suite and file, in recorded order, read through the reported-task API
   (`TestCase.result().errors`, `TestSuite.errors()`, `TestModule.errors()`);
-- the run's own errors: unhandled errors (`state.getUnhandledErrors()`), every diagnostic the runner logs through the
-  controller's logger from the start of the run to the end of close, and a thrown error;
+- the run's own errors: unhandled errors (`state.getUnhandledErrors()`), the diagnostics of `checkVitestCompletion`
+  and `checkVitestUnitLaunchFloor`, an error the controller's close throws or logs, and an error the run throws.
+  Vitest's reporters print test failures through the same logger, so the record takes these sources by name, never the
+  logger's whole output;
 - for each error, its `name` and `message`, and those along its `cause` chain.
 
 The runner keeps what it logs today and adds the copy. Today `closeVitestController` (`src/lib/vitest-closing.ts`) logs
@@ -232,6 +234,8 @@ Cases flip between nights: six did on 12-10.
 - **Workflow contract tests** that pin these jobs (`duration-layout-workflow.test.ts`,
   `review-gate-workflows.test.ts`) move with them.
 - **Named-file runs** (`portability_files`) keep `portability-verdict`; the check reads whole-suite runs.
+- **`portability-verdict`** is unaffected: it reads each artifact's report by file name, and a nightly's artifacts
+  whatever the run's conclusion. A shard job that fails now means its setup, build or upload failed.
 - `store-cross-call-sharing` also edits these workflows' timing jobs; whichever lands second merges.
 
 ### 6. Shared fixes
@@ -253,6 +257,7 @@ under `per-file`, undiagnosed. A case a landed fix does not clear moves to `per-
 - **Trace:** a test passes a POSIX literal root (`/project`, `/repo`) to code that refuses or resolves it, such as
   `validateRoot` (`src/lib/layout/materialization.ts`, "Invalid materialization root").
 - **Fix:** spell each root through `path.resolve`, with no new helper.
+- **Folded:** held Errand capture `f6d044f8`, `unit/init.test.ts`'s `/project` root.
 
 **`fake-program`.**
 
@@ -263,9 +268,12 @@ under `per-file`, undiagnosed. A case a landed fix does not clear moves to `per-
   the fake: a shell body through Git's `sh.exe`, a Node body through `process.execPath`. This is the pattern of
   `writeWindowsWrapper` (`helpers/session-init-wrappers.ts`), which the writer absorbs. The writer also returns the
   `PATH` value, joined with `path.delimiter`.
-- **Adopters:** every fake writer adopts it, the shared ones first: `helpers/store/native-delivery-repository.ts`,
+- **Adopters:** the shared fake writers, which passing files use too: `helpers/store/native-delivery-repository.ts`,
   `helpers/base-advance.ts`, `helpers/delivery-position-suite.ts`, `helpers/session-init-wrappers.ts`,
   `helpers/candidate-lineage-suite.ts`, `helpers/delivery-native-suffix-e2e.ts`, `helpers/store-locus-inbox-fixture.ts`.
+  Then every file on the first list that writes a fake of its own or composes the `PATH` of a process it launches.
+  About 44 passing files write fakes of their own and keep them (§ Stated limits).
+- **Folded:** held Errand capture `7c4b7dde`, `errand.e2e`'s fake `gh`.
 - **Delegating fakes:** a fake that hands off to a real program calls it by absolute path. Exporting a composed
   `PATH` inside `sh` breaks: `delivery-position-suite.ts`'s fake `git` does and exits 127 in the prototype.
 - **Why `.cmd` resolves:** the product starts `gh` and `git` through execa, whose lookup reads `PATHEXT` and runs a
@@ -278,6 +286,11 @@ under `per-file`, undiagnosed. A case a landed fix does not clear moves to `per-
   start under `fake-program` and are re-read once it lands. Two of their files, `review-fan-out-lifecycle` and
   `review-status-base-movement`, join `PATH` with `:` in a form the prototype missed, so they were not measured.
 
+**`real-program`.** Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does.
+Launch `npm` through execa, which resolves and quotes `npm.cmd`, in place of passing `npm.cmd` to `execFile`, which
+Node refuses with `EINVAL`. This covers `one-shot-script-entrypoints`, `root-test-forwarding`, `install-script-policy`
+and `review-gate-packaging`.
+
 **`path-spelling`.**
 
 - **Assertions:** an assertion compares a native path with Git's `C:/…` spelling, a doubled-escape string, or a
@@ -285,8 +298,11 @@ under `per-file`, undiagnosed. A case a landed fix does not clear moves to `per-
   (`__tests__/helpers/store/projection-retirement.ts`).
 - **Vacuous negatives**, selected from source and not from failures: a negative assertion over raw
   `git worktree list --porcelain` output passes whatever Git lists on Windows. Each moves to the same resolved
-  comparison. Examples: `missing-folder-lock-remedies.test.ts`, `linked-worktree-stale-registration.test.ts`, and
-  `e2e/teardown.e2e.test.ts`.
+  comparison. At `5e2698accd` they are in `e2e/teardown.e2e`, `e2e/teardown-stale-projection.e2e`, and the integration
+  files `linked-worktree-stale-registration`, `missing-folder-lock-remedies`, `reconcile-work-unit-worktree-move`,
+  `reconcile-work-unit-worktree-setup`, `schema-command/transient-provisioning`, `schema-command/work-unit-provisioning`,
+  `spawn-rollback-ownership`, `start-dispatch`, `test-cost-ref` and `worktree-projection-lock`. The build sweeps again
+  for any added since.
 - **Backing pointers:** a fixture writes `storage.backing_repository` as `JSON.stringify(path)`, 28 writes in about
   18 files. `parseArcConfig` (`src/lib/config/index.ts`) strips the quotes and keeps the escapes, so the path reads
   back with doubled backslashes. Fixtures write it single-quoted, as `writeBackingRepository`
@@ -301,8 +317,10 @@ prototype, the 50 listed cases of the three files that use it passed.
 **`restricted-path`.** On Windows, the programs `restrictedGitPath` (`__tests__/helpers/restricted-git-path.ts`) links
 into its directory exit `3221225781`, because they cannot find Git's runtime DLLs.
 
-- **Fix:** on Windows it also links Git's `msys-*.dll` files beside them. The desktop showed linked `bash` runs with
-  only that directory on `PATH`.
+- **Fix:** on Windows it also places in that directory what the linked programs need to load. The contract: one
+  directory, and every program it links runs with only that directory on `PATH`. The desktop showed linked `bash`
+  running that way once Git's `msys-*.dll` files sat beside it, on that machine's Git layout. The build confirms each
+  linked program on the hosted image.
 - **Interface:** it still returns one directory. `pre-commit-installed-validators.test.ts` links `arc` into it; the
   prototype returned a `PATH` list instead, and six cases failed for that reason.
 
@@ -335,11 +353,6 @@ into its directory exit `3221225781`, because they cannot find Git's runtime DLL
   `EBUSY` and `EPERM` on `rmdir`. A desktop probe of the likely cause, a grandchild process that keeps running in the
   copy after its parent is killed, removed the copy cleanly. The build diagnoses the cause on Windows from one of these
   cases and fixes it at the helper. § 1's landing condition holds it.
-
-**`real-program`.** Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does.
-Launch `npm` through execa, which resolves and quotes `npm.cmd`, in place of passing `npm.cmd` to `execFile`, which
-Node refuses with `EINVAL`. This covers `one-shot-script-entrypoints`, `root-test-forwarding`, `install-script-policy`
-and `review-gate-packaging`.
 
 **Filesystem limits** take a decision per case under § 10, under `per-file`:
 
@@ -375,6 +388,9 @@ in either order are on it. Older nightlies have no record, so this one-off build
 kept. Each entry takes the cause § 6's rules select. The landing run then reads the list through the check, and any
 red error it shows is read and fixed or listed.
 
+Held Errand capture `ff895b95`, running the other anchored E2E files on Windows, is folded here: the nightly runs them,
+and their failures are on the first list.
+
 ### 8. After landing
 
 - **Re-measure:** the first complete nightly containing the merge. The queue's first Errand reads it through the
@@ -388,13 +404,14 @@ red error it shows is read and fixed or listed.
       test owns.
     - Each Errand proves its fix with a named-file run on its own set (`portability_files`) and removes the entries it
       clears in the same change. Only the queue's last Errand waits on nightlies.
-- **Review-area files** are fixed now, unless a planned unit deletes the test outright:
+- **Review-area files** are fixed in the queue too:
     - `review-orchestration-right-sizing` rewrites or deletes tests that assert Candidate state on singleton and Errand
       paths, and names no file it deletes outright. Its review-area failures are fixed in the queue, and a test it later
       rewrites carries the fix.
-    - `frontline-lane-removal` deletes its lane-named test files outright. Its two failing files,
+    - `frontline-lane-removal` plans to delete its lane-named test files. By name these include two failing files,
       `unit/handlers/review-frontline-store` (6) and `unit/scripts/review-gate/hosts/local/frontline-source-preferences`
-      (1), stay listed and leave when it deletes them. If it keeps either, the queue fixes it then.
+      (1), though its spec names neither and its coverage rule keeps some tests. They are fixed in the queue like the
+      rest: holding them would tie Goal 1 to that unit's landing, since a `per-file` entry holds the criterion.
 - **Who runs them** (D8):
     - the Codex runner takes the fixture-only sets once each names its cause and the fix pattern § 6 sets;
     - `guidance.ARC` takes the store suites (about 38 files, ~198 cases), after its own queue drains;
@@ -436,8 +453,9 @@ never clears this unit's work.
   not finish is a hang, a defect, with an entry on the list. While this unit is open it comes to this unit's inbound
   list; after landing, to the per-file queue; after the verification Errand closes, to a personal capture ranked by
   `project-manager.ARC`. Before a case is routed as a hang, the run names the timer that ended it: the case limit, a
-  helper's limit, or the shard's 150-minute cap. A capped shard writes no record and names no case, so it is no evidence
-  that a case hung.
+  helper's limit, or the shard's 150-minute cap. A capped shard writes no record and names no case, so it is no
+  evidence that a case hung. `local-vitest-related`'s 13 cases, which end at exactly 90 seconds on Windows where macOS
+  runs them in about 8, are the likely first, and stay with that unit until its lifted-limit run.
 - **Deadlines under load go back.** A failure whose cause is a product deadline under load, such as the 120-second sync
   deadline the twenty-clone burst cases can reach (`cc741dc1`), goes to `test-suite-contention-hardening` even when its
   message is not a time limit, listed under that capture. Those cases passed on every measured night.
@@ -483,6 +501,8 @@ the rule files go through `naming-conventions`' session before commit while its 
 
 ## Alternatives & Rationale
 
+- **The list follows prior art:** Chromium's and web-platform-tests' expectation files, LLVM's `XFAIL`, and ESLint's
+  suppressions file, which this repository already uses. No established Vitest tool was found that does this.
 - **A shim over `node:fs` in Vitest setup** that adds a `.cmd` whenever a test makes a script executable, and turns
   `chmod(path, 0)` into an ACL denial. The prototype used one to measure without editing 46 files. Set aside: it also
   changes the product's own writes when a test runs a handler in-process, so tests would observe files the product never
@@ -536,6 +556,11 @@ the rule files go through `naming-conventions`' session before commit while its 
   that night's reader one edit.
 - **A line break in an argument to a faked program** fails on Windows with execa's refusal. No listed test sends one.
   A test that later needs it on Windows routes to the per-file queue, which chooses a launcher for that program then.
+- **A passing test whose own fake never runs on Windows** keeps passing there with the real program answering, so it
+  proves less than it says. About 44 passing files write fakes of their own. Nothing shows it until such a test fails
+  or is changed. Route: a personal Errand capture, made at landing, moves them to the shared writer.
+- **The runner images** are assumed to stay `windows-latest` and `macos-latest` as measured. An image change can add or
+  clear failures; Goal 1's three nights read it as a new measurement.
 - **A shard that crashes without a record and passes on rerun** is accepted: its earlier attempt's missing record is not
   required. So are a timing job that passes on rerun, and a new test both hosted platforms filter out.
 
@@ -550,8 +575,10 @@ This unit lands when:
 3. The list's unit test passes on the committed list, and every entry's cause is `per-file` or a capture.
 4. `full-portability.yml` and the `ci.yml` measurement path run the check, the shard step continues on error, and the
    workflow contract tests pin both.
-5. Every fake program a test writes goes through the shared writer, and no test joins `PATH` with a literal `:`.
-6. Every negative assertion over raw `git worktree list` output compares resolved paths.
+5. In every file on the first list and every shared helper, a fake program goes through the shared writer, and the
+   `PATH` of a process a test launches is joined with `path.delimiter`.
+6. Every negative assertion over raw `git worktree list` output, in the files § 6 names and any the build's sweep
+   adds, compares resolved paths.
 7. `DEV-RULES.PROJECT` § Test execution states what a nightly's conclusion records, and the new ADR records D9.
 
 Goal 1 is the queue's: its verification Errand confirms it (§ 8).
