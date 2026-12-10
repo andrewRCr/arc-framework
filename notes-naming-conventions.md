@@ -385,7 +385,8 @@ const PATH_TERMS: Term[] = [
   {
     name: "renamed workflow/method",
     kind: "path",
-    re: /\b(?:activate|archive|deactivate|decompose|integrate|park|prepare|promote|reopen|resume|verify|init|classify|clean)-work-unit\b(?:\.md)?/g,
+    // A name in a pattern can follow an escape such as \\b, whose letter would hide the word boundary.
+    re: /(?:\b|(?<=\\[bBnstw]))(?:activate|archive|deactivate|decompose|integrate|park|prepare|promote|reopen|resume|verify|init|classify|clean)-work-unit\b(?:\.md)?/g,
   },
   { name: "work-unit/", kind: "path", re: /(?<![\w.-])work-unit\//g },
   { name: "reference/briefs", kind: "path", re: /reference\/briefs\b/g },
@@ -393,15 +394,15 @@ const PATH_TERMS: Term[] = [
   { name: "USER-INBOX", kind: "path", re: /USER-INBOX/g },
   { name: "ATOMIC-INBOX", kind: "path", re: /ATOMIC-INBOX/g },
   { name: "# Atomic Inbox", kind: "path", re: /(?<=^|\n|\\n|[`'"])# Atomic Inbox\b/g },
-  { name: "test-first", kind: "path", re: /\btest-first\b/g },
+  { name: "test-first", kind: "path", re: /(?:\b|(?<=\\[bBnstw]))test-first\b/g },
   { name: "wu command", kind: "path", re: /\barc wu(?![\w-])(?: reconcile\b)?|(?<![\w-])wu reconcile\b/g },
 ];
 
 function vocabTerms(soft: boolean): Term[] {
   const gap = soft ? `(?:[ \\t]+|-|${SOFT})` : "(?:[ \\t]+|-)";
   return [
-    { name: "work unit", kind: "vocab", re: new RegExp(String.raw`\bwork${gap}units?\b`, "gi") },
-    { name: "WU", kind: "vocab", re: /\bWUs?\b/g },
+    { name: "work unit", kind: "vocab", re: new RegExp(String.raw`(?:\b|(?<=\\[bBnstw]))work${gap}units?\b`, "gi") },
+    { name: "WU", kind: "vocab", re: /(?:\b|(?<=\\[bBnstw]))WUs?\b/g },
   ];
 }
 
