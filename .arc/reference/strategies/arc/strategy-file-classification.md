@@ -222,7 +222,7 @@ governs which top-level directory a file belongs in.
   methods, githooks, development rules (`system/rules/`), and configuration (`arc-config.yml`).
   This content governs behavior or is consumed by the process to do work.
 - **`reference/` holds consultative look-up material** — content you _consult_ to orient or decide: agent
-  briefs (`reference/briefs/`), strategies, ADRs, PROJECT-PRD, TECHNICAL-OVERVIEW, QUICK-REFERENCE, and
+  briefs (`reference/agent-briefs/`), strategies, ADRs, PROJECT-PRD, TECHNICAL-OVERVIEW, QUICK-REFERENCE, and
   templates. This content describes what is true, not what to do.
 
 **The test:** does the content govern behavior or get consumed by the process (→ `system/`), or do you look

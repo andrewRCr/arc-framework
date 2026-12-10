@@ -928,6 +928,6 @@ Follow the per-machine setup in the [Interlock Release Wrappers Strategy][interl
 [dev-rules-project]: ../../../system/rules/DEV-RULES.PROJECT.md
 [prepare-commits]: ../../../system/workflows/arc/supplemental/prepare-commits.md
 [arc-commit-skill]: ../../../system/.internal/skills/arc-commit/SKILL.md
-[contributor-brief]: ../../briefs/AGENT-BRIEF.CONTRIBUTOR.md
+[contributor-brief]: ../../agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md
 [process-task-loop]: ../../../system/workflows/arc/process-task-loop.md
 [state-storage]: strategy-state-storage.md

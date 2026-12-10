@@ -65,8 +65,8 @@ describe("recovery-audit page", () => {
       "Resume: process-task-loop for design unit active-widget (execution), after the reads below.",
       "Read these files in order, whole unless a part is named. They are the complete recovery read: read no harness"
         + " instruction file, method or design file beyond them.",
-      "1. .arc/reference/briefs/AGENT-BRIEF.ARC.md",
-      "2. .arc/reference/briefs/AGENT-BRIEF.PROJECT.md",
+      "1. .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
+      "2. .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md",
       "3. .arc/system/rules/DEV-RULES.ARC.md",
       "4. .arc/system/rules/DEV-RULES.PROJECT.md",
       "5. .arc/reference/strategies/STRATEGY-INDEX.md",

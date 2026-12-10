@@ -19,7 +19,7 @@ const LOAD_SET = {
   manifestVersion: LOAD_SET_MANIFEST_VERSION,
   entries: [
     {
-      path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md",
+      path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
       readMode: { kind: "full" },
     },
     {

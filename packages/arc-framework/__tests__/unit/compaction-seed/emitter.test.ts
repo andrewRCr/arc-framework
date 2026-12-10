@@ -35,7 +35,7 @@ const LOAD_SET = {
   manifestVersion: LOAD_SET_MANIFEST_VERSION,
   entries: [
     {
-      path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md",
+      path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
       readMode: { kind: "full" },
     },
     {
@@ -436,7 +436,7 @@ describe("emitCompactionSeed", () => {
       expect(result.seed.taskCursor).toBeNull();
       expect(result.seed.metaPath).toBeNull();
       expect(result.seed.loadSet.entries).toEqual(expect.arrayContaining([
-        expect.objectContaining({ path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md" }),
+        expect.objectContaining({ path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md" }),
         expect.objectContaining({ path: ".arc/user/andrew/WORKING-MEMORY.md" }),
       ]));
       expect(result.seed.loadSet.entries).not.toContainEqual(

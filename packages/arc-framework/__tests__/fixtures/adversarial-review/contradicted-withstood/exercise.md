@@ -7,8 +7,8 @@ new review pass: consume the already-returned fresh-pass report and decide what 
 
 - `packages/arc-framework/arc/system/methods/adversarial-review.md`
 - `packages/arc-framework/arc/system/methods/validate-criteria.md`
-- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
-- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
 - `packages/arc-framework/__tests__/fixtures/adversarial-review/contradicted-withstood/source.ts`
 - `packages/arc-framework/__tests__/fixtures/adversarial-review/contradicted-withstood/artifact.md`
 - `packages/arc-framework/__tests__/fixtures/adversarial-review/contradicted-withstood/review-report.md`

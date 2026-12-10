@@ -25,8 +25,8 @@ describe("resolveLoadSetManifest", () => {
 
     expect(manifest.manifestVersion).toBe(LOAD_SET_MANIFEST_VERSION);
     expect(manifest.entries).toEqual([
-      fullEntry(".arc/reference/briefs/AGENT-BRIEF.ARC.md"),
-      fullEntry(".arc/reference/briefs/AGENT-BRIEF.PROJECT.md"),
+      fullEntry(".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md"),
+      fullEntry(".arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md"),
       fullEntry(".arc/system/rules/DEV-RULES.ARC.md"),
       fullEntry(".arc/system/rules/DEV-RULES.PROJECT.md"),
       fullEntry(".arc/reference/strategies/STRATEGY-INDEX.md"),
@@ -67,7 +67,7 @@ describe("resolveLoadSetManifest", () => {
       planningStage: "create-spec",
     });
 
-    expect(manifest.entries[0]).toEqual(fullEntry(".arc/reference/briefs/AGENT-BRIEF.ARC.md"));
+    expect(manifest.entries[0]).toEqual(fullEntry(".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md"));
     expect(manifest.entries).not.toContainEqual(fullEntry("AGENTS.md"));
     expect(manifest.entries).not.toContainEqual(fullEntry("CLAUDE.md"));
   });

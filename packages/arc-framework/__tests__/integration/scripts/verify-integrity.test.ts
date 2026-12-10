@@ -34,8 +34,8 @@ async function writeExecutable(path: string, content: string): Promise<void> {
 async function writeMinimalArcInstall(root: string): Promise<void> {
   const arc = join(root, ".arc");
   const coreFiles = [
-    "reference/briefs/AGENT-BRIEF.ARC.md",
-    "reference/briefs/AGENT-BRIEF.PROJECT.md",
+    "reference/agent-briefs/AGENT-BRIEF.ARC.md",
+    "reference/agent-briefs/AGENT-BRIEF.PROJECT.md",
     "system/rules/DEV-RULES.ARC.md",
     "system/rules/DEV-RULES.PROJECT.md",
     "reference/QUICK-REFERENCE.md",

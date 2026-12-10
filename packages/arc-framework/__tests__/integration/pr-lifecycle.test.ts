@@ -401,7 +401,7 @@ describe("PR lifecycle and review contracts", () => {
 
   it("states the agent-ergonomics and host-enforcement boundary", async () => {
     for (const base of [packageArc, projectArc]) {
-      const brief = await readFile(resolve(base, "reference/briefs/AGENT-BRIEF.ARC.md"), "utf8");
+      const brief = await readFile(resolve(base, "reference/agent-briefs/AGENT-BRIEF.ARC.md"), "utf8");
       const strategy = await readFile(
         resolve(base, "reference/strategies/arc/strategy-session-operations.md"),
         "utf8",

@@ -321,7 +321,7 @@ in-flight, or what's coming.
 **Internal-dev-facing** — read only by people developing ARC:
 
 - this repository's own filled-in copy of a configurable file: `.arc/system/rules/DEV-RULES.PROJECT.md` (this file),
-  `.arc/reference/QUICK-REFERENCE.md`, `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`, and
+  `.arc/reference/QUICK-REFERENCE.md`, `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`, and
   `.arc/reference/PROJECT-PRD.md`
 - what the recipe does not install: the ADRs in `.arc/reference/adr/`, the project strategies in
   `.arc/reference/strategies/project/`, `.arc/active/**`, `.arc/backlog/**`, `.arc/user/**`, and any `notes-*.md`

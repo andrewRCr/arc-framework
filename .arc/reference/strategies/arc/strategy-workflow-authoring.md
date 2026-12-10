@@ -233,5 +233,5 @@ on the audit umbrella but do not re-route through `arc release push`. Workflows 
 
 [template-workflow]: ../../templates/arc/template-workflow.md
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
-[agent-brief-arc]: ../../../reference/briefs/AGENT-BRIEF.ARC.md
+[agent-brief-arc]: ../../../reference/agent-briefs/AGENT-BRIEF.ARC.md
 [commit-format]: ../../../system/methods/commit-format.md

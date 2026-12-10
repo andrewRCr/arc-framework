@@ -19,7 +19,7 @@ import {
 const WU_LOAD_SET = {
   manifestVersion: 1,
   entries: [
-    { path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" } },
+    { path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" } },
     { path: ".arc/active/tasks-demo.md", readMode: { kind: "partial-strategic" } },
     { path: ".arc/system/workflows/arc/process-task-loop.md", readMode: { kind: "full" } },
   ],

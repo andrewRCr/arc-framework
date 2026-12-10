@@ -267,7 +267,7 @@ describe("locus methodology contracts", () => {
   it("defines locus authority from the marker and the store", async () => {
     for (const base of [packageArc, projectArc]) {
       const briefing = await readFile(
-        resolve(base, "reference/briefs/AGENT-BRIEF.ARC.md"),
+        resolve(base, "reference/agent-briefs/AGENT-BRIEF.ARC.md"),
         "utf8",
       );
 

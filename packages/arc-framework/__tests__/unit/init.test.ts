@@ -262,7 +262,7 @@ describe("resolved package ownership", () => {
     expect(classifications.get("system/methods/spec-review.md")).toBe("Configurable");
     expect(classifications.get("system/methods/task-audit.md")).toBe("Configurable");
     expect(classifications.get("system/rules/DEV-RULES.PROJECT.md")).toBe("Configurable");
-    expect(classifications.get("reference/briefs/AGENT-BRIEF.PROJECT.template.md")).toBe("Configurable");
+    expect(classifications.get("reference/agent-briefs/AGENT-BRIEF.PROJECT.template.md")).toBe("Configurable");
     expect(classifications.get("reference/QUICK-REFERENCE.template.md")).toBe("Configurable");
   });
 
@@ -270,7 +270,7 @@ describe("resolved package ownership", () => {
     const { classifications } = await resolvePackagedInstall();
     expect(classifications.get("README.md")).toBe("Framework");
     expect(classifications.get("system/rules/DEV-RULES.ARC.md")).toBe("Framework");
-    expect(classifications.get("reference/briefs/AGENT-BRIEF.ARC.md")).toBe("Framework");
+    expect(classifications.get("reference/agent-briefs/AGENT-BRIEF.ARC.md")).toBe("Framework");
     expect(classifications.get("system/workflows/arc/process-task-loop.template.md")).toBe("Framework");
     expect(classifications.get("system/methods/README.md")).toBe("Framework");
   });

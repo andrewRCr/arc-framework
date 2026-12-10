@@ -114,7 +114,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
       "reference/strategies/arc",
       "reference/templates",
       "system",
-      "reference/briefs",
+      "reference/agent-briefs",
       "system/.internal/githooks",
       "system/.internal/scripts",
       "system/.internal/skills",
@@ -134,7 +134,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
 
   it("renders init-time tokens in output files", async () => {
     const briefing = await readFile(
-      join(arcDir, "reference/briefs/AGENT-BRIEF.PROJECT.md"),
+      join(arcDir, "reference/agent-briefs/AGENT-BRIEF.PROJECT.md"),
       "utf-8",
     );
     expect(briefing).toContain("Integration Test Project");
@@ -142,12 +142,12 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
 
   it("installs literal transformed outputs beneath the supplied root, independent of ambient cwd", async () => {
     expect(tempDir).not.toBe(process.cwd());
-    expect(result.filesWritten).toContain("reference/briefs/AGENT-BRIEF.PROJECT.md");
+    expect(result.filesWritten).toContain("reference/agent-briefs/AGENT-BRIEF.PROJECT.md");
     expect(result.filesWritten).toContain("system/rules/DEV-RULES.ARC.md");
-    expect(result.filesWritten).not.toContain("reference/briefs/AGENT-BRIEF.PROJECT.template.md");
-    expect((await stat(join(arcDir, "reference/briefs/AGENT-BRIEF.PROJECT.md"))).isFile()).toBe(true);
+    expect(result.filesWritten).not.toContain("reference/agent-briefs/AGENT-BRIEF.PROJECT.template.md");
+    expect((await stat(join(arcDir, "reference/agent-briefs/AGENT-BRIEF.PROJECT.md"))).isFile()).toBe(true);
     expect((await stat(join(arcDir, "system/rules/DEV-RULES.ARC.md"))).isFile()).toBe(true);
-    await expect(stat(join(arcDir, "reference/briefs/AGENT-BRIEF.PROJECT.template.md")))
+    await expect(stat(join(arcDir, "reference/agent-briefs/AGENT-BRIEF.PROJECT.template.md")))
       .rejects.toMatchObject({ code: "ENOENT" });
   });
 
@@ -384,7 +384,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
     const checkPaths = [
       "README.md",
       "system/arc-config.yml",
-      "reference/briefs/AGENT-BRIEF.ARC.md",
+      "reference/agent-briefs/AGENT-BRIEF.ARC.md",
     ];
 
     for (const filePath of checkPaths) {

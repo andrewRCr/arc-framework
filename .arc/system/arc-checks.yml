@@ -18,7 +18,7 @@ checks:
       - .arc/reference/QUICK-REFERENCE.md
       - .arc/system/rules/DEV-RULES.PROJECT.md
       - .arc/reference/strategies/STRATEGY-INDEX.md
-      - .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+      - .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md
       - .arc/system/methods/assess-boundary-fit.md
       - .arc/system/methods/assess-design-proportionality.md
       - .arc/system/methods/assess-draft-readiness.md
@@ -242,7 +242,7 @@ checks:
     inputs:
       - .arc/system/workflows/**
       - .arc/system/methods/**
-      - .arc/reference/briefs/**
+      - .arc/reference/agent-briefs/**
       - .arc/system/rules/**
       - .arc/reference/strategies/STRATEGY-INDEX.md
       - packages/arc-framework/read-budget.json

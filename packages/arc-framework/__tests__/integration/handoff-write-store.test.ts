@@ -182,7 +182,7 @@ it("routes a contributor with a local-only contribution through between-work-uni
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference })).content).toBe(h.meta.content);
 
   for (const root of workspaceCopies) {
-    const brief = await readFile(join(import.meta.dirname, root, "reference/briefs/AGENT-BRIEF.CONTRIBUTOR.md"), "utf8");
+    const brief = await readFile(join(import.meta.dirname, root, "reference/agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md"), "utf8");
     expect(brief, root).toMatch(/without a (?:bound|held) work unit[\s\S]*between-work-units/iu);
   }
 });

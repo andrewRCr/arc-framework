@@ -79,8 +79,8 @@ function cloneEntry(entry: LoadSetEntry): LoadSetEntry {
 
 const ARC_ROOT = resolveArcPath({ kind: "arc-root" });
 const ARC_CONTEXT_ENTRIES: readonly LoadSetEntry[] = [
-  full(posix.join(ARC_ROOT, "reference/briefs/AGENT-BRIEF.ARC.md")),
-  full(posix.join(ARC_ROOT, "reference/briefs/AGENT-BRIEF.PROJECT.md")),
+  full(posix.join(ARC_ROOT, "reference/agent-briefs/AGENT-BRIEF.ARC.md")),
+  full(posix.join(ARC_ROOT, "reference/agent-briefs/AGENT-BRIEF.PROJECT.md")),
   full(posix.join(ARC_ROOT, "system/rules/DEV-RULES.ARC.md")),
   full(posix.join(ARC_ROOT, "system/rules/DEV-RULES.PROJECT.md")),
   full(posix.join(ARC_ROOT, "reference/strategies/STRATEGY-INDEX.md")),

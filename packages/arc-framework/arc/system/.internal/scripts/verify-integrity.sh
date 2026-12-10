@@ -94,8 +94,8 @@ check_file() {
 # Note: active/ is lazily created at first work unit activation — no core-file
 # check for status files here; the Session State section below handles
 # presence/validation.
-check_file "$ARC_DIR/reference/briefs/AGENT-BRIEF.ARC.md" "Agent brief (ARC)"
-check_file "$ARC_DIR/reference/briefs/AGENT-BRIEF.PROJECT.md" "Agent brief (project)"
+check_file "$ARC_DIR/reference/agent-briefs/AGENT-BRIEF.ARC.md" "Agent brief (ARC)"
+check_file "$ARC_DIR/reference/agent-briefs/AGENT-BRIEF.PROJECT.md" "Agent brief (project)"
 check_file "$ARC_DIR/system/rules/DEV-RULES.ARC.md" "Dev rules (ARC)"
 check_file "$ARC_DIR/system/rules/DEV-RULES.PROJECT.md" "Dev rules (project)"
 check_file "$ARC_DIR/reference/QUICK-REFERENCE.md" "Quick reference"
@@ -248,8 +248,8 @@ check_refs_in_file() {
 # Capture output to count errors (while loop runs in subshell).
 ref_found_errors=false
 for ref_file in \
-    "$ARC_DIR/reference/briefs/AGENT-BRIEF.ARC.md" \
-    "$ARC_DIR/reference/briefs/AGENT-BRIEF.PROJECT.md" \
+    "$ARC_DIR/reference/agent-briefs/AGENT-BRIEF.ARC.md" \
+    "$ARC_DIR/reference/agent-briefs/AGENT-BRIEF.PROJECT.md" \
     "$ARC_DIR/system/rules/DEV-RULES.ARC.md" \
     "$ARC_DIR/system/rules/DEV-RULES.PROJECT.md" \
     "$ARC_DIR/reference/strategies/STRATEGY-INDEX.md"; do

@@ -23,7 +23,7 @@ describe.each([
     expect.soft(row).toMatch(/edit rights/u);
     expect.soft(row).not.toMatch(/\bbranch\b/u);
 
-    const brief = await read("reference/briefs/AGENT-BRIEF.ARC.md");
+    const brief = await read("reference/agent-briefs/AGENT-BRIEF.ARC.md");
     const definition = brief.match(/^- \*\*Work unit \(WU\):\*\*.+(?:\n {2}.+)*/mu)?.[0] ?? "";
     expect(definition).toMatch(/branch[^.]*activat|activat[^.]*branch/u);
   });

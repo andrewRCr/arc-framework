@@ -24,7 +24,7 @@ full installation and setup walkthrough.
 ├── completed/                 # Completed work (arc-in-git pm.mode only)
 ├── reference/                 # Stable, long-lived documentation
 │   ├── QUICK-REFERENCE.md     # Environment context and command patterns
-│   ├── briefs/                # Agent briefings loaded at session-init (ARC, PROJECT, CONTRIBUTOR variants)
+│   ├── agent-briefs/          # Agent briefings loaded at session-init (ARC, PROJECT, CONTRIBUTOR variants)
 │   ├── strategies/            # Codified implementation patterns
 │   │   ├── arc/               # Framework methodology (ships with ARC)
 │   │   └── project/           # Your project-specific patterns

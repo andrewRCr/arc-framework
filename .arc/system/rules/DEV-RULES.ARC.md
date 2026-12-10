@@ -569,6 +569,6 @@ Load these documents when you reach the relevant work — not during session ini
 [process-task-loop]: ../../system/workflows/arc/process-task-loop.md
 [prepare-commits]: ../../system/workflows/arc/supplemental/prepare-commits.md
 [strategy-index]: ../../reference/strategies/STRATEGY-INDEX.md
-[contributor-briefing]: ../../reference/briefs/AGENT-BRIEF.CONTRIBUTOR.md
+[contributor-briefing]: ../../reference/agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md
 [session-handoff]: ../../system/workflows/arc/session-lifecycle/session-handoff.md
 [pull-request-format]: ../../system/methods/pull-request-format.md

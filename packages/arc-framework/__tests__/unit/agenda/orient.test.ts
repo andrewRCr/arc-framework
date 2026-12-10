@@ -29,7 +29,7 @@ describe("Orient discovery", () => {
     const agenda = await compile(input);
     expect(agenda.orientation).toEqual({ shape: "work-state" });
     expect(agenda.steps[0]).toMatchObject({ type: "offer", id: "worktree:pull" });
-    expect(agenda.steps).toContainEqual(expect.objectContaining({ type: "read", path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md" }));
+    expect(agenda.steps).toContainEqual(expect.objectContaining({ type: "read", path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md" }));
     const discovery = { type: "fragment", target: { kind: "method", name: "discover-next-work" }, args: {
       pmMode: "arc-in-git", protection: "full", seed: "target",
     } };
