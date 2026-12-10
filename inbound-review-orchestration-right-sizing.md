@@ -66,3 +66,19 @@
   stop or approval still never counts toward the new subject. The rest of `32ad6597` stands.
 - _Captured during:_ project-manager.ARC's follow-through on `frontline-lane-removal`'s fourth design review
 
+### `[ ]` **Correct D1.3's account of the shipped review proof after #1505**
+- _Shapes:_ `D1.3, § Alternatives, and the draft's After the head moves`
+- _Created:_ `2026-12-10`
+- _Id:_ `6583b79a`
+
+- _Observation:_ #1505 (`5e2698accd`, 2026-12-10) removed `comparisonBase`. The review proof now measures from the base
+  the review recorded, at a moved head too, so base absorbing part of a change and reverting it no longer reads accepted.
+  D1.3 still lists that as the first shipped behavior it replaces, the alternatives call it "`comparisonBase` today", and
+  the draft (After the head moves) says the spec will find the case the recompute served. That case is found: it appears
+  to be copied from the Candidate classifier, which is given no recorded base. In the review proof it differed only for a
+  review taken while the local base branch was behind: 6 of 1,602 recorded reviews, none of the 495 since 11-01, and no
+  valid carry depended on it.
+- _Approach:_ correct the three passages. The rule itself does not change. D1.3's second shipped behavior, base movement
+  at an unchanged head settled by overlap, was not part of that fix; check it at source.
+- _Captured during:_ project-manager.ARC's follow-through on #1505
+
