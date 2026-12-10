@@ -83,7 +83,7 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
   compares the operation, lane and receipt records with what prepare left, and checks the root is still there. The two
   reruns are separate cases, since recording one ends the pending review the other needs.
 
-### `[ ]` **1.6 One evaluator's review, end to end** — validate exit criterion at segment scope
+### `[x]` **1.6 One evaluator's review, end to end** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds through the built CLI on both storage routes.
 
