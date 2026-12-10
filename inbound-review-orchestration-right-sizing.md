@@ -52,3 +52,17 @@
   its own value for an accepted finding or keeps it under `reject`. Who approves does not change.
 - _Captured during:_ project-manager.ARC's findings audit with the Owner, 2026-12-10
 
+### `[ ]` **Read a replaced review kind's records as history in D1.17**
+- _Shapes:_ `D1.17`
+- _Created:_ `2026-12-10`
+- _Id:_ `b4362619`
+
+- _Observation:_ This corrects `32ad6597`, which says a replaced kind "stays registered with no readers". The Owner
+  settled the wording on 2026-12-10, 10:37 am CT: an old kind stays registered, nothing resumes work from it, and what
+  reads or counts its records as history still does. The rule covers records that hold work in progress or history; what
+  a build can regenerate is still cleared. The `state-storage` register's row on record formats across CLI builds holds
+  the full rule, with the limits a new kind brings.
+- _Approach:_ for each D1.17 row that becomes a new kind, say what still reads or counts the old records. An old pass,
+  stop or approval still never counts toward the new subject. The rest of `32ad6597` stands.
+- _Captured during:_ project-manager.ARC's follow-through on `frontline-lane-removal`'s fourth design review
+
