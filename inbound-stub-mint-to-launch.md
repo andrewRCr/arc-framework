@@ -128,3 +128,11 @@
   decided, has the rule.
 - _Captured during:_ project-manager.ARC's relay of FLR's claims-store decision, 2026-12-09.
 
+### `[ ]` **Decide how an exact claim lookup treats a `claims/groom` record it cannot parse**
+- _Shapes:_ `the claims/groom purpose addition and its rollout.`
+- _Created:_ `2026-12-10`
+- _Id:_ `cefb5f75`
+
+- _Observation:_ An older build fails closed on a claim it cannot parse when it lists claims (`acquireStoreClaims`, the locus checks), but the exact lookup does not: `storedClaimId` in `lib/store/ref/lookup-claims.ts` parses the claim without a format check and returns no ID when it cannot, so the claim looks like no match. Once `claims/groom` gains a purpose an older build's parser rejects, one person's older checkout can read its newer claim as not its own. `frontline-lane-removal`'s draft states this as a limit and names this unit, the first to add to a claims kind, to decide it: for example, keep the addition readable by the older parser, or have the lookup refuse on a claim it cannot parse before the addition lands. It goes beyond the rollout step in `7c52831e`, which tells live checkouts to merge `main`.
+- _Captured during:_ `frontline-lane-removal`'s third design review (finding F14; action approved by the Owner, 2026-12-10, 8:13 am CT).
+
