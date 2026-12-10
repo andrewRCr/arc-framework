@@ -287,16 +287,10 @@ that 4.1 assigns to a later batch's heading rename stays for that batch.
   meaning the family stays, one where only a design unit is admissible becomes "design unit", and a generic use is
   reworded so it no longer reads as the new term.
 
-    - The prose list: every "work item" and "design unit", spaced or hyphenated and singular or plural, in shipped
-      prose, in both copies, matched as words, with a match inside a path or file name, such as
-      `design-unit-lifecycle/`, not counted, with its file, line and sense, in notes § Existing uses of the new terms.
-    - § 1 names the known generic uses: `DEV-RULES.ARC` § Context quality, `session-loop.md`,
-      `02_define-project.template.md`, `deactivate-design-unit.md`, the "New work item" label in
-      `strategy-planning-module.md`, and "design units" in `decompose-design-unit.md`. "Azure DevOps Work Items" stays.
-    - Each § pointer and link fragment naming a heading that a batch renames goes to that batch, whichever batch owns
-      the prose around it, such as `assess-boundary-fit.md`'s pointer to § WU sizing standard, a heading in
-      `strategy-work-organization.md` that 4.5.a renames.
-    - The assignment and counts go in notes § Enumerations.
+- _Outcome:_ 1,168 vocabulary sites in the package copy and 1,132 in `.arc/`, assigned to 4.2–4.5, and one `README.md`
+  line to 5.2 (notes § Enumerations). Of 34 existing uses of the new terms, the six generic ones were reworded (notes
+  § Existing uses of the new terms). The planning strategy's "New work item" label was already gone. Commit
+  `2acf47050b`.
 
 ### `[ ]` **4.2 Prose: definitions, rules, briefs, templates and skills — § 1**
 
@@ -304,15 +298,13 @@ that 4.1 assigns to a later batch's heading rename stays for that batch.
   shipped briefs, rules, READMEs, templates, skills, hooks and the comments in shipped scripts and configuration read in
   the decided terms.
 
-    - `[ ]` **4.2.a The briefs, starting with the definitions**
-        - The "Work unit (WU)" entry becomes "Design unit", a "Work item" entry names the family, and the errand entry
-          reads "An errand is a standalone task: one self-evident concern that needs no written design".
-        - Then the rest of `AGENT-BRIEF.ARC`, `AGENT-BRIEF.CONTRIBUTOR`, the `AGENT-BRIEF.PROJECT` template and the
-          briefs' `README.md`, in both copies, with this repository's filled-in `AGENT-BRIEF.PROJECT` under the
-          internal-dev rule (1.1.a).
+    - `[ ]` 4.2.a The briefs, starting with the definitions
 
-    - `[ ]` **4.2.b Rules, READMEs, templates, skills, hooks, shipped scripts and configuration comments**
-        - `QUICK-REFERENCE.template.md` and `arc-config.yml` are Configurable, so they take targeted edits.
+    - `[ ]` 4.2.b Rules, READMEs, templates, skills, hooks, shipped scripts and configuration comments
+
+- _Outcome:_ § Vocabulary defines all three terms, and the files 4.1 assigned here follow. Placeholders such as
+  `{wu-name}` are spelled out too, which § 1 implies but no list named. `template-tasks.md`'s member-verifier line
+  changed with 4.5, since one test holds it and a strategy to the same words. Commit `0a168d8502`.
 
 ### `[ ]` **4.3 Prose: workflows — § 1**
 
@@ -324,19 +316,22 @@ that 4.1 assigns to a later batch's heading rename stays for that batch.
 
     - `[ ]` 4.3.c The supplemental and initial-setup workflows
 
+- _Outcome:_ Every workflow follows. Six section headings and the workflow titles were renamed with every link to them,
+  and the `verification-review` scope kind became `design-unit` in the method and its calls. The workflows held at a
+  recorded size stay within it. Commit `033bc5e05f`.
+
 ### `[ ]` **4.4 Prose: methods — § 1, § 4**
 
 - _Goal:_ Every method reads in the decided terms in both copies. The prose about the testing approach left after 3.2
   still names the approach, not the renamed method.
 
-    - The sections this repository owns in Configurable methods, such as `assess-boundary-fit.override`, keep their
-      wording.
+- _Outcome:_ Every method follows, and `assess-parallel-fit` speaks of work items, since an Errand can be the candidate
+  or the collision. The outcome `assess-boundary-fit` records reads "stays one design unit"; this repository's override
+  keeps "stays one WU", and no code reads either. Commit `a89615e4b6`.
 
 ### `[ ]` **4.5 Prose: strategies — § 1**
 
 - _Goal:_ Every shipped strategy and the strategy index read in the decided terms in both copies.
-
-- _Note:_ Phase 4 closes here: start its Windows and macOS runs, or report it has none (notes § Execution rules 11).
 
     - `[ ]` 4.5.a `strategy-work-organization.md`
 
@@ -344,6 +339,10 @@ that 4.1 assigns to a later batch's heading rename stays for that batch.
       `strategy-team-coordination.md`
 
     - `[ ]` 4.5.c The remaining strategies and `STRATEGY-INDEX.md`
+
+- _Outcome:_ Every shipped strategy and the index follow, with seven headings renamed and every link and § pointer to
+  them. `strategy-concurrent-work.md` speaks of work items where its advice also covers Errands. Phase 4's Windows and
+  macOS run waits for an approved push (notes § Deferred review). Commit `6447a7c2ab`.
 
 ## **Phase 5:** The convention, the decision record and the landing
 
