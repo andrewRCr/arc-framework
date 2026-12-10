@@ -136,7 +136,7 @@ edit.
 _Mode:_ `replication` through Phase 3 — closes when every renamed path and name, laid or shipped, is exhausted with
 its references and batch-verified.
 
-### `[ ]` **2.1 Segment 2's sites enumerated at its head — § 9, § 10**
+### `[x]` **2.1 Segment 2's sites enumerated at its head — § 9, § 10**
 
 - _Goal:_ Every path and name site segment 2 changes is assigned to exactly one of tasks 2.2, 2.3 and 3.1–3.5, from the
   check's path-and-name run at this head, with counts per task in notes § Enumerations.
