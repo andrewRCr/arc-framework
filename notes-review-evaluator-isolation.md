@@ -1,5 +1,30 @@
 # Notes: review-evaluator-isolation
 
+## For the task list
+
+Supplemental context from the retired draft and from rules made after the spec settled. The spec holds the design.
+
+- **A register row.** Under the stored-records rule of 2026-12-10 (the per-record format row in the register of
+  `cohort-state-storage.md`), each change adds the shapes it keeps and the kinds it replaces as its own row there. This
+  build keeps one shape, a `review-receipt` with no disclosure member, and replaces no kind. The spec's D10 and L6
+  already state the rest of what that rule asks of an addition.
+- **Size, as the draft estimated it:** about 850 to 1,400 changed lines. The surfaces:
+    - the result, receipt and attest schemas;
+    - the label, the three stops, the digest, the acceptance and the three chunked checks at attest;
+    - the rendered line in attest, resume and reduce;
+    - prepare's instruction text and the location-only pointers;
+    - root recognition and the refusal in the CLI's `preAction` hook, and the one-flag change to a root's release;
+    - their tests, with end-to-end runs of each stop, an acceptance, both reruns and a delivery member's stop;
+    - the text in both copies of `code-review.md`, `code-review-standard.md`, `review-chunking.md`,
+      `adversarial-review.md` and `review-triage.md`, and one line of `session-recover.md`;
+    - the ADR.
+- **What one rerun costs:** 7 to 15 minutes for a whole-target evaluator run at this project's review effort, from ten
+  runs of this unit's design review. Tokens not measured.
+- **How the recovery probes ran:** the hook scripts were driven with payloads on throwaway projects; no real compaction
+  ran.
+- **A wrong ordinal in the spec,** found in the last consistency read and left as approved: Alternatives says "attest's
+  second chunked check" where it means the third in D4's list, the writer match. Nothing built depends on it.
+
 ## Planning review
 
 ### Design review
