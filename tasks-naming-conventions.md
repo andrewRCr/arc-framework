@@ -68,14 +68,14 @@ and those renamed-path terms, and the tests that pin its literals pass.
   whitespace-free literals are unchanged (the kept-name guard). Commits `54e48c27fe`, and `b8216fc208` for the three
   emitter lines a documentation test pins.
 
-### `[ ]` **1.4 Visible text: sessions, status and recovery — § 2.1**
+### `[x]` **1.4 Visible text: sessions, status and recovery — § 2.1**
 
 - _Goal:_ Every visible literal in session start, locus selection, status and recovery reads in the decided terms, and
   the tests that pin those literals assert the new text.
 
-    - `[ ]` 1.4.a `lib/session-init/`, `commands/agenda/` and `lib/locus/`
+    - `[x]` 1.4.a `lib/session-init/`, `commands/agenda/` and `lib/locus/`
 
-    - `[ ]` 1.4.b `lib/status/`, `commands/status/`, `lib/recover/`, `lib/handoff/` and `lib/compaction-seed/`
+    - `[x]` 1.4.b `lib/status/`, `commands/status/`, `lib/recover/`, `lib/handoff/` and `lib/compaction-seed/`
 
 - _Outcome:_ All 109 sites moved: 108 read "design unit", and the recovery page's idle frame says "between work items".
   The status tables' first column and the empty-tier and dangling-dependency messages, which reach ROADMAP and
