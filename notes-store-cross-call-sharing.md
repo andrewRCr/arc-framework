@@ -1877,3 +1877,65 @@ pass is a decision of its own.
 Rubric: `task-audit` at full depth over the whole list, with the bar's parts (a) to (c). Supplied: the task list, the
 spec, the state-storage cohort's document, and the two entries of § For the build that task 1.6 cites. Reviewed versions:
 tasks `7d8d490f….md`, spec `e366f204….md`, notes `d4b48ef3….md`; prompt `07776cf8….md`.
+
+The pass finished at 1:36 pm CT with 17 findings, independent; report `33c51d77….md`.
+
+### Task-list review, pass 1: dispositions
+
+**Decisions 103 to 105** (Owner, 2026-12-10, 1:45 pm CT: "yes - agreed as recommended"). Labels are the disposition
+report's; the number in parentheses is the finding's place in the reviewer's report.
+
+- **103. Sixteen fixes and one reject.** Verified grades: six major, eleven minor. The reviewer graded all but F17 major.
+
+| #        | Grade | Action                 | What was approved                                                                              |
+| -------- | ----- | ---------------------- | ---------------------------------------------------------------------------------------------- |
+| F1 (4)   | major | fix, new design, CUT   | The session's captures are read once and not checked again: spec § 2.5, the limits, the ADR    |
+| F2 (6)   | major | fix, local correction  | An excluded record's sibling conflicts are still checked                                       |
+| F3 (8)   | major | fix, local correction  | Version retention keeps its own update process                                                 |
+| F4 (10)  | major | fix, new design        | The ref-update session is an option on `execInput`, as `batchReader` is on `rawExec`           |
+| F5 (13)  | major | fix, local correction  | A content's text and its parser's result are kept together, and every run that parses counts   |
+| F6 (15)  | major | fix, local correction  | A test that a point read and a slug lookup start no Git process                                |
+| F7 (1)   | minor | fix, local correction  | The location check runs before a write or pull that ends the session reaches the live store    |
+| F8 (2)   | minor | fix, local correction  | After a pull, history refs are compared too, and only new ones are allowed                     |
+| F9 (3)   | minor | fix, local correction  | Closed by F5's fix, with a test                                                                |
+| F10 (5)  | minor | fix, new design, CUT   | Closed by F1's rule, with a test                                                               |
+| F11 (7)  | minor | reject, leave to build | A listing with a mismatched project ID saves a version before it is refused; one harmless save |
+| F12 (9)  | minor | fix, local correction  | Task 5.2.b names the restarts that close the process; a copy's does not                        |
+| F13 (11) | minor | fix, local correction  | The fixture's stale name is in working memory; Task 4.1.c seeds its own stale target           |
+| F14 (12) | minor | fix, local correction  | Caught-up runs report nothing to apply                                                         |
+| F15 (14) | minor | fix, local correction  | The exception for a kind that is not kept covers decodes too                                   |
+| F16 (16) | minor | fix, local correction  | SC7 says the command prints no envelope on a failed checkout-identity probe                    |
+| F17 (17) | minor | fix, local correction  | Task 1.5.a claims a record of the measurements, not their upload                               |
+
+Shared causes: F1 and F10 (nothing said which captures are checked again), and F5 and F9 (what is kept of a content).
+Every finding's origin is the task list as first written, or the spec text it carries (F1, F2, F5, F8 and F10).
+
+**The CUT** (F1, F10): where another process removes an object behind the name index or a kept manifest in the middle of
+a command, that command no longer refuses, and the next one does. Nothing in the charter names it. Keeping it would
+re-read every directory in the store at each read by name.
+
+- **104. A fix check runs** once the fixes are grounded and the changed spec sections reviewed.
+- **105. Pass 2 of 2 runs** once the fix check's rounds are settled.
+
+**Proportionality** of the two new-design fixes: proportionate. F1's rule adds no mechanism and leaves out a re-read;
+F4's option follows the object reader's, where a port of its own would change the 29 test files that intercept
+transactions at `execInput`.
+
+**Author grounding of the folds, and `spec-review` over the changed spec sections** (author-run, at `5e2698accd`). Made
+while carrying out the approved actions:
+
+1. F1: a point read by name takes an archived folder's entries from the lookup capture (`readArchivedRecord`), so § 2.5
+   says so. A live unit read by its current name does not refuse on a sibling's missing object today, so § 2.5 says a live
+   read can refuse, and Task 2.2.a's test reads an archived unit. A capture that met a missing object is not kept.
+2. F5: a lookup by claim parses a claim's ID outside `readRefContent` where its kind has no parser (`storedClaimId`). It
+   joins § 1.3's table and the checks § 3.3 keeps. A replay's content read stays a decode.
+3. F14: § 1.3's evidence list carries the rule as well as Task 1.4.a.
+4. F3: § 8 and Phase 5 no longer say that the ref-update session shares no file with the latency work.
+5. F4: § 10 lists the option among the choices that need no ADR.
+
+Checked for F15: the parsed fields of all 21 kinds that have them in this project's store are value-like.
+
+### Fix check, round 1 since task-list pass 1
+
+Launched 1:50 pm CT on 2026-12-10: headless Codex on a fresh disposable clone at `37fc7d6094` (`main`). Checked
+versions: tasks `68b3b5c2….md`, spec `b9a4f46a….md`, notes `3c30e2ff….md`; prompt `49bf28b7….md`.
