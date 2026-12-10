@@ -320,7 +320,7 @@ that 4.1 assigns to a later batch's heading rename stays for that batch.
   and the `verification-review` scope kind became `design-unit` in the method and its calls. The workflows held at a
   recorded size stay within it. Commits `033bc5e05f` and `714e0e3765`.
 
-### `[ ]` **4.4 Prose: methods — § 1, § 4**
+### `[x]` **4.4 Prose: methods — § 1, § 4**
 
 - _Goal:_ Every method reads in the decided terms in both copies. The prose about the testing approach left after 3.2
   still names the approach, not the renamed method.
