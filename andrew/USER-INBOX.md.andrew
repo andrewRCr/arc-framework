@@ -5072,6 +5072,16 @@
   be bound in place at all before promising "here".
 - _Captured during:_ `naming-conventions`' verification, 2026-12-10. The text is the same on `main`.
 
+### `[ ]` **Fix Windows path assertions in Codex recovery hook tests**
+- _Shapes:_ `` `packages/arc-framework/__tests__/integration/harness-hooks/codex-cli.test.ts`, `packages/arc-framework/arc/system/.internal/harness-hooks/common/codex-recovery-marker.mjs` ``
+- _Created:_ `2026-12-10`
+- _Id:_ `e9119e74`
+
+- _Observation:_ Windows job `149468902406` in run `48634811770` passed both new PreCompact timeout cases and failed three existing Codex recovery assertions. `recognizes a ready primary transient from Codex transcript evidence` and `recognizes a ready spawned housekeeping transient when Codex stays anchored to primary` compare Git's slash-separated path to a native `realpathSync` string. `keeps recovery filenames collision-free for unsafe session ids` checks a raw marker path in a Windows clear command where `%` is escaped. The corresponding resolver and renderer are byte-identical to the parent of #1508.
+- _Approach:_ Verify the three expectations on native Windows. Compare path identity in the transcript cases and check that the rendered Windows clear command identifies the slash-scoped marker without selecting the underscore-scoped marker. Keep collision and transient-ownership coverage.
+- _Files:_ `packages/arc-framework/__tests__/integration/harness-hooks/codex-cli.test.ts`
+- _Captured during:_ PreCompact timeout verification in #1508.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
