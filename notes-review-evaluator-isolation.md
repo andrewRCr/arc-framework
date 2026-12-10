@@ -972,4 +972,54 @@ F10, F11, F12, F16, F17), with their approved actions:
   `ARC_HOOK_ARC_COMMAND` in both harnesses' project hook settings. ARC creates links only in temporary directories
   (the check runner's frozen sources, the test-cost reference), none under the Git common directory.
 
+##### Fix check, round 1 since pass 1 (2026-12-09)
+
+- **Artifact:** from the version pass 1 reviewed (`d9333cf1…`) to `spec-review-evaluator-isolation.md`, sha256
+  `29637f29b538535ef5396c66e3da9162d2febbc12d4e63cb372fbd7b8148d01a`; the draft unchanged; notes at launch
+  `d7c7fe28…`.
+- **Look:** one fresh reviewer, headless Codex on the registry's fix-check route, on a push-disabled disposable clone
+  detached at a51edea99e. Given both versions, the draft, pass 1's findings as reported with their approved actions, and
+  the Owner's review bar. Runner: independent; it names no author-side session file. 501 s. Look files, in the unit's
+  scratch folder under `adversarial-review/`: prompt
+  `134113f04f189a928c97e181f738c5a1a1c6d39491b4bf0987bc438bf890f6f7.md`; report
+  `57f8c7505377872cd164ac26c3403041e2774ff08f397e4e53b7ca06d37e7e34.md`.
+- **Result:** 10 findings, 8 major and 2 minor, each checked at the symbol it names. Each major one sits on a pass 1
+  fix, and each cause is on its second look.
+- **Withstood:** the refusal's output contract; L8's split of the result binding from the Owner's answer; neutral
+  pointers shown by kind; L4 as cut back.
+
+Findings, in the report's order, with their approved actions:
+
+- **C1** (major; `fix`, local correction). In this repository `npx arc` in a root picks the primary checkout's build at
+  the top level, and the reviewed head's own from its package directory or once dependencies are installed there. D10
+  states when the refusal holds for both; L7 takes the unmerged branch; Rollout checks both once.
+- **C2** (major; `fix`, new design). One disclosure could name two reports under one run id with one disclosure in the
+  list. The uniqueness check gains one clause; L2 keeps only the case spread across disclosures.
+- **C3** (major; `fix`, local correction). D11's line for the chunking methods carries D4's rule for a report whose
+  reading cannot be told.
+- **C4** (major; `fix`, local correction). "Continue whether or not the clear succeeds" reaches D9's Codex walkthrough,
+  D11's `session-recover.md` line and criterion 3. A failed clear leaves the marker claimed; the recovery text does not
+  repeat until a later compaction writes the marker again.
+- **C5** (major; `fix`, local correction). L6: the base merge that restores the reader also moves the target, so a
+  retried attest costs one review.
+- **C6** (major; `fix`, local correction). Criterion 15 names both stored records that embed the receipt.
+- **C7** (major; `fix`, local correction). L9 covers any forgotten exposure, author reasoning the caller gave included.
+- **C8** (major; `fix`, local correction). Governing documents, such as a method's fixed orientation, are neutral
+  pointers.
+- **C9** (minor; `fix`, correction). L10 is bounded to a root whose real path lacks the matched segments.
+- **C10** (minor; `reject`). The seed hook also writes its fallback marker after a zero exit with a bad envelope; D9's
+  sentence is accurate and no decision rests on the other path.
+
+- **Dispositions:** the complete set approved on 2026-12-10 at 7:23 am CT ("yes, agreed"): 9 fixes and 1 reject, then
+  fix check round 2. Pass 2 was not yet decided.
+- **Folds and grounding corrections,** each inside its approved action: D1's second statement names an assigned report
+  once, so a repeated reference does not trip the new clause (C2); criterion 9's case for it (C2); D4's scope row names
+  governing documents (C8); L9 is stated as one rule over every statement, and its route no longer says a sandbox would
+  witness reads (C7); the reviewed head's CLI loads only where it has been built in the root, since `dist` is not
+  tracked, which D10, L7 and the landing check now say (C1).
+- **Author grounding** of the folds: an `npx` probe in a linked worktree under a primary checkout's Git directory (npm
+  11.20.0), `bin/arc.js` with no `dist`, `claimPendingInjection`, `writeFallbackPendingMarker`, `markerClearCommand`,
+  `attestLocalReviewFromWorkingState` and the ended replay's two `stale-target` results, and every use of
+  `ReviewReceiptV2Schema`.
+
 ---
