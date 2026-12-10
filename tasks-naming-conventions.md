@@ -251,7 +251,7 @@ passes.
   maps the three values to their documents. The leftover check missed a name after a pattern escape such as `\b` and now
   finds it. Commit `5ee2a6ef06`.
 
-### `[ ]` **3.6 The file and folder segment closed** — validate exit criterion at segment scope
+### `[x]` **3.6 The file and folder segment closed** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 3's exit criterion holds at this head. The evidence is the check's path-and-name runs, this checkout's
   laid inbox, the full suite, `arc check segment`, `framework-sync.test.ts`, § Execution rules 7's copy comparison for
