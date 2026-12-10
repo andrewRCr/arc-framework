@@ -1,0 +1,112 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Run mechanics: you are in a disposable clone of the repository at commit 6effef5dda. The specification, the task list
+under review and one section of the notes it cites were copied in under `.arc/active/current/`; they are not tracked
+files. Do the work yourself; do not delegate, and do not consult an advisor. Change no file except under
+`review-probes/`. Run no test tier or suite; read source, and probe only where a behavior claim is cheap to execute
+against a disposable copy. Write your report early and keep it current, so a stopped run still leaves findings. Your
+final message is the report.
+
+Rubric:
+
+The gate question: can a competent engineer who has not seen this design build it correctly from this task list and its
+specification, with every task executable in the codebase as it stands at this commit?
+
+Attack the task list against `.arc/system/methods/task-audit.md` at `full` depth, read in full first: its grounding
+floor, which runs `.arc/system/methods/source-grounding.md` at `artifact` scope over the task list and its upstream
+chain, and its eight-category analysis. Use its severity interpretation. The verification phase is a pointer to a
+workflow and has nothing to ground.
+
+The specification is the task list's upstream. Check that every design element (D1 to D13) and every success criterion
+is produced by some task, that no task departs from the specification, and that the phases' modes, exit criteria and
+order follow `.arc/reference/strategies/arc/strategy-task-list-formatting.md` and
+`.arc/system/methods/resolve-plan-segmentation.md`.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/tasks-review-evaluator-isolation.md`: the task list under review.
+- `.arc/active/current/notes-review-evaluator-isolation.md`: § Disclosure shape, which Task 1.1 cites.
+- `.arc/active/current/spec-review-evaluator-isolation.md`: the specification it was generated from.
+
+They name other work units' records. Those are not in this clone; a claim about their content is outside this pass.
+
+Key files, not necessarily complete:
+
+- `packages/arc-framework/src/cli.ts`
+- `packages/arc-framework/src/handlers/review.ts`
+- `packages/arc-framework/src/lib/dev-check.ts`
+- `packages/arc-framework/src/lib/store/projection/command-hooks.ts`
+- `packages/arc-framework/src/lib/store/kinds/review/outcome/`
+- `packages/arc-framework/src/scripts/review-gate/core/`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/`
+- `packages/arc-framework/src/scripts/review-gate/policy/standard-review.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/`
+- `packages/arc-framework/arc/system/.internal/harness-hooks/common/`
+- `packages/arc-framework/arc/system/methods/`
+- `packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-recover.md`
+- `packages/arc-framework/__tests__/e2e/review-protocol.e2e.test.ts`
+- `packages/arc-framework/__tests__/helpers/in-process-review.ts`
+- `packages/arc-framework/__tests__/helpers/delivery-position-suite.ts`
+- `packages/arc-framework/__tests__/integration/harness-hooks/`
+- `packages/arc-framework/__tests__/integration/local-review-materialization.test.ts`
+- `packages/arc-framework/eslint.config.js`
+- `.arc/system/arc-checks.yml`
+- `.arc/system/rules/DEV-RULES.ARC.md`
+- `.arc/system/rules/DEV-RULES.PROJECT.md`
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                #   independent, by source-grounding's Runner rule) and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
