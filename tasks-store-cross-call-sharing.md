@@ -37,12 +37,15 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
             - with no subscriber, no payload is built
 
     - `[ ]` **1.1.b Publish how the projection start ended**
-        - `refreshProjectionRoot` knows whether it replayed a window, rebuilt or had nothing to apply. That answer
-          travels out through `startUnderLease` on `startProjection`'s result, and `registerProjectionHooks` publishes
-          it with the outcome it ignores today.
+        - `refreshProjectionRoot` knows whether it replayed a window, rebuilt or had nothing to apply, and
+          `startUnderLease` rebuilds an unusable index itself. The answer travels out on `startProjection`'s result, and
+          `registerProjectionHooks` publishes it with the outcome it ignores today.
+        - A window refused for any reason but `state-unresolvable` leaves the checkout behind while the start still ends
+          `ready`. The event reports that as none of the three, and a measured run that carries it fails.
         - Build `test-first` (one behavior at a time):
             - a caught-up checkout reports nothing to apply, and one behind by a resolvable window reports a replay
-            - a window that does not resolve reports a rebuild
+            - a window that does not resolve reports a rebuild, and so does an unusable index
+            - a window refused for another reason is not reported as nothing to apply
             - a skipped and a refused start each publish their outcome
 
     - `[ ]` **1.1.c Publish what a pull merged**
@@ -140,9 +143,14 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
     - `[ ]` **1.3.c Measure every command at both sizes**
         - The nine cases of § 1.4 run in the current unit's checkout at each size, and the long-idle `arc status --json`
           runs first in its own copy with no warm-up.
-        - A case with no row is measured five times. The file prints each run's counts and whether they agree, and
-          compares them with nothing. A long-idle repeat takes a fresh copy.
+        - Every count is Linux, so the fixtures and the measured cases run only there. The nightly whole-suite run takes
+          the e2e tier on Windows and macOS.
+        - A case with no row is measured five times. The file prints each run's counts, whether they agree and any key
+          repeated in one session, and compares them with nothing. A long-idle repeat takes a fresh copy.
         - _Retired in:_ Phase 6
+        - The two session-start commands are left out at the large size, where one run on today's code takes minutes and
+          `arc check increment` runs a changed e2e file.
+        - _Retired in:_ Phase 3
         - The fixture builds and the measured runs each carry a named, explicit time limit.
 
 ### `[ ]` **1.4 Require evidence that each measured part ran — § 1.3**
@@ -222,8 +230,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
   point is on record.
 
     - Run the e2e file: every case at the small size, the long-idle case at both, and each command except the two
-      session-start ones at the large size. At 2,000 units today's session start took 22 minutes and 23,351 starts, so
-      3.6 measures it there first.
+      session-start ones at the large size.
     - Dispatch the timing job at the pushed head (`gh workflow run ci.yml --ref <branch> -f
       portability_timing_only=true`) for hosted Linux's medians.
     - Record in `notes-store-cross-call-sharing.md`: each case's counts and whether five runs agree, the long-idle
@@ -552,10 +559,15 @@ size is within its bar.
       `filterListingLocations` filters the decoded records of all three today.
     - An excluded record goes through a validation-only pass, which shares one function with `decodeRecord` for every
       rule that `decodeRecord` applies before content. It publishes a decode in its own mode.
+    - After the content, the pass keeps the two refusals that `decodeRecord` can still make: an owner in the content
+      that differs from the ref's (`parsedOwnerProblem`), and a placement its kind does not allow or lacks
+      (`StoreRecordSchema`).
     - Build `test-first` (one behavior at a time):
         - only the units in the requested placements are decoded as records
         - an excluded record with malformed content is reported as today, and so is one in a format newer than the build
           supports
+        - an excluded conflict record that names another owner is reported as today, and so is a unit whose placement is
+          missing or not one its kind allows
         - with every record excluded, a listing at a version is complete and empty and a live one is absent
         - one blob read for validation only and in a listing gives each its own answer
 
@@ -614,13 +626,17 @@ size is within its bar.
     - `[ ]` **3.5.b Move the two fallbacks to the map**
         - `terminalAliasRecord` and `terminalPrerequisiteRecord` keep their listing and every refusal, read their listed
           records' `fields`, and look the name up in the same map.
-        - `readTerminalReferenceAliases` then has no caller and goes, along with its tests. A test that seeds a former
-          name only in a unit's history seeds the registry instead.
+        - `readTerminalReferenceAliases` then has no caller and goes with its file. A test that seeds a former name only
+          in a unit's history seeds the registry instead.
         - The cases run for each fallback.
         - Build `test-first` (one behavior at a time):
             - a former name resolves to its ended unit with no history read
             - an incomplete listing and a conflicted transition record are each refused as today
             - a name that two ended units held is refused for that name alone
+
+    - `[ ]` **3.5.c Measure session start at the large size**
+        - With a walk for each ended unit gone, the e2e file takes the two session-start commands at the large size.
+          Until Phase 4 their starts still grow there with the pull's lock on each ref.
 
 ### `[ ]` **3.6 Compare each command with the build before Phase 2** — validate exit criterion at segment scope
 
@@ -628,8 +644,8 @@ size is within its bar.
 
     - Build the last commit before Phase 2 in a checkout of its own. Run each measured command from both builds on
       copies of one small fixture, and compare the outputs with checkout paths and times normalized.
-    - Run the e2e file at both sizes: nothing is decoded or parsed twice in a session, and each command that does not
-      pull, the long-idle case included, has equal starts at both.
+    - Run the e2e file at both sizes: its report shows no key decoded or parsed twice in a session, and each command
+      that does not pull, the long-idle case included, has equal starts at both.
     - Dispatch the timing job at the pushed head, and compare hosted Linux's medians for the commands that do not pull
       with their bars.
     - Record the counts, the medians and the CI run ID in `notes-store-cross-call-sharing.md` beside the first run's,
@@ -795,13 +811,16 @@ on both platforms, and the two counted store files' Git starts each fall by at l
             - the repository's directory can be removed as soon as the call settles
 
     - `[ ]` **5.2.b Close it at a directory event or a configuration change**
-        - `directoryEvent` closes the session and waits for it before the rename or removal. `invoke` closes it when the
-          call's own command changes configuration (`changesConfiguration`).
+        - The scope's `refresh` closes each session and waits for it. `directoryEvent` calls it before the rename or
+          removal, and so does every attempt that restarts.
+        - `invoke` closes the session when the call's own command changes configuration (`changesConfiguration`).
+          `nested` closes it after a nested store call, whose own scope can change configuration unseen.
         - Git's maintenance needs no closure. With Git 2.56 on Windows, `repack`, `gc` and a fetch's own maintenance
           each removed the packs they replaced while a retained process had read from them.
         - Build `test-first` (one behavior at a time):
-            - the layout switch starts only after the process has exited
-            - a transaction after the call's own hook-path change runs the new hook
+            - the layout switch starts only after the process has exited, and so does a restarted attempt
+            - a transaction after the call's own hook-path change runs the new hook, and so does one after a nested
+              store call that changed it
             - maintenance beside a retained process removes the packs it replaces, and the next transaction commits
 
 ### `[ ]` **5.3 Count the saving and report it on Windows — § 8**
@@ -882,7 +901,7 @@ pass their bounds on Linux, macOS and Windows.
 
 - **Additional Context:** `strategy-adr-methodology.md`
 
-    - A new ADR at the next free number holds what § 10's first entry lists, and the directory's `README.md` lists it.
+    - A new ADR at the next free number holds what § 10's first entry lists.
 
 ### `[ ]` **6.5 Record sharing within a command and a store call, superseding ADR-043 — § 10**
 
@@ -897,8 +916,8 @@ pass their bounds on Linux, macOS and Windows.
         - It restates the rules of ADR-043 that still stand, with the read session added to rule 5's holders.
 
     - `[ ]` **6.5.b Supersede ADR-043**
-        - Its status names the new record. Every document that cites ADR-043 for a rule in force cites the new one, and
-          the directory's `README.md` shows both.
+        - Its status names the new record, and any strategy, rule or code comment that cites it for a rule in force
+          cites the new one. Only completed work's records cite it now, and those stay as they are.
 
 ### `[ ]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
@@ -906,8 +925,8 @@ pass their bounds on Linux, macOS and Windows.
   set it.
 
     - In throwaway builds, seed one change at a time in a measured command: an extra Git start, an extra decode, an
-      extra parse, a decode repeated in one session, and one of each removed. Each fails with the command, the store
-      size, the count and its row.
+      extra parse, and one of each removed. Each fails with the command, the store size, the count and its row. A decode
+      repeated in one session fails as a repeat.
     - Dispatch CI at the pushed head with `run_portability_pair=true`. The `e2e` job passes at the set rows, and the
       timing job passes on Linux, macOS and Windows.
     - Request `arc check segment`.
@@ -923,8 +942,8 @@ pass their bounds on Linux, macOS and Windows.
 
 ## Success Criteria
 
-- `[ ]` At 200 units, hosted Linux's medians are within 2 s for the two session-start commands and handoff, and within 1
-  s for `arc status`, `arc status --project`, `arc locus` and each `arc inbox` selector, shown by the Linux leg of
+- `[ ]` At 200 units, hosted Linux's medians are within 2 s for the two session-start commands and handoff, and within
+  1 s for `arc status`, `arc status --project`, `arc locus` and each `arc inbox` selector, shown by the Linux leg of
   `portability-timing` dispatched at the verified head with `run_portability_pair=true` (SC1)
 
 - `[ ]` Each measured command starts the same number of Git processes at 200 and 2,000 units, the long-idle case
