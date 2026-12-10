@@ -1703,4 +1703,3 @@ the two changed grades among them, since decision 96 ends the review only if not
   starts below their exact row. Cause `run-evidence`, now in six looks.
 - SC7 on a failed checkout-identity probe (reviewer: major). Confirmed, and graded minor: § 5 and § Testing already say
   what happens there, and no decision changes.
-
