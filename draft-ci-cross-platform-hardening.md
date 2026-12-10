@@ -19,7 +19,7 @@
   Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and D2's two rules with TSCH at 8:11 am CT. The
   design review's first loop ended at 7:56 am CT on 2026-12-10 with a return to shaping for one part, how a failing case
   is tracked and settled. The Owner settled that at 8:03 am CT as the known-failures list (D9). The fresh loop's first
-  pass was folded at 8:38 am CT its fix check at 10:36 am CT, its second pass at 11:41 am CT, that pass's fix check at
+  pass was folded at 8:38 am CT, its fix check at 10:36 am CT, its second pass at 11:41 am CT, that pass's fix check at
   11:57 am CT, and its third and last full pass at 12:16 pm CT.
 - **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
