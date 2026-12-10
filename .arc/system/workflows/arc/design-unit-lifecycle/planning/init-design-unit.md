@@ -26,15 +26,15 @@ create-spec                — requirements
     ↓
 generate-tasks            — task list
     ↓
-activate-work-unit          — Planning → Active; creates the <type>/<name> work branch
+activate-design-unit        — Planning → Active; creates the <type>/<name> work branch
     ↓
-integrate-work-unit         — PR, review, merge to main
+integrate-design-unit       — PR, review, merge to main
 ```
 
 Promoted errands already have implementation history on a branch. The promotion path cuts `<type>/<name>` at the
 Errand's tip and turns the Errand's record into the work unit's receipt-bearing meta in one write, settling the exact
 originating identity and checkout occupancy there. A scale-floor promotion enters `Active` and skips
-`activate-work-unit`; a derivation-floor one plans on the promoted branch until activation. Either backfills spec and
+`activate-design-unit`; a derivation-floor one plans on the promoted branch until activation. Either backfills spec and
 tasks as needed.
 
 ---
@@ -116,7 +116,7 @@ transient work there until the WU exits through guarded teardown.
 When starting from a backlog stub, run the `start` transition to bring the work unit up. It moves the stub's records
 (its meta, plus any draft, notes, and companions) to active placement in one write, records you as its `Owner`, and
 holds the checkout for it as Step 2 does. On the normal readiness-ladder path this is the `planned → active` rung;
-[promote-work-unit][promote-work-unit] has already performed `provisional → planned`.
+[promote-design-unit][promote-design-unit] has already performed `provisional → planned`.
 
 **Resolve `Class` first.** The transition's `class-resolved` guard refuses a stub whose `Class` is still
 `[TBD]`. A planned stub arrives with a resolved estimate; for a provisional stub's `[TBD]`, pass a best estimate (per
@@ -276,9 +276,9 @@ task-list backfill. Carry any landed errand commit as context in the new WU's sp
    ([classify-design-unit][classify-design-unit]) here with `arc set-class <Class>` if it was not supplied at promotion.
 
    - **Derivation** → the meta points at `draft-design`; work the design out, then [create-spec][create-spec], then
-     [generate-tasks][generate-tasks], then `activate-work-unit`, which keeps the promoted branch when `--type` names
+     [generate-tasks][generate-tasks], then `activate-design-unit`, which keeps the promoted branch when `--type` names
      its type.
-   - **Scale** → the work unit is already `Active`, so do **not** run `activate-work-unit`: [create-spec][create-spec]
+   - **Scale** → the work unit is already `Active`, so do **not** run `activate-design-unit`: [create-spec][create-spec]
      for a `brief` anchoring the durable plan, then [generate-tasks][generate-tasks], then
      [process-task-loop][process-task-loop]. The errand's commits carry forward intact.
 
@@ -293,5 +293,5 @@ task-list backfill. Carry any landed errand commit as context in the new WU's sp
 [branch-format]: ../../../../methods/branch-format.md
 [classify-design-unit]: ../../../../methods/classify-design-unit.md
 [work-org-protection]: ../../../../../reference/strategies/arc/strategy-work-organization.md#branch-protection-modes
-[promote-work-unit]: ../promote-work-unit.md
+[promote-design-unit]: ../promote-design-unit.md
 [work-planning]: ../../../../../reference/strategies/arc/strategy-work-planning.md

@@ -13,7 +13,7 @@ import {
   lifecycleRepository, LIFECYCLE_IDENTITY, LIFECYCLE_TIMEOUT_MS, readLifecycleMeta,
 } from "../helpers/store-lifecycle-fixture.js";
 
-const workflow = "system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md";
+const workflow = "system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md";
 
 it("starts a paired-spec member through init with both declared files ready for task generation", async () => {
   const h = await lifecycleRepository();

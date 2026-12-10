@@ -77,11 +77,11 @@ the WU marker.
 
 ## Related workflows
 
-- [`park-work-unit`][park] — the inverse; pauses a started unit.
-- [`integrate-work-unit`][integrate] — the code-shipping lifecycle exit once the resumed work completes.
+- [`park-design-unit`][park] — the inverse; pauses a started unit.
+- [`integrate-design-unit`][integrate] — the code-shipping lifecycle exit once the resumed work completes.
 
 ---
 
-[park]: park-work-unit.md
-[integrate]: integrate-work-unit.md
+[park]: park-design-unit.md
+[integrate]: integrate-design-unit.md
 [process-task-loop]: ../process-task-loop.md

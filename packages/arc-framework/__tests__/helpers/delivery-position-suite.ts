@@ -1306,10 +1306,10 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
     });
     expect(envelope.taskCursor).toEqual({ ok: true, value: { status: "no-open-task" } });
     expect(envelope.loadSet.value?.entries.map(({ path }) => path)).toContain(
-      ".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     );
     expect(envelope.loadSet.value?.entries.map(({ path }) => path)).not.toContain(
-      ".arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md",
+      ".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md",
     );
   });
 

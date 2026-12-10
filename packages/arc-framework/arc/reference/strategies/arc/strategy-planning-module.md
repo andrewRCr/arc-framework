@@ -108,7 +108,7 @@ and the store accepts authorized edits to the inbox projection. The [routing met
 when to use each path.
 
 Planning can incorporate a concern that the work unit's own change covers. Captures that name the work unit and entries
-in its inbound list are settled by their outcomes as planning proceeds, and [activation][activate-work-unit] refuses
+in its inbound list are settled by their outcomes as planning proceeds, and [activation][activate-design-unit] refuses
 while one remains. A concern taken from the project inbox or from an untargeted personal capture is folded into the spec
 or task list during planning, and activation's cleanup step removes its entry after the transition. The saved work and
 the store's history carry the evidence of incorporation and removal. The source inbox continues to hold independent
@@ -210,4 +210,4 @@ convention or tracker workflow. ARC's underlying store and verbs can still repre
 [concurrent-work]: strategy-concurrent-work.md
 [route-discovered-work]: ../../../system/methods/route-discovered-work.md
 [drain-inbox]: ../../../system/workflows/arc/supplemental/drain-inbox.md
-[activate-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/activate-work-unit.md
+[activate-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/activate-design-unit.md

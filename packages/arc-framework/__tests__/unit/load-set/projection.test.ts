@@ -121,7 +121,7 @@ describe("resolveLoadSetManifest", () => {
       fullEntry(".arc/system/workflows/arc/process-task-loop.md"),
     );
     expect(manifest.entries).toContainEqual(
-      fullEntry(".arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"),
+      fullEntry(".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"),
     );
   });
 
@@ -137,7 +137,7 @@ describe("resolveLoadSetManifest", () => {
       readMode: { kind: "partial-strategic" },
     });
     expect(manifest.entries).toContainEqual(
-      fullEntry(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      fullEntry(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
     );
   });
 
@@ -157,7 +157,7 @@ describe("resolveLoadSetManifest", () => {
       fullEntry(".arc/system/workflows/arc/process-task-loop.md"),
     );
     expect(manifest.entries).not.toContainEqual(
-      fullEntry(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      fullEntry(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
     );
   });
 
@@ -170,14 +170,14 @@ describe("resolveLoadSetManifest", () => {
     });
 
     expect(manifest.entries).toContainEqual(
-      fullEntry(".arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"),
+      fullEntry(".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"),
     );
     expect(manifest.entries).not.toContainEqual({
       path: ".arc/active/tasks-loadset-projection.md",
       readMode: { kind: "partial-strategic" },
     });
     expect(manifest.entries).not.toContainEqual(
-      fullEntry(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      fullEntry(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
     );
   });
 
@@ -193,10 +193,10 @@ describe("resolveLoadSetManifest", () => {
       readMode: { kind: "partial-strategic" },
     });
     expect(manifest.entries).toContainEqual(
-      fullEntry(".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"),
+      fullEntry(".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"),
     );
     expect(manifest.entries).not.toContainEqual(
-      fullEntry(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      fullEntry(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
     );
   });
 

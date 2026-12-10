@@ -223,7 +223,7 @@ describe("locus methodology contracts", () => {
   it("hands spawned starts to the reconciliation path for their work unit", async () => {
     for (const base of [packageArc, projectArc]) {
       const workflow = await readFile(
-        resolve(base, "system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md"), "utf8",
+        resolve(base, "system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md"), "utf8",
       );
       const freshStart = workflow.match(/^### 2\).*?(?=^### 3\))/msu)?.[0] ?? "";
       const spawnedHandoff = workflow.match(/^#### Spawned handoff.*?(?=^### 4\))/msu)?.[0] ?? "";
@@ -243,7 +243,7 @@ describe("locus methodology contracts", () => {
         "utf8",
       );
       const initWorkUnit = await readFile(
-        resolve(base, "system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md"),
+        resolve(base, "system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md"),
         "utf8",
       );
 
@@ -298,7 +298,7 @@ describe("locus methodology contracts", () => {
         readFile(resolve(base, "reference/strategies/arc/strategy-concurrent-work.md"), "utf8"),
         readFile(resolve(base, "reference/strategies/arc/strategy-work-organization.md"), "utf8"),
       ]);
-      const resume = await readFile(resolve(base, "system/workflows/arc/work-unit-lifecycle/resume-work-unit.md"), "utf8");
+      const resume = await readFile(resolve(base, "system/workflows/arc/design-unit-lifecycle/resume-design-unit.md"), "utf8");
 
       for (const surface of surfaces) {
         assertLifecycleSpecificExits(surface);

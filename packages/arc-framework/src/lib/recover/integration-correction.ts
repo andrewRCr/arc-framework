@@ -23,8 +23,8 @@ import type { RecoveryLocusFrame } from "./locus-context.js";
 
 const WORKFLOW_ROOT = resolveArcPath({ kind: "procedure-root", family: "workflows" });
 const PROCESS_WORKFLOW = posix.join(WORKFLOW_ROOT, "arc/process-task-loop.md");
-const VERIFY_WORKFLOW = posix.join(WORKFLOW_ROOT, "arc/work-unit-lifecycle/verify-work-unit.md");
-const INTEGRATE_WORKFLOW = posix.join(WORKFLOW_ROOT, "arc/work-unit-lifecycle/integrate-work-unit.md");
+const VERIFY_WORKFLOW = posix.join(WORKFLOW_ROOT, "arc/design-unit-lifecycle/verify-design-unit.md");
+const INTEGRATE_WORKFLOW = posix.join(WORKFLOW_ROOT, "arc/design-unit-lifecycle/integrate-design-unit.md");
 
 /** Closed integration-correction progressions admitted by recovery. */
 export type IntegrationCorrectionTransition =

@@ -1184,7 +1184,7 @@ describe("runSessionInitStatus — sessionType envelope coverage", () => {
       ok: true,
       value: {
         entries: expect.arrayContaining([{
-          path: ".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+          path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
           readMode: { kind: "full" },
         }]),
       },

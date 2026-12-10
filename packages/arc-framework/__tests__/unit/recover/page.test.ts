@@ -161,13 +161,27 @@ describe("recovery-audit page", () => {
     expect(planning).not.toContain("projection defect");
   });
 
+  it.each([
+    ["verify-work-unit", "execution", "verify-design-unit.md"],
+    ["prepare-work-unit", "prepublication", "prepare-design-unit.md"],
+    ["integrate-work-unit", "integration", "integrate-design-unit.md"],
+  ] as const)("finds the document the recorded workflow %s names among the reads", (workflow, sessionType, document) => {
+    const value = report("ready");
+    const entries = [{ path: `.arc/system/workflows/arc/design-unit-lifecycle/${document}`, readMode: { kind: "full" as const } }];
+    const page = renderRecoverAuditPage({ ...value, recover: { ...recoverOf(value),
+      recoveryFrame: { ok: true, value: { ...readyFrame(value), workflow, sessionType } },
+      loadSet: { ok: true, value: { manifestVersion: 1, entries } } } });
+    expect(page).toContain(document);
+    expect(page).not.toContain("projection defect");
+  });
+
   it("reports a lifecycle workflow missing from the reads as a projection defect", () => {
     const value = report("ready");
     const page = renderRecoverAuditPage(withFrame(value, {
       ok: true, value: { ...readyFrame(value), workflow: "verify-work-unit" },
     }));
     expect(page).toContain("The list omits the verify-work-unit workflow, a projection defect: read"
-      + " verify-work-unit.md from .arc/system/workflows too, and report the omission.");
+      + " verify-design-unit.md from .arc/system/workflows too, and report the omission.");
   });
 
   it("carries the locus notes a ready recovery acts on", () => {

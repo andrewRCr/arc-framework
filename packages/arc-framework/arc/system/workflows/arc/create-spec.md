@@ -56,7 +56,7 @@ Off the same read, run [`assess-boundary-fit`][assess-boundary-fit] — the boun
 | Outcome                                  | Owner                   | Action                                                                                                                                                        |
 | ---------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `stays one WU`                           | Current authoring stage | Record outcome and evidence basis in existing spec decision prose; continue whole and stay silent while evidence is materially unchanged.                     |
-| `cut-map`                                | `decompose-work-unit`   | Route the complete cut-map before crystallizing a monolith; that workflow alone owns the transform.                                                           |
+| `cut-map`                                | `decompose-design-unit` | Route the complete cut-map before crystallizing a monolith; that workflow alone owns the transform.                                                           |
 | `stays one WU + delivery-plan candidate` | Current authoring stage | Record outcome and evidence basis in existing spec decision prose; make discovery and spec emission slice-aware without publishing or binding delivery state. |
 
 The selected result is sticky planning judgment. At later fire-points, compare the evidence semantically and
@@ -206,7 +206,7 @@ staleness and continue. Fail closed: anything not confirmable as already present
 user direction needed before save.
 
 The companion downstream condition ("TECHNICAL-OVERVIEW edited since the spec was approved") fires at
-[`activate-work-unit.md`][activate-work-unit] and [`integrate-work-unit.md`][integrate-work-unit], not here — at
+[`activate-design-unit.md`][activate-design-unit] and [`integrate-design-unit.md`][integrate-design-unit], not here — at
 create-spec time the spec hasn't been approved yet.
 
 **On pass — cite the section by name** · `[invariant]`. Not "checked, passes" — "checked against § 2 Architecture
@@ -315,7 +315,7 @@ a second, separate approval:
    before running `arc repoint-design spec-finalized`. The repoint sets `Design` to the spec, retires any draft, and
    advances to `generate-tasks` with the `[begin current workflow]` sentinel.
 
-Leave any moved research uncommitted for the first commit in [activation][activate-work-unit].
+Leave any moved research uncommitted for the first commit in [activation][activate-design-unit].
 
 ---
 
@@ -336,8 +336,8 @@ Run [generate-tasks.md](generate-tasks.md) when ready — it consumes this spec 
 [template-spec-outline]: ../../../reference/templates/arc/design-unit/spec/template-spec-outline.md
 [template-spec-detailed-prd]: ../../../reference/templates/arc/design-unit/spec/template-spec-detailed-prd.md
 [template-spec-detailed-rfc]: ../../../reference/templates/arc/design-unit/spec/template-spec-detailed-rfc.md
-[activate-work-unit]: work-unit-lifecycle/activate-work-unit.md
-[integrate-work-unit]: work-unit-lifecycle/integrate-work-unit.md
+[activate-design-unit]: design-unit-lifecycle/activate-design-unit.md
+[integrate-design-unit]: design-unit-lifecycle/integrate-design-unit.md
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
 [source-grounding]: ../../methods/source-grounding.md
 [route-discovered-work]: ../../methods/route-discovered-work.md

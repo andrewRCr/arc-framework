@@ -530,7 +530,7 @@ session context.
 **Examples of reader-hostile patterns:**
 
 - "Previously this section covered X, which has moved to Y" (reader never saw X here)
-- "Next action after merge: invoke activate-work-unit.md" in a PR description — author-side workflow state, not
+- "Next action after merge: invoke activate-design-unit.md" in a PR description — author-side workflow state, not
   reader-relevant for reviewing the change
 
 ### Commit and PR surface language

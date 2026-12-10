@@ -17,7 +17,7 @@ describe("prepublication workflow boundary", () => {
   it("keeps private review before publish and exact member fallback in integration", async () => {
     for (const root of ROOTS) {
       const integrate = await readFile(
-        resolve(root, "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+        resolve(root, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
         "utf8",
       );
 
@@ -36,7 +36,7 @@ describe("prepublication workflow boundary", () => {
       expect(correctionPublish).toBeGreaterThan(reconcileStep);
 
       const prepare = await readFile(
-        resolve(root, "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"),
+        resolve(root, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"),
         "utf8",
       );
       expect(prepare).toContain("# Workflow: Prepare Work Unit for Publication");
@@ -51,7 +51,7 @@ describe("prepublication workflow boundary", () => {
   it("prepares canonical private member targets before composing pre-publication review", async () => {
     for (const root of ROOTS) {
       const [prepare, delivery] = await Promise.all([
-        readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"), "utf8"),
+        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"), "utf8"),
         readFile(resolve(root, "system/workflows/arc/supplemental/deliver-stack.md"), "utf8"),
       ]);
       const entry = prepare.indexOf("arc delivery entry inspect -");
@@ -90,10 +90,10 @@ describe("prepublication workflow boundary", () => {
         readFile(resolve(root, root === ROOTS[0]
           ? "system/workflows/arc/process-task-loop.template.md"
           : "system/workflows/arc/process-task-loop.md"), "utf8"),
-        readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"), "utf8"),
+        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"), "utf8"),
         readFile(resolve(root, "system/workflows/arc/supplemental/deliver-stack.md"), "utf8"),
-        readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"), "utf8"),
-        readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8"),
+        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"), "utf8"),
+        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
       ]);
 
       expect(taskLoop).toContain("    - review-chunking");
@@ -173,14 +173,14 @@ describe("prepublication workflow boundary", () => {
       packagedDelivery,
       projectDelivery,
     ] = await Promise.all([
-      readFile(resolve(ROOTS[0]!, "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"), "utf8"),
-      readFile(resolve(ROOTS[1]!, "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"), "utf8"),
-      readFile(resolve(ROOTS[0]!, "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8"),
-      readFile(resolve(ROOTS[1]!, "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8"),
+      readFile(resolve(ROOTS[0]!, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"), "utf8"),
+      readFile(resolve(ROOTS[1]!, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"), "utf8"),
+      readFile(resolve(ROOTS[0]!, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
+      readFile(resolve(ROOTS[1]!, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
       readFile(resolve(ROOTS[0]!, "system/workflows/arc/process-task-loop.template.md"), "utf8"),
       readFile(resolve(ROOTS[1]!, "system/workflows/arc/process-task-loop.md"), "utf8"),
-      readFile(resolve(ROOTS[0]!, "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"), "utf8"),
-      readFile(resolve(ROOTS[1]!, "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"), "utf8"),
+      readFile(resolve(ROOTS[0]!, "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"), "utf8"),
+      readFile(resolve(ROOTS[1]!, "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"), "utf8"),
       readFile(resolve(ROOTS[0]!, "system/workflows/arc/supplemental/deliver-stack.md"), "utf8"),
       readFile(resolve(ROOTS[1]!, "system/workflows/arc/supplemental/deliver-stack.md"), "utf8"),
     ]);
@@ -197,7 +197,7 @@ describe("prepublication workflow boundary", () => {
     const templatePaths = installed.map(({ templatePath }) => templatePath);
 
     expect(templatePaths)
-      .toContain("system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md");
+      .toContain("system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md");
     expect(templatePaths)
       .toContain("system/methods/pull-request-format.md");
     expect(templatePaths).toContain("system/methods/validate-criteria.md");
@@ -206,7 +206,7 @@ describe("prepublication workflow boundary", () => {
   it("routes scoped verification through the author check and independent companion", async () => {
     for (const root of ROOTS) {
       const [verification, taskLoop, validateCriteria, review] = await Promise.all([
-        readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"), "utf8"),
+        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"), "utf8"),
         readFile(resolve(root, root === ROOTS[0]
           ? "system/workflows/arc/process-task-loop.template.md"
           : "system/workflows/arc/process-task-loop.md"), "utf8"),
@@ -319,9 +319,9 @@ describe("prepublication workflow boundary", () => {
     }
     for (const path of ["system/methods/pull-request-format.md",
       "system/workflows/arc/supplemental/run-errand.md",
-      "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"]) {
+      "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"]) {
       const document = await readFile(resolve(packageRoot, path), "utf8");
-      const content = path.includes("integrate-work-unit") ? document.slice(0, document.indexOf("## Phase 2:")) : document;
+      const content = path.includes("integrate-design-unit") ? document.slice(0, document.indexOf("## Phase 2:")) : document;
       expect(content, path).not.toContain("**Design:**");
       expect(content, path).not.toContain("**Local review:**");
       expect(content, path).not.toContain("## Decisions");
@@ -351,7 +351,7 @@ describe("prepublication workflow boundary", () => {
 
   it("requires both verification inbox reads to establish an empty gate", async () => {
     for (const root of ROOTS) {
-      const workflow = await readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"), "utf8");
+      const workflow = await readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"), "utf8");
       const step = workflow.slice(workflow.indexOf("## Step 1"), workflow.indexOf("Before the Candidate exists"));
       const gate = step.replace(/\s+/gu, " ");
       expect(gate).toMatch(/personal[^.]*`clear`/u);
@@ -366,7 +366,7 @@ describe("prepublication workflow boundary", () => {
 
   it("checks for a staged review copy after successful attestation even without designExport", async () => {
     for (const root of ROOTS) {
-      const workflow = await readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"), "utf8");
+      const workflow = await readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"), "utf8");
       const attest = workflow.indexOf("arc attest {name} --json");
       const commit = workflow.indexOf("chore(arc): export the review copy", attest);
       expect(commit).toBeGreaterThan(attest);
@@ -380,9 +380,9 @@ describe("prepublication workflow boundary", () => {
   it("closes verification before attestation and hands execution off to preparation", async () => {
     for (const root of ROOTS) {
       const [verification, preparation, integration, taskLoop] = await Promise.all([
-        readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"), "utf8"),
-        readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"), "utf8"),
-        readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8"),
+        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"), "utf8"),
+        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"), "utf8"),
+        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
         readFile(resolve(root, root === ROOTS[0]
           ? "system/workflows/arc/process-task-loop.template.md"
           : "system/workflows/arc/process-task-loop.md"), "utf8"),
@@ -420,8 +420,8 @@ describe("prepublication workflow boundary", () => {
       expect(verification.slice(increment, firstClose), "Verification must await task approval before either close route")
         .toMatch(/task[-\s]interlock|(?:await|wait for)\s+(?:(?:owner|user|task)\s+)?approval/iu);
       expect(attest).toBeGreaterThan(Math.max(close, closingCommit));
-      expect(taskLoop).toMatch(softWrappedProse("to prepare-work-unit` (verification complete — execution end)"));
-      expect(taskLoop).toMatch(softWrappedProse("prepare-work-unit are all valid retargets"));
+      expect(taskLoop).toMatch(softWrappedProse("to prepare-design-unit` (verification complete — execution end)"));
+      expect(taskLoop).toMatch(softWrappedProse("prepare-design-unit are all valid retargets"));
       expect(taskLoop).not.toMatch(softWrappedProse("integrate are all valid retargets"));
       expect(taskLoop).toMatch(softWrappedPattern(/When\s+all\s+tasks\s+are\s+marked\s+complete[\s\S]*proceed\s+to\s+Candidate\s+preparation/iu));
     }
@@ -430,8 +430,8 @@ describe("prepublication workflow boundary", () => {
   it("continues to the checkpoint after reconcile and returns inline archival to the final push", async () => {
     for (const root of ROOTS) {
       const [integrate, archive] = await Promise.all([
-        readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8"),
-        readFile(resolve(root, "system/workflows/arc/work-unit-lifecycle/archive-work-unit.md"), "utf8"),
+        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
+        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/archive-design-unit.md"), "utf8"),
       ]);
 
       const cleanContinuation = indexOfSoftWrappedProse(integrate, "`clean` continues to the checkpoint below");
@@ -442,7 +442,7 @@ describe("prepublication workflow boundary", () => {
       expect(readyCheckpoint).toBeGreaterThan(appliedContinuation);
       expect(integrate).toContain("Context: meta-{name}.md (integration)");
       expect(integrate).not.toContain("Context: meta-{name}.md (integration reconcile)");
-      expect(archive).toMatch(softWrappedProse("per `integrate-work-unit.md` Steps 5–7"));
+      expect(archive).toMatch(softWrappedProse("per `integrate-design-unit.md` Steps 5–7"));
       expect(archive).toMatch(softWrappedProse("Step 9 — the final integration push"));
       expect(archive).not.toMatch(softWrappedProse("Step 10 — the final integration push"));
     }
@@ -451,7 +451,7 @@ describe("prepublication workflow boundary", () => {
   it("routes an unexplained Candidate delta through the selector its refusal carries", async () => {
     for (const root of ROOTS) {
       const prepare = await readFile(
-        resolve(root, "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"),
+        resolve(root, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"),
         "utf8",
       );
       const start = prepare.indexOf("A `candidate-unexplained-delta` refusal");

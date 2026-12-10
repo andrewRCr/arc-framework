@@ -19,7 +19,7 @@ or one on base, takes over a branch of your own by renaming it, or keeps the bra
 
 > [!NOTE]
 > **No WU in this checkout?** If `arc locus` finds no work unit this checkout holds, start with
-> [`init-work-unit.md`][init-work-unit] instead. This workflow transitions an existing WU; it does not create one.
+> [`init-design-unit.md`][init-design-unit] instead. This workflow transitions an existing WU; it does not create one.
 
 ---
 
@@ -119,8 +119,9 @@ Compose the activation inputs (judgment — never fabricated):
 
 - `<type>` — working-branch type per [`branch-format`][branch-format]. The selected branch is `{type}/{name}` when
   creating or renaming it. A linked work branch already checked out with the same type keeps its current name.
-- next action — `activate-work-unit Step 4 — Publish the work branch` unless an accepted ADR or moved research
-  awaits its first commit. In that case, use `activate-work-unit Step 3 — Commit the accepted ADR or research at <paths>`
+- next action — `activate-design-unit Step 4 — Publish the work branch` unless an accepted ADR or moved research
+  awaits its first commit. In that case, use
+  `activate-design-unit Step 3 — Commit the accepted ADR or research at <paths>`
   with the approved paths.
 
 > [!IMPORTANT]
@@ -203,15 +204,15 @@ next task action is saved.
 
 ## Related workflows
 
-- [`init-work-unit.md`][init-work-unit] — preceding ceremony; starts the WU in Planning.
-- [`integrate-work-unit.md`][integrate-work-unit] — succeeding ceremony; PR-open through merge.
-- [`deactivate-work-unit.md`][deactivate] — the inverse; Active → Planning (undo a premature activation).
+- [`init-design-unit.md`][init-design-unit] — preceding ceremony; starts the WU in Planning.
+- [`integrate-design-unit.md`][integrate-design-unit] — succeeding ceremony; PR-open through merge.
+- [`deactivate-design-unit.md`][deactivate] — the inverse; Active → Planning (undo a premature activation).
 
 ---
 
-[init-work-unit]: planning/init-work-unit.md
-[integrate-work-unit]: integrate-work-unit.md
-[deactivate]: deactivate-work-unit.md
+[init-design-unit]: planning/init-design-unit.md
+[integrate-design-unit]: integrate-design-unit.md
+[deactivate]: deactivate-design-unit.md
 [assess-parallel-fit]: ../../../methods/assess-parallel-fit.md
 [branch-format]: ../../../methods/branch-format.md
 [classify-design-unit]: ../../../methods/classify-design-unit.md

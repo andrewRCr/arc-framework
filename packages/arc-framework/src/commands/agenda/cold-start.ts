@@ -20,7 +20,7 @@ export async function compileColdStart(input: AgendaCompileInput): Promise<Sessi
       { kind: "bare", label: "Orient without scaffolding", decline: true },
     ] };
   return createSessionInitAgenda(input, { shape: "work-state" }, carryAgendaAnswers(input, [
-    { type: "fragment", target: { kind: "workflow", path: ".arc/system/workflows/arc/work-unit-lifecycle/in-flight-scope-check.md" }, args: {} },
+    { type: "fragment", target: { kind: "workflow", path: ".arc/system/workflows/arc/design-unit-lifecycle/in-flight-scope-check.md" }, args: {} },
     scaffold, ...orient.steps,
   ]));
 }

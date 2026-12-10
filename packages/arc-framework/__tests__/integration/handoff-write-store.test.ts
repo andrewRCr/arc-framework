@@ -155,7 +155,7 @@ it("routes a held, archived work unit awaiting merge through handoff without rew
   const plan = deriveHandoffLocusPlan(frame);
   expect(plan).toMatchObject({ kind: "release-work-unit", checkoutPath: h.cwd, sessionType: "integration" });
   const write = await runHandoffWrite({ ...h, request: {
-    schemaVersion: 1, sessionContext: "Awaiting merge.", nextAction: "integrate-work-unit Step 10 — resume the merge gate",
+    schemaVersion: 1, sessionContext: "Awaiting merge.", nextAction: "integrate-design-unit Step 10 — resume the merge gate",
   } });
   expect(write).toMatchObject({ status: "refused", refusal: { code: "no-current-work-unit" } });
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference }))).toEqual(archived);

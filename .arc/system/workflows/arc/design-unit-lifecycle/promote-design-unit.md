@@ -11,14 +11,14 @@ arc:
 Promotes a work unit one rung up the readiness ladder — raising a backlog stub from provisional to planned via the
 `promote` transition, forcing a resolved `Class` via the [`classify-design-unit`][classify-design-unit] method. A
 backlog-internal move: no branch, no worktree, none of the start machinery — that belongs to
-[`init-work-unit`][init-work-unit].
+[`init-design-unit`][init-design-unit].
 
 **When to use:** A provisional work unit has firmed up into a startable candidate — its thesis is one the
 project commits to, and it is ready to appear on the ready list a start decision is read from. Promotion to planned
 is the forcing point for `Class` (see the readiness rule below).
 
 **Readiness ladder:** `provisional → planned → active`. This workflow covers the `provisional → planned`
-rung; [`init-work-unit`][init-work-unit] covers `planned → active`.
+rung; [`init-design-unit`][init-design-unit] covers `planned → active`.
 
 **Readiness rule (enforced here):** a planned stub carries a resolved `**Class:**` (`Light` / `Heavy` / `Novel`);
 `[TBD]` is legal only on a provisional one. Planned-entry is the forcing point
@@ -86,15 +86,15 @@ is sticky, so a later re-promote needs no reclassification.
 ## Next Step
 
 The work unit is now a startable candidate on the ready list. When work begins, proceed to
-[`init-work-unit`][init-work-unit] — the next rung (`planned → active`), which starts the stub in Planning.
+[`init-design-unit`][init-design-unit] — the next rung (`planned → active`), which starts the stub in Planning.
 
 ## Related workflows
 
-- [`init-work-unit`][init-work-unit] — succeeding ceremony; promotes a planned work unit to active.
-- [`activate-work-unit`][activate-work-unit] — flips `Planning → Active` once the spec and task list exist.
+- [`init-design-unit`][init-design-unit] — succeeding ceremony; promotes a planned work unit to active.
+- [`activate-design-unit`][activate-design-unit] — flips `Planning → Active` once the spec and task list exist.
 
 ---
 
 [classify-design-unit]: ../../../methods/classify-design-unit.md
-[init-work-unit]: planning/init-work-unit.md
-[activate-work-unit]: activate-work-unit.md
+[init-design-unit]: planning/init-design-unit.md
+[activate-design-unit]: activate-design-unit.md

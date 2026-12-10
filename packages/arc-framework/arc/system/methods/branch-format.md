@@ -8,7 +8,7 @@ override-active: false
 
 # Method: branch-format
 
-> - **Workflow:** [activate-work-unit.md][activate-work-unit]
+> - **Workflow:** [activate-design-unit.md][activate-design-unit]
 > - **When:** Agent creates a new branch (planning life-phase or execution-phase)
 >
 > - **Contract:** Branches follow a consistent type-prefixed naming convention enabling visual
@@ -93,4 +93,4 @@ naming conventions.
 ---
 
 [cb-spec]: https://conventional-branch.github.io/
-[activate-work-unit]: ../workflows/arc/work-unit-lifecycle/activate-work-unit.md
+[activate-design-unit]: ../workflows/arc/design-unit-lifecycle/activate-design-unit.md

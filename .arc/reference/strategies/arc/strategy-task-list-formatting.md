@@ -242,7 +242,7 @@ or `_Amended in:_ X.R (An)` detail bullet, which stays verbatim. The parent's ro
 the unit-level result.
 
 **Verification-task exception preserved.** The verification phase's single task (per
-[verify-work-unit.md][verify-work-unit]) carries two required completion-note categories
+[verify-design-unit.md][verify-design-unit]) carries two required completion-note categories
 at root — `_Quality gates:_`, `_Success criteria:_` — and a third, `_Captures:_`, when verification rejected or
 dismissed a capture, peers to Goal in lieu of `_Outcome:_`. Goal and every category present are protected
 post-completion.
@@ -472,12 +472,12 @@ Segment, member, and work-unit verifier roles, markers, and ordering are defined
 [§ Segments and Verification Boundaries](#segments-and-verification-boundaries).
 
 The required final phase of every task list contains that single terminal task pointing to
-[`verify-work-unit.md`][verify-work-unit]:
+[`verify-design-unit.md`][verify-design-unit]:
 
 ```markdown
 ## **Phase N:** Verification
 
-### `[ ]` **N.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[ ]` **N.1 Complete verification** — load and follow `verify-design-unit.md`
 ```
 
 The pointer is a backticked filename only — task lists are relocatable, so they carry no
@@ -533,7 +533,7 @@ All items must be `[x]` or `[~]` (with annotations) before running archive. Any 
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
 [generate-tasks]: ../../../system/workflows/arc/generate-tasks.md
 [process-task-loop]: ../../../system/workflows/arc/process-task-loop.md
-[verify-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/verify-work-unit.md
+[verify-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [validate-criteria]: ../../../system/methods/validate-criteria.md
 [amend-design]: ../../../system/workflows/arc/supplemental/amend-design.md
 [amend-design-placement]: ../../../system/workflows/arc/supplemental/amend-design.md#placement-of-revision-work

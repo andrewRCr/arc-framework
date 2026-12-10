@@ -169,7 +169,7 @@ The adversarial offer runs as § The assurance invariant's pass does, on that ru
 ## The ceiling
 
 An amendment that invalidates the purpose, most of the design, or a landed delivery member's contract re-opens
-what the work unit **is** rather than how it lands. Exit by extraction — [`decompose-work-unit`][decompose] in its
+what the work unit **is** rather than how it lands. Exit by extraction — [`decompose-design-unit`][decompose] in its
 extraction mode, invoked per that workflow's own shape, since a complete extraction writes an additive batch from a
 cut map and then thins the source in its terminal batch. The origin keeps its implementation and ships as the
 surviving, still-valid part; the invalidated concern becomes a new work unit that takes the full canonical process
@@ -202,7 +202,7 @@ the row is the only mandatory write.
 
 ```markdown
 - **A1** — 2026-09-10 — design: preserve pending edits if the initial import fails. _Supersedes:_ none.
-  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-work-unit.
+  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A2** — 2026-09-12 — design: exact-head correction verification enters the existing transition sequence.
   _Supersedes:_ § Non-Goals ¶3. _Trigger:_ 7.7 member. _Work:_ 7.R. _Revalidated:_ 7.R.c.
 - **A3** — 2026-09-14 — task: wire the import command to its production callsite. _Supersedes:_ none.
@@ -221,9 +221,9 @@ The grammar is closed and defined here only. A row runs two lines at most, in th
 - `_Work:_` — `generate-tasks` before the first task list, the corrective parent's id, `review-fix` when the
   correction is a review-fix increment, or `none` when the amendment only removes or relaxes obligations and
   needs no corrective work.
-- `_Revalidated:_` — the closing check: a task id, `verify-work-unit`, `review-fix`, `pending → X.Z`, or
-  `pending → verify-work-unit`. For `_Work:_ generate-tasks`, use `pending → verify-work-unit` until terminal
-  verification passes, then record `verify-work-unit`. For `_Work:_ none`, use `pending → X.Z` until the next
+- `_Revalidated:_` — the closing check: a task id, `verify-design-unit`, `review-fix`, `pending → X.Z`, or
+  `pending → verify-design-unit`. For `_Work:_ generate-tasks`, use `pending → verify-design-unit` until terminal
+  verification passes, then record `verify-design-unit`. For `_Work:_ none`, use `pending → X.Z` until the next
   covering verifier passes, then record that verifier's id.
 
 ### Where the change lands in the record
@@ -303,7 +303,7 @@ Under a bound delivery plan the capture and its plan revision land together, bef
 ## Placement of revision work
 
 **Before the first task list.** Record `_Work:_ generate-tasks` and save the amended design. The next
-`generate-tasks` run derives ordinary planned tasks from that design. Keep `_Revalidated:_ pending → verify-work-unit`
+`generate-tasks` run derives ordinary planned tasks from that design. Keep `_Revalidated:_ pending → verify-design-unit`
 until terminal verification passes.
 
 Once a task list exists, the id series, the R scheme's placement mechanics, and the retirement of parent reopening
@@ -334,7 +334,7 @@ live in [the task-list formatting strategy][task-list-formatting]. What the amen
   through [`deliver-stack`][deliver-stack]'s review-fix continuation. This procedure supplies the design-record
   side only.
 - **A review finding that reopens design** takes the design arm. Where the work unit was withdrawn, it returns to
-  execution through [`reopen-work-unit`][reopen-work-unit], anchored on the cursor leaf rather than the parent;
+  execution through [`reopen-design-unit`][reopen-design-unit], anchored on the cursor leaf rather than the parent;
   that path refuses a coherently bound delivery, so a bound stack's correction runs through the review-fix
   continuation instead. Author and save the corrective parent before the reopen runs.
 
@@ -363,7 +363,7 @@ when the named verifier passes.
 
 | Site                     | `_Revalidated:_`                            | What the re-record contains                                 |
 | ------------------------ | ------------------------------------------- | ----------------------------------------------------------- |
-| `_Work:_ generate-tasks` | `pending → verify-work-unit`                | closes on terminal verification of the amended design       |
+| `_Work:_ generate-tasks` | `pending → verify-design-unit`              | closes on terminal verification of the amended design       |
 | `_Work:_ none`           | `pending → X.Z`, the next covering verifier | no corrective parent; closes on that verifier's evidence    |
 | member verifier          | the delta subtask's id                      | a delta against the member's boundary report                |
 | segment verifier         | the re-run verifier's own id                | the scenario's outcome — the verifier's ordinary completion |
@@ -387,12 +387,12 @@ review-fix increment, `_Work:_` is `review-fix`, and `_Revalidated:_` is that in
 scope the fix disclosed. Where the finding warrants withdrawal, the work unit reopens and the ordinary rules
 apply.
 
-**Terminal closure is unchanged** — [`verify-work-unit`][verify-work-unit] reruns its walk against the current
+**Terminal closure is unchanged** — [`verify-design-unit`][verify-design-unit] reruns its walk against the current
 work-unit subject as it already prescribes; the delta form is for member re-records.
 
 The check request's selection decides which checks re-run. Once a Candidate exists,
 whether prior review, verification, and merge evidence still holds — and at what scope — is settled by the
-review-applicability disclosure [`prepare-work-unit`][prepare-work-unit] prescribes, never here. An amendment
+review-applicability disclosure [`prepare-design-unit`][prepare-design-unit] prescribes, never here. An amendment
 landing after attestation closes its own check and still owes that disclosure.
 
 ## Under a bound delivery plan
@@ -441,12 +441,12 @@ appended supersession lines — the same extent rule parent Goals follow. Stated
 [task-audit]: ../../../methods/task-audit.md
 [spec-review]: ../../../methods/spec-review.md
 [draft-design]: ../draft-design.md
-[decompose]: ../work-unit-lifecycle/decompose-work-unit.md
-[reopen-work-unit]: ../work-unit-lifecycle/reopen-work-unit.md
+[decompose]: ../design-unit-lifecycle/decompose-design-unit.md
+[reopen-design-unit]: ../design-unit-lifecycle/reopen-design-unit.md
 [deliver-stack]: deliver-stack.md
 [task-list-formatting]: ../../../../reference/strategies/arc/strategy-task-list-formatting.md
-[verify-work-unit]: ../work-unit-lifecycle/verify-work-unit.md
-[prepare-work-unit]: ../work-unit-lifecycle/prepare-work-unit.md
+[verify-design-unit]: ../design-unit-lifecycle/verify-design-unit.md
+[prepare-design-unit]: ../design-unit-lifecycle/prepare-design-unit.md
 [source-grounding]: ../../../methods/source-grounding.md
 
 [planning-author-checks]: ../../../methods/planning-review.md#author-checks

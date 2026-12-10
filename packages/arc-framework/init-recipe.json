@@ -68,8 +68,8 @@
     { "target": "system/workflows/arc/initial-setup/03_configure-external-integration.md", "class": "Framework", "condition": "pm.mode == external" },
     { "target": "system/workflows/arc/session-lifecycle/*", "class": "Framework" },
     { "target": "system/workflows/arc/supplemental/*", "class": "Framework" },
-    { "target": "system/workflows/arc/work-unit-lifecycle/*", "class": "Framework" },
-    { "target": "system/workflows/arc/work-unit-lifecycle/planning/*", "class": "Framework" },
+    { "target": "system/workflows/arc/design-unit-lifecycle/*", "class": "Framework" },
+    { "target": "system/workflows/arc/design-unit-lifecycle/planning/*", "class": "Framework" },
     { "target": "system/workflows/project/*", "class": "Framework" },
     { "target": "user/*", "class": "Framework" }
   ]

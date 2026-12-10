@@ -55,7 +55,7 @@ const housekeepSkill = "system/.internal/skills/arc-housekeep/SKILL.md";
 
 describe("routing workflow contract", () => {
   it("settles activation captures by their actual source and rechecks both lists", async () => {
-    const workflow = await shipped("system/workflows/arc/work-unit-lifecycle/activate-work-unit.md");
+    const workflow = await shipped("system/workflows/arc/design-unit-lifecycle/activate-design-unit.md");
     const gate = section(workflow, "### 1) Pre-condition gate", "### 2)");
     const removalInstructions = gate.split(/(?<=[.!?])\s+/u).filter(sentence => sentence.includes("`arc user inbox-remove"));
 
@@ -111,8 +111,8 @@ describe("routing workflow contract", () => {
     for (const [path, read] of [["system/workflows/arc/create-spec.md", shipped], ["system/workflows/arc/draft-design.md", shipped],
       // A project may override this configurable method, so only its packaged default is pinned.
       ["system/methods/assess-draft-readiness.md", packaged],
-      ["system/workflows/arc/work-unit-lifecycle/activate-work-unit.md", shipped],
-      ["system/workflows/arc/work-unit-lifecycle/verify-work-unit.md", shipped],
+      ["system/workflows/arc/design-unit-lifecycle/activate-design-unit.md", shipped],
+      ["system/workflows/arc/design-unit-lifecycle/verify-design-unit.md", shipped],
       ["system/workflows/arc/generate-tasks.template.md", packaged]] as const) {
       const reads = (await read(path)).split(/\n\n/u).filter(block => /`arc inbox (?:\{name\}|<slug>|<list>)/u.test(block));
       expect(reads.length, path).toBeGreaterThan(0);
@@ -127,7 +127,7 @@ describe("routing workflow contract", () => {
     expect(section(await shipped("system/workflows/arc/create-spec.md"), "### Inbound entry check", "\n## "),
       "an edit is stored before either kind of source is removed").toMatch(/\bbefore\s+removing\s+any\s+source\b/iu);
     for (const path of ["system/workflows/arc/create-spec.md",
-      "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"]) {
+      "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"]) {
       const workflow = await shipped(path);
       expect(workflow, path).toMatch(/\binbound\s+entry\b[^.]*\brejected\b[^.]*\bdelete\s+that\s+row\b[^.]*\barc\s+save\b/iu);
       expect(workflow, path).toMatch(/\bmoved\s+entry\s+has\s+already\s+left\s+the\s+list\b/iu);

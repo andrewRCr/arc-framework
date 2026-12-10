@@ -140,7 +140,7 @@ Closeout and teardown can each be rerun after an interruption using the exact li
 [assess-evidence-applicability]: ../../../system/methods/assess-evidence-applicability.md
 [Development Rules]: ../../../system/rules/DEV-RULES.ARC.md
 [Deliver Stack]: ../../../system/workflows/arc/supplemental/deliver-stack.md
-[Integrate Work Unit]: ../../../system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md
-[Prepare Work Unit]: ../../../system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md
+[Integrate Work Unit]: ../../../system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md
+[Prepare Work Unit]: ../../../system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md
 [Quality Gates]: strategy-quality-gates.md
 [Work Organization]: strategy-work-organization.md

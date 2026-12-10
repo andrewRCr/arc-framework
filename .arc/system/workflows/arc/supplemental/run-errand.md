@@ -46,7 +46,7 @@ consume the exact updated subject and identity/origin evidence. For terminal `cl
   authorizes only that named act in that request.
 - On `refused` / `error`, render `recommendedPromptText` and stop.
 
-Promotion is one write owned by [`init-work-unit`][promote-errand-to-wu]. Consume the typed result rather than
+Promotion is one write owned by [`init-design-unit`][promote-errand]. Consume the typed result rather than
 inspecting the work branch, meta, identity, or marker: continue only from the exact `subject` and `generation` with
 `settlement.state: settled`. Render `recommendedPromptText` and stop on `confirmation-required`, `refused`, or `error`.
 
@@ -64,7 +64,7 @@ Confirm the work is an Errand, check for in-flight overlap, then open or resume 
    four record answers for the Owner's call only when one is Yes. Confirm the work is a single **self-evident**
    concern fitting one session. The work-unit tell is **spec-worthiness**: design worth recording, or a
    determinate concern large enough to need a durable cross-session plan — route those through
-   [`init-work-unit`][init-work-unit]. A determinate sweep stays an errand however many commits, or in-session
+   [`init-design-unit`][init-design-unit]. A determinate sweep stays an errand however many commits, or in-session
    passes, it takes. (Execute's promote primer handles scope that _crosses a floor_ mid-execution.) See
    [§ Errand Work Class][errand-class] for the boundary.
 
@@ -122,7 +122,7 @@ pass as its own increment, tracked in-session only, never a task list. Staging r
 work-unit signal; needing a _durable plan_ is.
 
 **Spec-worthy → promote.** Once any answer in [classify-design-unit][classify-design-unit] boundary test 1 flips
-Yes, stop and continue through the [Promote Errand path][promote-errand-to-wu]. Design worth recording or a durable
+Yes, stop and continue through the [Promote Errand path][promote-errand]. Design worth recording or a durable
 cross-session plan crosses the floor; that path owns the floor judgment, generation-checked conversion, and capture
 settlement. Do not promote inline.
 
@@ -609,8 +609,8 @@ idempotent and may return the queue's next offer.
 [finalize-pass]: ../session-lifecycle/session-handoff.md#same-session-finalize-pass
 [dev-rules-arc]: ../../../../system/rules/DEV-RULES.ARC.md
 [drain-inbox]: drain-inbox.md
-[init-work-unit]: ../work-unit-lifecycle/planning/init-work-unit.md
-[promote-errand-to-wu]: ../work-unit-lifecycle/planning/init-work-unit.md#promote-errand-to-work-unit-path
+[init-design-unit]: ../design-unit-lifecycle/planning/init-design-unit.md
+[promote-errand]: ../design-unit-lifecycle/planning/init-design-unit.md#promote-errand-to-work-unit-path
 [commit-format]: ../../../methods/commit-format.md
 [commit-footer]: ../../../methods/commit-footer.md
 [errand-class]: ../../../../reference/strategies/arc/strategy-work-organization.md#errand-work-class

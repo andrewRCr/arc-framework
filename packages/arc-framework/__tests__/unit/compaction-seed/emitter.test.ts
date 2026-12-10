@@ -641,14 +641,14 @@ describe("emitCompactionSeed", () => {
       envelope: {
         derivedLocusState: { ok: true, value: derivedWorkUnitFrame({
           sessionType: "integration",
-          workflow: "integrate-work-unit Step 4",
+          workflow: "integrate-design-unit Step 4",
         }) },
         active: {
           ok: true,
           value: {
             path: ".arc/active/meta-compaction-recovery.md",
             sessionType: "integration",
-            currentWorkflow: "integrate-work-unit Step 4",
+            currentWorkflow: "integrate-design-unit Step 4",
           },
         },
       },
@@ -705,14 +705,14 @@ describe("emitCompactionSeed", () => {
       envelope: {
         derivedLocusState: { ok: true, value: derivedWorkUnitFrame({
           sessionType: "integration",
-          workflow: "integrate-work-unit Step 4",
+          workflow: "integrate-design-unit Step 4",
         }) },
         active: {
           ok: true,
           value: {
             path: ".arc/active/meta-compaction-recovery.md",
             sessionType: "integration",
-            currentWorkflow: "integrate-work-unit Step 4",
+            currentWorkflow: "integrate-design-unit Step 4",
           },
         },
       },
@@ -720,7 +720,7 @@ describe("emitCompactionSeed", () => {
 
     expect(result.status).toBe("written");
     if (result.status === "written") {
-      expect(result.seed.currentWorkflow).toBe("integrate-work-unit Step 4");
+      expect(result.seed.currentWorkflow).toBe("integrate-design-unit Step 4");
     }
   });
 

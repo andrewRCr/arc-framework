@@ -11,7 +11,7 @@ override-active: false
 
 # Method: pull-request-format
 
-> - **Workflow:** [run-errand.md][run-errand], [integrate-work-unit.md][integrate-work-unit],
+> - **Workflow:** [run-errand.md][run-errand], [integrate-design-unit.md][integrate-design-unit],
 >   [deliver-stack.md][deliver-stack]
 > - **When:** An agent composes or edits a pull-request title or body, or other text it posts to the host under the
 >   account
@@ -185,5 +185,5 @@ uses the full body guidance above. Follow [deliver-stack.md][deliver-stack] for 
 
 [commit-format]: commit-format.md
 [run-errand]: ../workflows/arc/supplemental/run-errand.md
-[integrate-work-unit]: ../workflows/arc/work-unit-lifecycle/integrate-work-unit.md
+[integrate-design-unit]: ../workflows/arc/design-unit-lifecycle/integrate-design-unit.md
 [deliver-stack]: ../workflows/arc/supplemental/deliver-stack.md

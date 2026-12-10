@@ -387,7 +387,7 @@ describe("checkout subject projection", () => {
     ]));
     expect(result.kind === "resolved" ? result.loadSet.entries : []).not.toContainEqual(
       {
-        path: ".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+        path: ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
         readMode: { kind: "full" },
       },
     );
@@ -450,7 +450,7 @@ describe("checkout subject projection", () => {
       workUnitStage: "verification-closeout",
     });
     expect(result.kind === "resolved" ? result.loadSet.entries : []).toContainEqual({
-      path: ".arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md",
+      path: ".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md",
       readMode: { kind: "full" },
     });
   });
@@ -513,11 +513,11 @@ describe("checkout subject projection", () => {
       workUnitStage: "delivery-correction",
     });
     expect(result.kind === "resolved" ? result.loadSet.entries : []).toContainEqual({
-      path: ".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      path: ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
       readMode: { kind: "full" },
     });
     expect(result.kind === "resolved" ? result.loadSet.entries : []).not.toContainEqual({
-      path: ".arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md",
+      path: ".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md",
       readMode: { kind: "full" },
     });
   });
@@ -936,7 +936,7 @@ describe("checkout subject projection", () => {
       integrationBoundary: { candidateId, locus: "candidate-review-pending" },
     });
     expect(result.kind === "resolved" ? result.loadSet.entries : []).toContainEqual({
-      path: ".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+      path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
       readMode: { kind: "full" },
     });
   });
@@ -1009,7 +1009,7 @@ describe("checkout subject projection", () => {
       workUnitStage: "verification-closeout",
     });
     expect(result.kind === "resolved" ? result.loadSet.entries : []).toContainEqual({
-      path: ".arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md",
+      path: ".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md",
       readMode: { kind: "full" },
     });
     expect(result.kind === "resolved" ? result.loadSet.entries : []).not.toContainEqual({

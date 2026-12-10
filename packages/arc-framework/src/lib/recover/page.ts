@@ -16,6 +16,13 @@ import type { RecoverAuditReport } from "./report.js";
 const DETAIL_LIMIT = 300;
 const DIRTY_PATH_LIMIT = 10;
 
+/** The documents that recorded lifecycle workflow values name; every other value is its document's own name. */
+const LIFECYCLE_DOCUMENTS: Readonly<Record<string, string>> = {
+  "verify-work-unit": "verify-design-unit",
+  "prepare-work-unit": "prepare-design-unit",
+  "integrate-work-unit": "integrate-design-unit",
+};
+
 type LoadSetEntry = LoadSetManifest["entries"][number];
 type Recover = NonNullable<RecoverAuditReport["recover"]>;
 
@@ -100,10 +107,10 @@ function verifiedTaskAnchor(report: RecoverAuditReport): TaskListCursor | null {
 }
 
 function missingWorkflowLines(frame: RecoveryLocusFrame, entries: readonly LoadSetEntry[]): string[] {
-  if (frame.kind !== "resolved" || entries.some((entry) => posix.basename(entry.path) === `${frame.workflow}.md`)) {
-    return [];
-  }
-  return [`The list omits the ${frame.workflow} workflow, a projection defect: read ${frame.workflow}.md from`
+  if (frame.kind !== "resolved") return [];
+  const document = `${LIFECYCLE_DOCUMENTS[frame.workflow] ?? frame.workflow}.md`;
+  if (entries.some((entry) => posix.basename(entry.path) === document)) return [];
+  return [`The list omits the ${frame.workflow} workflow, a projection defect: read ${document} from`
     + ` ${procedurePath("workflows")} too, and report the omission.`];
 }
 

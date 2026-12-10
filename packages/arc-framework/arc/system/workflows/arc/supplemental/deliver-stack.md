@@ -693,7 +693,7 @@ terminal request to the protected base under the teardown reservation, proves th
 proven member branch. Follow only its returned `nextAction`:
 
 - `continue` returns to the position read for the next member.
-- `terminal-checkpoint` enters the ordinary [`integrate-work-unit.md`][integrate-work-unit] workflow.
+- `terminal-checkpoint` enters the ordinary [`integrate-design-unit.md`][integrate] workflow.
 - `blocked / top-remedy-required` means the exact terminal request was already closed while its predecessor still
   exists. Surface its `reopen-and-retarget` remedy and stop. Await explicit user direction for that exact action;
   do not sequence or repair the request in workflow prose. After that explicit direction,
@@ -712,13 +712,13 @@ top remedy. Any other refusal or blocked result stops with any persisted reserva
 
 ## Terminal handoff
 
-On `terminal-checkpoint`, delegate to [`integrate-work-unit.md`][integrate-work-unit]. Its checkpoint composes the
+On `terminal-checkpoint`, delegate to [`integrate-design-unit.md`][integrate]. Its checkpoint composes the
 delivery arm from the current Candidate and retained member bindings, and its existing integration interlock owns the
 terminal merge. Do not fire a delivery interlock here.
 
 ---
 
-[integrate-work-unit]: ../work-unit-lifecycle/integrate-work-unit.md
+[integrate]: ../design-unit-lifecycle/integrate-design-unit.md
 [assess-evidence-applicability]: ../../../methods/assess-evidence-applicability.md
 [review-chunking]: ../../../methods/review-chunking.md
 [validate-criteria]: ../../../methods/validate-criteria.md#validate-criteriadefault

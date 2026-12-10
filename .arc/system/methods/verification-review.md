@@ -15,7 +15,7 @@ override-active: false
 
 # Method: verification-review
 
-> - **Workflow:** [verify-work-unit][verify-work-unit] and [process-task-loop][process-task-loop].
+> - **Workflow:** [verify-design-unit][verify-design-unit] and [process-task-loop][process-task-loop].
 > - **When:** Verifying a change against its success criteria.
 >
 > - **Signature:** `verification-review(scope)` → criteria report and independent-review evidence
@@ -101,5 +101,5 @@ lane-progress record.
 
 [review-model]: review-model.md
 [criteria-check]: validate-criteria.md#validate-criteriadefault
-[verify-work-unit]: ../workflows/arc/work-unit-lifecycle/verify-work-unit.md
+[verify-design-unit]: ../workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [process-task-loop]: ../workflows/arc/process-task-loop.md

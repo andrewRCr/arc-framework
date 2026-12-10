@@ -8,7 +8,7 @@ override-active: false
 
 # Method: classify-design-unit
 
-> - **Workflow:** [init-work-unit.md][init-work-unit], [activate-work-unit.md][activate-work-unit],
+> - **Workflow:** [init-design-unit.md][init-design-unit], [activate-design-unit.md][activate-design-unit],
 >   [draft-design.md][draft-design], [create-spec.md][create-spec],
 >   [generate-tasks.md][generate-tasks], [run-errand.md][run-errand]
 > - **When:** A work unit's `Class` is set or re-confirmed at a lifecycle touchpoint — promotion to planned (the
@@ -121,8 +121,8 @@ holds, ratchet _up_ to a newly realized floor, or correct an unsubstantiated est
 
 ---
 
-[init-work-unit]: ../workflows/arc/work-unit-lifecycle/planning/init-work-unit.md
-[activate-work-unit]: ../workflows/arc/work-unit-lifecycle/activate-work-unit.md
+[init-design-unit]: ../workflows/arc/design-unit-lifecycle/planning/init-design-unit.md
+[activate-design-unit]: ../workflows/arc/design-unit-lifecycle/activate-design-unit.md
 [draft-design]: ../workflows/arc/draft-design.md
 [create-spec]: ../workflows/arc/create-spec.md
 [generate-tasks]: ../workflows/arc/generate-tasks.md

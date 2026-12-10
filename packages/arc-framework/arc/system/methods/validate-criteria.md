@@ -52,7 +52,7 @@ ambiguous, or mismatched member report is an unresolved `[ ]`, not permission to
 
 An amendment recorded with `_Work:_ generate-tasks` feeds the first task list through the amended design. Validate
 its obligations in the ordinary criteria walk. On successful terminal verification, change its `_Revalidated:_`
-value from `pending → verify-work-unit` to `verify-work-unit`.
+value from `pending → verify-design-unit` to `verify-design-unit`.
 
 One report has one exact `criteria-slice` and one shared `span`. Every criterion in that slice gets
 one entry. Its `locus` is the heading path plus 1-based ordinal — for example,

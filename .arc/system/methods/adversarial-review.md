@@ -629,7 +629,7 @@ defines correctness for that stage:
 | draft readiness             | draft                                             |
 | create-spec finalization    | draft + spec                                      |
 | generate-tasks finalization | spec + task list                                  |
-| verify-work-unit            | spec + task list + the diff under verification    |
+| verify-design-unit          | spec + task list + the diff under verification    |
 | frontline review            | exact change target + `implementation-audit` lens |
 | standard review             | exact change target + `implementation-audit` lens |
 
@@ -645,8 +645,8 @@ Also include a non-exhaustive key-file pointer list when the stage has known imp
 Keep the list neutral: "key files, not necessarily complete" is orientation, while "the files I think are
 dangerous" is author belief.
 
-At `verify-work-unit`, the pass independently re-validates the spec's success criteria against the diff. Do not
-feed it the implementer's self-verification result, and do not use `[x]` / `[~]` / `[ ]` task markings as evidence
+At `verify-design-unit`, the pass independently re-validates the spec's success criteria against the diff. Do not
+feed it the implementer's self-verification result, or use `[x]` / `[~]` / `[ ]` task markings as evidence
 for whether the implementation satisfies the spec.
 
 At `frontline review` and `standard review`, when the change under review is governed by a spec, also supply that

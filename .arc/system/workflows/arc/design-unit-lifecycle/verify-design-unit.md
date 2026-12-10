@@ -19,8 +19,8 @@ workflow is the authoritative protocol. Complete the first two steps below, then
 verification task's [verification record](#verification-record), closes the task, and attests the Candidate.
 
 **Relationship to preparation and integration:** This is the implementer's validation pass and the final execution
-task. Candidate attestation hands off to [prepare-work-unit][prepare-work-unit] for private review and convergence;
-[integrate-work-unit][integrate-work-unit] begins only after `arc publish` starts public integration.
+task. Candidate attestation hands off to [prepare-design-unit][prepare-design-unit] for private review and convergence;
+[integrate-design-unit][integrate-design-unit] begins only after `arc publish` starts public integration.
 
 ## Step 1 — Clean, Self-Review, and Run the Merge Quality Gate
 
@@ -166,7 +166,7 @@ record counts as saved only when the task list's edit is stored.
 
 > [!IMPORTANT]
 > `task-interlock`: Stop after saving the checked verification record. Present the verification report and use
-> the [task loop's structured completion prompt][process-task-loop] with `to prepare-work-unit` as the target.
+> the [task loop's structured completion prompt][process-task-loop] with `to prepare-design-unit` as the target.
 > Await Owner approval before closing the task.
 
 After approval, run `arc task close <id> --state-only` when verification left no tracked change. When verification
@@ -205,7 +205,7 @@ structural task-list closure. For that result, execute its exact `continuation.a
 or result, or a blocked result reached without fresh full verification stops. Use only the supplied re-root command.
 
 This Step 3 invocation is the initial Candidate attestation or an explicitly requested new root. A later convergence
-attestation belongs to `prepare-work-unit`.
+attestation belongs to `prepare-design-unit`.
 
 ## Verification Record
 
@@ -230,8 +230,8 @@ the first two, and the third when Step 1 rejected or dismissed a capture:
 [clean]: ../supplemental/clean-design-unit.md
 [review-chunking]: ../../../methods/review-chunking.md
 [route-discovered-work]: ../../../methods/route-discovered-work.md
-[prepare-work-unit]: prepare-work-unit.md
-[integrate-work-unit]: integrate-work-unit.md
+[prepare-design-unit]: prepare-design-unit.md
+[integrate-design-unit]: integrate-design-unit.md
 [amend-design]: ../supplemental/amend-design.md
 [amend-design-gate]: ../supplemental/amend-design.md#entry-gate
 [process-task-loop]: ../process-task-loop.md

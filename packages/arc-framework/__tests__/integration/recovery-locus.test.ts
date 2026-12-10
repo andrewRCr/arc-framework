@@ -201,7 +201,7 @@ describe("checkout-derived recovery transitions", () => {
           entries: [
             LOAD_SET.entries[0]!,
             {
-              path: ".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+              path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
               readMode: { kind: "full" },
             },
           ],
@@ -224,7 +224,7 @@ describe("checkout-derived recovery transitions", () => {
     expect(result.loadSet).toMatchObject({
       ok: true,
       value: { entries: [expect.objectContaining({ path: expect.stringContaining("AGENT-BRIEF") }), {
-        path: ".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+        path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
         readMode: { kind: "full" },
       }] },
     });

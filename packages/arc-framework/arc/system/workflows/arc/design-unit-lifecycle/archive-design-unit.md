@@ -7,12 +7,12 @@ audience: agent
 
 Archival mechanics for a shipped WU — state flip `Integrating → Shipped`, the move of its records to their dated
 archive placement, and cohort closeout when the shipped WU is the final member. Body is invariant across invocation
-contexts: invoked inline from [`integrate-work-unit.md`][integrate-work-unit] under `archive.cadence:
+contexts: invoked inline from [`integrate-design-unit.md`][integrate-design-unit] under `archive.cadence:
 with-integration` (default), or standalone post-merge under `manual` cadence per [Work Organization
 Strategy][work-org] § Archival.
 
 **When to use:** Composition is complete (Release Notes Entry + Completion Notes composed and saved into the meta per
-`integrate-work-unit.md` Steps 5–7). Use this workflow for the initial archive or to finish publication and cohort
+`integrate-design-unit.md` Steps 5–7). Use this workflow for the initial archive or to finish publication and cohort
 closeout for the same work unit's persisted archive.
 
 ---
@@ -64,7 +64,7 @@ Step 3 consumes. On refusal, surface the reason and follow the supplied remedy. 
 retry after repair; it selects the archived work unit by UID. Require a successful archive report before Step 3.
 
 **No teardown.** `arc archive` does **not** delete the working branch or tear down the worktree: that physical
-teardown stays the integration tail's post-merge cleanup ([`integrate-work-unit.md`][integrate-work-unit] Step 11).
+teardown stays the integration tail's post-merge cleanup ([`integrate-design-unit.md`][integrate-design-unit] Step 11).
 The archive itself is protection-agnostic and runs the same under either cadence.
 
 ### 3) Cohort closeout content — final member only
@@ -107,17 +107,17 @@ origin-linked work unit, since no verb reopens archived work. No mechanical enfo
 
 ## Next step
 
-- **Initial pre-merge archive under `with-integration`:** Return to [`integrate-work-unit.md`][integrate-work-unit]
+- **Initial pre-merge archive under `with-integration`:** Return to [`integrate-design-unit.md`][integrate-design-unit]
   Step 9 — the final integration push covers the candidate tail.
 - **Integration recovery:** Return to the integration resume point that invoked archival.
 - **Post-merge archive under `manual`:** Resume integration Step 11 at teardown.
 
 ## Related workflows
 
-- [`integrate-work-unit.md`][integrate-work-unit] — composition + cadence dispatch; this workflow handles
+- [`integrate-design-unit.md`][integrate-design-unit] — composition + cadence dispatch; this workflow handles
   archival mechanics only.
 
 ---
 
 [work-org]: ../../../../reference/strategies/arc/strategy-work-organization.md
-[integrate-work-unit]: integrate-work-unit.md
+[integrate-design-unit]: integrate-design-unit.md

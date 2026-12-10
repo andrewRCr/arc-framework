@@ -10,14 +10,14 @@ top-to-bottom flow is required.
 
 ## When to Use
 
-- **From [`verify-work-unit.md`][verify] Step 1.** Invoked as a delegated subroutine when the work unit's notes file is
-  not yet reference-ready (`§ Notes File Consolidation`), or when verification's survey finds temporal markers /
+- **From [`verify-design-unit.md`][verify] Step 1.** Invoked as a delegated subroutine when the work unit's notes file
+  is not yet reference-ready (`§ Notes File Consolidation`), or when verification's survey finds temporal markers /
   accumulated scratchpad content in the task list (`§ Task List Temporal-Noise Pass`).
 
 - **Standalone, as needed.** For mid-work tidying when a task list or notes file has accumulated drift that
   hampers session loading or scanning. Genuine need; not part of the strict lifecycle pipeline.
 
-The publication transition (`Active → Integrating`) is owned by [`prepare-work-unit.md`][prepare]; this workflow
+The publication transition (`Active → Integrating`) is owned by [`prepare-design-unit.md`][prepare]; this workflow
 does not touch the meta file's `**State:**` field.
 
 ## Notes File Consolidation
@@ -126,5 +126,5 @@ grep -in "next step\|resume at\|blocked on" tasks-*.md
 
 ---
 
-[prepare]: ../work-unit-lifecycle/prepare-work-unit.md
-[verify]: ../work-unit-lifecycle/verify-work-unit.md
+[prepare]: ../design-unit-lifecycle/prepare-design-unit.md
+[verify]: ../design-unit-lifecycle/verify-design-unit.md

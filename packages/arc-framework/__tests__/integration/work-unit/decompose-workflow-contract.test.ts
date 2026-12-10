@@ -19,11 +19,11 @@ import { indexOfSoftWrappedProse, softWrappedPattern, softWrappedProse } from ".
 import { lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 
 const workflow = readFileSync(
-  new URL("../../../arc/system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md", import.meta.url),
+  new URL("../../../arc/system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md", import.meta.url),
   "utf8",
 );
 const projectWorkflow = readFileSync(
-  new URL("../../../../../.arc/system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md", import.meta.url),
+  new URL("../../../../../.arc/system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md", import.meta.url),
   "utf8",
 );
 

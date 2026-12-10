@@ -251,7 +251,7 @@ Keep it to one line (two for a multi-file scope), wrapped to the 120-char target
 context or task-list completion notes.
 
 _Workflow step pointer: when Next Action resumes a lifecycle workflow, use the literal format
-`<workflow-name> Step <N> — <description>` (for example, "integrate-work-unit Step 1 — push and create PR";
+`<workflow-name> Step <N> — <description>` (for example, "integrate-design-unit Step 1 — push and create PR";
 kebab-case name = filename without `.md`). This is a human resume pointer; typed status determines session phase
 and workflow. Task-list-driven workflows (process-task-loop) skip it; the task list is the pointer._
 
@@ -405,7 +405,7 @@ filter pipeline above for the full case.)
 ## Task List Completion & Transition
 
 **When every task is closed**, use typed status to name the first pending verification, preparation, or integration
-step in Next Action. For an Active unit ready for its first attestation, use `verify-work-unit Step 3 — attest the
+step in Next Action. For an Active unit ready for its first attestation, use `verify-design-unit Step 3 — attest the
 Candidate`. Use Archive Step 1 only after its prerequisites hold, including Integrating state and completed composition.
 
 Archiving clears the session context, both anchors, and `Session Type`, and resets Next Action. WORKING-MEMORY.md
@@ -414,7 +414,7 @@ persists unchanged across the archive boundary — its entries' eviction trigger
 ## Handing Off Mid-Integration — `Integrating`
 
 PR open and awaiting review across the wait: the work unit stays `Integrating` and Next Action points at the integrate
-resume step (`integrate-work-unit Step <N> — <description>`) — the next session resumes there. A PR that merged
+resume step (`integrate-design-unit Step <N> — <description>`) — the next session resumes there. A PR that merged
 during this session is finalized by the § Sync finalize pass, not left here.
 
 ## Handing Off an Archived Unit Awaiting Merge
@@ -427,8 +427,8 @@ Format](#active-wu-handoff-format) describe, skip the handoff write and its lint
 counts as an active-WU handoff. This path writes no session context, so for anything the next session needs that the
 stored state doesn't hold, such as an unresolved check failure or a blocker, propose a `WORKING-MEMORY.md` entry removed
 once that context is resolved. Its **Next session** line names the pending integration step:
-`integrate-work-unit Step 8 — persisted archive recovery`, then Step 10's behind-base reconcile gate and merge, while
-the pull request is open, or `integrate-work-unit Step 11 — post-merge worktree cleanup` once it has merged. When the
+`integrate-design-unit Step 8 — persisted archive recovery`, then Step 10's behind-base reconcile gate and merge, while
+the pull request is open, or `integrate-design-unit Step 11 — post-merge worktree cleanup` once it has merged. When the
 archive ran before any pull request existed, the line says that none exists yet, and the next session asks the Owner how
 to open one.
 
@@ -561,4 +561,4 @@ Dispatch only on its typed state and action:
 [commit-footer]: ../../../methods/commit-footer.md
 [team-coordination]: ../../../../reference/strategies/arc/strategy-team-coordination.md
 [session-ops]: ../../../../reference/strategies/arc/strategy-session-operations.md
-[merged-pr-tail]: ../work-unit-lifecycle/integrate-work-unit.md#10-behind-base-reconcile-gate-and-merge
+[merged-pr-tail]: ../design-unit-lifecycle/integrate-design-unit.md#10-behind-base-reconcile-gate-and-merge

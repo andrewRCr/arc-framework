@@ -172,7 +172,7 @@ describe("CompactionSeed schema", () => {
   });
 
   it("keeps currentWorkflow as soft orientation rather than a path field", () => {
-    expect(isCompactionSeed(seed({ currentWorkflow: "integrate-work-unit Step 4 — review" })))
+    expect(isCompactionSeed(seed({ currentWorkflow: "integrate-design-unit Step 4 — review" })))
       .toBe(true);
   });
 

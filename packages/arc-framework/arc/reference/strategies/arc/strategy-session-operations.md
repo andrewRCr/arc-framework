@@ -66,23 +66,23 @@ a given session. Loaded on-demand when the agent enters the relevant workflow ph
 
 - arc-methods defaults and overrides (decision trees, format specs, classification rubrics)
 - Strategy documents (domain-specific patterns and guidance)
-- Workflow documents (prepare-commits, prepare-work-unit, integrate-work-unit)
+- Workflow documents (prepare-commits, prepare-design-unit, integrate-design-unit)
 
 ### State-Conditional Promotion
 
 Some T3 content becomes near-certain to be needed based on session state available at init time.
 Content meeting these criteria promotes from T3 to the session-init load set:
 
-| Content             | State Signal                                      | Promotes When                           |
-| ------------------- | ------------------------------------------------- | --------------------------------------- |
-| process-task-loop   | `sessionType: execution` with a found task cursor | Executable task work is active          |
-| verify-work-unit    | `sessionType: execution` with `no-open-task`      | Candidate attestation remains           |
-| prepare-work-unit   | Resolved `sessionType: prepublication`            | Private Candidate preparation is active |
-| integrate-work-unit | Resolved `sessionType: integration`               | Public integration is active            |
+| Content               | State Signal                                      | Promotes When                           |
+| --------------------- | ------------------------------------------------- | --------------------------------------- |
+| process-task-loop     | `sessionType: execution` with a found task cursor | Executable task work is active          |
+| verify-design-unit    | `sessionType: execution` with `no-open-task`      | Candidate attestation remains           |
+| prepare-design-unit   | Resolved `sessionType: prepublication`            | Private Candidate preparation is active |
+| integrate-design-unit | Resolved `sessionType: integration`               | Public integration is active            |
 
 Planning and prepublication may retain a task-list pointer without loading execution context. The resolved session
 type and canonical task cursor select the lifecycle workflow. Task detail loads for a resolved open-task cursor
-when the agenda selects the task loop. Execution closeout loads `verify-work-unit` without a strategic task-list
+when the agenda selects the task loop. Execution closeout loads `verify-design-unit` without a strategic task-list
 slice.
 
 ### Probe pattern
@@ -917,9 +917,9 @@ Follow the per-machine setup in the [Interlock Release Wrappers Strategy][interl
 [session-init]: ../../../system/workflows/arc/session-lifecycle/session-init.md
 [session-handoff]: ../../../system/workflows/arc/session-lifecycle/session-handoff.md
 [setup-workflow]: ../../../system/workflows/arc/initial-setup/01_verify-and-configure.md
-[activate-plan]: ../../../system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md
-[activate-wu]: ../../../system/workflows/arc/work-unit-lifecycle/activate-work-unit.md
-[integrate-plan]: ../../../system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md
+[activate-plan]: ../../../system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md
+[activate-wu]: ../../../system/workflows/arc/design-unit-lifecycle/activate-design-unit.md
+[integrate-plan]: ../../../system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md
 [strategy-index]: ../STRATEGY-INDEX.md
 [workflow-authoring]: strategy-workflow-authoring.md
 [config-arch]: strategy-configurability-architecture.md

@@ -12,8 +12,8 @@ override-active: false
 # Method: route-discovered-work
 
 > - **Workflow:** [draft-design.md][draft-design], [create-spec.md][create-spec],
->   [activate-work-unit.md][activate-work-unit], [verify-work-unit.md][verify-work-unit], [drain-inbox.md][drain-inbox],
->   [run-errand.md][run-errand]
+>   [activate-design-unit.md][activate-design-unit], [verify-design-unit.md][verify-design-unit],
+>   [drain-inbox.md][drain-inbox], [run-errand.md][run-errand]
 > - **When:** The drain classifies captures or re-triages picked backlog stubs, `arc-inbox` runs its route-now mode,
 >   `run-errand` routes a concern discovered during an Errand, or the owner's planning pass clears inbound entries at
 >   drafting's readiness exit or spec entry, and personal inbox captures naming the work unit at spec entry,
@@ -245,7 +245,7 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
 [classify-design-unit]: classify-design-unit.md
 [draft-design]: ../workflows/arc/draft-design.md
 [create-spec]: ../workflows/arc/create-spec.md
-[activate-work-unit]: ../workflows/arc/work-unit-lifecycle/activate-work-unit.md
-[verify-work-unit]: ../workflows/arc/work-unit-lifecycle/verify-work-unit.md
+[activate-design-unit]: ../workflows/arc/design-unit-lifecycle/activate-design-unit.md
+[verify-design-unit]: ../workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [drain-inbox]: ../workflows/arc/supplemental/drain-inbox.md
 [run-errand]: ../workflows/arc/supplemental/run-errand.md

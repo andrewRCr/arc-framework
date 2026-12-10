@@ -21,9 +21,9 @@ override-active: false
 
 # Method: code-review
 
-> - **Workflow:** [run-errand][run-errand], [prepare-work-unit][prepare-work-unit],
->   [integrate-work-unit][integrate-work-unit], [deliver-stack][deliver-stack], and the author check in
->   [verify-work-unit][verify-work-unit].
+> - **Workflow:** [run-errand][run-errand], [prepare-design-unit][prepare-design-unit],
+>   [integrate-design-unit][integrate-design-unit], [deliver-stack][deliver-stack], and the author check in
+>   [verify-design-unit][verify-design-unit].
 > - **When:** Reviewing a change set, including a fresh target after approved repairs.
 >
 > - **Contract:** Execute only the caller's typed review action over its exact target. Shared procedures preserve
@@ -417,10 +417,10 @@ coordinates cannot be recovered.
 ---
 
 [run-errand]: ../workflows/arc/supplemental/run-errand.md
-[prepare-work-unit]: ../workflows/arc/work-unit-lifecycle/prepare-work-unit.md
-[integrate-work-unit]: ../workflows/arc/work-unit-lifecycle/integrate-work-unit.md
+[prepare-design-unit]: ../workflows/arc/design-unit-lifecycle/prepare-design-unit.md
+[integrate-design-unit]: ../workflows/arc/design-unit-lifecycle/integrate-design-unit.md
 [deliver-stack]: ../workflows/arc/supplemental/deliver-stack.md
-[verify-work-unit]: ../workflows/arc/work-unit-lifecycle/verify-work-unit.md
+[verify-design-unit]: ../workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [review-model]: review-model.md
 [convergence]: review-model.md#convergence-and-permission
 [re-inspection]: review-model.md#tags-and-the-re-inspection-test

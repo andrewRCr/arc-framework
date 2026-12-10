@@ -17,10 +17,10 @@ const WORKFLOWS = [
     "system",
     "workflows",
     "arc",
-    "work-unit-lifecycle",
-    "integrate-work-unit.md",
+    "design-unit-lifecycle",
+    "integrate-design-unit.md",
   ),
-  join(ROOT, ".arc", "system", "workflows", "arc", "work-unit-lifecycle", "integrate-work-unit.md"),
+  join(ROOT, ".arc", "system", "workflows", "arc", "design-unit-lifecycle", "integrate-design-unit.md"),
 ];
 
 describe("integration current-WU reconcile workflow", () => {

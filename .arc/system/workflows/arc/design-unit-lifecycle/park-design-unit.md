@@ -27,7 +27,7 @@ Read the selected unit's `**State:**` with `arc view meta --for {name}`.
 
 - `Planning` or `Active` → pause.
 - `Integrating` → **stop.** Verify with `arc locus` that the checkout holds the selected unit, then follow the
-  withdrawal steps in [`reopen-work-unit`][reopen] with `arc reopen {name}`. Pause only after withdrawal completes.
+  withdrawal steps in [`reopen-design-unit`][reopen] with `arc reopen {name}`. Pause only after withdrawal completes.
 - A stub is not in flight and never pauses: work it with `arc start {name}` instead.
 
 ### 2) Judgment — the reason and what it waits on
@@ -59,21 +59,21 @@ its removal check passes or releases an anchored one. `arc materialize {name}` g
 
 ## Next step
 
-Resume later with `arc resume {name}` — the [`resume-work-unit`][resume] workflow, the inverse — which clears the
+Resume later with `arc resume {name}` — the [`resume-design-unit`][resume] workflow, the inverse — which clears the
 pause.
 
 ## Related workflows
 
-- [`resume-work-unit`][resume] — the inverse; clears this pause.
-- [`deactivate-work-unit`][deactivate] — the destructive sibling (`abandon`); a pause is the resumable alternative.
-- [`decompose-work-unit`][decompose] — planning-source transform sibling; unlike a pause, it retires the supported
+- [`resume-design-unit`][resume] — the inverse; clears this pause.
+- [`deactivate-design-unit`][deactivate] — the destructive sibling (`abandon`); a pause is the resumable alternative.
+- [`decompose-design-unit`][decompose] — planning-source transform sibling; unlike a pause, it retires the supported
   origin into authored destinations.
-- [`integrate-work-unit`][integrate] — the code-shipping lifecycle exit; contrast with this resumable pause.
+- [`integrate-design-unit`][integrate] — the code-shipping lifecycle exit; contrast with this resumable pause.
 
 ---
 
-[resume]: resume-work-unit.md
-[reopen]: reopen-work-unit.md
-[decompose]: decompose-work-unit.md
-[deactivate]: deactivate-work-unit.md
-[integrate]: integrate-work-unit.md
+[resume]: resume-design-unit.md
+[reopen]: reopen-design-unit.md
+[decompose]: decompose-design-unit.md
+[deactivate]: deactivate-design-unit.md
+[integrate]: integrate-design-unit.md

@@ -41,7 +41,7 @@ check](#inbound-entry-check) first, since a `fold` there can amend it. Then, if 
 authoring time, so resolve each named blocker against live work-unit state (`arc status <slug>`) rather than reading the
 recorded value — a shipped dependency still listed as blocking is the common case. Stop and confirm with the user only
 on a blocker that is genuinely still open — generating tasks against unresolved dependencies produces a plan that can't
-execute. Pre-activation metadata is removed at activation (see `activate-work-unit.md` Step 4), not here — leave the
+execute. Pre-activation metadata is removed at activation (see `activate-design-unit.md` Step 4), not here — leave the
 fields in place during task generation.
 
 **Stage pointer** — no entry write: reaching generate-tasks always passes through `create-spec`, whose finalization
@@ -222,7 +222,7 @@ Recommended, not required — see [task-list-formatting strategy][task-list-form
   then minimize dependencies within each segment
 - When test-first applies, group test and implementation by the segment's mode: by behavior path for `slice`, by
   module or concern for `layer`, and by repeatable transformation batch for `replication`
-- **Always end with a verification phase** — single task pointing to `verify-work-unit.md`. See
+- **Always end with a verification phase** — single task pointing to `verify-design-unit.md`. See
   [task-list-formatting strategy][task-list-formatting] § Verification Phase for conventions
 
 **Save the file.** Create `tasks-{name}.md` at the Finalize destination path with the structural skeleton shape
@@ -280,7 +280,7 @@ control without treating the result as `proportionate`.
 
 Run [`assess-boundary-fit`][arc-methods-abf] against the provisional skeleton: this is the first concrete
 task-scale evidence and is independent of the scale/derivation depth valve. A derivation gap returns to design;
-orthogonal concerns route a complete cut-map to `decompose-work-unit`; a cohesive concern with separable delivery
+orthogonal concerns route a complete cut-map to `decompose-design-unit`; a cohesive concern with separable delivery
 surfaces selects `stays one WU + delivery-plan candidate`. Record the selected outcome and evidence basis in
 existing draft or spec decision prose. After a bounded batch of substantive specification decision writes,
 run [spec-review][spec-review] over the changed contract before proceeding past this procedure's existing boundary.
@@ -373,7 +373,7 @@ surfacing discipline above) when the pass leaves something to decide; otherwise 
 
 A per-phase pre-impl-readiness gate, run **one phase at a time, top-down**: audit the phase, surface its
 findings and any design decisions, confirm before editing when the audit leaves something to decide, then revise
-the phase coherently. The **verification phase is audit-exempt** — its single `verify-work-unit.md` pointer has
+the phase coherently. The **verification phase is audit-exempt** — its single `verify-design-unit.md` pointer has
 nothing to ground.
 
 Run **Audit the phase** → **Surface findings + decisions, confirm what needs deciding** → **Revise the phase
@@ -525,7 +525,7 @@ pre-save checklist and saves it.
 - [ ] 4-space indentation per hierarchy level
 - [ ] Backticks for all technical terms: `field_name`, `ClassName`, `/api/endpoint/`
 - [ ] No time estimates anywhere (no duration emojis, minute counts)
-- [ ] Verification phase as final phase (single task pointing to `verify-work-unit.md`)
+- [ ] Verification phase as final phase (single task pointing to `verify-design-unit.md`)
 - [ ] Delivery member ranges, when present, end in member-scope verification parents assigned through coverage and
       carrying the exact `— validate criteria at member scope` suffix; they add no phase and stay distinct from the
       sole terminal work-unit verification task
@@ -632,7 +632,7 @@ move needs no field edit.
 
 ## Next Step
 
-**→ [activate-work-unit.md][activate-work-unit]** — Flip `**State:**` to `Active` and create the work branch
+**→ [activate-design-unit.md][activate]** — Flip `**State:**` to `Active` and create the work branch
 `<type>/<name>`. Implementation begins on it.
 
 Activation can be deferred if planning ahead. Activate when implementation is about to begin.
@@ -651,7 +651,7 @@ Activation can be deferred if planning ahead. Activate when implementation is ab
 [task-audit]: ../../methods/task-audit.md
 [spec-review]: ../../methods/spec-review.md
 [template-tasks]: ../../../reference/templates/arc/design-unit/template-tasks.md
-[activate-work-unit]: work-unit-lifecycle/activate-work-unit.md
+[activate]: design-unit-lifecycle/activate-design-unit.md
 [source-grounding]: ../../methods/source-grounding.md
 [verification-review]: ../../methods/verification-review.md#author-criteria-walk
 [route-discovered-work]: ../../methods/route-discovered-work.md

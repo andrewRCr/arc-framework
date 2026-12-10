@@ -310,7 +310,7 @@ describe("framework sync (self-hosting drift check)", () => {
       "system/methods/review-triage.md",
       "system/methods/validate-criteria.md",
       "system/workflows/arc/supplemental/run-errand.md",
-      "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     ];
 
     for (const path of paths) {

@@ -159,7 +159,7 @@ describe("resolveTaskListCursor", () => {
       "",
       "## **Phase 7:** Verification",
       "",
-      "### `[ ]` **7.1 Complete verification** — load and follow `verify-work-unit.md`",
+      "### `[ ]` **7.1 Complete verification** — load and follow `verify-design-unit.md`",
     ]));
 
     expect(result).toEqual({

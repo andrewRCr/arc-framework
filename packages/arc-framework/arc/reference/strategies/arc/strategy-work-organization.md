@@ -220,7 +220,7 @@ signal, not a retrospective effort tally.
 ### Readiness rule
 
 For backlog work, entry into `planned` is the [readiness ladder](#readiness-ladder)'s forcing point for a resolved
-`Class`. The weight signal must exist before the start decision. The [promote-work-unit][promote-work-unit] workflow
+`Class`. The weight signal must exist before the start decision. The [promote-design-unit][promote-design-unit] workflow
 uses the [classify-design-unit][classify-design-unit] method to make the estimate.
 
 ### Planning depth and spec forms
@@ -483,12 +483,12 @@ The four phase values below trace the work unit's progress.
 
 ### State Enum
 
-| Value         | Set By                                          | Meaning                                                                      |
-| ------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
-| `Planning`    | [init-work-unit][init-work-unit]                | Spec and task list being authored; task execution not yet begun              |
-| `Active`      | [activate-work-unit][activate-work-unit] Step 3 | Implementation or private preparation underway; publication has not begun    |
-| `Integrating` | [prepare-work-unit][prepare-work-unit] Step 3   | Publication/public integration underway until the archive transition         |
-| `Shipped`     | [archive-work-unit][archive-work-unit]          | Archived final form; the default cadence may retain an incomplete merge tail |
+| Value         | Set By                                              | Meaning                                                                      |
+| ------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `Planning`    | [init-design-unit][init-design-unit]                | Spec and task list being authored; task execution not yet begun              |
+| `Active`      | [activate-design-unit][activate-design-unit] Step 3 | Implementation or private preparation underway; publication has not begun    |
+| `Integrating` | [prepare-design-unit][prepare-design-unit] Step 3   | Publication/public integration underway until the archive transition         |
+| `Shipped`     | [archive-design-unit][archive-design-unit]          | Archived final form; the default cadence may retain an incomplete merge tail |
 
 With the default `archive.cadence: with-integration`, archival records `Shipped` before the final push and merge.
 Under `manual`, the work unit stays `Integrating` through merge and becomes `Shipped` when archive runs afterward.
@@ -500,10 +500,10 @@ rungs can carry the same `Planning` phase.
 
 - **`provisional`** — pre-commitment thinking, projected under `backlog/provisional/`. `Class` may be `[TBD]`.
 - **`planned`** — candidates for the ready list, projected under `backlog/planned/`. Entry here is the forcing point
-  for a resolved `Class` (`Light` / `Heavy` / `Novel`). The [promote-work-unit][promote-work-unit] workflow uses
+  for a resolved `Class` (`Light` / `Heavy` / `Novel`). The [promote-design-unit][promote-design-unit] workflow uses
   [classify-design-unit][classify-design-unit] to make that estimate. Dependencies determine readiness.
-- **`active`** — the work unit has started. [init-work-unit][init-work-unit] takes a planned stub to active placement,
-  where the holding checkout projects its files.
+- **`active`** — the work unit has started. [init-design-unit][init-design-unit] takes a planned stub to active
+  placement, where the holding checkout projects its files.
 
 Resolve `Class` before the work unit becomes a start candidate, so the weight signal is available before activation.
 
@@ -614,7 +614,7 @@ project's commit-format type set regardless of the branch's prefix.
 Discovery, drafting, spec authoring, and task generation can run in a checkout without a work branch. A spawned
 `arc start` claims a new worktree detached at the configured base's tip. `arc start --here` claims the current
 checkout and leaves its `HEAD` where it stands. The partial-protection workflow proceeds from the base checkout.
-See [init-work-unit][init-work-unit] for execution modes.
+See [init-design-unit][init-design-unit] for execution modes.
 
 At activation ARC creates the requested work branch at the base's tip when the checkout is detached or on base.
 From any other branch, it takes over that branch. A branch already linked to the work unit keeps its name if its
@@ -624,7 +624,7 @@ renaming it if they differ.
 
 Activation refuses if another local branch holds the target name, if another work item links the branch to be taken
 over, or if a detached checkout holds commits beyond the known base refs. The refusal explains how to preserve the
-work. See [activate-work-unit][activate-work-unit] for the activation workflow.
+work. See [activate-design-unit][activate-design-unit] for the activation workflow.
 
 ### Single branch per work unit
 
@@ -757,13 +757,13 @@ which keeps the purpose in one place as the design develops.
 
 `arc archive` records an `Integrating` work unit as `Shipped` and places its records in the store's dated archive.
 The archive operation retains item history and attempts to publish the archived state. The integration workflow
-handles code delivery and physical teardown separately. See [archive-work-unit][archive-work-unit] for the operation
+handles code delivery and physical teardown separately. See [archive-design-unit][archive-design-unit] for the operation
 and its recovery path.
 
 ### Sweep-as-you-go default
 
-`archive.cadence` in `arc-config.yml` sets when the [integrate-work-unit][integrate-work-unit] workflow dispatches the
-same store operation:
+`archive.cadence` in `arc-config.yml` sets when the [integrate-design-unit][integrate-design-unit] workflow dispatches
+the same store operation:
 
 - **`with-integration`** (default) — archive inline after the closeout is composed and saved, before the final push and
   merge. A work unit can be `Shipped` in the store while its PR awaits merge.
@@ -1105,13 +1105,13 @@ guidance.
 [concurrent-work]: strategy-concurrent-work.md
 [state-storage]: strategy-state-storage.md
 [run-errand]: ../../../system/workflows/arc/supplemental/run-errand.md
-[init-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md
-[promote-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/promote-work-unit.md
+[init-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md
+[promote-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/promote-design-unit.md
 [classify-design-unit]: ../../../system/methods/classify-design-unit.md
-[activate-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/activate-work-unit.md
-[prepare-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md
-[integrate-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md
-[archive-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/archive-work-unit.md
+[activate-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/activate-design-unit.md
+[prepare-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md
+[integrate-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md
+[archive-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/archive-design-unit.md
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
 [branch-format-method]: ../../../system/methods/branch-format.md
 [commit-footer-method]: ../../../system/methods/commit-footer.md

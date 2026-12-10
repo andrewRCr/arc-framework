@@ -77,7 +77,7 @@ async function expectPushedDescriptionUpkeep(workflow: string): Promise<string> 
 describe("shared code-review workflow contracts", () => {
   it("routes frontline and local review through the public advisory command surface", async () => {
     const paths = [
-      ["system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md", /targeted[\s\S]*focused[\s\S]*full/iu],
+      ["system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md", /targeted[\s\S]*focused[\s\S]*full/iu],
       ["system/workflows/arc/supplemental/run-errand.md", /supplemental[\s\S]*fresh/iu],
     ] as const;
     for (const [path, applicabilityPattern] of paths) {
@@ -101,7 +101,7 @@ describe("shared code-review workflow contracts", () => {
           : /local (?:attest|resume)|review reduce/u.test(command) ? operation : packaged;
         expect(home).toContain(command);
       }
-      if (path.includes("prepare-work-unit")) {
+      if (path.includes("prepare-design-unit")) {
         expect(packaged).toContain("`nextAction.command`");
         expect(packaged).toContain("`nextAction.request`");
         expect(packaged).toContain("`nextAction.authorizationRequest`");
@@ -135,7 +135,7 @@ describe("shared code-review workflow contracts", () => {
   });
 
   it("settles a verified Candidate fix before Candidate re-root", async () => {
-    const path = "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md";
+    const path = "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md";
     const [packaged, project] = await Promise.all([
       readRepositoryFile(`packages/arc-framework/arc/${path}`),
       readRepositoryFile(`.arc/${path}`),
@@ -168,8 +168,8 @@ describe("shared code-review workflow contracts", () => {
   });
 
   it("commits nothing for convergence through returned prepublication re-entry", async () => {
-    const preparePath = "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md";
-    const verifyPath = "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md";
+    const preparePath = "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md";
+    const verifyPath = "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md";
     const [packagedPrepare, projectPrepare, packagedVerify, projectVerify] = await Promise.all([
       readRepositoryFile(`packages/arc-framework/arc/${preparePath}`),
       readRepositoryFile(`.arc/${preparePath}`),
@@ -218,7 +218,7 @@ describe("shared code-review workflow contracts", () => {
     for (const path of [
       "system/workflows/arc/supplemental/run-errand.md",
       "system/workflows/arc/supplemental/deliver-stack.md",
-      "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     ]) {
       const [packaged, project] = await Promise.all([
         readRepositoryFile(`packages/arc-framework/arc/${path}`), readRepositoryFile(`.arc/${path}`),
@@ -261,7 +261,7 @@ describe("shared code-review workflow contracts", () => {
   it("executes mixed hosted settlement phases in the command-projected order", async () => {
     for (const path of [
       "packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md",
-      "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     ]) {
       const workflow = await readRepositoryFile(path);
       const settlement = await sharedSection(workflow, "hosted-settlement");
@@ -295,7 +295,7 @@ describe("shared code-review workflow contracts", () => {
   it("re-enters retained hosted findings without spending a replacement review", async () => {
     const paths = [
       "packages/arc-framework/arc/system/workflows/arc/supplemental/deliver-stack.md",
-      "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     ];
     for (const path of paths) {
       const workflow = await readRepositoryFile(path);
@@ -311,7 +311,7 @@ describe("shared code-review workflow contracts", () => {
   it("keeps producer-backed response choreography in every default caller", async () => {
     const [prepare, errand] = await Promise.all([
       readRepositoryFile(
-        "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+        "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
       ),
       readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md"),
     ]);
@@ -324,7 +324,7 @@ describe("shared code-review workflow contracts", () => {
   it("keeps author self-review on the direct non-producer triage path", async () => {
     const [selfReview, verification, method] = await Promise.all([
       readRepositoryFile("packages/arc-framework/arc/system/methods/code-review-author.md"),
-      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"),
+      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"),
       readCodeMethod(),
     ]);
     expect(selfReview).toContain("code-review.md#author-check");
@@ -340,9 +340,9 @@ describe("shared code-review workflow contracts", () => {
   it("routes approved delivery-member fixes through the exact driver-owned authoring locus", async () => {
     const [packaged, project] = await Promise.all([
       readRepositoryFile(
-        "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+        "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
       ),
-      readRepositoryFile(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      readRepositoryFile(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
     ]);
     expect(project).toBe(packaged);
     expect(packaged).toMatch(
@@ -357,11 +357,11 @@ describe("shared code-review workflow contracts", () => {
   it("carries an explicit standard-review provider through both review lifecycles", async () => {
     const [prepare, errand, integrate] = await Promise.all([
       readRepositoryFile(
-        "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+        "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
       ),
       readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md"),
       readRepositoryFile(
-        "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+        "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
       ),
     ]);
 
@@ -377,7 +377,7 @@ describe("shared code-review workflow contracts", () => {
   });
 
   it("refreshes ordinary and terminal delivery descriptions before review re-entry", async () => {
-    const integration = await readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md");
+    const integration = await readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md");
     expect(integration).toContain("    - pull-request-format");
     const review = sectionBetween(integration, "### 2) Review iteration", "## Phase 2:");
     expect(review).toContain("[code-hosted-settlement]");

@@ -252,7 +252,7 @@ forms.
 
 **Location.** Save the canonical spec in the store beside the work unit's meta and companions. It projects in the
 backlog for a pre-start stub and in the holding checkout's active projection for a started unit. Spawned planning
-runs detached at base. In-place planning keeps the checkout's existing HEAD. [Activation][activate-work-unit]
+runs detached at base. In-place planning keeps the checkout's existing HEAD. [Activation][activate-design-unit]
 records the move from Planning to Active and establishes the work branch, creating it at the base tip from a
 detached or base checkout and selecting the work branch as described in [Work Organization][work-org].
 
@@ -339,7 +339,7 @@ course-correction is still cheap.
 [state-storage]: strategy-state-storage.md
 [draft-design]: ../../../system/workflows/arc/draft-design.md
 [create-spec]: ../../../system/workflows/arc/create-spec.md
-[activate-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/activate-work-unit.md
+[activate-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/activate-design-unit.md
 [resolve-planning-depth]: ../../../system/methods/resolve-planning-depth.md
 [classify-design-unit]: ../../../system/methods/classify-design-unit.md
 [template-draft]: ../../templates/arc/design-unit/template-draft.md

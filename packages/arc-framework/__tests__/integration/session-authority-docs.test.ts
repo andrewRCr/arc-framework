@@ -143,7 +143,7 @@ describe("session authority documentation", () => {
   it("points a just-closed Active unit to attestation when its first Candidate is pending", async () => {
     for (const base of arcRoots) {
       const transition = section(await readHandoff(base), "Task List Completion & Transition");
-      expect(transition).toMatch(/\b(?:verify-work-unit\s+Step\s+3|arc\s+attest)\b/u);
+      expect(transition).toMatch(/\b(?:verify-design-unit\s+Step\s+3|arc\s+attest)\b/u);
       expect(transition).toMatch(/Archive Step 1[\s\S]*prerequisites/u);
     }
   });

@@ -143,7 +143,7 @@ describe("arc delivery", () => {
       readFile(resolve(import.meta.dirname, "../../arc/system/workflows/arc/supplemental/deliver-stack.md"), "utf8"),
       readFile(resolve(
         import.meta.dirname,
-        "../../arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+        "../../arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
       ), "utf8"),
     ]);
     const invocationsByWorkflow = workflows.map(

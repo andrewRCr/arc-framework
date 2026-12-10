@@ -6,7 +6,7 @@ audience: collaborative (human and agent)
 # Workflow: Deactivate Work Unit
 
 Reverses an activation when no task work has executed and nothing has merged. Two variants: return the WU to Planning
-(inverse of [`activate-work-unit.md`][activate]), or abandon it entirely (its records removed, its branch reaped).
+(inverse of [`activate-design-unit.md`][activate]), or abandon it entirely (its records removed, its branch reaped).
 
 **When to use:** A WU was activated, but circumstances changed before any task execution — priorities shifted, the
 design needs rework, the feature was cancelled. The activation itself is the only thing to undo.
@@ -69,7 +69,7 @@ reports unshared work. `{name}` defaults to the current checkout's WU.
 
 ### 1) Withdraw or close the PR
 
-If the source is `Integrating` (Case B), follow the withdrawal in [`reopen-work-unit`][reopen] from the source's own
+If the source is `Integrating` (Case B), follow the withdrawal in [`reopen-design-unit`][reopen] from the source's own
 checkout, in the default close mode. When the source is Active and its PR is closed, go directly to Step 2.
 
 For an Active source with an open PR, close it before abandoning:
@@ -111,7 +111,7 @@ committed work exists and its fate is the operator's call. A WU in `**State:** I
 review) is the live form of this case. The operator chooses one of the following paths.
 
 - **Integrate the partial scope.** The work done so far stands on its own and is worth shipping. Run
-  [`integrate-work-unit.md`][integrate] from the WU branch; the completed scope merges through the normal PR
+  [`integrate-design-unit.md`][integrate] from the WU branch; the completed scope merges through the normal PR
   path. Drop any unstarted scope from the task list (defer those tasks with `arc task defer <id>` and a note) or carry
   it into a follow-up WU.
 - **Abandon with history loss.** The work is not worth keeping. This is Case A-delete with committed work
@@ -139,6 +139,6 @@ planning in the same checkout at the stage `**Current Workflow:**` names (Case A
 
 ---
 
-[activate]: activate-work-unit.md
-[integrate]: integrate-work-unit.md
-[reopen]: reopen-work-unit.md
+[activate]: activate-design-unit.md
+[integrate]: integrate-design-unit.md
+[reopen]: reopen-design-unit.md

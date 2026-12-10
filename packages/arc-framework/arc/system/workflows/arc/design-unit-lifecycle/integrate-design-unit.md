@@ -21,8 +21,8 @@ tail.
 
 > [!NOTE]
 > **WU still Active?** If it carries a Candidate, run
-> [`prepare-work-unit.md`](prepare-work-unit.md). Without a Candidate, finish
-> [`verify-work-unit.md`](verify-work-unit.md).
+> [`prepare-design-unit.md`](prepare-design-unit.md). Without a Candidate, finish
+> [`verify-design-unit.md`](verify-design-unit.md).
 
 **Two timing phases inside one PR:**
 
@@ -40,7 +40,7 @@ tail.
 `Integrating` is a suspendable point: a session can enter after `arc publish`, hand off across the review wait,
 and a later session or machine re-enters here. Resolve the current state with
 `arc status {name} --json`. An `active` result has not crossed the publication boundary and returns to
-[`prepare-work-unit.md`](prepare-work-unit.md); `integrating` resumes this workflow; `shipped` can be an
+[`prepare-design-unit.md`](prepare-design-unit.md); `integrating` resumes this workflow; `shipped` can be an
 already-swept candidate whose PR or post-merge tail remains incomplete.
 
 On interruption, re-enter delivery status only through the public typed protocol. Resume an operation with its
@@ -98,10 +98,10 @@ Before selecting the merged-PR tail, verify the meta contains Completion Notes a
 `with-integration`, the resolver reports `shipped` in `completed`. A merged PR proves only that the merge ran, not that
 composition or archival ran. If a required product is absent, preserve the branch and worktree and do not invoke
 `arc teardown`. Write the missing composition into the meta and save it with `arc save`, running `arc check increment`
-first while the meta is not yet archived, and run [`archive-work-unit.md`][archive-work-unit] under `with-integration`
-when the archive has not run. Under `manual`, the archive awaits its own invocation, as Step 11 describes. Before a
-merged `with-integration` resume enters the Step 10 tail, use Step 8's archive recovery route if completion of archive
-publication or cohort Closeout is unconfirmed.
+first while the meta is not yet archived, and run [`archive-design-unit.md`][archive-design-unit] under
+`with-integration` when the archive has not run. Under `manual`, the archive awaits its own invocation, as Step 11
+describes. Before a merged `with-integration` resume enters the Step 10 tail, use Step 8's archive recovery route if
+completion of archive publication or cohort Closeout is unconfirmed.
 
 The push action starts with the review copy. In the checkout that has `{branch}` checked out, check for a staged
 modification of the review copy that local HEAD already tracks:
@@ -110,8 +110,8 @@ modification of the review copy that local HEAD already tracks:
 git diff --cached --name-only --diff-filter=M HEAD -- .arc/specs/{name}/spec-{name}.md
 ```
 
-When it lists the copy, commit only that path as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when no
-attestation reported `designExport`, and take `{head-sha}` from the resulting branch head.
+When it lists the copy, commit only that path as [`verify-design-unit.md`](verify-design-unit.md) Step 3 does, even when
+no attestation reported `designExport`, and take `{head-sha}` from the resulting branch head.
 
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `-u origin {branch}`.
@@ -262,7 +262,7 @@ authoring.
 
 A Candidate-bound private-member fix instead returns `ready-to-fix / apply-fix` with `payload.authoring`. Author
 only at that exact active work-unit checkout, ref, and head; follow the Candidate response path in
-[`prepare-work-unit.md`](prepare-work-unit.md), and reconstruct the delivery suffix only after Candidate advance as
+[`prepare-design-unit.md`](prepare-design-unit.md), and reconstruct the delivery suffix only after Candidate advance as
 the returned `deliverySuffixReconstruction` directs. A `ready-to-fix` response without `authoring` remains the
 ordinary singleton route and never substitutes for the delivery-owned controller.
 
@@ -436,7 +436,7 @@ See [DEV-RULES.ARC][dev-rules-arc] § Commit format and the [`commit-footer` met
 
 Read `archive.cadence` from [`arc-config.yml`][arc-config]:
 
-- **`with-integration`** (default): Invoke [`archive-work-unit.md`][archive-work-unit] inline. Its `arc archive`
+- **`with-integration`** (default): Invoke [`archive-design-unit.md`][archive-design-unit] inline. Its `arc archive`
   write flips `Integrating → Shipped`, moves the work unit's records to their dated archive placement, records the
   logical `Branch → [none]` and the `PR URL` / `Completed` finalize facts (sourcing the PR URL from this ceremony's
   open PR), and closes any cohort this work unit completes. Physical branch/worktree teardown is **not** archive's:
@@ -445,7 +445,7 @@ Read `archive.cadence` from [`arc-config.yml`][arc-config]:
   Step 11 does not run it.
 
 **Persisted archive recovery:** When the same work unit is already Shipped in completed placement, enter the
-recovery route in [`archive-work-unit.md`][archive-work-unit]. Require a successful archive report and save any
+recovery route in [`archive-design-unit.md`][archive-design-unit]. Require a successful archive report and save any
 outstanding Closeout at each reported cohort path before resuming. An open PR returns to Step 10. A merged PR
 returns to the merged-at-head tail below.
 
@@ -548,7 +548,7 @@ and the ordinary attestation commit and push contracts, then continue with the l
 invoke the returned `locus.nextAction.command` and follow that ordinary pre-publication procedure. At
 `candidate-publish-ready`, invoke `arc publish {name} --json`; require its idempotent `unchanged` result, then complete
 the already-open Step 2 review for any carried reservation. After an attestation on this route, check for a staged
-change to the review copy as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when `designExport` is
+change to the review copy as [`verify-design-unit.md`](verify-design-unit.md) Step 3 does, even when `designExport` is
 absent, and commit and push it when one is staged:
 
 > [!CAUTION]
@@ -699,9 +699,9 @@ non-delivery work unit.
 ### 11) Post-merge worktree cleanup
 
 Under `manual`, the archive awaits its own invocation: stop after delivery closeout, keeping the checkout, and report
-that [`archive-work-unit.md`][archive-work-unit] runs when it is invoked for this work unit; that workflow resumes here
-at teardown once the archive and any reported cohort Closeout are complete. Under `with-integration`, archival completes
-before merge.
+that [`archive-design-unit.md`][archive-design-unit] runs when it is invoked for this work unit; that workflow resumes
+here at teardown once the archive and any reported cohort Closeout are complete. Under `with-integration`, archival
+completes before merge.
 
 After archival and delivery closeout succeed, run `arc teardown <wu-name>` under the pre-merge
 `integration-interlock` approval. This is the **physical** branch/worktree teardown the archive (Step 8) leaves: it
@@ -744,9 +744,9 @@ merged outside an attended ceremony. The pass is a no-op when there are no candi
 
 ## Related workflows
 
-- [`reopen-work-unit.md`](reopen-work-unit.md) — the inverse; Integrating → Active (withdraw from review).
-- [`prepare-work-unit.md`](prepare-work-unit.md) — preceding private-review ceremony; Active → Integrating.
-- [`archive-work-unit.md`](archive-work-unit.md) — cadence-invariant archival; invoked inline under
+- [`reopen-design-unit.md`](reopen-design-unit.md) — the inverse; Integrating → Active (withdraw from review).
+- [`prepare-design-unit.md`](prepare-design-unit.md) — preceding private-review ceremony; Active → Integrating.
+- [`archive-design-unit.md`](archive-design-unit.md) — cadence-invariant archival; invoked inline under
   `with-integration` or explicitly under `manual`.
 
 ---
@@ -755,7 +755,7 @@ merged outside an attended ceremony. The pass is a no-op when there are no candi
 [assess-evidence-applicability]: ../../../methods/assess-evidence-applicability.md
 [commit-footer]: ../../../methods/commit-footer.md
 [pull-request-format]: ../../../methods/pull-request-format.md
-[archive-work-unit]: archive-work-unit.md
+[archive-design-unit]: archive-design-unit.md
 [session-handoff-finalize]: ../session-lifecycle/session-handoff.md#same-session-finalize-pass
 [create-spec]: ../create-spec.md
 [arc-config]: ../../../arc-config.yml

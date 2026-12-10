@@ -140,7 +140,7 @@ describe("init", () => {
     }
 
     const decomposeWorkflow = await readFile(
-      join(tmpDir, ".arc", "system", "workflows", "arc", "work-unit-lifecycle", "decompose-work-unit.md"),
+      join(tmpDir, ".arc", "system", "workflows", "arc", "design-unit-lifecycle", "decompose-design-unit.md"),
       "utf-8",
     );
     const authoringIndex = decomposeWorkflow.indexOf("## 4. Author every reported destination");

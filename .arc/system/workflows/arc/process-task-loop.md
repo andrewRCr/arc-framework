@@ -314,12 +314,12 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
              `Commit and proceed` (when `arc.commitInterlock ∈ {on-task-approval, on-workflow}`).
            - **Target:** `to the required delivery-member commit` when item 3 awaits an exact commit; otherwise
              `to Task X.Y` (next task in phase) · `to Phase N+1, Task N+1.1` (current task ends the phase) ·
-             `to prepare-work-unit` (verification complete — execution end). Do not name later work while the member
+             `to prepare-design-unit` (verification complete — execution end). Do not name later work while the member
              scale closeout remains deferred.
        - **Response semantics:** Short affirmative ("y", "yes", "ok") as first word advances.
          Under `Commit and proceed`, the affirmative covers both halves; `y; <redirect>` keeps
          the commit and replaces only the advancement target (handoff, deferred range, and
-         prepare-work-unit are all valid retargets). A redirect that questions just-finished work
+         prepare-design-unit are all valid retargets). A redirect that questions just-finished work
          (`y; hold the commit`, `y; revisit X first`) breaks the bundle — pause and ask.
        - **Implied permission:** User approval ("looks good", "proceed") implies permission to
          continue to the next task UNLESS explicitly stated otherwise. Address any stated concerns
@@ -406,14 +406,14 @@ Every task list ends with a verification phase — a single task that points to 
 verification workflow. Load the workflow and follow it; the task description is a pointer,
 not a standalone instruction.
 
-**→ [verify-work-unit.md](work-unit-lifecycle/verify-work-unit.md)** ← Load and follow for the verification task
+**→ [verify-design-unit.md](design-unit-lifecycle/verify-design-unit.md)** ← Load and follow for the verification task
 
 ## Next Step
 
 When all tasks are marked complete and the verification phase has passed, proceed to Candidate preparation:
 
-**→ [prepare-work-unit.md](work-unit-lifecycle/prepare-work-unit.md)** — Private review, convergence, and the
-publication transition. Public integration follows through `integrate-work-unit.md` after `arc publish`.
+**→ [prepare-design-unit.md](design-unit-lifecycle/prepare-design-unit.md)** — Private review, convergence, and the
+publication transition. Public integration follows through `integrate-design-unit.md` after `arc publish`.
 
 ## Incidental Work Management
 

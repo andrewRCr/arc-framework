@@ -17,7 +17,7 @@ override-active: false
 > - **Contract:** Given the latest planning authority and its current boundary evidence, return exactly one outcome:
 >   **"stays one WU"**, a **cut-map**, or **"stays one WU + delivery-plan candidate"**. Orthogonality decides
 >   concern count; sizing and deliverable multiplicity prompt the read and distinguish delivery topology, but raw
->   size never decides a cut. `decompose-work-unit` consumes the cut-map; slice-aware authoring consumes the delivery
+>   size never decides a cut. `decompose-design-unit` consumes the cut-map; slice-aware authoring consumes the delivery
 >   candidate. This method _decides_ only — it neither restructures nor publishes or binds delivery state. The full
 >   model lives in [strategy-work-organization][work-org] § Cohorts; this is the single boundary-decision home paired
 >   with [classify-design-unit][classify-design-unit] (the lower-bound Errand-vs-WU test).
@@ -38,7 +38,7 @@ gated on design maturity, and return one of the three outcomes below.
 1. **stays one WU** — one cohesive concern with no material separable-delivery signal. This is the default and is
    advisory-silent on borderline evidence.
 2. **cut-map** — orthogonal concerns whose pieces are independently deliverable, ownable, and WU-worthy. Return the
-   complete author-owned cut-map below; `decompose-work-unit` owns the transform.
+   complete author-owned cut-map below; `decompose-design-unit` owns the transform.
 3. **stays one WU + delivery-plan candidate** — one cohesive concern whose distinct deliverables or independently
    reviewable surfaces warrant slice-aware authoring without changing the concern boundary.
 
@@ -145,7 +145,7 @@ its own command mode, and the core retirement transform remains unchanged. A ret
 source unit into declared destinations or reasoned drops and retires the origin. An extraction cut-map may instead
 keep units under `retained-origin`; the surviving origin is their owner and logical anchor, not another destination.
 
-Producing the cut-map ends this method's job — it _decides_, it never executes the cut. `decompose-work-unit`
+Producing the cut-map ends this method's job — it _decides_, it never executes the cut. `decompose-design-unit`
 consumes the cut-map and runs the transform.
 
 ---

@@ -135,7 +135,7 @@ export function resolveLoadSetManifest(input: LoadSetProjectionInput): LoadSetMa
 
   if (input.sessionType === "execution" || input.sessionType === "integration") {
     if (workUnitStage === "verification-closeout") {
-      entries.push(full(`${workflowRoot}/arc/work-unit-lifecycle/verify-work-unit.md`));
+      entries.push(full(`${workflowRoot}/arc/design-unit-lifecycle/verify-design-unit.md`));
     } else if (workUnitStage === "task-work" || input.sessionType === "execution") {
       if (input.taskListPath !== null) {
         entries.push(partialStrategic(input.taskListPath));
@@ -145,12 +145,12 @@ export function resolveLoadSetManifest(input: LoadSetProjectionInput): LoadSetMa
   }
 
   if (input.sessionType === "prepublication") {
-    entries.push(full(`${workflowRoot}/arc/work-unit-lifecycle/prepare-work-unit.md`));
+    entries.push(full(`${workflowRoot}/arc/design-unit-lifecycle/prepare-design-unit.md`));
   }
 
   if (input.sessionType === "integration"
     && (workUnitStage === null || workUnitStage === "delivery-correction")) {
-    entries.push(full(`${workflowRoot}/arc/work-unit-lifecycle/integrate-work-unit.md`));
+    entries.push(full(`${workflowRoot}/arc/design-unit-lifecycle/integrate-design-unit.md`));
   }
 
   if (input.cohortDocPath !== null) {

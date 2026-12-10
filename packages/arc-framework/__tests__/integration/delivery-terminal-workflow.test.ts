@@ -10,8 +10,8 @@ const root = resolve(import.meta.dirname, "../../../..");
 describe("delivery terminal integration handoff", () => {
   it("keeps package/project parity and one checkpoint interlock before merge and cleanup", async () => {
     const [packaged, installed] = await Promise.all([
-      readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8"),
-      readFile(resolve(root, ".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8"),
+      readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
+      readFile(resolve(root, ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
     ]);
     expect(installed).toBe(packaged);
     expect(packaged).not.toContain("    - validate-criteria");
@@ -49,10 +49,10 @@ describe("delivery terminal integration handoff", () => {
     expect(inline).toBeGreaterThan(dispatch);
     expect(deferred).toBeGreaterThan(inline);
     expect(deferred).toBeLessThan(merge);
-    expect(packaged.slice(inline, deferred)).toContain("archive-work-unit.md");
+    expect(packaged.slice(inline, deferred)).toContain("archive-design-unit.md");
 
     const postMerge = packaged.indexOf("### 11) Post-merge worktree cleanup");
-    const standaloneArchive = packaged.indexOf("archive-work-unit.md", postMerge);
+    const standaloneArchive = packaged.indexOf("archive-design-unit.md", postMerge);
     expect(postMerge).toBeGreaterThan(deliveryCloseout);
     expect(standaloneArchive).toBeGreaterThan(postMerge);
     expect(standaloneArchive, "Manual cadence must invoke standalone archival before physical teardown")
@@ -72,22 +72,22 @@ describe("delivery terminal integration handoff", () => {
   it("dispatches canonical delivery intent before singleton resolution or push", async () => {
     const [packaged, installed, preparation, installedPreparation] = await Promise.all([
       readFile(
-        resolve(root, "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+        resolve(root, "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
         "utf8",
       ),
-      readFile(resolve(root, ".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8"),
+      readFile(resolve(root, ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
       readFile(
-        resolve(root, "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"),
+        resolve(root, "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"),
         "utf8",
       ),
-      readFile(resolve(root, ".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"), "utf8"),
+      readFile(resolve(root, ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"), "utf8"),
     ]);
     expect(installed).toBe(packaged);
     expect(installedPreparation).toBe(preparation);
     const prePublication = preparation.indexOf("arc review pre-publication <wu>");
     const reservation = indexOfSoftWrappedProse(preparation, "hosted-first reservation", prePublication);
     const publication = preparation.indexOf("arc publish {name} --json", reservation);
-    const integrationHandoff = indexOfSoftWrappedProse(preparation, "Then load [`integrate-work-unit.md`]", publication);
+    const integrationHandoff = indexOfSoftWrappedProse(preparation, "Then load [`integrate-design-unit.md`]", publication);
     const status = packaged.indexOf("arc status {name} --json");
     const inspect = packaged.indexOf("arc delivery entry inspect -");
     const singletonResolution = packaged.indexOf("arc review change-request resolve --head-ref");

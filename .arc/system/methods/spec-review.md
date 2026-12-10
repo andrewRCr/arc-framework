@@ -12,7 +12,7 @@ override-active: false
 # Method: spec-review
 
 > - **Workflow:** [planning-review](planning-review.md), [create-spec.md][create-spec],
->   [generate-tasks.md][generate-tasks], [decompose-work-unit.md][decompose-work-unit], and
+>   [generate-tasks.md][generate-tasks], [decompose-design-unit.md][decompose-design-unit], and
 >   [amend-design.md][amend-design].
 > - **When:** A new specification set or a bounded batch of substantive changes to any existing specification is
 >   ready for its existing approval or release boundary.
@@ -115,7 +115,7 @@ rationale and surface any gap at the finalization stop.
 
 [create-spec]: ../workflows/arc/create-spec.md
 [generate-tasks]: ../workflows/arc/generate-tasks.md
-[decompose-work-unit]: ../workflows/arc/work-unit-lifecycle/decompose-work-unit.md
+[decompose-design-unit]: ../workflows/arc/design-unit-lifecycle/decompose-design-unit.md
 [amend-design]: ../workflows/arc/supplemental/amend-design.md
 [source-grounding]: source-grounding.md
 [assess-draft-readiness]: assess-draft-readiness.md

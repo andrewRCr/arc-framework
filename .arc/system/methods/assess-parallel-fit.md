@@ -6,7 +6,7 @@ override-active: false
 
 # Method: assess-parallel-fit
 
-> - **Workflow:** [in-flight-scope-check.md][in-flight-scope-check], [activate-work-unit.md][activate-work-unit],
+> - **Workflow:** [in-flight-scope-check.md][in-flight-scope-check], [activate-design-unit.md][activate-design-unit],
 >   [run-errand.md][run-errand], [discover-next-work.md][discover-next-work]
 > - **When:** A candidate is weighed against the in-flight work set — when a new WU is about to start (cold-start /
 >   spawn, via the in-flight scope check), at the Planning→Active flip, at the errand surface where `arc errand
@@ -40,7 +40,7 @@ turns on one question: **is the candidate's own design still open?**
   § Proportionality guard). Consume the overlap facts `arc errand check` already emits and apply the rubric and the
   all-owner gate (foreign-owned → coordinate) to the errand's diff. An errand is atomic, has no design stage, and
   adds no design load — stop before § Design-load read.
-- **Planning→Active flip** (`activate-work-unit`) — **overlap read only**, the same prefix. The activating WU's
+- **Planning→Active flip** (`activate-design-unit`) — **overlap read only**, the same prefix. The activating WU's
   design is settled at the flip, so the design-load read self-quiets; the value is re-checking overlap, which may
   have drifted since the WU was first scoped — a flag here can warrant pausing it until the colliding WU integrates.
 - **New-WU start** (cold-start / spawn, via the in-flight scope check) and **pick-time / next-work discovery** —
@@ -134,7 +134,7 @@ candidates at once is the same 2+-unsettled-design note surfacing here — infor
 
 ---
 
-[in-flight-scope-check]: ../workflows/arc/work-unit-lifecycle/in-flight-scope-check.md
-[activate-work-unit]: ../workflows/arc/work-unit-lifecycle/activate-work-unit.md
+[in-flight-scope-check]: ../workflows/arc/design-unit-lifecycle/in-flight-scope-check.md
+[activate-design-unit]: ../workflows/arc/design-unit-lifecycle/activate-design-unit.md
 [run-errand]: ../workflows/arc/supplemental/run-errand.md
 [discover-next-work]: discover-next-work.md

@@ -26,7 +26,7 @@ describe("boundary-fit workflow contract", () => {
       expect(packaged).toContain("`stays one WU`");
       expect(packaged).toContain("`cut-map`");
       expect(packaged).toContain("`stays one WU + delivery-plan candidate`");
-      expect(packaged).toContain("`decompose-work-unit`");
+      expect(packaged).toContain("`decompose-design-unit`");
       expect(packaged).toMatch(softWrappedProse("outcome and evidence basis"));
       expect(packaged).toContain("slice-aware");
       expect(packaged).toMatch(softWrappedProse("without publishing or binding delivery state"));

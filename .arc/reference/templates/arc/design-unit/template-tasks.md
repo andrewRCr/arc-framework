@@ -79,7 +79,7 @@ _Exit criterion:_ {specific scenario that proves the segment's capability}
 
 ## **Phase N:** Verification
 
-### `[ ]` **N.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[ ]` **N.1 Complete verification** — load and follow `verify-design-unit.md`
 
 ---
 

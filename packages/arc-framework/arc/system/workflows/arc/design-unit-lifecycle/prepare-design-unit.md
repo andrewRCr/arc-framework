@@ -17,8 +17,8 @@ starts from its durable Candidate attestation, settles private review and conver
 typed integration boundary projects a Candidate locus.
 
 > [!NOTE]
-> **No Candidate?** Finish [`verify-work-unit.md`](verify-work-unit.md), including `arc attest`. **Already
-> Integrating?** Publication already began; load [`integrate-work-unit.md`](integrate-work-unit.md).
+> **No Candidate?** Finish [`verify-design-unit.md`](verify-design-unit.md), including `arc attest`. **Already
+> Integrating?** Publication already began; load [`integrate-design-unit.md`](integrate-design-unit.md).
 
 ---
 
@@ -144,7 +144,7 @@ For `run-convergence-verification`, use only the typed action's `nextAction.requ
 `{verificationEvidenceRef}` operand in `nextAction.attestArgv`, and invoke that exact argv. Never select a
 verification scope in prose or substitute the Candidate root task-list reference. Complete the final forced merge
 check without an intervening commit. Commit nothing between the attestation and re-entry either, including the review
-copy the attestation stages; for a single-PR integration, [`integrate-work-unit.md`](integrate-work-unit.md) Step 1
+copy the attestation stages; for a single-PR integration, [`integrate-design-unit.md`](integrate-design-unit.md) Step 1
 commits that copy before its first push.
 
 - `skipped | no-op | pass-complete / none` — lane complete.
@@ -220,16 +220,16 @@ and any reservation. An advisory-only reconcile stops before transition; edit, r
 `arc save`, and rerun `arc publish`, or obtain explicit direction to retain all advisories and use
 `--allow-advisories`.
 
-Then load [`integrate-work-unit.md`](integrate-work-unit.md). Its Step 1 owns the first push and change-request
+Then load [`integrate-design-unit.md`](integrate-design-unit.md). Its Step 1 owns the first push and change-request
 creation; do not push from this workflow.
 
 ---
 
 ## Related workflows
 
-- [`verify-work-unit.md`](verify-work-unit.md) — preceding execution close; attests the Candidate.
-- [`integrate-work-unit.md`](integrate-work-unit.md) — begins after `arc publish` at `State: Integrating`.
-- [`reopen-work-unit.md`](reopen-work-unit.md) — withdraws public integration back to `Active`.
+- [`verify-design-unit.md`](verify-design-unit.md) — preceding execution close; attests the Candidate.
+- [`integrate-design-unit.md`](integrate-design-unit.md) — begins after `arc publish` at `State: Integrating`.
+- [`reopen-design-unit.md`](reopen-design-unit.md) — withdraws public integration back to `Active`.
 
 ---
 

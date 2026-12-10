@@ -94,7 +94,7 @@ Archive files are read-only when laid. A work-unit owner can correct its archive
 to open one authorized file for correction in place. `arc save` returns the file to read-only once ARC has accepted
 its edit or verified that it is unchanged. If ARC cannot accept an opened file's edit, the edit can remain pending
 and the file can stay open. A full projection rebuild can clear the opening, so check the file's status if a rebuild
-interrupted a correction. For archive corrections, see [Archive Work Unit][archive-work-unit].
+interrupted a correction. For archive corrections, see [Archive Work Unit][archive-design-unit].
 
 Use `arc view --path` to find the selected artifact's file in this checkout. A record with no projected file can
 still be rendered by `arc view` when the artifact is available in the local store. `arc status` reports projection
@@ -162,7 +162,7 @@ removal past the lock has the same risk. See [Concurrent Work][concurrent-work] 
 
 ---
 
-[archive-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/archive-work-unit.md
+[archive-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/archive-design-unit.md
 [concurrent-work]: strategy-concurrent-work.md
 [prepare-commits]: ../../../system/workflows/arc/supplemental/prepare-commits.md
 [project-config]: ../../../system/arc-config.yml

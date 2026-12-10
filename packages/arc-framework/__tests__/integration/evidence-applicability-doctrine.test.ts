@@ -44,7 +44,7 @@ describe("evidence applicability integration doctrine", () => {
   it("retains exact approval around the bounded reconcile exception", async () => {
     const [rules, workflow] = await Promise.all([
       readPair("system/rules/DEV-RULES.ARC.md"),
-      readPair("system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      readPair("system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
     ]);
 
     expect(rules).toMatch(

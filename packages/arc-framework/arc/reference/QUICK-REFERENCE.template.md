@@ -183,7 +183,7 @@ arc update
 
 ### Lifecycle Verbs
 
-The complete work-unit lifecycle command set — the full verb index. The `work-unit-lifecycle/` workflow files
+The complete work-unit lifecycle command set — the full verb index. The `design-unit-lifecycle/` workflow files
 cover only the judgment-bearing subset, so a verb with no workflow file (`demote`, `rename`, `teardown`, `stub`) is
 by design, not a missing ceremony.
 
@@ -198,7 +198,7 @@ arc stub <name> --commitment <provisional|planned> --priority <P#> [--class <Cla
   [--origin <ref>] [--design <ref>] [--cohort <cohort-path>]
 
 # Start an existing work unit in Planning; --new explicitly creates an absent name.
-# Spawns a worktree; --here uses the current checkout (init-work-unit.md).
+# Spawns a worktree; --here uses the current checkout (init-design-unit.md).
 arc start [name] [--new] [--here] [--from <pointer-or-blurb>]
 
 # Rename a WU or cohort by slug or UID, with a WU's branch, remote, marker, and worktree identities — no ceremony
@@ -212,9 +212,9 @@ arc cohort remove <cohort> --yes
 # Set Class at any lifecycle placement; the slug defaults to the checkout's work unit
 arc set-class <Light|Heavy|Novel> [slug]
 
-# Promote a provisional stub to planned, requires a resolved Class (promote-work-unit.md)
+# Promote a provisional stub to planned, requires a resolved Class (promote-design-unit.md)
 arc promote <slug>
-# Demote a planned stub back to provisional — no ceremony (see promote-work-unit.md § Inverse)
+# Demote a planned stub back to provisional — no ceremony (see promote-design-unit.md § Inverse)
 arc demote <slug>
 
 # Set the current WU's planning-stage pointer; --advance also resets Next Action for the new stage.
@@ -236,38 +236,38 @@ arc task defer <id>
 # Write the handoff's session context and state from a JSON request (session-handoff.md)
 arc handoff write <file|->
 
-# Activate a planning WU: Planning → Active (activate-work-unit.md)
+# Activate a planning WU: Planning → Active (activate-design-unit.md)
 arc activate [slug] --type <type> --action <next action>
-# Deactivate a premature activation: Active → Planning (deactivate-work-unit.md)
+# Deactivate a premature activation: Active → Planning (deactivate-design-unit.md)
 arc deactivate [slug]
 
-# Pause a started WU in place, with its reason and what it waits on (park-work-unit.md)
+# Pause a started WU in place, with its reason and what it waits on (park-design-unit.md)
 arc pause [slug] --reason <text> [--waits-on <slug> | --waits-on-note <text>] [--resume-notes <text>] [--open]
-# Resume a paused WU (resume-work-unit.md)
+# Resume a paused WU (resume-design-unit.md)
 arc resume [slug]
 # Hand a WU to another owner once its work is shared
 arc handover [slug] --to <identity>
 # Pick up an owned in-flight WU with no local holding checkout, including one released on this machine.
-# --here uses the current checkout (resume-work-unit.md).
+# --here uses the current checkout (resume-design-unit.md).
 arc materialize <slug> [--here]
 # Release the current checkout without a slug, or the named unit's holding checkout with a slug.
 # Release removes a spawned worktree or clears the marker in an anchored checkout.
 arc locus release [slug]
 
-# Attest a verified Candidate without changing lifecycle State (verify-work-unit.md)
+# Attest a verified Candidate without changing lifecycle State (verify-design-unit.md)
 # --new-root roots a new lineage over the current fully verified subject, superseding a blocked Candidate
 arc attest <name> --json [--new-root]
 
-# Schedule publication: Active → Integrating, not the merge (prepare-work-unit.md)
+# Schedule publication: Active → Integrating, not the merge (prepare-design-unit.md)
 # --action overrides the boundary read the verb makes on its own
 arc publish [slug] [--action <next action>] [--json]
-# Integration procedures — checkpoint composes the readiness verdict, merge executes it (integrate-work-unit.md)
+# Integration procedures — checkpoint composes the readiness verdict, merge executes it (integrate-design-unit.md)
 arc integrate checkpoint <name>
 arc integrate merge <name> --checkpoint <handle>
-# Withdraw from review: Integrating → Active (reopen-work-unit.md)
+# Withdraw from review: Integrating → Active (reopen-design-unit.md)
 arc reopen [slug] [--keep-pr]
 
-# Split one WU into a cohort of members per a cut-map, or extract from it (decompose-work-unit.md)
+# Split one WU into a cohort of members per a cut-map, or extract from it (decompose-design-unit.md)
 arc decompose <origin> --preflight
 arc decompose <origin> --execute <cut-map>
 arc decompose <origin> --extract <cut-map>
@@ -278,12 +278,12 @@ arc decompose <origin> --finish [--apply <authority>]
 arc decompose <origin> --revise <cut-map> [--apply <authority>]
 arc decompose <origin> --discard [--apply <authority>]
 
-# Abandon a pre-merge WU — artifacts, branch, worktree; prints the impact plan (deactivate-work-unit.md § Case A-delete)
+# Abandon a pre-merge WU — artifacts, branch, worktree; prints the impact plan (deactivate-design-unit.md § Case A-delete)
 arc abandon <slug> --yes
 
-# Archive a shipped WU's records to their dated completed/ placement (archive-work-unit.md)
+# Archive a shipped WU's records to their dated completed/ placement (archive-design-unit.md)
 arc archive [slug|uid] [--pr-url <url>] [--completed <date>]
-# Post-merge cleanup — reap branch, remove worktree, prune refs — no ceremony (invoked from integrate-work-unit.md Step 11)
+# Post-merge cleanup — reap branch, remove worktree, prune refs — no ceremony (invoked from integrate-design-unit.md Step 11)
 arc teardown <name> [--husk <absolute-path>]
 
 # Safely fast-forward the configured local base from any worktree
