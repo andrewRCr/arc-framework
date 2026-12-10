@@ -777,6 +777,10 @@ const EXACT: Array<{ sense: string; file: string; includes: string }> = [
   { sense: "the stored kind value \"work-unit\" compared inside a template", file: `${PKG}src/lib/store/kinds/meta/pause-section.ts`, includes: 'waitsOn.kind === "work-unit"' },
   { sense: "the Git worktree lock reason each checkout stores, compared to recognize ARC's own locks", file: `${PKG}src/lib/git/worktree-removal.ts`, includes: "PROJECTION_LOCK_REASON = " },
   { sense: "shapeForFile keeps the old laid name for the dormant migration", file: `${PKG}src/lib/user-sync/parser.ts`, includes: 'base === "USER-INBOX.md"' },
+  { sense: "the row kind `arc locus --json` prints", file: ".arc/system/methods/assess-start-readiness.md", includes: "to be a `work-unit` whose" },
+  { sense: "the row kind `arc locus --json` prints", file: `${PKG}arc/system/methods/assess-start-readiness.md`, includes: "to be a `work-unit` whose" },
+  { sense: "the personal inbox's two section names", file: ".arc/reference/strategies/arc/strategy-planning-module.md", includes: "Live capture in Errand or Work Unit" },
+  { sense: "the personal inbox's two section names", file: `${PKG}arc/reference/strategies/arc/strategy-planning-module.md`, includes: "Live capture in Errand or Work Unit" },
   { sense: "a captured hosted review, kept as received", file: `${PKG}__tests__/fixtures/coderabbit-hosted/actionable-findings-v1-review-body.txt`, includes: "" },
   { sense: "a retired template's old install path, which the update test replays removing", file: `${PKG}__tests__/integration/update.test.ts`, includes: 'const old = "reference/templates/arc/work-unit/template-pull-request.md"' },
   { sense: "test-first naming the approach beside the renamed method", file: ".arc/reference/strategies/arc/strategy-task-list-formatting.md", includes: "assessment selects test-first for this work" },
@@ -835,7 +839,7 @@ const ALLOW: Array<{ sense: string; test: (m: Match) => boolean }> = [
   { sense: "reviewed site (exact entry)", test: (m) => EXACT.some((e) => e.file === m.file && m.context.includes(e.includes)) },
   {
     sense: "stored or machine-read token: a kind, code, schema key, flag or JSON value carrying the old term",
-    test: (m) => m.kind === "vocab" && m.term === "work-unit" && tokenEmbedded(m),
+    test: (m) => m.kind === "vocab" && m.term === "work-unit" && tokenEmbedded(m) && !proseCompound(m),
   },
   { sense: "module path lib/work-unit/ (internal identifier)", test: (m) => /lib\/work-unit\//.test(m.context) && m.term === "work-unit/" },
   { sense: "test-tree folder __tests__/{unit,integration}/work-unit/ (internal identifier)", test: (m) => m.term === "work-unit/" && (m.file === `${PKG}src/lib/local-vitest-runner.ts` || /__tests__\/(unit|integration)\/work-unit\/|"work-unit\/[a-z0-9-]+-(contract|boundary|namespace)"|\.\.\/work-unit\//.test(m.context)) },
@@ -860,6 +864,12 @@ function tokenEmbedded(m: Match): boolean {
   const before = m.context[idx - 1] ?? "";
   const after = m.context.slice(idx + m.text.length, idx + m.text.length + 2);
   return /[\w.\-/]/.test(before) || /^[-_.][\w]/.test(after);
+}
+
+/** Whether the match sits in an English compound such as "cross-work-unit" rather than a quoted machine token. */
+function proseCompound(m: Match): boolean {
+  return [...m.context.matchAll(/([`"'#/(]?)\b((?:[a-z]+-)*work-units?(?:-[a-z]+)*)\b/gi)].some(([, quote, word]) =>
+    quote === "" && /^(?:(?:cross|off|out-of|per|multi|new|next|whole|between|[a-z]+-vs|[a-z]+-versus|[a-z]+-[a-z]+-per)-work-units?|work-unit-(?:shaped|scope|scoped|owned|level|of-this-commit))$/i.test(word!));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
