@@ -1651,4 +1651,3 @@ checkout, which has no branch. Its `worktree` and `baseDistance` slots read `det
 **The figure D27 asked for,** from the landing re-measure's rows (`6ba21605e7`) through `git-read-reuse`'s
 `cross-call.mjs`: configuration and remote reads that repeat an earlier store call's in the same test case are 474 of
 12,051 starts (3.9%), 583 of 10,841 (5.4%) and 3,168 of 33,727 (9.4%), in § Store-suite cost's order of files.
-
