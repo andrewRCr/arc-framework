@@ -53,9 +53,14 @@
       project (the Owner, 2026-12-09, 7:48 am CT, on `project-manager.ARC`'s line).
     - The lane field, the removed config keys, the `outcomes` namespace's files and records one person's checkouts
       share (the Owner, 2026-12-09, 7:49 am CT; Details decided).
-- **Open:** none; detail under settled rules is carried to the spec with its reasons.
-- **Next:** the readiness check and author checks, then a fresh design review (up to two passes) with the first
-  review's findings as context, then the cut through `decompose-work-unit`.
+- **Open:** what the reset does with an operation whose record it cannot read (rule 2; found in the author's read,
+  2026-12-10). In-flight records are kept after their operations end (no code deletes one; this clone held 228), an
+  ended operation is known only by its `review/outcome` (`pruneEndedReviewExecution`), and a lane's pending attempts sit
+  inside its in-flight record. A build that reads neither cannot tell ended from pending, so a reset that refuses while
+  an operation is pending would refuse for every unit that has reviewed. Other detail under settled rules is carried to
+  the spec with its reasons.
+- **Next:** the readiness check and author checks, then a fresh design review (up to two passes) with the ended loop's
+  findings as context, then the cut through `decompose-work-unit`.
 
 ## Problem
 
@@ -200,14 +205,17 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended 
    absence). Only machine state retires older records (rule 7).
     - **Shown, not acted on.** A reader that only shows records — status, views, `arc status --conflicts`
       (`readStoreConflicts`) — leaves the record out and says it did.
-    - **Acted on: stop and reset.** A reader that acts on its owner's review state — review, attest, publish,
-      integrate, delivery — stops with a refusal that names the record and the remedy: reset the unit's review state.
-      The reset (`arc review reset <unit>`, its name settled at the spec) is one act the person confirms. It retires
-      the unit's review records in one store write, which the owner's history keeps, retires the unit's records off
-      the store (in-flight operations, the hosted request index's entries, saved integration checkpoints) and releases
-      their pins, and refuses while an operation is pending or a conflict unresolved, naming each. After it the unit
-      attests a new Candidate root and reviews again; with the old records gone from the tip, a create-only key is
+    - **Acted on: stop and reset.** A reader that acts on its owner's review state — review, attest, publish, integrate,
+      delivery — stops with a refusal that names the record and the remedy: reset the unit's review state (an Errand's
+      too). The reset (`arc review reset <unit>`, its name settled at the spec) is one act the person confirms. It
+      retires the unit's review records in one store write, which the owner's history keeps, retires the unit's records
+      off the store (in-flight operations, the hosted request index's entries, saved integration checkpoints) and
+      releases their pins, and refuses while an operation is pending or a conflict unresolved, naming each. After it the
+      unit attests a new Candidate root and reviews again; with the old records gone from the tip, a create-only key is
       free.
+    - **Planning passes are outside the reset.** A reader stops only on an older record of a kind it reads, and nothing
+      resumes a planning pass: `arc review adversarial record` lists that kind only to number the next one
+      (`nextPassNumber`). Older passes are left out, and the reader says so.
     - **Stated limit: a pending operation or conflict the build cannot read.** The reset names it but cannot finish
       it. Loss: that unit's review waits until a build that reads it, the checkout's previous build, finishes or
       cancels it. Frequency: only a unit that merges a narrowing with an operation pending or a conflict open, which
@@ -306,7 +314,7 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended 
 | ----------------------------------- | -------------------------------------------------------------- | ------------- |
 | This unit                           | Four review kinds, `in-flight` and saved checkpoints           | raise, retire |
 | `review-orchestration-right-sizing` | The kinds in its D1.17 table                                   | raise, retire |
-| `planning-review-records`           | `review/adversarial-pass`'s key and typed content              | raise, retire |
+| `planning-review-records`           | A new planning-pass kind for `review/adversarial-pass`         | removed kind  |
 | `delivery-rebuild-continuity`       | The Candidate record                                           | removed kind  |
 
 - **`store-cross-call-sharing` does not cross it.** A transition record's version stays its own blob (its decision 70),
@@ -351,15 +359,15 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended 
   depend on it; `review-orchestration-right-sizing` keeps its dependency on this unit. Conditions: the register row
   moves with the rules, and the `state-storage` cohort's shared contracts are asked, by an inbound entry to that
   record's owner, to cite the boundary; this session takes `store-format-boundary` through `create-spec` first and opens
-  the deletion after it; and the deletion's changed code is measured at its spec, returning to the Owner if it crosses
-  the 10,000-line mark.
+  the deletion after it; and the deletion's size is checked again at its spec (the 9:45 am size decision below, which
+  replaced a condition on its changed code alone).
 - **The deletion's size, by kind of change** (measured 2026-12-09 at `6ba21605e7`). Removal: about 12,000–13,000 lines,
   almost all whole lane-named files (4,539 source and 8,607 test lines), less what moves. Changed code: an estimated
   4,000–7,000 lines, the edits around about 890 lane-naming source lines and 1,100 test lines in other files plus the
-  moved exports. Together about 17,000–20,000 changed lines, past the 10,000-line mark, which counts removals too
-  (the cut's size condition above). Decided (the Owner, 9:45 am CT): the deletion stays one unit, because most of its
-  lines are whole-file deletions a reviewer confirms by listing the files, and the edits around them carry one
-  design; checked again at its spec once the 63 moved exports are counted.
+  moved exports. Together about 17,000–20,000 changed lines, past the 10,000-line mark, which counts removals too.
+  Decided (the Owner, 9:45 am CT): the deletion stays one unit, because most of its lines are whole-file deletions a
+  reviewer confirms by listing the files, and the edits around them carry one design; checked again at its spec once the
+  63 moved exports are counted.
 
 **What waits for the boundary.** Two classes of change, by whether a newer build can still read the older records:
 
@@ -379,7 +387,7 @@ verified at the cited passages):
 | -------------------------------------------- | --------------------------------------------------- | --------- |
 | This unit                                    | Four review kinds and `in-flight` narrow            | narrowing |
 | `review-orchestration-right-sizing`          | Its D1.17 table                                     | narrowing |
-| `planning-review-records`                    | `review/adversarial-pass`'s key and typed content   | narrowing |
+| `planning-review-records`                    | `review/adversarial-pass` replaced by a new kind    | removal   |
 | `delivery-rebuild-continuity`, D12           | Candidate removed; evidence and boundary narrowed   | removal   |
 | `delivery-rebuild-continuity`, earlier       | Five additions (below)                              | addition  |
 | `review-evaluator-isolation`                 | A receipt member in `review/outcome` and ledger     | addition  |
@@ -527,8 +535,7 @@ anyway"):
 - **The lane field kept with one value**: covered by the removal's ADR, which records it as kept for a later lane.
 - **Narrowing waits for the boundary; additions may land**: covered by the boundary's ADR (its rollout).
 - **The refinements settled by trace** (rule 4's wording, cleanup never reading "cannot read" as "missing", no record
-  moved under an older sweep, newer kinds recognized from `formats`, strict shapes raising the format, the on-branch
-  arm's format): covered by the boundary's ADR.
+  moved under an older sweep, strict shapes raising the format): covered by the boundary's ADR.
 - **The 9:45 am decisions** (a stop with an explicit reset for older records, holding stores only gaining, a
   key-grammar change as a new kind, no stored format identity, authored records never retiring, and their stated
   limits), with the 8:36 am amendments that survive them (bytes and format travelling together, one raise of a kind at
@@ -673,8 +680,8 @@ Measured at `a6cb1bece0`.
   takes rule 3's override to keep a stack member's records readable (its D1.17), and accepts that a unit in the middle
   of a review at its landing resets and redoes that review.
 - `delivery-rebuild-continuity` deletes the Candidate record behind the boundary (rule 2's retired kind).
-- `planning-review-records`, split from `review-orchestration-right-sizing` (2026-12-09), raises
-  `review/adversarial-pass` behind it.
+- `planning-review-records`, split from `review-orchestration-right-sizing` (2026-12-09), changes the planning pass's
+  key, so it replaces `review/adversarial-pass` with a new kind behind it (rule 1).
 - `review-source-authority` builds after this unit: its three design sections are written against the frontline lane,
   and its inbound entries on frontline targets and outcomes (`c7d9455d`, `26b6845e`) go moot with it.
 - The store's read path (Seams agreed): `store-cross-call-sharing`, `store-replay-linear`, and git read reuse.
