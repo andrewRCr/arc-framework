@@ -1,0 +1,93 @@
+findings:
+  - title: "The separation-failure stop offers acceptance one increment before the CLI can take it"
+    severity: major
+    locus: "Tasks 1.4.c and 1.4.d"
+    evidence: >-
+      Task 1.4.c emits `separation-failure / accept-or-rerun` and offers acceptance. Task 1.4.d first adds
+      `acceptance` to the request. `LocalAttestRequestSchema` is a strict object
+      (`packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts:44`), and
+      `handleReviewLocalAttest` validates against it before execution
+      (`packages/arc-framework/src/handlers/review.ts:2901`). Spec D5 makes resubmission with acceptance an
+      advertised continuation. `.arc/system/rules/DEV-RULES.ARC.md:237–249` defaults to a one-leaf increment,
+      and `.arc/system/rules/DEV-RULES.PROJECT.md:184–188` requires a working continuation.
+    rationale: >-
+      Closing 1.4.c on its own directs the user to resubmit a request the CLI rejects. Put the stop and its
+      usable acceptance continuation in the same independently verifiable increment.
+    fails: "New failure under task-audit full depth. The reordered leaves expose a broken continuation between increments."
+
+  - title: "The foreign-acceptance E2E case can pass before checking the digest"
+    severity: major
+    locus: "Task 1.5 lines 150–152, read with Task 1.4.d lines 128–132"
+    evidence: >-
+      Task 1.5 asks only that the result remain unrecorded after omitting optional bindings.
+      `normalizeLocalReviewResult` still fills in the prepared target, source and guidance
+      (`packages/arc-framework/src/scripts/review-gate/core/local-review-result.ts:24–33,78–94`). The existing
+      replacement fixture changes evaluator identity
+      (`packages/arc-framework/__tests__/e2e/review-protocol.e2e.test.ts:419–447`), which `createLocalReviewReceipt`
+      rejects before the new check (`packages/arc-framework/src/scripts/review-gate/runtime/local-attestation.ts:89–92`).
+      `createLocalReviewAdmission` includes retry generation in the operation ID
+      (`packages/arc-framework/src/scripts/review-gate/core/local-operation.ts:173–196`).
+    rationale: >-
+      The existing replacement fixture can satisfy the negative assertion through an evaluator mismatch.
+      A fixture with a different target can also pass when the digest omits the operation ID, since its
+      normalized result already differs. Use a distinct operation with the same evaluator and normalized
+      result, then assert `separation-failure` and the replacement digest through the built CLI.
+    fails: "Closure and test strategy. The criterion 8 scenario can miss the acceptance comparison or the operation binding."
+
+  - title: "The new stop sequence does not prove the segment's no-write condition"
+    severity: major
+    locus: "Tasks 1.5 lines 145–149 and 1.6, Phase 1 exit criterion, and spec success criterion 7"
+    evidence: >-
+      The exit criterion requires all three stops with nothing recorded. Criterion 7 requires E2E assertions
+      of no receipt, state change, or extra lane attempt. Task 1.5 lists the returned stops and an eventual
+      acceptance, and Task 1.6 runs that file. Task 1.4.c assigns the no-write checks outside this built-CLI
+      scenario. `readLocalReviewReceipts` reads the outcome store or repository ledger
+      (`packages/arc-framework/src/scripts/review-gate/runtime/local-outcome-receipts.ts:32–39`).
+      `attestLocalReviewFromWorkingState` separately reads the operation and admitted lane attempt
+      (`packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts:195–200,280–285`).
+    rationale: >-
+      A stop can update the prepared operation or append a lane attempt while returning the expected
+      envelope and allowing later acceptance. Compare durable state with the prepared snapshot after each
+      stop on both routes so the verifier has evidence for the exit criterion.
+    fails: "Closure and test strategy. The new scenario supplies only part of the segment verification evidence."
+
+  - title: "The release description leaves out pruning on an attest replay"
+    severity: major
+    locus: "Task 3.3 lines 289–294 and the unchanged-retry case in Task 2.3"
+    evidence: >-
+      `RepositoryLocalReviewSourceSweepAdapter.releaseWithinLock` runs `git worktree prune` when the root
+      is already absent (`packages/arc-framework/src/scripts/review-gate/hosts/local/source-sweep.ts:55–65`).
+      The existing-receipt branch of `attestLocalReviewFromWorkingState` calls `releaseMaterialization` again
+      (`packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts:315–320`). In a disposable
+      Git repository, the proposed reset, `clean -ffdx` and worktree removal left the nested registration
+      prunable and ordinary branch switching exited 128. The absent-root branch's prune then removed both
+      that registration and an unrelated prunable registration, and switching succeeded.
+    rationale: >-
+      The corrected sentence describes the initial release. An in-repository retry can itself prune the
+      registration and unrelated prunable entries. Qualify the sentence by release path while retaining
+      the specified cleanup behavior.
+    fails: "Behavioral grounding and propagation. The revised account omits the existing absent-root release path."
+
+  - title: "A seam can still receive a clean child's summary without its run ID"
+    severity: major
+    locus: "Task 4.2 lines 351–356, notes § Disclosure shape lines 31–35, and Task 2.1 line 190"
+    evidence: >-
+      The fix puts `reviewRunId` beside `statements` in the report's disclosure. Spec D4 lines 256–274
+      hands the seam the child's summary, a separate optional section. The shipped `review-chunking.md`
+      gives higher seams bounded child summaries (`packages/arc-framework/arc/system/methods/review-chunking.md:78–84`).
+      The shipped `code-review-standard.md` gives structured reports to the aggregate
+      (`packages/arc-framework/arc/system/methods/code-review-standard.md:46–55`). Task 2.1 starts with a seam
+      that already names its children's summaries, so it skips the transfer of the ID.
+    rationale: >-
+      A caller can relay the designated summary verbatim while leaving the child's ID in the separate
+      disclosure. The seam then lacks the ID it needs for `samePassRunId`. Specify that the caller
+      passes the child's own ID alongside its unedited summary and exercise that handoff with a clean child.
+    fails: "Closure and propagation. The report gains an ID, and the summary handoff can still drop it."
+
+withstood:
+  - "Task 2.1 places the contributor fixtures in the same leaf as enforcement for the chunked predecessor, successor, and delivery-member cases."
+  - "Task 2.3 names the two mechanisms needed for delivery-member E2E coverage. `registerDeliveryPositionSuite` uses `E2E_CASES`, and the imported `runArcWithStdin` spawns the built CLI."
+  - "Tasks 2.4 and 3.4 assign scenarios before their verifiers. The focused runner accepts integration and E2E files, and Task 3.5 identifies the separate platform dispatch."
+  - "Phase 4 confines mirroring to methods and workflows, places the ADR in the project-only directory, and correctly names `code-review-standard.md` as the locus of the wording assertion."
+
+verdict: "The approved fixes leave unresolved gaps and introduce a broken interim continuation. Fold scope at 6effef5dda. Runner independent. No session files loaded."
