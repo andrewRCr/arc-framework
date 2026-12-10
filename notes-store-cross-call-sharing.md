@@ -1631,3 +1631,11 @@ below. The checkout then moved from `1c28661657` to `71bd1cb8d0` (`main`), where
 1. F2: § 1.1 said an exact count catches a run that skips work "whichever part it skipped". It now says counted work.
 2. F3: § Where the cost is gains what handoff's starts are, in place of the scan's bullet: of 135 in one run, 65 object
    readers and 35 tip listings. That run was a third count, so the row reads 134 to 135.
+
+**Pass 1 recorded** with `arc review adversarial record` as `spec-finalization` 1 (`sha256:3dcc36e7…`), with both
+fix-check rounds' sets and no stop reason, since the loop continues.
+
+**Pass 2 of 2** (decision 93), launched 10:41 am CT on 2026-12-10: headless Codex on a fresh disposable clone at
+`d7ba1f2d66` (`main`). Reviews spec `28392f39….md`, draft unchanged; prompt `d42174bc….md`. Supplied: the
+spec, the draft, the upstream chain, raw measurement records, every earlier look's findings as reported, and each change
+by locus. Left out: the spec stage's record and the prototype reports.
