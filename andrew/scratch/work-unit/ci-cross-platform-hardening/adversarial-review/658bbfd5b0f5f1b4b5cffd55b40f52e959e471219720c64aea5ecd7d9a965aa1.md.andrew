@@ -1,0 +1,135 @@
+findings:
+  - title: The landing list can omit a measured S4 failure hidden by a later timeout
+    severity: major
+    locus: "review-input/draft-v4.md:54–65, :186–188 and :196–203"
+    evidence: >-
+      The two extracts and timeout-residue-48270535003.md:497–527 show that the Windows read and off
+      variants of “retains unknown history when explicitly ending a recorded successor” failed at
+      store-ref-follow-copy-end.test.ts:22 on 12-08 and timed out on 12-09. That test calls
+      advanceFollowAccount at line 12, which writes the JSON-quoted backing pointer at
+      helpers/store/follow-account.ts:65 at both measured heads. The case then executes --leave-source,
+      whose resolveLeaveSource reads the backing pointer. The current bucket file contains only the
+      12-09 non-timeouts, so neither variant appears there.
+    rationale: >-
+      The cause is leaving the source-derived landing list's evidence window undefined. Measurement
+      and D2 retain straddlers, but they do not say whether the earlier failing call joins the D1 list.
+      One spec can use both nights and require proof for these variants, while another can use the
+      latest failure at each case and route them outside D1. Apply the source test to the measured
+      non-timeout call on either night, and stop for a focused read whenever a retained case's
+      identity or failing call cannot be established. Each such stop costs a source trace and, where
+      needed, a case or file rerun.
+    fails: "Closure (F1), propagation and completeness."
+  - title: A failing isolated rerun can be read as permission to defer a shared fix
+    severity: major
+    locus: "review-input/draft-v4.md:186–188 and :196–203; timeout-residue-48270535003.md:10; draft-test-suite-contention-hardening.md:23–27, :136–144"
+    evidence: >-
+      The extracts show the accepted-original push case of store-ref-follow-copy-handoff timing out
+      on 12-08 and failing its backing-URL assertion on 12-09. The same test writes the pointer at
+      line 63 and asserts it at line 138. D2 permits release after a second timeout, then sends a case
+      whose assertion fails “once it can run” to the per-file queue. It also directs that this unit's
+      timed-out case be sent to TSCH after a second timeout and that a returned hang stay here until
+      it passes. The handoff and TSCH draft still describe receipt only if the forward straddler
+      times out after its fix. TSCH's hang paragraph skips the live per-file queue between this
+      unit's landing and the verification Errand's closure.
+    rationale: >-
+      The cause is failing to distinguish an initial proving rerun, a case already deferred as
+      unproven, and a hang already returned. An isolated assertion failure can send an original
+      shared failure to the queue before the only authorized D1 exception has happened. A second
+      timeout can also be read as handing a returned hang back again. After D1, the same handoff
+      leaves the ordinary Errand's named-file proof unresolved. Specify the transition and the gate
+      it affects for each observed outcome, and update the handoff instructions. Stop when recorded
+      return or deferral status is unclear, at the cost of a handoff lookup each time and a focused
+      reread if the result itself is ambiguous.
+    fails: "Closure (F2 and F3), propagation and completeness, and new failure."
+  - title: Timeout ownership and proof can attach to the wrong platform or test occurrence
+    severity: major
+    locus: "review-input/draft-v4.md:175–180, :196–203 and :217–227"
+    evidence: >-
+      In 48270535003.cases.json the delivery-position E2E case “returns settled review and closes
+      shipped publication refresh after terminal rebind” fails an assertion on Windows and times
+      out on macOS. timeout-residue-48270535003.md:485–489 sends that macOS timeout to TSCH. The
+      same extracts have four S1 occurrences named “rewrites the registered spec basename-bound
+      identity H1” per night. rename-reference-sweep.test.ts:35–47 supplies four distinct spec rows
+      but prints the same name. ci.yml:1031–1053 dispatches entire files, while the focused CLI's
+      test-name option in focused-test-options.ts:23 selects by regular expression.
+    rationale: >-
+      The cause is defining ownership and clearance by “case” without saying what distinguishes
+      observations. A case-wide reading moves the macOS timeout out of TSCH or lets a pass on the
+      other platform satisfy a deferred obligation. A name-only reading can clear one parameter
+      row with another row's pass. Bind the handoff and proof to the platform and the actual
+      occurrence on the relevant head. Stop on each unresolved match and reread the case or its
+      full group of same-name cases on that platform, costing one focused run when the existing
+      reports cannot disambiguate it.
+    fails: "Closure (F2 and F4), behavioral grounding, and propagation and completeness."
+  - title: The landing rule gives an approved S7 skip no valid outcome
+    severity: major
+    locus: "review-input/draft-v4.md:61–65, :178–180, :186–188 and :226–236"
+    evidence: >-
+      The bucket file and current nightly extract show three S7 failures in store-personal-read.test.ts.
+      Its file-denial and directory-listing checks at lines 127–148 currently use chmod, as does
+      the shared fixture at helpers/store/in-repo-fixture.ts:106–108. The cases enter the landing list.
+      D4 requires a named Windows skip if its ACL probe cannot produce the requested denial. D3
+      allows that skip in the platform total, while Evidence says a case clears only by running and
+      passing and D1 requires the landing list cleared.
+    rationale: >-
+      The cause is adding an executed-pass condition to a gate that includes cases with a conditional
+      authorized skip. If the probe triggers the fallback, a spec can either block landing forever
+      on a case the design requires to skip or accept it as a pass that never executed. State what an
+      approved skip does to that case's landing obligation and retain the skipped coverage in the proof.
+    fails: "Propagation and completeness, and new failure."
+  - title: The second-to-land rule promises a base the merge operation cannot hold
+    severity: major
+    locus: "review-input/draft-v4.md:129–136 and :158–162"
+    evidence: >-
+      Comparing origin/main with the naming branch at c18ebf3c91, 0a9a3400ee and 4679129d4f gives 6,
+      8 and 12 files respectively from the current shared-cause buckets. At the final snapshot,
+      store-personal-read.test.ts has 17 line replacements, including fixture paths used by S7.
+      run-errand.md:71–82 checks advisory overlap at launch, and can fall back to local evidence.
+      Both integration workflows have a fresh base reconciliation path. After the work-unit path's
+      final observation, merge.ts:880–895 still releases the lock and calls mergePinned.
+      merge-composition.ts:463–472 pins the PR head in the merge request and sends no expected base OID.
+      errand-merge-composition.ts:313 uses that same operation. DEV-RULES.PROJECT.md:85–90 treats the
+      ordinary phase-close platform run as feedback and explicitly allows work to continue.
+    rationale: >-
+      The cause is relying on merge order to preserve platform proof. The draft assigns a run when
+      this unit lands second, but supplies no equivalent check of the affected paths when naming
+      lands second. Existing reconciliation covers observed base movement. Each overlapping move
+      still needs a platform evidence read and a fresh targeted dispatch or D1 pair run if the
+      tested tree changed. If the base moves between the last successful observation and a
+      host-accepted merge, another ordinary read leaves the same window. Its frequency is unknown
+      and the combined tree can land without the prescribed platform proof. State that limit and
+      who checks the actual merged tree, or name a merge control that binds the tested base.
+    fails: "Closure (F5), behavioral grounding, and the binding race rule."
+  - title: The burst deadline handoff leaves twenty-publisher coverage open
+    severity: major
+    locus: "review-input/draft-v4.md:212–215; review-input/draft-test-suite-contention-hardening.md:159–165"
+    evidence: >-
+      Both extracts show all four store-ref-bursts cases passing on each hosted platform. In source,
+      store-ref-bursts.test.ts:15 fixes WRITERS at 20, lines 81–109 bring the clone publishers to a
+      common barrier and resume them together, and lines 121–132 check convergence for every clone.
+      TSCH's current draft owns scaling the affected platform if the deadline recurs and explicitly
+      leaves the location of twenty-publisher coverage open.
+    rationale: >-
+      The cause is treating today's green runs as sufficient to transfer the future coverage
+      decision. D2 says the receiver holds where that load stays covered, but a scaled-down Windows
+      run could become the only Windows check for those cases. The route needs either a retained
+      fixed-load witness or the coverage lost when scaling triggers and the point when it returns.
+    fails: "Closure (F6), behavioral grounding, and the binding route-out rule."
+
+withstood:
+  - >-
+    S4's writer pattern reaches both U rows named in round 2. deletedFollowSource writes the pointer
+    in helpers/store/leave-source.ts:37–38, and convergeFollowers does so in helpers/store/follow.ts:112.
+    A probe of parseArcConfig's scalar path reproduced doubled backslashes with JSON quoting and
+    the original path with single quoting. The list no longer treats the bucket labels as landing decisions.
+  - >-
+    The new reading rule removes the universal timing-report requirement. The full-pair and nightly
+    workflows produce separate timing reports, while ci.yml:1093 omits that job on a named-file-only
+    or plain Linux dispatch. The handoff includes the markdown-file-lint hook and its 25
+    unexecuted cases, and D3 now ties timeout exclusions to D2 ownership.
+  - >-
+    The current bucket file has no prev field. Its 1,064 entries match the Windows non-timeout
+    failure occurrences in 48270535003.cases.json, with multiplicity. The current file no longer
+    represents missing prior cases as passes.
+
+verdict: "Independent fold-scope round 3. The fold fixes the S4 writer pattern, timing-job requirement and prev-field issue, with remaining defects in landing proof, timeout ownership, merge-order evidence and burst coverage. No session files loaded. The earlier bucket file was unavailable, so that side-record comparison was scoped from the account and checked against the current extract."
