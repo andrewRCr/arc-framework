@@ -217,8 +217,6 @@ version may pass one command and meet the refusal again at the next:
 | `arc review respond`, a first response                                             | `ReviewProducerPolicyMismatchError`                                                   | none                                                                 |
 | `arc review respond`, an ordinary or a successor replay                            | the two comparisons in `respond-command.ts`                                           | replay the exact policy request                                      |
 
-
-
 One function builds the remedy from the stored routing, and all of these use it. Its text, with `<wu>` filled in:
 
 - **Work unit:** "This review was started with the frontline method off, which this ARC version no longer records.
