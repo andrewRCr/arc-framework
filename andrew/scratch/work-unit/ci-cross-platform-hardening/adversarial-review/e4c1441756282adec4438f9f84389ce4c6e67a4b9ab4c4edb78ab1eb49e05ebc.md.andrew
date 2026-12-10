@@ -1,0 +1,142 @@
+findings:
+  - title: A known test failure can hide an independent runner or suite failure
+    severity: critical
+    locus: Known-failures list, lines 185–192, and D9, lines 309–317
+    evidence: >-
+      In packages/arc-framework/src/lib/portability-verdict/reports.ts, indexReports drops the file-level message when any assertion in that file failed. Its schema reads only testResults. In src/lib/vitest-execution.ts and src/lib/vitest-completion.ts, unhandled errors, module errors and an idle unit-launch exception can independently set a failing exit status. The shard action uploads its JSON even on failure.
+    rationale: >-
+      The design treats one recorded failure as an explanation for the process exit. A listed assertion can coexist with a new teardown or worker error. The report exists, it contains the listed failure, and neither red condition detects the second error. Preserve an independent runner/module-error signal and fail closed when the process exit cannot be accounted for.
+    fails: Design-audit efficacy and source-grounding at artifact scope. D3 can count a night with an unexplained suite failure.
+  - title: The timeout classifier can excuse a failed product assertion
+    severity: critical
+    locus: Measurement, lines 40–43, D2, and D9's reuse of indexReports
+    evidence: >-
+      recordCase in packages/arc-framework/src/lib/portability-verdict/reports.ts marks the whole occurrence as a timeout if any raw failure message contains “timed out”. In __tests__/e2e/materializing-fetch.e2e.test.ts, reportsTimeoutThenRetries asserts that the product diagnostic contains that very phrase. Losing the diagnostic would produce an assertion message quoting the expected phrase.
+    rationale: >-
+      A heuristic used to suggest a retry would now decide whether an unlisted regression turns CI red. Recognize the harness timer that actually fired. Keep an ordinary assertion, an additional failure, or ambiguous evidence red even when its text mentions a timeout.
+    fails: Design-audit mechanism validity. D2 excludes expired test and helper limits, while this rule also excuses product regressions.
+  - title: The two timing suites can still turn a whole-suite run red independently of D9
+    severity: major
+    locus: D9, lines 309–317, and Scope boundary, lines 367–368
+    evidence: >-
+      .github/actions/full-portability-shard/action.yml explicitly excludes store-ref-timing and store-ref-projection-timing. The measure steps in full-portability.yml’s full-portability-timing and ci.yml’s portability-timing run them separately, propagate the test exit, and upload their own attempt-numbered reports. The December 9 evidence contains both timing files on each platform.
+    rationale: >-
+      D9 changes shard failure handling and gives the check authority over the run, while the scope boundary leaves both timing jobs untouched. A timeout or a captured timing failure can produce a green check and a red workflow. Settle which result controls those two jobs on a whole-suite run and preserve their ordinary failure behavior on timing-only and targeted runs.
+    fails: Readiness criterion 1 and design-audit fit across both workflows.
+  - title: Three green Linux dispatches can omit part of the suite on all three nights
+    severity: critical
+    locus: Purpose, Evidence line 217, D3, and the Linux timing route at lines 367–368
+    evidence: >-
+      Both store-ref timing tests skip without ARC_STORE_BURSTS=1. In .github/workflows/ci.yml the Linux store job does not set it, and the Linux portability job selects PORTABILITY_SUITES in src/lib/local-vitest-runner.ts, which omits both tests. review-input/draft-store-cross-call-sharing.md D24 adds Linux to the two timing matrices. The ci.yml timing job still requires the schedule or a diagnostic input.
+    rationale: >-
+      The receiver owns the Linux leg, but D3 can close before it lands. Even after it lands, the specified no-input dispatch alone supplies no Linux timing result. Require same-head evidence for the missing suites before claiming whole-suite Linux success, or explicitly narrow the Purpose to the Linux coverage D3 measures.
+    fails: Design-audit goal coverage. The stated interim loss directly affects the Purpose.
+  - title: D3 has no reproducible baseline for platform skips
+    severity: major
+    locus: Measurement lines 51–57, D3 lines 255–260 and D4
+    evidence: >-
+      The draft reports 1,814 Windows skips and 1,670 macOS skips, including cases suppressed by suite setup. The December 9 files table has status, case count and failure count, with no skipped-case identities. Its markdown-file-lint row has 25 cases and zero failed assertions under a failed hook. indexReports retains assertion status from the full Vitest report but records no reason for a skip.
+    rationale: >-
+      Repairing a beforeAll changes the raw skip total without adding or removing a platform skip. Equal totals can also hide an unauthorized new skip replacing an old one. Name the reference run and compare affected test identities with the reviewed skip declarations and suite failures at those heads. An unexplained change should cost a source and report re-read before the night counts.
+    fails: Readiness criterion 2 and source-grounding of D3’s skip proof. The allowed change is stated, but the reported measure does not distinguish it.
+  - title: Captured failures need a stable definition of matching text
+    severity: major
+    locus: Known-failures list, lines 183–190, and capture 29085403
+    evidence: >-
+      Across review-input/{48028489830,48270535003,48514273673}.cases.json, four of the eight Windows cases for 29085403 have different pre-stack failure messages on every night despite reporting the same missing /bin/bash executable. The hook-manager-fixers and hook-manager-partial-staging messages include a random temporary directory and patch filename. messageBeforeStack in packages/arc-framework/src/lib/portability-verdict/reports.ts strips checkout roots and stacks, which leaves those fields intact.
+    rationale: >-
+      Comparing the stored message for equality keeps the nightly red for a captured defect. Accepting any message containing the fragment can excuse an additional, independent failure. Specify the stable diagnostic each capture excuses, how to handle additional diagnostics, and the red outcome when attribution is ambiguous.
+    fails: Readiness criterion 1 and design-audit efficacy. Reasonable implementations give different verdicts on the supplied runs.
+  - title: A count cannot distinguish regressions between parameterized cases with the same name
+    severity: major
+    locus: Known-failures list, lines 183–197, and stated limits, lines 202–207
+    evidence: >-
+      review-input/48270535003.cases.json has three repeated Windows keys. In __tests__/unit/work-unit/rename-reference-sweep.test.ts, four distinct spec formats share one full name and two task formats share another. In __tests__/unit/view/artifact.test.ts, four different inputs share one name. The December 9 bucket file contains 1,064 non-timeout occurrences but only 1,057 keys.
+    rationale: >-
+      Once one row has been repaired, its regression can replace a newly passing sibling at the same count. The check can stay green for behavior previously shown to work, and a name-filtered rerun cannot isolate the row. Give those three groups distinguishable test names, or state the actual loss, how often it can occur and how the ambiguity is retired.
+    fails: D9's regression signal and the stated-limit bar. The existing loss statement covers a second failure in an already-failing case.
+  - title: The stated limit for entries without failure text understates what can be lost
+    severity: major
+    locus: Known-failures list, lines 191–205
+    evidence: >-
+      Six Windows keys in __tests__/unit/manifest/apply.test.ts changed from “Error: not found” in 48270535003 to “Could not read Configurable file” in 48514273673. Those observations establish a change of diagnostic. They cannot establish that the same behavior ran. The draft also records six listed non-timeout failures that passed the following night.
+    rationale: >-
+      A case can regress at a previously successful step before reaching its known failure. It can also pass once with an intermittent second fault still present. The list therefore cannot promise that nothing working is lost or that the second fault appears when the first is fixed. State the loss, its observed or unknown frequency, and what a reader checks when retiring or reassigning the entry. This does not require storing full traces for every case.
+    fails: The binding stated-limit bar and D5's claim about detecting new regressions.
+  - title: The lifted-limit rerun lacks an executable proof rule
+    severity: major
+    locus: Known-failures list, lines 193–197, Evidence line 216, and D2
+    evidence: >-
+      ci.yml’s portability_files input takes file paths and invokes run-focused-tests.ts with a shard and reporters. It supplies no case selector or timer override. __tests__/helpers/run-script.ts and helpers/store/ref-process.ts enforce their own process timers. The TSCH draft introduces a lifted-factor dispatch during its own build, and D2 permits this unit to finish first.
+    rationale: >-
+      A rerun on another OS, a longer Vitest limit while the writer still kills its child, and a hosted rerun with the actual limiting timer lifted give different evidence for removing an entry. Specify the affected platform, the diagnostic run that executes the case with its limiting timer changed, and the finite observation that distinguishes a hang from an inconclusive run. Keep the entry when that evidence is unavailable.
+    fails: Readiness criterion 1 and design-audit failure behavior. Entry removal and hang ownership depend on the choice.
+  - title: A fixture limitation can turn off behavior the platform can test
+    severity: major
+    locus: S7, S9 and D4’s platform-skip rule
+    evidence: >-
+      In __tests__/integration/review-delivery-member-lookup.test.ts:390, one case checks duplicate plans, an unreadable record and a bare root. Only the middle assertion needs an ACL. In __tests__/integration/check-matching.test.ts the glob cases query a Git tree, although the fixture creates its newline-named entry in the worktree. __tests__/helpers/store/ref-plant.ts already builds trees using NUL-delimited git mktree input.
+    rationale: >-
+      Skipping the whole S7 case when denial fails also removes two runnable checks. Skipping a Git-tree assertion because Windows cannot create its fixture filename also sacrifices runnable coverage. Apply D4 to the specific operation the test needs. Split the ACL-dependent assertion and use a Git tree directly where the worktree is incidental.
+    fails: Design-audit efficacy and proportionality. The fallback can discard coverage that existing repository mechanisms can preserve.
+  - title: The timeout rule after TSCH lands has two different pass conditions
+    severity: major
+    locus: D2 lines 235–249 and D3 lines 254–260
+    evidence: >-
+      D2 tells the verification Errand to make timeouts count after derived limits land. D3 excludes timeouts from its three nights. review-input/draft-test-suite-contention-hardening.md lines 185–190 explicitly permits diagnosed hangs that were handed back. Such a hang still produces a timeout on a bounded nightly.
+    rationale: >-
+      Red for every timeout and red only for an unlisted timeout give different results for a captured hang. Choosing when the switch takes effect can also change which nights complete D3. Specify the post-TSCH rule for a new timeout and a diagnosed hang, and which rule governs the verification streak if the switch lands during it.
+    fails: Readiness criterion 1 and design-audit fit with TSCH's success criterion.
+  - title: A capture ID alone does not establish a D3 exclusion
+    severity: major
+    locus: Known-failures list, lines 198–200, D1, and D3 lines 255–258
+    evidence: >-
+      After landing, the draft permits a new entry backed by a capture or a queued Errand. D3 accepts a list containing only captures. review-input/captures.md gives a concrete distinction. Capture 574bc228 concerns a possible parser defect and expressly leaves its failing fixture to this unit. Captures 29085403 and 0b1516d6 identify product or tooling failures that their fixtures cannot fix.
+    rationale: >-
+      An ordinary fixture failure captured for later work can satisfy the literal D3 list test, although the Purpose and per-file queue require it to be fixed. State which evidence makes a capture eligible for exclusion, including the explicit TSCH deadline exception. Keep a fixture Errand or promoted work unit outstanding until its fix passes.
+    fails: Readiness criterion 1 and design-audit efficacy. The tracking destination can change the success verdict without changing test behavior.
+  - title: The draft assigns causal diagnosis of the same remainder to two stages
+    severity: major
+    locus: Measurement lines 69–71, work step 2, and Unknowns lines 345–347
+    evidence: >-
+      The spec must assign each entry a cause “from the call that fails”. The first post-merge Errand must find each queued entry’s cause. review-input/buckets-48270535003.json contains 347 unclassified Windows cases in 99 files, and the draft explicitly limits these labels to sizing.
+    rationale: >-
+      One engineer traces all 347 before the shared-fix PR. Another seeds them as per-file work and investigates only the survivors after the shared fixes land. Define what evidence is enough to assign the queue at spec time and who diagnoses the remainder once. This also makes the D1 requirement that no shared fix remains meaningful.
+    fails: Readiness criterion 1 and proportionality. The two readings change the scope of the first delivery and can duplicate a 99-file investigation.
+  - title: The contention unit’s recorded handoff skips the post-merge queue
+    severity: major
+    locus: D2 lines 241–253 and the timeout route at lines 358–360
+    evidence: >-
+      review-input/draft-test-suite-contention-hardening.md lines 136–144 describes the handoff conditions as unconfirmed. It routes a hang to the open unit or to a personal capture after verification closes. D1 deliberately closes this unit before verification, and D2 expects hangs found in that interval to reach the per-file queue. The receiver also leaves the retained twenty-publisher coverage open at lines 159–165.
+    rationale: >-
+      The receiving record omits the interval during which newly discovered hangs must join the live queue. Align the handoff on both sides. If the destination changes while a diagnosed hang is being routed, one queue-state re-read settles the destination without rerunning the test. The full-load coverage location remains open in TSCH.
+    fails: Route-out ownership and design-audit fit. A hang discovered during the queue's lifetime has different instructions depending on which unit discovers it.
+  - title: December 10 produced more than four unlisted failures
+    severity: minor
+    locus: Measurement lines 63–65 and the last sentence of the red-check rule at line 190
+    evidence: >-
+      Joining the three review-input/*.cases.json files by platform, file and full name yields 13 Windows transitions from a December 9 timeout to a December 10 non-timeout failure. One also failed a non-timeout assertion on December 8 and was already retained. The other 12 timed out on both earlier nights. Four further December 10 non-timeout keys were absent from December 9’s failures.
+    rationale: >-
+      Counting only keys absent from the previous failure set misses the twelve newly visible assertions. On the supplied December 8–9 baseline, that gives 16 unlisted non-timeout keys before capture-text comparisons. Correct the worked example for the spec and build. The decision to flag unlisted non-timeout failures still holds.
+    fails: Source-grounding of the measurement used to estimate nightly triage.
+  - title: One named S3 writer is actually a caller
+    severity: minor
+    locus: S3 fix point, line 77
+    evidence: >-
+      In __tests__/helpers/store/native-hosted-refusal.ts, createNativeReservedHostedFixture obtains a published fixture and calls h.realExec for fallback gh requests. createNativeDeliveryReviewRepository in native-delivery-repository.ts writes and chmods the executable and prepends its directory to PATH.
+    rationale: >-
+      Correct the adoption list for the spec and build so the shared writer is changed at its installation site and the consuming fixture supplies verification.
+    fails: Source-grounding of the fix-point inventory. The single-writer decision still holds.
+
+withstood:
+  - >-
+    The December 9 sizing reproduces. Each platform reports 41,347 cases. Windows has 1,277 failing occurrences, including 213 timeouts and 1,064 other failures across 196 files. macOS has 16 failures, including ten timeouts. The four Windows file failures have zero failed case rows. The timeout residue separately records the markdown-file-lint hook and the 27 straddlers retained by this unit.
+  - >-
+    A reviewed list has a purpose the existing phase-close script cannot serve alone. compareReports attributes a named-file dispatch against a main baseline. It does not define which failures main accepts. Reusing the report reader, retaining the phase-close dispatch and keeping the new JSON outside the package.json publish allowlist fit the repository.
+  - >-
+    The shared fixture direction holds at representative high-volume sites. fixturePath normalizes Windows keys for POSIX-keyed fakes, validateRoot requires a qualified Windows root, registersCheckout compares resolved worktree paths, and writeRepositoryFile splits a native path on a literal forward slash. These support fixture fixes without relaxing product behavior.
+  - >-
+    The copied records confirm that ci-tiered-portability-gating owns pre-merge reuse, dependency-update-review-path owns app-authored PR policy, store-cross-call-sharing D24 owns Linux timing, and captures.md identifies the module-graph and product captures. The advisory overlap rule and the local refactor/naming-conventions diff support resolving actual renames at merge.
+
+verdict: >-
+  Not formalization-ready. The gate can accept unlisted regressions and cannot prove the whole-suite Linux Purpose. Artifact scope, independent runner, no session files loaded. One advisor consultation addressed measurement materiality. ARC status and inbox could not run, and this clone has no .arc/active or .arc/backlog, so live receiver status, inbound zero, and the review-orchestration-right-sizing forecast remain unverified.
