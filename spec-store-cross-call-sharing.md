@@ -270,13 +270,13 @@ come from Git's trace of the measured run, so they include the start hook and th
 The decode and parse counts and the parts' completion come from the same run through Node diagnostics channels, which do
 nothing without a subscriber. Shipped code publishes five events:
 
-| Event            | Published by                                                                                                                                                                                                                                                                                          | Carries                                                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Decode           | `decodeRecord`, the excluded-record validation (§ 3.2), `decodeArchiveFolder`, and a replay's content read (`HistoricalReadMemo.content`)                                                                                                                                                             | the decode key (§ 3.3), or for a replay the blob ID and record kind, and the session                              |
-| Metadata parse   | `parseRefMetadata`                                                                                                                                                                                                                                                                                    | the blob ID and the session                                                                                       |
-| Content parse    | `readRefContent` when it runs a parser, and each check that parses content apart from it: the project identity's (`checkProjectIdentity`, `projectOwnerFromEntries`), a conflict's target (`conflictTarget`), and the pull's lineage checks (`publishedTerminalLineage`, `observeTerminalEndedTwice`) | the blob ID, the record kind or the check, the session and whether the result is kept                             |
-| Projection start | the command start hook (`registerProjectionHooks`)                                                                                                                                                                                                                                                    | the `ProjectionStart` outcome, and whether the checkout replayed a change window, rebuilt or had nothing to apply |
-| Pull             | `pullRemote`, where it calls `onMerged`                                                                                                                                                                                                                                                               | the remote, the name of each incoming ref handed to the merge, and every notice the fetch and the merge raised    |
+| Event            | Published by                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Carries                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Decode           | `decodeRecord`, the excluded-record validation (§ 3.2), `decodeArchiveFolder`, and a replay's content read (`HistoricalReadMemo.content`)                                                                                                                                                                                                                                                                                                                         | the decode key (§ 3.3), or for a replay the blob ID and record kind, and the session                              |
+| Metadata parse   | `parseRefMetadata`                                                                                                                                                                                                                                                                                                                                                                                                                                                | the blob ID and the session                                                                                       |
+| Content parse    | `readRefContent` when it parses, once a run: it puts a never-projected kind's JSON in canonical form, runs the kind's parser, or both; and each check that parses content apart from it: the project identity's (`checkProjectIdentity`, `projectOwnerFromEntries`), a conflict's target (`conflictTarget`), a claim's ID where its kind has no parser (`storedClaimId`), and the pull's lineage checks (`publishedTerminalLineage`, `observeTerminalEndedTwice`) | the blob ID, the record kind or the check, the session and whether the result is kept                             |
+| Projection start | the command start hook (`registerProjectionHooks`)                                                                                                                                                                                                                                                                                                                                                                                                                | the `ProjectionStart` outcome, and whether the checkout replayed a change window, rebuilt or had nothing to apply |
+| Pull             | `pullRemote`, where it calls `onMerged`                                                                                                                                                                                                                                                                                                                                                                                                                           | the remote, the name of each incoming ref handed to the merge, and every notice the fetch and the merge raised    |
 
 The session an event carries is the read session the work ran through, or none.
 
@@ -290,7 +290,8 @@ switch is added to shipped code.
 part did its work correctly is for the functional suites to show. This rule governs, and the list below is the evidence
 known now: where the build finds a measured part that it does not show, the build adds that part's evidence.
 
-- the start hook's projection start ended `ready` (the hook ignores the result today);
+- the start hook's projection start ended `ready` (the hook ignores the result today), with nothing to apply in every
+  case but the long-idle one;
 - in the two session-start commands, the pull's event names exactly the refs the fixture's remote holds, history refs
   aside, and carries no notice. A ref the merge then held back (`captureLifecycleHolds`) is still named, and raises a
   notice. The names show that the merge ran, not that this fetch brought each ref, since the warm-up's pull leaves its
@@ -436,11 +437,12 @@ sooner: the command's own store write, or a fetch from the store's remote.
       through the context's sync port.
 - **A pull must leave the command where it was.** The pull is a whole one, so it can bring in other changes beside the
   history. When it settles, fulfilled or rejected, the handle selects the store's location again and takes the next
-  session's capture. The command goes on only if the location and every ref a version names are as the ended session had
-  them. History refs are not among those (`isManifestRef`), so a pull that brought only history leaves the version as it
-  was, and the whole command reads one state. Otherwise the command stops with `store-moved` (§ 2.6), whose condition
-  says whether the location or the state moved. It stops before the compaction seed is written, since recovery reads
-  what the seed keeps under that version.
+  session's capture. The command goes on only if the location and every state ref (`isStateRef`) are as the ended
+  session had them, new history refs aside. A version names no history ref (`isManifestRef`), so a pull that brought
+  only new history leaves the version as it was, and the whole command reads one state. Otherwise, a changed history ref
+  included, since a read may already have walked it, the command stops with `store-moved` (§ 2.6), whose condition says
+  whether the location or the state moved. It stops before the compaction seed is written, since recovery reads what the
+  seed keeps under that version.
 - **What it costs.** The retry is expected rarely, only where a read reaches a state whose history this repository has
   not fetched. It costs the fetch, as today, and a second capture and its decodes. It stops the command when the same
   pull brings another change, or another process writes the store before it settles: in a command that pulled at its
@@ -505,6 +507,17 @@ unpinned (`readDerivedLocusStateSnapshot`); under the session it reads the sessi
   its input whole, and a change window keeps its own per-window memo.
 - **Its own lookup capture.** `readCapturedLookupTrees`' module-level capture is keyed by tips and not by replacement
   refs, so an entry captured before the pull's fetch is never served through the session.
+- **What it captures is not checked again.** The ref listing, the lookup capture with its index (§ 3.1) and each
+  version's manifest are each read once a session; a lookup capture or a manifest that met a missing object is not kept.
+  What a call selects is still acquired at each call (§ 3.3), except that a point read by name takes an archived
+  folder's entries from the lookup capture, as `readArchivedRecord` does today. A live read checks again: a point read
+  by name re-reads every directory and metadata blob behind its lookup (`revalidateLookupAcquisition`), and a read at a
+  version re-reads its whole manifest (`readRefManifest`), so each can refuse because one of those objects has gone,
+  although the record it selects is intact. **Stated limit:** a session answers there from its capture. The answer is
+  right for its snapshot, and the next command refuses. It needs another process to remove an object that the store's
+  refs or a saved version name while the command runs, so it is expected very rarely, and what is lost is a refusal that
+  comes one command later. Closing it would take re-reading every directory at each read by name, a cost that grows with
+  the store.
 - **A Candidate or review-fix read** inside session start's locus probe (`lib/locus/subject-meta.ts`) is a record read
   like any other and reads the snapshot; its history retry is in § 2.3.
 - **A failed capture** surfaces in each probe that needed it, never as an empty or clean result.
@@ -618,6 +631,8 @@ it selects; today `filterListingLocations` filters after decoding. To keep every
 record's content is still validated. That validation applies every rule `decodeRecord` applies before content
 validation, such as its refusal of a format newer than the build supports, so a record that decoding would refuse is
 refused there with the same diagnostic. A rule added to `decodeRecord` ahead of content parsing runs on this path too.
+The conflicts beside an excluded record are checked as well: `attachOpenConflicts` runs before the placement filter
+today, and a conflict that it cannot read is reported as a diagnostic of the record beside it.
 
 An excluded record still counts as present, so each listing answers as it does today: `readableRefListing` decides that
 a kind is absent before it filters, and a listing at a version whose records all sit in other placements is complete and
@@ -635,13 +650,14 @@ covers the store's own decoding and parsing, not a caller that parses the conten
   kept for the session and served to every read whose decode key is the same. What is kept is whatever the decode
   returned, unchanged, including nothing. Only an outcome decoded from blobs the read acquired is kept: where an object
   is missing or is not a blob, the read answers as it does today, and that answer is neither kept nor counted as a
-  decode. Each call still acquires its trees and blobs through the reader, so a read whose object has gone missing fails
-  as it does today, also after the reader reopens, with one stated limit: a reader already open can still answer from a
-  pack that another process has removed. The content is the object's own, so the answer is right, but a later reader
-  reports the object missing, so a later read at the version this one returned can refuse. It needs another process to
-  remove an object the capture names while the command runs, so it is expected very rarely. ADR-043 accepts an answer
-  that misses an object's removal but has the content read then fail (rule 2), so the sharing ADR records this limit
-  (§ 10). Closing it would take a new reader for each read.
+  decode. Each call still acquires the trees and blobs of what it reads through the reader, so a read whose object has
+  gone missing fails as it does today, also after the reader reopens. The captures that § 2.5 names are one stated limit
+  to that, and this is the other: a reader already open can still answer from a pack that another process has removed.
+  The content is the object's own, so the answer is right, but a later reader reports the object missing, so a later
+  read at the version this one returned can refuse. It needs another process to remove an object the capture names while
+  the command runs, so it is expected very rarely. ADR-043 accepts an answer that misses an object's removal but has the
+  content read then fail (rule 2), so the sharing ADR records this limit (§ 10). Closing it would take a new reader for
+  each read.
 - **The decode key** is everything the outcome depends on: the reference, the content blob, the metadata blob, the
   stored path, the conflicts passed in, the placement override, the mode (point read, listing or validation only) and
   the source (live or at a version). Blob and kind are not enough: `readRefContent` tolerates a failed parse on a point
@@ -650,14 +666,17 @@ covers the store's own decoding and parsing, not a caller that parses the conten
 - **Metadata parsed once a blob.** The schema-parsed metadata is kept by blob ID, and `parseRefMetadata`'s namespace
   slug rule runs at each use. The kept parse also serves the point read's registry parse (`readPointMetadata` parses the
   registry's whole metadata for each read of a transition record today).
-- **Content parsed once a blob and kind.** The parser's result is kept by blob ID and record kind, since
-  `readRefContent` picks the parser and the byte-order-mark rule by kind. A read with no parser
-  (`historicalRecordState`) is a decode, not a parse. Failure handling and diagnostics stay with each use.
-- **The checks that parse content apart are kept too,** by blob ID and check. The project identity's check and a
-  conflict's target (§ 1.3) are parsed outside `readRefContent` so that neither a replaced parser nor a newer conflict
-  format changes their answer, and they stay apart from it. One listing that returns the project identity runs the
-  identity's check on the same blob twice today, and a conflict's target is parsed again for each record listed or read
-  beside it.
+- **Content parsed once a blob and kind.** What `readRefContent` makes of a blob is kept by blob ID and record kind,
+  since it picks the parser and the byte-order-mark rule by kind: the content's text, which for a never-projected kind
+  is its JSON in canonical form, together with the parser's result. So a record's content and its fields come from the
+  same bytes, also where another process replaces the blob (`refs/replace/`) before the reader reopens. A replay's
+  content read (`historicalRecordState`) is a decode, not a parse, its canonical form included. Failure handling and
+  diagnostics stay with each use.
+- **The checks that parse content apart are kept too,** by blob ID and check. A claim's ID is one of them
+  (`storedClaimId`). The project identity's check and a conflict's target (§ 1.3) are parsed outside `readRefContent` so
+  that neither a replaced parser nor a newer conflict format changes their answer, and they stay apart from it. One
+  listing that returns the project identity runs the identity's check on the same blob twice today, and a conflict's
+  target is parsed again for each record listed or read beside it.
 - **Listed transition records are not parsed again.** `validateTransitionRecordEnumeration` parses each listed record's
   content a second time (`parseLineageRecord`), outside `readRefContent`. For records read from the store
   (`storeLineageEnumeration`, `queryUidDisposition`) it uses the record's parsed `fields` instead and answers
@@ -888,6 +907,14 @@ The conditions it keeps:
 
 - **One process serves one repository.** The layout migration transacts in two (`migrate-layout-build.ts`), each with
   its own session. A transaction outside any operation scope keeps today's process.
+- **Each transaction still crosses the store's port.** `updateRefTransaction` sends every transaction through
+  `execInput` with its whole command text. The session goes with it as an option, as the object reader's scope
+  (`batchReader`) goes to `rawExec`, and the shipped adapter (`createExecaGitExecInput`) runs the transaction through
+  the session it is given. So an executor that wraps the port still sees each transaction, as the store's recovery tests
+  need to interrupt one, those of the two files SC10 counts among them.
+- **Version retention keeps its own process.** Only a live listing and `version()` retain a version
+  (`saveCapturedManifest`), with one transaction each, so sharing would save nothing there, and a read session's scope
+  (§ 2.1) would hold the process for a whole command.
 - **Probed** on 2026-12-09 on both ref formats, with Git 2.55.0 on Linux and Git for Windows 2.53.0: a later transaction
   in one session saw another process's ref write and a `pack-refs --all` and committed against them; a transaction with
   a stale expected value ended the session with exit 128; replies (`start: ok`, `prepare: ok`, `commit: ok`) arrived
@@ -895,7 +922,7 @@ The conditions it keeps:
   while a fresh process was refused by the new one.
 - **Reported with it:** the time of one of the two files SC10 counts, on Windows, before and after the session lands, as
   its saving in seconds. The report gates nothing.
-- **Reviewed as its own chunk.** It shares no file with the latency work: `updateRefTransaction` and its callers in the
+- **Reviewed as its own chunk.** It stands apart from the latency work: `updateRefTransaction` and its callers in the
   ref store against the read session and the session-start probes.
 
 ### 9. Delivery and review
@@ -938,16 +965,16 @@ start's report scope with the supplied checkout observation; the pull's skip; th
   new holder whose lifetime is one command, beside the two rule 5 names (the reader's own call and one store operation
   scope); the ref-update session is held by the existing operation scope, and its hook-path limit is recorded on its
   own, since ADR-043's staleness rules cover read answers. It changes rule 2 in one case: a reader already open can
-  still return the content of an object that has been removed (§ 3.3). Its rejected alternatives are those in
-  § Alternatives & Rationale.
+  still return the content of an object that has been removed (§ 3.3). It also records that the session's captures are
+  not checked again (§ 2.5), as rule 2 allows. Its rejected alternatives are those in § Alternatives & Rationale.
 - **ADR-043 is superseded** by the sharing ADR, which restates the rules that still stand and adds the read session to
   rule 5's holders, since a change to a Decision section is a supersession, not an amendment.
 - **The state-storage cohort's shared contracts** (`cohort-state-storage.md` § Shared contracts) gain the transition
   record's `aliases`.
-- **No ADR:** the pull's skip (a tactical choice inside the merge, whose results and refusals keep their shape);
-  identity by composition and the supplied checkout observation (obvious from the code);
-  the unit reconcile's apply (it keeps today's guards); the boundary, the build order and the dropped capture reuse
-  (temporary planning choices).
+- **No ADR:** the pull's skip (a tactical choice inside the merge, whose results and refusals keep their shape); how the
+  ref-update session reaches the store's port (it follows `batchReader`); identity by composition and the supplied
+  checkout observation (obvious from the code); the unit reconcile's apply (it keeps today's guards); the boundary, the
+  build order and the dropped capture reuse (temporary planning choices).
 
 ## Alternatives & Rationale
 
@@ -1003,18 +1030,19 @@ scope awaits it before removing directories (§ 8, condition 4).
 
 ### Concurrency and stated limits
 
-| Case                                                           | Behavior                                                                                                                              | Expected                                     | Cost                                                             |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------- |
-| Another process writes the store during a session              | Reads keep the session's snapshot (§ 2.5)                                                                                             | Often; session start reports and offers only | None: no probe acts on it                                        |
-| The keeper's lock is held when the session retains a version   | That one call is refused, as today (§ 2.4)                                                                                            | Rarely                                       | The caller's policy                                              |
-| A read finds its history missing here                          | The handle pulls it and goes on over the same state; if the location or the state moved, the command stops with `store-moved` (§ 2.3) | Rarely                                       | One fetch, as today, and a second capture; one rerun if it stops |
-| The store's location changes under a session                   | The whole command stops with `store-moved`, recoverable (§ 2.6)                                                                       | Rarely: a one-time layout move               | One rerun                                                        |
-| The store moves out and back to the same path in one command   | Not seen: a stated limit (§ 2.6)                                                                                                      | Very rarely: two layout moves                | One rerun                                                        |
-| A pack is removed while the session's reader holds it open     | The reader can still return the object's content: a stated limit (§ 3.3)                                                              | Very rarely                                  | A later read at that version can refuse                          |
-| A skipped ref changes during the pull's merge                  | The pull restarts (§ 6)                                                                                                               | Rarely                                       | One restart                                                      |
-| A skipped ref changes and is restored within one merge         | Not seen: a stated limit (§ 6)                                                                                                        | Very rarely                                  | One missed restart                                               |
-| A transition record or a former name changes during an apply   | Stated limits (§ 4)                                                                                                                   | Rarely                                       | A rerun; an edit already applied is corrected by hand            |
-| Another process changes `core.hooksPath` during one store call | The old hook admits the call's later transactions (§ 8)                                                                               | Very rarely                                  | A stated limit                                                   |
+| Case                                                                           | Behavior                                                                                                                              | Expected                                     | Cost                                                             |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------- |
+| Another process writes the store during a session                              | Reads keep the session's snapshot (§ 2.5)                                                                                             | Often; session start reports and offers only | None: no probe acts on it                                        |
+| The keeper's lock is held when the session retains a version                   | That one call is refused, as today (§ 2.4)                                                                                            | Rarely                                       | The caller's policy                                              |
+| A read finds its history missing here                                          | The handle pulls it and goes on over the same state; if the location or the state moved, the command stops with `store-moved` (§ 2.3) | Rarely                                       | One fetch, as today, and a second capture; one rerun if it stops |
+| The store's location changes under a session                                   | The whole command stops with `store-moved`, recoverable (§ 2.6)                                                                       | Rarely: a one-time layout move               | One rerun                                                        |
+| The store moves out and back to the same path in one command                   | Not seen: a stated limit (§ 2.6)                                                                                                      | Very rarely: two layout moves                | One rerun                                                        |
+| An object behind the name index or a kept manifest is removed during a session | The session answers from its capture, where a live read refuses: a stated limit (§ 2.5)                                               | Very rarely                                  | The refusal comes one command later                              |
+| A pack is removed while the session's reader holds it open                     | The reader can still return the object's content: a stated limit (§ 3.3)                                                              | Very rarely                                  | A later read at that version can refuse                          |
+| A skipped ref changes during the pull's merge                                  | The pull restarts (§ 6)                                                                                                               | Rarely                                       | One restart                                                      |
+| A skipped ref changes and is restored within one merge                         | Not seen: a stated limit (§ 6)                                                                                                        | Very rarely                                  | One missed restart                                               |
+| A transition record or a former name changes during an apply                   | Stated limits (§ 4)                                                                                                                   | Rarely                                       | A rerun; an edit already applied is corrected by hand            |
+| Another process changes `core.hooksPath` during one store call                 | The old hook admits the call's later transactions (§ 8)                                                                               | Very rarely                                  | A stated limit                                                   |
 
 ### Testing
 
@@ -1022,27 +1050,31 @@ scope awaits it before removing directories (§ 8, condition 4).
   one above it does; a ref the merge holds back fails the run; a fixture with no `origin`, and one whose unit has no
   branch checked out, each fail the two session-start runs and the handoff run; a replay's content reads are counted; a
   session built without its decode cache fails the decode rule while the parse counts hold; a long-idle checkout whose
-  window does not resolve rebuilds and fails its case.
+  window does not resolve rebuilds and fails its case, and so does a caught-up one whose index is unusable.
 - **The read session:** reads from one capture start no Git process; writes through the view throw; a write through the
   handle ends the session, and the next read opens a new one that sees the write; a review read whose history is missing
   pulls through the handle, and a handoff read through the sync port, and each succeeds on a new session; a pull that
-  brings only the history goes on at the same version; a pull that also moves a ref, and a store that moves while the
-  pull runs, each stop the whole command before its compaction seed is written, and the rerun succeeds without that
-  pull; a late edit the end hook takes in lands after the session has ended; the version is retained by the first
-  listing or `version()` and a failure refuses only that call; a read naming another version reads that version's
-  manifest once; `lookup` and `history` read the snapshot; an entry in the module-level lookup capture from before a
-  fetch is not served; delivery's fetch closes and reopens the reader and keeps the capture; the landing fetch writes no
-  ref under `refs/replace/` or `refs/arc/`.
+  brings only the history goes on at the same version; a pull that also moves a ref, one that changes a history ref the
+  session held, and a store that moves while the pull runs, each stop the whole command before its compaction seed is
+  written, and the rerun succeeds without that pull; a late edit the end hook takes in lands after the session has
+  ended; the version is retained by the first listing or `version()` and a failure refuses only that call; a read naming
+  another version reads that version's manifest once; `lookup` and `history` read the snapshot; an entry in the
+  module-level lookup capture from before a fetch is not served; with an object behind the name index or a kept manifest
+  removed, the open session answers and a new one refuses; delivery's fetch closes and reopens the reader and keeps the
+  capture; the landing fetch writes no ref under `refs/replace/` or `refs/arc/`.
 - **`store-moved`:** from each layout, a store directory placed and one removed under an open session each refuse before
-  the version is retained, and each refuse at the check at the end when the move comes after retention; a move found
-  inside a probe stops the whole command; and the rerun succeeds on the new location.
+  the version is retained, and each refuse at the check at the end when the move comes after retention, and before a
+  write or a pull that ends the session reaches the live store; a move found inside a probe stops the whole command; and
+  the rerun succeeds on the new location.
 - **Reads sized by need:** a placement-filtered listing decodes only selected units and still reports an excluded
-  record's diagnostics; with every record excluded, a listing at a version is complete and empty and a live one absent,
-  as today; nothing is decoded or parsed twice through one session, the project identity and a conflict's target
-  included; an archived folder read while its metadata blob is missing is decoded once the blob is there; one blob whose
-  content does not parse gives each caller its own answer when read as a point read, in a listing, for validation only
-  and at a version; a listed transition record is not parsed again, and one without parsed fields is
-  `namespace-corrupt`; kept results are frozen; a parser returning a map is not kept and is parsed per read.
+  record's diagnostics, a damaged conflict beside it among them; with every record excluded, a listing at a version is
+  complete and empty and a live one absent, as today; nothing is decoded or parsed twice through one session, the
+  project identity, a conflict's target, a claim's ID and a never-projected kind's canonical form included; a record's
+  text and fields come from the same bytes when its blob is replaced and the reader reopens; an archived folder read
+  while its metadata blob is missing is decoded once the blob is there; one blob whose content does not parse gives each
+  caller its own answer when read as a point read, in a listing, for validation only and at a version; a listed
+  transition record is not parsed again, and one without parsed fields is `namespace-corrupt`; kept results are frozen;
+  a parser returning a map is not kept and is parsed per read.
 - **Former names:** a transition record carries its owner's registry entry as `aliases`; the map matches today's walk
   for a unit renamed away and back and then ended, for two ended units sharing both names, and for a former name two
   ended units with different final names both held, which each consumer decides at its own point: a name a live unit
@@ -1058,7 +1090,8 @@ scope awaits it before removing directories (§ 8, condition 4).
 - **The ref-update session:** consecutive transactions share one process; a failed transaction ends it with today's
   refusal and the next opens a new process; a directory event closes it; the scope awaits the process on success,
   refusal, error and interrupt; a configuration-changing command in the call closes it; admission past the clock end
-  while the signal is live. Run on Windows as well as Linux.
+  while the signal is live; an executor that wraps the port sees each transaction; version retention leaves no process
+  open. Run on Windows as well as Linux.
 
 ### Rollout
 
