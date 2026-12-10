@@ -125,10 +125,16 @@ Every cut from the purpose as first approved, with what is lost and where it goe
   stay for good.
 - **The boundary on state kept on the branch (2026-12-09, 8:36 am CT).** What is lost: Nothing further: it went with the
   boundary. Where it goes: `cutover-in-repo-removal` removes that arm.
-- **"No repeated review" when the change under review has moved (2026-12-10, 10:37 am CT).** What is lost: In this
-  repository a checkout takes the new build by merging `main`, which moves the change, so a review in progress can need
-  a repeat, as after any merge of `main` today (`local-attest-command.ts` confirms the exact target). Where it goes:
-  `review-orchestration-right-sizing`, whose draft holds the rule for what carries a review across a moved head.
+- **"No repeated review" when the change under review has moved (2026-12-10, 10:37 am CT).** In this repository a
+  checkout takes the new build by merging `main`, which moves the change, as any merge of `main` does today. Two parts:
+    - **A finished review.** What is lost: It can need a repeat after the merge. Where it goes:
+      `review-orchestration-right-sizing`, whose spec carries a concluded read across a merge of `main` that leaves the
+      change as it was read (its D1.3 and D1.4). It lands after this unit, so it does not help at this unit's own
+      landing.
+    - **A review still running when the change moves.** What is lost: One repeated review, since the read's target is
+      stale (`local-attest-command.ts` confirms the exact target). Where it goes: Nowhere; it is an accepted limit, and
+      right-sizing's D1.4 keeps it. At this unit's merge `project-manager.ARC` asks live sessions to finish or cancel a
+      running review before they merge `main`.
 
 ### Stored records stay readable
 
@@ -326,7 +332,9 @@ records:
 
 From their planning documents. `review-orchestration-right-sizing`'s and `delivery-rebuild-continuity`'s sessions were
 not running on 2026-12-10 and have not confirmed their rows; `project-manager.ARC` routed each its part on 2026-12-10:
-`32ad6597` to right-sizing, `d5a1e19f` to `delivery-rebuild-continuity`, and `29865b12` to `planning-review-records`.
+`32ad6597`, corrected by `b4362619`, to right-sizing; `d5a1e19f`, corrected by `a194a0f5`, to
+`delivery-rebuild-continuity`; and `29865b12`, with this unit's `e5511629` beside it, to `planning-review-records`.
+`chunk-scope-binding` has `de9de66c`.
 
 - **`review-orchestration-right-sizing`.** A stack member's older records stay readable, as its D1.17 needs. It skips
   approved records written with no Errand by content, and shows that a unit in the middle of its review can redo it with
@@ -497,6 +505,8 @@ Measured at `a6cb1bece0`.
 ## Coordination
 
 - `review-orchestration-right-sizing` lands after this unit, and its `Depends On` names it: its model assumes one lane.
+- At this unit's merge, `project-manager.ARC` asks live sessions to finish or cancel a running review before they merge
+  `main`; this unit's session says when the merge is close.
 - `review-source-authority` builds after this unit: its three design sections are written against the frontline lane,
   and its inbound entries on frontline targets and outcomes (`c7d9455d`, `26b6845e`) go moot with it.
 - `planning-review-records` and `delivery-rebuild-continuity`'s D12 no longer wait on this unit for a boundary;
