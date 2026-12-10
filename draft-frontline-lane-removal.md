@@ -11,15 +11,15 @@
       still fulfilled here to me"): remove the frontline review lane, keeping older stored records readable, so that a
       review in progress carries on through the upgrade. Cut: the version boundary, for review state and for stored
       state generally (What the change cut).
-- **State:** Draft — returned to shaping after its third design review (the Owner, 2026-12-10, 8:13 am CT), rewritten
-  around the changed purpose, and corrected after its fourth (the Owner, 10:37 am CT).
+- **State:** Draft — returned to shaping after its fourth design review and that review's fix check (the Owner,
+  2026-12-10, 11:34 am CT), and reworked.
 - **Created:** 2026-12-08
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** not yet. The fourth design review's approved fixes are in; their independent check has not run.
+- **Readiness:** formalization-ready by the author's check (2026-12-10); no independent review has read this version.
 - **Depth and Class:** depth `high`; `Heavy` holds on scale, for the review gate's surface the removal has to navigate.
 - **Boundary fit:** stays one work unit. The forecast, about 17,000–20,000 changed lines, is past the project's
   10,000-line mark, so the call is the Owner's: one unit, because most of its lines are whole-file deletions a reviewer
@@ -30,12 +30,14 @@
     - Older stored records stay readable; no version boundary and no reset (the Owner, 2026-12-10, 8:13 am CT).
     - The lane field, the removed config keys, the `outcomes` namespace's files and records one person's checkouts share
       (the Owner, 2026-12-09, 7:49 am CT; Details decided).
-    - Any frontline findings stop a unit until the person closes the lane for it, with the skip decision ARC already
-      has; the old flag is kept and ignored; records that hold work in progress or history stay readable, while what a
-      build can regenerate is still cleared (the Owner, 2026-12-10, 10:37 am CT).
+    - Frontline results on record count as done and stop nothing; review status lists any findings. The old flag stays
+      in the format, written as `false` and ignored, and the old routing reason is ignored where routings are compared
+      (the Owner, 2026-12-10, 11:34 am CT).
+    - Records that hold work in progress or history stay readable, while what a build can regenerate is still cleared
+      (the Owner, 2026-12-10, 10:37 am CT).
 - **Open:** none; detail under settled rules is carried to the spec with its reasons.
-- **Next:** the independent check of the fourth review's fixes; then the Owner's call on a second complete pass, the
-  capture and `create-spec`.
+- **Next:** a fresh design review, approved with the rework (the Owner, 11:34 am CT); then the capture and
+  `create-spec`.
 
 ## Problem
 
@@ -66,6 +68,21 @@ too, since several builds against one store is any team's normal case.
 - **What the records hold.** Of 490 stored outcomes, evidence records, decisions and integration boundaries, live and
   archived, every standard-lane record held at most `frontlineActive`. Only the frontline lane's own records held more:
   15 outcomes, 8 evidence records and 19 decisions.
+
+**Success signal in force** (the Owner, 2026-12-10, 8:39, 10:37 and 11:34 am CT: "yes, agreed" each time):
+
+- `arc review frontline` and the frontline settings no longer exist. Shipped content no longer names the lane. Source
+  and tests name it only to read older records or to keep new ones readable by older builds.
+- A standard review in progress when its checkout takes the new build carries on there, with no new attestation, no
+  repeated review and no hand edit of a record, as long as the change under review has not moved. Merging `main` costs
+  what it does today.
+- Every stored review record and in-flight record that a build from before the change reads, the new build reads to the
+  same values. A build from before the change reads the standard-lane records the new build writes.
+- A unit's review status lists any frontline findings it has on record, and they do not stop it. Every live unit is
+  checked for them before this unit merges.
+
+The earlier wordings follow, oldest first, kept as the record of what was agreed. The last change (11:34 am CT) replaced
+the first and third points of the signal of 8:39 am CT, and its fourth point as amended at 10:37 am CT.
 
 **Success signal.** `arc review frontline` and the frontline settings no longer exist, and source, tests and shipped
 content no longer name the lane. A unit that crosses the boundary in the middle of its review reaches
@@ -116,13 +133,13 @@ the record of what was agreed):
 
 ### What the change cut
 
-Every cut from the purpose as first approved, with what is lost and where it goes:
+Every cut from the purpose and success signal as approved, with what is lost and where it goes:
 
 - **The version boundary and its reset (2026-12-10).** What is lost: A general way to retire an old format of a machine
   record. Where it goes: `project-manager.ARC` checks the need at each drain (When retirement is needed).
-- **"Source and tests no longer name the lane" (2026-12-10).** What is lost: A clean source: the readers of old records
-  stay, estimated under 100 lines. Where it goes: `cutover-in-repo-removal` (inbound `35f3f59c`), with no date; they may
-  stay for good.
+- **"Source and tests no longer name the lane" (2026-12-10).** What is lost: A clean source: what keeps old records
+  readable stays, estimated under 150 lines. Where it goes: `cutover-in-repo-removal` (inbound `35f3f59c`), with no
+  date; it may stay for good.
 - **The boundary on state kept on the branch (2026-12-09, 8:36 am CT).** What is lost: Nothing further: it went with the
   boundary. Where it goes: `cutover-in-repo-removal` removes that arm.
 - **"No repeated review" when the change under review has moved (2026-12-10, 10:37 am CT).** In this repository a
@@ -135,6 +152,12 @@ Every cut from the purpose as first approved, with what is lost and where it goe
       stale (`local-attest-command.ts` confirms the exact target). Where it goes: Nowhere; it is an accepted limit, and
       right-sizing's D1.4 keeps it. At this unit's merge `project-manager.ARC` asks live sessions to finish or cancel a
       running review before they merge `main`.
+- **The stop on unfinished frontline findings (2026-12-10, 11:34 am CT).** What is lost: If frontline findings appear on
+  a unit after the check before this unit's merge, ARC lists them and does not block that unit's merge. Where it goes:
+  Nowhere, and it does not come back: once every checkout has merged `main`, no build can make such findings. Why: no
+  live unit has any, and a stop that holds needs a check on at least four merge paths and a permanent command (Turned
+  down). The cut rests on nobody installing ARC before this unit lands; `project-manager.ARC` watches that and returns
+  the cut to the Owner if it changes.
 
 ### Stored records stay readable
 
@@ -148,31 +171,32 @@ sentence there that draws that line.
    does today. The store's format number (`formats`, stamped by `applyMutation`) never selects a parser, so a reused or
    mispaired number cannot cause a misreading, and no unit raises it under this rule.
 2. **What a change cannot keep reading becomes a new kind.** The old kind stays registered, so its stored paths stay
-   admitted and no listing reports them as malformed (`decodeCapturedEntry`). Nothing resumes work from its records.
-   What reads history still reads them, and what counts them still counts them: a planning pass is numbered above the
-   highest one stored, older passes included (`nextPassNumber`). The new kind's stored paths are ones that no existing
+   admitted and no listing reports them as malformed (`decodeCapturedEntry`). Nothing resumes work from its records;
+   they are still read as history and still count. How a new kind's own identities relate to them, such as the number of
+   its first record, is decided by the unit that adds the kind. The new kind's stored paths are ones that no existing
    kind's pattern matches, and no new pattern matches an existing path, because the stored path is decoded to a key
    before anything else is known about a record (`keyAtPath`).
-3. **An in-flight record never moves, changes its name or becomes a new kind.** An older build's sweep releases a pin
-   whose in-flight record it cannot find, as an orphan (`sweepLocalReviewSources`), which would cost another worktree
-   its review in progress. Cleanup never reads "cannot read" as "missing": a pinned record the sweep cannot parse stops
-   it before it releases anything, as today (`parseCleanupRecord`). That reason reaches pinned local reviews; a change
-   that has to move another in-flight record uses rule 5's override.
+3. **An in-flight record that a pin depends on never moves, changes its name or becomes a new kind.** An older build's
+   sweep releases a pin whose in-flight record it cannot find, as an orphan (`sweepLocalReviewSources`), which would
+   cost another worktree its review in progress. Cleanup never reads "cannot read" as "missing": a pinned record the
+   sweep cannot parse stops it before it releases anything, as today (`parseCleanupRecord`). Other in-flight records
+   stay where they are by default, under rule 5.
 4. **Claims only gain, and authored records stay readable.** Claims hold by presence and exclude by member
    (`groomClaimTransform`). Metas, drafts, specs, task lists and inboxes are read at saved points in history
    (`restate-store.ts`, `task-list-evidence.ts`), which a rewrite at the tip does not change, so every format an
    authored kind has used stays readable.
-5. **A strong default, not an invariant.** The override is the code owner's: a change may drop an old reader when it
-   names who still holds such records and what they lose.
+5. **A strong default, not an invariant.** The override is the code owner's: a change may drop an old reader, or move an
+   in-flight record that no pin depends on, when it names who still holds such records and what they lose.
 
 **When retirement is needed.** `project-manager.ARC` checks at each drain, from the rows that each change keeping an old
 shape or replacing a kind adds to the `state-storage` register. It returns to the Owner when a change can neither keep
 reading the old shape nor use a new kind, or when the kept readers pass about 500 lines.
 
 **An older build that meets a newer record** stops, as it does today. This unit writes no shape or kind that an older
-build cannot read. What that stop costs belongs to the changes that do: it is stated in this rule's row in the
-`state-storage` register, and `planning-review-records` and `chunk-scope-binding`, which plan new kinds, each have it as
-an inbound entry. One limit stays here, for records a person's checkouts share:
+build cannot read. What that stop costs belongs to the changes that do, and is stated in this rule's row in the
+`state-storage` register. The first unit to add a kind brings the way back for a checkout whose projection an abandoned
+writer has frozen, before its first write. `planning-review-records` and `chunk-scope-binding`, which plan new kinds,
+each have this as an inbound entry. One limit stays here, for records a person's checkouts share:
 
 - **Stated limit: a newer claim.** Claim discovery counts a claim it cannot parse as missed, and the locus checks refuse
   an incomplete inventory, but an exact claim lookup reads the claim without that guard (`storedClaimId` in
@@ -182,85 +206,69 @@ an inbound entry. One limit stays here, for records a person's checkouts share:
 
 ### What the removal keeps reading
 
-- **The standard lane's records:**
-    - **The old flag is kept and ignored.** A policy request stored in `review/evidence`, or in a saved checkpoint's
-      settlement plan, holds `frontlineActive`. The request's schema still accepts the flag and keeps it as it was
-      stored, and no decision reads it. Command input accepts it too, since settlement replays a stored request as
-      input. Dropping it would break what covers the whole request: a checkpoint's digest (`digestComposition`), and the
-      rule that an evidence record advances only with the rest of it unchanged (`isReviewEvidenceAdvance`). The two
-      places that compare a stored request with a fresh one, the ordinary and the successor replay in
-      `respond-command.ts`, leave the flag out of the comparison.
-    - New requests leave the flag out. A build from before the change reads them, since its schema defaults the flag to
-      `false`, and it decides by the flag only for the frontline lane (`resolveReviewPolicy`).
-    - **A review keeps the routing reason it started with.** New routing no longer produces `frontline-inactive`, and
-      the stored schemas still accept it. The review being continued decides: its reservation, or where it has none, the
-      latest standard pass on the same subject, in flight or ended, found as the lane finds its earlier passes today
-      (`laneSubjectOwner`, and a Candidate's ancestors). Where that record carries the reason, fresh routing adds it
-      back, at the three places that survive the removal and compute routing (`pre-publication-request.ts`,
-      `local-prepare.ts`, `local-reserved-obligation.ts`). Where it does not, or the subject has neither record and the
-      review is new, routing goes without. Another member's record, or an unrelated Candidate's, never decides.
-      Comparisons of routing and the identities that hash it, a requirement's and a local operation's among them, then
-      come out as on the earlier build. Turned down: ignoring the reason where routing is compared, since those places
-      have no closed list and the hashed identities would still differ.
+Two rules cover it: the standard lane's records keep their exact form, and the frontline lane's records are history that
+counts as done.
+
+- **The standard lane's records keep their exact form.**
+    - **The flag `frontlineActive` stays in a policy request's schema as it is:** optional on input, `false` by default,
+      kept as stored on read. Nothing sets it to `true` any more, and no decision reads it. So every record and digest
+      that holds a whole request comes out as it does today, on both builds: `review/evidence` and the rule for
+      advancing it (`isReviewEvidenceAdvance`), and a saved checkpoint's settlement plan (`digestComposition`). Two
+      places compare a stored request with a fresh one, the ordinary and the successor replay in `respond-command.ts`;
+      they leave the flag out, since a stored request can say `true`.
+    - **The routing reason `frontline-inactive` is ignored where two routings are compared.** New routing no longer
+      produces it, and the schemas still accept it. One shared comparison of two standard-review routings leaves it out,
+      and the places that ask whether two reviews were routed alike use it: `assertReservedLocalObligation`,
+      `resultMatchesPolicy`, `samePolicy`, `predecessorMatchesHostedReservationPolicy`, `compatibleStandardPolicy`, and,
+      for a hosted Errand, `resolveErrandBinding` and `hostedAdmissionMatchesRequest`. Each record keeps the reasons it
+      was written with, so its own requirement identity still checks. A review already prepared or finished is found by
+      its stored operation, not by routing again.
     - **Stated limit: an older checkout that continues a review the new build started.** Loss: it reads the records but
-      can refuse to go on until it merges `main`. Its default turns the missing flag into `false` where its own request
-      says `true`, so `arc review respond` asks for the exact policy request; and where its frontline method is off, its
-      routing adds `frontline-inactive` to a reservation made without it (`assertReservedLocalObligation`). Frequency:
-      rare, since a unit has one checkout; it takes a second clone, or a return to an older build, in the middle of a
-      review. Route to closing: merging `main` there.
-- **The frontline lane's own records:**
-    - An outcome's `frontline` binding and an in-flight attempt's are kept as stored and not interpreted. A disposition
-      set's `frontlineBinding`, the `lane-skip` choice, the in-flight `frontline-run` state and the lane value
-      `frontline` stay readable.
-    - Nothing starts, resumes or reports frontline work from them. A `lane-skip` decision has no effect unless it closes
-      the lane, as below. A run with no outcome left no finding, so nothing waits on it.
-- **Any frontline findings stop the unit until the person closes the lane for it.**
-    - **What stops.** A stored frontline outcome with findings that no closing decision covers. Whether the findings
-      were fixed, approved or declined is not judged: telling finished from unfinished would keep the lane's approval
-      and performance code, and an approved fix not yet performed is named by no Candidate
-      (`selectPendingCandidateReviewFixRecord`), an Errand having none. So a unit that had dealt with its findings needs
-      the one confirmation too.
-    - **Where.** One check, read from the unit's outcomes and decisions, serves every stop: `arc review
-      pre-publication`, publish and the integration checkpoint for a work unit, and for an Errand its review status
-      (`readErrandRoutedObligation`), which does not look at the frontline lane today. The refusal names each finding,
-      any disposition approved for it, and its one remedy, the closing command.
-    - **The command** closes the whole lane for the unit, on the person's explicit word. It records the `lane-skip`
-      decision ARC already has (`ReviewDecisionSchema`), with who decided taken as today's skip takes it
-      (`recordNativeFrontlineSkip`), and deletes nothing. It is the only record the new build writes with the lane value
-      `frontline`, and older builds read it as a skip.
-    - **What a decision covers.** It names the findings it closes: its subject digest is computed over the keys of every
-      frontline outcome with findings then stored for the unit, and its lineage and head are the latest such outcome's.
-      It covers the unit while that digest matches what is stored and no withdrawal names it. A result that arrives
-      later stops the unit again, and an earlier skip never closes findings it did not see. Turned down: comparing
-      times. A decision's key leaves its time out (`reviewDecisionKey`), so an earlier skip at the same head would keep
-      the closing one from being recorded, and two machines' clocks can differ.
-    - **Afterwards** the unit's frontline findings and dispositions count as settled wherever they are read: the
-      checkpoint's settlement plan leaves them out (`createLineageReviewComposer`), and a frontline fix not yet
-      performed is no longer asked for.
-    - **Stated limit: a frontline result that arrives after the last check.** The last check is the integration
-      checkpoint for a work unit and review status for an Errand; neither merge command looks for a new frontline
-      result, today or after. Loss: findings from a frontline review that ends on an older build after that check, or
-      whose result is still in another clone, do not stop the merge. Frequency: only while an older checkout runs a
-      frontline review on a unit that is landing; none has run since 2026-12-02, and four older worktrees still
-      configure the source. Route to closing: the window ends as those checkouts merge `main`, and the result stays
-      stored and readable.
+      can refuse to go on until it merges `main`. Where its own request says `true` for the flag, `arc review respond`
+      asks for the exact policy request; where its frontline method is off, its routing adds `frontline-inactive` to a
+      reservation made without it. Frequency: rare, since a unit has one checkout; it takes a second clone, or a return
+      to an older build, in the middle of a review. Route to closing: merging `main` there.
+- **The frontline lane's records are history that counts as done.**
+    - **They stay readable.** An outcome's `frontline` binding and an in-flight attempt's are kept as stored and not
+      interpreted. A disposition set's `frontlineBinding`, the `lane-skip` choice, the in-flight `frontline-run` state
+      and the lane value `frontline` stay readable.
+    - **Nothing starts, resumes, waits on or stops for frontline work.** That holds for a run still marked pending, a
+      finding nobody answered and an approved fix nobody made.
+    - **Where a standard review, an attestation or a merge looks one up, it finds it and goes on:**
+        - A Candidate that names a frontline response has it accounted for: the settlement plan counts it as covered and
+          adds no action for it (`createLineageReviewComposer`), and a later Candidate's standard review accepts it on
+          an ancestor (`readCandidateInheritedLaneProgress`).
+        - An approved frontline fix is not asked for (`selectPendingCandidateReviewFixRecord`), and a frontline attempt
+          does not hold back a new root (`inspectReRootReviewAuthority`).
+        - In a checkpoint saved before the upgrade, a frontline response and a private member's confirmation
+          (`composeCandidateResponseConfirmation`) count as performed; its standard actions run as they do today.
+    - **Review status lists what is there.** For a work unit and an Errand alike, `arc review status` lists each finding
+      of each frontline outcome stored for the unit, with the disposition approved for it, if any. It changes no state
+      and no next action.
+- **The check before the merge.** When this unit's merge is close, its session reads every live unit's stored outcomes
+  and this clone's in-flight records for frontline findings, and takes any to the Owner. On 2026-12-10 there were none:
+  no live unit had a frontline outcome, and the 15 frontline runs still marked pending were on changes already in `main`
+  or shipped. The check does not see another clone's unsynced or in-flight records.
 - **Saved continuations.** An integration boundary can hold a replay token with a frontline part
   (`pre-publication-replay.ts`). The reader drops that part and keeps the standard one. Where a saved action names a
   removed command, the remedy is to run `arc review pre-publication` again, which derives the action afresh.
-- **Saved integration checkpoints.** A checkpoint from before the upgrade reads as it was written, its digest included,
-  so a merge the host had already completed can still record its landing link (`mergeIntegration` reads the checkpoint
-  first). One whose settlement plan holds a frontline action reads too. If the host has not merged, its settlement is
-  refused as invalidated and the remedy is a new checkpoint, where the stop above applies.
 - **The in-repo arm** (`ARC_IN_REPO_STORE`, which no production path sets) keeps its review operations in the Git common
   directory. Its readers of the same shapes get the same treatment where they share the schema, and nothing more.
 
-**Evidence.** A throwaway prototype of these readers on `b4ba075a72`, with the frontline bindings' schemas,
-`frontlineActive` and the `coderabbit-cli` source entry gone, read 490 of 490 stored records and 232 of 232 in-flight
-records to the same values as the build before it, apart from the dropped flag. All 166 stored policy requests parsed as
-command input. Both live Errands' outcomes, responses, decisions and operation snapshots were the same. The build before
-it read all 448 standard-lane records as the prototype parsed them. Not shown: the flag kept instead of dropped, a whole
-review run across the upgrade, a review that carries `frontline-inactive` (traced only), the closing command, and tokens
-saved inside integration boundaries, which were not decoded.
+**Evidence**
+
+- **Reading.** A throwaway prototype on `b4ba075a72`, with the frontline bindings' schemas, the flag and the
+  `coderabbit-cli` source entry gone, read 490 of 490 stored records and 232 of 232 in-flight records to the same values
+  as the build before it, apart from the flag it dropped. All 166 stored policy requests parsed as command input. The
+  build before it read all 448 standard-lane records as the prototype parsed them.
+- **The flag.** On `d7ba1f2d66`, with the flag left out of a new record, today's checkpoint reader and
+  `isReviewEvidenceAdvance` refused it; with the flag written as `false`, both accepted it.
+- **The reason.** On `d7ba1f2d66`, local reviews were started with the reason and continued without it. A pending and a
+  finished review carried on. A reserved unit was refused, and so was an approved extra pass. With the reason left out
+  of the five local and shared comparisons, a change of eight lines, both went on, and the 1,233 unit tests run over the
+  policy code passed.
+- **Not shown:** a hosted source, a whole review run across the upgrade, frontline results counted as done, and tokens
+  saved inside integration boundaries, which were not decoded.
 
 ### How carrying on is proven
 
@@ -268,15 +276,21 @@ Reading the records is not the whole claim, so the work delivers tests that run 
 starts a standard review on the shapes an earlier build wrote, then, where the upgrade leaves the change unmoved,
 responds, attests where the vehicle does, and reaches its end state on the new build: `candidate-publish-ready` for a
 work unit, a settled review for an Errand. They cover a local source, a hosted source with its host faked as the suite
-does today, and a project whose frontline method was off, so its records carry `frontline-inactive`.
+does today, and a project whose frontline method was off, so its records carry `frontline-inactive`; that one takes a
+reserved unit and an approved extra pass through.
 
 Three more cases:
 
-- The stop on frontline findings, an approved fix not yet performed among them, the continuation once the lane is
-  closed, and the stop again when a later result arrives.
+- A unit whose earlier Candidate and current one name frontline responses, with an unanswered finding and an approved
+  fix nobody made, reaches its merge, and its review status lists the findings.
 - A checkpoint from before the upgrade whose merge the host had already completed records its landing link.
 - Stored records and live input apart. Stored readers accept every older frontline shape. Live commands refuse the lane
-  value `frontline`, the `coderabbit-cli` source and the frontline half of a request, and accept only the ignored flag.
+  value `frontline`, the `coderabbit-cli` source and the frontline half of a request, and accept only the ignored flag
+  and the ignored reason.
+
+**What carrying on comes to.** In an installed project, a newer CLI does not move the change, so a review in progress
+carries on whole. In this repository the new build comes with a merge of `main`, so a review can need a repeat as it can
+today, while its passes, responses and attestation stay.
 
 ### The earlier breaks, answered
 
@@ -284,13 +298,13 @@ An approach close to this one, leaving the stored schemas as they were, failed `
 on 2026-12-08. It promised that frontline work in progress would carry on. This one does not. Each break about stored
 records:
 
-- **A standard review can carry `frontline-inactive`, or not.** Covered: the review being continued decides.
-- **Ignoring an outstanding frontline finding bypasses the Owner.** Covered: the unit stops until the person closes the
-  lane.
-- **An approved frontline fix is still required at merge.** Covered: the same stop and the same decision.
+- **A standard review can carry `frontline-inactive`, or not.** Covered: comparisons of routing ignore it.
+- **Ignoring an outstanding frontline finding bypasses the Owner.** Not stopped: the Owner cut the stop. Live units are
+  checked before the merge, and review status lists any finding.
+- **An approved frontline fix is still required at merge.** Covered: it counts as done.
 - **A saved continuation can name a removed command.** Covered: the frontline part is dropped, or pre-publication runs
   again.
-- **Settlement replays the stored request as strict input.** Covered: the request's schema still accepts the flag.
+- **Settlement replays the stored request as strict input.** Covered: the request's schema keeps the flag.
 - **A version 1 boundary embeds the public resolve result.** Covered: its reader keeps the embedded result's old values;
   all 56 read the same.
 - **Removing the source registration changes what the schema accepts.** Covered: the records read the same with the
@@ -306,7 +320,7 @@ records:
 ### What goes
 
 - The `arc review frontline resolve` and `arc review frontline run` verbs; the frontline half of `--lanes` and of every
-  request and result, and of every record the new build writes except the closing decision; the `coderabbit-cli` source,
+  request, result and record the new build writes, apart from the flag in a policy request; the `coderabbit-cli` source,
   the only one `REVIEW_SOURCE_CAPABILITIES` declares for the lane, with `providers/coderabbit/executable.ts` and
   `process.ts`; the settings `review.frontline_sources` and `review.frontline_max_passes` and the git config key
   `arc.frontlineSources`; the frontline use of the advisory `unrecordedLaneAdvisory`, which also reports missing
@@ -339,8 +353,8 @@ not running on 2026-12-10 and have not confirmed their rows; `project-manager.AR
 - **`review-orchestration-right-sizing`.** A stack member's older records stay readable, as its D1.17 needs. It skips
   approved records written with no Errand by content, and shows that a unit in the middle of its review can redo it with
   the old records in place.
-- **`planning-review-records`.** Its changed key makes a new kind, on distinct paths; older passes stay readable and
-  still count toward the next pass's number.
+- **`planning-review-records`.** Its changed key makes a new kind, on distinct paths; older passes stay readable as
+  history, and how its own numbering treats them is its decision.
 - **`delivery-rebuild-continuity`.** The Candidate kind stays registered, and nothing resumes work from it; the
   `candidate-member` binding and the delivery arm's `candidateId` stay readable.
 - **`review-evaluator-isolation`.** It adds an optional member to the local review receipt; it neither waits nor takes a
@@ -363,12 +377,20 @@ not running on 2026-12-10 and have not confirmed their rows; `project-manager.AR
   still reads its own.
 - **Carrying frontline work in progress through the upgrade.** It needs the lane's response, retry and settlement code
   kept, for work no live unit has.
-- **"Finish it on the earlier build" as the only way out** of frontline findings. A person who no longer has that build
-  would be stuck.
-- **A new decision that settles named unfinished findings** (this draft until its fourth review). It needed a rule for
-  what is unfinished and one for whose approval counts, and older builds could not read it.
-- **Dropping the old flag as a record is read** (this draft until its fourth review). It changes what saved digests and
-  comparisons cover.
+- **A stop on frontline findings until a person closes them** (this draft until its fourth review's fix check, in two
+  forms). Judging which findings were unfinished needed the lane's approval and performance code. Stopping on any, and
+  closing the lane with a `lane-skip` decision, still let findings through: no merge command looks, so a stop that holds
+  needs a check on the work unit's merge, the Errand's and delivery's two landings; a decision named by its outcomes'
+  keys could cover a result nobody saw; and one withdrawn could not be made again. All of it for records that do not
+  exist.
+- **Dropping the old flag, or leaving it out of new records** (this draft until that fix check). Either changes what
+  digests and exact comparisons cover, for one build or the other.
+- **Carrying the old reason into fresh routing** (this draft until that fix check). It needs a rule for which record
+  holds it, across reservations, operations and outcomes, at three places. Ignoring it where routings are compared was
+  turned down earlier as having no closed list and leaving hashed identities different; the trial showed the list is
+  short and the identities do not stand in the way.
+- **Accepting a repeated review for records with that reason.** The trial showed there is no repeat to accept: the unit
+  is refused.
 - **An inert lane** (remove what starts frontline work, keep every continuation, delete later): it keeps most of the
   code this unit exists to remove.
 
@@ -377,10 +399,9 @@ not running on 2026-12-10 and have not confirmed their rows; `project-manager.AR
 The Owner, 2026-12-09, 7:49 am CT ("agreed as recommended - yes. we want to keek lane for potential expansion later,
 anyway"):
 
-- **The lane field stays,** with `standard` the one value written, kept for a later lane; the closing decision is the
-  one exception (the Owner, 2026-12-10, 10:37 am CT). The word reaches 196 source files (1,458 uses, `arc review lane
-  read` and `--lanes` among them), and `review-orchestration-right-sizing`'s spec, which redesigns these requests and
-  verbs next, uses it 36 times.
+- **The lane field stays,** with `standard` the one value written, kept for a later lane. The word reaches 196 source
+  files (1,458 uses, `arc review lane read` and `--lanes` among them), and `review-orchestration-right-sizing`'s spec,
+  which redesigns these requests and verbs next, uses it 36 times.
 - **Configs that still name the removed keys** keep today's handling: `validateConfigFile` warns on an unknown key and
   `readConfigSettings` ignores it, which is enough under the pre-release posture.
 - **The `outcomes` namespace's files stay in place.** No build after the removal reads them, an older build mid-way
@@ -396,16 +417,16 @@ anyway"):
 ### ADR dispositions
 
 - **Stored records stay readable** (rules 1–5 and their limits): **a new ADR** this work delivers. It fixes a data-model
-  contract for every stored machine record, was weighed against a version boundary with a reset, and later format
-  changes will ask why it is shaped so (criteria 1, 2 and 4).
+  contract for stored machine records that hold work in progress or history, was weighed against a version boundary with
+  a reset, and later format changes will ask why it is shaped so (criteria 1, 2 and 4).
 - **The frontline lane's removal**: **a new ADR** this work delivers (inbound `d8f2bc80`). No ADR records the lane;
   `local-review-default`'s ADR records only the local default. Removing a review lane changes the review model's
   structure, was weighed against an inert lane, and is the decision a later second reviewer would revisit (criteria 1, 2
   and 5).
-- **The lane field kept with one written value**, and **closing the lane for a unit by a recorded decision**: covered by
-  the removal's ADR.
-- **The kept flag, a review keeping `frontline-inactive`, saved continuations and checkpoints**: covered by the
-  stored-records ADR, as its first application.
+- **The lane field kept with one written value**, and **frontline results counted as done, listed and not stopped on**:
+  covered by the removal's ADR.
+- **The kept flag, the ignored reason, saved continuations and checkpoints**: covered by the stored-records ADR, as its
+  first application.
 - **One unit past the size mark**: `none`; it meets none of the five criteria, being a planning decision recorded here.
 - **Configs naming the removed keys keep today's warning**: `none`, temporary under the pre-release posture.
 - **The `outcomes` namespace's files stay**: `none`, a tactical choice.
@@ -425,7 +446,9 @@ Each is detail under a settled rule, where two engineers would build the same th
 
 - **The 63 moved exports' classification** (What goes), with `review-evaluator-launch`'s reuse of the process runner and
   `naming-conventions`' rename sweep re-read by whichever lands second.
-- **The closing command's name** and the exact readers that count its decision as settling the lane.
+- **The complete list of routing comparisons and of places that look up a frontline result,** confirmed by search at the
+  spec against the two lists above.
+- **The review status list's field name and text.**
 - **The kept readers' place and line count,** gathered in one module where the schemas allow.
 - **The fixtures that stand for the stored corpus in tests:** one per shape found in the store, shared by the reader
   tests and the whole-review tests, and two valid shapes the store does not hold: an integration boundary with a policy,
@@ -451,7 +474,10 @@ records and the kept readers on 2026-12-10 at `b4ba075a72`.
   formula for an approved fix (`reviewDecisionKey`). `nextPassNumber` takes one above the highest listed planning pass.
 - **The routing reason is not constant.** `bindReviewMethodActivity` reads the `code-review-frontline` method's `active`
   flag, and `applyAssuranceAndActivity` adds `frontline-inactive` only when that flag is off. The packaged method ships
-  off; this repository's copy is on, with `review.frontline_sources: []`, and no stored record here carries the reason.
+  off; this repository's copy is on, with `review.frontline_sources: []`. No stored review record here carries the
+  reason, and no in-flight record outside one retired in September does.
+- **What a merge checks.** `evaluateStoredErrandReadiness` checks an Errand's identity and branch,
+  `evaluateStoredWorkUnitReadiness` a unit's lifecycle records; neither reads review findings (at `d7ba1f2d66`).
 
 ## Size
 
@@ -472,29 +498,32 @@ Measured at `a6cb1bece0`.
   counted.
 - 36 of the 117 shared source files import a lane-named module, and 16 name the lane more than 15 times
   (`handlers/review.ts` 158, `review-command-envelope.ts` 62, `pre-publication-request.ts` 60).
-- The kept readers are estimated under 100 lines; the closing command is not sized.
+- What keeps old records readable is estimated under 150 lines: the readers, the shared comparison and the review status
+  list.
 
 ## Evidence
 
 - Four design review reports on `local-review-default`'s draft (three complete passes and one fix check), kept by
   content hash with that unit's notes: `dd16e02f…`, `be945f70…`, `39c606b9…`, `f4f5dca7…`.
-- Four design review passes on this draft, each kept with its dispositions as a planning pass of this unit.
-- The record measurements and the prototype of 2026-12-10, kept outside the repository; their numbers are above.
+- Four design review passes on this draft, and one fix check, each kept with its dispositions as a planning pass of this
+  unit.
+- The record measurements, the prototype and the trial of the flag and the reason, all of 2026-12-10, kept outside the
+  repository; their numbers are above.
 
 ## Scope
 
 - The frontline lane's code, tests, settings, methods and workflow text (What goes), with what surviving files use from
   it moved.
 - The tests that run a whole review across the upgrade (How carrying on is proven).
-- The readers that keep older review and in-flight records readable, the routing that keeps a started review's reason,
-  and the stop on frontline findings with the decision that closes the lane for a unit.
+- What keeps older review and in-flight records readable, the shared comparison of routings, frontline results counted
+  as done, the review status list, and the check before the merge.
 - The two ADRs: stored records stay readable, and the lane's removal; and the sentence in `DEV-RULES.PROJECT` that says
   which development state stays readable.
 
 ## Non-goals
 
 - A version boundary, a reset of review state or any other general way to retire a stored format (What the change cut).
-- Carrying frontline work in progress through the upgrade (Turned down).
+- Carrying frontline work in progress through the upgrade, and stopping a unit on frontline findings (Turned down).
 - The shipped default and the off value (`local-review-default`).
 - A second reviewer on one change: the Owner's decided loss, with `local-review-default`'s trigger (What goes).
 - Configuration files' own migrations (`config-migration-registry`).
@@ -506,7 +535,7 @@ Measured at `a6cb1bece0`.
 
 - `review-orchestration-right-sizing` lands after this unit, and its `Depends On` names it: its model assumes one lane.
 - At this unit's merge, `project-manager.ARC` asks live sessions to finish or cancel a running review before they merge
-  `main`; this unit's session says when the merge is close.
+  `main`; this unit's session says when the merge is close, and runs the check for frontline findings then.
 - `review-source-authority` builds after this unit: its three design sections are written against the frontline lane,
   and its inbound entries on frontline targets and outcomes (`c7d9455d`, `26b6845e`) go moot with it.
 - `planning-review-records` and `delivery-rebuild-continuity`'s D12 no longer wait on this unit for a boundary;
