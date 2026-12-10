@@ -1420,3 +1420,42 @@ session context, and the cut-map and integration-boundary parsers. Still untrace
 
 The three delegated inventories (writes, reads and kinds) each reported themselves partial; the spec rests on none of
 their claims of absence.
+
+### Spec review
+
+**Pass 1 of 2** (Owner, 2026-12-09, 8:30 am CT, decision 82): independent, headless Codex on a disposable clone at
+`1c28661657`. Reviewed spec `38aa038e….md`, draft `7f7fbcec….md`; prompt `bd901708….md`, report `45b08ddc….md` in the work unit's
+scratch `adversarial-review/`. The reviewed copies were kept on 2026-12-10, before the first edit; the spec had not
+changed since launch. Returned 21 findings (reviewer: 1 critical, 13 major, 7 minor). Each was verified at source by the
+primary: 1 critical, 12 major, 8 minor.
+
+**Dispositions, approved whole** (Owner, 2026-12-10, 7:34 am CT: "yes, agreed"). All 21 are fixes in place, origin the
+spec's own text. The approval also covers rewording § 3.2's example to the "older format" outcome, after
+`draft-design.FLR` reported that its rule changed on 2026-12-09 at 9:45 am CT. It named no fix check and no second pass.
+
+- New design: F3 (a pull through the handle ends the session), F5 (a location check at the session's end, and a move
+  stops the whole command), F7 (a decode event), F10 (the projection-start event says replay or rebuild), F11 (the
+  decode key), F12 (listed transition records are not parsed again).
+- Local correction: F1 (critical: the once-per-key rule spans one session, not the run), F2, F4, F6, F8, F9, F13, and the
+  minors F14 to F21. F14 was regraded from major: either checkout count works once stated.
+- Shared causes: what counts as one parse or decode (F1, F7, F11, F12); when the session starts and ends (F3, F4, F5);
+  completion evidence a degraded run also gives (F6, F10, F13); how each caller handles former names (F8, F9).
+
+**Author grounding of the folds** (author-run, at `1c28661657`). Corrections made while carrying out the approved
+actions:
+
+1. F7, F11: the decode event and key also cover the other two decodes the session keeps, an excluded record's validation
+   and an archived folder (`decodeArchiveFolder`). Without them, losing the folder cache would show in no count.
+2. F11: the key also holds the stored path, which a diagnostic names, and the validation-only mode.
+3. F1: a `history` or `changes` call's replay counts as outside the session. It keeps its own memo and parses some
+   blobs again for each revision, so a correct build would otherwise fail the rule. § Non-Goals' line on the change
+   window said once a window and is corrected.
+4. F1, F7: G2 and SC3 now speak of one session and one key. A record read in two modes is decoded twice, from one parse.
+5. F5: a session that a write or a pull ends early makes its location check before that write or pull.
+6. F8: the kept fallbacks resolve a former name shaped like a UUID from the map, so the spec's stated loss of that case
+   is gone.
+7. F12: `queryUidDisposition` and the two fallbacks parse transition records again too, and take the same change.
+8. F14: the long-idle case has its own copy of the fixture, so the 21 checkouts hold in the main one.
+
+**Handoff probe, timed for inbound `d33a2488`** (2026-12-10, this checkout at `1c28661657`, load 2.4): `arc status
+--session-handoff --json` took 7.8 to 8.3 s in three runs, with 207 Git starts and no pull.
