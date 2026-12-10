@@ -146,8 +146,9 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   measure, the project's live-unit count is watched at each inbox drain, against a precautionary threshold of about 250
   to 300 live units rather than a measured crossing. Past it, the project's planning owner brings the persisted index
   forward.
-- **The change window's own parse.** `store.changes` already parses each metadata blob once a window (its per-window
-  `HistoricalReadMemo`, created in `collectChangeEvents`).
+- **The change window's own parse.** `store.changes` keeps its own parses for one window (`HistoricalReadMemo`, created
+  in `collectChangeEvents`). Its namespace checks still parse a metadata blob again for each revision
+  (`captureHistoricalNamespaces`); both stay as they are.
 - **View selection's two listings in a projection refresh.** `readViewInventory`
   (`lib/store/projection/view-selection.ts`) lists active work units and active Errands at one version. Plain
   `arc status` reaches it through `readProjectionViewStatus`, and there both listings read through the session and share
