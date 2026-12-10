@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import type { GitExec } from "../../../../lib/git/exec.js";
 import { resolveGitCommonDir } from "../../../../lib/git/exec.js";
+import { LOCAL_REVIEW_ROOT_SEGMENTS } from "../../../../lib/local-review-root.js";
 import { ReviewIdentifierSchema } from "../../core/gate-contract-v2-schema.js";
 import { withRepositoryLocalReviewLock } from "./git-common-state.js";
 
@@ -55,7 +56,7 @@ export class RepositoryLocalReviewSourceSweepAdapter {
   async releaseWithinLock(operationIdInput: string): Promise<void> {
     const operationId = ReviewIdentifierSchema.parse(operationIdInput);
     const commonDir = await resolveGitCommonDir(this.exec, this.cwd);
-    const reviewRoot = join(commonDir, "arc", "review-gate", "materializations", operationId);
+    const reviewRoot = join(commonDir, ...LOCAL_REVIEW_ROOT_SEGMENTS, operationId);
     if (await pathExists(reviewRoot)) {
       await git(this.exec, reviewRoot, ["reset", "--hard"]);
       await git(this.exec, reviewRoot, ["clean", "-fdx"]);

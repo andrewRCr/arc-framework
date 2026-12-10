@@ -1,0 +1,37 @@
+/** Recognize local review materializations before running a CLI command. */
+
+import { join } from "node:path";
+
+import { resolveGitCommonDir, type GitExec } from "./git/exec.js";
+
+export const LOCAL_REVIEW_ROOT_SEGMENTS = ["arc", "review-gate", "materializations"] as const;
+
+const separator = String.raw`[\\/]`;
+const segment = String.raw`[^\\/]+`;
+const rootPattern = new RegExp(
+  `${separator}${LOCAL_REVIEW_ROOT_SEGMENTS.join(separator)}${separator}(?<operationId>${segment})`, "u",
+);
+
+function normalizeDriveLetter(path: string): string {
+  return path.replace(/^[A-Z](?=:[\\/])/iu, letter => letter.toLowerCase());
+}
+
+/** Check whether the working directory falls inside a local review materialization. */
+export async function isLocalReviewRoot(
+  cwd: string, exec: GitExec, realPath: (path: string) => Promise<string>,
+): Promise<boolean> {
+  const match = rootPattern.exec(cwd);
+  const operationId = match?.groups?.operationId;
+  if (match === null || operationId === undefined) return false;
+
+  // Anchor the Git probe above any repositories the evaluator made inside the root.
+  const checkout = cwd.slice(0, match.index + match[0].length);
+  try {
+    const commonDir = await resolveGitCommonDir(exec, checkout);
+    const expected = join(commonDir, ...LOCAL_REVIEW_ROOT_SEGMENTS, operationId);
+    const [actualPath, expectedPath] = await Promise.all([realPath(checkout), realPath(expected)]);
+    return normalizeDriveLetter(actualPath) === normalizeDriveLetter(expectedPath);
+  } catch {
+    return false;
+  }
+}
