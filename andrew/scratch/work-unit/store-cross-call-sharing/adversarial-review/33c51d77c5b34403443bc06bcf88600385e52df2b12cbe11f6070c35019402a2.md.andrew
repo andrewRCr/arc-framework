@@ -1,0 +1,126 @@
+findings:
+  - title: "The plan checks for a store move too late on early session closure"
+    severity: major
+    locus: "Tasks 2.4.a–b and 2.5.a–c"
+    evidence: "Specification §2.6 requires a location check before passing a write or pull to the live store. Task 2.4 closes the session before the operation but explicitly compares locations only after a pull settles. Task 2.5.c places the handler check after result composition. In packages/arc-framework/src/lib/store/ref/pull.ts:57, the live pull calls writeRefRepository, which can bind the separate repository now on disk."
+    rationale: "Place the separate store after a session read and before a missing-history retry. The planned handle can fetch and merge into the new store, then correctly report store-moved. That refusal cannot undo the merge. Require the location check at early closure and verify that a move already visible there prevents entry into the live write and both pull paths."
+    fails: "Ordering and missing acceptance criteria for the fail-closed boundary in §2.6."
+
+  - title: "The post-pull comparison overlooks changes to history already read"
+    severity: major
+    locus: "Tasks 2.2.a and 2.4.b"
+    evidence: "In packages/arc-framework/src/lib/store/ref/history.ts, readCapturedRefHistory chooses the retired or archived record’s home and walks tips.get(home.ref). ref/manifest.ts excludes history refs from isManifestRef. ref/sync-pull-lifecycle.ts:81 includes requested histories in the merge. Before Task 3.5 removes it, work-unit/terminal-reference-aliases.ts:17 consumes store.history on the bound reconcile path."
+    rationale: "A newly acquired missing history permits the intended retry. A changed tip for a history the command already read successfully is also visible in the two captures and can change the answer while the manifest version stays equal. Specify the stop for that case and test it separately from a successful missing-history retry."
+    fails: "Source-grounding propagation and failure behavior for the one-snapshot guarantee across a pull."
+
+  - title: "Reopening the object reader can return different bytes under an unchanged cache key"
+    severity: major
+    locus: "Tasks 2.7.b and 3.1.a–b"
+    evidence: "In packages/arc-framework/src/lib/store/ref/batch-read.ts, readStoredObjects uses cat-file --batch with replacement refs enabled. In isolated Git 2.55.0 probes on both files and reftable, another process installed a blob replacement while the reader was open. The open reader returned the original bytes. A reopened reader returned different bytes with the identical reported OID."
+    rationale: "The plan keeps OID-keyed results across the reopen. A new decode mode can combine newly acquired content with fields parsed from the old bytes. Specify what happens when reacquisition witnesses that difference and test the resulting record. ADR-043 allows a missed external change, but does not define a record assembled from both versions."
+    fails: "Masked design decision and cache interface contract across reader reopen."
+
+  - title: "The name index can hide the loss of an unselected sibling’s tree"
+    severity: major
+    locus: "Tasks 2.2.a, 3.1.a and 3.3"
+    evidence: "packages/arc-framework/src/lib/store/ref/reference-resolution.ts:80 requests revalidation for a name-only point read. ref/lookup-acquisition.ts:16 reacquires every traversed directory. The existing __tests__/integration/store-ref-named-acquisition.test.ts:29 reads target, removes a nested directory belonging to other, and requires target to refuse with state-unresolvable until restoration."
+    rationale: "The selected record and its index key remain intact in this case. The proposed tests cover an initially unreadable ref and a selected object disappearing. Specify how a retained name index revalidates its traversal evidence, and run the existing sibling-loss and restoration case through a session across reader reopen in both layouts."
+    fails: "Source-grounding propagation and test strategy for name-only point-read compatibility."
+
+  - title: "A cached saved manifest can hide the loss of a required subtree"
+    severity: major
+    locus: "Tasks 2.2.b and 3.1.a"
+    evidence: "packages/arc-framework/src/lib/store/ref/snapshot-read.ts:46 checks readRefManifest before selecting records. ref/manifest-read.ts:8 traverses the manifest’s directory trees and returns null if any is missing. The fixture in __tests__/integration/store-ref-anchors.test.ts:89 removes and restores the manifest’s user subtree independently of its record objects."
+    rationale: "After one successful saved listing, a session can retain the tip map, reopen its reader, and list intact work-item records from a version that no longer resolves. Preserve the parsed map while revalidating its required trees on reopen. Test loss and restoration of an unrelated manifest subtree at an explicitly older version."
+    fails: "Interface contract and test strategy for saved-state compatibility."
+
+  - title: "Placement filtering can drop diagnostics from an excluded record’s sibling conflicts"
+    severity: major
+    locus: "Task 3.2, validation-only pass"
+    evidence: "In packages/arc-framework/src/lib/store/ref/read.ts:300, decodeCapturedRef calls attachOpenConflicts before filterListingLocations. In ref/conflicts-read.ts:77–92, a malformed conflict directory or an unreadable sibling produces an unreadable diagnostic on the otherwise valid target. ref/write-views.ts also consumes those diagnostics for saved listings."
+    rationale: "An active-meta listing can encounter a valid backlog meta beside a damaged conflict. The proposed format, content-owner and placement checks all pass on that meta while its diagnostic disappears. Carry the excluded target through sibling validation and compare both live and saved results."
+    fails: "Source-grounding propagation and test strategy for preserving listing diagnostics."
+
+  - title: "A project-owner refusal happens after version retention"
+    severity: major
+    locus: "Task 2.3, the test that a listing refused at admission retains nothing"
+    evidence: "In packages/arc-framework/src/lib/store/ref/read.ts:214, listCapturedRecords saves the manifest before projectListInput at line 224. In ref/reference-resolution.ts, listOwnerReference skips project owners. ref/project-identity.ts:135 admits the project owner later and can refuse a mismatching UID. An ambiguous ordinary owner can instead be refused before the save."
+    rationale: "Moving every admission before retention changes which keeper gets written and which refusal wins when the keeper is locked and the project UID is wrong. Distinguish the two admission points and test the first live listing against a populated project registry with a mismatching owner."
+    fails: "Source-grounding behavior and test strategy for per-call retention and refusal order."
+
+  - title: "The version keeper can leave a ref-update process open across read calls"
+    severity: major
+    locus: "Tasks 2.1.a and 2.3 combined with 5.1.b and 5.2.a"
+    evidence: "Task 2.1.a keeps one RefOperationScope for the command’s read session. In packages/arc-framework/src/lib/store/ref/manifest.ts:86, saveCapturedManifest calls updateStoreRefTransaction when the keeper differs. In ref/operation-scope.ts:112, withRefOperation returns directly when supplied a scope. Task 5.1.b assigns a retained writer to any such scope."
+    rationale: "The first list can update the keeper and return with its writer alive for subsequent store calls. Task 2.3 remembers the successful retention, so the read session has no further use for that writer. Specify one-shot or call-scoped retention here. Force a keeper update and verify that its child exits when list returns while the read session remains usable."
+    fails: "Cross-phase interface contract and lifecycle. Specification §8 bounds a retained writer to one store operation."
+
+  - title: "A remote re-copy restarts without refreshing its operation scope"
+    severity: major
+    locus: "Tasks 4.3.c and 5.2.b"
+    evidence: "packages/arc-framework/src/lib/store/ref/pull.ts:66 awaits operationScope.refresh() on restart. In ref/migrate-copy.ts:38, prepareRefCopy instead continues its loop immediately. ref/migrate-remote-copy.ts:196 calls that loop for a remote re-copy. Task 4.3.c adds a changed skipped ref as another route to this branch."
+    rationale: "A copy can commit an earlier ref through the retained child before a later ref forces a restart. Implementing closure in refresh and testing an ordinary pull leaves that copy on its old child. Cover the copy restart explicitly and assert child exit before its next attempt."
+    fails: "Source-grounding propagation and test strategy for Task 5.2.b’s every-restart requirement."
+
+  - title: "The retained transaction process has no contract with the fault-injection ports used by both savings suites"
+    severity: major
+    locus: "Tasks 5.1.a–b and 5.3"
+    evidence: "In packages/arc-framework/src/lib/git/ref-transaction.ts, updateRefTransaction sends each logical transaction through ports.execInput with its commands and uninterruptible option. In __tests__/integration/, store-ref-follow-copy-handoff.test.ts:79 throws after a particular commit. store-ref-copy-journal-exits.test.ts:50 and :185 intercept before and after publication."
+    rationale: "Opening a native child directly bypasses the interruptions that define those recovery cases. A one-shot fallback for wrapped executors leaves the intercepted transactions on the old path. Specify how each logical transaction crosses an injectable boundary while the native adapter retains its child. Verify the same forced exits in the counted runs."
+    fails: "Interface contract and test strategy. SC10 depends on measuring savings while preserving the recovery paths the suites exercise."
+
+  - title: "The baseline agenda can stop before the freshness note the check requires"
+    severity: major
+    locus: "Tasks 1.2.b, 1.4.c and 1.7, with the repairable reference used by 4.1.c"
+    evidence: "In packages/arc-framework/src/commands/status/run.ts:277, a linked checkout with one unit and a known identity runs userReferenceReconcile. handlers/status/store-session.ts:56 passes its result to projectUserReferenceSessionResult, which recommends apply for a repairable inbox edit. commands/agenda/prefix.ts emits user-references:apply. commands/agenda/resume.ts:14 returns on that exec before compiling freshness."
+    rationale: "The fixture calls for stale inbox text, and Phase 4 separately needs a repairable entry. Using that entry in the measured fixture would fail Phase 1 on healthy code. Specify advisory-only text for the baseline and introduce the repairable entry in a separate copy."
+    fails: "Ordering and fixture assumptions. Phase 1 must demonstrate freshness on the unchanged implementation."
+
+  - title: "A caught-up timing case can accept a projection rebuild"
+    severity: major
+    locus: "Tasks 1.1.b and 1.4.a"
+    evidence: "In packages/arc-framework/src/lib/store/projection/engine-start.ts, startUnderLease returns ready after rebuilding an unusable disk index. Task 1.1.b emits distinct outcomes for a rebuild and a caught-up checkout. Task 1.4.a requires only ready in the caught-up case."
+    rationale: "An index that becomes unusable between warm-up and measurement can pass the output checks and set normal count and timing rows from a rebuild. Require the caught-up runs to report nothing to apply and seed a ready rebuild that those runs must reject."
+    fails: "Test strategy and missing acceptance criteria for the distinct workloads in specification §§1.2–1.3."
+
+  - title: "The content-parse count misses canonical JSON decoding"
+    severity: major
+    locus: "Tasks 1.1.a and 3.1.b"
+    evidence: "packages/arc-framework/src/lib/store/ref/content-read.ts:23 runs JSON.parse to canonicalize every never-projected record before invoking its registered parser. store/registry.ts assigns that mechanism to lineage/transition, and kinds/lineage/parser.ts:10 separately parses the canonical text. ref/history-snapshots.ts:63 disables the registered parser but still canonicalizes. The measured fixtures contain transition records."
+    rationale: "Counting registered parser calls lets a point read and a listing reparse the same raw JSON while SC3 stays green. The replay classification also treats this parse as decode-only. Define the canonicalization parse in the count and cache contract, then test a transition blob across decode modes and in replay."
+    fails: "Source-grounding behavior and measurement coverage. Specification §1.3 makes the every-parse rule govern over its publisher table."
+
+  - title: "The repeat checker grants only half the exception for non-cacheable kinds"
+    severity: major
+    locus: "Tasks 1.3.b, 3.1.c, 3.6 and 6.1 versus SC3"
+    evidence: "Specification §1.1 and the task list’s SC3 exempt a named kind from repeated decodes and parses. Task 1.3.b exempts only a repeated parse, and 3.6 requires an unconditional clean repeat report. In packages/arc-framework/src/lib/store/ref/content-read.ts:26, parser data becomes fields. ref/codec.ts includes those fields in the decoded record. The Map parser in 3.1.c therefore makes the containing record non-cacheable too."
+    rationale: "A second read can legitimately reparse and rebuild the record yet fail the decode rule after its kind is approved. Test the exception for both events and the rejection of unnamed kinds. Allow a kind discovered in Phase 3 to be reviewed before that phase’s verifier requires a clean run."
+    fails: "Interface contract between the cache and the checker, and ordering of SC3 verification."
+
+  - title: "The read-session tests permit a fixed Git start on every point read"
+    severity: major
+    locus: "Tasks 2.1.a, 2.2.a, 3.6 and 6.2"
+    evidence: "Specification §2.1 requires a point read or slug lookup from an open capture and reader to start no Git process. Task 2.1.a counts tip listings and object readers. Task 3.6 compares starts across fixture sizes and 6.2 sets rows from the observed totals. The existing countLoopStarts helper in packages/arc-framework/__tests__/helpers/store/reconcile-loop-workload.ts:101 counts all Git children within bounded store calls."
+    rationale: "An extra rev-parse on each of two fixed point reads can pass the one-listing and one-reader assertions, occur equally often at both sizes, and become part of the accepted row. Count all Git children around subsequent point and slug reads after the capture and reader are open, with zero expected."
+    fails: "Specification coverage and test strategy for zero marginal Git starts."
+
+  - title: "SC7 drops the command’s required output behavior on checkout-identity failure"
+    severity: major
+    locus: "Tasks 4.1.a–b and the task list’s SC7"
+    evidence: "In packages/arc-framework/src/commands/status/run.ts:181, a failed checkout-identity probe gives primaryIdentity=null and omits errandSweep and inboxState. commands/status/schema.ts:566 requires both for the published primary identity. handlers/status.ts calls assertSessionInitProbeResult before writing JSON. The existing __tests__/unit/status/run.test.ts fallback test inspects only the raw result."
+    rationale: "Specification SC7 requires the raw result to carry the user-reference slot and the command to print no envelope. A change that makes the fallback envelope printable could pass the proposed tests. Add the second outcome to SC7 and check handler output with the failed probe."
+    fails: "Missing acceptance criterion and verification of the public command’s failure behavior."
+
+  - title: "Only the main CI timing job uploads projection-timing.json on failure"
+    severity: minor
+    locus: "Tasks 1.5.a–b and 1.6"
+    evidence: "packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts:269 writes projection-timing.json under .test-cost-runs and logs its contents. The measurement upload in .github/workflows/ci.yml includes that file on failure. The upload in .github/workflows/full-portability.yml:140 selects only full-portability-timing-report.json, the Vitest report."
+    rationale: "Correction to the upload claim. The reusable workflow leaves the measurements in console output only. Add the file to that workflow’s failure artifacts or scope the promise to the main CI job."
+    fails: "Source-grounding correction to the claimed artifact coverage."
+
+withstood:
+  - "Live and saved listings have the different empty-result semantics the plan describes. In lib/store/ref/read.ts, liveListingOutcome converts a clean empty selection to absent. In ref/write-views.ts, listView preserves readableRefListing’s complete empty result when the requested kind existed before filtering."
+  - "On Git 2.55.0, isolated files and reftable probes fetched the requested commit with --refmap= and wrote neither configured destination under refs/replace/ or refs/arc/. The control fetch wrote both. On both formats, a second transaction in one update-ref --no-deref process also preserved the symbolic ref’s original target."
+  - "The stated limits for a store moved out and back and a skipped ref changed and restored match the endpoint observations available to readRefRepository and captureMergeRefs. The specification identifies the missed observation, its expected frequency, and what detecting it would require."
+
+verdict: "Andrew, the full task list is not ready to build from at 5e2698accd. Scope artifact, depth full, runner independent. The only session material loaded was the supplied review-evidence/notes-for-task-1.6.md excerpt."
