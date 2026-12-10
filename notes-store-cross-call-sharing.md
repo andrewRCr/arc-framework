@@ -1695,11 +1695,34 @@ disposable clone at `d439cfc094` (`main`). Checks spec `29463aad….md` against 
 change by locus.
 
 **Round 1 returned** by 11:54 am CT, report `13894fe7….md`; runner `independent`, no session files loaded, 665 s. Six
-findings (reviewer: 2 major, 4 minor). Each was verified at source by the primary: 6 minor. Dispositions await approval,
-the two changed grades among them, since decision 96 ends the review only if nothing is major.
+findings (reviewer: 2 major, 4 minor). Each was verified at source by the primary: 6 minor. Dispositions below.
 
 - The agenda run's code-remote evidence (reviewer: major). Confirmed, and graded minor: the two status runs prove the
   same fixture has the remote and the branch, the agenda composes the same status, and a skipped read lowers its Git
   starts below their exact row. Cause `run-evidence`, now in six looks.
 - SC7 on a failed checkout-identity probe (reviewer: major). Confirmed, and graded minor: § 5 and § Testing already say
   what happens there, and no decision changes.
+
+### Fix check, round 1 since pass 2: dispositions
+
+**Decisions 97 and 98** (Owner, 2026-12-10, 11:57 am CT: "yes, agreed"). Labels are the report's own order.
+
+- **97. Six fixes, all minor and all local corrections.** The Owner was told that the reviewer graded F1 and F2 major and
+  that decision 96's stop rests on those two grades, and approved both as minor.
+    - F1: SC7 names the case that prints no envelope.
+    - F2: the agenda run shows the `base-drift` advisory and no `degraded-slot` or `no-upstream` advisory. At the cause:
+      § 1.3's rule governs, and its list is the evidence known now, so the build adds evidence for a measured part the
+      list does not show.
+    - F3: the latency ADR's instructions carry § 5's branch-gone exception.
+    - F4: the open reader's limit states its cost, and the sharing ADR records the change to ADR-043's rule 2.
+    - F5: the conflict sentence speaks of the version check only.
+    - F6: without a branch, session start still reads the code remote and skips only the branch comparisons.
+- **98. The spec review ends here,** Owner-accepted, with no further round or pass. Accepted risk: no complete pass has
+  come back without a major finding.
+
+Origins: all six, pass 2's fixes.
+
+**Author grounding of the folds** (author-run, at `71bd1cb8d0`). Made while carrying out the approved actions:
+
+1. F1: the case needs a known identity, as § 5 says; with an unknown one the envelope prints and carries no slot.
+2. F2: § Testing and SC5 carry the agenda's evidence beside the two status runs'.
