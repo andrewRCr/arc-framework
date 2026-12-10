@@ -139,7 +139,7 @@ every contributor, and once accepted returns the same line from attest, resume a
   Owner's acceptance it records, and attest, resume and reduce return the identical line. `prepareLocal` gained an
   optional scope for it.
 
-### `[ ]` **2.5 A chunked review, end to end** — validate exit criterion at segment scope
+### `[x]` **2.5 A chunked review, end to end** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds through the built CLI.
 
