@@ -9,7 +9,7 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-review-evaluator-isolation.md`
-- **Task List:** [none]
+- **Task List:** `tasks-review-evaluator-isolation.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks — begin from the finalized spec, with the notes' § For the task list as supplemental input
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `e618e6ed104032d90974a7b68c8ae4ce158bbe6e`
 - **Commit at Handoff:** `fc3d5274b3f75156b92f5187f2ce17b9dd262a05`
