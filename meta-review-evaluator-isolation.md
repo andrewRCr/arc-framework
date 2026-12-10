@@ -8,17 +8,16 @@
 - **Depends On:** [none]
 
 - **Origin:** [internal]
-- **Design:** `draft-review-evaluator-isolation.md`
+- **Design:** `spec-review-evaluator-isolation.md`
 - **Task List:** [none]
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** create-spec — begin: re-read the derivation axis with `draft-review-evaluator-isolation.md` as input,
-    its § Carried to the spec list included
+- **Next Action:** [begin current workflow]
 
 - **State at Handoff:** `1f7b2908aede0b7aa1a5355211ccf9ff6952f164`
 - **Commit at Handoff:** `fc3d5274b3f75156b92f5187f2ce17b9dd262a05`
