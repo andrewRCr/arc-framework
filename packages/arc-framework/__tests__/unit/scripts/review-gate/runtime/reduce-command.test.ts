@@ -41,13 +41,16 @@ import {
   type ReviewReductionAdapterDependencies,
 } from "../../../../../src/scripts/review-gate/runtime/reduce-command.js";
 import { createLocalReviewReceipt } from "../../../../../src/scripts/review-gate/runtime/local-attestation.js";
+import type { RecordedEvaluatorDisclosure } from "../../../../../src/scripts/review-gate/core/evaluator-disclosure.js";
+import { acceptedDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 
 const digest = (value: string): `sha256:${string}` => canonicalDigest({ value });
 const objectId = (character: string): string => character.repeat(40);
 const durableReceiptRef = "git-common:review-gate/evidence/receipts-v2.json#1";
 const durableOutcomeRef = "git-common:review-gate/outcomes/frontline.json#1";
 
-function localFixture(result: "clean" | "findings" | "failed" | "unavailable" = "clean") {
+function localFixture(result: "clean" | "findings" | "failed" | "unavailable" = "clean",
+  disclosure?: RecordedEvaluatorDisclosure) {
   const target = createReviewTarget({
     schemaVersion: 2,
     semanticsVersion: "review-gate/v2",
@@ -168,6 +171,7 @@ function localFixture(result: "clean" | "findings" | "failed" | "unavailable" = 
     attestationMechanism: authority.attestationMechanism,
     sourceDigest: source.sourceDigest,
     guidanceDigest: operation.guidanceDigest,
+    ...(disclosure === undefined ? {} : { disclosure }),
   });
   const receipt: ReviewReceiptV2 = result === "failed" || result === "unavailable"
     ? { ...cleanOrFindings, result }
@@ -366,18 +370,22 @@ describe("review reduction command boundary", () => {
 });
 
 describe("review reduction command: attested local", () => {
-  it("maps clean, undispositioned findings, and completely dispositioned findings", async () => {
-    const clean = localFixture("clean");
+  it.each([
+    ["recorded without a disclosure", undefined, "disclosure not recorded"],
+    ["recording an accepted separation failure", acceptedDisclosure(), "separation-failure, accepted by owner-1 at 2026-12-10T18:00:00Z."],
+  ])("maps clean, undispositioned findings, and completely dispositioned findings, %s", async (_case, disclosure, line) => {
+    const disclosureLine = expect.stringContaining(line);
+    const clean = localFixture("clean", disclosure);
     await expect(reduceReviewCommand({
       schemaVersion: 1,
       operationId: clean.operation.operationId,
     }, localDependencies(clean).dependencies)).resolves.toMatchObject({
       state: "advisory-complete",
       nextAction: "none",
-      payload: { projection: { state: "advisory-complete" } },
+      payload: { projection: { state: "advisory-complete" }, disclosureLine },
     });
 
-    const findings = localFixture("findings");
+    const findings = localFixture("findings", disclosure);
     await expect(reduceReviewCommand({
       schemaVersion: 1,
       operationId: findings.operation.operationId,
@@ -387,6 +395,7 @@ describe("review reduction command: attested local", () => {
       payload: {
         projection: { state: "findings" },
         responseSource: { kind: "attested-local" },
+        disclosureLine,
       },
     });
 
@@ -396,7 +405,7 @@ describe("review reduction command: attested local", () => {
     }, localDependencies(findings, approvedLocal(findings)).dependencies)).resolves.toMatchObject({
       state: "settled",
       nextAction: "none",
-      payload: { projection: { state: "settled" } },
+      payload: { projection: { state: "settled" }, disclosureLine },
     });
   });
 
@@ -755,6 +764,16 @@ function frontlineDependencies(
 }
 
 describe("review reduction command: frontline", () => {
+  it("returns no disclosure line from a frontline reduction", async () => {
+    for (const kind of ["findings", "clean"] as const) {
+      const records = frontlineFixture(kind);
+      const reduced = await reduceReviewCommand({ schemaVersion: 1, operationId: records.state.operationId },
+        frontlineDependencies(records).dependencies);
+      expect(reduced.state).toBe(kind === "findings" ? "findings" : "advisory-complete");
+      expect(reduced.payload).not.toHaveProperty("disclosureLine");
+    }
+  });
+
   it("maps findings, dispositions, clean, pass cap, and non-review outcomes totally", async () => {
     const findings = frontlineFixture("findings");
     await expect(reduceReviewCommand({

@@ -16,6 +16,8 @@ import { RepositoryLocalReviewSourceStore } from "../../../../../src/scripts/rev
 import { createLocalReviewSource } from "../../../../../src/scripts/review-gate/core/local-review-source.js";
 import { attestLocalReviewCommand } from "../../../../../src/scripts/review-gate/runtime/local-attest-command.js";
 import { bindNativeReviewPorts } from "../../../../helpers/store/native-review-ports.js";
+import type { RecordedEvaluatorDisclosure } from "../../../../../src/scripts/review-gate/core/evaluator-disclosure.js";
+import { acceptedDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 
 function dependencies(h: Awaited<ReturnType<typeof nativeLocalReview>>): LocalResumeDependencies {
   return { outcomes: h.outcomes, operationStore: h.operations, sourceStore: h.prepared.dependencies.sourceStore,
@@ -28,7 +30,8 @@ function dependencies(h: Awaited<ReturnType<typeof nativeLocalReview>>): LocalRe
     now: () => h.prepared.dependencies.now() };
 }
 
-async function completedReview(result: "clean" | "findings" | "failed" = "clean") {
+async function completedReview(result: "clean" | "findings" | "failed" = "clean",
+  disclosure?: RecordedEvaluatorDisclosure) {
   const h = await nativeLocalReview();
   onTestFinished(h.cleanup);
   const state = h.state;
@@ -36,7 +39,8 @@ async function completedReview(result: "clean" | "findings" | "failed" = "clean"
     applicabilityId: null, reviewRunId: "review-1", evaluatorIdentity: state.request.evaluatorIdentity,
     attestingRuntimeIdentity: state.attestation.runtimeIdentity, attestationMechanism: state.attestation.mechanism,
     providerEventIdentity: null, result, findings: result === "findings" ? [{ findingId: "finding-1", severity: "major",
-      locus: "src/example.ts:1", evidenceUrlOrId: "finding-1", sourceOrdinal: 1 }] : [] });
+      locus: "src/example.ts:1", evidenceUrlOrId: "finding-1", sourceOrdinal: 1 }] : [],
+    ...(disclosure === undefined ? {} : { disclosure }) });
   await recordLocalReceiptConclusion(h.operations, { state, receipt, now: h.prepared.dependencies.now() });
   return { h, ports: dependencies(h), receipt };
 }
@@ -50,7 +54,7 @@ it("resumes a completed native local review after execution and its original sou
   const resumed = await resumeLocalReviewCommand({ schemaVersion: 1, operationId: h.state.operationId }, ports);
   expect(resumed).toMatchObject({ state: "review-complete", nextAction: "reduce", payload: {
     operationId: h.state.operationId, persistedVersion: 1, currentTarget: h.state.target,
-    operationRef: expect.stringMatching(/^arc-review-operation:v1:/) } });
+    operationRef: expect.stringMatching(/^arc-review-operation:v1:/), disclosureLine: "disclosure not recorded" } });
   expect(resumed.payload).not.toHaveProperty("sourceRef");
   if (resumed.state !== "review-complete") throw new Error("Expected completed review");
   expect(parseReviewSourceReference(resumed.payload.receiptRef, "attested-local", true))
@@ -60,14 +64,15 @@ it("resumes a completed native local review after execution and its original sou
   expect(await h.publisher.list({ root: "review-gate", namespace: "evidence" })).toEqual([]);
 });
 
-it("resumes native findings with the stored finding set and the same owner-bound response source", async () => {
-  const { h, ports, receipt } = await completedReview("findings");
+it("resumes native findings with the stored finding set, the same owner-bound response source and the line", async () => {
+  const { h, ports, receipt } = await completedReview("findings", acceptedDisclosure());
   const resumed = await resumeLocalReviewCommand({ schemaVersion: 1, operationId: h.state.operationId }, ports);
   const receiptRef = bindReviewSourceReference({ kind: "attested-local", operationId: h.state.operationId,
     durableRef: h.state.operationId, repositoryId: h.state.repositoryId, workItem: h.primary.reference.owner });
   expect(resumed).toMatchObject({ state: "respond-to-findings", nextAction: "respond", payload: {
     persistedVersion: 1, currentTarget: h.state.target, receiptRef, responsePlan: { schemaVersion: 1,
-      target: h.state.target, source: { kind: "attested-local", receiptRef }, findings: receipt.findings } } });
+      target: h.state.target, source: { kind: "attested-local", receiptRef }, findings: receipt.findings },
+    disclosureLine: expect.stringMatching(/^separation-failure, accepted by owner-1 at 2026-12-10T18:00:00Z\. /u) } });
   expect(resumed.payload).not.toHaveProperty("sourceRef");
 });
 

@@ -66,7 +66,7 @@ const nativeSchemaCases = [
   ["local prepare completion", LocalPrepareEnvelopeSchema, { ...completedHeader, mode: "review-local-prepare",
     payload: { ...operationPayload, target: local.target } }],
   ["local resume completion", LocalResumeEnvelopeSchema, { ...completedHeader, mode: "review-local-resume",
-    payload: { ...operationPayload, currentTarget: local.target, receiptRef } }],
+    payload: { ...operationPayload, currentTarget: local.target, receiptRef, disclosureLine: "disclosure not recorded" } }],
   ["local reduction", ReduceEnvelopeSchema, { schemaVersion: 1, diagnostics: [], mode: "review-reduce",
     state: "stale-target", nextAction: "prepare-current-target", payload: { ...operationPayload,
       attemptedTarget: local.target, currentTarget } }],

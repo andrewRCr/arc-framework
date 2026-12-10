@@ -27,6 +27,8 @@ import { projectLocalReviewGuidance } from
   "../../../../../src/scripts/review-gate/policy/local-review-guidance.js";
 import { resumeLocalReviewCommand } from "../../../../../src/scripts/review-gate/runtime/local-resume-command.js";
 import { createLocalReviewReceipt } from "../../../../../src/scripts/review-gate/runtime/local-attestation.js";
+import type { RecordedEvaluatorDisclosure } from "../../../../../src/scripts/review-gate/core/evaluator-disclosure.js";
+import { recordedDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 
 const digest = (value: string) => canonicalDigest({ value });
 const objectId = (character: string): string => character.repeat(40);
@@ -42,7 +44,7 @@ const unexpectedResultReader = {
   },
 };
 
-function fixture() {
+function fixture(disclosure?: RecordedEvaluatorDisclosure) {
   const target = createReviewTarget({
     schemaVersion: 2,
     semanticsVersion: "review-gate/v2",
@@ -190,6 +192,7 @@ function fixture() {
     attestationMechanism: admission.authority.attestationMechanism,
     sourceDigest: source.sourceDigest,
     guidanceDigest: operation.guidanceDigest,
+    ...(disclosure === undefined ? {} : { disclosure }),
   });
   return { laneProgress, operation, receipt, source };
 }
@@ -486,8 +489,12 @@ describe("local resume command", () => {
     });
   });
 
-  it("replays a clean receipt reference and returns review-complete", async () => {
-    const records = fixture();
+  it.each([
+    ["recorded without a disclosure", undefined, "disclosure not recorded"],
+    ["recording an independent run", recordedDisclosure({ sessionFiles: [{ name: "AGENTS.md", origins: ["harness"] }] }),
+      "independent. Session files: AGENTS.md (harness). Other reviews: none. Worked in: review-root. Given: nothing."],
+  ])("replays a clean receipt reference and returns review-complete with its line, %s", async (_case, disclosure, line) => {
+    const records = fixture(disclosure);
     records.laneProgress.attempts[0]!.outcome = "clean";
     records.laneProgress.attempts[0]!.terminalProducer = true;
     records.laneProgress.attempts[0]!.local!.effectiveCoverage = "complete";
@@ -536,6 +543,7 @@ describe("local resume command", () => {
         persistedVersion: 1,
         currentTarget: records.operation.target,
         receiptRef: receiptRef(records.operation.operationId, "receipts-v2.json#1"),
+        disclosureLine: line,
       },
     });
     expect(appendReceipt).toHaveBeenCalledWith(records.receipt, 1);
@@ -672,6 +680,7 @@ describe("local resume command", () => {
           },
           findings: [finding],
         },
+        disclosureLine: "disclosure not recorded",
       },
     });
   });
@@ -818,6 +827,7 @@ describe("local resume command", () => {
         persistedVersion: 1,
         currentTarget: records.operation.target,
         receiptRef: receiptRef(records.operation.operationId, "receipts-v2.json#1"),
+        disclosureLine: "disclosure not recorded",
       },
     });
     exactResultReader.readResult = async () => ({
