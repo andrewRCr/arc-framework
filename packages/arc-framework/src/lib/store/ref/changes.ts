@@ -4,6 +4,7 @@ import type { ChangesInput, HistoryEntry } from "../contract.js";
 import { malformedChangesLimit } from "../malformed-input.js";
 import { restartOnVanishedStore } from "./repository.js";
 import type { StoreRefusal, StoreResult } from "../refusal.js";
+import { isCompletedGitFailure, isGitProcessError } from "../../git/process-error.js";
 import { readRefManifest } from "./manifest-read.js";
 import type { RefBackendContext } from "./context.js";
 import { isLifecycleRef } from "./changes-ends.js";
@@ -94,8 +95,8 @@ async function countedWindows(context: RefBackendContext, before: ReadonlyMap<st
 
 /**
  * Count the ranges' commits, each once, before any window, end or lifecycle read, and refuse past the caller's limit. A
- * commit confirmed missing leaves the decision to the window reads, which name it; any other failure is thrown, since
- * going on could start the long replay the limit exists to avoid.
+ * commit confirmed missing, or a range end that cannot be read, leaves the decision to the window reads, which refuse by
+ * name; any other failure is thrown, since going on could start the long replay the limit exists to avoid.
  */
 async function windowsOverLimit(context: RefBackendContext, windows: readonly { upper: string; lower: string | undefined }[],
   limit: number): Promise<StoreRefusal | null> {
@@ -106,7 +107,7 @@ async function windowsOverLimit(context: RefBackendContext, windows: readonly { 
     stdout = await context.execInput(["rev-list", "--count", "--stdin"], `${revisions.join("\n")}\n`,
       { cwd: context.checkoutRoot, objectAccess: "local-only", diagnosticLocale: "stable" });
   } catch (error) {
-    if (await isUnavailableGraphFailure(context, error)) return null;
+    if (await isUnavailableGraphFailure(context, error) || await failedOnUnreadableEnd(context, error, windows)) return null;
     throw error;
   }
   const commits = Number.parseInt(stdout.trim(), 10);
@@ -114,6 +115,15 @@ async function windowsOverLimit(context: RefBackendContext, windows: readonly { 
   return { code: "window-too-long", class: "recoverable", commits, limit,
     condition: `The compared state is about ${String(commits)} commits behind, more than the requested limit of ${String(limit)}.`,
     remedy: { text: "Lay current state instead of replaying the changes, or compare a nearer state." } };
+}
+
+/** Whether a completed count failed with a range end missing or damaged, however Git words the damage. */
+async function failedOnUnreadableEnd(context: RefBackendContext, error: unknown,
+  windows: readonly { upper: string; lower: string | undefined }[]): Promise<boolean> {
+  if (!isGitProcessError(error) || !isCompletedGitFailure(error)) return false;
+  const ends = new Set(windows.flatMap(({ upper, lower }) => lower === undefined ? [upper] : [upper, lower]));
+  const objects = await readBatchObjects({ ...context, writeEvidence: undefined, batchReader: undefined }, [...ends]);
+  return [...objects.values()].includes(null);
 }
 
 async function collectChangeEvents(context: RefBackendContext, input: ChangesInput, windows: readonly RefChangeWindow[], readWindow: ChangeWindowReader,

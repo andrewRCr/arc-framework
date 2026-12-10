@@ -410,11 +410,12 @@ checkout's own unit moves cohort. `refresh-removals.ts` removes obsolete paths t
 carrying a moved record's changed mark to its new path, and `refresh-conflicts.ts` maps conflict changes to the files
 they concern. Where the index has no state version, its saved state can no longer be read or is too many commits back to
 replay, or the command asks for it, `refresh-rebuild.ts` plans a complete refresh over every partition, removing an old
-path only under complete listing evidence. It visits every archived file `arc edit` has opened, so one whose item changed
-owner is protected again. It visits any other archived file only once that file's own record or open conflicts changed,
-or an earlier command left it pending, so an edit made there without `arc edit` stays where it is; `arc sync` restores a
-missing one. When an archived item changes owner, a rebuild therefore leaves the earlier notice and protection flag on
-its other unopened files until their own records change; `arc edit` and every save check the owner afresh.
+path only under complete listing evidence. It visits every archived file `arc edit` has opened: after its item changes
+owner, such a file is protected again or, where it holds an edit, stays writable and pending under a mark naming the new
+owner. It visits any other archived file only once that file's own record or open conflicts changed, or an earlier
+command left it pending, so an edit made there without `arc edit` stays where it is; `arc sync` restores a missing one.
+When an archived item changes owner, a rebuild therefore leaves the earlier notice and protection flag on its other
+unopened files until their own records change; `arc edit` and every save check the owner afresh.
 What a refresh lays leaves out side files, the legacy derived views (the roadmap and each identity's status file), and
 machine-local paths (`laidProjectionPaths`): a record stored at one is never laid and owes no arrival, so the local
 bytes there stay untouched and are never taken in. A refresh, a rebuild over a usable index among them, keeps in place

@@ -1,5 +1,5 @@
 /** A long change replay reads each captured metadata blob once and lets due timers run at every step of the replay. */
-import { rm } from "node:fs/promises";
+import { chmod, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
@@ -142,6 +142,16 @@ describe("change replay over a long window", () => {
     const unlimited = await f.store.changes({ from, to });
     expect(unlimited).toMatchObject({ status: "refused", refusal: { code: "state-unresolvable",
       condition: expect.stringContaining("refs/arc/user/test-user/personal") } });
+    expect(await f.store.changes({ from, to, limit: 1 })).toEqual(unlimited);
+  });
+
+  it.each([["saved", "~4"], ["current", ""]])("refuses a window whose %s end is damaged the same with and without a limit", async (_end, revision) => {
+    const { f, from, to } = await personalWindow(1, 4);
+    const { stdout } = await f.ports.exec("git", ["rev-parse", `refs/arc/user/test-user/personal${revision}`], { cwd: f.root });
+    const oid = stdout.trim(), object = join(f.root, ".git", "objects", oid.slice(0, 2), oid.slice(2));
+    await chmod(object, 0o644); await writeFile(object, "not an object");
+    const unlimited = await f.store.changes({ from, to });
+    expect(unlimited).toMatchObject({ status: "refused", refusal: { code: "state-unresolvable" } });
     expect(await f.store.changes({ from, to, limit: 1 })).toEqual(unlimited);
   });
 
