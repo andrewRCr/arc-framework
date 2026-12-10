@@ -1544,3 +1544,8 @@ decode (F2, F6), and when the session starts and ends (F4, F5).
    states the rule behind its list: whatever in the ref store decodes or parses a stored blob publishes.
 2. F2: the two checks keep their own key beside the kind's content parse, since each is apart from it on purpose.
 3. Decision 86: steady means five runs of each case with the same counts, on a development machine and in CI.
+
+**Fix check, round 1 since pass 1, rerun,** launched 8:12 am CT on 2026-12-10 (decision 87): headless Codex on a fresh
+disposable clone at `1c28661657`. Checks spec `558dab1c….md` against `38aa038e….md`; notes `83d9c664….md`, draft
+unchanged; prompt `6fcf2d98….md`. Supplied: both specs, the draft, the findings of pass 1 and of the first run as
+reported, raw measurement records, and each change by locus. Left out: the spec stage's record and the prototype reports.
