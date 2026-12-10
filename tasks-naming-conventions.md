@@ -210,7 +210,7 @@ passes.
   path and refuses a missing one, so that line follows and its search patterns keep the old spelling. Commit
   `08d5e6c696`.
 
-### `[ ]` **3.2 The `test-first` method becomes `test-sequencing` — § 2.3, § 2.4, § 4**
+### `[x]` **3.2 The `test-first` method becomes `test-sequencing` — § 2.3, § 2.4, § 4**
 
 - _Goal:_ The method is `test-sequencing` in its file name, `name:`, H1 and section headings, in both copies, and every
   reference to the method by name follows it. The testing approach, the task-list marker and the "Test-first assessment"
