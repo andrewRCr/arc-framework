@@ -431,6 +431,7 @@ it("lays stored inboxes at their new names and withholds both old files, includi
 
 it("holds the old personal inbox for evidence until its listing recovers and the new inbox is laid", async () => {
   const h = await priorInboxProjection([personalInbox], { edited: true, unsettled: true });
+  const edit = `${personalInbox.content}\nUnsaved checkout edit.\n`;
   const refusal = StoreRefusalSchema.parse({ code: "namespace-corrupt", class: "terminal", namespace: "refs/arc/user/andrew/personal",
     condition: "The personal inbox inventory is unavailable.", remedy: { text: "Repair the personal inventory and retry." } });
   const blocked = { ...h, store: overrideEngineStore(h.store, { list: input => input.family === "personal"
@@ -444,11 +445,13 @@ it("holds the old personal inbox for evidence until its listing recovers and the
   expect.soft(held.entries[personalInbox.oldPath]).toMatchObject({
     kind: "ownerless", withheld: true, refused: evidenceHeldProjectionMark(personalInbox.oldPath),
   });
+  expect.soft(await laidInboxContent(h.checkout, personalInbox.oldPath)).toBe(edit);
   await expect(access(join(h.checkout, personalInbox.newPath))).rejects.toMatchObject({ code: "ENOENT" });
 
   expect(await startProjection(h)).toMatchObject({ kind: "ready" });
   await endProjection(h);
   expect.soft(await laidInboxContent(h.checkout, personalInbox.newPath)).toBe(personalInbox.content);
+  expect.soft(await laidInboxContent(h.checkout, personalInbox.oldPath)).toBe(edit);
   const settled = await settledIndex(h);
   expect(settled.entries[personalInbox.oldPath]).toMatchObject({
     kind: "ownerless", withheld: true, refused: { reason: expect.stringMatching(/^withheld:/u), remedy: { text:
