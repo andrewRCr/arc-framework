@@ -1,0 +1,200 @@
+```yaml
+findings:
+  - title: Git confirmation can miss an enclosing review root
+    severity: major
+    locus: D9 lines 421–429, L10, and criteria 1–2
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/hosts/local/review-materialization.ts,
+      ensureCheckout creates a detached worktree and verifyCheckout ignores untracked files.
+      In a disposable worktree with that layout, Git reported the review top level and common
+      directory from an ordinary child directory. From a nested Git checkout, it reported the
+      nested repository's pair. Both directories had D9's path segments, and the outer worktree
+      still had empty tracked status.
+    rationale: >-
+      Criterion 1 promises the refusal inside the review root. Asking Git about the current
+      directory can instead admit ordinary ARC dispatch there, even with an upgraded CLI and
+      without a symlink. Confirm the enclosing candidate review root and exercise a nested
+      checkout alongside the lookalike-path control. That preserves the one-call budget.
+    fails: design-audit mechanism validity for Goal 1 and spec-review binding completeness
+
+  - title: The Codex continuation executes the reviewed revision's marker helper
+    severity: major
+    locus: D3 after compaction, D9 lines 437–445 and 463–467, and criterion 3
+    evidence: >-
+      Under packages/arc-framework/arc/system/.internal/harness-hooks/, codex-cli/hooks.json
+      starts the injection helper from the primary checkout. In common/codex-recovery-marker.mjs,
+      markerClearCommand selects the clear script from the current Git top level. That script
+      imports the adjacent marker module and writes to evaluator-visible stdout. A reviewed
+      change can keep clearing successfully while changing the text it prints.
+    rationale: >-
+      Even with the upgraded CLI refusing every action, following ARC's recovery instruction
+      can put text chosen by the change's author into the evaluator's context. Continuing on
+      either exit status handles an absent helper but leaves this case open. Bind the clear to
+      the installation that issued it, or let the evaluator continue with the marker claimed.
+      Verify the continuation with a present, changed helper.
+    fails: design-audit trust assumptions and mechanism validity for the recovery continuation
+
+  - title: The shipped chunk procedure can defer a known contributor failure until aggregate attest
+    severity: major
+    locus: D4 lines 275–280, D11 lines 527–541, and criterion 16
+    evidence: >-
+      .arc/system/methods/code-review.md sends only the aggregate to attest.
+      .arc/system/methods/code-review-standard.md passes chunk and seam reports to the aggregate.
+      D11 requires reading each disclosure, prescribes actions on attest's typed stops, and says
+      which reports to repeat once a contributor is rerun. It omits D4's instruction to seek a
+      missing answer at return and to replace a known author or separation failure immediately.
+    rationale: >-
+      A caller following the listed method edits can read a child's separation disclosure,
+      forward its report, and offer the Owner acceptance at aggregate attest. D4 requires the
+      caller to replace that child before forwarding it, without an Owner decision. Criterion 16
+      can pass for either procedure. Carry the return-time decision into the shipped instructions
+      and check what the caller does with a known child failure.
+    fails: spec-review binding completeness and source-grounding propagation
+
+  - title: The rollout permits an old prepare to create the replacement review
+    severity: major
+    locus: D3 pending replay, D10 lines 508–521, and Rollout lines 709–713
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts,
+      publishLocalReviewPreparation stores reviewerInstructions from the preparing build.
+      In runtime/local-prepare.ts, replayReadyLocalAdmission returns that stored text. The rollout
+      requires each live checkout to merge base before its next attest but permits cancellation
+      and re-preparation before that merge. In hosts/local/repository-target.ts,
+      confirmLocalReviewTarget verifies a delivery member's pinned commits, so updating the
+      attesting checkout need not invalidate the replacement.
+    rationale: >-
+      A replacement can launch with the old fixed-finding titles and no disclosure instruction.
+      An upgraded attestor can then stop the review after the one-time replacement was supposed
+      to address this condition. Require the checkout performing the replacement prepare to use
+      the upgraded build before launch. That ordering is independent of which CLI runs in the root.
+    fails: design-audit failure modes and spec-review binding completeness for rollout
+
+  - title: A recorded finding can lose its report before the findings ask
+    severity: major
+    locus: D3, D6 recorded results, D7, L4, and criterion 8
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts, localReviewerInstructions,
+      puts each Fails line in the report referenced by evidenceUrlOrId. In core/finding-records.ts
+      the finding stores that reference, severity and locus, with no narrative or Fails field.
+      runtime/local-attest-command.ts publishes the receipt and then releases the materialization.
+      hosts/local/source-sweep.ts, releaseWithinLock, cleans the root. .arc/system/methods/review-triage.md
+      requires lifting Fails from the referenced local report. code-review-standard.md permits
+      carriers other than adversarial-review, whose method keeps a scratch copy.
+    rationale: >-
+      A carrier can return a valid finding pointing to its report in the review root. After a
+      successful attest the receipt and disclosure survive, but the evidence needed to present
+      the finding can be gone. L4 covers discarded reports. Require the recorded finding's
+      reference to remain resolvable through triage and exercise it after root release. The
+      existing receipt field suffices.
+    fails: design-audit failure modes and spec-review binding completeness for the findings ask
+
+  - title: A replacement can read its discarded predecessor after the redo decision
+    severity: major
+    locus: D2 incidental exposure, D4 lines 275–293, and Stop-and-redo cases lines 751–753
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/hosts/local/review-materialization.ts,
+      ensureCheckout and verifyCheckout reuse the checkout and ignore untracked reports. D4 keeps
+      the same root while replacing a contributor. Even with one evaluator running at a time, the
+      replacement can find its predecessor's report there and name it as found. D4 says a found
+      report counts by default and also requires repeating reports that read a discarded contributor.
+    rationale: >-
+      The caller can know exactly which discarded report the replacement read. The RFC specifies
+      what to do with existing readers, but leaves open whether to retain this later reader under
+      D2 or repeat it under D4. A reused filename can also make the version uncertain without
+      concurrent scopes. State which rule applies at return and give the frequency and cost of
+      any sequential redo.
+    fails: design-audit failure modes, spec-review coherence, and the stop-and-redo frequency check
+
+  - title: Faithful relay does not establish that the evaluator answered truthfully
+    severity: major
+    locus: Goal 4, Trust boundary lines 679–683, and limits L1 and L9
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/core/local-carrier.ts,
+      createLocalChangeSetCarrier, checks declared actor identities. In runtime/local-attestation.ts,
+      createLocalReviewReceipt checks the returned evaluator identity against the request.
+      Neither observes which conversation worked on the change. D1 leaves that fact to the
+      evaluator's fifth answer. L1 covers alteration during relay, and L9 covers forgotten exposure.
+    rationale: >-
+      An evaluator can give a false authorship answer at origin and an honest caller can relay it
+      verbatim. Attest can then record an author's result as independent. Direct delivery from the
+      evaluator would preserve the same error. State the truthful-self-report assumption, the loss,
+      its unmeasured frequency, and what a launcher could actually witness about prior participation.
+    fails: design-audit load-bearing assumptions and the stated-limit loss and closure check
+
+  - title: The location statement has no complete answer for work in several checkouts
+    severity: major
+    locus: D1 statement 3, D7, D9 lines 477–481, and L5
+    evidence: >-
+      D1 offers the review root or elsewhere with one path. In
+      packages/arc-framework/arc/system/.internal/harness-hooks/common/codex-recovery-marker.mjs,
+      latestCommandExecutionCwd selects the most recent of a session's command locations, and
+      resolveCodexExecutionCheckout can select another registered checkout. D9 requires disclosing
+      work done there. One run can work in the review root and two other checkouts and remember all three.
+    rationale: >-
+      Recording only the last outside checkout loses a location the Owner is supposed to see.
+      Answering “cannot say” would force a rerun despite complete recall. Specify how to retain
+      and render each distinct checkout used. L5 already addresses the separate case of opening
+      a file without changing working directory.
+    fails: spec-review binding completeness and design-audit goal coverage
+
+  - title: The review root exposes different history and records under different store layouts
+    severity: minor
+    locus: Introduction lines 31–37 and the root-placement non-goal
+    evidence: >-
+      In packages/arc-framework/src/lib/store/ref/layout-designation.ts, publisherLayout selects a
+      separate store for a local-only or separate publisher. In ref/repository.ts and
+      ref/repository-context.ts, readRefRepository and bindRefRepository address that store as a
+      distinct Git directory. A linked worktree's git log --all enumerates the code repository's
+      refs. In review-gate/runtime/family-ports.ts, bindReviewFamilyPorts sends off-branch outcomes
+      and evidence to the store ports.
+    rationale: >-
+      Qualify the descriptions of adjacent JSON files and shared history by storage layout.
+      The root can still expose other reports, so the placement and disclosure decisions stand.
+    fails: "none: correction, no decision rests on it"
+
+  - title: An ended native review can be reread without the clone-local operation record
+    severity: minor
+    locus: D7 lines 395–397
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/runtime/, resumeEndedLocalReview and
+      reduceStoredLocal read the receipt from the portable outcome. bindEndedLocalReview permits
+      an absent retained source. The integration fixture review-two-clone-outcomes.test.ts expects
+      successful resume from the second clone with persistedVersion zero.
+    rationale: >-
+      Restrict the local-operation-record prerequisite to the in-repository route. D7's choice
+      to render from the receipt already supports both storage routes.
+    fails: "none: correction, no decision rests on it"
+
+  - title: Option parsing can emit a diagnostic before the root hook
+    severity: minor
+    locus: D9 lines 417–432
+    evidence: >-
+      packages/arc-framework/src/cli.ts registers an option:json listener on review status.
+      In src/lib/command-input/review-json-option.ts, rejectUnsupportedReviewOutputJson calls
+      Command.error during parsing. The redundant flag gets its existing diagnostic before preAction.
+    rationale: >-
+      Include parser diagnostics among the outputs possible before the guard. This path reaches
+      neither projection nor the command action.
+    fails: "none: correction, no decision rests on it"
+
+  - title: L2 understates which references to an omitted contributor can appear in the line
+    severity: minor
+    locus: L2 lines 763–770, against D1, D4 and D7
+    evidence: >-
+      L2 says the report of a contributor omitted from the list shows only if another evaluator
+      names it as found. D4 explicitly says a harness-loaded report also shows and counts without
+      a writer match. D7 renders every named report and its origins. The harness-loaded case
+      suffices even without an acceptance.
+    rationale: >-
+      Distinguish visibility of the report's name from evidence of its writer's participation.
+      The line can reveal a report through several origins while the contributor list remains
+      incomplete. The limit on what attest can establish still holds.
+    fails: "none: correction, no decision rests on it"
+
+withstood:
+  - D1, D4 and criterion 5 preserve both facts when one report was assigned and caller-directed. The writer match still applies and the caller-directed read still triggers separation failure.
+  - Both result digests include the receipt. The optional member can bind the disclosure on both storage routes while preserving the digest of an unchanged older receipt.
+  - Keeping a disclosure stop on the existing pending attempt is proportionate. Prepare can replay that admission, and a completed receipt already supplies a durable boundary for comparison.
+
+verdict: Andrew, the RFC is incomplete for task generation and validation. Implementations can satisfy its stated checks while admitting ARC commands inside a review root, forwarding a contributor D4 requires replacing, or losing the evidence for a recorded finding before triage. No session files were loaded.
+```
