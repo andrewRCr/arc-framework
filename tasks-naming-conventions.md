@@ -205,15 +205,10 @@ passes.
 - _Goal:_ The four briefs live under `reference/agent-briefs/` in both copies. Everything that loads, installs, checks
   or cites them names the new folder, and a session in this checkout loads them from there.
 
-- _Note:_ After this task's commit, rebuild with `npm run build:fast` and start the next session fresh rather than
-  recovering across it (notes § Execution rules 8).
-
-    - Source literals: `lib/load-set/projection.ts`, `commands/agenda/reads.ts`, `commands/init.ts` and
-      `lib/classification.ts`. The `arc-setup` skill, `verify-integrity.sh` in both copies (four paths each), and the
-      briefs selectors in `.arc/system/arc-checks.yml`, the `lint:arc:read-budget` inputs among them, also change.
-    - `briefs/` as a path component naming the folder, such as in `maintain-project-docs.md` and the package
-      `README.md`.
-    - `AGENT-BRIEF.PROJECT` is Configurable, with a template counterpart: targeted edits in each copy.
+- _Outcome:_ The eight files moved with their contents unchanged, and all 139 sites follow. `lib/classification.ts` no
+  longer names the folder. The coupling audit's corpus, outside the check's scan, lists `AGENT-BRIEF.PROJECT.md` by exact
+  path and refuses a missing one, so that line follows and its search patterns keep the old spelling. Commit
+  `08d5e6c696`.
 
 ### `[ ]` **3.2 The `test-first` method becomes `test-sequencing` — § 2.3, § 2.4, § 4**
 
