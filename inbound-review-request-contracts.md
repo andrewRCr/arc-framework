@@ -799,3 +799,17 @@
 - _Captured during:_ `chunk-scope-binding`'s draft design, 2026-12-09, from its independent review's pass 1 (finding
   F12), routed on the Owner's approval (8:13 am CT).
 
+### `[ ]` **Drop the parts of this design that rest on the frontline lane**
+- _Shapes:_ `D4.4 and D4.5`
+- _Created:_ `2026-12-10`
+- _Id:_ `7c4cb291`
+
+- _Observation:_ `frontline-lane-removal` removes the frontline review lane: `arc review frontline`, its settings and
+  the `coderabbit-cli` source (the Owner, 2026-12-08, 11:15 am CT; its draft was finished on 2026-12-10). The lane field
+  stays, with `standard` the one value written. Old frontline records stay readable, and nothing acts on them.
+- _Approach:_ At the next planning pass: D4.4's `targetId` case keeps `arc review chunking resolve` and loses `arc
+  review frontline run`. D4.5's two schemas still share a name, with one user fewer. Moot: `4b719c9c`, whose note on
+  deriving the standard projection D4.4 already covers, and `2259aa3e`. `4bea20d6` and `350cf8c4` stand without their
+  frontline examples.
+- _Captured during:_ `frontline-lane-removal`'s readiness check by `project-manager.ARC`, 2026-12-10
+
