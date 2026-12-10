@@ -18,8 +18,8 @@
 - **State:** maturing. Re-measured at the 2026-12-09 nightly. The shape follows the Owner's 2026-12-07 split, and the
   Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and D2's two rules with TSCH at 8:11 am CT. The
   design review's first loop ended at 7:56 am CT on 2026-12-10 with a return to shaping for one part, how a failing case
-  is tracked and settled. The Owner settled that at 8:03 am CT as the known-failures list (D9). The fresh
-  loop's first pass was folded at 8:38 am CT.
+  is tracked and settled. The Owner settled that at 8:03 am CT as the known-failures list (D9). The fresh loop's first
+  pass was folded at 8:38 am CT and its fix check at 10:36 am CT.
 - **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
   resolved-path comparison against Git's worktree listing. Nothing has to be invented, so not `Novel`.
@@ -53,7 +53,7 @@ report records as `STACK_TRACE_ERROR`, or a helper's own process limit (`runScri
     - `pre-push.e2e` (path spelling in a suite assertion, 9 skipped);
     - `install-script-policy` (`npm.cmd` passed to `execFile`, 3 skipped), which S10's fix covers;
     - `build-config` (a blocked unit-process launch).
-- **Skips:** Windows skips 1,814 cases and macOS 1,670. The difference is platform skips plus the suite-level failures
+- **Skips:** Windows skips 1,815 cases and macOS 1,671. The difference is platform skips plus the suite-level failures
   above.
 - **Since 12-08:** 95 Windows cases cleared, almost all store suites, and 69 were deleted with their tests.
 - **Timeouts** go to `test-suite-contention-hardening`, by file and case: 186 Windows cases plus the
@@ -193,27 +193,30 @@ package. A check reads every whole-suite run against it (D9).
 - **The check is green only when it accounts for every failure the run recorded,** in a test, in a suite or hook, or in
   the runner itself. An entry accounts for its own case and nothing else. A time limit accounts for a case only when the
   harness's own limit ended it (the case's, a hook's or a helper's) and nothing else in it failed. Anything the check
-  cannot account for, or cannot read, is red, a missing shard report included. Each is read, then fixed or given an
-  entry. On 12-10 that would have been sixteen cases.
+  cannot account for, or cannot read, is red. Each is read, then fixed or given an entry. On 12-10 that would have been
+  sixteen cases.
+- **What it reads from each shard:** the test report, and a record of how the test runner itself ended, written after
+  the runner closes and apart from the test results. Both come from the last attempt that ran that shard. A shard that
+  lacks either, or whose record holds a runner error, is red.
 - **It reports, and stays green,** for those timeouts (D2), a listed case that passed, and an entry whose test is gone.
   Cases that flip between nights would otherwise turn it red for no new defect: six did on 12-10.
-- **The two timing jobs** keep their own result and have no list. A whole-suite run is green when the check and both
-  timing jobs are. They passed on all three measured nights.
+- **The two timing jobs** keep their own result and have no list. A whole-suite run is green only when the check and
+  both timing jobs are, whatever failed in them, a timeout included. They passed on all three measured nights.
 - **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix in place, three
   nightlies in a row where it passed without one, a platform skip D4 allows, or a deleted test.
 - **A listed case that times out** in the run meant to prove its fix gets one more named-file run on the same platform,
-  from a throwaway branch that raises the limit that fired tenfold. A pass proves the fix and removes the entry.
-  Reaching the raised limit is a hang, a defect, and the entry stays for the per-file queue. Any other result leaves the
-  entry as it is. The raised limit never reaches `main`.
+  from a throwaway branch that raises every limit on the case tenfold, since two can be equal. A pass proves the fix and
+  removes the entry. Reaching a raised limit is a hang, a defect, and the entry stays for the per-file queue. Any other
+  result leaves the entry as it is. The raised limits never reach `main`.
 - **An entry joins, or changes cause,** only in a reviewed change that gives the evidence. The first list takes every
   case whose latest result other than a timeout is a failure, so the straddlers both ways are on it. After this unit
   lands, a new entry needs a capture or a queued Errand behind it.
 
 Stated limits:
 
-- A listed case can break at an earlier step than its known failure, and nobody sees it until its entry is worked. 14
-  listed Windows cases changed their message between 12-09 and 12-10. It closes when the case passes, and whoever
-  removes or moves an entry reads the case's current failure first.
+- A listed case can break at an earlier step than its known failure, and nobody sees it until its entry is worked. How
+  often is unknown. It closes when the case passes, and whoever removes or moves an entry reads the case's current
+  failure first.
 - A second failure inside a capture's message is excused until the capture is fixed. How often is unknown.
 - A listed test that another branch renames shows the next night as one unlisted failure and one entry whose test is
   gone. It costs that night's reader one edit.
@@ -228,9 +231,9 @@ Which run proves what.
 - **A per-file Errand's fix:** its own named-file run (`portability_files`).
 - **Linux:** a `ci.yml` dispatch at the nightly's head with no diagnostic inputs, its integration and E2E jobs passing.
   A push run skips both, and `ci.yml`'s own schedule runs only on Mondays. Linux has no list. That dispatch skips
-  `store-ref-timing` and `store-ref-projection-timing`, so the verification Errand also runs both on Linux with
-  `ARC_STORE_BURSTS=1` at the last of D3's three heads, unless `store-cross-call-sharing`'s Linux leg has already run
-  them there.
+  `store-ref-timing` and `store-ref-projection-timing`, so both must also pass on Linux with `ARC_STORE_BURSTS=1` at the
+  last of D3's three heads. The verification Errand runs them, unless `store-cross-call-sharing`'s Linux leg has already
+  passed them there.
 
 ## Decisions
 
@@ -275,11 +278,13 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
     - **Captures D3 accepts:** a defect in the product or in the repository's tooling, until it is fixed, and a deadline
       under load handed to TSCH (D2). A failure that a test change can fix holds D3 until it is fixed, whatever tracks
       it.
-    - **Timeouts** are TSCH's and stay outside these nights (D2).
-    - **Skips** are compared by test name, not by total, with run `48270535003`. Every test skipped since is one D4
-      names, or is read again before the night counts. That run's full reports are kept with the measurement evidence,
-      since GitHub drops them after 90 days.
-    - **Proof:** the nightly run IDs, the list at their heads, and the Linux runs.
+    - **Timeouts** the check reads are TSCH's and stay outside these nights (D2). A timeout in a timing job fails that
+      job, and the night does not count.
+    - **Skips** are compared by test name, not by total, with run `48270535003`, leaving out the 37 Windows tests it
+      skipped only because their suite failed. Every test skipped since is one D4 names, or is read again before the
+      night counts. That run's full reports are kept with the measurement evidence, since GitHub drops them after 90
+      days.
+    - **Proof:** the nightly run IDs, the list at their heads, and the Linux runs, the timing suites' included.
     - ADR: `none`, this unit's own success criteria.
 - **D4 — Platform skips** only where the filesystem cannot represent the case (a newline in a filename, case-only
   directory names), each named with its reason. For unreadability (S7), the fixture denies read access with an ACL
@@ -291,8 +296,8 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
   as `helpers/store/ref-plant.ts` does. Set aside: skipping S7 on Windows, which leaves that handling untested on the
   platform Gate A adopts. ADR: `none`, a tactical test-fixture choice, stated in each fixture.
 - **D5 — Keeping it green** composes what exists:
-    - the nightly and its check, which stays after this unit: a new non-timeout failure turns the nightly red the night
-      it lands;
+    - the nightly and its check, which stays after this unit: a new non-timeout failure in a case the list does not hold
+      turns the nightly red the night it lands;
     - the phase-close platform dispatch that `portability-verdict` (#1493) scripts;
     - once `main` is green, few of a dispatch's red cases match a failure on `main`, so the attribution procedure in
       `DEV-RULES.PROJECT` § Platform feedback at phase close keeps its conditions and takes less work to run.
@@ -332,14 +337,14 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
       file, which this repository already uses.
     - **Composes** `indexReports` (`src/lib/portability-verdict/reports.ts`), which already keys each result by
       platform, file and full test name. Three things it does today are not enough for a check and change for it: it
-      drops a file's own error when a test in that file failed, it has no record of an error outside any file, and it
-      reads a timeout from the words "timed out" anywhere in a message. No established Vitest tool was found that does
-      this.
-    - **What changes around it:** a shard no longer fails its job for a failing test, and the check decides the run's
-      result. The run's summary gives the totals for failures, timeouts and entries, so a green run never reads as a
-      suite with no failures. `DEV-RULES.PROJECT` § Test execution, which says a completed run's conclusion records
-      whether its commit passes, changes in the same pull request, through the rule files' owner as `IN-FORCE.md` names
-      it then.
+      drops a file's own error when a test in that file failed, the report it reads has no record of an error outside
+      any file or after the report is written, and it reads a timeout from the words "timed out" anywhere in a message.
+      No established Vitest tool was found that does this.
+    - **What changes around it:** a shard no longer fails its job for a failing test, and the check decides the shards'
+      result. The two timing jobs keep theirs. The run's summary gives the totals for failures, timeouts and entries, so
+      a green run never reads as a suite with no failures. `DEV-RULES.PROJECT` § Test execution, which says a completed
+      run's conclusion records whether its commit passes, changes in the same pull request, through the rule files'
+      owner as `IN-FORCE.md` names it then.
     - **Set aside:** Vitest's `test.fails` or a skip in each failing test, which edits about 200 files that the fixes
       then edit again, and a skip gives no signal at all. Turning red when a listed case passes, as LLVM does, which the
       cases that flip would trip most nights.
@@ -404,8 +409,9 @@ pinning was delivered before it opened.
     - the design review's first loop: pass 1's 22 findings fixed (Owner, 8:36 am CT 2026-12-09), then three fix checks
       (7:23, 7:43 and 7:56 am CT 2026-12-10), the last ending in a return to shaping;
     - how a failing case is tracked and settled: the known-failures list (D9; Owner, 8:03 am CT 2026-12-10);
-    - the fresh loop's first pass: 16 findings fixed (Owner, 8:38 am CT 2026-12-10).
+    - the fresh loop's first pass: 16 findings fixed (Owner, 8:38 am CT 2026-12-10), and its fix check: seven fixed,
+      three left to the build and one rejected (Owner, 10:36 am CT).
 - **Open:** none for the draft. The unknowns above resolve at spec or at the Errand cut.
-- **Next:** the fix check and second pass the Owner approved, then create-spec.
+- **Next:** the second pass the Owner approved, then create-spec.
 - **Dropped in this rewrite:** the 2026-06-27 matrix-generalization plan, which #1452's nightly delivered, and the
   pinning facet's approach text, since the pins landed. Facets 2 and 3 move to D6.
