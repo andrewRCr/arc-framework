@@ -6,10 +6,14 @@
 - **Purpose:** Make `main`'s whole suite pass on Linux, Windows and macOS by fixing its non-timeout failures, so
   sessions stop working around red platform runs. This unit raises no time limit. Limits move only through
   `test-suite-contention-hardening`'s derivation from measured hosted durations (Owner, 7:20 am CT 2026-12-09). The
-  whole-suite run on the hosted pair, nightly or dispatched, is both the measurement and the proof (§ Evidence). List the
-  known failures in a tracked file and check each nightly against it, so a new failure shows the night it lands. Then fix
-  the shared test causes, then the per-file remainder in parallel, and capture any product defect the failures expose
-  instead of folding it into a fixture fix.
+  nightly whole-suite run on the hosted pair is both the measurement and the proof. Fix the shared test causes first,
+  then the per-file remainder in parallel, and capture any product defect the failures expose instead of folding it
+  into a fixture fix.
+- **Success signal:** on three consecutive nightlies, Windows and macOS have zero non-timeout failures and zero
+  suite-level failures, and `ci.yml` stays green on Linux, with D3's exclusions (Owner, 7:32 am CT 2026-12-09).
+- **Changed since, by the Owner:** a dispatched whole-suite run proves this unit's own landing, beside the nightly (8:36
+  am CT 2026-12-09). The known-failures list and its nightly check join the unit, and D3 states the success signal
+  through them (8:03 am CT 2026-12-10). § Scope boundary names what has left the unit.
 
 - **State:** maturing. Re-measured at the 2026-12-09 nightly. The shape follows the Owner's 2026-12-07 split, and the
   Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and D2's two rules with TSCH at 8:11 am CT. The
@@ -55,9 +59,9 @@ report records as `STACK_TRACE_ERROR`, or a helper's own process limit (`runScri
   `markdown-file-lint` hook, and 10 macOS cases. 27 Windows cases stay here: they timed out on 12-09 but failed a
   non-timeout assertion on 12-08, so each carries a platform defect. The cases that went the other way stay here too.
   D2 says which unit owns a timeout.
-- **Night to night:** at run `48514273673` (`b4ba075a72`, 2026-12-10), 1,040 of 12-09's 1,057 distinct Windows non-timeout
-  failures failed again, eleven timed out and six passed. Four were new. Only 138 of 12-09's 213 Windows timeouts timed
-  out again. A list can hold the first kind and not the second.
+- **Night to night:** at run `48514273673` (`b4ba075a72`, 2026-12-10), 1,040 of 12-09's 1,057 distinct Windows
+  non-timeout failures failed again, eleven timed out and six passed. Four were new. Only 138 of 12-09's 213 Windows
+  timeouts timed out again. A list can hold the first kind and not the second.
 
 ### Causes (Windows, non-timeout)
 
@@ -107,13 +111,13 @@ ref name (`store-ref-invalid-name-reads`, 1) and one new case in `store-session-
   (S4).
 - ARC's hooks under the pre-commit framework on Windows: the framework resolves the hook script's `#!/bin/bash`
   literally ("Executable `/bin/bash` not found"), personal Errand capture `29085403`. The eight cases that record that
-  text are excluded by the capture (D3): four in `hook-manager-commit.e2e`, two in `hook-manager-push.e2e`, and one each
-  in `hook-manager-fixers.e2e` and `hook-manager-partial-staging.e2e`. The two repaired-push cases in
+  text are listed under the capture (D9): four in `hook-manager-commit.e2e`, two in `hook-manager-push.e2e`, and one
+  each in `hook-manager-fixers.e2e` and `hook-manager-partial-staging.e2e`. The two repaired-push cases in
   `hook-manager-push.e2e` do not record it, so they stay unclassified.
-- This repository's lint script: `executeLinter` (`src/scripts/lint-markdown-worktree.ts`) starts `markdownlint-cli2.cmd`
-  without a shell, which Node refuses on Windows (`spawn EINVAL`), personal Errand capture `0b1516d6`.
-  `markdown-selection-recipes` runs the repository's real check declaration, so no fixture clears its case, which is
-  excluded by that capture (D3).
+- This repository's lint script: `executeLinter` (`src/scripts/lint-markdown-worktree.ts`) starts
+  `markdownlint-cli2.cmd` without a shell, which Node refuses on Windows (`spawn EINVAL`), personal Errand capture
+  `0b1516d6`. `markdown-selection-recipes` runs the repository's real check declaration, so no fixture clears its case,
+  which is listed under that capture (D9).
 - `c42fc517`'s relative skill link written as `..\..\.arc\…` (`provisioning-runtime`), and `constitution.test.ts`'s
   `.arc\system\rules\…` path. The Errand that takes each file decides first whether the product or the test is wrong,
   and captures a product defect before fixing anything.
@@ -128,9 +132,9 @@ sets.
 1. **The known-failures list and its check** (§ The known-failures list), then the **shared fixes,** ordered by cases
    cleared per helper changed: S1, S2, S3 (then re-read S3b), S10, S4's helper and assertion fixes, S5, S6, S7, S8. Each
    fix touches its helper and its adopting files, and removes the entries it clears.
-   - **`naming-conventions`:** neither unit waits for the other. Whichever lands second merges `main` in and resolves any
-     conflict there, listed tests the sweep renames included. If that is this unit, its landing run is at the merged head
-     (D1).
+   - **`naming-conventions`:** neither unit waits for the other. Whichever lands second merges `main` in and resolves
+     any conflict there, listed tests the sweep renames included. If that is this unit, its landing run is at the merged
+     head (D1).
 2. **Re-measure** at the first complete nightly containing the merge (§ Evidence). The queue's first Errand owns it: it
    reads the entries still marked for the per-file queue, finds each one's cause, and cuts them into Errands.
 3. **Per-file Errands** on disjoint file sets:
@@ -142,9 +146,9 @@ sets.
    - **Errand or unit:** each set takes the existing Errand-or-unit test at the cut. A set that needs recorded design
      becomes a unit through `project-manager.ARC`, and its entries stay on the list until that unit clears them.
    - **Who runs them:** see D8.
-   - **Proof per Errand:** a named-file portability run on its own file set (`portability_files`, sharded by #1493), with
-     the entries it clears removed in the same change.
-     Only the queue's last Errand waits on the nightly, for D3's three green nights.
+   - **Proof per Errand:** a named-file portability run on its own file set (`portability_files`, sharded by #1493),
+     with the entries it clears removed in the same change. Only the queue's last Errand waits on the nightly, for D3's
+     three green nights.
    - **Product defects** found in a file are captured, their entries move to the capture, and the Errand fixes only what
      the test owns.
 4. **S9** gets a decision per case: fix the fixture where Windows can represent the case, or name a platform skip with
@@ -162,8 +166,8 @@ The other held Windows Errands are product changes that no failing nightly case 
 ### Overlap (2026-12-09)
 
 - **Open code branches:** PR #1493 (`portability-verdict`), the only one touching a failing file, merged on 2026-12-09.
-- **`naming-conventions`:** Active. Its rename sweep changes a dozen shared-cause test files, a few renamed lines in each,
-  so a few small conflicts are likely. Neither unit waits (step 1).
+- **`naming-conventions`:** Active. Its rename sweep changes a dozen shared-cause test files, a few renamed lines in
+  each, so a few small conflicts are likely. Neither unit waits (step 1).
 - **`review-orchestration-right-sizing`:** its Part 1 rewrites or deletes the tests that assert Candidate state on
   singleton and Errand paths. 42 failing files with ~297 cases are review-area suites. Its build is weeks out, so these
   are fixed now (step 3).
@@ -171,38 +175,42 @@ The other held Windows Errands are product changes that no failing nightly case 
 
 ## The known-failures list
 
-`main`'s known Windows and macOS failures live in one tracked file, `packages/arc-framework/portability-known-failures.json`,
-beside `eslint-suppressions.json` and outside the published package. A check reads every whole-suite run against it (D9).
+`main`'s known Windows and macOS failures live in one tracked file,
+`packages/arc-framework/portability-known-failures.json`, beside `eslint-suppressions.json` and outside the published
+package. A check reads every whole-suite run against it (D9).
 
-- **An entry** is one test on one platform that fails other than on a timeout: the platform, file, full test name and
-  cause. The cause is a shared fix (S1–S8, S10), the per-file queue, or the ID of a capture. A suite that fails before its
-  cases run has an entry for its file. Tests that share a name share an entry, which records how many fail. A capture's
-  entry also holds the failure text it excuses.
+- **An entry** is one test on one platform that fails other than on a timeout, or that hangs (D2): the platform, file,
+  full test name and cause. The cause is a shared fix (S1–S8, S10), the per-file queue, or the ID of a capture. S3b's
+  cases start under S3, and the re-read after S3 keeps or moves them; S9's are in the per-file queue. A suite that fails
+  before its cases run has an entry for its file. Tests that share a name share an entry, which records how many fail. A
+  capture's entry also holds the failure text it excuses.
 - **The check is red** for a non-timeout failure the list does not hold, a capture's case failing with other text, or an
-  incomplete run: a shard with no report from its last attempt, or one that failed with no failure in its report.
-- **It reports, and stays green,** for timeouts (D2), a listed case that passed, and an entry whose test is gone. Cases that
-  flip between nights would otherwise turn it red for no new defect: six did on 12-10.
-- **An entry leaves** only in a reviewed change that shows why: a run where the case passed, a platform skip D4 allows, or
-  a deleted test. If the case times out in that run, it is rerun alone with the limit that ended it lifted for that run
-  only. A pass there removes the entry. If it does not finish even then, it is a hang, a defect, and its entry stays for
-  the per-file queue. The lifted limit is never committed.
-- **An entry joins, or changes cause,** only in a reviewed change that gives the evidence. The first list takes every case
-  whose latest result other than a timeout is a failure, so the straddlers both ways are on it. After this unit lands, a
-  new entry needs a capture or a queued Errand behind it.
+  incomplete run: a shard with no report from its last attempt, or one that failed with no failure in its report. Each
+  such failure is read, then fixed or given an entry. On 12-10 that would have been four cases.
+- **It reports, and stays green,** for timeouts (D2), a listed case that passed, and an entry whose test is gone. Cases
+  that flip between nights would otherwise turn it red for no new defect: six did on 12-10.
+- **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix in place, three
+  nightlies in a row where it passed without one, a platform skip D4 allows, or a deleted test. If the case times out in
+  the run meant to prove its fix, it is rerun alone with the limit that ended it lifted for that run only. A pass there
+  removes the entry. If it does not finish even then, it is a hang, a defect, and its entry stays for the per-file
+  queue. The lifted limit is never committed.
+- **An entry joins, or changes cause,** only in a reviewed change that gives the evidence. The first list takes every
+  case whose latest result other than a timeout is a failure, so the straddlers both ways are on it. After this unit
+  lands, a new entry needs a capture or a queued Errand behind it.
 
 Stated limits:
 
 - An entry without recorded text does not notice its case failing a second way. Nothing known to work is lost, since the
   case already fails, and the second defect shows when the first is fixed, because the entry leaves only on a pass.
-- A listed test that another branch renames shows the next night as one unlisted failure and one entry whose test is gone.
-  It costs that night's reader one edit.
+- A listed test that another branch renames shows the next night as one unlisted failure and one entry whose test is
+  gone. It costs that night's reader one edit.
 
 ## Evidence
 
 Which run proves what.
 
-- **This unit's landing (D1):** a whole-suite pair dispatch at the pull request's head (`run_full_portability_pair`), read
-  by the check. It is a measurement run and attests nothing for verification.
+- **This unit's landing (D1):** a whole-suite pair dispatch at the pull request's head (`run_full_portability_pair`),
+  read by the check. It is a measurement run and attests nothing for verification.
 - **The re-measure:** the first complete nightly containing the merge, read by the check and the queue's first Errand.
 - **A per-file Errand's fix:** its own named-file run (`portability_files`).
 - **Linux:** a `ci.yml` dispatch at the nightly's head with no diagnostic inputs, its integration and E2E jobs passing.
@@ -213,9 +221,9 @@ Which run proves what.
 Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
 
 - **D1 — Delivery shape.** This unit's pull request carries the known-failures list, its check and the shared fixes. It
-  lands once the check is green on a whole-suite pair run at its head and no entry names a shared fix. The per-file Errands
-  then run as a queue, which the queue's first Errand writes at the re-measure. The queue's last item is a verification
-  Errand that confirms D3's criterion.
+  lands once the check is green on a whole-suite pair run at its head and no entry names a shared fix. The per-file
+  Errands then run as a queue, which the queue's first Errand writes at the re-measure. The queue's last item is a
+  verification Errand that confirms D3's criterion.
     - The gain: a change of a few thousand lines lands early, and the Errands start sooner. The cost: the unit closes
       before `main` is green, so the queue carries the end goal.
     - Set aside: keeping the unit Active until every Errand lands, with its own pull request last. That costs a
@@ -226,28 +234,27 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
 - **D2 — Who owns a timeout.** TSCH does. A timeout never clears this unit's work: a case on the list keeps its entry
   until it passes, so this unit proves its fix before the timeout is TSCH's alone. ADR: `none`, a temporary boundary
   between two units.
-    - **The check only reports timeouts** until TSCH's derived limits land. The verification Errand then makes them count.
-      If TSCH has not landed by then, it leaves that change as a personal Errand capture that waits on TSCH. Until it is
-      made, a new timeout shows in the nightly's summary and does not turn it red.
+    - **The check only reports timeouts** until TSCH's derived limits land. The verification Errand then makes them
+      count. If TSCH has not landed by then, it leaves that change as a personal Errand capture that waits on TSCH.
+      Until it is made, a new timeout shows in the nightly's summary and does not turn it red.
     - The two rules below were agreed with TSCH and approved by the Owner at 8:11 am CT.
     - **Hangs come here.** `test-suite-contention-hardening`'s build runs the nightly once with every limit lifted by a
       large factor. A handed-over case that still does not finish is a hang, a defect, and joins this unit's scope with
-      an entry on the list: its
-      inbound list while this unit is open, the per-file Errand queue after it lands, and a personal capture ranked by
-      `project-manager.ARC` once the verification Errand has closed. Before a case is routed here as a hang, the run
-      names the timer that ended it: the case limit, a helper's process limit, or the shard's 150-minute cap.
-      `local-vitest-related`'s 13 cases are the likely first: they end at exactly 90 s on Windows, where macOS runs them
-      in about 8 s. They stay with TSCH until that run (agreed with TSCH, 7:57 am CT 2026-12-09).
+      an entry on the list. It goes to this unit's inbound list while the unit is open, to the per-file Errand queue
+      after it lands, and to a personal capture ranked by `project-manager.ARC` once the verification Errand has closed.
+      Before a case is routed here as a hang, the run names the timer that ended it: the case limit, a helper's process
+      limit, or the shard's 150-minute cap. `local-vitest-related`'s 13 cases are the likely first: they end at exactly
+      90 s on Windows, where macOS runs them in about 8 s. They stay with TSCH until that run (agreed with TSCH, 7:57 am
+      CT 2026-12-09).
     - **Deadlines under load go back.** A failure whose cause is a product deadline under load, such as the 120 s sync
       deadline the twenty-clone burst cases can reach (`cc741dc1`), goes to TSCH even when its message is not a timeout,
-      with its entry under that ID.
-      TSCH's draft holds the fix and where that load stays covered. Nothing is lost now: those cases passed on both
-      measured nights.
+      with its entry under that ID. TSCH's draft holds the fix and where that load stays covered. Nothing is lost now:
+      those cases passed on every measured night.
 - **D3 — Criteria.**
     - **Pass:** on three consecutive nightlies the check is green on a list that holds only captures' entries, and a
       `ci.yml` run at each nightly's head passes on Linux. Three nights matches the 12-07 "steady" definition.
-    - **What that leaves out:** timeouts, which are TSCH's (D2), and the cases of each captured defect until it is fixed, a
-      deadline under load handed to TSCH included (D2).
+    - **What that leaves out:** timeouts, which are TSCH's (D2), and the cases of each captured defect until it is
+      fixed, a deadline under load handed to TSCH included (D2).
     - **Skips:** the platform-skip count changes only by the skips S9 names and any S7 skip D4's probe forces.
     - **Proof:** the nightly run IDs, the list at their heads, and the Linux runs.
     - ADR: `none`, this unit's own success criteria.
@@ -259,8 +266,8 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
   skip with its reason. Set aside: skipping S7 on Windows, which leaves that handling untested on the platform Gate A
   adopts. ADR: `none`, a tactical test-fixture choice, stated in each fixture.
 - **D5 — Keeping it green** composes what exists:
-    - the nightly and its check, which stays after this unit: a new non-timeout failure turns the nightly red the night it
-      lands;
+    - the nightly and its check, which stays after this unit: a new non-timeout failure turns the nightly red the night
+      it lands;
     - the phase-close platform dispatch that `portability-verdict` (#1493) scripts;
     - once `main` is green, few of a dispatch's red cases match a failure on `main`, so the attribution procedure in
       `DEV-RULES.PROJECT` § Platform feedback at phase close keeps its conditions and takes less work to run.
@@ -296,18 +303,20 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
   known-failures list states the rules.
     - **Why:** today a new failure hides among about 1,280 known ones. With the list, the nightly's result says whether
       `main` has a failure nobody has recorded, and every deferral is a line in a reviewed diff.
-    - **Prior art:** Chromium's and web-platform-tests' expectation files, LLVM's `XFAIL`, and ESLint's suppressions file,
-      which this repository already uses.
-    - **Composes** `indexReports` (`src/lib/portability-verdict/reports.ts`), which already keys each result by platform,
-      file and full test name, marks timeouts and keeps suite-level failures. The research found no established Vitest
-      tool that does this.
+    - **Prior art:** Chromium's and web-platform-tests' expectation files, LLVM's `XFAIL`, and ESLint's suppressions
+      file, which this repository already uses.
+    - **Composes** `indexReports` (`src/lib/portability-verdict/reports.ts`), which already keys each result by
+      platform, file and full test name, marks timeouts and keeps suite-level failures. The check also reads the ref
+      writer's own limit (`Writer exceeded …`) and a suite's hook timeout as timeouts, which it does not mark today. No
+      established Vitest tool was found that does this.
     - **What changes around it:** a shard no longer fails its job for a failing test, and the check decides the run's
-      result. The run's summary gives the totals for failures, timeouts and entries, so a green run never reads as a suite
-      with no failures. `DEV-RULES.PROJECT` § Test execution, which says a completed run's conclusion records whether its
-      commit passes, changes in the same pull request.
-    - **Set aside:** Vitest's `test.fails` or a skip in each failing test, which edits about 200 files that the fixes then
-      edit again, and a skip gives no signal at all. Turning red when a listed case passes, as LLVM does, which the cases
-      that flip would trip most nights.
+      result. The run's summary gives the totals for failures, timeouts and entries, so a green run never reads as a
+      suite with no failures. `DEV-RULES.PROJECT` § Test execution, which says a completed run's conclusion records
+      whether its commit passes, changes in the same pull request, through the rule files' owner as `IN-FORCE.md` names
+      it then.
+    - **Set aside:** Vitest's `test.fails` or a skip in each failing test, which edits about 200 files that the fixes
+      then edit again, and a skip gives no signal at all. Turning red when a listed case passes, as LLVM does, which the
+      cases that flip would trip most nights.
     - ADR: a new one, delivered by this unit: known platform failures are listed, and what the nightly's result means.
 
 ## Inbound dispositions
@@ -341,7 +350,9 @@ change can add or clear failures; the three-night criterion reads that as a new 
 
 ## Scope boundary (Won't Do)
 
-Each item routed out names a receiver that holds it, what the project loses meanwhile, and when it returns.
+Each item routed out names a receiver that holds it, what the project loses meanwhile, and when it returns. Two earlier
+facets have also left the unit, the dependency-update review path and the module-graph gate (D6), and supply-chain
+pinning was delivered before it opened.
 
 - **Timeouts** → `test-suite-contention-hardening`, which plans from the residue by file and case and holds it in scope.
   Loss: none here, since this unit's criteria exclude them. They return through TSCH's landing, except a case its
