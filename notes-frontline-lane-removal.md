@@ -11,7 +11,7 @@ planning pass of this unit; its prompt and report are named there by file name a
 | 2    | 1    | 2           | 13                | `re-entered` |
 | 3    | 1    | 3           | 17                | `re-entered` |
 | 4    | 1    | 4           | 12                | `re-entered` |
-| 5    | 1    | not yet     | not yet           | open         |
+| 5    | 1    | not yet     | 10                | open         |
 
 ### Loop 4, pass 1
 
@@ -22,13 +22,18 @@ design review of the reworked draft (2026-12-10, 11:34 am CT, "yes, agreed").
 
 ### Loop 5, pass 1
 
-Approved at 11:34 am CT. It takes loop 4's findings as context, not its fixes. Its dispositions, and any fix check or
-second pass, need their own approval.
+3 critical, 7 major and 4 minor findings, verified (the reviewer graded one minor as major); report
+`draft-review-l5p1.md`. Six of the ten material ones were in rules added at 11:34 am CT. Actions: CUT F1, F2, F5 and F6;
+accept F3; fix F4 and F7 to F14, with entries `20954b7d` and `5700445b` and a correction to `35f3f59c`. The Owner
+approved the set, two changed success-signal points and one check of the changes (2026-12-10, 12:15 pm CT, "ok,
+agreed"), and has no clone on the desktop or laptop. The pass is recorded once that check is settled. A second complete
+pass needs its own approval.
 
 ## For the landing
 
-- Check every live unit's stored outcomes and this clone's in-flight records for frontline findings before the merge,
-  and take any to the Owner. On 2026-12-10 there were none.
+- Run the check before the merge (the draft, What the removal keeps reading): frontline findings, responses, saved steps
+  and the reason `frontline-inactive`, in every live unit's stored records and this clone's in-flight records. Take any
+  to the Owner. On 2026-12-10 there were none. Search with a reason known to be there as a control.
 - Tell `project-manager.ARC` when the merge is close, so that live sessions finish or cancel a running review before
   they merge `main`.
 - Working memory `438cc21a` tells sessions to pass `lanes.frontline.invocation` with an Owner-accepted stop. The new
