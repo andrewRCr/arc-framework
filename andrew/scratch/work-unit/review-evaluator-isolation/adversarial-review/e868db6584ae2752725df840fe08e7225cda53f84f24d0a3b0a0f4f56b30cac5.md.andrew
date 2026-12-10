@@ -1,0 +1,264 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Run mechanics: this is a fix check, an independent review of the changes made to a task list after its first complete
+review pass. You are in a disposable clone of the repository at commit 6effef5dda. The task list as it now stands, the
+specification it was generated from and one section of the notes it cites were copied in under `.arc/active/current/`,
+and the task list and that section as the pass reviewed them under `review-inputs/`; none of them are tracked files. Do
+the work yourself; do not delegate, and do not consult an advisor. Change no file except under `review-probes/`. Run no
+test tier or suite; read source, and probe only where a behavior claim is cheap to execute against a disposable copy.
+Write your report early and keep it current, so a stopped run still leaves findings. Your final message is the report.
+
+Rubric:
+
+The gate question: were the approved actions on the first pass's findings carried out, so that each finding approved for
+a fix is resolved, and did the change introduce any defect?
+
+Attack the change against these four axes:
+
+- **closure:** does each fix resolve its finding?
+- **behavioral grounding:** `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed: every claim the
+  changed text makes about what shipped code or shipped text does holds at source, at the symbol it names, at this
+  clone's commit.
+- **propagation and completeness:** `source-grounding`'s sweep: every other passage of the task list and the notes'
+  section that the change should have reached was reached, and none now contradicts it or the specification.
+- **new failure:** did a fix introduce a defect, including one against `.arc/system/methods/task-audit.md` at `full`
+  depth or `.arc/reference/strategies/arc/strategy-task-list-formatting.md`?
+
+Use `task-audit`'s severity interpretation.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/tasks-review-evaluator-isolation.md`: the task list as it now stands (the later kept version).
+- `review-inputs/tasks-review-evaluator-isolation.earlier.md`: the task list as the first pass reviewed it (the earlier
+  kept version).
+- `.arc/active/current/notes-review-evaluator-isolation.md`: § Disclosure shape as it now stands.
+- `review-inputs/notes-review-evaluator-isolation.earlier.md`: that section as the first pass reviewed it.
+- `.arc/active/current/spec-review-evaluator-isolation.md`: the specification, their upstream. It did not change.
+
+They name other work units' records. Those are not in this clone; a claim about their content is outside this check.
+
+Key files, not necessarily complete:
+
+- `packages/arc-framework/src/cli.ts`
+- `packages/arc-framework/src/handlers/review.ts`
+- `packages/arc-framework/src/lib/dev-check.ts`
+- `packages/arc-framework/src/lib/store/projection/command-hooks.ts`
+- `packages/arc-framework/src/lib/store/kinds/review/outcome/`
+- `packages/arc-framework/src/scripts/review-gate/core/`
+- `packages/arc-framework/src/scripts/review-gate/hosts/local/`
+- `packages/arc-framework/src/scripts/review-gate/policy/standard-review.ts`
+- `packages/arc-framework/src/scripts/review-gate/runtime/`
+- `packages/arc-framework/arc/system/.internal/harness-hooks/common/`
+- `packages/arc-framework/arc/system/methods/`
+- `packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-recover.md`
+- `packages/arc-framework/__tests__/e2e/review-protocol.e2e.test.ts`
+- `packages/arc-framework/__tests__/helpers/in-process-review.ts`
+- `packages/arc-framework/__tests__/helpers/delivery-position-suite.ts`
+- `packages/arc-framework/__tests__/integration/harness-hooks/`
+- `packages/arc-framework/__tests__/integration/local-review-materialization.test.ts`
+- `packages/arc-framework/eslint.config.js`
+- `.arc/system/arc-checks.yml`
+- `.arc/system/rules/DEV-RULES.ARC.md`
+- `.arc/system/rules/DEV-RULES.PROJECT.md`
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The first pass's findings, as it reported them:
+
+```yaml
+findings:
+  - title: "Root removal can leave a branch unusable"
+    severity: major
+    locus: "Task 3.3, especially “stops no command”"
+    evidence: "A disposable Git probe followed hosts/local/source-sweep.ts with the proposed -ffdx. The root disappeared, but its nested worktree remained registered as prunable. Switching to that branch exited 128. src/lib/git/worktree-roster.ts:221 includes the registration, and src/lib/git/base-sync.ts:168 uses its missing directory when that branch is the base."
+    rationale: "The proposed root-absence assertion passes while Git still considers the branch checked out. Verify branch reuse after final release and preserve unrelated registrations. runtime/local-attest-composition.ts:69 also retains a shared root until its last native owner finishes."
+    fails: "Source-grounding behavior and propagation. Criterion 13’s cleanup test misses the surviving effect."
+
+  - title: "Different disclosed filenames can compare as the same result"
+    severity: major
+    locus: "Tasks 1.1, 1.2 and 1.4.c, D1 names as supplied, D5 and D10 exact-result binding"
+    evidence: "src/lib/kernel/canonical/canonical-json.ts:51 normalizes strings to NFC. Both local result digests hash the receipt, and both attest replay paths use canonicalize. A disposable Linux probe created distinct composed and decomposed spellings of café.md. Changing only which spelling the disclosure named produced identical canonical JSON and digests."
+    rationale: "One disclosure can identify a different file while retaining the same replay identity. Settle a representation that preserves filename identity for replay and acceptance, and cover it without changing legacy receipt digests."
+    fails: "Unexposed assumption about canonical identity. D5 and D10 require the exact disclosed result."
+
+  - title: "An explicitly incomplete retry can become indistinguishable from a legacy retry"
+    severity: major
+    locus: "Tasks 1.2 and 1.4.b, receipt construction before replay comparison"
+    evidence: "Both replayEndedLocalAttestation and attestLocalReviewFromWorkingState in runtime/local-attest-command.ts compose a validated receipt before comparing it. Task 1.2 permits an absent stored disclosure or a complete, recordable one. An explicitly incomplete input fits neither stored meaning."
+    rationale: "Omitting the invalid member can replay a legacy receipt. Parsing it as a stored member can fail before comparison. Specify how the comparison retains input presence and contents. Test absent and explicitly incomplete retries against the same legacy receipt on each route."
+    fails: "Masked design decision and interface contract at the replay boundary."
+
+  - title: "A clean contributor has no defined place to return its own run ID"
+    severity: major
+    locus: "Tasks 1.3, 2.1 and 4.2, contributor-to-seam handoff"
+    evidence: "arc/system/methods/adversarial-review.md specifies an exact report shape. Task 4.2 adds disclosure and an optional summary. In the supplied Disclosure shape, reviewRunId occurs on contributor entries. core/local-review-result.ts carries the attested evaluator’s own ID outside its disclosure. Only the aggregate is attested."
+    rationale: "A child with zero findings can return every specified report field without giving its seam the ID needed for samePassRunId. Define where each child returns its own ID and exercise the handoff with a clean child."
+    fails: "Interface contract between contributor, seam and aggregate."
+
+  - title: "The reduce task omits receipt-backed retries"
+    severity: major
+    locus: "Task 2.2, reduceLocalReceipt, D7 and criterion 14"
+    evidence: "runtime/reduce-command.ts:235 returns retryable / retry for a failed or unavailable local receipt. __tests__/unit/scripts/review-gate/runtime/reduce-command.test.ts:403 exercises imported receipts of both kinds, and stored-local-reduction.test.ts covers a native failed receipt. Task 2.2 lists only findings, settled and advisory-complete."
+    rationale: "Implementing the enumerated cases leaves this supported result without its disclosure line. Include the legacy fallback on receipt-backed retryable reductions on both routes and preserve the retry action."
+    fails: "Source-grounding propagation and test strategy gaps for criterion 14."
+
+  - title: "Existing chunked success cases lose their valid fixture when D4 starts"
+    severity: major
+    locus: "Tasks 1.4.d and 2.1"
+    evidence: "Task 1.4.d assigns one independent disclosure fixture. __tests__/integration/review-extra-pass-continuation.test.ts:202 uses localReviewResult across whole-target and chunked passes on both backends. __tests__/helpers/delivery-position-suite.ts:4242 selects chunked and later attests a clean aggregate. Task 2.1 requires a same-pass assigned report and its writer’s disclosure."
+    rationale: "The single-evaluator fixture can pass Phase 1 and then stop these existing cases before they reach their continuation assertions. Assign valid contributor data to the chunked callers in the increment that activates D4."
+    fails: "Propagation and ordering dependencies across existing callers."
+
+  - title: "Prepare advertises the root refusal before the guard is installed"
+    severity: major
+    locus: "Task 1.3’s printed continuation and Task 3.2’s entry hook"
+    evidence: "D3 tells the evaluator that every ARC command is refused in the root. Task 1.3 ships that text. At this commit src/cli.ts:2308 runs the development guard and then registers projection. Task 3.2 first inserts the refusal. D10 confirms this repository uses branch-built CLIs."
+    rationale: "A Phase 1 evaluator following the printed recovery instructions can reach ordinary command handling. Land the guard before the unconditional promise, or move that sentence and its behavioral test to the guard’s increment."
+    fails: "Ordering and dependency risks across slices."
+
+  - title: "Task 1.4 depends on widening the default approval increment"
+    severity: major
+    locus: "Task 1.4’s one-commit instruction for numbered subtasks 1.4.a–d"
+    evidence: "The task says the new stops leave existing tests red until 1.4.d and requires all four leaves to land together. DEV-RULES.ARC.md, Task interlock, reserves widening the one-leaf boundary to the user. The formatting strategy reserves numbered subtasks for independently completable steps."
+    rationale: "The task cannot assume the wider increment when executing under the default boundary. Represent the coupled work as one leaf with implementation bullets, or make the leaves independently verifiable."
+    fails: "Ordering and dependency risks and task-list formatting."
+
+  - title: "The delivery-position harness does not supply the required end-to-end test by default"
+    severity: major
+    locus: "Task 2.3’s delivery-member stop and success criterion 12"
+    evidence: "__tests__/helpers/delivery-position-suite.ts:248 lists four E2E case names. Its registration at line 970 routes other cases to integration. Its runArcWithStdin helper calls handleReviewLocalAttest in-process. strategy-testing-methodology.md requires a child-process CLI invocation for E2E."
+    rationale: "Adding a case alongside the existing member attest can pass without exercising the built command. Assign an actual CLI invocation and E2E registration, or place the case in a dedicated built-CLI E2E file."
+    fails: "Test strategy gap for the tier explicitly required by criterion 12."
+
+  - title: "The acceptance tests omit required end-to-end refusals"
+    severity: major
+    locus: "Tasks 1.4.c and 1.5, success criterion 8"
+    evidence: "Task 1.4.c lists foreign acceptance, wrong acceptor and head or base movement. The dedicated E2E scenarios in 1.5 only exercise successful acceptance. The localResult helper in __tests__/e2e/review-protocol.e2e.test.ts:205 supplies target and source bindings. core/local-review-result.ts rejects mismatched bindings before the digest check."
+    rationale: "Exercise each criterion 8 refusal through the built CLI. For the foreign-digest case use compatible result bindings and distinct operation or native owner identities, so the test reaches the acceptance comparison."
+    fails: "Test strategy gaps and an unexposed fixture assumption."
+
+  - title: "The segment verifiers lack executable evidence from the preceding tasks"
+    severity: major
+    locus: "Tasks 1.5, 2.4 and 3.5"
+    evidence: "Task 1.5 first assigns a new E2E file to the verifier. No preceding Phase 2 task assigns the combined accepted-chunk attest, resume and reduce scenario. Task 2.4 only requests arc check segment. src/lib/checks/gates.ts maps segment to push. .arc/system/arc-checks.yml declares full E2E and integration at merge and local E2E at increment. Task 3.5 refers to the segment’s Windows/macOS run, which DEV-RULES.PROJECT.md defines as a separate phase-close dispatch."
+    rationale: "A passing segment check cannot establish these exit criteria. Assign the scenarios to ordinary tasks, execute them explicitly at the verifiers, and identify the separate platform run. The formatting strategy defines the verifier as an evidence sink."
+    fails: "Missing acceptance evidence, test strategy gaps and segment verification boundaries."
+
+  - title: "The Phase 4 copying rule would distribute the internal ADR"
+    severity: major
+    locus: "Phase 4 design decisions and Task 4.4"
+    evidence: "The phase says every edit starts in package source and is synced to .arc/. D11 requires two copies of the method passages. D12 puts the ADR under .arc/reference/adr/. DEV-RULES.PROJECT.md:300 classifies numbered ADRs as internal. packages/arc-framework/init-recipe.json claims reference/adr/* as Framework content."
+    rationale: "Following the phase-wide instruction would ship an internal ADR referencing ADR-036 and ADR-029, which adopters do not receive. Limit mirroring to the method edits and name the project-only destination in 4.4."
+    fails: "Scope ambiguity and departure from D12’s package boundary."
+
+  - title: "Prepare’s goal promises more control over rubric authorship than D3 provides"
+    severity: minor
+    locus: "Task 1.3, “that text carries nothing the authoring session wrote”"
+    evidence: "runtime/local-prepare-composition.ts composes guidance using the preparing checkout’s rubric. policy/standard-review-guidance.ts:188 renders project dimension titles and instructions. The specification’s Non-Goals explicitly defer using base-branch review inputs."
+    rationale: "An author can have edited the project’s rubric in the preparing checkout. Limit the goal to the fixed instructions and location-only pointers so the implementer does not take on the deferred change."
+    fails: "Scope ambiguity between Task 1.3 and D3."
+
+  - title: "Task 4.3 makes cross-unit agreement an implementation prerequisite"
+    severity: minor
+    locus: "Task 4.3’s pre-commit agreement with the recovery rule’s assigned owner"
+    evidence: "The Implementation scope rule in .arc/reference/strategies/arc/strategy-task-list-formatting.md places cross-work-unit coordination outside implementation tasks. The specification already places this agreement under rollout and coordination."
+    rationale: "Keep the recovery edit and its acceptance criterion in the task. Handle the agreement through planning so a later engineer need not reconstruct another session’s status."
+    fails: "Task-list implementation scope."
+
+  - title: "Task 4.2 attributes a wording assertion to the wrong method"
+    severity: minor
+    locus: "Task 4.2, “fresh non-author aggregate context” in both chunked texts"
+    evidence: "__tests__/integration/pr-lifecycle.test.ts:370 checks code-review-frontline.md and line 389 checks code-review-standard.md. Neither assertion reads review-chunking.md, the other method assigned to 4.2."
+    rationale: "Correct the test reference and verify the caller rules in review-chunking.md directly. The cited assertions can pass if those rules are absent."
+    fails: "Source-grounding accuracy of the cited test locus."
+```
+
+The approved action on each, in the same order:
+
+1. Root removal can leave a branch unusable: `fix`. Task 3.3's sentence on the leftover registration is corrected. The
+   release's behavior stays as the specification gives it.
+2. Different disclosed filenames can compare as the same result: `reject`.
+3. An explicitly incomplete retry can become indistinguishable from a legacy retry: `reject`, left to the build.
+4. A clean contributor has no defined place to return its own run ID: `fix`. Task 4.2 and the notes' § Disclosure shape
+   say the report's disclosure part carries the run's `reviewRunId` beside its statements.
+5. The reduce task omits receipt-backed retries: `reject`.
+6. Existing chunked success cases lose their valid fixture when D4 starts: `fix`. Task 2.1 gives those tests a
+   contributor.
+7. Prepare advertises the root refusal before the guard is installed: `reject`.
+8. Task 1.4 depends on widening the default approval increment: `fix`. The existing tests' disclosures come first
+   (1.4.a), then the line (1.4.b), the stops with their digest (1.4.c) and the acceptance (1.4.d); the one-commit note is
+   removed.
+9. The delivery-position harness does not supply the required end-to-end test by default: `fix`. Task 2.3 has the case
+   attest through the built CLI and registers it as end-to-end.
+10. The acceptance tests omit required end-to-end refusals: `fix`. Task 1.5 gains the three refusals.
+11. The segment verifiers lack executable evidence from the preceding tasks: `fix`. Phase 1's and Phase 2's scenarios
+    are tasks of their own (1.5, 2.4), Task 3.4 gains the closing attest, and the verifiers (1.6, 2.5, 3.5) run those
+    files; 3.5 dispatches the Windows and macOS run separately.
+12. The Phase 4 copying rule would distribute the internal ADR: `fix`. The rule is limited to methods and workflows, and
+    Task 4.4 names the ADR's one location.
+13. Prepare's goal promises more control over rubric authorship than D3 provides: `fix`. Task 1.3's goal is narrowed to
+    location-only pointers.
+14. Task 4.3 makes cross-unit agreement an implementation prerequisite: `fix`. The note is removed.
+15. Task 4.2 attributes a wording assertion to the wrong method: `fix`. It names `code-review-standard.md`.
+
+Corrections made while grounding the fixes: none beyond the actions above.
+
+Other approved changes since those versions: none.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                #   independent, by source-grounding's Runner rule) and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
