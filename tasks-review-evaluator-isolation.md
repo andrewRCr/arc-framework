@@ -143,8 +143,10 @@ every contributor, and once accepted returns the same line from attest, resume a
 
 - _Goal:_ The exit criterion holds through the built CLI.
 
-    - Run the end-to-end file from 1.5 and the delivery-position end-to-end file with `npm run test:file`
-    - Request `arc check segment`
+- _Outcome:_ The exit criterion holds at `5ad4a52236`, through the built CLI on both storage routes: a chunked review
+  whose seam was handed the session's own summary stops as `separation-failure` showing both chunks and the seam, and
+  once accepted returns one line from attest, resume and reduce. Both end-to-end files passed through
+  `npm run test:file`, and `arc check segment` passed.
 
 ## **Phase 3:** The refusal in a review root
 
