@@ -35,9 +35,13 @@ and no complete pass on this draft came back without material findings. The spec
   checkpoints in the identity root's `.internal/integration-checkpoints`. Take any to the Owner. On 2026-12-10 there
   were none. Search with a reason known to be there as a control. Read the local store refs as they are; a fetch onto a
   local `refs/arc/*` name can roll back another session's unpublished state.
-- Tell `project-manager.ARC` when the merge is close, so that live sessions finish or cancel a running review before
-  they merge `main`.
-- Working memory `438cc21a` tells sessions to pass `lanes.frontline.invocation` with an Owner-accepted stop. The new
-  build refuses that half of the request, so the entry changes when this unit lands; propose it to the Owner then.
+- Tell `project-manager.ARC` when the merge is close. They ask live sessions to finish or cancel a running review before
+  merging `main`, have the four older checkouts merge it, and propose new text to the Owner for working memory
+  `438cc21a` and `27687548`, whose recipes pass a frontline part the new build refuses.
+
+## For the spec
+
+- State the exact request that replaces `lanes.frontline.invocation: { mode: "skip" }` beside an Owner-accepted stop,
+  which those two recipes need (`project-manager.ARC`, 2026-12-10, 12:55 pm CT).
 
 ---
