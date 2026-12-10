@@ -216,27 +216,27 @@ passes.
   reference to the method by name follows it. The testing approach, the task-list marker and the "Test-first assessment"
   heading keep the word.
 
-    - The 21 method-name lines § 4 lists, each mirrored, plus `CONFIGURABLE_FILES`, the recipe, the manifest and the
-      `arc-checks.yml` selector.
-    - `test-first.md` and `testing-standards.md` are Configurable, so they take targeted edits in each copy. The
-      ``Build `test-first` (one behavior at a time):`` marker stays everywhere, this list's own included.
+- _Outcome:_ The 21 method-name lines per copy changed, with the tests, the check selector, the manifest key and six
+  internal-dev lines. ADR-013's table keeps the old name as the method set of its time. `CONFIGURABLE_FILES` and the
+  recipe no longer name the method. Three phrases trimmed from `generate-tasks` offset the longer name. Commit
+  `eeda6a995d`.
 
 ### `[ ]` **3.3 `classify-work-unit` and `clean-work-unit` take the design-unit name — § 2.3**
 
 - _Goal:_ `classify-design-unit.md` and `clean-design-unit.md` live under their new names in both copies. The method's
   identity, and every `arc.methods` entry, `related:` entry, link and reference naming either file, follow.
 
-    - `classify-work-unit.md` is Configurable, so it takes targeted edits in each copy. The workflows that declare it in
-      `arc.methods` change with it.
+- _Outcome:_ Both files moved and every reference followed, with ADR-023's and ADR-037's pointers to the method. Two test
+  titles keep `clean-work-unit` (notes § Execution rules 2). Four phrases trimmed from `generate-tasks` and `run-errand`
+  offset the longer name. Commit `7f84a998a1`.
 
 ### `[ ]` **3.4 The work-unit templates move to `reference/templates/arc/design-unit/` — § 2.3, § 2.4**
 
 - _Goal:_ The seven templates live under `design-unit/` in both copies, and decomposition and descriptor checks read
   them from there.
 
-    - `handlers/decompose-store.ts` reads `template-cohort.md` by path, which has no recipe entry, and
-      `lib/markdown/descriptor-worktree.ts` names `template-tasks.md`. Paths built from separate components, such as a
-      `join` with `"work-unit"`, are found by the check's path-building scan.
+- _Outcome:_ The folder moved with its 45 live references. The three guards against the retired pull-request template now
+  watch the new folder; `update.test.ts` keeps the old path, whose removal it replays. Commit `465058e1c3`.
 
 ### `[ ]` **3.5 The lifecycle workflows move to `design-unit-lifecycle/` as `*-design-unit.md` — § 2.3, § 2.4, § 7**
 
@@ -244,31 +244,12 @@ passes.
   that loads, installs or cites them names the new paths, while the stored `Current Workflow` values keep their
   spelling. This unit's own task list points its verification at `verify-design-unit.md`.
 
-- _Rationale:_ One leaf task, since the loaders read the moved files by path and no part of the move can commit
-  without the rest.
-
-- _Note:_ After this task's commit, rebuild with `npm run build:fast` and start the next session fresh rather than
-  recovering across it (notes § Execution rules 8).
-
-    - The move, the recipe and the manifest:
-        - `in-flight-scope-check.md` moves with the folder and keeps its name. `park-`, `promote-` and
-          `reopen-work-unit.md` have no recipe entry and gain none.
-        - The `integrate-work-unit.md` key in `packages/arc-framework/read-budget.json` follows the move, at its
-          recorded size.
-    - Source literals and visible text:
-        - The loaders: `lib/load-set/projection.ts`, `lib/recover/audit.ts`, `lib/recover/integration-correction.ts` and
-          `commands/agenda/cold-start.ts`, with any CLI text naming these workflows.
-        - The stored values and the comparisons that read them stay: `commands/status/schema.ts`,
-          `commands/active/status.ts`, `lib/active/current-workflow-consistency.ts`, the recovery audit's workflow
-          comparisons, and `nextAction` in `lib/delivery/entry-inspection.ts`.
-    - References in shipped and internal-dev files:
-        - Including the verification-phase pointer in `template-tasks.md` and `strategy-task-list-formatting.md`, and
-          the skills that name lifecycle workflow paths.
-    - This unit's own verification pointer:
-        - Task 6.1's line names `verify-design-unit.md`, saved with `arc save`. The task closes only once
-          `arc status --json` lists nothing for the task list and the stored copy, read through `Store.read` from a
-          scratch `.mts`, holds the new line, since `arc save` exits 0 while an edit stays pending or refused.
-        - This unit's spec and notes keep quoting the old terms by design (§ 7).
+- _Outcome:_ The folder and its twelve workflows moved, and 679 lines follow. Four lines per copy that quote a stored or
+  projected value keep it, as do the compared values in source and tests. `_Revalidated:_` names the document, which no
+  code parses, so it follows. The recovery page (`lib/recover/page.ts`) took a workflow's file name from its recorded
+  value and would have reported every verification, preparation and integration recovery as a projection defect; it now
+  maps the three values to their documents. The leftover check missed a name after a pattern escape such as `\b` and now
+  finds it. Commit `5ee2a6ef06`.
 
 ### `[ ]` **3.6 The file and folder segment closed** — validate exit criterion at segment scope
 
