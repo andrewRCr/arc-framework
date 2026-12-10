@@ -1594,3 +1594,11 @@ handoff probe's change scan now always asks only for the unit's task list and no
 three places are out of date: § Where the cost is (which also still names the handoff's writer, where the code read the
 Owner), § Non-Goals with § 9's wait for it, and § 1.2's sentence on one identity. The 7.8 to 8.3 s handoff figure is from
 before it. Round 2 reads the spec as it stood at `1c28661657`.
+
+**Round 2 returned** at 8:52 am CT on 2026-12-10, report `d0f1fa84….md`; runner `independent`, 738 s. 7 findings
+(reviewer: 5 major, 2 minor). Each was verified at source by the primary: all 7 minor, none material. Dispositions await
+approval. The checkout then moved from `1c28661657` to `71bd1cb8d0` (`main`), where only `restate-store.ts` and
+`handlers/status/session.ts` differ among the source files the spec names.
+
+**Handoff, measured again** at `71bd1cb8d0` with #1501 in: 3.2 s in each of three runs at a load average of about 3, and
+134 Git starts in each of two, from 7.8 to 8.3 s and 207. It is still over the 2 s bar.
