@@ -38,7 +38,7 @@
     - Records that hold work in progress or history stay readable, while what a build can regenerate is still cleared
       (the Owner, 2026-12-10, 10:37 am CT).
 - **Open:** none; detail under settled rules is carried to the spec with its reasons.
-- **Next:** `project-manager.ARC`'s check of what goes to other units, then `create-spec`.
+- **Next:** `create-spec`. `project-manager.ARC` checked what goes to other units and had no objection (2026-12-10).
 
 ## Problem
 
