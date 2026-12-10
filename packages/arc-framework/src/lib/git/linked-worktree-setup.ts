@@ -1,6 +1,6 @@
 /** Shared include-file, post-create, and registered-harness setup for linked worktrees. */
 
-import { statSync } from "node:fs";
+import { constants, statSync } from "node:fs";
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -12,7 +12,7 @@ import { resolvePrimaryWorktreePath } from "./worktree-roster.js";
 
 /** Recursively copy a worktree directory without rewriting symlink targets. */
 export async function nodeCopyWorktreeDirectory(source: string, destination: string): Promise<void> {
-  await cp(source, destination, { recursive: true, force: true, verbatimSymlinks: true });
+  await cp(source, destination, { recursive: true, force: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
 }
 
 export interface LinkedWorktreeSetupFs extends WorktreeIncludeFs {
