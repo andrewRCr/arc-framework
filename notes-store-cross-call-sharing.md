@@ -1424,10 +1424,10 @@ their claims of absence.
 ### Spec review
 
 **Pass 1 of 2** (Owner, 2026-12-09, 8:30 am CT, decision 82): independent, headless Codex on a disposable clone at
-`1c28661657`. Reviewed spec `38aa038e….md`, draft `7f7fbcec….md`; prompt `bd901708….md`, report `45b08ddc….md` in the work unit's
-scratch `adversarial-review/`. The reviewed copies were kept on 2026-12-10, before the first edit; the spec had not
-changed since launch. Returned 21 findings (reviewer: 1 critical, 13 major, 7 minor). Each was verified at source by the
-primary: 1 critical, 12 major, 8 minor.
+`1c28661657`. Reviewed spec `38aa038e….md`, draft `7f7fbcec….md`; prompt `bd901708….md`, report `45b08ddc….md` in the
+work unit's scratch `adversarial-review/`. The reviewed copies were kept on 2026-12-10, before the first edit; the spec
+had not changed since launch. Returned 21 findings (reviewer: 1 critical, 13 major, 7 minor). Each was verified at
+source by the primary: 1 critical, 12 major, 8 minor.
 
 **Dispositions, approved whole** (Owner, 2026-12-10, 7:34 am CT: "yes, agreed"). All 21 are fixes in place, origin the
 spec's own text. The approval also covers rewording § 3.2's example to the "older format" outcome, after
