@@ -198,13 +198,15 @@
 - _Created:_ `2026-12-10`
 - _Id:_ `35f3f59c`
 
-- _Observation:_ On 2026-12-10, 8:13 am CT, the Owner changed `frontline-lane-removal`'s charter: no version boundary, no reset and no
-  `store-format-boundary` unit. A change to a stored machine record keeps reading what older builds wrote and tells shapes
-  apart by content. What it cannot keep reading becomes a new kind, on paths no existing kind matches, and the old kind
-  stays registered with no readers. In-flight records never move or change kind. So small
-  readers for old shapes stay in the code after that unit, right-sizing and `delivery-rebuild-continuity` land.
-  `frontline-lane-removal` estimates under 100 lines for its own. Archived units hold old records too, so a reader can go
-  only if those records are rewritten or left out.
+- _Observation:_ On 2026-12-10, 8:13 am CT, the Owner changed `frontline-lane-removal`'s charter: no version boundary,
+  no reset and no `store-format-boundary` unit. A change to a stored machine record keeps reading what older builds
+  wrote and tells shapes apart by content. What it cannot keep reading becomes a new kind, on paths no existing kind
+  matches, and the old kind stays registered: nothing resumes work from it, and its records are still read as history
+  and still counted. An in-flight record that a pin depends on never moves or changes kind; the code owner may approve
+  moving another, or dropping an old reader, once the change names who still holds such records and what they lose. So
+  small readers for old shapes stay in the code after that unit, right-sizing and `delivery-rebuild-continuity` land.
+  `frontline-lane-removal` estimates under 100 lines for its own. Archived units hold old records too, so a reader can
+  go only if those records are rewritten or left out.
 - _Approach:_ with the other retired review arms this unit removes (`4e0e0cec`, `f56a64e7`), read the `state-storage`
   register for the shapes kept, count who still holds each, and remove the readers nobody needs. Keeping them for good is
   an accepted answer. No date is set.
