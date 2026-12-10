@@ -200,7 +200,7 @@ path-building calls, shipped files, configuration, tests or tracked internal-dev
 build, lays its personal inbox as `INBOX.USER.md`, its withheld `USER-INBOX.md` checked and deleted, and the suite
 passes.
 
-### `[ ]` **3.1 `reference/briefs/` becomes `reference/agent-briefs/` — § 2.3, § 2.4, § 4**
+### `[x]` **3.1 `reference/briefs/` becomes `reference/agent-briefs/` — § 2.3, § 2.4, § 4**
 
 - _Goal:_ The four briefs live under `reference/agent-briefs/` in both copies. Everything that loads, installs, checks
   or cites them names the new folder, and a session in this checkout loads them from there.
