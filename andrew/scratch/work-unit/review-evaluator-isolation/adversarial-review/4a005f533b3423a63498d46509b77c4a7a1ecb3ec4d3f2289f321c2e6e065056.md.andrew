@@ -1,0 +1,89 @@
+findings:
+  - title: A separate nested repository can still reach the enclosing project's ARC store
+    severity: major
+    locus: D9 Recognising a root, Goal 1, and criteria 1–2
+    evidence: >-
+      A disposable nested Git repository had a different common directory, so D9 would admit it.
+      The shipped resolveArcRoot body in packages/arc-framework/src/lib/paths.ts selected the
+      enclosing materialization because the nested repository had no .arc entry. In src/handlers/view.ts,
+      handleView and createViewDependencies open the store from that enclosing root. On the default
+      store route, src/handlers/view-store.ts personalRecord reads personal/working-memory for the
+      resolved identity, and src/lib/store/ref/repository.ts readRefRepository selects the store
+      from the bound checkout's Git common directory.
+    rationale: >-
+      With the same local identity, arc view working-memory can display the author's working
+      memory from the enclosing project's store. Criterion 2 accepts a Git boundary that ARC
+      dispatch can cross. Bind the exception to the project boundary the command actually uses,
+      or refuse inside the enclosing materialization regardless of the nested repository.
+    fails: closure, source-grounding propagation, and spec-review detailed binding completeness for Goal 1
+
+  - title: A nested Git checkout prevents release of the review root
+    severity: major
+    locus: D9 Recognising a root, D4 A returned report leaves the review root, and criteria 1–2
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/hosts/local/review-materialization.ts,
+      verifyCheckout accepts empty tracked-only status. In hosts/local/source-sweep.ts,
+      releaseWithinLock runs git reset --hard, git clean -fdx, then git worktree remove.
+      In a disposable probe, a same-repository worktree and a separate nested repository both
+      left tracked-only status empty, survived clean, and made worktree remove exit 128.
+      In runtime/local-attest-command.ts, attestLocalReviewFromWorkingState publishes the receipt
+      before calling release.
+    rationale: >-
+      In either layout, when the root is due for release, attest can durably record its result
+      and fail before returning the line and continuation. Define who removes the nested checkout
+      and when, or specify how attest completes with release outstanding. Exercise dispatch and
+      release in the same scenario.
+    fails: new failure and spec-review detailed binding completeness for root cleanup
+
+  - title: Moving a report can strand the receipt's finding reference
+    severity: major
+    locus: D4 A returned report leaves the review root, D11 Local operation, and criterion 8
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts,
+      localReviewerInstructions puts Fails in the report named by evidenceUrlOrId.
+      In core/finding-records.ts, ReviewFindingContentSchema accepts a nonempty reference.
+      In runtime/local-attestation.ts, createLocalReviewReceipt passes result.findings into the
+      receipt. .arc/system/methods/review-triage.md lifts Fails from the referenced report.
+      A disposable move preserved the report bytes at the new location and left the returned
+      path unresolved.
+    rationale: >-
+      Keeping the report outside the root satisfies D4 and D11 even if the submitted reference
+      still points to its original location. Require the reference submitted on the first attest
+      to resolve to the kept report through triage, and have criterion 8 read it after root release.
+    fails: closure and spec-review detailed binding completeness for the findings ask
+
+  - title: The predecessor redo understates where it can occur and how much it repeats
+    severity: major
+    locus: D4 When a contributor returns and Stop-and-redo cases
+    evidence: >-
+      .arc/system/methods/adversarial-review.md keeps exact reports in caller scratch under
+      Kept prompts and reports and permits ready scopes to run concurrently under Bounded
+      chunk-series carrier mode. D4 now keeps returned reports outside the root and repeats
+      any reader when a contributor is rerun. In a disposable directory the retained predecessor
+      remained readable from the root after its in-root path disappeared.
+    rationale: >-
+      A replacement can find the retained copy outside the root. If a concurrent sibling
+      read the replacement's report before the caller detected the exposure, D4 also repeats
+      the sibling and its readers. State both ways the predecessor can be found and price the
+      replacement and affected readers under the same rule.
+    fails: closure, propagation, and the stop-and-redo frequency and cost check
+
+  - title: Attest can defer release of a shared materialization
+    severity: minor
+    locus: D4 A returned report leaves the review root
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/runtime/local-attest-composition.ts,
+      releaseMaterialization returns early on the off-branch route when
+      createNativeLocalSourceSweepRecords.canRelease is false. In hosts/local/source-sweep-records.ts,
+      that check retains the root while another owner still has an unfinished attempt for the operation.
+    rationale: >-
+      The cleanup claim applies when the materialization is eligible for release. Keeping
+      reports outside the root is still needed because cleanup can happen later.
+    fails: "none: correction, no decision rests on it"
+
+withstood:
+  - D11 and criterion 16 carry D4's return-time instructions into the chunking methods, including asking for missing answers and replacing a known failed contributor before forwarding its report.
+  - The rollout places cancellation and replacement preparation after the preparing checkout's base merge. This addresses the stored instructions that publishLocalReviewPreparation writes and replayReadyLocalAdmission returns.
+  - D1 and D7 carry multiple work locations from the evaluator's statement to the rendered line. L5 still covers reads made without working in another checkout.
+
+verdict: "Independent fold fix check at 3dfb9b3491. The changes follow the approved edit list, with incomplete closure and new failure paths. Both kept versions were available. No session files loaded."
