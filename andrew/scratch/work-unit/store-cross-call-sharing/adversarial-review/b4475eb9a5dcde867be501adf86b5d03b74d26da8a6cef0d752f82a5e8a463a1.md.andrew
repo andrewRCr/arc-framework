@@ -1,0 +1,90 @@
+findings:
+  - title: "The pull evidence compares against refs the merge cannot receive"
+    severity: major
+    locus: "Tasks 1.2.c and 1.4.a, specification §§1.2–1.3"
+    evidence: "Task 1.2.c puts the base and unit branches on the same remote as the state refs. Task 1.4.a requires the merge event to name exactly that remote’s refs except history. In packages/arc-framework/src/lib/store/ref/fetch.ts, fetchRefRemote selects registered state namespaces and the current identity’s personal refs. In ref/pull.ts, fetchedSource further filters through isStateRef. Neither code branch can reach onMerged."
+    rationale: "A literal comparison fails the Phase 1 baseline on its required fixture. Define the expected set as the fixture’s fetchable, non-history state refs for that identity. Derive it independently of the event so omitting a seeded work or personal ref still fails the check."
+    fails: "Source-grounding of a complete-list claim and executable acceptance criteria for the baseline."
+
+  - title: "A timing sample can pass after skipping the work it is meant to time"
+    severity: major
+    locus: "Tasks 1.4, 1.5.b and 6.3 against SC5"
+    evidence: "Task 1.4 attaches the evidence checks to the Linux e2e runs. Task 1.5.b times 11 unsubscribed, untraced CLI runs, and 6.3 compares their medians. In packages/arc-framework/src/commands/agenda/context.ts, a refused changes call produces unavailableFreshness. commands/agenda/index.ts prints a successfully compiled agenda and returns normally. A successful exit therefore allows a timing sample with no usable freshness result."
+    rationale: "A Windows- or macOS-only failure can make the agenda faster and pass its only latency check. Require each timed sample’s seeded output to pass the applicable assertions after stopping the clock. Specify how the timing jobs establish the required hook and pull evidence, and exercise a valid, fast result that skipped work."
+    fails: "Test strategy and acceptance coverage for the specification’s measured-run evidence."
+
+  - title: "The command handle can forward a push without ending its snapshot"
+    severity: major
+    locus: "Tasks 2.1.b and 2.4, specification §§2.2–2.3"
+    evidence: "Task 2.1.b forwards operations outside the read view to the live Store. Task 2.4 specifies the boundary for a write or an explicit pull. In packages/arc-framework/src/lib/store/ref/push.ts, pullPushBasis calls pullRefStore directly during a push. This bypasses both the handle’s pull method and the context’s sync port."
+    rationale: "A forwarded push can merge new state while later reads still use the pre-push capture. Define which mutators the command handle admits. Reject push on this handle or give it an explicit invalidation rule, and test a read after a push that brought a changed ref."
+    fails: "Interface contracts and source-grounding propagation through a nested pull."
+
+  - title: "Concurrent first callers have no tested keeper failure or retry contract"
+    severity: major
+    locus: "Task 2.3, specification §2.4"
+    evidence: "packages/arc-framework/src/lib/locus/store-identities.ts:31 starts Errand and claim acquisition together. Both call store.version() in lib/errand/store-discovery.ts. In lib/store/ref/manifest.ts, saveCapturedManifest awaits tree writes and a ref transaction against the tip it was given. Task 2.1.b tests simultaneous session opening, but every keeper success and failure case in 2.3 is sequential."
+    rationale: "Remembering a completed success alone permits two keeper transactions over the same capture. Sharing the pending result also shares a transient refusal with both callers. Require one in-flight retention attempt, with a waiting caller retrying after failure. Test overlapping calls for both success and a first attempt that encounters a held lock."
+    fails: "Interface contract and test strategy for the one-keeper and per-call failure guarantees."
+
+  - title: "Waiting for the initial pull can start one for an unidentified session"
+    severity: major
+    locus: "Task 2.8.a, specification §2.2"
+    evidence: "In packages/arc-framework/src/commands/status/result-composition.ts, userSlot skips its callback for a null identity. commands/status/run.ts still enables the roster in the primary checkout. lib/git/worktree-roster.ts:459 reads the store for a linked checkout with a current work-unit marker. In handlers/status.ts:293, calling getStoreUser starts operational.user(), and lib/session-init/store-user-pull.ts:60 checks the backend, sync setting and port without checking identity."
+    rationale: "On a primary with an unknown user, a claimed sibling and remote sync enabled, the first roster read would initiate a pull that the user slot skipped. That can fetch and merge project state while the envelope reports a missing identity. Have readers await only a pull admitted by the existing identity gate. Test this case with a counted sync port and a roster that actually reads the store."
+    fails: "Source-grounding propagation, preservation of side effects, and test strategy for the pull barrier."
+
+  - title: "The seed’s version read can discover a move after the final refusal check"
+    severity: major
+    locus: "Tasks 2.3, 2.5.c and 2.8.c, specification §§2.4 and 2.6"
+    evidence: "Task 2.8.c checks the handle before writeSessionCompactionSeed takes the session version. An earlier keeper failure leaves retention eligible for retry under 2.3, and 2.5.a requires a location check on that attempt. Today packages/arc-framework/src/handlers/status.ts:905 passes an already acquired anchor and catches seed errors. The emitter’s fallback in lib/compaction-seed/emitter.ts:284 maps a refused version to null, which the seed schema accepts."
+    rationale: "If earlier retention failed, the seed’s retry can observe a layout move after the handler has already checked the handle. The observed refusal can become a failed seed or a null anchor while the command still emits its report. Acquire the seed’s version before the final handle check and pass the result to the emitter. Test a move observed on that retry, with neither a seed nor a normal envelope emitted."
+    fails: "Ordering dependency and failure propagation at the last store read before a durable write."
+
+  - title: "Moving revalidation to apply drops the standalone preview’s movement check"
+    severity: major
+    locus: "Task 2.8.e and specification §2.7"
+    evidence: "packages/arc-framework/src/handlers/user.ts:75 sends both the preview and --apply to runStoreUserReferenceReconcileCommand. In handlers/user-reference-store.ts:18 both call createStoreUserReferencePrepareContext. Its final check in lib/user-reference-reconcile-store.ts:55 validates the acquired records. In lib/user-reference-reconcile.ts:645 the preview returns before the locked check."
+    rationale: "A personal record changed during acquisition can currently make the standalone preview return unavailable. Moving the check to apply allows the live preview to report a plan from inconsistent reads. Bypass revalidation only for the snapshot-backed session-start caller and test the standalone preview with a record changed during acquisition."
+    fails: "Source-grounding propagation and test strategy for a shared preparation function."
+
+  - title: "Placement filtering can erase part of a malformed cohort’s diagnostic"
+    severity: major
+    locus: "Task 3.2, the two post-content checks, and specification §3.2"
+    evidence: "In packages/arc-framework/src/lib/store/ref/metadata.ts, parseRefMetadata accepts a live cohort with a slug and a primary block containing active placement and links. In ref/codec.ts, decodeRecord attaches those links to cohort/document. StoreRecordSchema in lib/store/read.ts reports both the invalid cohort placement and ‘Only primary records carry links’. In ref/read.ts, decodeCapturedEntry returns the complete diagnostic before filterListingLocations runs."
+    rationale: "A planned-only listing excludes that active entry. An implementation checking only parsed owner and placement drops the links defect from the reported condition. Reuse the applicable record-shape checks and compare the complete filtered diagnostic with the existing decoder’s diagnostic."
+    fails: "Completeness of the claimed rule list, behavior preservation, and test strategy for excluded records."
+
+  - title: "The rebuilt-quarter test cannot distinguish correct last-write tracking"
+    severity: major
+    locus: "Task 4.3.b, the rebuilt archive quarter case, and specification §6"
+    evidence: "In packages/arc-framework/src/lib/store/ref/sync-pull-lifecycle.ts, mergeCapturedRefState puts a quarter in the first merge because isItem excludes archive refs, then captures its result. Only work, cohort and their history refs enter the second merge. In ref/sync-history.ts:82, readSyncHistoryQuarters can select quarters to rebuild only for a history ref, so the rebuild happens in the second merge."
+    rationale: "A real pull can skip a quarter and later rebuild it, but the check of that quarter as a skipped ref has already finished. The proposed no-restart test therefore passes even if the code records no quarter write. Test the real two-stage behavior separately. If the expected-value tracker must handle a same-merge skip and rewrite, exercise that with an input that can reach both or with a routed ref that actually does."
+    fails: "Behavioral grounding of the test fixture and test strategy for the post-merge comparison."
+
+  - title: "Process reuse changes the time recorded for later ref transactions"
+    severity: major
+    locus: "Tasks 5.1.a and 6.5, specification §8"
+    evidence: "packages/arc-framework/src/lib/git/ref-transaction.ts starts a fresh update-ref for each transaction today. In isolated Git 2.55.0 repositories with core.logAllRefUpdates=always, two updates to refs/arc/project/inbox two seconds apart in one process received the first update’s reflog timestamp. A lookup dated between the writes returned the second commit on both files and reftable. A third update through a fresh process received its own timestamp."
+    rationale: "A time-based reflog lookup between the first two writes can select the second state before it existed. This happens with stable configuration and no concurrent writer. Specify whether to preserve transaction times for reflogged refs or accept the precision loss, and cover the chosen behavior in the tests and sharing ADR."
+    fails: "Behavioral grounding, side effects on existing Git history, and test strategy for the retained process."
+
+  - title: "The baseline’s explicit time limits conflict with the specification’s non-goal"
+    severity: minor
+    locus: "Task 1.3.c and specification Non-Goals, Test time limits"
+    evidence: "Task 1.3.c requires named explicit limits for fixture builds and measured runs. The specification says the change sets no test time limit. packages/arc-framework/vitest.config.ts already gives e2e tests 30 seconds and hooks 60 seconds, while the existing projection timing file supplies its own 900-second test timeout."
+    rationale: "Clarify whether the non-goal covers existing suite limits only and where the new baseline’s deadline belongs. This is a scope correction that leaves the latency bars intact."
+    fails: "Scope ambiguity between a task and its governing specification."
+
+  - title: "The timing-only dispatch description still names two platforms"
+    severity: minor
+    locus: "Task 1.6 and .github/workflows/ci.yml:32"
+    evidence: "Task 1.6 updates both matrices and DEV-RULES.PROJECT.md. The workflow_dispatch description of portability_timing_only independently tells the operator it runs Windows/macOS operation timing. The same input selects portability-timing, whose matrix gains Linux."
+    rationale: "Include that input description in the edit so the dispatch form identifies the Linux run. This is a documentation correction."
+    fails: "Source-grounding propagation to the operator-facing configuration."
+
+withstood:
+  - "Tasks 2.4.b and 2.5 now compare existing history tips across a pull. In lib/store/ref/manifest.ts, isStateRef includes them while isManifestRef excludes them, so a changed history tip is detected even when the version token stays equal."
+  - "Tasks 5.1.b and 5.2.b distinguish the version keeper, a restarted pull and a restarted copy. saveCapturedManifest issues its own keeper transaction, the pull refreshes its operation scope on restart, and prepareRefCopy loops without that refresh."
+
+verdict: "Andrew, the full task list is not ready to build from. The pull barrier changes when sync runs, the preview loses a live check, and several acceptance tests can pass without proving their claims. Scope artifact, depth full, runner independent. Session material loaded: review-evidence/notes-for-task-1.6.md only."
