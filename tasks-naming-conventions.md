@@ -161,23 +161,23 @@ its references and batch-verified.
   both old files were withheld, byte-identical to the new ones, then saved and deleted, leaving nothing listed. The four
   behaviors are covered by tests. Commit `151e916ee4`.
 
-### `[ ]` **2.3 Text, headings and fixtures that name an inbox follow the rename — § 3, § 7**
+### `[x]` **2.3 Text, headings and fixtures that name an inbox follow the rename — § 3, § 7**
 
 - _Goal:_ Every visible line, heading, pointer and fixture that names an inbox by file name or H1 reads `INBOX.USER`,
   `INBOX.PROJECT` or `# Project Inbox`, apart from the stored names § Non-Goals keeps. The check's path-and-name run
   then finds no old inbox name outside the allow-list, which closes the inbox family.
 
-    - `[ ]` **2.3.a Visible text**
+    - `[x]` **2.3.a Visible text**
         - The error and help text in `lib/user-sync/inbox-writer.ts`, `commands/user/inbox-mutation.ts`,
           `handlers/user.ts`, `handlers/errand.ts` and `cli.ts`, as far as each survives the removals, renamed in place
           as 2.2 describes.
 
-    - `[ ]` **2.3.b The strategy heading and its pointers**
+    - `[x]` **2.3.b The strategy heading and its pointers**
         - `strategy-session-operations.md` § USER-INBOX becomes § INBOX.USER in both copies, with every § reference to
           it, the seed template's opening-note pointer, and the `arc-inbox` skill's pointer. The seed's H1 stays
           `# User Inbox`.
 
-    - `[ ]` **2.3.c Shipped and internal-dev references, and the fixtures**
+    - `[x]` **2.3.c Shipped and internal-dev references, and the fixtures**
         - The tree in `user/README.md`, and every other reference to either inbox file meant to resolve today, in both
           copies and the tracked internal-dev files.
         - `# Atomic Inbox` becomes `# Project Inbox` in the store tests' fixtures. A test that asserts an old name is no
