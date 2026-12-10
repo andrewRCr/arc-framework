@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks — derive the task list from `spec-store-cross-call-sharing.md`, starting at its inbound entry check
+- **Next Action:** generate-tasks — derive the task list from `spec-store-cross-call-sharing.md`
 
-- **State at Handoff:** `2cfa3c7e27f20a49dcbc79a588e956de77db713e`
+- **State at Handoff:** `75fd3c451644ee132d65e46770c789a695d95edf`
 - **Commit at Handoff:** `71bd1cb8d044339712baa5f3f69d47b9aa123202`
 
 - **PR URL:** [none]
