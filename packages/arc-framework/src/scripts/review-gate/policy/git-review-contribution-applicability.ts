@@ -5,7 +5,6 @@ import { z } from "zod";
 import {
   contributionReadFailure,
   proveContributionFacts,
-  readMergeBases,
 } from "../../../lib/evidence-applicability/git-contribution-facts.js";
 import type { RawGitExec } from "../../../lib/git/exec.js";
 import {
@@ -28,21 +27,6 @@ function failure(
   return ReviewContributionApplicabilityResultSchema.parse({
     ...reviewContributionApplicabilityResultBase(selector),
     state: "classification-failed",
-    nextAction: "stop",
-    reason,
-    detail,
-    contributionChanged: null,
-  });
-}
-
-function unavailable(
-  selector: ReviewContributionApplicabilitySelector,
-  reason: "merge-base-missing" | "merge-base-ambiguous",
-  detail: string,
-): ReviewContributionApplicabilityResult {
-  return ReviewContributionApplicabilityResultSchema.parse({
-    ...reviewContributionApplicabilityResultBase(selector),
-    state: "classification-unavailable",
     nextAction: "stop",
     reason,
     detail,
@@ -76,21 +60,6 @@ export interface GitReviewContributionApplicabilityInput {
   readonly observeEndpoints: () => Promise<{ head: string; base: string }>;
 }
 
-async function comparisonBase(
-  selector: ReviewContributionApplicabilitySelector,
-  exec: RawGitExec,
-): Promise<string | ReviewContributionApplicabilityResult> {
-  if (selector.priorHead === selector.currentHead) return selector.priorBase;
-  const bases = await readMergeBases(exec, selector.priorHead, selector.currentBase);
-  if (bases === null) {
-    return unavailable(selector, "merge-base-missing", "No prior-review-to-current merge base is available.");
-  }
-  if (bases.length > 1) {
-    return unavailable(selector, "merge-base-ambiguous", "Multiple prior-review-to-current merge bases exist.");
-  }
-  return ObjectIdSchema.parse(bases[0]);
-}
-
 /** Derive exact D4 facts while detecting movement before and after the read. */
 export async function projectGitReviewContributionApplicability(
   input: GitReviewContributionApplicabilityInput,
@@ -103,13 +72,11 @@ export async function projectGitReviewContributionApplicability(
       && selector.priorBase === selector.currentBase) {
       return classifyReviewContributionApplicability(selector, null);
     }
-    // A fixed head can expose a different contribution after its diff base moves.
-    // Compare the reviewed base to the current base instead of substituting their
-    // merge base, which would erase the original reviewed contribution.
-    const beforeBaseHead = await comparisonBase(selector, input.exec);
-    if (typeof beforeBaseHead !== "string") return beforeBaseHead;
+    // Measure the reviewed contribution from the base its review recorded, whether or not the head moved.
+    // A base that takes in reviewed commits makes one of them its merge base with the reviewed head, and
+    // measuring from there would drop those commits, and any later revert of them, from the comparison.
     const facts = await proveContributionFacts(input.exec, {
-      beforeBase: beforeBaseHead,
+      beforeBase: selector.priorBase,
       beforeMember: selector.priorHead,
       afterBase: selector.currentBase,
       afterMember: selector.currentHead,

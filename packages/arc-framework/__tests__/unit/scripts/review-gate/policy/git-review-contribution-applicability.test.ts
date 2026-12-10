@@ -5,9 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { RawGitExec } from "../../../../../src/lib/git/exec.js";
 import { projectGitReviewContributionApplicability } from
   "../../../../../src/scripts/review-gate/policy/git-review-contribution-applicability.js";
-import {
-  makeGitProcessError, scriptRawGitExec, type RawGitExecScriptEntry,
-} from "../../../../helpers/git-exec-fake.js";
+import { scriptRawGitExec, type RawGitExecScriptEntry } from "../../../../helpers/git-exec-fake.js";
 
 const oid = (character: string): string => character.repeat(40);
 const bytes = (value: string): Uint8Array => new TextEncoder().encode(value);
@@ -38,10 +36,6 @@ function mechanicalExec(overrides: readonly RawGitExecScriptEntry[] = []) {
   ]);
   return scriptRawGitExec([
     ...overrides,
-    {
-      match: { predicate: (args) => args.join(" ") === `merge-base --all ${oid("a")} ${oid("b")}` },
-      responses: [result(`${oid("1")}\n`)],
-    },
     {
       match: { predicate: (args) => args[0] === "rev-parse" && args[1] === "--verify" &&
         trees.has(args[2]?.match(/^([0-9a-f]+)\^\{commit\}$/u)?.[1] ?? "") },
@@ -101,10 +95,6 @@ describe("Git review contribution applicability", () => {
     const input = { ...selector(), currentHead: oid("a") };
     const { exec, calls } = mechanicalExec([
       {
-        match: { predicate: (args) => args[0] === "merge-base" },
-        responses: [{ failure: { exitCode: 1, stdout: bytes(""), stderr: "" } }],
-      },
-      {
         match: { predicate: (args) => args[0] === "diff" },
         responses: [result("src/index.ts\0")],
       },
@@ -119,7 +109,6 @@ describe("Git review contribution applicability", () => {
       baseMoved: true,
     });
     expect(calls.map((call) => call.args.join(" "))).toContain(`rev-parse --verify ${oid("1")}^{commit}`);
-    expect(calls.some((call) => call.args.join(" ").startsWith("merge-base "))).toBe(false);
   });
 
   it("reruns when either observed endpoint moves before classification", async () => {
@@ -152,32 +141,11 @@ describe("Git review contribution applicability", () => {
     })).resolves.toMatchObject({ state: "rerun-checkpoint", reason: "head-moved" });
   });
 
-  it("keeps missing, ambiguous, malformed, and failed Git evidence distinct", async () => {
+  it("keeps malformed and failed Git evidence distinct", async () => {
     const observeEndpoints = async () => ({ head: oid("c"), base: oid("b") });
     await expect(projectGitReviewContributionApplicability({
       selector: selector(),
-      exec: async (args) => {
-        if (args[0] === "merge-base") {
-          throw makeGitProcessError({ command: "git", args, exitCode: 1, stdout: bytes(""), stderr: "" });
-        }
-        throw new Error("unexpected Git invocation");
-      },
-      observeEndpoints,
-    })).resolves.toMatchObject({ state: "classification-unavailable", reason: "merge-base-missing" });
-    await expect(projectGitReviewContributionApplicability({
-      selector: selector(),
-      exec: async (args) => {
-        if (args[0] === "merge-base") return result(`${oid("1")}\n${oid("2")}\n`);
-        throw new Error("unexpected Git invocation");
-      },
-      observeEndpoints,
-    })).resolves.toMatchObject({ state: "classification-unavailable", reason: "merge-base-ambiguous" });
-    await expect(projectGitReviewContributionApplicability({
-      selector: selector(),
-      exec: async (args) => {
-        if (args[0] === "merge-base") return result("not-an-object\n");
-        throw new Error("unexpected Git invocation");
-      },
+      exec: async () => result("not-an-object\n"),
       observeEndpoints,
     })).resolves.toMatchObject({ state: "classification-failed", reason: "malformed-evidence" });
     await expect(projectGitReviewContributionApplicability({
