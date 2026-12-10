@@ -1249,7 +1249,8 @@ Findings, as presented (the report's order), with their approved actions:
   Disclosure shape; notes at launch `b63995ad…`.
 - **Look:** one fresh whole-target reviewer, headless Codex on the registry's review route, on a push-disabled
   disposable clone detached at 6effef5dda. Rubric: `task-audit` at full depth, `source-grounding` at artifact scope.
-  Runner: independent; no session files loaded. 904 s. Look files: prompt
+  Runner: independent; no session files loaded, and its harness loaded the host's global instruction file (its verdict
+  addresses the Owner by name). 904 s. Look files: prompt
   `40cbacd7871f51eeb861aeed9351a4064cc1e22d62c477d657d06afbf18f4ef2.md`; report
   `0938e2e037657b8ca5a2009baaa17c0fb39fc73300cad8d848558e6b9abd491c.md`.
 - **Result:** 15 findings, 3 major and 12 minor as verified (the reviewer graded twelve major and three minor). Every
