@@ -26,9 +26,14 @@ Corrections made while grounding the fixes, inside the approved actions:
 - An Errand's last check is its review status. The Errand merge reads no review findings, and review status does not look
   at the frontline lane today, so the stop there is new.
 - The limit on an older checkout continuing a newer review also covers a reservation made without `frontline-inactive`.
+- After the fix check's target was fixed (`58a0f6facbb7…`): the "no repeated review" cut is split in two, on
+  `project-manager.ARC`'s readiness check (10:46 am CT). Right-sizing takes back only a finished review; a running one
+  stays an accepted limit. The correction entries are cited, and Coordination gains the landing step.
 
 ## For the landing
 
+- Tell `project-manager.ARC` when the merge is close, so that live sessions finish or cancel a running review before
+  they merge `main`.
 - Working memory `438cc21a` tells sessions to pass `lanes.frontline.invocation` with an Owner-accepted stop. The new
   build refuses that half of the request, so the entry changes when this unit lands; propose it to the Owner then.
 
