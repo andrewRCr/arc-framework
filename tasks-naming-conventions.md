@@ -383,18 +383,18 @@ and its coverage search comes back empty. The convention and the three ADR chang
 - _Outcome:_ ADR-044 is written as Proposed, so its Status becomes Accepted with its date before the merge. Commit
   `c87b98541d`.
 
-### `[ ]` **5.4 The landing step's script and notice, rehearsed read-only — § 10, § 7, § 8**
+### `[x]` **5.4 The landing step's script and notice, rehearsed read-only — § 10, § 7, § 8**
 
 - _Goal:_ The landing step's four steps are written in the notes, ready to run from the primary checkout after the
   merge, with the notice they feed. A read-only rehearsal shows the inventory lists matches by record, owner and state,
   with executable pointers first, and lists an incomplete listing or unreadable record as such, not as clean, and a
   record with open conflicts for its owner to review.
 
-    - `[ ]` 5.4.a The script, in notes § Landing step
+    - `[x]` 5.4.a The script, in notes § Landing step
 
-    - `[ ]` 5.4.b The landing notice
+    - `[x]` 5.4.b The landing notice
 
-    - `[ ]` 5.4.c The read-only rehearsal
+    - `[x]` 5.4.c The read-only rehearsal
 
 - _Outcome:_ Notes § Landing step holds the steps, the script and the notice. The rehearsal read all 1,557 open records;
   outside this unit, one open task points to a renamed file, `local-review-default`'s verification task. Against the
