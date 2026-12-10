@@ -31,30 +31,30 @@ The spec says what a disclosure holds; these are the names it is returned and st
 because the receipt keeps them, and a stored value can later be added but not narrowed. The evaluator's result and the
 receipt both name the member `disclosure`.
 
-| Field            | Holds                                                                                              |
-| ---------------- | -------------------------------------------------------------------------------------------------- |
-| `statements`     | The evaluator's own five statements, below                                                         |
-| `contributors`   | Chunked review only: each contributor's `reviewRunId` and its `statements`                         |
-| `label`          | Receipt only: `independent` or `separation-failure`; an author's run is never recorded             |
-| `acceptance`     | Receipt only, with `separation-failure` only: `acceptedBy`, `acceptedAt` and `resultDigest`        |
+| Field          | Holds                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `statements`   | The evaluator's own five statements, below                                                  |
+| `contributors` | Chunked review only: each contributor's `reviewRunId` and its `statements`                  |
+| `label`        | Receipt only: `independent` or `separation-failure`; an author's run is never recorded      |
+| `acceptance`   | Receipt only, with `separation-failure` only: `acceptedBy`, `acceptedAt` and `resultDigest` |
 
-| Statement        | Answer                                                                                             |
-| ---------------- | -------------------------------------------------------------------------------------------------- |
-| `sessionFiles`   | List of `name`, `origins`, and `note` where an origin is `caller`                                  |
-| `otherReviews`   | The same, with `samePassRunId` on a report of this pass                                            |
-| `workedIn`       | List of paths, with `review-root` for the root                                                     |
-| `given`          | List of `kind`, and `note` on the four excluded kinds; an empty list means nothing                 |
-| `workedOnChange` | `true` or `false`                                                                                  |
+| Statement        | Answer                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `sessionFiles`   | List of `name`, `origins`, and `note` where an origin is `caller`                  |
+| `otherReviews`   | The same, with `samePassRunId` on a report of this pass                            |
+| `workedIn`       | List of paths, with `review-root` for the root                                     |
+| `given`          | List of `kind`, and `note` on the four excluded kinds; an empty list means nothing |
+| `workedOnChange` | `true` or `false`                                                                  |
 
 - **`cannot-say`** may stand in place of any statement's answer. In the evaluator's result a statement may also be
   absent, so that attest answers `disclosure-missing` and not a schema error. The receipt's form requires all five.
 - **Origins:** `found`, `harness`, `assigned`, `caller`; at least one for each name.
 - **Kinds:** `procedure-assigned`, `method-text`, the four neutral pointers (`review-scope`, `governing-documents`,
-  `partition-and-coverage`, `fix-locations`) and the rubric's own four excluded ids (`author-conclusions`,
-  `preferred-fixes`, `self-verification-claims`, `suspected-weak-spots`). The neutral pointers are four kinds and not one
-  because the line shows a pointer only by its kind.
-- **`samePassRunId`** is how attest tells a report of this pass from an earlier one's, which D1 has the evaluator name as
-  it knows it. An earlier report never carries it, even where its run id is known, or the writer match would stop a
+  `partition-and-coverage`, `fix-locations`) and the four excluded ids the rubric uses (`author-conclusions`,
+  `preferred-fixes`, `self-verification-claims`, `suspected-weak-spots`). The neutral pointers are four kinds and not
+  one because the line shows a pointer only by its kind.
+- **`samePassRunId`** is how attest tells a report of this pass from an earlier one's, which D1 has the evaluator name
+  as it knows it. An earlier report never carries it, even where its run id is known, or the writer match would stop a
   successor pass.
 - **The request's acceptance** has the receipt's three fields. A digest that does not match is no acceptance, so attest
   stops again as `separation-failure`; an acceptor who is not the active local identity is invalid input.
