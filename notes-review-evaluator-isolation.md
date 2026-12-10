@@ -1059,4 +1059,31 @@ Findings, as presented (the report's order: F3, F1, F4, F2, F5), with their appr
 - **Author grounding** of the folds: `confirmLocalReviewTarget`, the delivery refresh's answer to a moved base,
   `bin/arc.js` with no `dist`, and the failed and unavailable branch of `attestLocalReviewFromWorkingState`.
 
+##### Fix check, round 3 since pass 1 (2026-12-10)
+
+- **Artifact:** from the version round 2 reviewed (`559881af…`) to `spec-review-evaluator-isolation.md`, sha256
+  `34f9aaef72fb23b7c25f57aad4882db8fb575c26ab95c8108e7b62aa9cec701a`; the draft unchanged; notes at launch
+  `aee78cfe…`.
+- **Look:** one fresh reviewer, headless Codex on the registry's fix-check route, on a push-disabled disposable clone
+  detached at a51edea99e, given what round 2's was, with round 2's findings and approved actions. Runner: independent;
+  no session files loaded. 345 s. Look files: prompt
+  `5bfba188c8c5e536d68b174172e2e2a0459c4b8b4a4497de7ff2f3231da3e034.md`; report
+  `8f5d0cfede4e7d05a82baf6835bdc91fdfc317ea5c2ee3525ed7c75e2a96afe7.md`.
+- **Result:** 2 findings, 1 major and 1 minor as verified (the reviewer graded both major). L7, L2, L6 and the cuts to
+  D4 and criterion 9 held.
+
+Findings, as presented (the report's order: F2, F1), with their approved actions:
+
+- **F1** (major; `fix`, local correction). D1 gave each name one origin, so a report both assigned and caller-directed
+  could lose the caller-directed one. A name carries every origin by which it reached the evaluator; D7 and criterion 5
+  follow.
+- **F2** (minor; `fix`, local correction). D11's `session-recover.md` line excused a refused command, not one that
+  failed. It now says recovery does not apply in a root, whether the command was refused or failed.
+
+- **Dispositions:** the complete set approved on 2026-12-10 at 7:55 am CT ("yes"): 2 fixes, with round 4 declined on
+  working-memory `d7a97cf9` (neither fix changes a step of the plan) and pass 2 approved once the fixes were in and
+  checked.
+- **Author grounding** of the folds: `session-recover.md`'s paragraph on an agent given a delegated task and its stop
+  section; every passage of the spec that names an origin.
+
 ---
