@@ -12,6 +12,7 @@
  * @module
  */
 
+import { constants } from "node:fs";
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -116,7 +117,7 @@ export async function copyWorktreeIncludes(
  * @param destination - Path in the linked worktree.
  */
 export async function nodeCopyFileIfAbsent(source: string, destination: string): Promise<void> {
-  await cp(source, destination, { force: false, errorOnExist: false, verbatimSymlinks: true });
+  await cp(source, destination, { force: false, errorOnExist: false, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
 }
 
 function isArcPath(path: string): boolean {
