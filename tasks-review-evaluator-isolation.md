@@ -49,10 +49,6 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
 - _Goal:_ No complete result is recorded unless its disclosure is complete, its evaluator is not the author, and any
   separation failure carries the Owner's acceptance of that exact result on that prepared review.
 
-- _Approach:_ The check is its own module called from `attestLocalReviewFromWorkingState` between the guidance
-  comparison and `publishAttestReceipt`; that function is already over the size limit. The three stop envelopes go in
-  their own file, as `local-cancel-envelope.ts` does for cancel, since `review-command-envelope.ts` is near its limit.
-
     - `[x]` **1.4.a Existing tests disclose**
         - Every test that attests a complete result, in 21 files, sends `evaluatorDisclosure()` from the shared
           fixture, through `localReviewResult`, the delivery-position, candidate-lineage and fan-out helpers, or its own
@@ -72,7 +68,8 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
           envelopes are `core/local-attest-stop-envelope.ts`. Each stop's payload names its `condition`, its
           `continuations` and the `disclosureLine`, and only `separation-failure` carries `resultDigest`
         - A disclosure the receipt cannot keep composes a receipt no recorded one equals, so a retry differing in it,
-          an incomplete or unaccepted one included, is the existing conflicting replay on both routes
+          an incomplete or unaccepted one included, is the existing conflicting replay on both routes, and a receipt
+          recorded without the member still replays from a retry that sends none
         - An acceptance sent with an independent result is invalid input, as is one from anyone but the active local
           identity, which attest reads from the authority it already resolves
 
