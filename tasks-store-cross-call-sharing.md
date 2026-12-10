@@ -24,12 +24,16 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - One module under `lib/store/` owns the channels' names and payload types. A payload is built only when its
           channel has a subscriber, and its session field reads none until a session exists.
         - The publishers are those in § 1.3's table. `readRefContent` and `checkProjectIdentity` take bytes and text
-          today, so their callers hand them the blob ID.
+          today, so their callers hand them the blob ID. A content parse includes putting a never-projected kind's JSON
+          in canonical form, which `readRefContent` does before any parser runs.
         - One function builds the decode key of § 3.3, for the event now and for the session's kept decodes in Phase 3.
         - § 1.3's rule governs over its table: search `lib/store/ref/` for anything else that decodes or parses a stored
           blob on a measured path, and publish there too.
         - Build `test-first` (one behavior at a time):
-            - a listing publishes one decode a record, and one parse event for each metadata parse and each parser run
+            - a listing publishes one decode a record, and one parse event for each metadata parse and each content
+              parse
+            - a record of a never-projected kind publishes one content parse, whether or not its kind has a parser
+            - a lookup by an Errand's claim publishes the parse of the claim's ID
             - a listing that returns the project identity publishes the identity check's parses apart from the record's
             - a conflict beside a record publishes its target's parse, and an archived folder its decode
             - `store.changes` over a window publishes its replay's content reads as decodes with no session
@@ -81,8 +85,9 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           unit. Each former name sits on an edge that changes its unit's depth or readiness.
         - The current unit: a cohort, a task list, notes, and at least 800 distinct slug-shaped words across its
           records, some of them former names and some names of ended units.
-        - The person: working memory and inbox text that names a renamed unit, for Phase 4's report. Entries are seeded
-          in the personal, current unit's and project lists, each list saved.
+        - The person: working memory whose prose names a renamed unit, for Phase 4's report. No inbox entry's
+          `WU_Target` names one: the agenda would stop at the repair it offers (`compileUserReferences`), before its
+          freshness note. Entries are seeded in the personal, current unit's and project lists, each list saved.
         - Build `test-first` (one behavior at a time):
             - no dependency name is a live unit's current name, and the distinct names and words reach their counts
             - resolving a seeded former name changes the depth or readiness that `arc status --project` derives
@@ -137,8 +142,8 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
             - starts that differ between the two sizes fail even where each meets its own row
             - one key decoded or parsed twice in one session fails; the same key in two sessions, or outside any, does
               not
-            - a repeated parse of a kind the table names as not kept passes, and a parse reported as not kept of any
-              other kind fails
+            - a repeated decode or parse of a kind the table names as not kept passes, and a parse reported as not kept
+              of any other kind fails
 
     - `[ ]` **1.3.c Measure every command at both sizes**
         - The nine cases of § 1.4 run in the current unit's checkout at each size, and the long-idle `arc status --json`
@@ -161,14 +166,15 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
   gets evidence of its own here.
 
     - `[ ]` **1.4.a Show the projection start and the pull**
-        - Every run's projection start ended `ready`. In the two session-start commands the pull names exactly the refs
-          the state remote holds, history refs aside, with no notice. The long-idle case shows its projection's state
-          before and after, and a replayed window.
+        - Every run's projection start ended `ready`, with nothing to apply outside the long-idle case. In the two
+          session-start commands the pull names exactly the refs the state remote holds, history refs aside, with no
+          notice. The long-idle case shows its projection's state before and after, and a replayed window.
         - Each case runs against a fixture copy changed to cause it.
         - Build `test-first` (one behavior at a time):
             - a ref the merge holds back fails the run
             - session start with its remote sync turned off, so that it never pulls, fails
             - a skipped projection start fails
+            - a caught-up checkout whose index is made unusable after the warm-up rebuilds and fails its case
             - a long-idle checkout whose window does not resolve rebuilds and fails its case
 
     - `[ ]` **1.4.b Show that the unit's branch was compared**
@@ -195,7 +201,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
     - `[ ]` **1.5.a Fail the ten-file fan-out over its bound**
         - `store-ref-projection-timing.test.ts` checks only that its medians are finite. The ten-file fan-out's median
           now has to meet `tenFileFanOut` on each platform, after the measurements are written, so a failed run still
-          uploads them.
+          records them.
         - Build `test-first` (one behavior at a time):
             - a median over its bound fails, naming the case, the median and the bound
             - a median at its bound passes
@@ -261,6 +267,8 @@ follow the store's size.
         - The cases run in both layouts.
         - Build `test-first` (one behavior at a time):
             - two reads and a listing share one tip listing and one object reader
+            - once the capture and the reader are open, a point read and a slug lookup each start no Git process of any
+              kind
             - a read after another process's write still gives the snapshot's answer
             - each of the five other operations throws, and the store is unchanged
             - closing ends the reader's process, after a success and after a thrown error
@@ -296,18 +304,24 @@ follow the store's size.
           `historyRefRecord` walks from captured tips.
         - The session keeps its own lookup capture. It neither reads nor fills the module-level one in
           `readCapturedLookupTrees`.
+        - That capture is not checked again, so a point read by name leaves out the live store's
+          `revalidateLookupAcquisition`. A capture that met a missing object is not kept.
         - Each pinned read below follows another process's rename, change or end of the unit.
         - Build `test-first` (one behavior at a time):
             - a lookup by slug, by claim and by branch answers as the snapshot has it
             - a read by UID and a `history` call do too
             - an entry put in the module-level capture before a fetch is not served
+            - with another unit's directory removed after the capture and the reader reopened, a read of an archived
+              unit by name answers, and a new session refuses it as the live store does
             - a ref listing that fails is reported by each read that needed it, and none answers as empty
 
     - `[ ]` **2.2.b Read other versions through the session**
-        - The session keeps each version's manifest capture it reads. `changes` forwards its input whole and keeps its
-          own memo for its window.
+        - The session keeps each version's manifest capture it reads, and does not check it again. `changes` forwards
+          its input whole and keeps its own memo for its window.
         - Build `test-first` (one behavior at a time):
             - two listings at one saved version read its manifest once
+            - with an unrelated directory of that manifest removed between them and the reader reopened, the second
+              still answers, and a new session refuses the version
             - a read that names the session's own version comes from the capture
             - `changes` between two versions equals the live store's answer
             - a version this repository does not hold is refused as today
@@ -343,7 +357,8 @@ follow the store's size.
         - A pull ends the session whether it comes through the handle or through the context's sync port, which keeps
           the live store.
         - When it settles, the handle selects the location again and takes the next capture. The command goes on only
-          where the location and every `isManifestRef` ref are as the ended session had them; 2.5 covers the other case.
+          where the location and every state ref (`isStateRef`) are as the ended session had them, new history refs
+          aside; 2.5 covers the other case.
         - Build `test-first` (one behavior at a time):
             - a review read refused for missing history pulls through the handle (`retryEndedItemHistory`) and succeeds
               on a new session at the same version
@@ -359,18 +374,22 @@ follow the store's size.
         - `LocalRefusalSchema` gains `store-moved`, a recoverable refusal naming the moved store. Its condition says
           whether the location or the state moved.
         - The session records its location at opening, and selects it again from the context with no repository bound:
-          before it retains a version, and at the check at its end. A read failure that `storeDirectoryVanished`
+          before it retains a version, and at the check at its end. Where a write or a pull ends the session early, that
+          check comes before the operation reaches the live store. A read failure that `storeDirectoryVanished`
           attributes to the bound store refuses too, instead of restarting.
         - The cases run from each layout.
         - Build `test-first` (one behavior at a time):
             - a store directory placed under an open session refuses before the version is retained, and so does one
               removed
             - each refuses at the check at the end when it comes after retention
+            - each refuses before a write through the handle, a pull through it and a pull through the sync port, and
+              the live store is not called
             - a read that fails because the bound directory is gone refuses with `store-moved`
 
     - `[ ]` **2.5.b Find a state that a pull moved**
         - Build `test-first` (one behavior at a time):
             - a pull that brings history and also moves a ref refuses, and its condition says the state moved
+            - so does a pull that changes a history ref the ended session held, although the version is the same
             - a store whose location changes while the pull runs refuses, and its condition says the location did
             - the rerun succeeds without that pull
 
@@ -492,9 +511,9 @@ _Purpose:_ Take repeated decoding, parsing, ranking and history walks out of the
 command's Git starts independent of the store's size.
 
 _Exit criterion:_ On copies of one fixture, each bound command prints what the build before Phase 2 prints, checkout
-paths and times aside, and one session decodes and parses nothing twice. Each command that does not pull starts the same
-number of Git processes at both store sizes, the long-idle case included, and its median on hosted Linux at the small
-size is within its bar.
+paths and times aside, and one session decodes and parses nothing twice, a kind that the bounds table names as not kept
+aside. Each command that does not pull starts the same number of Git processes at both store sizes, the long-idle case
+included, and its median on hosted Linux at the small size is within its bar.
 
 ### `[ ]` **3.1 Decode each key and parse each blob once a session — § 3.3**
 
@@ -505,8 +524,9 @@ size is within its bar.
   place. They are write paths and never read through a session, so no frozen result may reach them.
 
     - `[ ]` **3.1.a Keep decoded records and archived folders**
-        - The session keeps each outcome by the decode key that 1.1 builds. Every call still acquires its trees and
-          blobs through the reader, and an outcome is kept only where the read acquired every blob it needed.
+        - The session keeps each outcome by the decode key that 1.1 builds. Every call still acquires the trees and
+          blobs of what it reads through the reader, and an outcome is kept only where the read acquired every blob it
+          needed.
         - Build `test-first` (one behavior at a time):
             - the same record read twice, and listed twice, is decoded once for each mode
             - one blob whose content does not parse gives a point read, a listing and a read at a version each its own
@@ -515,15 +535,20 @@ size is within its bar.
             - a read whose object has gone fails as today after the reader reopens, although its decode was kept
 
     - `[ ]` **3.1.b Keep metadata and content parses**
-        - Metadata is kept by blob ID, and the namespace's slug rule in `parseRefMetadata` runs at each use. Content is
-          kept by blob ID and record kind, and the checks that parse apart (the project identity's and a conflict's
-          target) by blob ID and check.
+        - Metadata is kept by blob ID, and the namespace's slug rule in `parseRefMetadata` runs at each use. What
+          `readRefContent` makes of a blob, its text and its parser's result together, is kept by blob ID and record
+          kind. The checks that parse apart (the project identity's, a conflict's target and a claim's ID) are kept by
+          blob ID and check.
         - Build `test-first` (one behavior at a time):
             - point reads of two transition records parse the registry's metadata once
             - one metadata blob read under a namespace that requires a slug and under one that does not gives each its
               own answer
             - a listing that returns the project identity runs that check's parse once
-            - three records beside one conflict parse its target once
+            - three records beside one conflict parse its target once, and two lookups by one Errand's claim parse its
+              ID once
+            - a transition record read alone and in a listing has its JSON put in canonical form once
+            - a record read in a second mode, after another process replaces its blob and the reader reopens, has its
+              text and its fields from the same bytes
 
     - `[ ]` **3.1.c Freeze what is kept**
         - Records, metadata and folders are frozen recursively at first decode. A folder's `rawPath` bytes stay private
@@ -562,12 +587,14 @@ size is within its bar.
     - After the content, the pass keeps the two refusals that `decodeRecord` can still make: an owner in the content
       that differs from the ref's (`parsedOwnerProblem`), and a placement its kind does not allow or lacks
       (`StoreRecordSchema`).
+    - The conflicts beside an excluded record are checked as `attachOpenConflicts` checks those beside a returned one.
     - Build `test-first` (one behavior at a time):
         - only the units in the requested placements are decoded as records
         - an excluded record with malformed content is reported as today, and so is one in a format newer than the build
           supports
         - an excluded conflict record that names another owner is reported as today, and so is a unit whose placement is
           missing or not one its kind allows
+        - a damaged conflict beside an excluded unit is reported as today, live and at a version
         - with every record excluded, a listing at a version is complete and empty and a live one is absent
         - one blob read for validation only and in a listing gives each its own answer
 
@@ -644,8 +671,10 @@ size is within its bar.
 
     - Build the last commit before Phase 2 in a checkout of its own. Run each measured command from both builds on
       copies of one small fixture, and compare the outputs with checkout paths and times normalized.
-    - Run the e2e file at both sizes: its report shows no key decoded or parsed twice in a session, and each command
-      that does not pull, the long-idle case included, has equal starts at both.
+    - Run the e2e file at both sizes: its report shows no key decoded or parsed twice in a session, a kind named as not
+      kept aside, and each command that does not pull, the long-idle case included, has equal starts at both.
+    - A kind that the run reports as not kept is named in the bounds table now, with the reason its result is not
+      value-like.
     - Dispatch the timing job at the pushed head, and compare hosted Linux's medians for the commands that do not pull
       with their bars.
     - Record the counts, the medians and the CI run ID in `notes-store-cross-call-sharing.md` beside the first run's,
@@ -686,10 +715,13 @@ reports the stale personal references that the unit's checkout no longer does.
             - an envelope that lacks the slot in the primary is refused, and so is one that carries it in a linked
               checkout
             - the rule holds for a published `primary` that came from a failed checkout-identity probe
+            - with that probe failed and the user identity known, `arc status --session-init --json` prints no envelope,
+              as today (`assertSessionInitProbeResult`)
 
     - `[ ]` **4.1.c Follow the slot in the agenda**
         - Build `test-first` (one behavior at a time):
-            - the primary's agenda with no unit offers `user-references:apply` for a stale inbox reference
+            - the primary's agenda with no unit offers `user-references:apply` for a stale `WU_Target` in the inbox,
+              seeded in this case's own copy
             - the unit's agenda offers none, and a renamed unit named in the unit's own records is still reported by its
               reconcile
 
@@ -755,7 +787,7 @@ reports the stale personal references that the unit's checkout no longer does.
 ## **Phase 5:** The ref-update session
 
 _Purpose:_ Share one `update-ref --stdin` process across a store operation's ref transactions, apart from the latency
-work, with which it shares no file.
+work.
 
 _Mode:_ `layer` — closes on a retained process that keeps every transaction condition on Linux and Windows.
 
@@ -771,6 +803,9 @@ on both platforms, and the two counted store files' Git starts each fall by at l
         - Beside `updateRefTransaction` in `lib/git/`, a session owns one `update-ref --no-deref --stdin` process and
           runs one transaction at a time, reading Git's reply to `start`, `prepare` and `commit`. Nothing else runs
           between `prepare` and `commit`.
+        - The session is an option on `execInput`, as `batchReader` is on `rawExec`. `updateRefTransaction` still sends
+          each transaction's whole command text through the port, and the shipped adapter (`createExecaGitExecInput`)
+          runs it through the session it is given.
         - A failed transaction ends the process. Its failure is read back as `updateRefTransaction` reads it today, so
           the caller gets a lost race, a refusal or the error that it gets now.
         - The cases run on both ref formats.
@@ -781,11 +816,14 @@ on both platforms, and the two counted store files' Git starts each fall by at l
             - a stale expected value reports the lost race with its refs, keeps what was already committed, and leaves
               the next transaction to open a new process
             - a process that dies between transactions fails the next one with its exit status
+            - an executor that wraps the port sees each transaction's commands, and one that throws before or after a
+              commit interrupts its caller there
 
     - `[ ]` **5.1.b Give the store's transactions the scope's session**
         - `updateStoreRefTransaction` takes the session for its context's repository from the operation scope. Outside
-          any scope it keeps today's process. It recognizes a held native lock by the failed command's arguments, which
-          a session's failure therefore carries.
+          any scope it keeps today's process, and so does version retention (`saveCapturedManifest`) everywhere, since a
+          read session's scope lasts a whole command. It recognizes a held native lock by the failed command's
+          arguments, which a session's failure therefore carries.
         - Admission stays `bindDeadline`'s rule: a transaction is admitted while the deadline's signal is live, and once
           admitted it finishes.
         - The cases run in both layouts.
@@ -793,6 +831,8 @@ on both platforms, and the two counted store files' Git starts each fall by at l
             - one store call with several transactions starts one process, and the layout migration starts one in each
               of its two repositories
             - a transaction outside a scope starts its own
+            - a `version()` through a read session that writes the keeper leaves no update process when it returns, and
+              the session reads on
             - a held native lock is reported with its path and age as today
             - a transaction is admitted past the clock end while the signal is live, and refused once the signal has
               aborted
@@ -812,13 +852,14 @@ on both platforms, and the two counted store files' Git starts each fall by at l
 
     - `[ ]` **5.2.b Close it at a directory event or a configuration change**
         - The scope's `refresh` closes each session and waits for it. `directoryEvent` calls it before the rename or
-          removal, and so does every attempt that restarts.
+          removal, and so do a read, a write, a pull and a push that restart. A copy that restarts (`prepareRefCopy`)
+          does not call it, and keeps its process for the same repository.
         - `invoke` closes the session when the call's own command changes configuration (`changesConfiguration`).
           `nested` closes it after a nested store call, whose own scope can change configuration unseen.
         - Git's maintenance needs no closure. With Git 2.56 on Windows, `repack`, `gc` and a fetch's own maintenance
           each removed the packs they replaced while a retained process had read from them.
         - Build `test-first` (one behavior at a time):
-            - the layout switch starts only after the process has exited, and so does a restarted attempt
+            - the layout switch starts only after the process has exited, and so does a pull's restarted attempt
             - a transaction after the call's own hook-path change runs the new hook, and so does one after a nested
               store call that changed it
             - maintenance beside a retained process removes the packs it replaces, and the next transaction commits
@@ -962,8 +1003,8 @@ pass their bounds on Linux, macOS and Windows.
   included (SC6)
 
 - `[ ]` Session start carries the user-reference slot exactly where the user identity is known and the published
-  worktree identity is `primary`, and `runSessionInitStatus`' result carries it there when the checkout-identity probe
-  fails (SC7)
+  worktree identity is `primary`. Where the checkout-identity probe fails with the user identity known,
+  `runSessionInitStatus`' result carries it and the command prints no envelope (SC7)
 
 - `[ ]` `readTerminalReferenceAliases` is gone, and no path reads a unit's history for former names (SC8)
 
