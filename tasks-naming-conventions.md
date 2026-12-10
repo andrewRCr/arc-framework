@@ -116,7 +116,7 @@ and those renamed-path terms, and the tests that pin its literals pass.
   overlap check, read "work item". The commit `arc rename` writes takes the `design-unit` scope, matching its fallback
   subject. No vocabulary term remains in `src/` outside the allow-list. Commit `d63a1fdce9`.
 
-### `[ ]` **1.7 The CLI segment closed** — validate exit criterion at segment scope
+### `[x]` **1.7 The CLI segment closed** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 1's exit criterion holds at this head, with `arc check segment`: the check's source-literal run, the
   full suite, and a read of `arc --help` together with one help page per command group.
