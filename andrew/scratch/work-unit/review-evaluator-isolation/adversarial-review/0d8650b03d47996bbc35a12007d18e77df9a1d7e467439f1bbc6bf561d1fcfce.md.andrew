@@ -1,0 +1,98 @@
+findings:
+  - title: The selected CLI can fail before the review-root refusal runs
+    severity: major
+    locus: D9 post-compaction walkthrough, D10 When the refusal starts, and Rollout At landing
+    evidence: >-
+      packages/arc-framework/bin/arc.js:10–13 imports ../dist/cli.js before any CLI hook can run.
+      pre-compact-seed.mjs:21–26,58–67 and session-start-compact.mjs:11–12,48–59 spawn the configured
+      command. codex-recovery-marker.mjs:549–557 prints it without fixing its resolution. In a disposable
+      linked worktree with the tracked manifests and launcher, npm 11.20.0 selected the primary bundle at
+      the clean root. In packages/arc-framework and at the root with a local bin, it exited
+      ERR_MODULE_NOT_FOUND with no reviewed bundle and loaded the reviewed bundle once supplied.
+      session-recover.md:17–35 routes ordinary audit failure to a stop.
+    rationale: >-
+      The package-directory rollout check builds the bundle first, so it can pass while a review with an
+      unbuilt bundle gets neither the refusal nor its continuation. Merging base leaves that path open.
+      The recovery contract needs to specify what happens when the launcher selected by the hook or
+      evaluator cannot load its bundle.
+    fails: closure, behavioral grounding, and detailed spec-review binding completeness
+
+  - title: The rollout can upgrade attest while a delivery member still runs the old recovery CLI
+    severity: major
+    locus: D10 When the refusal starts, L7 loss and frequency, and Rollout At landing
+    evidence: >-
+      local-prepare.ts:875–886 and repository-target.ts:214–218,256–269 derive a member review from its
+      recorded base and head independently of the authoring checkout's HEAD. review-materialization.ts:169–177
+      materializes that exact head. confirmLocalReviewTarget at repository-target.ts:288–309 verifies the
+      member's recorded commits, and lib/delivery/refresh.ts:78–85 does not require refresh for base movement
+      alone. The package-directory probe selected the reviewed bundle. handlers/recover.ts:175–205 calls
+      resolveRecoveryWorkingMemoryPath, which uses resolvePrimaryWorktreePath in working-memory-path.ts:11–14.
+    rationale: >-
+      Updating the live checkout before attest can leave the retained member head unmodified. With a built
+      older bundle at that head, the recovery exposure in L7 can occur despite following the rollout.
+      The new attestor can still count the review if its disclosure reports the recovery read as incidental.
+      The frequency and remedy for the root's executable need to follow the reviewed head independently
+      of the checkout that attests.
+    fails: closure, propagation and completeness, and stated-limit frequency and recovery
+
+  - title: Two disclosures can identify distinct assigned reports with the same writer ID
+    severity: major
+    locus: D1 statement 2, D4 checks 2 and 3, L2, and criterion 9
+    evidence: >-
+      D4 puts the aggregate's and contributors' separately reported names and IDs in one request, but the
+      new duplicate-name check is per disclosure. The aggregate can name seam S and report A, and S can name
+      child report B, with distinct reported report paths for A and B but the same ID X. The list can hold S
+      and only A at X. All three D4 checks pass. code-review-standard.md:46–60 and review-chunking.md:78–84
+      allow seam and aggregate consumption. local-review-result.ts:15–21 accepts a supplied run ID, and D4
+      gives children no receipts.
+    rationale: >-
+      The request itself can show two distinct assignments under X, yet it lets A's disclosure stand for B's.
+      Criterion 9 only exercises a collision within one disclosure. Where the request shows the ambiguity,
+      the check needs to stop while allowing repeated references to one report. L2 should describe the cases
+      the reported references leave indistinguishable.
+    fails: closure and detailed spec-review binding completeness
+
+  - title: Naming an assigned report once can erase a caller-directed read of that report
+    severity: major
+    locus: D1 statement 2 and its origin rule, D2 label, and D4 seam inputs
+    evidence: >-
+      review-chunking.md:73–80 permits a seam to consume bounded child summaries, and
+      code-review-standard.md:48–55 distinguishes seam inputs from the reports supplied to the aggregate.
+      Under D4 the caller could separately direct a seam to the child report's full text and later hand it the
+      assigned summary. D1 now requires that report to be named once and gives each name one origin. D2 makes
+      the caller-directed read a separation failure. source-grounding.md:128–135 likewise gives caller-carried
+      excluded inputs precedence over incidental exposure.
+    rationale: >-
+      The one-entry rule leaves implementers without a specified way to preserve both the caller-directed
+      exposure and the assigned writer binding. Choosing assigned can let the result count without acceptance.
+      Choosing caller-directed alone removes the assigned reference from D4's writer check. Deduplication needs
+      to retain both facts.
+    fails: new failure and detailed spec-review binding completeness
+
+  - title: A mixed-version cleanup failure does not establish that attest recorded a receipt
+    severity: major
+    locus: L6 Loss and D6 Every way a run ends
+    evidence: >-
+      The complete path in local-attest-command.ts:409–411 publishes before release. The same file at
+      lines 226–266 reaches releaseMaterialization for failed or unavailable results without publishing a receipt.
+      local-attest-composition.ts:69–75 uses the same off-branch cleanup inventory for each, and
+      source-sweep-records.ts:33–43 reads the outcome of each retained owner for that operation. On the stored
+      route a failed result records a terminal outcome, and replay at local-attest-command.ts:140–174 can
+      return terminal-operation before target confirmation. Exact replay with a receipt compares it before
+      it can yield stale-target with receiptRecorded true. Initial publication can yield stale-target with false
+      at lines 368–382.
+    rationale: >-
+      L6 presents a failed sweep as evidence of an earlier receipt and prescribes stale-target as the retry
+      outcome for a work unit or Errand. The same mixed-version error can occur after a failed result with a
+      durable terminal outcome and no receipt. State the distinct recovery consequences of an unpublished
+      complete result, exact replay of a recorded result, and cleanup following a failed or unavailable result.
+    fails: closure, behavioral grounding, and stated-limit loss and recovery
+
+withstood:
+  - D11 and criterion 16 carry the ambiguous-reader redo into both chunked-review procedures.
+  - The missing Codex clear helper left a claimed marker in the disposable worktree. Both injection hooks stayed silent, and a later boundary seed attempt re-armed the marker. D9, D11, and criterion 3 carry the failed-clear continuation for an explicit refusal.
+  - Criterion 15 permits the same nested optional member through ForwardReceiptLedgerRecordSchema and review/outcome local.receipt.
+  - D1 and D4 cover fixed orientation pointers. L9 states the forgotten caller-reasoning loss and limits launcher provenance to what ARC supplies.
+  - The linked-worktree probe confirmed the lexical distinction D9 and L10 now state. The nonzero seed refusal still selects the fallback directly, so the rejected correction needs no design change.
+
+verdict: 'The independent fold check at a51edea99e found unresolved approved fixes and a new disclosure defect. No session files were loaded.'
