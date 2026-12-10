@@ -8,6 +8,9 @@
   or carried the author's reasoning without the Owner's acceptance, and the CLI refuses every ARC command in a review
   root, so ARC's own recovery cannot hand an evaluator the author's state.
 
+- **Purpose as first chartered** (2026-08-20): "Preserve the non-author evaluator boundary across chunk orchestration,
+  report storage, and compaction recovery." What has moved to other work since is in Non-Goals.
+
 - **Stored format:** an addition only. The review receipt gains one optional member; no stored field, value or kind is
   narrowed, removed or moved (D10).
 
@@ -157,7 +160,7 @@ may be answered "cannot say" where the evaluator no longer knows, as after a com
    evaluator gives them.
 2. **Other reviews:** every report or record of another review that it read. A list of names. A report assigned from the
    same pass names its writer's `reviewRunId`; one from an earlier pass is named as the evaluator knows it.
-3. **Where it worked:** the review root, or elsewhere with the path.
+3. **Where it worked:** every checkout or directory it worked in: the review root, or another by its path.
 4. **What it was given** beyond ARC's printed instructions, at launch or afterwards. A closed list of kinds: nothing;
    what the review procedure assigned; the review method's own prompt text, as the method gives it (for example
    `adversarial-review`'s prompt template and report shape); neutral pointers from the caller (the reviewed source or
@@ -267,6 +270,10 @@ record of a chunk, so the caller hands every evaluator its inputs.
   a summary section when a seam will read the report.
 - **A report goes on as its evaluator returned it.** The caller writes no summary of a report and edits none: a seam
   reads the summary section its child wrote.
+- **A returned report leaves the review root.** In every local review, chunked or not, the caller keeps a returned
+  report outside the root until the review's findings are answered, and leaves no copy in the root. A finding's
+  explanation is in the report it refers to and not in the receipt, and attest removes what is in the root
+  (`releaseWithinLock`).
 - **A successor's earlier findings** reach it as the earlier evaluator reported them, where the method in force directs:
   `adversarial-review.md` gives pass two onward its `prior-findings`. They count as assigned on the evaluator's
   statement and show in the line; attest checks nothing about them (Limit L3). Where ARC itself prints an earlier
@@ -275,8 +282,9 @@ record of a chunk, so the caller hands every evaluator its inputs.
   evaluator, which supplies it; the contributor is rerun only when it cannot. On an author's run or a separation failure
   the caller reruns the contributor without asking. A rerun takes with it every report that read the contributor's
   report: a seam, the aggregate, and, since ready scopes may run concurrently in one root, a sibling that read it and
-  whatever read that sibling. Where the caller cannot tell whether a report read the replaced one, that report is
-  rerun with it. The other chunks stand.
+  whatever read that sibling. Where the caller cannot tell whether a report read the replaced one, that report is rerun
+  with it. A replacement that itself read the report it replaces is rerun too, even where it found that report for
+  itself. The other chunks stand.
 - **Attest's checks on a chunked review establish one thing:** every report of this pass that an evaluator names as
   assigned has its writer's disclosure. There are three checks, all over what the attest request carries and the
   prepared state:
@@ -379,9 +387,9 @@ delivery member's review stops the same way; the two moved-head rows are for a w
 
 ### D7 — Where the line is shown
 
-The line renders a recorded result's label, each named file and report with its origins, where the evaluator worked, the
-kinds of what it was given, with the one-line notes D1 requires, and, for an accepted separation failure, the acceptor
-and time. A receipt with no disclosure member renders "disclosure not recorded".
+The line renders a recorded result's label, each named file and report with its origins, everywhere the evaluator
+worked, the kinds of what it was given, with the one-line notes D1 requires, and, for an accepted separation failure,
+the acceptor and time. A receipt with no disclosure member renders "disclosure not recorded".
 
 - `arc review local attest` returns the line with a recorded result. `arc review local resume`, for an ended review, and
   `arc review reduce` keep the state and action they return today and add the line, read from that review's receipt
@@ -421,11 +429,13 @@ state. The hook scripts and the recovery handlers do not change.
   `arc/review-gate/materializations/<operation id>` under the Git common directory. The check first tests whether the
   working directory's path contains those segments, separated by either `/` or `\`, so a directory anywhere inside a
   root matches. That is a string comparison with no Git process and no store read. Only on a match does it ask Git, in
-  one call, for the checkout's top level and the repository's common directory, and it is a root when the first is that
-  path under the second, compared after resolving each to its real path. A command run from any path the comparison
-  excludes pays nothing more; a checkout whose path only looks like a root pays the one call and is not refused. ARC
-  makes no link at or below `arc/` in the Git common directory; a root whose real path lacks those segments, because
-  someone else made a link there, is not recognised (Limit L10).
+  one call, for the repository's common directory, and it is a root when the path up to and including the operation id
+  is that one under the common directory, compared after resolving each to its real path. So a worktree of the same
+  repository made inside a root is refused with it; a separate repository there is not, and recovery in one names no
+  file of the author's. A command run from any path the comparison excludes pays nothing more; a checkout whose path
+  only looks like a root pays the one call and is not refused. ARC makes no link at or below `arc/` in the Git common
+  directory; a root whose real path lacks those segments, because someone else made a link there, is not recognised
+  (Limit L10).
 - **What runs in a root:** only what the CLI serves before any hook runs, which is help and version output: Commander 15
   answers both while parsing, before it calls `preAction` hooks. A `--schema` request is handled inside its command's
   action, so it is refused like any command. No setting adds a command: a setting would be read from the root's own
@@ -526,17 +536,17 @@ Each change is made in the package source and its `.arc/` copy, and names no wor
 - **`code-review.md`:**
     - § Local operation: a separate-session evaluator starts in the returned review root; the evaluator returns its
       result and disclosure to the caller, and the caller submits them to `arc review local attest` from its own
-      checkout, on every outcome, in place of today's sentence that the evaluator submits to attest; the session reads
-      each returned disclosure; on `disclosure-missing` it asks the evaluator for the answers and reruns only where it
-      cannot; on `author-run` it reruns with an evaluator that did not work on the change; on `separation-failure` it
-      takes accept or rerun to the Owner, never chooses itself, and sends an acceptance with the same result.
+      checkout, on every outcome, in place of today's sentence that the evaluator submits to attest; the caller keeps a
+      returned report outside the review root until its findings are answered, and leaves no copy in the root (D4); the
+      session reads each returned disclosure; on `disclosure-missing` it asks the evaluator for the answers and reruns
+      only where it cannot; on `author-run` it reruns with an evaluator that did not work on the change; on
+      `separation-failure` it takes accept or rerun to the Owner, never chooses itself, and sends an acceptance with the
+      same result.
     - The findings round and the clean report: show the line (D7).
     - Findings of a run that was not recorded: the standalone-report route and when it is taken up (D6).
     - § Convergence: a void is the Owner-directed additional complete pass, asked because of the line (D8).
-- **`code-review-standard.md` § Chunked local-carrier mode and `review-chunking.md`:** every contributor discloses;
-  reports go on as their evaluators returned them; the caller writes no summary and edits none; a seam reads its
-  children's summary sections; a contributor's rerun takes every report that read it and any whose reading of it cannot
-  be told (D4).
+- **`code-review-standard.md` § Chunked local-carrier mode and `review-chunking.md`:** between them, every rule D4 gives
+  the caller, what it does when a contributor returns included.
 - **`adversarial-review.md`:** the report's two optional parts, and that `prior-findings` are handed as reported (D4).
 - **`review-triage.md`:** a standalone report from a run that was not recorded says what it is (an author's run, a run
   whose runner was not established, a separation failure that was not accepted, or a replaced chunk or seam report) in
@@ -691,8 +701,8 @@ other.
 ### Testing
 
 - **Unit:** label derivation over every origin and kind; the digest's inputs; the three chunked checks; the pointer
-  projection; root-path recognition, including a directory inside a root, either separator, and a path that only looks
-  like a root.
+  projection; root-path recognition, including a directory and a worktree inside a root, either separator, and a path
+  that only looks like a root.
 - **Integration:** each command D9 names, refused in a root without reading the store; the hook scripts driven with
   payloads in a root, as the existing harness-hook tests drive them; replay of a recorded attest.
 - **End to end:** each stop, an acceptance, both reruns, and a delivery member's stop.
@@ -706,9 +716,9 @@ other.
   reasoning counts only with the Owner's acceptance, and that `arc review local attest` decides both from the
   evaluators' disclosures. D2 and D5 meet all three; the cases it leaves open are Limits L1 to L3, L8 and L9.
 - **At landing.** The primary checkout moves to a base that holds this design and is rebuilt, since a command in a root
-  can run that build (D10). Local reviews pending on ARC's own projects are cancelled and prepared again, once, and
-  every live checkout with a local review in flight merges base before its next attest. The refusal is then checked once
-  at a prepared root's top level. The project manager times these with this repository's switch of
+  can run that build (D10). Each live checkout on ARC's own projects merges base before its next local prepare or
+  attest, and a local review pending there is cancelled and prepared again after that merge, once. The refusal is then
+  checked once at a prepared root's top level. The project manager times these with this repository's switch of
   `review.standard_sources`.
 - **Rule files.** The `session-recover.md` line goes through the project manager to the session that owns the rule
   files, `naming-conventions`' session since its activation.
@@ -750,6 +760,8 @@ expected frequency:
 - **A report whose reading of a replaced one cannot be told.** It is rerun with the replaced report (D4): one more
   contributor run, and whatever read it. Frequency not measured; it takes concurrent scopes in one root and a found
   report named without a writer's run id.
+- **A replacement that read the report it replaces.** It is rerun (D4): one contributor run. Frequency not measured; it
+  takes a copy left in the root after the caller moved the report out.
 
 ### Stated limits
 
@@ -800,8 +812,7 @@ What no observation ARC makes can witness, with each limit's loss, frequency and
   until the checkout merges base. Whatever it had recorded stays recorded. For an attest, that merge also moves a work
   unit's or an Errand's target, so the current target is then reviewed: one review. Frequency: only between this
   design's landing and each checkout's base merge, which the rollout times; where one installed CLI serves every
-  checkout no older build remains after the upgrade. Route: the base merge, and in general the version boundary
-  `frontline-lane-removal` puts in place, under which another owner's newer record is skipped instead of refused.
+  checkout no older build remains after the upgrade. Route: the base merge.
 - **L7 — A CLI from before this design.** Where the checkout that attests has not merged base, its CLI applies none of
   the stops, and its receipt has no disclosure and renders "disclosure not recorded". Where the reviewed head or the
   primary checkout has not, the CLI that runs in the root can lack the refusal, so recovery there can name the author's
@@ -831,14 +842,14 @@ What no observation ARC makes can witness, with each limit's loss, frequency and
 Each criterion names how it is checked.
 
 1. **The root refusal.** In a review root, `arc recover audit` (with no seed, and with the seed path of the author's
-   checkout), `arc status --session-init`, `arc status --session-init --write-compaction-seed --skip-projection`,
-   `arc agenda session-init`, `arc status --recover`, `arc locus --json`, `arc view draft`, `arc check increment` and
-   `arc review local attest --schema`, run at the root and from a directory inside it, each exit non-zero with the
-   refusal and its continuation on stderr and nothing on stdout, and none reads the store; `arc --help` and
-   `arc --version` answer. Integration tests.
+   checkout), `arc status --session-init`, `arc status --session-init --write-compaction-seed --skip-projection`, `arc
+   agenda session-init`, `arc status --recover`, `arc locus --json`, `arc view draft`, `arc check increment` and `arc
+   review local attest --schema`, run at the root, from a directory inside it and from a worktree of the same repository
+   made inside it, each exit non-zero with the refusal and its continuation on stderr and nothing on stdout, and none
+   reads the store; `arc --help` and `arc --version` answer. Integration tests.
 2. **Recognition cost.** A command run in a checkout whose path lacks a root's shape starts no Git process it did not
-   start before; in a checkout elsewhere whose path has that shape, it makes one confirming Git call and runs.
-   Integration test counting Git starts.
+   start before; in a checkout elsewhere whose path has that shape, or a separate repository made inside a root, it
+   makes one confirming Git call and runs. Integration test counting Git starts.
 3. **The hooks in a root,** driven with payloads. Claude Code: the boundary seed write is refused, the injection
    follows, and the audit it names is refused with the continuation, with no author file named. Codex: the seed command
    is refused, the fallback marker is written, the commands the injected instruction names are refused, the refusal says
@@ -902,8 +913,9 @@ Each criterion names how it is checked.
     request and the attest, resume and reduce responses change only as D5 and D7 state. Unit tests over the digests and
     the schema registry.
 16. **The method text.** A read of the passages D11 names, in the package and in the `.arc/` copies, finds each point it
-    lists, including that the caller, not the evaluator, submits the result to attest; the package-project sync check
-    passes; and none of those passages names a work unit, a planned change, or "until".
+    lists, in the two chunking methods each rule D4 gives the caller, including that the caller, not the evaluator,
+    submits the result to attest; the package-project sync check passes; and none of those passages names a work unit, a
+    planned change, or "until".
 17. **The ADR.** A new ADR under `.arc/reference/adr/` records D12's decision and everything it covers. Checked by
     reading it.
 
