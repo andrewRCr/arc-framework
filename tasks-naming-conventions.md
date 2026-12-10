@@ -262,7 +262,7 @@ passes.
   the integration tier, the end-to-end tier and the store suites over the range passed, `framework-sync.test.ts` among
   them. All 55 moved files have their new path and no old one, the nine copies of the five outside the recipe included,
   and this checkout lays `INBOX.USER.md`. The compared mirrors differ only in what this repository owns. Phase 3's
-  Windows and macOS run waits for an approved push (notes § Deferred review).
+  Windows and macOS run is shared with Phases 4 and 5 (notes § Deferred review).
 
 ## **Phase 4:** Shipped prose vocabulary
 
@@ -318,7 +318,7 @@ that 4.1 assigns to a later batch's heading rename stays for that batch.
 
 - _Outcome:_ Every workflow follows. Six section headings and the workflow titles were renamed with every link to them,
   and the `verification-review` scope kind became `design-unit` in the method and its calls. The workflows held at a
-  recorded size stay within it. Commit `033bc5e05f`.
+  recorded size stay within it. Commits `033bc5e05f` and `714e0e3765`.
 
 ### `[ ]` **4.4 Prose: methods — § 1, § 4**
 
@@ -342,7 +342,7 @@ that 4.1 assigns to a later batch's heading rename stays for that batch.
 
 - _Outcome:_ Every shipped strategy and the index follow, with seven headings renamed and every link and § pointer to
   them. `strategy-concurrent-work.md` speaks of work items where its advice also covers Errands. Phase 4's Windows and
-  macOS run waits for an approved push (notes § Deferred review). Commit `6447a7c2ab`.
+  macOS run is shared with Phases 3 and 5 (notes § Deferred review). Commit `6447a7c2ab`.
 
 ## **Phase 5:** The convention, the decision record and the landing
 
@@ -407,7 +407,10 @@ and its coverage search comes back empty. The convention and the three ADR chang
   with the coverage search, every allow-list entry names its sense, and the list is reviewed with the change. This run
   rehearses the one the verification record holds.
 
-- _Note:_ Phase 5 closes here: start its Windows and macOS runs, or report it has none (notes § Execution rules 11).
+- _Outcome:_ At `714e0e3765` the check over every surface class reports nothing, its coverage search is empty, and each
+  of its 859 allowed sites carries one of 20 senses. `arc check segment`, the integration and end-to-end tiers and the
+  store suites passed. The first segment run failed on three unit snapshots of `02_define-project`, which still held the
+  old wording; `714e0e3765` corrects them. Phases 3 to 5 share one Windows and macOS run (notes § Deferred review).
 
 ## **Phase 6:** Verification
 
