@@ -1,0 +1,202 @@
+findings:
+  - title: The shard can lose failures reported after the JSON is written
+    severity: critical
+    locus: review-input/draft-after.md lines 194–198 and D9 lines 334–343
+    evidence: >-
+      The shard action uploads Vitest's JSON even if the test step fails. The full-tier path calls
+      checkVitestUnitLaunchFloor after runTestSpecifications and closes the controller after that.
+      vitest-completion.ts and vitest-closing.ts both set process.exitCode for conditions independent
+      of assertion results. reports.ts reads only testResults, and the existing compareReports
+      treats a failed job as accounted for if any file in its artifact failed.
+    rationale: >-
+      The fix names the failure classes, but its only concrete evidence change is to the report
+      reader. Once D9 lets a test failure through the shard job, a listed assertion and a
+      controller-close failure can leave the same readable JSON and nonzero exit as the listed
+      assertion alone. Require independent runner completion evidence through close and preserve
+      the original process outcome. An unexplained exit keeps the check red.
+    fails: Closure of F1 and behavioral grounding.
+  - title: Report presence no longer binds the verdict to the effective job attempts
+    severity: major
+    locus: review-input/draft-after.md lines 194–198 and D3 Proof
+    evidence: >-
+      The kept before version requires a report from each shard's last attempt. The fold only
+      names a missing shard report. full-portability-shard/action.yml names artifacts by OS, shard
+      and github.run_attempt. portability-verdict.ts resolves an attempt per failed dispatch job
+      in dispatchArtifacts, whereas readNightly reads all unexpired matching artifacts.
+    rationale: >-
+      Reusing the existing nightly reader can let an earlier report stand in for a rerun that
+      timed out or failed before upload. Requiring the workflow's latest attempt number for every
+      shard would also reject valid shards that were not retried. Bind evidence to each expected
+      job's effective attempt and hold the verdict when the job and report inventory cannot be
+      reconciled. None of the three supplied runs contains a retry. Each ambiguous retry
+      costs one job and artifact re-read, and an effective report that never arrived costs
+      a rerun.
+    fails: Propagation and completeness, and new failure from the loss of the last-attempt rule.
+  - title: The timeout exemption needs timer provenance the current report lacks
+    severity: major
+    locus: review-input/draft-after.md lines 43–44 and 194–198, D2, and D9
+    evidence: >-
+      recordCase in reports.ts uses message strings. In 48270535003.cases.json two
+      candidate-lineage-settlement cases carry a promise-rejection assertion that quotes a
+      truncated CLI timeout, while e2e/helpers.ts's timer rejects with a plain Error.
+      helpers/store/ref-process.ts's timer similarly rejects with a plain Error, appends child
+      stderr and does not preserve a prior parseFailure in that error.
+    rationale: >-
+      The corrected rule requires a timer that actually ended the case and no separate failure,
+      while Measurement still treats a printed marker as the proof and D9 leaves the evidence
+      source open. A text classifier can excuse an assertion or hide a prior process failure.
+      A reader insisting on positive provenance has to turn the ambiguous historical examples
+      red. Separate the sizing convention from the gate and name where timer and accompanying
+      error evidence comes from, with incomplete evidence red.
+    fails: Closure of F2, behavioral grounding, and propagation to Measurement.
+  - title: The skip comparison can inherit skipped coverage from a failed setup
+    severity: major
+    locus: review-input/draft-after.md D3 lines 280–283
+    evidence: >-
+      The Windows markdown-file-lint row in 48270535003.cases.json has a failed beforeAll,
+      25 assertions and zero failed assertions. The draft reports those 25 as skipped.
+      reports.ts keeps the assertion status and no skip reason. The supplied measurement
+      directory contains case failures and per-file counts with no full baseline assertion
+      reports or inventory of their identities.
+    rationale: >-
+      D3 asks the reader to review newly skipped names. An explicit skip of the same 25 names
+      can replace the failed setup without adding a skipped name, so the night can count while
+      those tests still never run. Validate skips against the reviewed declarations and the
+      baseline suite failures, and identify the retained full reports or an equivalent inventory.
+      Hold the night on unavailable evidence or unexplained coverage changes. An unexplained
+      change costs one source and report re-read before crediting the night.
+    fails: Closure of F5 and verifiable completeness of D3.
+  - title: Lifting only the first timer can leave its proof unreachable
+    severity: major
+    locus: review-input/draft-after.md lines 205–208 and D2 lines 260–267
+    evidence: >-
+      local-vitest-related.test.ts gives its nested cases nestedRunLimit(30_000).
+      runVitestControllerFixture in helpers/vitest-controller-fixture.ts also sets its child
+      timeout to NESTED_CALL_LIMIT, which helpers/call-limit.ts sets to the same 90 seconds on
+      Windows. 48270535003.cases.json records 13 Windows timeouts for the file.
+    rationale: >-
+      Lifting the wrapper or the child alone leaves the other timer at 90 seconds. The one
+      prescribed rerun can never observe the raised deadline when the other timer fires first.
+      An inconclusive result rightly retains the entry but still leaves no way to settle slow
+      versus hung under this rule. Specify how the rerun makes the named timer observable
+      under enclosing and companion limits, and require the affected case's own result.
+    fails: Closure of F9 and behavioral grounding of the diagnostic proof.
+  - title: A capture substring can excuse a separate diagnostic the check can see
+    severity: major
+    locus: review-input/draft-after.md lines 192–198 and 218, and D3
+    evidence: >-
+      reports.ts preserves a separate normalized string for each failureMessages member.
+      The hook-manager-fixers report in 48270535003.cases.json also puts the missing-shell
+      line and a separate restoration diagnostic in one string. The case at
+      hook-manager-fixers.e2e.test.ts lines 55–81 verifies that unstaged edits survive the hook,
+      in addition to checking the repaired command's exit.
+    rationale: >-
+      A substring match on one diagnostic and a substring match on concatenated case output
+      give different results when a second error appears. The stated limit also excuses a
+      distinguishable change within the same string, such as a restoration error replacing
+      the restoration notice. Require independent diagnostics to remain red and bound what
+      each capture matches. Keep a stated limit for additional failures the diagnostic
+      cannot distinguish.
+    fails: Closure of F6 and the binding stated-limit bar.
+  - title: Diagnostic churn does not measure the rate of hidden regressions
+    severity: minor
+    locus: review-input/draft-after.md Stated limits lines 215–217 and D5 lines 294–296
+    evidence: >-
+      Joining 48270535003.cases.json and 48514273673.cases.json on platform, file and full name
+      gives 1,040 repeated Windows non-timeout keys. Comparing their sets of pre-stack texts
+      with messageBeforeStack's checkout-root normalization gives 177 differences, including
+      six in manifest/apply.test.ts. The draft gives no normalization that yields 14. The
+      snapshots show diagnostic differences and leave the prior behavior of individual steps unknown.
+    rationale: >-
+      The exemption deliberately ignores the cause within an untyped entry. Its actual
+      masked-regression frequency is unknown, and one passing observation can miss an
+      intermittent fault. Removal restores detection on later runs. State the diagnostic
+      comparison and its limits, and carry that qualification into D5's nightly signal.
+      This is a correction for the spec and build. It changes the triage estimate.
+    fails: Behavioral grounding of the stated frequency and propagation of the limit to D5.
+  - title: The Linux timing supplement has no explicit passing-evidence rule
+    severity: major
+    locus: review-input/draft-after.md Evidence lines 230–234, D3 lines 273–283 and Scope boundary lines 393–394
+    evidence: >-
+      ci.yml's portability-timing job does not fire on a no-input dispatch.
+      PORTABILITY_SUITES omits the two timing files, and the store job lacks ARC_STORE_BURSTS.
+      store-cross-call-sharing D24 adds Linux to the separate timing jobs.
+    rationale: >-
+      Evidence requires the supplemental timing run unless the receiver's leg has already
+      run the files. D3 expressly requires a passing ci.yml dispatch, but leaves the supplement
+      as a run that happened. A failed or skipped timing result at the right head can satisfy
+      that reading. Require a completed passing result for both timing files on either path,
+      cite the result in D3 Proof, and distinguish that evidence from the recurring Linux
+      signal the receiving unit adds.
+    fails: Closure of F4, propagation and completeness of Linux proof.
+  - title: The D3 timeout exclusion conflicts with the independent timing gate
+    severity: major
+    locus: review-input/draft-after.md lines 199–202, D3 line 279 and D9 lines 339–341
+    evidence: >-
+      The composite action excludes both timing files. full-portability.yml lines 127–142
+      and ci.yml lines 1139–1155 run them in native-result jobs. Those steps propagate a test
+      timeout as a job failure. The fold says both jobs must pass but D3 excludes timeouts
+      from its nights without limiting that exclusion to the shard check.
+    rationale: >-
+      A timeout in a timing job makes the workflow red with the retained job semantics,
+      while D3's timeout exclusion can be read to let that night count. State which result
+      D3 takes in that event and carry the same boundary into D9, which still says the check
+      decides the run's result.
+    fails: Propagation of F3 and F11, and new failure from incompatible pass conditions.
+  - title: The post-cutover hang exception has no defined hook identity
+    severity: major
+    locus: review-input/draft-after.md lines 187–191, 205–208 and D2 lines 254–265
+    evidence: >-
+      The 48270535003 Windows markdown-file-lint report has a 10-second beforeAll timeout and
+      no failed assertion row. The timeout residue explicitly hands the hook to TSCH.
+      markdown-file-lint.test.ts defines that hook separately from the assertions. The TSCH
+      draft includes hook limits in the same lifting and derivation model.
+    rationale: >-
+      The fold exempts a post-cutover timeout if its case is listed as a hang. A hook that
+      still hangs has no failed test name. A whole-file allowance and a refusal of every
+      future hook timeout both fit portions of the text. Settle whether an independently
+      identified hook hang can be listed and how its entry avoids excusing another error
+      in the same file.
+    fails: Closure of F11 and completeness of the post-cutover rule.
+  - title: The receiving draft leaves the full-load coverage location open
+    severity: major
+    locus: review-input/draft-after.md D2 lines 268–271 and review-input/inbound-entry-to-tsch.md
+    evidence: >-
+      The inbound entry adds the missing queue destination and timeout cutover details.
+      draft-test-suite-contention-hardening.md lines 159–165 conditionally scales down the
+      deadline case and explicitly leaves where twenty publishers stay covered open.
+      store-ref-bursts.test.ts uses WRITERS = 20 for both layouts behind ARC_STORE_BURSTS.
+      The routed Linux timing addition in store-cross-call-sharing D24 names two different files.
+    rationale: >-
+      D2 now reads as if the receiver holds where that load remains covered, but the corrected
+      side record does not assign that decision. If the trigger occurs, a platform can lose
+      full-load coverage while a D3-accepted deadline capture keeps the night green. Record
+      who settles the retained full-load proof and when it returns before reducing concurrency.
+    fails: Closure of F14 and propagation across the route-out.
+
+withstood:
+  - >-
+    The three observed duplicate failing-name groups are the two parameterized groups in
+    rename-reference-sweep.test.ts and the group in view/artifact.test.ts. Distinct row names
+    remove the count-based substitution from F7.
+  - >-
+    D4 now preserves the duplicate-plan and bare-root checks when the ACL assertion needs a skip.
+    The check-matching glob cases read Git objects. A disposable Git probe round-tripped the
+    newline filename through mktree -z, while the source's separate edit and deletion cases
+    supply the reason to keep ordinary worktree files where the test uses them.
+  - >-
+    D3 now distinguishes product, tooling and TSCH deadline captures from a fixture Errand.
+    captures.md expressly keeps 574bc228's fixture failures in S4 and gives the eight
+    missing-shell cases and the repository linter failure concrete homes. The spec's shared-fix
+    reach work and the first Errand's causal diagnosis now have distinct scopes.
+  - >-
+    Under the historical sizing convention, the three evidence files give sixteen newly unlisted
+    Windows failures on December 10, including twelve previously observed only as timeouts.
+    The count appears in Measurement and the check example. The corrected S3 row names the fake
+    installation in native-delivery-repository.ts, and native-hosted-refusal.ts consumes it.
+  - >-
+    The new TSCH inbound entry names the per-file queue between unit landing and verification
+    close. D2 also gives the timeout switch an owner after the three nights, including the
+    case where TSCH lands after the verification Errand.
+
+verdict: 'Several fixes hold, but material gaps remain in run evidence, D3 proof, and the TSCH handoff. Independent runner at fold scope. No session files loaded.'
