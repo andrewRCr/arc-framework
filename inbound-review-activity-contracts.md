@@ -879,3 +879,19 @@
 
 - _Captured during:_ `review-orchestration-right-sizing` draft-design, 2026-12-08.
 
+### `[ ]` **Drop the parts of this design that rest on the frontline lane**
+- _Shapes:_ `the two audit keys and the held entries on frontline review`
+- _Created:_ `2026-12-10`
+- _Id:_ `3729600e`
+
+- _Observation:_ `frontline-lane-removal` removes the frontline review lane: `arc review frontline`, its settings and
+  the `coderabbit-cli` source (the Owner, 2026-12-08, 11:15 am CT; its draft was finished on 2026-12-10). The lane field
+  stays, with `standard` the one value written. Old frontline records stay readable, and nothing acts on them.
+- _Approach:_ At the next planning pass: model the two audit keys on `review.standard_sources` alone, since
+  `review.frontline_sources` is gone, and count three review activities, not four. Moot: `23f65fd8` and `f54762e0`.
+  Mostly moot: `21a6dec8`, whose backward step to frontline cannot happen, and `49e9612d`, whose flag is kept for old
+  records but no longer decides anything. `8a8ad825` loses its capture on a passed frontline verdict. `2d93dae2` stands,
+  without frontline's offer as its model. `7c776960`, `817228ef`, `c2e21f28`, `d995fac5` and `4715d30c` stand and only
+  mention the lane.
+- _Captured during:_ `frontline-lane-removal`'s readiness check by `project-manager.ARC`, 2026-12-10
+
