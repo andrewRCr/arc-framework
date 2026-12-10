@@ -1,0 +1,213 @@
+findings:
+  - title: The handed-off setup timeout has two conflicting pass outcomes
+    severity: major
+    locus: "draft-v2.md § Evidence, D3 Pass and Exclusions"
+    evidence: >-
+      Evidence counts every suite-level failure and its skipped cases as failing, and D3 Pass requires zero suite-level failures.
+      D3 also excludes TSCH timeouts and Evidence assigns the skipped children of a handed-off hook timeout to TSCH.
+      48270535003.cases.json records Windows markdown-file-lint.test.ts as a failed file with 25 cases and zero failing case rows.
+    rationale: >-
+      The cause is unresolved precedence between the suite-level rule and the timeout exemption. One reading blocks all three
+      nights on that hook, while another permits the nightly and leaves all 25 cases unexecuted. State the decision for the
+      failed file and its unexecuted cases in both places.
+    fails: "Closure (F9), propagation and completeness, and new failure."
+  - title: The exclusion comparator cannot read the runs used to apply the exclusion
+    severity: major
+    locus: "draft-v2.md D3 Exclusions and side-records-after.md capture 29085403"
+    evidence: >-
+      portabilityVerdict in packages/arc-framework/src/scripts/portability-verdict.ts accepts a completed ci.yml dispatch
+      with portability-files-report artifacts, selects the newest ancestral baseline, and has no captured-failure input.
+      reportArtifact in src/lib/portability-verdict/reports.ts classifies the three D3 nightlies and the D1 whole-suite
+      measurement reports as full-portability-report artifacts. compareReports compares an indexed dispatch with one nightly.
+    rationale: >-
+      The cause is treating a branch attribution command as a proof reader for nightlies against a retained capture.
+      The spec needs to bind each exemption to a platform, case, comparable failure and retained source observation, and
+      stop for a focused comparison when that evidence is missing or ambiguous. The check is per changed or ambiguous
+      failure, with one comparison of the report and affected source, or a named-file rerun when needed.
+    fails: "Closure (F10), behavioral grounding, and new failure."
+  - title: The shared landing set disagrees with its per-case ledger
+    severity: major
+    locus: "draft-v2.md Causes, Shape steps 1–2, and buckets-48270535003.json"
+    evidence: >-
+      The supplied ledger retains the pass-1 allocations for these cases. It has no S10 and still calls the 37 S10 rows S3.
+      It labels the two 500 ms lock-refusal rows from store-ref-push-listing S4, both restricted and all four
+      normal-PATH hook-manager-push rows S6, and the store-ref-adoption-existing rename S8. Every non-timeout
+      store-ref-follow-copy-handoff row is U, including 17 whose measured stack ends at the backing-URL assertion
+      (store-ref-follow-copy-handoff.test.ts:138) after that file's JSON pointer write at line 63. The ledger
+      also calls two new validate-links cases previously passed, although a5732f769c added them between the runs.
+    rationale: >-
+      The cause is that the fold changed the prose ownership without updating the per-case source of the landing
+      inventory or supplying an explicit overlay. The draft sends U for classification after merge while assigning
+      the S4 backing-pointer cases to the pre-merge gate. A consumer cannot construct the revised D1 checklist from
+      the ledger and counts, or know which red rows are intentionally left to the queue. Reconcile the known moves
+      before selecting the landing cases and leave genuinely uncertain causes for the prescribed source read.
+    fails: "Propagation and completeness (F1, F2, F5, F6, F7), and closure where the change determines the landing set."
+  - title: The shared fake-writer group retains a shipped process launch
+    severity: major
+    locus: "draft-v2.md Causes S3 and S10"
+    evidence: >-
+      Removing the 37 rows for validate-links, one-shot-script-entrypoints and root-test-forwarding from the 81
+      S3 rows leaves markdown-selection-recipes.test.ts in S3. The nightly reports spawn EINVAL in lint:md:selection.
+      That integration test copies the real declaration and invokes handleCheckIncrement. The declaration invokes
+      lint:md:file, which reaches executeLinter in packages/arc-framework/src/scripts/lint-markdown-worktree.ts.
+      Its Windows branch calls native spawn on markdownlint-cli2.cmd without a shell.
+    rationale: >-
+      The cause is a real command launcher left in the fake-writer allocation. The proposed fixture writer cannot
+      repair this path. It needs the shipped-code versus fixture ownership decision, which changes what the shared
+      PR is required to clear.
+    fails: "Closure (F1) and behavioral grounding."
+  - title: The ACL fallback authorizes skips that D3 refuses
+    severity: major
+    locus: "draft-v2.md D3 Skips, D4 and Shape step 4"
+    evidence: >-
+      D4 adds a named fallback skip for S7 denials the probe cannot produce. D3 allows a platform-skip count
+      change only for S9. The separate denial paths are real. createInRepoFixture in helpers/store/in-repo-fixture.ts
+      plants both a denied listing root and an unreadable file, and store-personal-read.test.ts tests them separately.
+    rationale: >-
+      The cause is that the new S7 fallback reached the fixture decision only. If either probe outcome fails,
+      the fallback both permits removing the affected assertions on Windows and makes the resulting nightly
+      ineligible. The acceptance rule must agree with whichever coverage decision is made after the probe.
+    fails: "Closure (F13), propagation and completeness, and new failure."
+  - title: A timeout after a pointer edit can satisfy one reading of the hand-back and fail another
+    severity: major
+    locus: "draft-v2.md § Evidence, D1 landing, and D2 straddler hand-back"
+    evidence: >-
+      The two extracts show that the accepted push original case of store-ref-follow-copy-handoff timed out on
+      12-08 and failed at the backing-URL assertion on 12-09. The fold assigns the pointer fix to the shared PR,
+      whose dispatch must show the shared cases at zero. D2 says the proving run can instead return a straddler
+      to TSCH if it still times out. In that test, line 138 follows CLI calls and earlier assertions.
+    rationale: >-
+      The cause is using one timeout both as a failure to observe the fixed behavior and as an ownership-transfer
+      trigger. A timeout before the assertion cannot prove its repair. One engineer can transfer it after editing
+      the fixture, while another blocks the shared landing until it passes. Stop on this outcome each time it
+      occurs, with a focused observation of the fixed assertion or a rerun before clearance or transfer.
+    fails: "Closure (F3, F9), propagation and completeness, and new failure."
+  - title: Report presence alone does not identify a complete nightly observation
+    severity: major
+    locus: "draft-v2.md § Evidence, What a nightly counts for"
+    evidence: >-
+      full-portability.yml and .github/actions/full-portability-shard/action.yml upload reports with always() and put
+      github.run_attempt in the artifact name. Both extracts contain four Windows failed occurrences with the same path
+      and full name for view/artifact.test.ts. Lines 249–258 of that file exercise different artifact sets through one
+      parameterized title. indexReports in src/lib/portability-verdict/reports.ts retains occurrences from all supplied
+      attempts, and compareWithNightly in verdicts.ts leaves mixed outcomes unattributed.
+    rationale: >-
+      The cause is counting available artifacts and case labels without binding them to the jobs and occurrences that
+      actually ran. A report from an earlier attempt can satisfy the presence check after a rerun fails before
+      uploading its replacement. A passing occurrence can also be mistaken for a different row with the same title.
+      Stop on each affected shard or ambiguous case. Read the effective job attempt and its outcome, or inspect the
+      parameterized test and rerun the affected file if its variants still cannot be distinguished. A missing effective
+      report costs a shard rerun or another nightly.
+    fails: "Closure (F9), behavioral grounding, and new failure."
+  - title: The hook capture claims diagnostic evidence the extract never recorded
+    severity: major
+    locus: "draft-v2.md Product defect candidates and side-records-after.md capture 29085403, Also fails"
+    evidence: >-
+      Of four ordinary pre-commit-manager pre-push failures in 48270535003.cases.json, the disabled and force-push
+      cases show Executable /bin/bash not found. The two repaired-push cases fail at hook-manager-push.e2e.test.ts:38
+      on missing ref text and supply only a truncated warning and an assertion error. The shared manager and
+      ARC_PRE_PUSH_HOOK in src/lib/hook-integration.ts explain the suspected common cause, but do not supply the
+      missing failure text. The partial-staging pre-commit case also shows the interpreter error and remains U in
+      the ledger.
+    rationale: >-
+      The cause is extending a source-supported diagnosis to an exclusion without comparable observations for every
+      case. D3 requires recorded failure text. Keep the two unconfirmed rows open for a focused log read or named-file
+      rerun, and explicitly account for the separate pre-commit case. The side record should use the same return
+      condition as D3, which keeps the exclusion open until the defect is fixed.
+    fails: "Closure (F6, F10), behavioral grounding, and propagation and completeness."
+  - title: Naming-sweep ownership can go stale between pickup and integration
+    severity: major
+    locus: "draft-v2.md Shape steps 1 and 3, Overlap, and Unknowns"
+    evidence: >-
+      git diff HEAD...c18ebf3c91 reproduces the stated 253 files and 10 failing files. The next visible
+      naming-conventions commit, 0a9a3400ee, takes those counts to 337 and 14 and adds shared cases such as errand.e2e
+      and review-status-native-defaults. origin/chore/refuse-unreadable-update-files-f08d823c also changes the failing
+      update.test.ts and manifest/apply.test.ts. assess-parallel-fit.md scopes its activation overlap read to the flip,
+      and run-errand.md § Open checks overlap at launch and can degrade to local refs.
+    rationale: >-
+      The cause is using a pickup-time snapshot to settle later ownership. Step 1 can be read as blocking the entire
+      build until the sweep merges or starting disjoint work and integrating it later. Neither reading specifies a
+      stop on changed claims before integration. Pin the observation, identify when disjoint work can start, and
+      re-read affected paths and owners before each colliding integration or whenever the recorded sweep head changes.
+      A changed or unavailable observation costs a targeted branch and task comparison, plus coordination or a rebase
+      for a live collision.
+    fails: "Closure (F12), behavioral grounding, and new failure."
+  - title: The route-outs still leave work without a receiving commitment or interim loss
+    severity: major
+    locus: "draft-v2.md D2 Deadlines under load, D5 and Scope boundary"
+    evidence: >-
+      The rule-shortening route still names whoever IN-FORCE.md will name and supplies no receiving unit. The
+      pre-merge route names ci-tiered-portability-gating but measures loss only against today's workflow.
+      ci.yml runs its cross-platform pair on schedule or dispatch, while DEV-RULES.PROJECT requires manual
+      phase-close dispatches for qualifying changes. store-ref-bursts.test.ts sets WRITERS=20 and synchronizes
+      them at a ready/resume barrier. D2 commits to scaling concurrency and leaves the preservation of that
+      evidence to TSCH to state.
+    rationale: >-
+      The cause is treating referral as a scoped handoff. Name the receiver that holds the rule edit if it is
+      actually routed, and record the lack of automatic pre-merge feedback for qualifying changes until the gating
+      unit delivers it. For the burst route, say where the fixed twenty-writer evidence stays or explicitly record
+      the coverage lost until it returns. The supplied records do not establish the receiving scopes of TSCH,
+      ci-tiered-portability-gating or store-cross-call-sharing.
+    fails: "Closure (F14), propagation and completeness, and the binding route-out rule."
+  - title: The timeout residue retains the old reverse-straddler count
+    severity: minor
+    locus: "review-input/timeout-residue-48270535003.md § Counts"
+    evidence: >-
+      The residue still says 34. Its listed breakdown sums to 35, and review-probes/fold-evidence.py independently
+      counts 35 prev=timeout rows in buckets-48270535003.json.
+    rationale: >-
+      The cause is leaving the number in the handoff evidence when deleting it from the draft. The draft and
+      residue both assign all reverse straddlers to this unit. This is a correction for the spec and build.
+    fails: "Closure (F16) and propagation and completeness."
+  - title: A second cutoff still reads as conclusive proof of a hang
+    severity: minor
+    locus: "draft-v2.md D2 Hangs come here"
+    evidence: >-
+      call-limit.ts and vitest-controller-fixture.ts permit a nested child to be stopped at 90 seconds on Windows.
+      The residue shows the 13 local-vitest-related cases hitting the case limit, and full-portability.yml has an
+      independent 150-minute job cap. These timers record a cutoff without measuring progress.
+    rationale: >-
+      The cause is equating a timer expiry with a diagnosis. The handoff trigger can stay as approved. State that
+      the lifted-limit run can still mistake slow or unobserved progress for a hang, that the frequency is unknown
+      from the supplied runs, and that a focused run with progress observations can resolve it. This is a correction
+      for the spec and build.
+    fails: "Closure (F21) and behavioral grounding under the stated-limit rule."
+  - title: The backing-pointer capture overstates what the failed assertion proves
+    severity: minor
+    locus: "side-records-after.md capture 574bc228, Observation"
+    evidence: >-
+      The measured case fails on string equality at store-ref-follow-copy-handoff.test.ts:138 after the command
+      returns ok at line 127. The focused source-paths.mjs probe runs the quote logic from parseArcConfig and shows
+      the doubled string from JSON quoting, the correct string from single quoting, and the same drive path after
+      Node's win32.normalize of the doubled string.
+    rationale: >-
+      The cause is inferring a failed path lookup from a different spelling. The fixture write still needs repair.
+      The residual capture should describe the observed spelling and establish what the real transport does with it
+      before claiming that the destination does not exist. This is a correction for the spec and build.
+    fails: "Behavioral grounding."
+
+withstood:
+  - >-
+    Moving the shared proof ahead of merge is feasible. ci.yml's run_full_portability_pair dispatch and
+    full-portability.yml both use full-portability-shard for 14 Windows and nine macOS shards, and both run
+    the timing reports separately. DEV-RULES.PROJECT explicitly gives that diagnostic dispatch measurement
+    status and requires a separate ordinary hosted run for attestation.
+  - >-
+    The Linux proof now specifies a plain dispatch at each nightly head and requires the integration and E2E
+    jobs to pass. The integration and e2e job predicates in ci.yml admit a dispatch and omit main pushes.
+    The timing jobs have their own routed boundary.
+  - >-
+    D5 retains the phase-close rule on ancestral baselines, intervening paths and differing failure text.
+    A clean nightly therefore gives no automatic attribution to a later red dispatch.
+  - >-
+    The new S10 launcher split is grounded for its three named files. The extracts contain 32 direct
+    validate-links.sh launch failures and five npm.cmd launch failures. The separate integration/scripts
+    validator already uses execFileAsync with bash, and the two npm suites launch the actual workspace command.
+  - >-
+    The per-file cut now applies the Errand boundary and keeps the promoted unit's cases on the verification list.
+    run-errand.md applies that boundary at admission, including work that needs a durable plan or recorded design.
+  - >-
+    The Dependabot correction reached D6 and the receiving stub. dependabot.yml configures grouped monthly
+    GitHub Actions updates with a seven-day cooldown. Merge 5569f3918d confirms that #1215 was a Dependabot PR.
+
+verdict: "The fold partly resolves pass 1. Material gaps remain in the landing set, the proof and the handoffs. Fold-scope independent runner. No session files loaded. The supplied records establish the dependency stub's scope and leave the other receiving unit records unverified."
