@@ -292,15 +292,15 @@ that 4.1 assigns to a later batch's heading rename stays for that batch.
   § Existing uses of the new terms). The planning strategy's "New work item" label was already gone. Commit
   `2acf47050b`.
 
-### `[ ]` **4.2 Prose: definitions, rules, briefs, templates and skills — § 1**
+### `[x]` **4.2 Prose: definitions, rules, briefs, templates and skills — § 1**
 
 - _Goal:_ `AGENT-BRIEF.ARC` § Vocabulary defines "Design unit", "Work item" and the errand as § 1 words them. The
   shipped briefs, rules, READMEs, templates, skills, hooks and the comments in shipped scripts and configuration read in
   the decided terms.
 
-    - `[ ]` 4.2.a The briefs, starting with the definitions
+    - `[x]` 4.2.a The briefs, starting with the definitions
 
-    - `[ ]` 4.2.b Rules, READMEs, templates, skills, hooks, shipped scripts and configuration comments
+    - `[x]` 4.2.b Rules, READMEs, templates, skills, hooks, shipped scripts and configuration comments
 
 - _Outcome:_ § Vocabulary defines all three terms, and the files 4.1 assigned here follow. Placeholders such as
   `{wu-name}` are spelled out too, which § 1 implies but no list named. `template-tasks.md`'s member-verifier line
