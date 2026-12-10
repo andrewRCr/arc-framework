@@ -12,7 +12,7 @@
 
 - **State:** maturing. Re-measured at the 2026-12-09 nightly. The shape follows the Owner's 2026-12-07 split, and the
   Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and D2's two rules with TSCH at 8:11 am CT. The
-  design review's first pass was folded at 8:36 am CT, and its first fix check at 7:23 am CT on 2026-12-10.
+  design review's first pass was folded at 8:36 am CT, and its two fix checks at 7:23 and 7:43 am CT on 2026-12-10.
 - **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
   resolved-path comparison against Git's worktree listing. Nothing has to be invented, so not `Novel`.
@@ -52,16 +52,16 @@ report records as `STACK_TRACE_ERROR`, or a helper's own process limit (`runScri
 - **Timeouts** go to `test-suite-contention-hardening`, by file and case: 186 Windows cases plus the
   `markdown-file-lint` hook, and 10 macOS cases. 27 Windows cases stay here: they timed out on 12-09 but failed a
   non-timeout assertion on 12-08, so each carries a platform defect. The cases that went the other way stay here too.
-  TSCH gets any of these straddlers back only if it still times out after this unit's fix (D2).
+  D2 says which unit owns a timeout.
 
 ### Causes (Windows, non-timeout)
 
-Counts are upper bounds: case-level failure messages, with the 2026-12-07 triage's per-file labels filling gaps. A
-message or a temporary-directory name does not decide a bucket: the spec confirms each case's bucket from the call
-that fails, and moves a case whose failing call is elsewhere. The per-case list, kept with the measurement evidence,
-assigns each case as this table does.
-The shared causes, S1–S8 and S10, are this unit's landing set. S3b counts toward it only if the spec confirms it
-follows from S3.
+Counts are upper bounds that size the work: case-level failure messages, with the 2026-12-07 triage's per-file labels
+filling gaps. Neither a bucket here nor the per-case list kept with the measurement evidence decides what this unit's
+landing must clear. The spec builds that **landing list** from source: for each shared fix, S1–S8 and S10, every failing
+case, and every suite that fails before its cases run, whose failing call reaches what the fix changes. S3b's cases join
+it if the re-read after S3 shows they follow from S3 (step 1). Every other non-timeout failure, macOS's included, goes to
+the per-file queue (step 3).
 
 | #   | Cause                                                                                      | Cases | Files | Fix point                                                                                                                                                                                                                                                   |
 | --- | ------------------------------------------------------------------------------------------ | ----: | ----: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,11 +84,11 @@ whatever Git lists, so they prove nothing on Windows. The spec selects them from
 resolved-path comparison (`toForwardSlash` or `registersCheckout`). The two `store-ref-push-listing` cases that fail on
 a lock refusal are not spelling and go per file.
 
-S4 also takes the backing-pointer writes. `store-ref-follow-copy-handoff.test.ts`, `helpers/store/follow-account.ts`
-and `helpers/store/leave-source.ts` write `storage.backing_repository` as `JSON.stringify(path)`, a JSON-escaped path
-in double quotes. `parseArcConfig` (`src/lib/config/index.ts`) strips the quotes and keeps the escapes, so the path
-reads back with doubled backslashes. The fixtures write the pointer single-quoted, as `writeBackingRepository`
-(`src/lib/config/status-reader.ts`) does.
+S4 also takes the backing-pointer writes: every fixture that writes `storage.backing_repository` as
+`JSON.stringify(path)`, a JSON-escaped path in double quotes, such as `helpers/store/follow.ts` and
+`store-ref-follow-copy-handoff.test.ts`. `parseArcConfig` (`src/lib/config/index.ts`) strips the quotes and keeps the
+escapes, so the path reads back with doubled backslashes. The fixtures write the pointer single-quoted, as
+`writeBackingRepository` (`src/lib/config/status-reader.ts`) does.
 
 The shared helper fixes, the single fake writer (S3) included, are tactical fixture choices: ADR `none`.
 
@@ -125,16 +125,14 @@ sets.
 
 1. **Shared fixes,** ordered by cases cleared per helper changed: S1, S2, S3 (then re-read S3b), S10, S4's helper and
    assertion fixes, S5, S6, S7, S8. Each fix touches its helper and its adopting files only.
-   - **`naming-conventions`:** the build may start before that unit's rename sweep lands. It re-reads open branches'
-     changes to its files at pickup and before each push. A file that `naming-conventions`' branch changes waits for the
-     sweep to land, after which the build merges `main` in. Where such a file carries shared-cause cases, as some do now,
-     this unit's landing waits with it (D1).
+   - **`naming-conventions`:** neither unit waits for the other. Whichever lands second merges `main` in and resolves any
+     conflict there. If that is this unit, its landing run is at the merged head (D1).
 2. **Re-measure** at the first complete nightly containing the merge (§ Evidence). The queue's first Errand owns it:
    it classifies the unclassified remainder per file, since the shared fixes will clear part of it, and turns any
    shared-cause case still failing into a per-file Errand.
 3. **Per-file Errands** on disjoint file sets:
-   - **Overlap check:** at cut time, against every live branch and every live unit's task list. A file that
-     `naming-conventions`' branch changes waits for its sweep to land, as in step 1.
+   - **Overlap check:** the Errand workflow's own, at launch. It advises and does not block: whichever change lands
+     second merges `main` in.
    - **Review-area files** are fixed now unless `review-orchestration-right-sizing`'s build deletes the test outright.
      A test that build rewrites carries the fix with it. Holding them would keep Windows `main` red until that build
      lands, weeks out.
@@ -159,8 +157,8 @@ The other held Windows Errands are product changes that no failing nightly case 
 ### Overlap (2026-12-09)
 
 - **Open code branches:** PR #1493 (`portability-verdict`), the only one touching a failing file, merged on 2026-12-09.
-- **`naming-conventions`:** Active. Its branch's rename sweep is still growing and already changes files that fail here,
-  some with shared-cause cases, such as `readiness-store` (S1) and `lifecycle-verbs` (S2). Step 1 sets the order.
+- **`naming-conventions`:** Active. Its rename sweep changes a dozen shared-cause test files, a few renamed lines in each,
+  so a few small conflicts are likely. Neither unit waits (step 1).
 - **`review-orchestration-right-sizing`:** its Part 1 rewrites or deletes the tests that assert Candidate state on
   singleton and Errand paths. 42 failing files with ~297 cases are review-area suites. Its build is weeks out, so these
   are fixed now (step 3).
@@ -171,29 +169,22 @@ The other held Windows Errands are product changes that no failing nightly case 
 Which run proves what, and who reads it.
 
 - **This unit's landing (D1):** a whole-suite pair dispatch at the pull request's head (`run_full_portability_pair`),
-  showing the shared causes' cases at zero. It is a measurement run and attests nothing for verification.
+  clearing the landing list (§ Causes). It is a measurement run and attests nothing for verification.
 - **The re-measure:** the first complete nightly containing the merge, read by the queue's first Errand.
-- **A per-file Errand's fix:** its own named-file run (`portability_files`). A straddler that times out in it is rerun
-  alone (D2).
+- **A per-file Errand's fix:** its own named-file run (`portability_files`).
 - **Linux:** a `ci.yml` dispatch at the nightly's head with no diagnostic inputs, its integration and E2E jobs passing.
   A push run skips both, and `ci.yml`'s own schedule runs only on Mondays.
-- **What a run counts for:** only what it shows unambiguously, from each shard's report of the last attempt that ran that
-  shard, the timing jobs included, and each case's own executed outcome. Anything else is read again, with a rerun of the
-  file (a few minutes) or its shard where needed, and counts as neither cleared nor excluded until that reading settles
-  it. That covers a missing or earlier-attempt report, a case that did not run and is not a platform skip (D3), repeated
-  names whose occurrences cannot be told apart, a straddler that timed out before its asserting line, and failure text
-  that differs from the recorded one.
-- **Timeouts other than a straddler's** are TSCH's and excluded (D3), not read again. A handed-over hook timeout takes its
-  failed file and the cases it skipped with it, so it does not count as a suite-level failure.
+- **Reading a run:** a case is cleared only by running and passing. Whatever a run leaves unclear is read again before it
+  counts as cleared or excluded, usually with one named-file rerun, a few minutes. The spec sets the reading steps for
+  each kind of run. D2 covers a timeout.
 
 ## Decisions
 
 Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
 
 - **D1 — Delivery shape.** This unit's pull request carries the shared fixes. It lands on a whole-suite pair run at its
-  head showing the shared causes' cases at zero (§ Evidence). The per-file Errands then run as a queue, which the
-  queue's first Errand writes at the re-measure. The queue's last item is a verification Errand that confirms D3's
-  criterion.
+  head that clears the landing list (§ Evidence). The per-file Errands then run as a queue, which the queue's first
+  Errand writes at the re-measure. The queue's last item is a verification Errand that confirms D3's criterion.
     - The gain: a change of a few thousand lines lands early, and the Errands start sooner. The cost: the unit closes
       before `main` is green, so the queue carries the end goal.
     - Set aside: keeping the unit Active until every Errand lands, with its own pull request last. That costs a
@@ -201,9 +192,14 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
     - Also set aside: one pull request for everything. It reverses the parallel split, and its forecast passes the size
       mark.
     - ADR: `none`, a temporary delivery choice for this unit.
-- **D2 — The timeout straddlers** stay here, as `test-suite-contention-hardening` agreed: the straddlers above, both
-  ways. A straddler that times out in the run meant to prove its fix proves nothing: it is rerun alone, and returns to
-  TSCH only if it times out there too (§ Evidence). ADR: `none`, a temporary boundary between two units.
+- **D2 — Who owns a timeout.** TSCH does, unless the case is this unit's: one of its non-timeout failures, a straddler
+  (either way, § Measurement), or a hang TSCH returned here (Owner, 7:43 am CT 2026-12-10). ADR: `none`, a temporary
+  boundary between two units.
+    - **This unit's case that times out** is rerun alone. If it passes there, its fix is proven, and the timeout under
+      load is TSCH's. If it times out there too, TSCH takes the timeout and the case stops holding this unit's landing
+      (D1), but its fix stays unproven. The verification Errand keeps it on its list until it has run and passed, so D3
+      is not met without it. If its assertion fails once it can run, it is a non-timeout failure again and goes to the
+      per-file queue. A returned hang stays here until it passes.
     - The two rules below were agreed with TSCH and approved by the Owner at 8:11 am CT.
     - **Hangs come here.** `test-suite-contention-hardening`'s build runs the nightly once with every limit lifted by a
       large factor. A handed-over case that still does not finish is a hang, a defect, and joins this unit's scope: its
@@ -212,22 +208,23 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
       names the timer that ended it: the case limit, a helper's process limit, or the shard's 150-minute cap.
       `local-vitest-related`'s 13 cases are the likely first: they end at exactly 90 s on Windows, where macOS runs them
       in about 8 s. They stay with TSCH until that run (agreed with TSCH, 7:57 am CT 2026-12-09).
-    - **Deadlines under load go back.** A failure whose cause is a product deadline under load, such as the twenty-clone
-      burst cases' 120 s sync deadline (`cc741dc1`), returns to TSCH even when its message is not a timeout. TSCH's fix
-      is scaling the case's concurrency to the runner, and where the twenty simultaneous publishers stay covered is
-      TSCH's to state. Those cases stay red until that fix lands.
+    - **Deadlines under load go back.** A failure whose cause is a product deadline under load, such as the 120 s sync
+      deadline the twenty-clone burst cases can reach (`cc741dc1`), goes to TSCH even when its message is not a timeout.
+      TSCH's draft holds the fix and where that load stays covered. Nothing is lost now: those cases passed on both
+      measured nights.
 - **D3 — Criteria.**
     - **Pass:** on three consecutive nightlies, Windows and macOS have zero non-timeout failures and zero suite-level
       failures, and a `ci.yml` run at each nightly's head passes on Linux, each run counted under § Evidence. Three
-      nights matches the 12-07 "steady" definition.
-    - **Exclusions:** timeouts (TSCH's), the failures handed back to TSCH as deadlines under load (D2), and the cases of
-      each captured defect, listed by capture until that defect is fixed. A case is excluded only while its recorded
-      failure text is the excluded failure's own; with other text it is read again (§ Evidence). Stated limit: while a
-      captured defect stands, its failing assertion can hide a later regression in the same case; how often is unknown,
-      and it closes when the capture is fixed. Hangs TSCH routes here count once routed (D2; the Owner, 8:11 am CT).
+      nights matches the 12-07 "steady" definition. Every case D2 left unproven has also run and passed.
+    - **Exclusions:** timeouts TSCH owns (D2), a hook timeout with the file and cases it took down included; the failures
+      handed back to TSCH as deadlines under load (D2); and the cases of each captured defect, listed by capture until
+      that defect is fixed. A case is excluded only while its recorded failure text is the excluded failure's own; with
+      other text it is read again (§ Evidence). Stated limit: while a captured defect stands, its failing assertion can
+      hide a later regression in the same case; how often is unknown, and it closes when the capture is fixed. Hangs TSCH
+      routes here count once routed (D2; the Owner, 8:11 am CT).
     - **Skips:** the platform-skip count changes only by the skips S9 names and any S7 skip D4's probe forces.
     - **Proof:** the nightly run IDs and the Linux runs at their heads.
-    - **This unit's own landing:** the shared causes' cases at zero on a whole-suite pair run at its head (D1).
+    - **This unit's own landing:** the landing list cleared on a whole-suite pair run at its head (D1).
     - ADR: `none`, this unit's own success criteria.
 - **D4 — Platform skips** only where the filesystem cannot represent the case (a newline in a filename, case-only
   directory names), each named with its reason. For unreadability (S7), the fixture denies read access with an ACL
@@ -288,13 +285,13 @@ The draft's module-graph facet went to the personal inbox as Errand capture `6d0
 
 ## Unknowns and Assumptions
 
-| Unknown                                                                     | Resolved by                                                   | When                                             |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------ |
-| Whether S3b is downstream of S3                                             | This unit                                                     | After S3, a routed run                           |
-| Which failing review-area tests RORS's Part 1 deletes outright              | This unit, reading that spec's Part 1                         | Spec                                             |
-| Which failing files NC's sweep touches                                      | This unit, against `naming-conventions`' branch and task list | Shared-fix pickup, each push, and the Errand cut |
-| Whether an ACL gives S7 a file denial, a listing denial and a clean restore | This unit, by a `desktop-windows` probe                       | Spec                                             |
-| The ~347 unclassified cases                                                 | This unit's first Errand, per file                            | The re-measure                                   |
+| Unknown                                                                     | Resolved by                             | When                   |
+| --------------------------------------------------------------------------- | --------------------------------------- | ---------------------- |
+| Whether S3b is downstream of S3                                             | This unit                               | After S3, a routed run |
+| Which failing review-area tests RORS's Part 1 deletes outright              | This unit, reading that spec's Part 1   | Spec                   |
+| Which cases each shared fix must clear (the landing list)                   | This unit, from source                  | Spec                   |
+| Whether an ACL gives S7 a file denial, a listing denial and a clean restore | This unit, by a `desktop-windows` probe | Spec                   |
+| The ~347 unclassified cases                                                 | This unit's first Errand, per file      | The re-measure         |
 
 Assumption: the nightly's Windows and macOS images stay as they are (`windows-latest`, `macos-latest`). An image
 change can add or clear failures; the three-night criterion reads that as a new measurement.
@@ -304,8 +301,9 @@ change can add or clear failures; the three-night criterion reads that as a new 
 Each item routed out names a receiver that holds it, what the project loses meanwhile, and when it returns.
 
 - **Timeouts** → `test-suite-contention-hardening`, which plans from the residue by file and case and holds it in scope.
-  Loss: none here, since this unit's criteria exclude them. They return through TSCH's landing, except a case its
-  lifted-limit run shows hung, which comes back here (D2).
+  Loss: none here, since this unit's criteria exclude them, apart from the cases D2 leaves unproven, which hold D3 until
+  they pass. They return through TSCH's landing, except a case its lifted-limit run shows hung, which comes back here
+  (D2).
 - **Product defects** found in tests → captured and ranked by `project-manager.ARC`, never folded into a fixture fix.
   Loss: their cases stay red, listed by capture. They return when each capture runs.
 - **Relevance-gated pre-merge platform signal** → `ci-tiered-portability-gating` (provisional), whose Purpose holds it
@@ -326,8 +324,8 @@ Each item routed out names a receiver that holds it, what the project loses mean
     - the inbound pass, with the list empty;
     - the design review's first pass: 22 findings fixed (Owner, 8:36 am CT 2026-12-09), adding § Evidence and S10 and
       re-cutting S3, S4, S6 and S8;
-    - its first fix check: 12 findings fixed and one rejected (Owner, 7:23 am CT 2026-12-10), replacing § Evidence's
-      counting list with one rule and adding capture `0b1516d6`.
+    - its two fix checks (Owner, 7:23 and 7:43 am CT 2026-12-10), which added capture `0b1516d6`, then cut § Evidence,
+      the per-case list and the `naming-conventions` order back to one rule each.
 - **Open:** none for the draft. The unknowns above resolve at spec or at the Errand cut.
 - **Next:** the design review's next looks as the Owner approves them, the readiness check, then create-spec.
 - **Dropped in this rewrite:** the 2026-06-27 matrix-generalization plan, which #1452's nightly delivered, and the
