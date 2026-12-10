@@ -144,3 +144,16 @@
   it lands after `store-format-boundary` is in `main`.
 - _Captured during:_ project-manager.ARC's relay of DRC's re-scope decision, 2026-12-09.
 
+### `[ ]` **Drop the wait for `store-format-boundary` in `fbedda92`**
+- _Shapes:_ `` the inbound entry `fbedda92` ``
+- _Created:_ `2026-12-10`
+- _Id:_ `7401900e`
+
+- _Observation:_ On 2026-12-10, 8:13 am CT, the Owner changed `frontline-lane-removal`'s charter: no version boundary, no reset and no
+  `store-format-boundary` unit. A change to a stored machine record keeps reading what older builds wrote and tells shapes
+  apart by content. What it cannot keep reading becomes a new kind, on paths no existing kind matches, and the old kind
+  stays registered with no readers. In-flight records never move or change kind. `fbedda92`'s
+  last sentence has this unit's layer-3 deletion land after that boundary, which will not exist.
+- _Approach:_ read `fbedda92` without that wait. If the deletion removes a stored shape, it follows the rule above.
+- _Captured during:_ project-manager.ARC's follow-through on that decision
+
