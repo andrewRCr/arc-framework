@@ -538,5 +538,5 @@ All items must be `[x]` or `[~]` (with annotations) before running archive. Any 
 [amend-design]: ../../../system/workflows/arc/supplemental/amend-design.md
 [amend-design-placement]: ../../../system/workflows/arc/supplemental/amend-design.md#placement-of-revision-work
 [arc-methods-tf]: ../../../system/methods/test-sequencing.md
-[template-tasks]: ../../templates/arc/work-unit/template-tasks.md
+[template-tasks]: ../../templates/arc/design-unit/template-tasks.md
 [work-org-wu-headers]: strategy-work-organization.md#wu-artifact-headers

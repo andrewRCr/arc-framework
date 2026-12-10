@@ -14,7 +14,7 @@ import { scanTaskListSegmentation } from "../task-list/segmentation.js";
 
 /** Canonical package fixture whose task examples define the shipped shape. */
 export const CANONICAL_TASK_DESCRIPTOR_FIXTURE =
-  "packages/arc-framework/arc/reference/templates/arc/work-unit/template-tasks.md";
+  "packages/arc-framework/arc/reference/templates/arc/design-unit/template-tasks.md";
 
 /** Result of validating the complete selected worktree descriptor surface. */
 export interface WorktreeTaskDescriptorLintResult {

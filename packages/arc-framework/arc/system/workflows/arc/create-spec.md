@@ -332,10 +332,10 @@ Run [generate-tasks.md](generate-tasks.md) when ready — it consumes this spec 
 [assess-draft-readiness]: ../../methods/assess-draft-readiness.md
 [adr-methodology]: ../../../reference/strategies/arc/strategy-adr-methodology.md#proposed
 [spec-review]: ../../methods/spec-review.md
-[template-spec-brief]: ../../../reference/templates/arc/work-unit/spec/template-spec-brief.md
-[template-spec-outline]: ../../../reference/templates/arc/work-unit/spec/template-spec-outline.md
-[template-spec-detailed-prd]: ../../../reference/templates/arc/work-unit/spec/template-spec-detailed-prd.md
-[template-spec-detailed-rfc]: ../../../reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md
+[template-spec-brief]: ../../../reference/templates/arc/design-unit/spec/template-spec-brief.md
+[template-spec-outline]: ../../../reference/templates/arc/design-unit/spec/template-spec-outline.md
+[template-spec-detailed-prd]: ../../../reference/templates/arc/design-unit/spec/template-spec-detailed-prd.md
+[template-spec-detailed-rfc]: ../../../reference/templates/arc/design-unit/spec/template-spec-detailed-rfc.md
 [activate-work-unit]: work-unit-lifecycle/activate-work-unit.md
 [integrate-work-unit]: work-unit-lifecycle/integrate-work-unit.md
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md

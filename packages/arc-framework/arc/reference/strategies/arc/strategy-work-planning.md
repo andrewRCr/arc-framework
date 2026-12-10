@@ -342,7 +342,7 @@ course-correction is still cheap.
 [activate-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/activate-work-unit.md
 [resolve-planning-depth]: ../../../system/methods/resolve-planning-depth.md
 [classify-design-unit]: ../../../system/methods/classify-design-unit.md
-[template-draft]: ../../templates/arc/work-unit/template-draft.md
+[template-draft]: ../../templates/arc/design-unit/template-draft.md
 [adr-methodology]: strategy-adr-methodology.md
 [process-loop]: ../../../system/workflows/arc/process-task-loop.md
 [adversarial-review]: ../../../system/methods/adversarial-review.md

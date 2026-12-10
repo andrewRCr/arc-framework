@@ -340,7 +340,7 @@ For each parent task, fill in the body:
   `notes-{name}.md` § Parser edge cases, `research-{name}.md` § Prior art, or
   `strategy-work-organization.md` § Cheap-branch path). Use it only for task-specific required context too
   large, volatile, or cross-cutting to inline. Prefer project/team domain docs, notes, research, or domain rules;
-  cite ARC-supplied strategies only when the task directly works in that strategy's domain. Do not add context
+  cite ARC-supplied strategies only when the task directly works in that strategy's domain. Add no context
   pointers for generic test sequencing or project testing standards; `test-sequencing` and `testing-standards` load
   through the planning/execution methods.
 
@@ -650,7 +650,7 @@ Activation can be deferred if planning ahead. Activate when implementation is ab
 [task-list-formatting]: ../../../reference/strategies/arc/strategy-task-list-formatting.md
 [task-audit]: ../../methods/task-audit.md
 [spec-review]: ../../methods/spec-review.md
-[template-tasks]: ../../../reference/templates/arc/work-unit/template-tasks.md
+[template-tasks]: ../../../reference/templates/arc/design-unit/template-tasks.md
 [activate-work-unit]: work-unit-lifecycle/activate-work-unit.md
 [source-grounding]: ../../methods/source-grounding.md
 [verification-review]: ../../methods/verification-review.md#author-criteria-walk

@@ -222,7 +222,7 @@ describe("shipped install claims", () => {
             templatePath: `system/methods/${name}.md`, classification: "Configurable",
           }));
           expect(installed).not.toContainEqual(expect.objectContaining({
-            templatePath: "reference/templates/arc/work-unit/template-pull-request.md",
+            templatePath: "reference/templates/arc/design-unit/template-pull-request.md",
           }));
         }
       }

@@ -98,7 +98,7 @@
     },
     "reference/strategies/arc/strategy-task-list-formatting.md": {
       "classification": "Framework",
-      "pristine_hash": "82a8d16201341211a0ffe11ac33194990a0f9963fa9ad68f89a6ac562791a481"
+      "pristine_hash": "5822cf3a60b6f733b87e51f67c15256d4f55833491335dee0b550d0debe72e30"
     },
     "reference/strategies/arc/strategy-team-coordination.md": {
       "classification": "Framework",
@@ -110,7 +110,7 @@
     },
     "reference/strategies/arc/strategy-work-planning.md": {
       "classification": "Framework",
-      "pristine_hash": "b0fd626aac5fd4fdf4872db97d1cc4f587b9b13a940d1175e38b5ce9a4aa2e80"
+      "pristine_hash": "5ced2537dd8372441bd77215ac0bbf2f04af4defec68acfcfd7cedf1b45cdccf"
     },
     "reference/strategies/arc/strategy-workflow-authoring.md": {
       "classification": "Framework",
@@ -134,7 +134,7 @@
     },
     "reference/templates/arc/README.md": {
       "classification": "Framework",
-      "pristine_hash": "b1a841d087edcbf1011c1d141f09a0d1af9db603c69c27f225d604d83632a39b"
+      "pristine_hash": "b3bc88661bba61c4c2696c13b25d2a914874196ce0af810b9dafcea21020de8f"
     },
     "reference/templates/arc/template-adr.md": {
       "classification": "Framework",
@@ -152,31 +152,31 @@
       "classification": "Framework",
       "pristine_hash": "72f4605a3272150aa504df0148c19543bc2f8bfc9f65ec7e7261828871ad1a22"
     },
-    "reference/templates/arc/work-unit/spec/template-spec-brief.md": {
+    "reference/templates/arc/design-unit/spec/template-spec-brief.md": {
       "classification": "Framework",
       "pristine_hash": "d0796c6a57e2edc570947eaf361c3ecec07887646056e9dc3ad0af10d840b737"
     },
-    "reference/templates/arc/work-unit/spec/template-spec-detailed-prd.md": {
+    "reference/templates/arc/design-unit/spec/template-spec-detailed-prd.md": {
       "classification": "Framework",
       "pristine_hash": "915ec55defa5835e7eca17730106ebd969ee28aba3ae17ad776629095fe8692c"
     },
-    "reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md": {
+    "reference/templates/arc/design-unit/spec/template-spec-detailed-rfc.md": {
       "classification": "Framework",
       "pristine_hash": "dc4c25a8722b39e98707055438f3f78e5a09265af92877d80c2fcf291481b455"
     },
-    "reference/templates/arc/work-unit/spec/template-spec-outline.md": {
+    "reference/templates/arc/design-unit/spec/template-spec-outline.md": {
       "classification": "Framework",
       "pristine_hash": "5d769adf7cbb5ad17215e7d09a5212eb5f89e2e0e4eac4d773ce312d5f04cc5d"
     },
-    "reference/templates/arc/work-unit/template-cohort.md": {
+    "reference/templates/arc/design-unit/template-cohort.md": {
       "classification": "Framework",
       "pristine_hash": "cbea40a67f79d5d52f6825d0a1801017e76eed34a56ff4519a543e0fd221854d"
     },
-    "reference/templates/arc/work-unit/template-draft.md": {
+    "reference/templates/arc/design-unit/template-draft.md": {
       "classification": "Framework",
       "pristine_hash": "6a5a148698aa1ef6a0fef9120f5bb450d3f8b40881756891fe1755731b198cc0"
     },
-    "reference/templates/arc/work-unit/template-tasks.md": {
+    "reference/templates/arc/design-unit/template-tasks.md": {
       "classification": "Framework",
       "pristine_hash": "2bcccaba808c9385724ab3de034eb626d4800b07cfe4eb366dda60e5d84fa646"
     },
@@ -498,15 +498,15 @@
     },
     "system/workflows/arc/create-spec.md": {
       "classification": "Framework",
-      "pristine_hash": "a05dd61933e9831cdcfab7484a7ad9a7c69ae3b354238cfa38b61757be283062"
+      "pristine_hash": "fad93ea766dc8143254a7630b9c02884c473140257202d418668525402daa33c"
     },
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
-      "pristine_hash": "c5102651bab8cdf3d4c87c41c2b1b1b6d8f22dd688be1b6a2e9a4b99452cc416"
+      "pristine_hash": "e5a4522db619317a7f285e3777a05e4d49c4a0502eaf154b57f42e7c59465f2c"
     },
     "system/workflows/arc/generate-tasks.md": {
       "classification": "Framework",
-      "pristine_hash": "1258cd41a0fb0548329e7ea29893a4d7028c3aa6f90e68c098b0a4412f1e73c0"
+      "pristine_hash": "2fb06f1b1310a815c05d7e64048c7b5ad863529553483a339ac2309bac0166ac"
     },
     "system/workflows/arc/initial-setup/01_verify-and-configure.md": {
       "classification": "Framework",

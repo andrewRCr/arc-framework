@@ -305,7 +305,7 @@ describe("prepublication workflow boundary", () => {
   });
 
   it("retires the old template from both copies, installation, and shipped references", async () => {
-    const legacy = "reference/templates/arc/work-unit/template-pull-request.md";
+    const legacy = "reference/templates/arc/design-unit/template-pull-request.md";
     for (const root of ROOTS) {
       await expect(readFile(resolve(root, legacy), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
     }

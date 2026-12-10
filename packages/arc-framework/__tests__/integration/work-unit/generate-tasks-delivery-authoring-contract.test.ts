@@ -217,7 +217,7 @@ describe("generate-tasks delivery authoring contract", () => {
   it("teaches the member verifier shape in every shipped task-authoring reference", () => {
     const suffix = "— validate criteria at member scope";
     const references = [
-      "arc/reference/templates/arc/work-unit/template-tasks.md",
+      "arc/reference/templates/arc/design-unit/template-tasks.md",
       "arc/reference/strategies/arc/strategy-task-list-formatting.md",
     ];
 

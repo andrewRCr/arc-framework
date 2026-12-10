@@ -256,7 +256,7 @@ planning-depth level is never recorded.
 [classify-design-unit]: ../../methods/classify-design-unit.md
 [assess-boundary-fit]: ../../methods/assess-boundary-fit.md
 [assess-draft-readiness]: ../../methods/assess-draft-readiness.md
-[template-draft]: ../../../reference/templates/arc/work-unit/template-draft.md
+[template-draft]: ../../../reference/templates/arc/design-unit/template-draft.md
 [source-grounding]: ../../methods/source-grounding.md
 [route-discovered-work]: ../../methods/route-discovered-work.md
 
