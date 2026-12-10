@@ -190,6 +190,10 @@ of the range, so the closes below still wait for the range's report, and pushes 
 | 2.2  | `151e916ee4`               | `arc task close 2.2 --commit 151e916ee4`                                   |
 | 2.3  | `4679129d4f`               | `arc task close 2.3.a 2.3.b 2.3.c --commit 4679129d4f`                     |
 | 3.1  | `08d5e6c696`               | `arc task close 3.1 --commit 08d5e6c696`                                   |
+| 3.2  | `eeda6a995d`               | `arc task close 3.2 --commit eeda6a995d`                                   |
+| 3.3  | `7f84a998a1`               | `arc task close 3.3 --commit 7f84a998a1`                                   |
+| 3.4  | `465058e1c3`               | `arc task close 3.4 --commit 465058e1c3`                                   |
+| 3.5  | `5ee2a6ef06`               | `arc task close 3.5 --commit 5ee2a6ef06`                                   |
 
 **Phases 1 and 2's platform run.** The branch is pushed at `4679129d4f`, and CI run `48556066078` takes both phases'
 files on Windows and macOS (rule 11); its result goes in the range's report, read against `main`'s nightly results by
@@ -200,25 +204,35 @@ files for Phase 1 and 183 for Phase 2. Their union, 486 files, passes the 32,000
 `unit/lib/store/kinds/review/`, `unit/work-unit/verbs/` and `unit/store/projection/` whole, which adds 84 unit test
 files. A second dispatch on the branch cancels one still running.
 
-**That run's macOS job failed 6 of 9,563 cases** at `4679129d4f`; its Windows job was still running when this was
-written. Read against `main`'s nightly run `48270535003`, the newest whose head is an ancestor of the branch:
+**That run's first attempt failed on both platforms** at `4679129d4f`. Read against `main`'s nightly run `48270535003`,
+the newest whose head is an ancestor of the branch:
 
-- **Pre-existing:** `store-session-personal-reconcile.e2e.test.ts`, "refuses changed supporting prose before writing…",
-  fails there with the same text. It passed in the next nightly, `48514273673`, so it is intermittent on `main`.
-- **Timeouts, pending one rerun of the job:** two `candidate-lineage-settlement.e2e.test.ts` cases, "repeats the
-  settlement pass…" and "executes the persisted plan idempotently…", pass the 30 s limit here and there.
-- **This unit's by the rule, cause unknown:** `init.test.ts`, "installs a commit-msg hook accepted by the integrity
-  verifier", and two `markdown-file-lint.test.ts` cases on file names with pattern characters. All three pass in both
-  nightlies, and both files pass natively on `m4-mini-macos` at `08d5e6c696`. The hosted job ran on image
+- **Pre-existing:** 374 of the 391 failing Windows cases fail there too. On macOS,
+  `store-session-personal-reconcile.e2e.test.ts`, "refuses changed supporting prose before writing…", does, with the
+  same text.
+- **Timeouts, pending one rerun of the job:** 14 on Windows, in `candidate-lineage`, `store-ref-withdraw-entry-inverse`,
+  `errand`, `rename`, `session-envelope-compat` and `wu-reconcile`; two `candidate-lineage-settlement` cases on macOS.
+- **Beside those timeouts:** three more Windows cases in `candidate-lineage.test.ts`, which share a fixture with the
+  timed-out ones. A knock-on is suspected, not shown.
+- **This unit's by the rule, cause unknown:** on macOS, `init.test.ts`, "installs a commit-msg hook accepted by the
+  integrity verifier", and two `markdown-file-lint.test.ts` cases on file names with pattern characters. Both nightlies
+  pass them, and both files pass natively on `m4-mini-macos` at `08d5e6c696`. The hosted job ran on image
   `macos-26-arm64` `20261207.0551.1` and the nightlies on `20261130.0538.1`, so the image is suspected, not shown.
 
-Once the Windows job ends, rerun the run's failed jobs once, then settle the last two groups.
+Attempt 2, the one rerun of the failed jobs, started on 2026-12-10 at about 9:50 am CT. Its result settles the last three
+groups.
 
-**3.1's integration content run is incomplete.** `arc check run test:integration:content --range` passed shards 1–3 of 4
-twice and never launched shard 4 on `linux-box-host`: arc-offload refused it with "Prepared Git context changed", since
-the run's private copy of `.git` changed after it was prepared. That is a runner problem, not a test failure. The 39
-changed or fixture-reading test files passed by name, `framework-sync.test.ts` among them. The next batch's run covers
-the same range, so it supplies the missing shard.
+**The integration content check cannot launch every shard here.** arc-offload refuses shards of `arc check run
+test:integration:content` that it places on `linux-box-host` with "Prepared Git context changed", every time on
+2026-12-10. The same 687 files run as four lists through `arc-offload --runner <name> npm run -s test:file`, with the
+same pass and skip counts as the check's own shards. Tasks 3.1–3.5 are covered that way.
+
+**At the next merge of `main`,** #1501 conflicts in `lib/handoff/restate-candidates.ts`: `guidance.ARC` reports that it
+removes the `identity` input from the guard whose error this branch rewords. Check its suggested resolution against the
+code then.
+
+**A fresh session after 3.1 and 3.5 is not needed** unless a session compacted before the commit: a seed takes its load
+set from the build that writes it, so one written after the rebuild names the moved paths.
 
 **Operating notes for the range.**
 
