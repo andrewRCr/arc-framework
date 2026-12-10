@@ -429,3 +429,19 @@
   keep only that. No delivery path resumes from one. The rest of `d5a1e19f` stands.
 - _Captured during:_ project-manager.ARC's follow-through on `frontline-lane-removal`'s fourth design review
 
+### `[ ]` **Don't derive a member's reviewed or verified base from the current base in the rebuild**
+- _Shapes:_ `what carries a member's review and verification across a moved base`
+- _Created:_ `2026-12-10`
+- _Id:_ `65e18926`
+
+- _Observation:_ `projectGitCandidateApplicability` measures a Candidate's contribution from the merge base of the
+  baseline and the current base. If base takes in the first commits of the change and then reverts them, the proof reads
+  `mechanical-reapply` although part of the verified change is gone (`664c2c44`, reproduced 2026-12-10). The review proof
+  had the same defect until #1505. `review-orchestration-right-sizing` replaces the check for a singleton and an Errand
+  and leaves it in place for a stack member until this unit's rebuild. The Owner chose on 2026-12-10, 12:53 pm CT, not to
+  fix it separately; no stack is live.
+- _Approach:_ in the rebuild, measure a member from the base its review or verification recorded, as right-sizing's D1.3
+  does, and test base absorbing part of a member and then reverting it. If a stack would run before the member's check is
+  replaced, return this to the Owner first.
+- _Captured during:_ project-manager.ARC's placement of `664c2c44`
+
