@@ -8,7 +8,9 @@ import { CommanderError } from "commander";
 import { resolveGitCommonDir, type GitExec } from "./git/exec.js";
 import { createExecaGitExec } from "./git/process-executor.js";
 
-export const LOCAL_REVIEW_ROOT_SEGMENTS = ["arc", "review-gate", "materializations"] as const;
+const ARC_STATE_DIRECTORY = "arc";
+
+export const LOCAL_REVIEW_ROOT_SEGMENTS = [ARC_STATE_DIRECTORY, "review-gate", "materializations"] as const;
 
 const separator = String.raw`[\\/]`;
 const segment = String.raw`[^\\/]+`;
