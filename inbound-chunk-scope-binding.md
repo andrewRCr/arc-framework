@@ -18,5 +18,7 @@
   that never comes, and removing the record does not help, because `changeWindowReferences` still reads the trees in
   between.
 - _Approach:_ Restate rule 10 against the register's row. Choose series paths that no existing kind's pattern matches.
-  Consider landing the kind's registration on `main` ahead of its first write, which avoids the second limit.
-- _Captured during:_ `frontline-lane-removal`'s fourth design review (findings F9 and F10)
+  The first unit to add a kind brings the way back for a checkout frozen by an abandoned writer, before its first write:
+  if `planning-review-records` lands first, rely on what it brought; if this unit does, bring it here. Landing the
+  registration ahead of the first write prevents it for checkouts that have merged that `main`.
+- _Captured during:_ `frontline-lane-removal`'s fourth design review and its fix check
