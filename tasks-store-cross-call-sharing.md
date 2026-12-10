@@ -463,8 +463,8 @@ follow the store's size.
 
     - `[ ]` **2.8.e Stop re-reading at session start**
         - `createStoreUserReferencePrepareContext` ends with `revalidateLifecycleRecords`. That check moves to the
-          apply, which keeps it and its second one under its lock (`runPreparedUserReferenceReconcile`). The checks of §
-          2.8 that compare two reads stay as written and read the snapshot.
+          apply, which keeps it and its second one under its lock (`runPreparedUserReferenceReconcile`). The checks of
+          § 2.8 that compare two reads stay as written and read the snapshot.
         - `reconcile-revalidation-git-starts.test.ts` counts the check's starts at session start, and asserts instead
           that session start re-reads nothing.
         - Build `test-first` (one behavior at a time):
