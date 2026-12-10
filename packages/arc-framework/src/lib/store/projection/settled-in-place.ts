@@ -1,6 +1,5 @@
 /** A settled file whose record still renders to the bytes it holds stays in place; only its entry takes the record's version. */
 import { join } from "node:path";
-import { sameReference } from "../identity.js";
 import type { StoreRecord } from "../read.js";
 import { gitBlobId, type ObjectFormat } from "./blob-id.js";
 import { checkChange } from "./change-detection.js";
@@ -42,15 +41,8 @@ export async function keepSettledFileInPlace(input: SettledInPlaceInput): Promis
     base: { blob: gitBlobId(input.record.content, format), version: input.record.version } };
 }
 
-/** Whether the conflicts an entry records, drawn in its file or not, are exactly the record's open ones. */
-export function holdsOpenConflicts(entry: RecordEntry, record: StoreRecord): boolean {
-  const held = [...entry.notices, ...entry.unshown, ...(entry.markers?.sets.flatMap(set => set.shows === "stored" ? [set.conflict] : []) ?? [])];
-  return held.every(reference => record.conflicts.some(open => sameReference(open, reference)))
-    && record.conflicts.every(open => held.some(reference => sameReference(open, reference)));
-}
-
 /** A file laid and confirmed: nothing awaits it, holds it, or is still being written or recorded for it. */
-export function isSettled(entry: RecordEntry): boolean {
+function isSettled(entry: RecordEntry): boolean {
   return !entry.pending && !entry.withheld && entry.refused === null && entry.inProgress === null
     && entry.handoff === undefined && entry.adoption === undefined && entry.persisted?.recording !== true;
 }
