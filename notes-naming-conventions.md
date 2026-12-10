@@ -186,11 +186,14 @@ session (§ Execution rules 8), so the range resumes in a fresh session from thi
 | 2.2  | `151e916ee4`               | `arc task close 2.2 --commit 151e916ee4`                                   |
 | 2.3  | `4679129d4f`               | `arc task close 2.3.a 2.3.b 2.3.c --commit 4679129d4f`                     |
 
-**Owed at the range's approval.** Phase 1's Windows and macOS run (rule 11) needs the branch pushed. Its selection is
-narrowed by `DEV-RULES.PROJECT` § Platform feedback at phase close, since `vitest list --changed 6ba21605e7` selects
-2,418 of 3,065 test files: the phase's changed test files, the tests named for its changed source modules, and the tests
-that import its changed fixtures, 332 files in 24,856 characters at `b8216fc208`. Phase 2's run, from `b8216fc208`, is
-narrowed the same way, since the change selects 2,367 test files: 183 files in 14,056 characters at `4679129d4f`.
+**Phases 1 and 2's platform run.** The branch is pushed at `4679129d4f`, and CI run `48556066078` takes both phases'
+files on Windows and macOS (rule 11); its result goes in the range's report, read against `main`'s nightly results by
+`DEV-RULES.PROJECT` § Platform feedback at phase close. Each phase's selection is narrowed by that section, since
+`vitest list --changed` selects 2,418 of 3,065 test files from `6ba21605e7` and 2,367 from `b8216fc208`: the phase's
+changed test files, the tests named for its changed source modules, and the tests that import its changed fixtures, 332
+files for Phase 1 and 183 for Phase 2. Their union, 486 files, passes the 32,000-character limit, so the dispatch names
+`unit/lib/store/kinds/review/`, `unit/work-unit/verbs/` and `unit/store/projection/` whole, which adds 84 unit test
+files. A second dispatch on the branch cancels one still running.
 
 **Operating notes for the range.**
 
