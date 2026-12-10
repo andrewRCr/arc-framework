@@ -5,10 +5,10 @@
 ### Design review
 
 Artifact `draft-ci-cross-platform-hardening.md`. Rubric: `assess-draft-readiness`, `assess-design-proportionality`,
-`design-audit` and `source-grounding` at artifact scope, fold verification on. Passes ran on gpt-6.2-astra and fix checks
-on gpt-6.2-sol, headless on a disposable clone, independent, with no session files loaded. Each pass's stored record
-(`review/adversarial-pass`, activity `draft-readiness`) holds every finding's account, its rounds' complete sets, and the
-hashes of its prompts, reports and reviewed versions. The prompts and reports are kept by hash under
+`design-audit` and `source-grounding` at artifact scope, fold verification on. Passes ran on gpt-6.2-astra and fix
+checks on gpt-6.2-sol, headless on a disposable clone, independent, with no session files loaded. Each pass's stored
+record (`review/adversarial-pass`, activity `draft-readiness`) holds every finding's account, its rounds' complete sets,
+and the hashes of its prompts, reports and reviewed versions. The prompts and reports are kept by hash under
 `adversarial-review/` in this unit's scratch folder.
 
 **First loop** (2026-12-09 to 2026-12-10), ended as re-entered:
@@ -33,17 +33,17 @@ The return was settled at 8:03 am CT as the known-failures list (D9).
 | Pass 3, over the cap |                         5 | 5 fixed, two left to the build, 12:16 pm                              |
 | Its fix check        |                         4 | 3 fixed, three accepted, and the review stopped, 12:54 pm             |
 
-Critical and major findings in the full passes fell from 14 to 9 to 5. No full pass came back without one, so the stop is
-the Owner's and not a converged result. What no independent look has read: the last three fixes (D1's cleanup condition,
-the summary naming each test in a group, and D9's wording), which the author's closing reread covered.
+Critical and major findings in the full passes fell from 14 to 9 to 5. No full pass came back without one, so the stop
+is the Owner's and not a converged result. What no independent look has read: the last three fixes (D1's cleanup
+condition, the summary naming each test in a group, and D9's wording), which the author's closing reread covered.
 
 ### Left to the spec and build
 
 Real cases the review raised and the Owner left here, each with its likelihood and loss in the pass records:
 
-- **How a time limit is recognized.** The rule is the first error recorded. An assertion that only mentions "timed out" is
-  a failure, and four tests assert on those words. A helper such as `startRefWriter` can also drop an earlier error when
-  its own limit fires.
+- **How a time limit is recognized.** The rule is the first error recorded. An assertion that only mentions "timed out"
+  is a failure, and four tests assert on those words. A helper such as `startRefWriter` can also drop an earlier error
+  when its own limit fires.
 - **The runner's own errors.** `closeVitestController` logs a close error and sets the exit code without keeping it, and
   `checkVitestUnitLaunchFloor` runs before the close. `afterClose` runs before the artifact lease is released. The draft
   requires a test for each kind of error.
