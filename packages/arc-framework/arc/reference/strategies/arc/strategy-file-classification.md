@@ -82,6 +82,23 @@ Examples: `spec-authentication.md`, `tasks-api-modernization.md`, `strategy-work
 coordination point." Lowercase prefix signals "there can be many of these, and the prefix tells
 you what kind."
 
+**Families of ALL-CAPS files** are named `{TYPE}.{QUALIFIER}`. Members share a TYPE because they serve the same role,
+such as rules, a brief, or an inbox, and the qualifier names what sets each one apart. It is one of three kinds:
+
+- **A scope,** from the ladder `ARC` ⊃ `PROJECT` ⊃ `USER` ⊃ `SESSION`: `DEV-RULES.ARC.md`, `INBOX.USER.md`
+- **An audience:** `AGENT-BRIEF.CONTRIBUTOR.md`
+- **A subject domain:** `DEV-RULES.FRONTEND.md`
+
+The sibling tells you which contrast is meant: `PROJECT` contrasts with `ARC` in `DEV-RULES.PROJECT.md` and with `USER`
+in `INBOX.PROJECT.md`. How a file is updated is not part of its name: `AGENT-BRIEF.ARC.md` is framework-managed and
+`AGENT-BRIEF.PROJECT.md` is yours to edit, under one TYPE.
+
+A file takes no qualifier when it has no sibling, such as `QUICK-REFERENCE.md` and `WORKING-MEMORY.md`, or when its
+folder names its subject, such as a folder's `README.md` or a skill's `SKILL.md`.
+
+Choose a new TYPE with its sort position in mind, so that a family sits together in an explorer or a file search. The
+two inboxes, for example, sort next to each other as `INBOX.PROJECT.md` and `INBOX.USER.md`.
+
 ### Prefix patterns
 
 | Prefix      | What It Is            | Created By       | Example                           |
