@@ -1588,3 +1588,9 @@ that rule to drafting instead of another repair.
 clone at `1c28661657`. Checks spec `0d54e625….md` against `558dab1c….md`; notes `9b218534….md`, draft unchanged; prompt
 `e242d1ed….md`. Supplied: both specs, the draft, the rerun's findings as reported, raw measurement records, and each
 change by locus.
+
+**To fold with round 2's dispositions, once approved:** Errand `7d3f18f4` landed as #1501 (`71bd1cb8d0`, 2026-12-10). The
+handoff probe's change scan now always asks only for the unit's task list and notes, and `readAnchorOwner` is gone. So
+three places are out of date: § Where the cost is (which also still names the handoff's writer, where the code read the
+Owner), § Non-Goals with § 9's wait for it, and § 1.2's sentence on one identity. The 7.8 to 8.3 s handoff figure is from
+before it. Round 2 reads the spec as it stood at `1c28661657`.
