@@ -287,7 +287,8 @@ The test subscribes by preloading a module into the CLI's process. No handler is
 switch is added to shipped code.
 
 **What a measured run must show.** A run passes only when it shows that each part it measures ran to completion. That a
-part did its work correctly is for the functional suites to show:
+part did its work correctly is for the functional suites to show. This rule governs, and the list below is the evidence
+known now: where the build finds a measured part that it does not show, the build adds that part's evidence.
 
 - the start hook's projection start ended `ready` (the hook ignores the result today);
 - in the two session-start commands, the pull's event names exactly the refs the fixture's remote holds, history refs
@@ -300,7 +301,8 @@ part did its work correctly is for the functional suites to show:
   every slot whose value has a `remoteEvidence` field reads `exact` there, and the slots that compare the unit's branch
   read as seeded: `worktree` is `clean`, and `baseDistance`, which only session start has, is `diverged`. The states are
   needed beside the evidence, which also reads `exact` for an upstream or a base the remote does not hold.
-  `arc agenda session-init` composes the same status (`composeSessionInitStatus`) and prints no envelope;
+  `arc agenda session-init` composes the same status (`composeSessionInitStatus`) and prints no envelope, so its agenda
+  carries the `base-drift` advisory that the moved base produces, and no `degraded-slot` or `no-upstream` advisory;
 - the command's own work, shown in its output from records the fixture seeds for it:
     - `arc status --session-init --json`: the envelope's reconcile slot carries the seeded renames;
     - `arc agenda session-init --json`: the agenda resumes the intended unit, and its freshness note lists the seeded
@@ -322,10 +324,10 @@ left nothing in the current records. The fixture seeds no such record.
 
 A part that reports a skip, a refusal or an unavailable note fails the run. Known ways a part ends early today: the
 start hook ignores a skipped or refused projection start; `probeStoreUserPull` can return without pulling; with no
-`origin` or no branch, the slots that read the code remote are `ok` without reading it; `compileWorkUnitResume` returns
-before the freshness note when the sync prefix ends in a command, and the note can report itself unavailable; a
-dependency edge to a missing target carries a `dangling-dependency` warning; a list never saved lists as empty and as
-listed (`rowsInList`); and a failed probe still returns an envelope (`safeProbe`).
+`origin` or no branch, the slots that compare the unit's branch with the code remote are `ok` without comparing it;
+`compileWorkUnitResume` returns before the freshness note when the sync prefix ends in a command, and the note can
+report itself unavailable; a dependency edge to a missing target carries a `dangling-dependency` warning; a list never
+saved lists as empty and as listed (`rowsInList`); and a failed probe still returns an envelope (`safeProbe`).
 
 #### 1.4 Commands measured
 
@@ -635,10 +637,11 @@ covers the store's own decoding and parsing, not a caller that parses the conten
   is missing or is not a blob, the read answers as it does today, and that answer is neither kept nor counted as a
   decode. Each call still acquires its trees and blobs through the reader, so a read whose object has gone missing fails
   as it does today, also after the reader reopens, with one stated limit: a reader already open can still answer from a
-  pack that another process has removed. The content is the object's own, so the answer is right, and the next reader
-  reports the object missing. It needs another process to remove an object the capture names while the command runs, so
-  it is expected very rarely, and ADR-043 accepts an answer that misses an object's removal (rule 2). Closing it would
-  take a new reader for each read.
+  pack that another process has removed. The content is the object's own, so the answer is right, but a later reader
+  reports the object missing, so a later read at the version this one returned can refuse. It needs another process to
+  remove an object the capture names while the command runs, so it is expected very rarely. ADR-043 accepts an answer
+  that misses an object's removal but has the content read then fail (rule 2), so the sharing ADR records this limit
+  (§ 10). Closing it would take a new reader for each read.
 - **The decode key** is everything the outcome depends on: the reference, the content blob, the metadata blob, the
   stored path, the conflicts passed in, the placement override, the mode (point read, listing or validation only) and
   the source (live or at a version). Blob and kind are not enough: `readRefContent` tolerates a failed parse on a point
@@ -746,12 +749,12 @@ reconcile reads the current records but does not take back an edit already appli
   every acquired record, transition records among them (`acquireStoreUserReferenceAuthority`,
   `runPreparedUserReferenceReconcile`). One its plan read whose version has changed, or that has gone missing, by then
   refuses the apply (`version-conflict`, or the read's own refusal such as `not-found`), at the cost of running it
-  again. A conflict recorded beside it changes no version, so one that arrives after planning is not detected, where a
-  fresh plan would refuse on it (`completeRecords`). Its write then carries only the edited inbox records and no
-  observation (`applyPreparedLifecycleWrite`), so a transition record that changes after the re-read is not detected,
-  and the apply lands its plan. Each needs another session's lifecycle change or a pull in the seconds the apply runs,
-  so each is expected rarely. Closing both would take an observation of those records on the write, which compares their
-  conflicts beside their versions.
+  again. A conflict recorded beside it changes no version, so this version check does not detect one that arrives after
+  planning, where a fresh plan would refuse on it (`completeRecords`). Its write then carries only the edited inbox
+  records and no observation (`applyPreparedLifecycleWrite`), so a transition record that changes after the re-read is
+  not detected, and the apply lands its plan. Each needs another session's lifecycle change or a pull in the seconds the
+  apply runs, so each is expected rarely. Closing both would take an observation of those records on the write, which
+  compares their conflicts beside their versions.
 - **Neither apply is bound against a transition record that arrives after planning.** A transition record added for
   another unit that held the same former name is not detected, and the plan's edit lands where a fresh plan would refuse
   on the ambiguity, as today. It needs another session to end such a unit between an apply's plan and its write, so it
@@ -922,7 +925,8 @@ start's report scope with the supplied checkout observation; the pull's skip; th
 - **New ADR: the latency bar and its check.** It records the bar and what it covers; that Git starts must be equal at
   two store sizes, every count must match its row, below as well as above, and nothing is decoded or parsed twice in one
   session, and that these block pull requests; that time is bounded where the timing suites run; that the bounds are a
-  reviewed table with no waiver; what the larger store grows; and that a unit's session reports on its own unit.
+  reviewed table with no waiver; what the larger store grows; and that a unit's session reports on its own unit, except
+  where its branch is gone from the code remote (§ 5).
 - **New ADR: sharing within a command's and a store call's lifetime.** It records the read session (one snapshot for a
   command's reads, taken after its pull, replaced after its own write, and kept across a later pull only where that pull
   moved nothing it reads; its lifetime, version and guarantee; what stays live; reads sized by need; the registry as the
@@ -930,8 +934,9 @@ start's report scope with the supplied checkout observation; the pull's skip; th
   conditions and the accepted configuration staleness). Both are decisions ADR-043 left to later. The read session is a
   new holder whose lifetime is one command, beside the two rule 5 names (the reader's own call and one store operation
   scope); the ref-update session is held by the existing operation scope, and its hook-path limit is recorded on its
-  own, since ADR-043's staleness rules cover read answers. Its rejected alternatives are those in § Alternatives &
-  Rationale.
+  own, since ADR-043's staleness rules cover read answers. It changes rule 2 in one case: a reader already open can
+  still return the content of an object that has been removed (§ 3.3). Its rejected alternatives are those in
+  § Alternatives & Rationale.
 - **ADR-043 is superseded** by the sharing ADR, which restates the rules that still stand and adds the read session to
   rule 5's holders, since a change to a Decision section is a supersession, not an amendment.
 - **The state-storage cohort's shared contracts** (`cohort-state-storage.md` § Shared contracts) gain the transition
@@ -1002,7 +1007,7 @@ scope awaits it before removing directories (§ 8, condition 4).
 | A read finds its history missing here                          | The handle pulls it and goes on over the same state; if the location or the state moved, the command stops with `store-moved` (§ 2.3) | Rarely                                       | One fetch, as today, and a second capture; one rerun if it stops |
 | The store's location changes under a session                   | The whole command stops with `store-moved`, recoverable (§ 2.6)                                                                       | Rarely: a one-time layout move               | One rerun                                                        |
 | The store moves out and back to the same path in one command   | Not seen: a stated limit (§ 2.6)                                                                                                      | Very rarely: two layout moves                | One rerun                                                        |
-| A pack is removed while the session's reader holds it open     | The reader can still return the object's content: a stated limit (§ 3.3)                                                              | Very rarely                                  | None: the content is right                                       |
+| A pack is removed while the session's reader holds it open     | The reader can still return the object's content: a stated limit (§ 3.3)                                                              | Very rarely                                  | A later read at that version can refuse                          |
 | A skipped ref changes during the pull's merge                  | The pull restarts (§ 6)                                                                                                               | Rarely                                       | One restart                                                      |
 | A skipped ref changes and is restored within one merge         | Not seen: a stated limit (§ 6)                                                                                                        | Very rarely                                  | One missed restart                                               |
 | A transition record or a former name changes during an apply   | Stated limits (§ 4)                                                                                                                   | Rarely                                       | A rerun; an edit already applied is corrected by hand            |
@@ -1012,7 +1017,7 @@ scope awaits it before removing directories (§ 8, condition 4).
 
 - **The check** (§ 1), its fixture builder's own test, and the timing cases' assertions; a count below its row fails as
   one above it does; a ref the merge holds back fails the run; a fixture with no `origin`, and one whose unit has no
-  branch checked out, each fail the session-start and handoff status runs; a replay's content reads are counted; a
+  branch checked out, each fail the two session-start runs and the handoff run; a replay's content reads are counted; a
   session built without its decode cache fails the decode rule while the parse counts hold; a long-idle checkout whose
   window does not resolve rebuilds and fails its case.
 - **The read session:** reads from one capture start no Git process; writes through the view throw; a write through the
@@ -1072,12 +1077,14 @@ bounds are set from the fixture once the build lands.
    command, the store size, the count and its row.
 5. **SC5.** Every measured run shows the projection start `ready`, the pull's merge event with every seeded ref and no
    notice where the command pulls, a replayed change window in the long-idle case, every slot answered as § 1.3 requires
-   in the two status envelopes, and the command's seeded output (§ 1.3); a skipped or refused part fails the run.
+   in the two status envelopes and the agenda's advisories to match, and the command's seeded output (§ 1.3); a skipped
+   or refused part fails the run.
 6. **SC6.** The timing cases fail on a median over bound on Linux, macOS and Windows, and both timing jobs run a Linux
    leg.
 7. **SC7.** `arc status --session-init --json` carries no user-reference slot in a linked checkout holding a unit. Where
    the published worktree identity is `primary`, it carries one wherever the user identity is known, with or without a
-   unit. With an unknown identity it carries none.
+   unit. With an unknown identity it carries none. Where the identity is known and the checkout-identity probe fails,
+   the command prints no envelope (§ 5), and `runSessionInitStatus`' result carries the slot.
 8. **SC8.** No path reads a unit's history for former names: `readTerminalReferenceAliases` has no caller.
 9. **SC9.** The landing fetch writes no ref under `refs/replace/` or `refs/arc/`.
 10. **SC10.** In `store-ref-follow-copy-handoff.test.ts` and `store-ref-copy-journal-exits.test.ts`, Git starts counted
