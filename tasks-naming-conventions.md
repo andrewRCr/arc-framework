@@ -20,26 +20,26 @@ _Design decisions:_ Each substitution batch (1.3–1.6) applies notes § Executi
 for its Phase 2 or 3 task. A batch is done when the check's source-literal run over its areas reports only kept names
 and those renamed-path terms, and the tests that pin its literals pass.
 
-### `[ ]` **1.1 The leftover-term check, self-checked at `8e7757afc8` — § 10, § 9, § 1**
+### `[x]` **1.1 The leftover-term check, self-checked at `8e7757afc8` — § 10, § 9, § 1**
 
 - _Goal:_ One script finds every old term § 10 names, on every surface class it names, and is proven by reporting each
   known instance at `8e7757afc8`. Its runs give each segment its sites, and give § 1's sense review the CLI's existing
   uses of "work item" and "design unit(s)" before segment 1 substitutes any.
 
-    - `[ ]` **1.1.a Write the check into the notes**
+    - `[x]` **1.1.a Write the check into the notes**
         - `notes-naming-conventions.md` § Leftover-term check holds the script with its surface classes, owned content,
           exclusions and allow-list senses. It also classes `examples/`, `changelog/` and `bin/` as shipped, the
           package `scripts/` and the Markdown under `src/` as tooling, and `read-budget.json` as configuration.
 
-    - `[ ]` **1.1.b Prove it at `8e7757afc8`**
+    - `[x]` **1.1.b Prove it at `8e7757afc8`**
         - Every known instance is reported and coverage is empty. The source counts differ from § 2.1's by counting
           method, not recall (notes § Leftover-term check).
 
-    - `[ ]` **1.1.c Snapshot the CLI's existing uses of the new terms**
+    - `[x]` **1.1.c Snapshot the CLI's existing uses of the new terms**
         - The four removals' merge commits are ancestors of `origin/main` and the head. The next ADR is 044. Of 113 CLI
           uses of "work item", 20 become "design unit" (notes § Existing uses of the new terms).
 
-    - `[ ]` **1.1.d Enumerate segment 1 at its head**
+    - `[x]` **1.1.d Enumerate segment 1 at its head**
         - 822 sites across tasks 1.2–1.6 at `6ba21605e7` (notes § Enumerations).
 
 ### `[ ]` **1.2 `arc wu reconcile` becomes `arc design-unit reconcile` — § 2.2**
