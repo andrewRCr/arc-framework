@@ -399,7 +399,7 @@ distinct concerns never share a PR even on a shared file — sequence them (reba
 
 A WU's planning artifacts — draft, spec, notes, meta, a `Coordination §` — may _cross-reference_ another WU's
 concern but must never hold it as their **record-of-record** (completion notes and session context record what
-was done; they aren't actionable-work queues). The dual of the core invariant: no foreign work-item rests in a
+was done; they aren't actionable-work queues). The dual of the core invariant: no foreign concern rests in a
 planning artifact.
 
 ---
@@ -429,7 +429,7 @@ and re-init. "Clean baseline" means a clean episodic baseline, not a lighter pro
 
 When a boundary is reached or the user initiates handoff:
 
-1. Complete the current work item — don't stop mid-edit
+1. Complete the step in hand — don't stop mid-edit
 2. **Stop and ask** — summarize completed and remaining work
 3. User decides: continue, commit completed work, or begin handoff
 

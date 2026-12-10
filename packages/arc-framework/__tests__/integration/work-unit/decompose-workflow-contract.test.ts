@@ -300,7 +300,7 @@ describe("decompose workflow contract", () => {
 
       expect(map).toContain("inventoried companion units");
       expect(map).toContain("task-list phases and notes sections");
-      expect(map).toContain("same target or reasoned-drop dispositions as design units");
+      expect(map).toContain("same target or reasoned-drop dispositions as the design's own units");
       expect(map).toContain("started-Planning companion allocation to `retained-origin`");
       expect(map).toContain("Active origins report no companion units");
       expect(map).toContain("its Purpose");

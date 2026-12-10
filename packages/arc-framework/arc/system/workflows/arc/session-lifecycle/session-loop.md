@@ -51,7 +51,7 @@ boundaries when recovery is available.
 
 Your platform will signal when context is running low through persistent indicators, on-demand commands, or threshold
 warnings. When you see that signal, first ask whether you are already at a natural boundary. If yes, wrap up the
-current work item, trigger handoff, then clear and reinitialize for a clean episodic baseline. If no, recover with
+step in hand, trigger handoff, then clear and reinitialize for a clean episodic baseline. If no, recover with
 [session-recover][session-recover] or the `arc-recover` fallback when available; otherwise hand off and re-init.
 
 **Context monitoring is primarily the user's responsibility.** You have persistent visibility into context usage through

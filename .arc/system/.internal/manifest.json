@@ -486,7 +486,7 @@
     },
     "system/rules/DEV-RULES.ARC.md": {
       "classification": "Framework",
-      "pristine_hash": "fcaca17675b9b9c35ae0d0e089a51a96ef5c8283d6c61463c4f2280fe81589ed"
+      "pristine_hash": "8d4c7690d352b1854c569b4b1ba046a572ff07f48aacf056e623e68937a7d648"
     },
     "system/rules/DEV-RULES.PROJECT.md": {
       "classification": "Configurable",
@@ -514,7 +514,7 @@
     },
     "system/workflows/arc/initial-setup/02_define-project.md": {
       "classification": "Framework",
-      "pristine_hash": "89c1cb3e25532910680a6e3dbfc20762db01b9655caf121ac1f27cc0ec107dc6"
+      "pristine_hash": "ae0ec515a92be873fdec097c338a216a7d0c8877c1d81ceef8749ee4ec4c3d1f"
     },
     "system/workflows/arc/process-task-loop.md": {
       "classification": "Framework",
@@ -530,7 +530,7 @@
     },
     "system/workflows/arc/session-lifecycle/session-loop.md": {
       "classification": "Framework",
-      "pristine_hash": "46543f129f0064d39545aa96d77b8ff0fd3af200d8288d9fac0bad444afe83dd"
+      "pristine_hash": "daef86dd6d10aee7184af0d6e5133f2f56982061a97a01eae89f8d476f060f93"
     },
     "system/workflows/arc/session-lifecycle/session-recover.md": {
       "classification": "Framework",
@@ -590,11 +590,11 @@
     },
     "system/workflows/arc/design-unit-lifecycle/deactivate-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "b84448384ce0ae0d0144277cb77a9f31e34e5f642c33888d5f9a35a8ac9acc83"
+      "pristine_hash": "2e99dc28f24552c2c7c00f18413eed3ed00a44ab77cbbc96621ede4cf1b84cad"
     },
     "system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "b5ba477ca0cdfeec28578da8bd311943fd02a3aa2f7ee5b5d730d1d2b8a01b58"
+      "pristine_hash": "5447ea340fa267bb779374ff9bafc62a357c2f7695615f5ad59aef0087c4c5f7"
     },
     "system/workflows/arc/design-unit-lifecycle/in-flight-scope-check.md": {
       "classification": "Framework",

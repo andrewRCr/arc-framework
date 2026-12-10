@@ -98,7 +98,7 @@ across sessions. The agent's prior cwd no longer exists if it was in a removed W
 
 ### 3) Clean up outside ARC (per `pm.mode`)
 
-- **`external`:** Update the external tracker — move the work item back to its pre-activation state or to an
+- **`external`:** Update the external tracker — move its entry back to its pre-activation state or to an
   abandoned bucket.
 - **`arc-in-git` / `none`:** No cleanup remains.
 

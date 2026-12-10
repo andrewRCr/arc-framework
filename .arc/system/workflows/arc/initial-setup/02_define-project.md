@@ -150,7 +150,7 @@ renders the project's live status from them.
 
 - What work must happen first to unblock everything else?
 - What are the major phases or milestones?
-- What dependencies exist between work items?
+- What dependencies exist between pieces of work?
 - What's explicitly deferred and why?
 
 ---
