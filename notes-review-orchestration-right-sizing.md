@@ -1001,3 +1001,22 @@ The draft holds each decision, by subject. Settled so far:
   the run folder under `spec-review-loop-2-pass-2`, `dispositions-proposed.md`.
 - **2:54 pm CT:** the Owner asked for `project-manager.ARC`'s input before deciding; the proposal was sent to it for
   review. Nothing is applied and no pass record is written until the Owner answers.
+- **2:56 pm CT:** `project-manager.ARC` agreed to carry at the cap with three conditions: stored shapes settled in the
+  spec (S24, S41, S23); S48 also in the Delivery boundary; a named test per carried critical. It asked that each cut
+  state what it serves and loses, and suggested a trigger to split chunk 2 out if its build review again finds many
+  plan-level problems in new places. The revised ask took all of it.
+- **The Owner, 3:05 pm CT:** "I approve the cuts but we can absolutely go over the cap", then, on the author's
+  recommendation, "yes, write them in and run pass 3". Every answer, both cuts and the PM's conditions go into the
+  spec's own sections; pass 3 runs with the same partition, one past the cap. Stop rule set then: a critical in pass 3
+  is settled with a fix check of those fixes only; its majors and minors are carried by chunk; no pass 4 unless the
+  Owner asks. Cuts: a stored verdict on each finding a fix's read re-examined (D2.6; capture `9d4c9076` from fold to
+  part cut); a fix's reader naming the criteria to re-mark (D1.13). Both recorded in Non-Goals.
+- **Applied and saved 3:16 pm CT:** 91 edits across the spec's sections; lint clean; projection ready with no files or
+  copies; every newly cited symbol present at `5e2698accd`. `arc check increment` selected no check (the spec is a
+  stored record outside the tree). Stored spec version `79327032e9c147fe6cbd5dcd28b1ece18adefb59`.
+- **Pass record:** pass 2 recorded as `review/adversarial-pass`, activity `spec-finalization`, stored number 3,
+  version `sha256:c680f4f2bc670a3a87d7fc286a24ed389b7d5779402c320c67eda33d1f0817d0`; 54 fix, no stop reason. Pass 3's
+  record carries the over-limit approval of 3:05 pm CT.
+- **Pass 3 (over limit), launched 3:22 pm CT:** four fresh readers, the pass 2 partition, Codex on a disposable clone at
+  `5e2698accd`, given pass 2's findings and a change account. Kept copies and prompts in the run folder under
+  `spec-review-loop-2-pass-3` (spec sha256 `02174ff4d41631df87c0c3f8f914452a29dfd38e2a194fbfee570b244a9baa6c`).
