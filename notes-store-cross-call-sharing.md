@@ -1845,3 +1845,10 @@ As the draft recorded them; section and `D` references are to the draft.
 `65f7ae1d`'s residual, the review response port's repeated listings, is held in `review-orchestration-right-sizing`'s
 inbound list. `session-init-performance` was folded in whole, and its stub's two entries, `83ab318b` and `48147bdd`, are
 in the table.
+
+## Task generation
+
+**Decision 101** (Owner, 2026-12-10, 12:53 pm CT: "keep it whole - yes, agreed. go ahead"). The boundary stays one work
+unit, with the ref-update session in it, on the task list's size: seven phases with verification, and an expected 800 to
+1,100 lines. The alternative shown was a split of the ref-update session into its own unit. The decision and its reason
+are in the spec's § 9.
