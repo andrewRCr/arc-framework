@@ -397,3 +397,21 @@
 - _Captured during:_ `candidate-advance-review` (rank 2), complete pass 2, deferred by the Owner (2026-12-04); delivery
   is paused.
 
+### `[ ]` **Retire the Candidate kind without the version boundary**
+- _Shapes:_ `D12, § Stored formats and success criterion 22`
+- _Created:_ `2026-12-10`
+- _Id:_ `d5a1e19f`
+
+- _Observation:_ On 2026-12-10, 8:13 am CT, the Owner changed `frontline-lane-removal`'s charter: no version boundary, no reset and no
+  `store-format-boundary` unit. A change to a stored machine record keeps reading what older builds wrote and tells shapes
+  apart by content. What it cannot keep reading becomes a new kind, on paths no existing kind matches, and the old kind
+  stays registered with no readers. In-flight records never move or change kind. D12 waits for
+  `store-format-boundary` in base and has older Candidate records read as absent through its retired-kind arm. It was not
+  asked before the decision, since no session was running.
+- _Approach:_ in D12, keep the Candidate kind registered with no readers, and keep `review/evidence`'s `candidate-member`
+  binding and `review/integration-boundary`'s `candidateId` readable instead of removing them. Drop the dependency on
+  `store-format-boundary` wherever the draft and the meta name it. D12 still follows right-sizing and this unit's own move.
+  Say what stays in the code and about how many lines. If keeping the two fields costs more than it looks, return it to
+  the Owner.
+- _Captured during:_ project-manager.ARC's follow-through on that decision
+
