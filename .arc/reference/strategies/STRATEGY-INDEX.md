@@ -70,7 +70,7 @@
       and terminal ancestry adoption refuses `top-moved`; never apply its anchored composition to an ordinary ARC
       project or a routine terminal content conflict.
 - `project/strategy-testing-methodology.md` - TDD decision tree, test tiers, vertical slice workflow, mocking rules
-    - Consult when: the `test-first` / `testing-standards` methods don't settle it — TDD rationale, tier
+    - Consult when: the `test-sequencing` / `testing-standards` methods don't settle it — TDD rationale, tier
       boundaries, worked examples
 - `project/strategy-user-notes-concurrency.md`
     - Consult when: adding or changing a holder of the notes lock

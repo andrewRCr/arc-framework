@@ -438,9 +438,9 @@ never hosts the correction, a failed exit criterion's corrective work lands in a
 
 ## Test-First Task Structure
 
-**Applies when** the [test-first method][arc-methods-tf] assessment selects test-first for this
-work. If your team has overridden test-first to test-after, this section's patterns don't apply
-— structure tasks however suits your workflow.
+**Applies when** the [test-sequencing method][arc-methods-tf] assessment selects test-first for this work. If your team
+has overridden test-sequencing to test-after, this section's patterns don't apply — structure tasks however suits your
+workflow.
 
 **Core rule:** Group test and implementation together by the segment's mode: behavior path for `slice`, module or
 concern for `layer`, repeatable transformation batch for `replication` — never by testing-versus-implementation
@@ -537,6 +537,6 @@ All items must be `[x]` or `[~]` (with annotations) before running archive. Any 
 [validate-criteria]: ../../../system/methods/validate-criteria.md
 [amend-design]: ../../../system/workflows/arc/supplemental/amend-design.md
 [amend-design-placement]: ../../../system/workflows/arc/supplemental/amend-design.md#placement-of-revision-work
-[arc-methods-tf]: ../../../system/methods/test-first.md
+[arc-methods-tf]: ../../../system/methods/test-sequencing.md
 [template-tasks]: ../../templates/arc/work-unit/template-tasks.md
 [work-org-wu-headers]: strategy-work-organization.md#wu-artifact-headers

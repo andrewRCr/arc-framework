@@ -48,7 +48,7 @@ checks:
       - .arc/system/methods/source-grounding.md
       - .arc/system/methods/spec-review.md
       - .arc/system/methods/task-audit.md
-      - .arc/system/methods/test-first.md
+      - .arc/system/methods/test-sequencing.md
       - .arc/system/methods/testing-standards.md
       - .arc/system/methods/validate-criteria.md
       - .arc/system/methods/assess-parallel-fit.md

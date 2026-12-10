@@ -8,7 +8,7 @@ arc:
     - resolve-plan-segmentation
     - assess-boundary-fit
     - assess-design-proportionality
-    - test-first
+    - test-sequencing
     - task-audit
     - spec-review
     - planning-review
@@ -336,19 +336,19 @@ For each parent task, fill in the body:
 - Reference specific files, patterns, or approaches where helpful
 - No time estimates — focus on clear scope and completion criteria
 - **Add task-local context pointers sparingly.** When a task needs external context the executor should read
-  directly, add a root-level `- **Additional Context:** ...` line listing exact sources/sections (for example,
+  directly, add a root-level `- **Additional Context:** ...` line listing exact sources/sections (such as
   `notes-{name}.md` § Parser edge cases, `research-{name}.md` § Prior art, or
-  `strategy-work-organization.md` § Cheap-branch path). Use it only for task-specific required context that is too
+  `strategy-work-organization.md` § Cheap-branch path). Use it only for task-specific required context too
   large, volatile, or cross-cutting to inline. Prefer project/team domain docs, notes, research, or domain rules;
   cite ARC-supplied strategies only when the task directly works in that strategy's domain. Do not add context
-  pointers for generic test sequencing or project testing standards; `test-first` and `testing-standards` load
+  pointers for generic test sequencing or project testing standards; `test-sequencing` and `testing-standards` load
   through the planning/execution methods.
 
-**Test-first grouping:** When the [test-first method][arc-methods-tf] applies (data models, API endpoints,
+**Test-first grouping:** When the [test-sequencing method][arc-methods-tf] applies (data models, API endpoints,
 business logic, complex algorithms), group test and implementation together using the segment's mode: name tasks by
 behavior path for `slice`, module or concern for `layer`, and repeatable transformation batch for `replication`,
 never by testing-versus-implementation activity. Use the ``Build `test-first` (one behavior at a time):`` marker line
-to introduce the behavior list; the executing agent treats this as the signal to apply the red-green-refactor loop. See
+to introduce the behavior list; the executing agent treats it as the signal for the red-green-refactor loop. See
 [DEV-RULES.ARC][dev-rules-arc] § Test-first assessment for the decision tree, and
 [strategy-task-list-formatting][task-list-formatting] § Test-First Task Structure for the full pattern.
 
@@ -646,7 +646,7 @@ Activation can be deferred if planning ahead. Activate when implementation is ab
 [arc-methods-cwu]: ../../methods/classify-work-unit.md
 [arc-methods-rps]: ../../methods/resolve-plan-segmentation.md
 [arc-methods-abf]: ../../methods/assess-boundary-fit.md
-[arc-methods-tf]: ../../methods/test-first.md
+[arc-methods-tf]: ../../methods/test-sequencing.md
 [task-list-formatting]: ../../../reference/strategies/arc/strategy-task-list-formatting.md
 [task-audit]: ../../methods/task-audit.md
 [spec-review]: ../../methods/spec-review.md

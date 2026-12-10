@@ -1,12 +1,12 @@
 ---
-name: test-first
+name: test-sequencing
 description: Decision tree for test-first vs test-after by change type
 related:
   - testing-standards
 override-active: false
 ---
 
-# Method: test-first
+# Method: test-sequencing
 
 > - **Workflow:** [generate-tasks.md][generate-tasks]
 > - **When:** Agent structures tasks during task-list generation
@@ -16,11 +16,11 @@ override-active: false
 > - **Related:** [testing-standards](testing-standards.md) — the execution-time counterpart; the two partition
 >   the testing apparatus along the planning / execution seam.
 
-## test-first.override
+## test-sequencing.override
 
 [No override configured]
 
-## test-first.default
+## test-sequencing.default
 
 Decision tree by change type.
 

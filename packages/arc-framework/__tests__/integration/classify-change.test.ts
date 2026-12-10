@@ -158,7 +158,7 @@ describe("classify-change.sh integration", () => {
   }
 
   it("targets ARC prose and configuration that a light run would otherwise skip", async () => {
-    expect(await integration(["packages/arc-framework/arc/system/methods/test-first.md"])).toBe("true");
+    expect(await integration(["packages/arc-framework/arc/system/methods/test-sequencing.md"])).toBe("true");
     expect(await integration([".arc/system/workflows/arc/supplemental/run-errand.md"])).toBe("true");
     expect(await integration([".arc/system/arc-config.yml"])).toBe("true");
     expect(await integration([".arc/completed/2026-q4/01_x/spec-x.md", ".arc/reference/QUICK-REFERENCE.md"])).toBe("true");

@@ -81,8 +81,8 @@ when populating any `.override` section. Methods not listed here are independent
 | route-discovered-work         | classify-work-unit                                                                     | Disposition applies the wrapper floor                |
 | assess-design-proportionality | design-audit, adversarial-review                                                       | Material proportionality and broader fit             |
 | design-audit                  | assess-design-proportionality                                                          | Broader fit and material proportionality             |
-| testing-standards             | test-first                                                                             | Planning/execution seam split                        |
-| test-first                    | testing-standards                                                                      | Planning/execution seam split                        |
+| testing-standards             | test-sequencing                                                                        | Planning/execution seam split                        |
+| test-sequencing               | testing-standards                                                                      | Planning/execution seam split                        |
 | validate-criteria             | verification-review                                                                    | Pure criteria check and scoped review caller         |
 
 ---

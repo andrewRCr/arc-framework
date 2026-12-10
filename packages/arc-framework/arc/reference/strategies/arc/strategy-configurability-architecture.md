@@ -445,7 +445,7 @@ For methods with mechanical enforcement (commit format, context footer), hooks r
 | `custom`       | Validates against the team's `commit.custom_pattern` regex   |
 | `any`          | Skips format validation entirely                             |
 
-For behavioral methods (session state, issue-triage, test-first) that do not have mechanical hook enforcement,
+For behavioral methods (session state, issue-triage, test-sequencing) that do not have mechanical hook enforcement,
 the override is purely agent-level.
 
 ### Preset vs. custom

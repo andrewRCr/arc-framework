@@ -331,7 +331,7 @@ reported — including that it produced no result — is not that judgment.
 
 ### Test-first assessment · `[configurable]`
 
-Before implementing any task, assess whether tests come first; the [test-first method][arc-methods-tf] decides.
+Before implementing any task, assess whether tests come first; the [test-sequencing method][arc-methods-tf] decides.
 
 ---
 
@@ -485,12 +485,12 @@ When a loaded method carries a populated `.override`, follow its `override-mode`
 
 Never reference planning IDs — task IDs (`Task X.Y`), phase numbers (`Phase 3`), behavior IDs (`B5`), requirement
 IDs (`R12`), spec citations (`§ Goals`) — named processes, methods, or workflows that organize the work (ARC's own
-— `the test-first method`, `prepare-commits workflow` — or your project's analogues), or `.arc/` documentation
+— `the test-sequencing method`, `prepare-commits workflow` — or your project's analogues), or `.arc/` documentation
 paths in code, tests, or durable documentation (strategies, methods, workflows, READMEs). Applies to comments,
 docstrings (including file-level), identifiers, test names, and prose.
 
 Meta-commentary vs. substantive reference: citations that justify the code by appeal to process artifacts — `per
-the team's TDD playbook`, `implements the spec from RFC-042`, `per the test-first method's batching-judgment
+the team's TDD playbook`, `implements the spec from RFC-042`, `per the test-sequencing method's batching-judgment
 clause` — couple code to a document on its own evolution schedule. Replace them with what the code does; route
 process rationale to a planning artifact (specs, drafts, task lists, meta files, ADRs, work-unit notes, commit
 `Context:` footers). Substantive references — test names describing behavior, comments on non-obvious invariants —
@@ -562,7 +562,7 @@ Load these documents when you reach the relevant work — not during session ini
 [arc-methods-ccf]: ../../system/methods/commit-footer.md
 [arc-methods-it]: ../../system/methods/issue-triage.md
 [arc-methods-rdw]: ../../system/methods/route-discovered-work.md
-[arc-methods-tf]: ../../system/methods/test-first.md
+[arc-methods-tf]: ../../system/methods/test-sequencing.md
 [config-arch]: ../../reference/strategies/arc/strategy-configurability-architecture.md
 [concurrent-work]: ../../reference/strategies/arc/strategy-concurrent-work.md
 [session-ops]: ../../reference/strategies/arc/strategy-session-operations.md

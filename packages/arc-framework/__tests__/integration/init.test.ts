@@ -303,7 +303,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
         "design-audit", "disposition-report",
         "issue-triage", "resolve-plan-segmentation", "resolve-planning-depth",
         "review-model", "planning-review", "code-review", "verification-review", "review-response", "review-triage",
-        "session-state", "read-load-set", "assess-start-readiness", "discover-next-work", "assess-parallel-fit", "source-grounding", "spec-review", "task-audit", "test-first", "testing-standards",
+        "session-state", "read-load-set", "assess-start-readiness", "discover-next-work", "assess-parallel-fit", "source-grounding", "spec-review", "task-audit", "test-sequencing", "testing-standards",
         "validate-criteria",
       ];
 

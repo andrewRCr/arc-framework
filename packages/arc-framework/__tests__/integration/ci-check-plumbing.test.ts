@@ -60,7 +60,7 @@ it("publishes a forecast whose checked tree exists in another clean checkout", a
 }, 30_000);
 
 it.each([
-  [".arc/system/methods/test-first.md", false],
+  [".arc/system/methods/test-sequencing.md", false],
   ["packages/arc-framework/arc/reference/templates/arc/work-unit/template-tasks.md", false],
   ["packages/arc-framework/src/lib/example.ts", true],
   ["packages/arc-framework/__tests__/unit/example.test.ts", true],

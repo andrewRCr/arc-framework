@@ -105,7 +105,7 @@ describe("retired unmanaged content", () => {
 describe("integration target paths", () => {
   it.each([
     "packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-init.md",
-    "packages/arc-framework/arc/system/methods/test-first.md",
+    "packages/arc-framework/arc/system/methods/test-sequencing.md",
     ".arc/system/workflows/arc/supplemental/run-errand.md",
     ".arc/system/rules/DEV-RULES.PROJECT.md",
     ".arc/system/arc-config.yml",

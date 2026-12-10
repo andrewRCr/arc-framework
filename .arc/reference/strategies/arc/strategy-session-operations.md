@@ -339,7 +339,7 @@ agent-side compliance rule ([DEV-RULES.ARC][dev-rules-arc] § Method loading) an
 | Method                        | Trigger Workflow                                                   | Session Applicability                                         |
 | ----------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
 | issue-triage                  | process-task-loop                                                  | Universal — every task execution session                      |
-| test-first                    | process-task-loop                                                  | Conditional — tasks with test-first marker                    |
+| test-sequencing               | process-task-loop                                                  | Conditional — tasks with test-first marker                    |
 | commit-format                 | prepare-commits                                                    | User-triggered commit events                                  |
 | commit-footer                 | prepare-commits                                                    | User-triggered commit events                                  |
 | code-review-author            | code-review                                                        | Aggregate author check before verification or pre-publication |
