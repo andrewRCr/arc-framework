@@ -238,7 +238,7 @@ passes.
 - _Outcome:_ The folder moved with its 45 live references. The three guards against the retired pull-request template now
   watch the new folder; `update.test.ts` keeps the old path, whose removal it replays. Commit `465058e1c3`.
 
-### `[ ]` **3.5 The lifecycle workflows move to `design-unit-lifecycle/` as `*-design-unit.md` — § 2.3, § 2.4, § 7**
+### `[x]` **3.5 The lifecycle workflows move to `design-unit-lifecycle/` as `*-design-unit.md` — § 2.3, § 2.4, § 7**
 
 - _Goal:_ The folder and its twelve `*-work-unit.md` workflows live under their new names in both copies. Everything
   that loads, installs or cites them names the new paths, while the stored `Current Workflow` values keep their
