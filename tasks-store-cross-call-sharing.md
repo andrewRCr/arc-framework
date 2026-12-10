@@ -113,7 +113,7 @@ size is within its bar.
 
 <!-- subtasks: 2-3 -->
 
-### `[ ]` **3.6 Compare the bound commands with the build before the session** — validate exit criterion at segment scope
+### `[ ]` **3.6 Compare each command with the build before Phase 2** — validate exit criterion at segment scope
 
 <!-- subtasks: 1 -->
 
@@ -173,9 +173,9 @@ decisions behind them.
 
 _Mode:_ `slice` — closes on a check that fails a regression.
 
-_Exit criterion:_ The check passes in CI's `e2e` job at its set rows. A seeded extra Git start, decode or parse fails it,
-as does a removed one, with a message naming the command, the store size, the count and its row. The timing files pass
-their bounds on Linux, macOS and Windows.
+_Exit criterion:_ The check passes in CI's `e2e` job at its set rows. A seeded extra Git start, decode or parse fails
+it, as does a removed one, with a message naming the command, the store size, the count and its row. The timing files
+pass their bounds on Linux, macOS and Windows.
 
 ### `[ ]` **6.1 Show that every count repeats — § 1.1**
 
