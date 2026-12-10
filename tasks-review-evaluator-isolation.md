@@ -166,7 +166,8 @@ the author's checkout and its root removed.
 - _Outcome:_ `src/lib/local-review-root.ts` holds `LOCAL_REVIEW_ROOT_SEGMENTS` and `isLocalReviewRoot`, which matches
   the segments with either separator, makes its one Git call at the path through the operation id, and compares real
   paths with the drive letter folded. `createLocalReviewSourceDescriptor` and `releaseWithinLock` build the root from
-  the same segments.
+  the same segments, whose first is named `ARC_STATE_DIRECTORY` so the command-surface check does not read them as an
+  emitted command.
 
 ### `[x]` **3.2 Every command is refused in a root — D9**
 
