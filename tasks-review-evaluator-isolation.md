@@ -102,13 +102,14 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
         - `attested-current` returns it as `disclosureLine`, from both the first attest and a replay; a result recorded
           as its target goes stale returns no line
 
-    - `[ ]` **1.4.c The three stops and the digest**
+    - `[ ]` **1.4.c The three stops and the acceptance**
         - States and next actions: `disclosure-missing / complete-disclosure`, `author-run / rerun-review` and
           `separation-failure / accept-or-rerun`. Each names its condition and continuations; only the last carries the
           digest and offers an acceptance
         - The digest covers the operation id, the work item the operation reference names where the store keys the
           operation under one, and the normalized result. `LocalAttestDependencies` gains that work item from the same
           invocation `retainReviewOperationReference` reads
+        - The request's optional `acceptance` holds who accepted, when, and the digest
         - Attest composes the receipt (`createLocalReviewReceipt`) before it compares one already recorded, on both
           routes, so a disclosure with no label, or a separation failure with no acceptance, has to reach that
           comparison and differ there, not fail while the receipt is composed
@@ -120,10 +121,6 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
             - A retry of a recorded attest replays its receipt and never meets the check; a retry with a different
               disclosure, an incomplete one included, is a conflicting replay
             - A result from an evaluator that never returned is attested as unavailable with no disclosure
-
-    - `[ ]` **1.4.d The acceptance**
-        - The request's optional `acceptance` holds who accepted, when, and the digest
-        - Build `test-first` (one behavior at a time):
             - The acceptance of the digest a stop carried records the result, with its label and the acceptance
             - The same result and acceptance sent against another prepared review, or another work item's, stop again as
               `separation-failure` with that review's own digest
@@ -137,7 +134,10 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
 - _Goal:_ Every way a complete result from one evaluator can be recorded, stopped or turned away is shown by a run of
   the built CLI, on both storage routes.
 
-    - Scenarios in an end-to-end file of their own beside `review-protocol.e2e.test.ts`, reusing its setup:
+    - An end-to-end file of its own beside `review-protocol.e2e.test.ts`, reusing its setup. Each scenario asserts
+      everything its success criterion states, the spec's 6, 7, 8 or 11. After each stop, the receipts, the operation's
+      state and the lane attempts are as prepare left them
+    - Scenarios:
         - a search that reached an earlier report, named as found: recorded, and the line names the report
         - working memory stating a preferred fix, loaded by the harness, with ARC's text as the only brief: recorded,
           and the line names the file
@@ -146,8 +146,9 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
         - a fork of the authoring session, and a statement answered "cannot say": each stops with no acceptance offered
         - one prepared review stopped as `disclosure-missing`, `author-run` and `separation-failure` in turn, then
           recorded with the Owner's acceptance, its findings reaching `arc review respond` from the receipt
-        - that report and acceptance sent against another prepared review, with the result's optional bindings left out
-          so that it reaches the digest: not recorded
+        - a stopped review's report and its acceptance, sent after a cancel against the review prepared again at the
+          same head for the same evaluator, so that only the operation differs: stops as `separation-failure` with that
+          review's own digest
         - an acceptor who is not the active local identity: refused
         - a target that moved before the acceptance, once by a commit and once by base moving: `stale-target`
         - a rerun by the same kind of evaluator on the same prepared review, and one by another kind, refused until the
@@ -285,9 +286,7 @@ the author's checkout and its root removed.
 
 - _Goal:_ A repository or worktree left inside a root never blocks the root's removal after attest has recorded.
 
-    - `releaseWithinLock` cleans with `git clean -ffdx`. A worktree left inside stays registered until
-      `git worktree prune`, and a branch checked out there cannot be checked out elsewhere before then; the release
-      leaves that as it is
+    - `releaseWithinLock` cleans with `git clean -ffdx`
     - Build `test-first` (one behavior at a time):
         - With a separate repository left inside the root, and with a worktree left there, attest returns its recorded
           result and the root is gone
@@ -351,8 +350,8 @@ that text names a work unit, a planned change or "until". The ADR has no package
       them, each rule in one place: disclosure by every contributor, unedited reports, summary sections written by the
       child, reports kept outside the root, and what happens when a contributor returns
     - `adversarial-review.md`: the report's two optional parts, the disclosure and the summary section, and
-      `prior-findings` handed as reported. The disclosure part gives the run's own `reviewRunId` beside its statements,
-      so a report with no findings still carries the id its reader names it by
+      `prior-findings` handed as reported. The evaluator writes its run's `reviewRunId` in both parts: a report with no
+      findings names its run nowhere else, and a seam is handed only the summary section
     - `pr-lifecycle.test.ts` pins "fresh non-author aggregate context" in `code-review-standard.md`; keep the phrase
 
 ### `[ ]` **4.3 `review-triage.md` and `session-recover.md` — D6, D9, D11**
