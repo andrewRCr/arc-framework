@@ -581,9 +581,12 @@ describe("update integration — merge scenarios", () => {
     expect(merged).toContain("Line B: adopter customization");
   });
 
-  it("conflicting changes → conflict markers in file, pristine unchanged", async () => {
+  it.each([
+    "Configurable",
+    "Framework",
+  ] as const)("conflicting changes retain the recorded %s class and pristine content", async (recordedClass) => {
     await setupInitialState(tempDir, {
-      [CONFIGURABLE_FILE]: { content: V1_CONTENT, classification: "Configurable" },
+      [CONFIGURABLE_FILE]: { content: V1_CONTENT, classification: recordedClass },
     });
 
     const adopterContent = V1_CONTENT.replace(
@@ -613,6 +616,8 @@ describe("update integration — merge scenarios", () => {
     });
 
     expect(result.conflicts).toEqual([CONFIGURABLE_FILE]);
+    expect(result.reclassified).toEqual([]);
+    expect(buildUpdateSummary(result)).not.toContain("File classification changed:");
 
     const content = await readFile(
       join(tempDir, ".arc", CONFIGURABLE_FILE),
@@ -626,9 +631,10 @@ describe("update integration — merge scenarios", () => {
     expect(store[CONFIGURABLE_FILE]).toBe(V1_CONTENT);
 
     const manifest = await readManifestFile(tempDir);
-    expect(manifest.files[CONFIGURABLE_FILE]?.pristine_hash).toBe(
-      sha256(V1_CONTENT),
-    );
+    expect(manifest.files[CONFIGURABLE_FILE]).toEqual({
+      classification: recordedClass,
+      pristine_hash: sha256(V1_CONTENT),
+    });
   });
 
   it("Scaffolded files skipped entirely — content preserved regardless of template changes", async () => {
