@@ -200,6 +200,20 @@ files for Phase 1 and 183 for Phase 2. Their union, 486 files, passes the 32,000
 `unit/lib/store/kinds/review/`, `unit/work-unit/verbs/` and `unit/store/projection/` whole, which adds 84 unit test
 files. A second dispatch on the branch cancels one still running.
 
+**That run's macOS job failed 6 of 9,563 cases** at `4679129d4f`; its Windows job was still running when this was
+written. Read against `main`'s nightly run `48270535003`, the newest whose head is an ancestor of the branch:
+
+- **Pre-existing:** `store-session-personal-reconcile.e2e.test.ts`, "refuses changed supporting prose before writing…",
+  fails there with the same text. It passed in the next nightly, `48514273673`, so it is intermittent on `main`.
+- **Timeouts, pending one rerun of the job:** two `candidate-lineage-settlement.e2e.test.ts` cases, "repeats the
+  settlement pass…" and "executes the persisted plan idempotently…", pass the 30 s limit here and there.
+- **This unit's by the rule, cause unknown:** `init.test.ts`, "installs a commit-msg hook accepted by the integrity
+  verifier", and two `markdown-file-lint.test.ts` cases on file names with pattern characters. All three pass in both
+  nightlies, and both files pass natively on `m4-mini-macos` at `08d5e6c696`. The hosted job ran on image
+  `macos-26-arm64` `20261207.0551.1` and the nightlies on `20261130.0538.1`, so the image is suspected, not shown.
+
+Once the Windows job ends, rerun the run's failed jobs once, then settle the last two groups.
+
 **3.1's integration content run is incomplete.** `arc check run test:integration:content --range` passed shards 1–3 of 4
 twice and never launched shard 4 on `linux-box-host`: arc-offload refused it with "Prepared Git context changed", since
 the run's private copy of `.git` changed after it was prepared. That is a runner problem, not a test failure. The 39
