@@ -17,10 +17,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** generate-tasks — derive the task list from `spec-store-cross-call-sharing.md`, starting at its inbound entry check
 
-- **State at Handoff:** `742d19d44bbd6131267d066ab049756b6f5f326b`
-- **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
+- **State at Handoff:** `2cfa3c7e27f20a49dcbc79a588e956de77db713e`
+- **Commit at Handoff:** `71bd1cb8d044339712baa5f3f69d47b9aa123202`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -41,14 +41,19 @@
 
 ### Additional Context
 
-- **Re-read the draft's source claims on `main` before writing the spec.** The draft is grounded at `a6cb1bece0`, plus
-  #1483 (`9b622b2c03`), and this checkout is still detached there with no branch. `main` has since moved, and
-  `git-read-reuse` landed and is archived, so every symbol the spec builds on is checked at `main`'s head first.
+- **Check the spec's names on `main` before writing tasks.** The spec is grounded at `71bd1cb8d0`, where this checkout is
+  still detached with no branch. Up to `d439cfc094`, `main` changed nothing it cites. `naming-conventions` is at its
+  verification and will rename things the tasks would cite: `arc wu reconcile` becomes `arc design-unit reconcile`,
+  "work unit" becomes "design unit" in visible text, and the lifecycle workflows, templates and briefs move. If it has
+  landed, write the tasks in the new names.
 - **Evidence and review records** are in this unit's `runs/store-cross-call-sharing/` folder beside the PM files
   (working memory `bc30ebb4`): the measurement traces, the prototype patches and reports, and every review look's
   prompt, report and probes. The look files are also kept under the work unit's scratch `adversarial-review/`.
-- **The review bar for the spec's own review** is the project's in-force rule (a) to (c), as scoped on 2026-12-08 at
-  8:29 pm: material only where a decision would change, trend by distinct cause, and stated limits graded on their
-  loss, frequency and route to closing. Carry it in every reviewer brief, as the draft's passes did.
+- **The task list's own review takes the project's in-force rules** (`IN-FORCE.md`, one folder above those PM files):
+  the review bar (a) to (c), how findings on a plan are disposed of, and how cuts are put to the Owner. Carry the bar in
+  every reviewer brief. Never give a reviewer the spec stage's record (`create-spec-record.md`) or the prototype reports:
+  they carry the author's reasoning, and one review run did not count because of it.
+- **The stop on the spec's review was for that review only** (Owner, 2026-12-10, decisions 96 and 98). It does not carry
+  to the task list's review.
 
 ---
