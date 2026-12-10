@@ -1,8 +1,8 @@
 # Metadata: review-evaluator-isolation
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch**                        | **Class** | **Priority** |
+| --------- | --------- | --------------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `feat/review-evaluator-isolation` | `Heavy`   | `P1`         |
 
 - **Cohort:** `review-right-sizing`
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-review-evaluator-isolation.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-work-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `e618e6ed104032d90974a7b68c8ae4ce158bbe6e`
 - **Commit at Handoff:** `fc3d5274b3f75156b92f5187f2ce17b9dd262a05`
