@@ -1,0 +1,133 @@
+findings:
+  - title: A store move during the retry pull escapes both sessions' layout checks
+    severity: major
+    locus: Spec §§ 2.3 and 2.6, concurrency table, and store-moved testing
+    evidence: >-
+      The spec checks the first session before its pull and binds the next session to whichever location opens after
+      the pull. In packages/arc-framework/src/lib/store/ref/repository.ts:14–27, `readRefRepository` distinguishes
+      the default layout from the separate store. `migrate-layout.ts:149–162` changes that distinction.
+      `lib/store/history-retry.ts:17–22` retries the refused operation, and `handlers/derived-locus-state-probe.ts:48–67`
+      forwards its original `asOf`. `review-probes/pull-layout-gap.mjs` used the shipped selector and retry wrapper
+      with the specified checks. A move during the pull passed both final checks and retried the old version against
+      the new location.
+    rationale: >-
+      The command can carry the old frame and version into a different repository even though the move is observable
+      when the replacement session opens. Keep the command's location binding across that boundary and return
+      `store-moved` before using a different location. The stated frequency and one-rerun cost for a layout move
+      apply here.
+    fails: Closure and propagation of the whole-command store-moved rule.
+
+  - title: A history retry can persist mixed delivery evidence under the earlier seed version
+    severity: major
+    locus: Spec §§ 2.2–2.3 and 2.9, the sharing ADR's inputs, and history-retry testing
+    evidence: >-
+      `packages/arc-framework/src/handlers/derived-locus-state-probe.ts:48–67` pins lists and reads but forwards
+      `lookup`. `lib/delivery/plan-resolution.ts:162–165,216–240` uses that store's reference transitions.
+      `lib/store/user-reference-authority.ts:22–28,82–96` can combine the old inventory with an unversioned lookup.
+      `review-probes/retry-delivery-selection.mjs` exercised the shipped retry and plan resolver with a pull that
+      ended the current holder of a former name. The old state gave no match, the fresh state was ambiguous, and
+      the mixed read selected a plan. `lib/locus/subject-meta.ts:301–345` uses the resulting inspection to derive
+      recovery context. `handlers/status.ts:900–909` and `lib/compaction-seed/emitter.ts:219–228,251–277` persist
+      derived recovery data with the original state version.
+    rationale: >-
+      The stated limit covers a mixed advisory report. The seed is a durable recovery input bound to an exact state
+      version. A pull that moves the captured tips can change plan selection and the recovery data bound to that
+      version. Withhold the seed when the pull changes its basis and reread from one capture. This requires both a
+      history retry and tip movement, and costs one rerun.
+    fails: Closure and new failure of the history-retry boundary for the compaction seed.
+
+  - title: The pull witness can pass without admitting a seeded work ref
+    severity: major
+    locus: Spec § 1.3 Pull event and measured-run rule, SC5, and Testing
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/fetch.ts:32–39` selects families by fetch pattern, and
+      `lib/store/ref/pull.ts:103–123` builds `onMerged`'s payload from incoming refs without an independent
+      expectation of the fixture's refs. `review-probes/pull-witness.mjs` seeded an equal work ref and registry in
+      a local fixture and its local remote. With the work-ref fetch pattern omitted, `pullRefStore` still called
+      `onMerged` with the registry, raised zero notices, and left the local work ref available to output readers.
+    rationale: >-
+      The notice check rejects a diagnosed hold. A silent omission still satisfies the positive-count witness,
+      and an exact row calibrated on that run can accept the lighter workload. Check the expected eligible fixture
+      refs at merge admission, including the seeded work refs, and keep the notice check.
+    fails: Closure and behavioral grounding of the pull acceptance witness.
+
+  - title: The handoff fixture fixes the writer but leaves the historical Owner free
+    severity: major
+    locus: Spec §§ 1.2–1.3 and 9, SC5
+    evidence: >-
+      `packages/arc-framework/src/lib/handoff/restate-store.ts:28–42,59–70` selects the query from the Owner in
+      the historical meta that introduced the anchor. It never reads the writer's provenance.
+      `review-probes/handoff-anchor-owner.mjs` kept the actor and invoking identity as `alice` in both runs and
+      changed only the historical Owner. The query became restricted when the Owner was `bob`, and both runs
+      passed the specified task, notes, and `baselineSignal` checks.
+    rationale: >-
+      A fixture can satisfy the authorship requirement and already take the cheap branch. Seed the historical
+      meta's Owner to match the invoking identity when the anchor is introduced, and verify the scoped query on
+      that branch after the separate scan fix.
+    fails: Closure and completeness of the handoff acceptance case.
+
+  - title: Transition fields can change the disposition of the stored record
+    severity: major
+    locus: Spec § 3.3 “Listed transition records are not parsed again,” the § 4 fallbacks, and Testing
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/content-read.ts:16–27` gets optional fields from the registered
+      parser, and `lib/store/read.ts:16–20` accepts fields of any shape. `lib/store/ref/content-read.ts:63–70`
+      checks the origin of schema-valid fields. `lib/work-unit/transition-record-enumeration.ts:47–59` and the
+      two fallbacks parse the stored bytes with the built-in lineage parser. `review-probes/transition-fields.mjs`
+      passed records through the shipped `decodeRecord`, `storeLineageEnumeration`, and UID query. When the
+      configured parser supplied either no fields or a schema-valid rename, both consumers still found the
+      abandonment in the stored bytes.
+    rationale: >-
+      Consuming the optional fields as specified can turn a valid record into `namespace-corrupt` or substitute
+      a different disposition. A schema check alone accepts the substituted rename. Reuse a result produced by
+      the built-in lineage parser and preserve that parser's authority across registered parser replacements.
+    fails: Closure and new failure of the transition parse repair.
+
+  - title: The archive key conflates an unavailable object with an acquired object of the wrong type
+    severity: major
+    locus: Spec § 3.3 archived-folder key and archived-folder reuse test
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/metadata.ts:28–36,49–55` distinguishes a missing object from a
+      present object of the wrong type. `lib/store/ref/archive-read.ts:85–101` uses the distinction to select
+      its fault and remedy. `review-probes/archive-acquisition.mjs` kept the archive tree and metadata entry
+      fixed in a disposable Git repository. `cat-file` first reported the OID missing and then reported it as
+      a tree. The shipped `archivedFolders` changed its fault from `missing` to `unparseable`, with no metadata
+      blob present at either read.
+    rationale: >-
+      The specified key can reuse the missing-object result after an object is acquired and direct the caller
+      to fetch again when the stored entry now needs repair. Bind the key and reuse test to acquisition of the
+      metadata object, including when its type is wrong.
+    fails: Closure and new failure of the archive decode key.
+
+  - title: A rebuild can reach view selection in the default mine view
+    severity: minor
+    locus: Spec Non-Goals, “View selection's two listings in a projection refresh”
+    evidence: >-
+      `packages/arc-framework/src/lib/store/projection/refresh.ts:49–62` calls `planProjectionRebuild` after an
+      unresolved window. `refresh-rebuild.ts:10–15` calls `desiredProjectionPaths` without an owner scope.
+      `desired-paths.ts:57–63` and `view-selection.ts:39–42` then reach `readViewInventory` in `mine`.
+      `review-probes/rebuild-view-selection.mjs` observed both listings served by the rebuild inventory and
+      zero additional physical listings.
+    rationale: >-
+      This is a correction. Scope the two additional snapshot loads to incremental owner refresh. The rebuild
+      already supplies its held inventory, so the decision to defer sharing still holds.
+    fails: Behavioral grounding of the projection-refresh reachability claim.
+
+  - title: The handoff row combines three timing samples with two start-count samples
+    severity: minor
+    locus: Spec § Where commands stand, measurement description and handoff row
+    evidence: >-
+      `review-evidence/handoff-2026-12-10.txt` records three wall-time samples and two Git trace samples at
+      207 starts. The spec says three runs each and says handoff was measured the same way.
+    rationale: >-
+      This is a correction to the evidence description. Report the two sample counts separately. The timing
+      range, observed start count, and 2 s target stay supported.
+    fails: Behavioral grounding of the handoff measurement description.
+
+withstood:
+  - The personal apply distinguishes revalidation under the personal lock from the later inbox batch. The stated post-read limit matches the absence of transition observations on that batch.
+  - Pull and replay events count toward the measured run while remaining outside read-session uniqueness. The repaired placement-filtered listing rule also preserves the source's distinct live and saved outcomes.
+  - Long-idle status has its own no-warm-up fixture and rows at both sizes. The replay witness distinguishes catch-up from a rebuild that advances to the same version.
+  - The revised slot predicate follows the published worktree identity. Failed checkout-identity and failed worktree probes lead to the distinct outcomes specified in the tests.
+
+verdict: "The changes leave unresolved defects at fold scope. Runner independent. Session files loaded: none."
