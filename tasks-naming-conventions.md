@@ -329,16 +329,16 @@ that 4.1 assigns to a later batch's heading rename stays for that batch.
   or the collision. The outcome `assess-boundary-fit` records reads "stays one design unit"; this repository's override
   keeps "stays one WU", and no code reads either. Commit `a89615e4b6`.
 
-### `[ ]` **4.5 Prose: strategies — § 1**
+### `[x]` **4.5 Prose: strategies — § 1**
 
 - _Goal:_ Every shipped strategy and the strategy index read in the decided terms in both copies.
 
-    - `[ ]` 4.5.a `strategy-work-organization.md`
+    - `[x]` 4.5.a `strategy-work-organization.md`
 
-    - `[ ]` 4.5.b `strategy-concurrent-work.md`, `strategy-session-operations.md`, `strategy-planning-module.md` and
+    - `[x]` 4.5.b `strategy-concurrent-work.md`, `strategy-session-operations.md`, `strategy-planning-module.md` and
       `strategy-team-coordination.md`
 
-    - `[ ]` 4.5.c The remaining strategies and `STRATEGY-INDEX.md`
+    - `[x]` 4.5.c The remaining strategies and `STRATEGY-INDEX.md`
 
 - _Outcome:_ Every shipped strategy and the index follow, with seven headings renamed and every link and § pointer to
   them. `strategy-concurrent-work.md` speaks of work items where its advice also covers Errands. Phase 4's Windows and
