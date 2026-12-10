@@ -96,7 +96,7 @@ type ReconciledPublication = { status: "ready"; reconcile: Extract<PublishResult
 async function reconcilePublication(ctx: CurrentWuReconcileHost, params: PublishParams, metaPath: string,
   reference: RecordReference, reject: PublicationReject): Promise<ReconciledPublication> {
   const prepared = await ctx.currentWuReconcile.prepare({ slug: params.name, metaPath, reference });
-  if (prepared.status === "conflict") return reject(`Current-work-unit reconcile refused: ${prepared.reason}`);
+  if (prepared.status === "conflict") return reject(`Current design-unit reconcile refused: ${prepared.reason}`);
   const applied = await ctx.currentWuReconcile.apply(prepared.prepared);
   if (applied.status === "conflict") {
     const reason = applied.refusal?.condition ?? applied.reason;

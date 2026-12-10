@@ -64,7 +64,7 @@ async function readClaimedWorkUnit(store: Store, slug: string, uid?: string): Pr
   if (result.status === "refused" && result.refusal.code === "not-found") return null;
   if (result.status === "refused" && result.refusal.code === "ambiguous-match") throw new SubjectClaimUnavailable(`${result.refusal.condition} ${result.refusal.remedy.text}`);
   const lookup = unwrap(result);
-  if (lookup.reference.kind !== "work-item/meta") throw new Error("The marker claim resolved to a non-work-unit record.");
+  if (lookup.reference.kind !== "work-item/meta") throw new Error("The marker claim resolved to a record that is not a design unit.");
   const record = unwrap(await store.read({ reference: lookup.reference }));
   if (record.conflicts.length > 0) throw new Error("The marker's design-unit record has unresolved conflicts."
     + describeRecordConflicts(record.conflicts));

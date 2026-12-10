@@ -17,8 +17,8 @@ it("names a cohort when a work-unit reader refuses its slug", async () => {
     remedy: { text: expect.stringContaining("cohort") },
   } });
   expect(await resolveWorkItemList("group", { store: h.store, identity: "test-user", now: () => new Date(0) }))
-    .toMatchObject({ status: "refused", refusal: { condition: "`group` resolves to a cohort rather than a design unit.",
-      remedy: { text: expect.stringContaining("cohort") } } });
+    .toMatchObject({ status: "refused", refusal: { condition: "`group` resolves to a cohort rather than a work item.",
+      remedy: { text: "Use the cohort's own commands, or name a work item." } } });
 });
 it("lands a verb's complete writes in one batch and retains its provenance", async () => {
   const { store, seedMeta } = createLifecycleHarness();
