@@ -1481,3 +1481,32 @@ primary: 3 major, 8 minor. Dispositions await approval.
 **Its runner is `separation-failure`, so it does not count as the fix check unless the Owner accepts it.** The supplied
 record of the spec stage (`create-spec-record.md`) carries the author's decisions and probe results. Pass 1 was given
 the same record and labelled itself `independent`, naming the record in its verdict.
+
+### The charter, and what has been cut since
+
+Kept under the project's rule on cuts (Owner, 2026-12-10, 8:04 am CT, relayed by `project-manager.ARC`): only the Owner
+changes a unit's purpose, problem and success signal, and an ask that cuts or narrows opens with them.
+
+- **As first minted** (2026-10-30, `fb3999957e`). Purpose: "Share Git configuration answers and object readers across
+  ref-store calls, beyond the per-call operation scope `store-operation-git-access` builds." Problem: in four sync-heavy
+  store test files, repeated configuration and remote lookups were 16% of Git processes and object readers 5%, about 1
+  to 1.3 minutes a store job. It stated no success signal. On 2026-12-07 the goal was set as a green `main` without
+  raising timeouts (inbound `6f21615c`).
+- **As changed** (Owner, 2026-12-08, 7:16 am CT: "1 2 and 3) yes, agreed"; inbound `6721746c`). This unit owns command
+  speed: fold in `session-init-performance`, and add a command-latency gate, since nothing fails when a command gets
+  slower. The bar: session start at most 2 s, other read commands at most 1 s, a write's fan-out within 750 ms.
+
+| Cut or narrowed, each approved                                   | Decision | Where it went                        |
+| ---------------------------------------------------------------- | -------- | ------------------------------------ |
+| Configuration answers and object readers shared across calls     | 17       | Closed, no home                      |
+| A green `main` as the store-suite goal, now lower cost           | 79       | `test-suite-contention-hardening`    |
+| "Other read commands", now the named ones                        | 2, 61    | No home                              |
+| 2 s held at 2,000 units, and decodes equal at both sizes         | 21, 27   | `query-cache`                        |
+| A guard on cost that grows with live units                       | 11, 60   | `query-cache`, inbound `f0f5c973`    |
+| A slowdown that moves no count fails nightly, not a pull request | 6        | The timing jobs                      |
+| Sync-ref capture reuse, on its measurement                       | 16       | Closed, no home                      |
+| View selection's shared load                                     | 81       | Personal `2c9b393d`                  |
+| A stale personal reference shown in a unit's checkout            | 63       | The primary checkout's session start |
+| The unit apply's guard on transition records (none today)        | 71       | Personal `85ae5d05`                  |
+| The review commands' reads                                       | Draft    | `review-orchestration-right-sizing`  |
+| The tracked-state guard's repeats                                | Draft    | Personal `407e5efd` and `66d98e09`   |
