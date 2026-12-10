@@ -1496,21 +1496,22 @@ changes a unit's purpose, problem and success signal, and an ask that cuts or na
   speed: fold in `session-init-performance`, and add a command-latency gate, since nothing fails when a command gets
   slower. The bar: session start at most 2 s, other read commands at most 1 s, a write's fan-out within 750 ms.
 
-| Cut or narrowed, each approved                                                                        | Decision | Where it went                        |
-| ----------------------------------------------------------------------------------------------------- | -------- | ------------------------------------ |
-| Configuration answers and object readers shared across calls                                          | 17       | Closed, no home                      |
-| A green `main` as the store-suite goal, now lower cost                                                | 79       | `test-suite-contention-hardening`    |
-| "Other read commands", now the named ones                                                             | 2, 61    | No home                              |
-| 2 s held at 2,000 units, and decodes equal at both sizes                                              | 21, 27   | `query-cache`                        |
-| A guard on cost that grows with live units                                                            | 11, 60   | `query-cache`, inbound `f0f5c973`    |
-| A slowdown that moves no count fails nightly, not a pull request                                      | 6        | The timing jobs                      |
-| Sync-ref capture reuse, on its measurement                                                            | 16       | Closed, no home                      |
-| View selection's shared load                                                                          | 81       | Personal `2c9b393d`                  |
-| A stale personal reference shown in a unit's checkout                                                 | 63       | The primary checkout's session start |
-| The unit apply's guard on transition records (none today)                                             | 71       | Personal `85ae5d05`                  |
-| The review commands' reads                                                                            | Draft    | `review-orchestration-right-sizing`  |
-| The tracked-state guard's repeats                                                                     | Draft    | Personal `407e5efd` and `66d98e09`   |
-| The draft's three lists for the spec (slug-lookup callers, status and inbox reads, parser exceptions) | 85       | No home: the spec's rules cover them |
+| Cut or narrowed, each approved                                                                        | Decision | Where it went                                      |
+| ----------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------- |
+| Configuration answers and object readers shared across calls                                          | 17       | Closed, no home                                    |
+| A green `main` as the store-suite goal, now lower cost                                                | 79       | `test-suite-contention-hardening`                  |
+| "Other read commands", now the named ones                                                             | 2, 61    | No home                                            |
+| 2 s held at 2,000 units, and decodes equal at both sizes                                              | 21, 27   | `query-cache`                                      |
+| A guard on cost that grows with live units                                                            | 11, 60   | `query-cache`, inbound `f0f5c973`                  |
+| A slowdown that moves no count fails nightly, not a pull request                                      | 6        | The timing jobs                                    |
+| Sync-ref capture reuse, on its measurement                                                            | 16       | Closed, no home                                    |
+| View selection's shared load                                                                          | 81       | Personal `2c9b393d`                                |
+| A stale personal reference shown in a unit's checkout                                                 | 63       | The primary checkout's session start               |
+| The unit apply's guard on transition records (none today)                                             | 71       | Personal `85ae5d05`                                |
+| The review commands' reads                                                                            | Draft    | `review-orchestration-right-sizing`                |
+| The tracked-state guard's repeats                                                                     | Draft    | Personal `407e5efd` and `66d98e09`                 |
+| The draft's three lists for the spec (slug-lookup callers, status and inbox reads, parser exceptions) | 85       | No home: the spec's rules cover them               |
+| The check's promise to catch a pull that skips a whole group of refs                                  | 91       | `store-ref-fetch.test.ts`, which already covers it |
 
 ### Fix check, round 1 since pass 1: dispositions
 
@@ -1596,9 +1597,37 @@ Owner), § Non-Goals with § 9's wait for it, and § 1.2's sentence on one ident
 before it. Round 2 reads the spec as it stood at `1c28661657`.
 
 **Round 2 returned** at 8:52 am CT on 2026-12-10, report `d0f1fa84….md`; runner `independent`, 738 s. 7 findings
-(reviewer: 5 major, 2 minor). Each was verified at source by the primary: all 7 minor, none material. Dispositions await
-approval. The checkout then moved from `1c28661657` to `71bd1cb8d0` (`main`), where only `restate-store.ts` and
+(reviewer: 5 major, 2 minor). Each was verified at source by the primary: all 7 minor, none material. Dispositions
+below. The checkout then moved from `1c28661657` to `71bd1cb8d0` (`main`), where only `restate-store.ts` and
 `handlers/status/session.ts` differ among the source files the spec names.
 
 **Handoff, measured again** at `71bd1cb8d0` with #1501 in: 3.2 s in each of three runs at a load average of about 3, and
 134 Git starts in each of two, from 7.8 to 8.3 s and 207. It is still over the 2 s bar.
+
+### Fix check, round 2 since pass 1: dispositions
+
+**Decisions 91 to 93** (Owner, 2026-12-10, 10:36 am CT: "yes - agreed").
+
+- **91. Five fixes, one of them a cut, and two findings accepted as they are.** Labels are the round's own, in the
+  report's order. All five fixes are local corrections.
+    - F1, minor (reviewer: major): rejected, accepted as it is. A history ref that disappears during a mid-command pull
+      is not noticed, since no version names it. The ARC operations found that remove one also move a ref a version
+      names, or the store itself, so it takes a hand deletion in those seconds.
+    - F2, minor (reviewer: major): a cut. The check no longer promises to catch a pull that skips a group of refs, and
+      decision 88's "evidence is whole" rule goes. The event's ref names and the no-notices rule stay.
+    - F3, minor (reviewer: major): § 1.2's sentence on one identity goes, since #1501 removed the dependency, and the
+      other passages #1501 made out of date are updated.
+    - F4, minor (reviewer: major): rejected, accepted as it is. It repeats the rerun's F5: no shipped command replaces
+      the lineage parser.
+    - F5, minor (reviewer: major): a kept decode is whatever it returned, including nothing.
+    - F6 and F7, minor: the rerun clause goes, and closing the round-trip limit takes a mark every layout move changes.
+- **92. The three recurring rules stay in the spec,** and are not returned to drafting: no finding in them is material on
+  the primary's grading. The Owner was told that the reviewer graded five major, and that on those grades all three
+  would go back.
+- **93. Spec review pass 2 of 2 runs** on the result. No third round: nothing material was fixed.
+
+**Author grounding of the folds** (author-run, at `71bd1cb8d0`). Made while carrying out the approved actions:
+
+1. F2: § 1.1 said an exact count catches a run that skips work "whichever part it skipped". It now says counted work.
+2. F3: § Where the cost is gains what handoff's starts are, in place of the scan's bullet: of 135 in one run, 65 object
+   readers and 35 tip listings. That run was a third count, so the row reads 134 to 135.
