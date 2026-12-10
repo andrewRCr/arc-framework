@@ -19,7 +19,7 @@
   Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and D2's two rules with TSCH at 8:11 am CT. The
   design review's first loop ended at 7:56 am CT on 2026-12-10 with a return to shaping for one part, how a failing case
   is tracked and settled. The Owner settled that at 8:03 am CT as the known-failures list (D9). The fresh loop's first
-  pass was folded at 8:38 am CT and its fix check at 10:36 am CT.
+  pass was folded at 8:38 am CT its fix check at 10:36 am CT, and its second pass at 11:41 am CT.
 - **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
   resolved-path comparison against Git's worktree listing. Nothing has to be invented, so not `Novel`.
@@ -38,15 +38,16 @@ to hold on Windows.
 ## Measurement
 
 Measured at nightly run `48270535003` (`326ec46d5b`, 2026-12-09). It is the first nightly to include `git-read-reuse`
-(#1487) and comes after `cutover-tracked-state-removal` (#1461) and #1462. Each platform ran 41,347 cases, compared
-case by case with run `48028489830` (`3803f2b580`, 2026-12-08). A timeout is a vitest case or hook limit, which the
-report records as `STACK_TRACE_ERROR`, or a helper's own process limit (`runScript`, CLI invocation, writer).
+(#1487) and comes after `cutover-tracked-state-removal` (#1461) and #1462. Each platform ran 41,347 cases, compared case
+by case with run `48028489830` (`3803f2b580`, 2026-12-08). A timeout is a vitest case or hook limit, which the report
+records as `STACK_TRACE_ERROR`, or a helper's own process limit (`runScript`, CLI invocation, writer). A case counts as
+one when that is the first error it recorded.
 
-| Platform | Failed cases                                                | Timeouts | Non-timeout        | Also failed 12-08 |
-| -------- | ----------------------------------------------------------- | -------: | ------------------ | ----------------: |
-| Windows  | 1,277 in 238 files                                          |      213 | 1,064 in 196 files |         all but 4 |
-| macOS    | 16 in 8 files                                               |       10 | 6 in 3 files       |         all but 1 |
-| Linux    | not measured: a push run skips the integration and E2E jobs |        — | —                  |                 — |
+| Platform | Failed cases                                                | Timeouts | Non-timeout        |
+| -------- | ----------------------------------------------------------- | -------: | ------------------ |
+| Windows  | 1,277                                                       |      213 | 1,064 in 196 files |
+| macOS    | 16                                                          |       10 | 6 in 3 files       |
+| Linux    | not measured: a push run skips the integration and E2E jobs |        — | —                  |
 
 - **Suite-level failures** on Windows, which case counts miss:
     - `markdown-file-lint` (its `beforeAll` hook hits 10 s, skipping 25 cases);
@@ -72,20 +73,20 @@ filling gaps. They do not decide what this unit's landing must clear. The known-
 spec traces each shared fix from its call to the cases it reaches, and marks every other case for the per-file queue
 without diagnosing it.
 
-| #   | Cause                                                                                      | Cases | Files | Fix point                                                                                                                                                                                                                                            |
-| --- | ------------------------------------------------------------------------------------------ | ----: | ----: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1  | In-memory filesystem fakes keyed by POSIX paths while the code joins native paths          |  ~199 |    11 | Adopt `fixturePath` (`__tests__/helpers/fixture-path.ts`, which tests already import)                                                                                                                                                                |
-| S2  | POSIX fixture roots (`/project`, `/repo`) that `validateRoot` refuses on Windows           |  ~109 |    19 | Spell each root through `path.resolve`, no new helper; `validateRoot` in `src/lib/layout/materialization.ts`                                                                                                                                         |
-| S3  | Fake `gh`/`git`/shell executables Windows cannot run or bypasses (`EINVAL`, `EFTYPE`)      |   ~43 |     8 | One platform-runnable fake writer, replacing the fake writers in `helpers/store/native-delivery-repository.ts`, `helpers/base-advance.ts`, `helpers/session-init-wrappers.ts` and the suite helpers the spec maps                                    |
-| S3b | Review commands' `unexpected-failure` ("could not resolve exact change-request authority") |   ~36 |     9 | Likely downstream of S3: the real `gh` answers where the fake should; confirm after S3                                                                                                                                                               |
-| S4  | Path spelling: Git's `C:/…` worktree listing, doubled escapes, separators                  |   ~93 |    33 | `registersCheckout` (`__tests__/helpers/store/projection-retirement.ts`) and assertions; also the assertions that pass vacuously and the backing-pointer writes (below)                                                                              |
-| S5  | Parent directories never created in the multi-clone fixtures (`ENOENT … src\…`)            |   ~57 |     5 | `writeRepositoryFile` in `__tests__/helpers/base-advance.ts` finds the parent with `lastIndexOf("/")`, which a native Windows path lacks, so it skips `mkdir`; use the native `dirname`                                                              |
-| S6  | Restricted hook subprocess exits `3221225781` (a DLL not found)                            |    39 |     5 | `__tests__/helpers/restricted-git-path.ts`                                                                                                                                                                                                           |
-| S7  | Unreadability fixtures built with POSIX `chmod`                                            |    34 |     3 | `__tests__/helpers/store/in-repo-fixture.ts` and two file-local fixtures                                                                                                                                                                             |
-| S8  | File locks (`EPERM`, `EBUSY`) on a prepared copy's linked `.git` files and on removal      |    18 |     4 | The linked `.git` pointer rewrite in `__tests__/helpers/prepared-repository.ts` (16 cases); the two removals, with `edd3e5b5`'s cleanup half (`3ebac08b`). The mid-test rename in `store-ref-adoption-existing` goes per file                        |
-| S9  | Filesystem limits: a newline in a filename, path length, case-insensitive directories      |   ~43 |     8 | Per case. `check-matching` (28) creates its newline-named file on disk in shared setup; build that Git tree directly (D4). `link-skills` (unsorted `readdir`) and `vitest-controller-logic` (literal `/package` paths) are ordinary fixes, not skips |
-| S10 | Real programs launched directly: a `.sh` script and `npm.cmd` passed to `execFile`         |    37 |     3 | Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does; launch `npm.cmd` the way Node allows on Windows (`one-shot-script-entrypoints`, `root-test-forwarding`)                                                |
-| —   | Unclassified                                                                               |  ~347 |    99 | Read per file in the Errand split                                                                                                                                                                                                                    |
+| #   | Cause                                                                                                         | Cases | Files | Fix point                                                                                                                                                                                                                                                                                                                                                                                               |
+| --- | ------------------------------------------------------------------------------------------------------------- | ----: | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | In-memory filesystem fakes keyed by POSIX paths while the code joins native paths                             |  ~199 |    11 | Adopt `fixturePath` (`__tests__/helpers/fixture-path.ts`, which tests already import)                                                                                                                                                                                                                                                                                                                   |
+| S2  | POSIX fixture roots (`/project`, `/repo`) that `validateRoot` refuses on Windows                              |  ~109 |    19 | Spell each root through `path.resolve`, no new helper; `validateRoot` in `src/lib/layout/materialization.ts`                                                                                                                                                                                                                                                                                            |
+| S3  | Fake `gh`/`git`/shell executables Windows cannot run or bypasses (`EINVAL`, `EFTYPE`)                         |   ~43 |     8 | One platform-runnable fake writer, replacing the fake writers in `helpers/store/native-delivery-repository.ts`, `helpers/base-advance.ts`, `helpers/session-init-wrappers.ts` and the suite helpers the spec maps                                                                                                                                                                                       |
+| S3b | Review commands' `unexpected-failure` ("could not resolve exact change-request authority")                    |   ~36 |     9 | Likely downstream of S3: the real `gh` answers where the fake should; confirm after S3                                                                                                                                                                                                                                                                                                                  |
+| S4  | Path spelling: Git's `C:/…` worktree listing, doubled escapes, separators                                     |   ~93 |    33 | `registersCheckout` (`__tests__/helpers/store/projection-retirement.ts`) and assertions; also the assertions that pass vacuously and the backing-pointer writes (below)                                                                                                                                                                                                                                 |
+| S5  | Parent directories never created in the multi-clone fixtures (`ENOENT … src\…`)                               |   ~57 |     5 | `writeRepositoryFile` in `__tests__/helpers/base-advance.ts` finds the parent with `lastIndexOf("/")`, which a native Windows path lacks, so it skips `mkdir`; use the native `dirname`                                                                                                                                                                                                                 |
+| S6  | Restricted hook subprocess exits `3221225781` (a DLL not found)                                               |    39 |     5 | `__tests__/helpers/restricted-git-path.ts`                                                                                                                                                                                                                                                                                                                                                              |
+| S7  | Unreadability fixtures built with POSIX `chmod`                                                               |    34 |     3 | `__tests__/helpers/store/in-repo-fixture.ts` and two file-local fixtures                                                                                                                                                                                                                                                                                                                                |
+| S8  | `EPERM` overwriting a prepared copy's linked `.git` file, every night, and `EPERM` or `EBUSY` on two removals |    18 |     4 | The linked `.git` pointer rewrite (`rewriteRequiredPath`) in `__tests__/helpers/prepared-repository.ts` (16 cases). Suspected: Git marks that file hidden on Windows, and Node cannot overwrite a hidden file with its default write flag, so a retry would not help; the two removals, with `edd3e5b5`'s cleanup half (`3ebac08b`). The mid-test rename in `store-ref-adoption-existing` goes per file |
+| S9  | Filesystem limits: a newline in a filename, path length, case-insensitive directories                         |   ~43 |     8 | Per case. `check-matching` (28) creates its newline-named file on disk in shared setup; build that Git tree directly (D4). `link-skills` (unsorted `readdir`) and `vitest-controller-logic` (literal `/package` paths) are ordinary fixes, not skips                                                                                                                                                    |
+| S10 | Real programs launched directly: a `.sh` script and `npm.cmd` passed to `execFile`                            |    37 |     3 | Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does; launch `npm.cmd` the way Node allows on Windows (`one-shot-script-entrypoints`, `root-test-forwarding`)                                                                                                                                                                                                   |
+| —   | Unclassified                                                                                                  |  ~347 |    99 | Read per file in the Errand split                                                                                                                                                                                                                                                                                                                                                                       |
 
 S4 also covers negative assertions that compare a native path with Git's raw `git worktree list --porcelain` output,
 such as `missing-folder-lock-remedies.test.ts` and `linked-worktree-stale-registration.test.ts` (`c42fc517`). They pass
@@ -119,8 +120,9 @@ ref name (`store-ref-invalid-name-reads`, 1) and one new case in `store-session-
   `hook-manager-push.e2e` do not record it, so they stay unclassified.
 - This repository's lint script: `executeLinter` (`src/scripts/lint-markdown-worktree.ts`) starts
   `markdownlint-cli2.cmd` without a shell, which Node refuses on Windows (`spawn EINVAL`), personal Errand capture
-  `0b1516d6`. `markdown-selection-recipes` runs the repository's real check declaration, so no fixture clears its case,
-  which is listed under that capture (D9).
+  `0b1516d6`. `markdown-selection-recipes` runs the repository's real check declaration, so no fixture clears it. Its
+  one case covers three checks, and the capture breaks only the Markdown lint one, so this unit splits the case by check
+  and lists that part under the capture (D9).
 - `c42fc517`'s relative skill link written as `..\..\.arc\…` (`provisioning-runtime`), and `constitution.test.ts`'s
   `.arc\system\rules\…` path. The Errand that takes each file decides first whether the product or the test is wrong,
   and captures a product defect before fixing anything.
@@ -183,21 +185,25 @@ The other held Windows Errands are product changes that no failing nightly case 
 `packages/arc-framework/portability-known-failures.json`, beside `eslint-suppressions.json` and outside the published
 package. A check reads every whole-suite run against it (D9).
 
-- **An entry** is one test on one platform that fails other than on a timeout, or that hangs (D2): the platform, file,
-  full test name and cause. The cause is a shared fix (S1–S8, S10), the per-file queue, or the ID of a capture. S3b's
-  cases start under S3, and the re-read after S3 keeps or moves them; S9's are in the per-file queue. A suite that fails
-  before its cases run has an entry for its file. A listed test has a name of its own in its file: the three failing
-  groups whose tests share one (`rename-reference-sweep`, `view/artifact`) get distinct names here.
-- **A capture's entry** also holds the part of the failure message that stays the same from run to run, such as
-  "Executable `/bin/bash` not found". The case's message must contain it.
-- **The check is green only when it accounts for every failure the run recorded,** in a test, in a suite or hook, or in
-  the runner itself. An entry accounts for its own case and nothing else. A time limit accounts for a case only when the
-  harness's own limit ended it (the case's, a hook's or a helper's) and nothing else in it failed. Anything the check
-  cannot account for, or cannot read, is red. Each is read, then fixed or given an entry. On 12-10 that would have been
-  sixteen cases.
-- **What it reads from each shard:** the test report, and a record of how the test runner itself ended, written after
-  the runner closes and apart from the test results. Both come from the last attempt that ran that shard. A shard that
-  lacks either, or whose record holds a runner error, is red.
+- **An entry** is one known failure on one platform: a test, or a hook, suite or file that fails outside any test. It
+  holds the platform, file, name and cause. The cause is a shared fix (S1–S8, S10), the per-file queue, or the ID of a
+  capture. S3b's cases start under S3, and the re-read after S3 keeps or moves them; S9's are in the per-file queue. A
+  listed test has a name of its own in its file: the three failing groups whose tests share one
+  (`rename-reference-sweep`, `view/artifact`) get distinct names here.
+- **Message text:** a capture's entry, and one for a failure outside any test, also holds the part of the message that
+  stays the same from run to run, such as "Executable `/bin/bash` not found". Every error the entry covers must contain
+  it.
+- **The rule:** the check is green only when every error in the run belongs to an entry or to a time limit. Anything
+  else, and anything the check cannot read, is red. Each is read, then fixed or given an entry. On 12-10 that would have
+  been sixteen cases.
+- **A time limit** takes a test, hook, suite or file when the harness's own limit (the test's, a hook's or a helper's)
+  is the first error it recorded, with whatever it recorded afterwards. When another error came first, it is a failure.
+  On the three measured nights 128, 117 and 109 Windows timeouts recorded another error afterwards, nearly all a failed
+  cleanup.
+- **The evidence** is one record that each shard's own test runner writes after it closes, holding every error Vitest
+  holds, in order, and the runner's own. It comes from the last attempt that ran the shard.
+- **The proof** is a test for each kind of error, showing that it turns the check red beside a listed failure. The spec
+  settles the rest.
 - **It reports, and stays green,** for those timeouts (D2), a listed case that passed, and an entry whose test is gone.
   Cases that flip between nights would otherwise turn it red for no new defect: six did on 12-10.
 - **The two timing jobs** keep their own result and have no list. A whole-suite run is green only when the check and
@@ -217,7 +223,8 @@ Stated limits:
 - A listed case can break at an earlier step than its known failure, and nobody sees it until its entry is worked. How
   often is unknown. It closes when the case passes, and whoever removes or moves an entry reads the case's current
   failure first.
-- A second failure inside a capture's message is excused until the capture is fixed. How often is unknown.
+- A second failure inside a message that an entry's text matches is excused until the entry goes. How often is unknown.
+- An error that a test records after a time limit shows only once the limit stops firing, which TSCH's limits bring.
 - A listed test that another branch renames shows the next night as one unlisted failure and one entry whose test is
   gone. It costs that night's reader one edit.
 
@@ -229,11 +236,12 @@ Which run proves what.
   read by the check. It is a measurement run and attests nothing for verification.
 - **The re-measure:** the first complete nightly containing the merge, read by the check and the queue's first Errand.
 - **A per-file Errand's fix:** its own named-file run (`portability_files`).
-- **Linux:** a `ci.yml` dispatch at the nightly's head with no diagnostic inputs, its integration and E2E jobs passing.
-  A push run skips both, and `ci.yml`'s own schedule runs only on Mondays. Linux has no list. That dispatch skips
-  `store-ref-timing` and `store-ref-projection-timing`, so both must also pass on Linux with `ARC_STORE_BURSTS=1` at the
-  last of D3's three heads. The verification Errand runs them, unless `store-cross-call-sharing`'s Linux leg has already
-  passed them there.
+- **Linux:** a passing `ci.yml` dispatch at the nightly's head with `portability_store_full` set and no diagnostic
+  input. That input runs every store suite whatever ref the dispatch uses; without it, a ref other than `main` can leave
+  out the three burst suites. A push run skips the integration and E2E jobs, and `ci.yml`'s own schedule runs only on
+  Mondays. Linux has no list. That dispatch skips `store-ref-timing` and `store-ref-projection-timing`, so both must
+  also pass on Linux with `ARC_STORE_BURSTS=1` at the last of D3's three heads. The verification Errand runs them,
+  unless `store-cross-call-sharing`'s Linux leg has already passed them there.
 
 ## Decisions
 
@@ -276,25 +284,26 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
       `ci.yml` run at each nightly's head passes on Linux, with the two timing suites there as § Evidence says. Three
       nights matches the 12-07 "steady" definition.
     - **Captures D3 accepts:** a defect in the product or in the repository's tooling, until it is fixed, and a deadline
-      under load handed to TSCH (D2). A failure that a test change can fix holds D3 until it is fixed, whatever tracks
-      it.
+      under load handed to TSCH (D2). As with a skip (D4), a capture covers only what its defect breaks, splitting a
+      case where needed. A failure that a test change can fix holds D3 until it is fixed, whatever tracks it.
     - **Timeouts** the check reads are TSCH's and stay outside these nights (D2). A timeout in a timing job fails that
       job, and the night does not count.
-    - **Skips** are compared by test name, not by total, with run `48270535003`, leaving out the 37 Windows tests it
-      skipped only because their suite failed. Every test skipped since is one D4 names, or is read again before the
-      night counts. That run's full reports are kept with the measurement evidence, since GitHub drops them after 90
-      days.
+    - **Skips**, meaning tests that a platform skips or filters out before they are collected, are compared by test
+      name, not by total, with run `48270535003`, leaving out the 37 Windows tests it skipped only because their suite
+      failed. Every test skipped since is one D4 names, or is read again before the night counts. That run's full
+      reports are kept with the measurement evidence, since GitHub drops them after 90 days.
     - **Proof:** the nightly run IDs, the list at their heads, and the Linux runs, the timing suites' included.
     - ADR: `none`, this unit's own success criteria.
 - **D4 — Platform skips** only where the filesystem cannot represent the case (a newline in a filename, case-only
-  directory names), each named with its reason. For unreadability (S7), the fixture denies read access with an ACL
-  (`icacls /deny`), so ARC's unreadable-record handling runs on Windows. The spec's `desktop-windows` probe shows three
-  things under the runner's user: a file-read denial, a directory-listing denial, and that cleanup removes the deny
-  entry, which a POSIX `chmod` restore does not. A case whose denial the probe cannot produce takes a named platform
-  skip with its reason. A skip covers only the assertion the platform cannot run, splitting a case where needed. Where
-  the file on disk is incidental, as in `check-matching`, the fixture builds the Git tree directly with `git mktree -z`,
-  as `helpers/store/ref-plant.ts` does. Set aside: skipping S7 on Windows, which leaves that handling untested on the
-  platform Gate A adopts. ADR: `none`, a tactical test-fixture choice, stated in each fixture.
+  directory names), each named with its reason. Filtering a case out by platform counts as a skip. For unreadability
+  (S7), the fixture denies read access with an ACL (`icacls /deny`), so ARC's unreadable-record handling runs on
+  Windows. The spec's `desktop-windows` probe shows three things under the runner's user: a file-read denial, a
+  directory-listing denial, and that cleanup removes the deny entry, which a POSIX `chmod` restore does not. A case
+  takes a named platform skip with its reason only when the denial also fails on the hosted runner. A skip covers only
+  the assertion the platform cannot run, splitting a case where needed. Where the file on disk is incidental, as in
+  `check-matching`, the fixture builds the Git tree directly with `git mktree -z`, as `helpers/store/ref-plant.ts` does.
+  Set aside: skipping S7 on Windows, which leaves that handling untested on the platform Gate A adopts. ADR: `none`, a
+  tactical test-fixture choice, stated in each fixture.
 - **D5 — Keeping it green** composes what exists:
     - the nightly and its check, which stays after this unit: a new non-timeout failure in a case the list does not hold
       turns the nightly red the night it lands;
@@ -335,11 +344,11 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
       `main` has a failure nobody has recorded, and every deferral is a line in a reviewed diff.
     - **Prior art:** Chromium's and web-platform-tests' expectation files, LLVM's `XFAIL`, and ESLint's suppressions
       file, which this repository already uses.
-    - **Composes** `indexReports` (`src/lib/portability-verdict/reports.ts`), which already keys each result by
-      platform, file and full test name. Three things it does today are not enough for a check and change for it: it
-      drops a file's own error when a test in that file failed, the report it reads has no record of an error outside
-      any file or after the report is written, and it reads a timeout from the words "timed out" anywhere in a message.
-      No established Vitest tool was found that does this.
+    - **Composes** the repository's own test runner, whose `executeVitestSelection` (`src/lib/vitest-execution.ts`)
+      already has a step after it closes, when Vitest still holds every test, suite, file and unhandled error. Vitest's
+      JSON report keeps only a file's first error and no suite's. The check keys a result by platform, file and full
+      test name, as `caseKey` (`src/lib/portability-verdict/reports.ts`) does. No established Vitest tool was found that
+      does this.
     - **What changes around it:** a shard no longer fails its job for a failing test, and the check decides the shards'
       result. The two timing jobs keep theirs. The run's summary gives the totals for failures, timeouts and entries, so
       a green run never reads as a suite with no failures. `DEV-RULES.PROJECT` § Test execution, which says a completed
@@ -374,6 +383,7 @@ The draft's module-graph facet went to the personal inbox as Errand capture `6d0
 | Which failing review-area tests RORS's Part 1 deletes outright              | This unit, reading that spec's Part 1   | Spec                   |
 | Which cases each shared fix reaches                                         | This unit, from the call that fails     | Spec                   |
 | Whether an ACL gives S7 a file denial, a listing denial and a clean restore | This unit, by a `desktop-windows` probe | Spec                   |
+| Whether the hidden attribute causes S8's 16 `.git` write failures           | This unit, by a `desktop-windows` probe | Spec                   |
 | The ~347 unclassified cases                                                 | This unit's first Errand, per file      | The re-measure         |
 
 Assumption: the nightly's Windows and macOS images stay as they are (`windows-latest`, `macos-latest`). An image
@@ -386,8 +396,9 @@ facets have also left the unit, the dependency-update review path and the module
 pinning was delivered before it opened.
 
 - **Timeouts** → `test-suite-contention-hardening`, which plans from the residue by file and case and holds it in scope.
-  Loss: none here, since this unit's criteria exclude them. They return through TSCH's landing, except a case its
-  lifted-limit run shows hung, which comes back here (D2).
+  Loss: a new timeout does not turn the nightly red, and a timeout can hide another failure, as twelve did before 12-10.
+  The signal returns with D2's change to the check, after TSCH lands. A case its lifted-limit run shows hung comes back
+  here (D2).
 - **Product defects** found in tests → captured and ranked by `project-manager.ARC`, never folded into a fixture fix.
   Loss: their cases stay failing, listed under their capture. They return when each capture runs.
 - **Relevance-gated pre-merge platform signal** → `ci-tiered-portability-gating` (provisional), whose Purpose holds it
@@ -410,8 +421,10 @@ pinning was delivered before it opened.
       (7:23, 7:43 and 7:56 am CT 2026-12-10), the last ending in a return to shaping;
     - how a failing case is tracked and settled: the known-failures list (D9; Owner, 8:03 am CT 2026-12-10);
     - the fresh loop's first pass: 16 findings fixed (Owner, 8:38 am CT 2026-12-10), and its fix check: seven fixed,
-      three left to the build and one rejected (Owner, 10:36 am CT).
+      three left to the build and one rejected (Owner, 10:36 am CT);
+    - its second pass: the check's rule rewritten, 11 findings fixed and two left to the build (Owner, 11:41 am CT
+      2026-12-10).
 - **Open:** none for the draft. The unknowns above resolve at spec or at the Errand cut.
-- **Next:** the second pass the Owner approved, then create-spec.
+- **Next:** the fix check and the third and last full pass the Owner approved, then create-spec.
 - **Dropped in this rewrite:** the 2026-06-27 matrix-generalization plan, which #1452's nightly delivered, and the
   pinning facet's approach text, since the pins landed. Facets 2 and 3 move to D6.
