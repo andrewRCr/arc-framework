@@ -116,15 +116,9 @@ every contributor, and once accepted returns the same line from attest, resume a
 
 - _Goal:_ A session that returns to a recorded local review can show the Owner the line without attesting again.
 
-    - `disclosureLine` joins the `review-complete` and `respond-to-findings` results of `arc review local resume`, on
-      the stored route (`resumeEndedLocalReview`) and the in-repository one (`resumeLocalReviewFromWorkingState`, where
-      a receipt exists), and the `findings`, `settled` and `advisory-complete` results of `reduceLocalReceipt`
-    - A pending review's resume, a frontline reduction, and what `arc review lane read` and `arc review pre-publication`
-      return stay as they are, their existing tests unaltered
-
-    - Build `test-first` (one behavior at a time):
-        - Each of those results keeps today's state and next action and adds the line from that review's receipt
-        - A receipt without the member renders "disclosure not recorded" from both commands
+- _Outcome:_ Resume's `review-complete` and `respond-to-findings` require `disclosureLine`; reduce's `findings`, `settled`
+  and `advisory-complete` take it as optional, since a frontline reduction shares those states and returns none, and
+  every local reduction sets it. Both commands render the receipt's member with the renderer attest uses.
 
 ### `[ ]` **2.3 A delivery member, a later pass and a retry — D4, D5, D6**
 
