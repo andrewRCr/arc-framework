@@ -110,7 +110,7 @@ A dry run executes nothing, and a commit that changes the declaration runs every
 not only the files that commit touches; a check with `widen: false` keeps to its changed inputs. Install every tool
 those checks call before committing the declaration, or the pre-commit hook cannot run them.
 
-Each work unit runs in its own worktree, which starts with only what Git tracks, so prepare one for these checks:
+Each design unit runs in its own worktree, which starts with only what Git tracks, so prepare one for these checks:
 
 - Set `worktree.post_create` in `.arc/system/arc-config.yml` to the command that installs what the checks call, such as
   `npm ci`, then check it with `arc config validate`.

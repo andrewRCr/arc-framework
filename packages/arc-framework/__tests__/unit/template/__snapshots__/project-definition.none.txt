@@ -110,7 +110,7 @@ A dry run executes nothing, and a commit that changes the declaration runs every
 not only the files that commit touches; a check with `widen: false` keeps to its changed inputs. Install every tool
 those checks call before committing the declaration, or the pre-commit hook cannot run them.
 
-Each work unit runs in its own worktree, which starts with only what Git tracks, so prepare one for these checks:
+Each design unit runs in its own worktree, which starts with only what Git tracks, so prepare one for these checks:
 
 - Set `worktree.post_create` in `.arc/system/arc-config.yml` to the command that installs what the checks call, such as
   `npm ci`, then check it with `arc config validate`.
@@ -182,8 +182,8 @@ The rest (PROJECT-PRD, TECHNICAL-OVERVIEW) are reference material for consulting
 planning and architecture decisions.
 
 Clear your context and start a fresh session by invoking the `arc-session` skill (invocation
-syntax is agent-specific). With no active work unit yet, session initialization reports the
-empty state and awaits your direction. When ready to begin your first work unit, follow
+syntax is agent-specific). With no active design unit yet, session initialization reports the
+empty state and awaits your direction. When ready to begin your first design unit, follow
 [create-spec.md][create-spec] to define it from your project docs, then [generate-tasks.md][generate-tasks] for the task
 list. From there, the normal session rhythm — `arc-session`, task execution, `arc-commit`, `arc-handoff` — takes over.
 
