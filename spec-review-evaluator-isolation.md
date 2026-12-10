@@ -231,7 +231,8 @@ ones, and for an incremental correction, the findings to re-examine (`localRevie
 
 - **Where to work:** in the review root this command returned. A separate session starts there.
 - **What to disclose:** D1's five statements with their origins and one-line notes, each required, and "cannot say"
-  where the evaluator no longer knows; and a `reviewRunId` unique to the run.
+  where the evaluator no longer knows; and a `reviewRunId` unique to the run, by which each finding refers to the report
+  that explains it (D4).
 - **After a compaction:** continue from these instructions; in the review root every ARC command is refused; a pending
   recovery marker is cleared with the command the recovery text printed, and the review continues whether or not that
   succeeds.
@@ -271,9 +272,11 @@ record of a chunk, so the caller hands every evaluator its inputs.
 - **A report goes on as its evaluator returned it.** The caller writes no summary of a report and edits none: a seam
   reads the summary section its child wrote.
 - **A returned report leaves the review root.** In every local review, chunked or not, the caller keeps a returned
-  report outside the root for as long as the review's findings are unanswered, and leaves no copy in the root. A
-  finding's explanation is in the report it refers to and not in the receipt, and attest removes what is in the root
-  (`releaseWithinLock`).
+  report outside the root for as long as the review's findings are unanswered, where its run's `reviewRunId` finds it
+  whatever the file is named, and leaves no copy in the root. A finding refers to the report that explains it by that
+  run's `reviewRunId` and not by a path (`evidenceUrlOrId`, which takes any non-empty text), so moving the report does
+  not break the reference. The explanation is in that report and not in the receipt, and attest can remove what is in
+  the root (`releaseWithinLock`).
 - **A successor's earlier findings** reach it as the earlier evaluator reported them, where the method in force directs:
   `adversarial-review.md` gives pass two onward its `prior-findings`. They count as assigned on the evaluator's
   statement and show in the line; attest checks nothing about them (Limit L3). Where ARC itself prints an earlier
@@ -428,14 +431,16 @@ state. The hook scripts and the recovery handlers do not change.
 - **Recognising a root, at no cost elsewhere.** `createLocalReviewSourceDescriptor` places every root at
   `arc/review-gate/materializations/<operation id>` under the Git common directory. The check first tests whether the
   working directory's path contains those segments, separated by either `/` or `\`, so a directory anywhere inside a
-  root matches. That is a string comparison with no Git process and no store read. Only on a match does it ask Git, in
-  one call, for the repository's common directory, and it is a root when the path up to and including the operation id
-  is that path under the common directory, compared after resolving each to its real path. So a worktree of the same
-  repository made inside a root is refused with it; a separate repository there is not, and recovery in one names no
-  file of the author's. A command run from any path the comparison excludes pays nothing more; a checkout whose path
-  only looks like a root pays the one call and is not refused. ARC makes no link at or below `arc/` in the Git common
-  directory; a root whose real path lacks those segments, because someone else made a link there, is not recognised
-  (Limit L10).
+  root matches. That is a string comparison with no Git process and no store read. Only on a match does it ask Git for
+  the common directory, in one call made at the path up to and including the operation id and not at the working
+  directory. It is a root when that path is the operation's path under the common directory, compared after resolving
+  each to its real path. So everything inside a root is refused, a worktree or a separate repository made there
+  included: ARC looks upward for its project past a Git boundary (`resolveArcRoot`), so a command in a nested repository
+  with no `.arc` of its own would read the root's project and, through it, the author's state. The cost is that a
+  project's tests cannot run ARC commands in a repository they create inside the root. A command run from any path the
+  comparison excludes pays nothing more; a checkout whose path only looks like a root pays the one call and is not
+  refused. ARC makes no link at or below `arc/` in the Git common directory; a root whose real path lacks those
+  segments, because someone else made a link there, is not recognised (Limit L10).
 - **What runs in a root:** only what the CLI serves before any hook runs, which is help and version output: Commander 15
   answers both while parsing, before it calls `preAction` hooks. A `--schema` request is handled inside its command's
   action, so it is refused like any command. No setting adds a command: a setting would be read from the root's own
@@ -461,7 +466,9 @@ state. The hook scripts and the recovery handlers do not change.
   `arc agenda session-init` and `arc status --recover`, which ARC's recovery text, hooks and session entry tell a
   session to run, and equally `arc locus`, `arc view`, `arc inbox`, `arc check` and every other command.
 - **ARC's own handling of a root** goes through Git, not the ARC CLI (`review-materialization.ts`), so the refusal does
-  not reach it.
+  not reach it. Releasing a root cleans it with `git clean -ffdx` in place of today's `-fdx` (`releaseWithinLock`). A
+  repository or worktree left inside a root survives `-fdx` and makes `git worktree remove` fail, after attest has
+  recorded its result and again on every retry.
 
 What an evaluator in a root meets after a compaction, where the hooks are active:
 
@@ -536,10 +543,11 @@ Each change is made in the package source and its `.arc/` copy, and names no wor
 - **`code-review.md`:**
     - § Local operation: a separate-session evaluator starts in the returned review root; the evaluator returns its
       result and disclosure to the caller, and the caller submits them to `arc review local attest` from its own
-      checkout, on every outcome, in place of today's sentence that the evaluator submits to attest; the caller keeps a
-      returned report outside the review root for as long as its findings are unanswered, and leaves no copy in the root
-      (D4); the session reads each returned disclosure; on `disclosure-missing` it asks the evaluator for the answers
-      and reruns only where it cannot; on `author-run` it reruns with an evaluator that did not work on the change; on
+      checkout, on every outcome, in place of today's sentence that the evaluator submits to attest; each finding refers
+      to its report by the run's `reviewRunId`, and the caller keeps a returned report outside the review root, where
+      that id finds it, for as long as its findings are unanswered, and leaves no copy in the root (D4); the session
+      reads each returned disclosure; on `disclosure-missing` it asks the evaluator for the answers and reruns only
+      where it cannot; on `author-run` it reruns with an evaluator that did not work on the change; on
       `separation-failure` it takes accept or rerun to the Owner, never chooses itself, and sends an acceptance with the
       same result.
     - The findings round and the clean report: show the line (D7).
@@ -589,8 +597,9 @@ for planning reviews, and ADR-029's division of review authority.
   two planned units for root placement and launching, the retirement of the earlier review-checkout lifecycle work, the
   cohort, the inbound routing, and leaving the line at the publication and merge asks, delivery members and a moved head
   to the lane's existing behavior. They meet none of the five criteria.
-- **`none`** for appending the instruction in `localReviewerInstructions`, and for which command returns the line at
-  each stop: tactical choices of where text is printed.
+- **`none`** for appending the instruction in `localReviewerInstructions`, for which command returns the line at each
+  stop, and for how a finding refers to its report, where the caller keeps it and how a release cleans a root: tactical
+  choices.
 - **`none`** for cancelling pending local reviews at landing instead of reading them: a temporary choice under the
   pre-release posture.
 
@@ -701,8 +710,8 @@ other.
 ### Testing
 
 - **Unit:** label derivation over every origin and kind; the digest's inputs; the three chunked checks; the pointer
-  projection; root-path recognition, including a directory and a worktree inside a root, either separator, and a path
-  that only looks like a root.
+  projection; root-path recognition, including a directory, a worktree and a separate repository inside a root, either
+  separator, and a path that only looks like a root.
 - **Integration:** each command D9 names, refused in a root without reading the store; the hook scripts driven with
   payloads in a root, as the existing harness-hook tests drive them; replay of a recorded attest.
 - **End to end:** each stop, an acceptance, both reruns, and a delivery member's stop.
@@ -760,8 +769,8 @@ expected frequency:
 - **A report whose reading of a replaced one cannot be told.** It is rerun with the replaced report (D4): one more
   contributor run, and whatever read it. Frequency not measured; it takes concurrent scopes in one root and a found
   report named without a writer's run id.
-- **A replacement that read the report it replaces.** It is rerun (D4): one contributor run. Frequency not measured; it
-  takes a copy left in the root after the caller moved the report out.
+- **A replacement that read the report it replaces.** It is rerun with whatever read it (D4), at the costs above for a
+  contributor. Frequency not measured.
 
 ### Stated limits
 
@@ -784,19 +793,18 @@ What no observation ARC makes can witness, with each limit's loss, frequency and
 - **L4 — A stopped or discarded result the session loses.** ARC holds nothing of a stop. The session holds a stopped
   result until the Owner answers and, where a rerun is chosen, until the discarded run's findings have been presented,
   and it holds a chunk or seam report it replaced the same way. A report left only in the review root is removed when
-  attest releases the root (`releaseWithinLock` runs `git clean -fdx`), and no record keeps a replaced report's
-  findings. Loss: lost anywhere in that span, a finding only the discarded run reported is gone unless its replacement
-  reports it, and nothing prompts the comparison. Lost before the Owner answers, the accept-or-rerun choice also becomes
-  a rerun: one evaluator run for a whole-target review; for a chunked review whose chunk and seam reports are kept
-  (`adversarial-review.md` § Kept prompts and reports), the aggregate's run, or, where the stop was on a contributor's
-  disclosure, that contributor, everything that read it and the aggregate; the whole pass where the reports are not
-  kept. Meanwhile a session that re-enters through resume is answered `suspended / wait` until the pending review's
-  lifetime ends (24 hours unless the prepare request set another; `resumeLocalReviewFromWorkingState`,
-  `DEFAULT_LOCAL_REVIEW_FRESHNESS_MS`), while prepare called again answers launch at once. Frequency: not measured;
-  asks that survived compactions do not bound it. Once this design lands the project manager
-  keeps the count, from what sessions report of a stopped or discarded result they lost, since ARC records nothing of a
-  stop, and brings `review-evaluator-launch` forward to the Owner if it is more than occasional. Route:
-  `review-evaluator-launch`.
+  attest releases the root (`releaseWithinLock`), and no record keeps a replaced report's findings. Loss: lost anywhere
+  in that span, a finding only the discarded run reported is gone unless its replacement reports it, and nothing prompts
+  the comparison. Lost before the Owner answers, the accept-or-rerun choice also becomes a rerun: one evaluator run for
+  a whole-target review; for a chunked review whose chunk and seam reports are kept (`adversarial-review.md` § Kept
+  prompts and reports), the aggregate's run, or, where the stop was on a contributor's disclosure, that contributor,
+  everything that read it and the aggregate; the whole pass where the reports are not kept. Meanwhile a session that
+  re-enters through resume is answered `suspended / wait` until the pending review's lifetime ends (24 hours unless the
+  prepare request set another; `resumeLocalReviewFromWorkingState`, `DEFAULT_LOCAL_REVIEW_FRESHNESS_MS`), while prepare
+  called again answers launch at once. Frequency: not measured; asks that survived compactions do not bound it. Once
+  this design lands the project manager keeps the count, from what sessions report of a stopped or discarded result they
+  lost, since ARC records nothing of a stop, and brings `review-evaluator-launch` forward to the Owner if it is more
+  than occasional. Route: `review-evaluator-launch`.
 - **L5 — Reach outside the root.** An evaluator can open any path its process can read, including another registered
   checkout. An author-side session file or another review it opens is named by the first two statements, and a
   directory it works in by the third. A source file it reads from another checkout while working in the root is named
@@ -844,12 +852,13 @@ Each criterion names how it is checked.
 1. **The root refusal.** In a review root, `arc recover audit` (with no seed, and with the seed path of the author's
    checkout), `arc status --session-init`, `arc status --session-init --write-compaction-seed --skip-projection`,
    `arc agenda session-init`, `arc status --recover`, `arc locus --json`, `arc view draft`, `arc check increment` and
-   `arc review local attest --schema`, run at the root, from a directory inside it and from a worktree of the same
-   repository made inside it, each exit non-zero with the refusal and its continuation on stderr and nothing on stdout,
-   and none reads the store; `arc --help` and `arc --version` answer. Integration tests.
+   `arc review local attest --schema`, run at the root, from a directory inside it, and from a worktree of the same
+   repository and a separate repository with no `.arc` made inside it, each exit non-zero with the refusal and its
+   continuation on stderr and nothing on stdout, and none reads the store; `arc --help` and `arc --version` answer.
+   Integration tests.
 2. **Recognition cost.** A command run in a checkout whose path lacks a root's shape starts no Git process it did not
-   start before; in a checkout elsewhere whose path has that shape, or a separate repository made inside a root, it
-   makes one confirming Git call and runs. Integration test counting Git starts.
+   start before; in a checkout elsewhere whose path has that shape, it makes one confirming Git call and runs.
+   Integration test counting Git starts.
 3. **The hooks in a root,** driven with payloads. Claude Code: the boundary seed write is refused, the injection
    follows, and the audit it names is refused with the continuation, with no author file named. Codex: the seed command
    is refused, the fallback marker is written, the commands the injected instruction names are refused, the refusal says
@@ -857,10 +866,10 @@ Each criterion names how it is checked.
    injected; with the clear script absent from the root, the clear fails and no recovery text is injected until a later
    compaction; with the primary checkout read-only no marker is written and nothing is injected. Integration tests over
    the hook scripts.
-4. **Prepare's instructions** name the review root as where to work and carry the disclosure instruction and the
-   after-compaction continuation. A complete successor prepared after a fix round lists the fixed findings' locations
-   with no titles and no mention of listed defect classes. Unit tests over `localReviewerInstructions` and
-   `projectFixedFindingPointers`.
+4. **Prepare's instructions** name the review root as where to work and carry the disclosure instruction, the
+   instruction that each finding refers to its report by `reviewRunId`, and the after-compaction continuation. A
+   complete successor prepared after a fix round lists the fixed findings' locations with no titles and no mention of
+   listed defect classes. Unit tests over `localReviewerInstructions` and `projectFixedFindingPointers`.
 5. **The label.** A table-driven unit test: a fifth statement of yes gives an author's run; an excluded kind, or a
    caller-directed name, one also listed as assigned included, gives a separation failure; names found, harness-loaded
    or assigned, and neutral pointers, give independent; any statement missing or answered "cannot say", by the evaluator
@@ -901,9 +910,10 @@ Each criterion names how it is checked.
     tests.
 12. **Every vehicle.** A delivery member's evaluator reports a preferred fix its brief carried: attest returns
     `separation-failure`, as for a work unit. End-to-end test.
-13. **Replay and the unreturned evaluator.** A result is attested, the reply is lost, and the same request is sent
-    again: it replays the recorded receipt; a retry carrying a different disclosure is a conflicting replay. An
-    evaluator that never returns is attested as unavailable with no disclosure, as today. Integration tests.
+13. **Replay, release and the unreturned evaluator.** A result is attested, the reply is lost, and the same request is
+    sent again: it replays the recorded receipt; a retry carrying a different disclosure is a conflicting replay. With a
+    worktree or a separate repository left inside the root, attest returns its recorded result and the root is removed.
+    An evaluator that never returns is attested as unavailable with no disclosure, as today. Integration tests.
 14. **The line.** `arc review local resume` for an ended review and `arc review reduce`, on a clean checkout, carry the
     line; a receipt without the member renders "disclosure not recorded"; what `arc review lane read` and
     `arc review pre-publication` return is unchanged, their existing tests passing unaltered. Integration tests.
