@@ -1732,7 +1732,18 @@ check's set and the stop reason `owner-accepted`. The loop has ended, so the kep
 are removed; every look's prompt and report stays in scratch `adversarial-review/`.
 
 **Author reread before Gate 1** (2026-12-10, author-run): the whole spec was reread for coherence after the last fixes.
-No correction. Finalize's own reread still runs after the notes migration.
+No correction.
+
+### Finalize
+
+**Decisions 99 and 100** (Owner, 2026-12-10, 12:03 pm CT: "lgtm. let's finalize and then handoff for task gen once
+ready").
+
+- **99. The spec is correct** (Gate 1).
+- **100. Finalize runs** (Gate 2), then a handoff, so that task generation starts in a fresh session.
+
+The draft audit found no binding content missing from the spec, and its useful context is in § Carried from the draft at
+finalize. The post-settle reread is the author reread above: the spec's text has not changed since.
 
 ## Carried from the draft at finalize
 
@@ -1749,17 +1760,17 @@ this file keeps in full.
 | ------ | ---------------------------------------------------------------- | ---------------------------------------- |
 | D1     | What the bar covers                                              | 1                                        |
 | D2     | Which commands it binds                                          | 2, 41 and 61                             |
-| D3     | Scale                                                            | 5 and 27                                 |
+| D3     | How the bar holds at scale                                       | 5 and 27                                 |
 | D4     | The bar is a default with an explicit override                   | 7                                        |
 | D5     | One work unit                                                    | 4                                        |
 | D6     | The check and its fixture are built first                        | 3, 15, 42, 54 and 64                     |
 | D7     | What is built ahead of this unit, or beside it                   | 26, 31 and 44                            |
-| D8     | Its shape                                                        | 9, 51 and 72                             |
-| D9     | Its lifetime                                                     | 32 and 48                                |
-| D10    | Its version                                                      | 32 and 49                                |
-| D11    | What it guarantees                                               | 33 and 51                                |
+| D8     | The read session's shape                                         | 9, 51 and 72                             |
+| D9     | The read session's lifetime                                      | 32 and 48                                |
+| D10    | The read session's version                                       | 32 and 49                                |
+| D11    | What the read session guarantees                                 | 33 and 51                                |
 | D12    | A store directory replaced under it                              | 50 and 65                                |
-| D13    | What stays live                                                  | 10 and 20                                |
+| D13    | What stays live beside the session                               | 10 and 20                                |
 | D14    | Reads sized by need                                              | 5, proved by the prototypes of 12 and 23 |
 | D15    | One decode a unit and one parse a blob, kept in the session      | 21, 22, 29, 37, 52 and 67                |
 | D16    | The registry is the record of an ended unit's former names       | 9, 34, 46 and 70                         |
@@ -1768,13 +1779,13 @@ this file keeps in full.
 | D19    | The freshness note asks only about the entering unit             | 24 and 35                                |
 | D20    | No user-reference slot in a unit's checkout                      | 36, 63, which replaced 53, and 69        |
 | D21    | The equal-tip skip, in the shared merge                          | 28, 40, 57, 66 and 68                    |
-| D22    | What it counts and asserts                                       | 6, 13, 21, 38 and 52                     |
-| D23    | The fixtures                                                     | 11, 30, 38, 55, 56 and 73                |
-| D24    | Time                                                             | 6, 14 and 39                             |
+| D22    | What the check counts and asserts                                | 6, 13, 21, 38 and 52                     |
+| D23    | The check's fixtures                                             | 11, 30, 38, 55, 56 and 73                |
+| D24    | Where the check bounds time                                      | 6, 14 and 39                             |
 | D25    | Cost that grows with live units is not guarded here              | 11, 45 and 60                            |
-| D26    | Its rule as numbers                                              | 16, 43, 58 and 59                        |
+| D26    | The store-suite tail's rule, as numbers                          | 16, 43, 58 and 59                        |
 | D27    | Cross-call sharing for the suites is closed                      | 17                                       |
-| D28    | The ADR and inbound dispositions below                           | 18 and 19                                |
+| D28    | The ADR and inbound dispositions                                 | 18 and 19                                |
 | D29    | Where two approvals stand upstream                               | 5 and 62                                 |
 
 ### For the build
