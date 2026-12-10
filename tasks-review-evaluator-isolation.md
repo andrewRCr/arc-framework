@@ -163,18 +163,10 @@ the author's checkout and its root removed.
 
 - _Goal:_ A root is recognised from any directory inside it, and a command run elsewhere pays nothing for the check.
 
-    - One small module under `src/lib/` holds the root's path segments and the recognition.
-      `createLocalReviewSourceDescriptor` and `releaseWithinLock` build their paths from the same segments, so placement
-      and recognition cannot drift
-    - The module loads at every command start, so it imports nothing from `scripts/review-gate/`
-
-    - Build `test-first` (one behavior at a time):
-        - The root, a directory inside it, a worktree of the same repository made inside it and a separate repository
-          made inside it are all recognised, with `/` and with `\` separators
-        - A path without the segments is answered from the string alone, with no Git process
-        - A path that only looks like a root costs one Git call, made at the path up to the operation id, and is not a
-          root
-        - Both sides are compared as real paths, so a symlinked temporary directory does not hide a root
+- _Outcome:_ `src/lib/local-review-root.ts` holds `LOCAL_REVIEW_ROOT_SEGMENTS` and `isLocalReviewRoot`, which matches
+  the segments with either separator, makes its one Git call at the path through the operation id, and compares real
+  paths with the drive letter folded. `createLocalReviewSourceDescriptor` and `releaseWithinLock` build the root from
+  the same segments.
 
 ### `[ ]` **3.2 Every command is refused in a root — D9**
 
