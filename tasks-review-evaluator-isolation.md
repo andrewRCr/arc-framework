@@ -184,7 +184,7 @@ the author's checkout and its root removed.
   root no longer stops its removal; with either left there, attest through the built CLI records and the root is gone.
   The handler tests' scripted Git expects the new arguments.
 
-### `[ ]` **3.4 A compaction inside a root, through the hook scripts — D9**
+### `[x]` **3.4 A compaction inside a root, through the hook scripts — D9**
 
 - _Goal:_ ARC's unchanged hooks, run in a root, end with the evaluator told to continue its review.
 
