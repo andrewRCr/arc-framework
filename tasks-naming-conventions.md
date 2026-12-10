@@ -258,7 +258,11 @@ passes.
   each changed mirror it names, and a path inventory: `git ls-files` compared with § 2.3's table shows, in each copy
   that carries a file, its old path absent and its new path present, the five files outside the recipe included.
 
-- _Note:_ Phase 3 closes here: start its Windows and macOS runs, or report it has none (notes § Execution rules 11).
+- _Outcome:_ At `5ee2a6ef06` the check's path-and-name run reports nothing outside the allow-list. `arc check segment`,
+  the integration tier, the end-to-end tier and the store suites over the range passed, `framework-sync.test.ts` among
+  them. All 55 moved files have their new path and no old one, the nine copies of the five outside the recipe included,
+  and this checkout lays `INBOX.USER.md`. The compared mirrors differ only in what this repository owns. Phase 3's
+  Windows and macOS run waits for an approved push (notes § Deferred review).
 
 ## **Phase 4:** Shipped prose vocabulary
 
