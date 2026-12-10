@@ -27,8 +27,10 @@
 
 ## Readiness
 
-**State:** maturing (2026-12-09). The re-scope's direction is settled with the Owner; what is open is detail design
-and the parts that wait on `review-orchestration-right-sizing`'s spec review.
+**State:** maturing, and parked (2026-12-10). The direction, the driver and the boundary are settled with the Owner.
+The unit waits in batch 2 until `review-orchestration-right-sizing`'s spec is final (the Owner, 10:27 am CT 2026-12-09,
+batching arc-framework's active units), since nothing it builds lands before right-sizing. What is open is the parts
+that wait on that spec, and the owner's pass.
 
 **Resolved at the re-scope** (the Owner, 2026-12-09, unless named):
 
@@ -61,15 +63,18 @@ text as re-scoped; publication requiring each member's review closed at its head
    parts of § D11; § D8's boundary carry and the fix response's diff base; § D9's review carry; § D3's
    pre-publication request sites; § D6's head binding. Each is written below as an obligation on right-sizing's design,
    not as a restated rule, and settled after that review has read the rule.
-4. Two dissolutions to verify at source before they count: `24b22b95` and `1042abaa` (§ Inbound dispositions).
-5. Re-grounding the carried § D2, § D3, § D8 and § D9 against `main` at `a51edea99e`; they were read on 2026-09-22 at
-   `1e198d444`. Under the review bar in force, a claim about today's code is material only where a decision rests on
-   it.
-6. The route-outs whose receiver is to be confirmed (§ Coordination).
+4. Settled: both dissolutions verified against right-sizing's spec on 2026-12-10 (§ Inbound dispositions).
+5. Settled for the draft: the carried decisions were checked against the delivery library's changes from `1e198d444` to
+   `a51edea99e`, though not the execution handler's. None is undone, and two obligations were added, at § D9 and § D11.
+   The handler, symbols and line references are re-read at the spec.
+6. Receivers confirmed or found shipped, except two: the refusal-remedy item, whose capture was not found, and
+   `candidate-reroot-recovery-frame`, a retirement call (§ Coordination). Both go to `project-manager.ARC` at
+   readiness.
 7. Settled: the boundary (§ Boundary and Class).
 
-**Next:** Open 4 to 6, then the owner's pass over inbound and readiness; then `create-spec`, re-deriving the spec from
-this draft, with the Open 3 parts after right-sizing's spec review; then a full adversarial pass and Gate 1.
+**Next, on admission:** settle the Open 3 parts against right-sizing's final spec; the owner's pass over inbound, with
+the proposed items above; readiness, with `project-manager.ARC`'s route-out check; then `create-spec`, a full
+adversarial pass, and Gate 1.
 
 **History.** Consolidated on 2026-09-21. Re-entered from `create-spec` four times through 2026-09-23, as adversarial
 passes three to fifteen found gaps, nearly all in the constructor (§ What went at the re-scope). Held on 2026-09-24
@@ -406,6 +411,9 @@ that movement the same way.
 - After a consented resolution, whether the member's review carries is right-sizing's moved-head comparison at the
   member's head; a resolution changes what would land, so a read is owed, which is the design's "not carried"
   (Readiness, Open 3).
+- A conflicting landing now refuses with a typed `conflict` cause (`applyDeliveryLanding`, `61b433b995`), whose remedy
+  names the refresh route and ends "This build adopts only a clean restack." This deliverable makes that sentence
+  false, so it changes here.
 
 ### D11 — The stack on the head-bound model
 
@@ -426,7 +434,12 @@ lands a member keeps today's behavior, its applicability stop and `arc candidate
 - **Publication honors each member's review** (`3437fad3`; § D6).
 - **An Owner-directed additional pass holds a member's review open** (`c0af2980`): a member's unconsumed decision,
   carried under its `delivery-member` lineage, holds that member at the publication ask, at publication and at the
-  merge, where right-sizing holds an Errand's and a singleton's.
+  merge, where right-sizing holds an Errand's and a singleton's. The personal capture `c5e5f26a` is the same concern
+  from the status side: an Owner's authorization for a named, converged member does not reach it while another member
+  is outstanding. Proposed to fold here.
+- **A member's fix carries no approved verification scope, and its response reads its head.** Right-sizing approves
+  none per fix (its D2.6), so a member's `approvedVerification` and the `review-fix-verification-insufficient` refusal
+  go. The response binds the fix's commits and never the index, which is what dissolves `24b22b95`.
 - **A member's disclosure line at publication, and a stale route for a rebuilt member** (`71f74dd2`, admitted 8:36 am
   CT): the publisher reads a private member's receipt line through the private-plan admission, and a member whose pins
   still resolve but whose rederived head differs reads as stale, as a work unit does.
@@ -448,15 +461,18 @@ owner's pass). Each is designed here against right-sizing's rule as its spec sta
 
 ### D12 — The Candidate record leaves the stack
 
-**Last, and gated on `store-format-boundary` in base** (the in-force rule of 7:48 am CT 12-09). § D11 lands each
-replacement first, as an addition, so no delivery path reads the record when it goes: identity by the work unit and the
-head; the recognized head by the last concluded read's pair; the acknowledgement in Delivery State; applicability by the
+**Last, and gated on `store-format-boundary` in base** (the in-force rule of 7:48 am CT 12-09). That unit is approved
+but not yet cut from `frontline-lane-removal`, whose draft holds its rules until then. § D11 lands each replacement
+first, as an addition, so no delivery path reads the record when it goes: identity by the work unit and the head; the
+recognized head by the last concluded read's pair; the acknowledgement in Delivery State; applicability by the
 moved-head comparison; convergence by the fix's fresh read and its checks. The record-effect reconstruction and replay
 guards that protect the record go with it. The kind then stays registered as retired, reading no format, so its stored
 records read as absent rather than as malformed paths (the boundary's rule 2). No stack runs on the store before this
 unit lands, so at its landing no delivery holds a record that matters; the count of who pays is taken at integration,
-the boundary's rollout step. Right-sizing deletes the record from the singleton and Errand paths; this deliverable
-retires the kind once both have landed.
+the boundary's rollout step. The order is in force: `frontline-lane-removal`'s deletion, then right-sizing, then this
+deliverable, and at its merge `project-manager.ARC` asks live sessions to finish or cancel pending review operations
+and resolve open review conflicts before they merge `main`. Right-sizing deletes the record from the singleton and
+Errand paths; this deliverable retires the kind once both have landed.
 
 ### Stored formats
 
@@ -764,12 +780,14 @@ execution; its refresh re-points `delivery-native-stack-composition` to this uni
   re-cut 2026-09-22. Loss until then: mostly ends off the branch; the PM re-reads its size. Returns: at its re-scope.
 - **`candidate-reroot-recovery-frame`'s subject** → `project-manager.ARC`, for the Owner. Held as: a retirement call.
   Loss until then: nothing; its record goes for every vehicle. Returns: at this unit's readiness.
-- **Sequential landing's carry proof; a conflicting landing** → Errand captures of 2026-09-22. Held as: to confirm at
-  the owner's pass. Loss until then: as captured. Returns: as ranked.
-- **Refusal-remedy accuracy beyond § D3** → Errand capture of 2026-09-22. Held as: to confirm at the owner's pass. Loss
-  until then: as captured. Returns: as ranked.
-- **A machine-resolvable gate command set** → Work-unit capture of 2026-09-22. Held as: to confirm at the owner's pass.
-  Loss until then: agents rediscover the gate commands. Returns: as ranked.
+- **Sequential landing's carry proof; a conflicting landing:** shipped as `1fac46e7bc` (2026-09-22) and as `61b433b995`
+  with `4f7b8a3eb3` (2026-09-23). Nothing is routed.
+- **Refusal-remedy accuracy beyond § D3** → no receiver found. The 2026-09-22 Errand capture is not in the personal
+  inbox under that name on 2026-12-10, and no commit was matched to it. Loss until then: four delivery refusals whose
+  remedy was missing or could not clear them, as read in September; some may since be fixed. Returns:
+  `project-manager.ARC` says at readiness whether it ran; if not, it comes back to the Owner as a scope call.
+- **A machine-resolvable gate command set:** shipped as the declared checks, `arc-checks.yml` and `arc check` (October
+  2026). Nothing is routed.
 - **`checkpointMovementCause`'s typed crossing** stays in § D3: right-sizing's spec leaves the reconcile planner
   that reads it as it is (`create-spec.RORS`, 8:56 am CT).
 
@@ -791,10 +809,12 @@ Proposed for the owner's pass at readiness; only the three admissions are the Ow
   `e0d8ddaa` (the bound reopen end to end on the store, criterion 29); `be3bf08d` (§ D13); `efacf5ba` and `34b2d81e`
   (§ D8); `ffb58c84` (this re-scope); `7e76ab20`, `3437fad3`, `9bc698b3`, `c0af2980` and `440a242b` (§ D11, § D6).
 - **Admitted and folded** (the Owner, 8:36 am CT): `b082df4c` and `71f74dd2` (§ D11), `fc876e9d` (§ D8).
-- **Dissolve with the move, once verified at source:** `1042abaa` — the bound applicability stop it asks about goes with
-  the record; `24b22b95` — the Candidate response's read of staged content goes, if a member's fix response becomes a
-  fresh read bound to a head, which holds no staged content.
-- **To take in at the owner's pass:** `5d14f833`, a personal capture, into § D11's hosted part.
+- **Dissolve with the move, verified against right-sizing's spec on 2026-12-10:** `1042abaa`, since a member on that
+  model records no applicability selection, so no choice precedes an approved fix (its D1.15, D2.6); and `24b22b95`,
+  since the Candidate response that read staged content goes and a member's response reads its head (§ D11). Until §
+  D11 lands, both stand as described.
+- **To take in at the owner's pass, from the personal inbox:** `5d14f833`, into § D11's hosted part, and `c5e5f26a`,
+  beside `c0af2980` in § D11.
 
 ## What went at the re-scope
 
