@@ -60,7 +60,7 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
           attest request themselves
         - Tests that build a receipt directly stay as they are: they show the member is optional
 
-    - `[ ]` **1.4.b Render the line**
+    - `[x]` **1.4.b Render the line**
         - `runtime/evaluator-disclosure-line.ts` renders one line for the evaluator and one for each contributor under
           its run, from a receipt or from a stopped result. An unanswered statement reads "not answered", a
           "cannot-say" one "cannot say", and a receipt without the member "disclosure not recorded"
