@@ -17,6 +17,7 @@ Thumbs.db
 *.tmp
 *.temp
 *.log
+/packages/arc-framework/.scratch/
 
 # AI tool settings (personal development environment preferences)
 .claude/
