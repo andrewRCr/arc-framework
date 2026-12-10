@@ -150,3 +150,17 @@
   and before a planned unit starts (Owner, 2026-12-09, 7:20 am CT); that practice is removed when this lands.
 - _Captured during:_ project-manager.ARC's check of TSCH's cut map, 2026-12-09.
 
+### `[ ]` **Choose a split by what is too big, and price the added lifecycles**
+- _Created:_ `2026-12-10`
+- _Id:_ `1b4ebb8d`
+
+- _Observation:_ the boundary method's default warns against over-splitting but gives no way to weigh a split's cost, and
+  `review-model` § Successor passes offers splitting when reviews do not converge. Four units of one cohort used 61
+  reviewer runs from 2026-12-01 to 12-09 with none building yet; one unit kept whole took 22 from design review to merge.
+  The work differs, so this shows scale and proves nothing by itself.
+- _Approach:_ separate three cases: too big to review (chunked review), too big to land (a stack from one unit) and too big
+  to plan (split the unit). Planning attention, the person's and the agent's, is the main reason to split. Weigh added
+  reviews, decisions and delay against better attention, parallel work and earlier value. Plan coupled parts together
+  unless planning is what is too big; then settle the shared contract first. A split of a split shows the whole tree.
+- _Captured during:_ project-manager.ARC, with the Owner, 2026-12-10
+
