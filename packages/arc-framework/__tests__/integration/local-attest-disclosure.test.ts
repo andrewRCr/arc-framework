@@ -13,7 +13,7 @@ import type { LocalReviewState } from "../../src/scripts/review-gate/core/operat
 import { LocalForwardReviewReceiptStore } from "../../src/scripts/review-gate/hosts/local/receipt-store.js";
 import { attestLocalReviewCommand, type LocalAttestDependencies } from "../../src/scripts/review-gate/runtime/local-attest-command.js";
 import { readLocalReviewReceipts } from "../../src/scripts/review-gate/runtime/local-outcome-receipts.js";
-import { answeredStatements, evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { answeredStatements, evaluatorDisclosure, evaluatorDisclosureFor } from "../fixtures/evaluator-disclosure.js";
 import { createLocalContinuationFixture } from "../fixtures/local-review-continuation.js";
 import { nativeLocalReview } from "../fixtures/native-local-review.js";
 
@@ -27,16 +27,15 @@ interface Route {
   recorded(): Promise<unknown>;
 }
 
-async function ledgerRoute(fixture?: Awaited<ReturnType<typeof createLocalContinuationFixture>>): Promise<Route & {
-  fixture: Awaited<ReturnType<typeof createLocalContinuationFixture>>;
-}> {
+async function ledgerRoute(fixture?: Awaited<ReturnType<typeof createLocalContinuationFixture>>,
+  prepared?: LocalReviewState): Promise<Route & { fixture: Awaited<ReturnType<typeof createLocalContinuationFixture>> }> {
   const local = fixture ?? await createLocalContinuationFixture();
   const root = await mkdtemp(join(tmpdir(), "arc-attest-disclosure-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const commonDir = join(root, "common.git");
   await mkdir(commonDir, { recursive: true });
   const publisher = new RepositoryGitCommonStatePublisher(async () => ({ stdout: `${commonDir}\n` }), root);
-  const state = local.original;
+  const state = prepared ?? local.original;
   const dependencies: LocalAttestDependencies = {
     withLocalReviewLock: action => action(),
     operationStore: local.dependencies.operationStore,
@@ -215,6 +214,27 @@ describe("an acceptance", () => {
       expect(await attestLocalReviewCommand(request(route.state, separationFailure, acceptance), route.dependencies))
         .toMatchObject({ state: "stale-target", payload: { receiptRecorded: false, currentTarget } });
       expect(await readLocalReviewReceipts(route.dependencies, route.state.targetId)).toMatchObject({ receipts: [] });
+    });
+});
+
+describe("a complete successor", () => {
+  it.each(["whole-target", "chunked"] as const)(
+    "records a %s successor given the earlier findings as reported and where fixes were made", async (scopeMode) => {
+      const fixture = await createLocalContinuationFixture(scopeMode);
+      await fixture.conclude(fixture.original, "findings");
+      const successor = await fixture.moveHead("e", { requestedCoverage: "complete" });
+      expect(successor.logicalPass).toBe(fixture.original.logicalPass + 1);
+      const route = await ledgerRoute(fixture, successor);
+      const base = evaluatorDisclosureFor(scopeMode);
+      const earlier = { name: "pass-1 findings", origins: ["assigned" as const] };
+      const otherReviews = base.statements.otherReviews;
+      const disclosure = { ...base, statements: { ...base.statements, given: [{ kind: "fix-locations" as const }],
+        otherReviews: [...(Array.isArray(otherReviews) ? otherReviews : []), earlier] } };
+      const attested = await attestLocalReviewCommand(request(successor, disclosure), route.dependencies);
+      expect(attested).toMatchObject({ state: "attested-current", payload: { disclosureLine: expect.stringMatching(
+        /^independent\. .*Other reviews: .*pass-1 findings \(assigned\)\..*Given: fix-locations\./u) } });
+      const receipts = await readLocalReviewReceipts(route.dependencies, successor.targetId);
+      expect(receipts.receipts.map(receipt => receipt.disclosure?.label)).toEqual(["independent"]);
     });
 });
 

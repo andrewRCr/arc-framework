@@ -1,6 +1,6 @@
 /** Shared registration for delivery-position handler checks and its retained real-CLI smoke. */
 
-import { chunkedEvaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { chunkedEvaluatorDisclosure, evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { makeInteractionContext } from "./interaction-context.js";
 import { collectCandidateSubjectTarget } from "./candidate-subject.js";
 import { makeMetaFixture } from "./meta-fixture.js";
@@ -100,6 +100,7 @@ import {
 } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { createLocalReviewAdmission } from
   "../../src/scripts/review-gate/core/local-operation.js";
+import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { projectLocalReviewGuidance } from
   "../../src/scripts/review-gate/policy/local-review-guidance.js";
 import { createLocalReviewSource } from
@@ -114,10 +115,12 @@ import { resolveRepositoryIdentity } from
   "../../src/scripts/review-gate/hosts/local/git-common-state.js";
 import { LocalReviewOperationStateStore } from
   "../../src/scripts/review-gate/hosts/local/operation-state-store.js";
+import { LocalForwardReviewReceiptStore } from "../../src/scripts/review-gate/hosts/local/receipt-store.js";
 import { createHostedAdmission, HostedRequestHandleSchema } from
   "../../src/scripts/review-gate/hosted/request.js";
 import { createIntegrationCheckpointDependencies } from
   "../../src/scripts/integration/checkpoint-composition.js";
+import { ReviewStatusCommandResultSchema } from "../../src/scripts/review-gate/status.js";
 import {
   laneProgressOperationId,
   recordHostedRequestAdmission,
@@ -138,7 +141,10 @@ import { cleanupTempDir, createTempRepo } from "../helpers/integration.js";
 import { expectPinnedObservation } from "../helpers/pinned-observation.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
-import { runArc as runBuiltArc } from "../e2e/helpers.js";
+import { runArc as runBuiltArc, runArcWithStdin as runBuiltArcWithStdin } from "../e2e/helpers.js";
+import { CALL_LIMIT } from "./call-limit.js";
+import { localReviewResult } from "./in-process-review.js";
+import { continuation, envelope, localPrepareRequest } from "./review-protocol.js";
 import {
   copyPreparedRepository,
   PREPARED_REMOTE_PATH,
@@ -251,6 +257,7 @@ const E2E_CASES = new Set([
   "returns settled review and closes shipped publication refresh after terminal rebind",
   "returns settled review to the highest landed teardown after terminal rebind",
   "drives a registered review correction through superseded verification to hosted review",
+  "stops a delivery member review when its brief carried a preferred fix",
 ]);
 
 interface HandlerInvocationOptions {
@@ -960,6 +967,54 @@ export async function positionFixture(
     request: JSON.stringify({ planId: plan.planId, repository: "owner/repo", remote: "origin" }),
   };
 }
+
+/** Give a registered stack a verified terminal Candidate and a reservation for member reviews. */
+async function memberReviewFixture() {
+  useInRepoDeliveryEntry();
+  const fixture = await positionFixture("registered-current");
+  const { repository, plan } = fixture;
+  const { workUnitId } = plan;
+  const branch = "member-3";
+  await git(repository, ["switch", "-c", branch, "origin/member-3"]);
+  await git(repository, ["branch", "-f", "main", "origin/main"]);
+  const { revision, subject } = await collectCandidateSubjectTarget({
+    cwd: repository, name: workUnitId, baseBranch: "main", exec: createExecaGitExec(),
+  });
+  const attestation = createCandidateAttestation({
+    workUnit: workUnitId, subject, baseRevision: revision, attestedBy: "test-user",
+    attestedAt: "2026-08-31T12:00:00.000Z", verificationEvidenceRef: "verification://member-review",
+  });
+  const activeDir = join(repository, ".arc", "active");
+  const taskList = `tasks-${workUnitId}.md`;
+  await mkdir(activeDir, { recursive: true });
+  await writeFile(join(activeDir, taskList), `# Task List: ${workUnitId}\n\n${renderDeliveryPlanSection(plan)}\n`);
+  await writeFile(join(activeDir, `meta-${workUnitId}.md`), makeMetaFixture(workUnitId, {
+    owner: "test-user", state: "Integrating", branch, workClass: "Heavy", taskList,
+    candidateId: attestation.candidateId, currentWorkflow: "integrate-work-unit",
+  }));
+  await writeCandidateRecord(repository, workUnitId, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
+    attestation, subject, transitions: [], lineageAttestations: [] }, null);
+  const { rubricVersion, rubricDigest } = projectLocalReviewGuidance().projection;
+  await writeSubmissionBoundary(repository, projectPublicationBoundary({
+    workUnit: workUnitId, branch, candidateId: attestation.candidateId, candidateSubjectDigest: subject.subjectDigest,
+    reservation: {
+      schemaVersion: 1,
+      semanticsVersion: "standard-review-reservation/v1",
+      reservationId: canonicalDigest({ planId: plan.planId }),
+      sources: ["delegated-agent"],
+      target: { kind: "delivery", repository: "owner/repo", workUnitId, planId: plan.planId },
+      obligation: { obligation: "required", reasons: ["sensitive-change-set"], rubricVersion, rubricDigest,
+        retrigger: "full-final", count: 1 },
+    },
+    changeRequest: { repository: "owner/repo", pullRequest: 403 },
+  }, 1), null);
+  await git(repository, ["add", ".arc/active", resolveCandidateRecordRelativePath(workUnitId),
+    resolveSubmissionBoundaryPath(workUnitId)]);
+  await git(repository, ["commit", "--no-verify", "-m", "bind delivery review candidate"]);
+  return fixture;
+}
+
+const MEMBER_REVIEW_TIMEOUT_MS = 4 * CALL_LIMIT;
 
 /** Register each case only in the tier whose boundary it exercises. */
 export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): void {
@@ -3126,6 +3181,54 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       "ls-remote", "origin", "refs/heads/member-3",
     ]).then((line) => line.split("\t")[0]));
   });
+
+  it("stops a delivery member review when its brief carried a preferred fix", async () => {
+    const { repository, plan, env } = await memberReviewFixture();
+    const status = await runBuiltArc(
+      ["review", "status", "--work-unit", plan.workUnitId, "--source", "delegated-agent", "--coverage", "complete"],
+      repository, { env },
+    );
+    const offered = ReviewStatusCommandResultSchema.parse(envelope(status));
+    if (offered.nextAction !== "review-local-prepare") throw new Error(status.stdout);
+    expect(offered.action.vehicle).toMatchObject({
+      kind: "delivery-member", deliverableId: plan.members[0]!.deliverableId,
+    });
+    const prepare = await runArcWithStdin(
+      ["review", "local", "prepare", "-"], repository,
+      JSON.stringify({ ...localPrepareRequest(), deliveryAdmission: offered.action }), { env },
+    );
+    const prepared = LocalPrepareEnvelopeSchema.parse(envelope(prepare));
+    if (prepared.state !== "ready") throw new Error(prepare.stdout);
+    expect(prepared.payload.target.kind).toBe("delivery-member");
+    const note = "Keep the retry loop around the read.";
+    const disclosure = evaluatorDisclosure({ given: [{ kind: "preferred-fixes", note }] });
+    const stopped = await runBuiltArcWithStdin(
+      ["review", "local", "attest", "-"], repository,
+      JSON.stringify(localReviewResult(prepared.payload, "run-member-preferred-fix", [], disclosure)), { env },
+    );
+    expect(envelope(stopped)).toMatchObject({
+      state: "separation-failure",
+      nextAction: "accept-or-rerun",
+      payload: {
+        operationId: prepared.payload.operationId,
+        persistedVersion: prepared.payload.persistedVersion,
+        condition: expect.stringContaining("the caller's reasoning reached the evaluator"),
+        disclosureLine: expect.stringContaining(`preferred-fixes ("${note}")`),
+        continuations: [expect.stringContaining("With the Owner's acceptance"), expect.stringContaining("Or rerun the review")],
+        resultDigest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/u),
+      },
+    });
+
+    const { target } = prepared.payload;
+    const publisher = new RepositoryGitCommonStatePublisher(createExecaGitExec(), repository);
+    const receipts = await new LocalForwardReviewReceiptStore(publisher, target.repositoryId).readReceipts(target.targetId);
+    expect(receipts.receipts).toEqual([]);
+    const resumed = await runBuiltArcWithStdin(
+      ["review", "local", "resume", "-"], repository,
+      JSON.stringify({ schemaVersion: 1, ...continuation(prepared.payload) }), { env },
+    );
+    expect(envelope(resumed)).toMatchObject({ state: "suspended", nextAction: "wait" });
+  }, MEMBER_REVIEW_TIMEOUT_MS);
 
   // About 85 s on a hosted runner shared with other E2E files, up to 110 s,
   // most of it in thirteen review-fix continuations.
