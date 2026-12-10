@@ -42,7 +42,7 @@ and those renamed-path terms, and the tests that pin its literals pass.
     - `[x]` **1.1.d Enumerate segment 1 at its head**
         - 822 sites across tasks 1.2–1.6 at `6ba21605e7` (notes § Enumerations).
 
-### `[ ]` **1.2 `arc wu reconcile` becomes `arc design-unit reconcile` — § 2.2**
+### `[x]` **1.2 `arc wu reconcile` becomes `arc design-unit reconcile` — § 2.2**
 
 - _Goal:_ `arc design-unit reconcile [slug]` runs with `arc wu reconcile`'s options and behavior, described as "Current
   design-unit operations". Everything that emits or compares its argv uses the new path, and `arc wu` no longer exists.
