@@ -172,19 +172,9 @@ the author's checkout and its root removed.
 
 - _Goal:_ Nothing an evaluator runs through `arc` in a root reads the store or names the author's files.
 
-    - Registered in `cli.ts` as the first program-level `preAction` hook, ahead of `runDevBuildGuard` and
-      `registerProjectionHooks`, and reading no command option
-    - The refusal goes to stderr prefixed `error:`, with nothing on stdout and exit status 1. Its text gives the
-      condition and the continuation D9 states, and avoids the phrase "arc dev build is stale", on which the Codex seed
-      hook starts a rebuild (`hasStaleBuildWarning`)
-
-    - Build `test-first` (one behavior at a time):
-        - Each command the spec's first success criterion lists is refused at the root, in a directory inside it, and in
-          a worktree and a separate repository with no `.arc` made inside it, starting no Git process beyond the
-          confirming call
-        - `arc --help`, a subcommand's `--help` and `arc --version` answer in a root
-        - A command in an ordinary checkout starts no Git process for the check, and the same command in a checkout
-          whose path only looks like a root starts exactly one more and runs
+- _Outcome:_ `refuseLocalReviewRootCommand` is the first program-level `preAction` hook in `cli.ts`, so it runs before
+  the dev-build guard, projection and every subcommand's own hooks, and reads no option. Its stderr text gives the
+  condition and D9's continuation and never says the build is stale.
 
 ### `[ ]` **3.3 Releasing a root removes what an evaluator left — D9**
 
