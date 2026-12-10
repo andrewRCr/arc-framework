@@ -1,0 +1,145 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+This is a check of a change made to a specification in response to review findings. The gate question: do the changes
+resolve their findings without introducing a defect? Four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at scope `fold`, probe-backed. Every claim the
+  change makes about what shipped code, tools, workflows or configuration do is checked at source.
+- propagation and completeness: `source-grounding`'s sweep. Is each changed rule changed everywhere the spec states
+  it, and is each list the change touches complete?
+- new failure: did a fix introduce a defect?
+
+Grading bar, for every finding:
+- A wrong or incomplete claim about today's code is `major` or `critical` only where a decision in the spec would
+  change if the claim were corrected. Otherwise report it as `minor` and say it is a correction.
+- Where a rule must hold across an in-flight race, or across Git history ARC cannot witness, the intended form is
+  that the design stops and re-reads (fails closed) and does not carry exact state through the race. Such a stop
+  should state how often it is expected and what it costs. A stop of that form is not itself a defect; a missing
+  frequency or cost is.
+- That form reaches what ARC can observe. Where no observation ARC can make witnesses a window, and a re-read would
+  have the same window, the spec states a limit: grade it as a stated limit and check that what it says about its
+  loss, its frequency and its route to closing is true. Do not grade it as a missing exact rule.
+
+Artifacts (paths — read them directly before forming any finding):
+- The spec as the last complete pass read it: `review-evidence/spec-as-last-reviewed.md`.
+- The spec as settled: `.arc/active/current/spec-store-cross-call-sharing.md` (copied into this clone; untracked).
+- The draft it crystallizes: `.arc/active/current/draft-store-cross-call-sharing.md` (copied in, untracked, unchanged
+  between the two versions).
+- Where the spec differs from the draft by an approved decision, what changed: the ref-update session is built and
+  sync-ref capture reuse is dropped; another process's hook-path change inside one store call is a stated limit (§ 8);
+  the store-suite goal is lower cost; one new ADR covers both sessions and supersedes ADR-043; view selection's shared
+  load moves to § Non-Goals; `arc status --session-handoff` joins the bar; a count must match its row exactly; and the
+  spec carries no inventory of slug-lookup callers, of status and inbox reads, or of parser exceptions. The spec's other
+  differences from the draft up to the version the last pass read are approved too, and are in scope only where
+  this change touches them.
+- Upstream chain: `.arc/reference/adr/adr-043-reuse-git-answers-within-one-command.md`,
+  `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`,
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md` and
+  `.arc/backlog/planned/query-cache/draft-query-cache.md` (the last two copied in, not tracked).
+- The clone is the repository at `d439cfc094`, the current `main`. The spec's source claims are about the code here; a
+  measured figure is from the commit the spec names beside it.
+- Key files, not necessarily complete: `packages/arc-framework/src/commands/status/`,
+  `packages/arc-framework/src/commands/agenda/`, `packages/arc-framework/src/handlers/status.ts`,
+  `packages/arc-framework/src/handlers/status/`, `packages/arc-framework/src/lib/store/`,
+  `packages/arc-framework/src/lib/store/ref/`, `packages/arc-framework/src/lib/store/projection/`,
+  `packages/arc-framework/src/lib/git/ref-transaction.ts`, `packages/arc-framework/src/lib/session-init/`,
+  `packages/arc-framework/src/lib/compaction-seed/`, `packages/arc-framework/src/lib/user-reference-reconcile.ts`,
+  `packages/arc-framework/src/lib/user-reference-reconcile-store.ts`,
+  `packages/arc-framework/src/lib/user-reference-scratch.ts`, `packages/arc-framework/src/lib/delivery/`,
+  `packages/arc-framework/src/lib/locus/`, `packages/arc-framework/src/lib/inbox/`,
+  `packages/arc-framework/src/lib/work-unit/`, `packages/arc-framework/src/lib/local-vitest-runner.ts`,
+  `packages/arc-framework/__tests__/helpers/store/ref-projection-timing.ts`,
+  `packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts`,
+  `packages/arc-framework/__tests__/integration/store-ref-transaction-deadline.test.ts`,
+  `.github/workflows/ci.yml`, `.github/workflows/full-portability.yml`, `.arc/system/arc-checks.yml`,
+  `packages/arc-framework/src/lib/handoff/`, `packages/arc-framework/src/scripts/review-gate/runtime/invocation.ts`,
+  `packages/arc-framework/src/lib/git/`, `packages/arc-framework/src/handlers/status-remote-context.ts`.
+- Raw measurement records are in `review-evidence/` (timings, counts and probe logs), for comparing the figures. They are
+  not part of the artifact under audit. Work units, Errands and entry IDs the draft names that have no file here are
+  records in the project's state store, which this clone does not carry.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+This checks the changes made to the spec since the last complete pass read it. That pass's findings are supplied as its
+reviewer reported them, in `review-evidence/last-review-findings.md`. A file they cite that is not in this clone is not
+supplied. Every approved action is a fix in place unless it says otherwise. Locus and what changed, numbered in that
+file's order:
+1. The code remote. § 1.2: a local `origin`, with the current unit on a branch that tracks it. § 1.3, SC5, § Testing: in
+   the two status envelopes every slot is `ok` and every slot with a `remoteEvidence` field reads `exact`. § Where
+   commands stand: the measured checkout had no branch.
+2. A unit whose upstream branch is gone. G4, § 5: the exception is stated.
+3. The failed checkout-identity probe. § 5, § Testing: the command's own schema check fails there today, which does not
+   change, and the slot is tested on `runSessionInitStatus`' result.
+4. An open reader and a removed pack. § 3.3, the concurrency table: a stated limit.
+5. What a stale apply costs. § 4, the concurrency table.
+6. What the personal apply's re-read compares. § 4.
+7. Rejected: no change.
+8. Rejected: no change.
+9. Repeated configuration and remote reads. § Non-Goals: the figure is reported.
+10. Rejected: no change.
+Corrections made while grounding these fixes:
+- Item 1: § 1.3 also requires `worktree` to be `clean` and `baseDistance` `diverged`; § 1.2 has the base moved since the
+  unit branched and the primary checkout's base level with the remote's; § The bar includes the local work of the code
+  remote's read.
+
+Some paragraphs were re-wrapped at 120 columns, with no wording change intended outside the loci above.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author |
+                #   separation-failure | independent) by source-grounding's rule, and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Running notes for this environment: write only under `review-probes/`; change no file under review. Probes must not
+write to any checkout, ref, remote or shared user state; a probe that needs a repository builds its own under
+`review-probes/`. Run no test tiers or suites. Do the work yourself; do not delegate, and do not call an advisor. Keep a
+working copy of the report at `review-probes/report-draft.md`, current as you go, so a stopped run still leaves findings;
+your final message is the complete report in the shape above.
