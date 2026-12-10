@@ -280,7 +280,7 @@ sites 4.1 assigns it finds no vocabulary term outside the allow-list, the search
 and `arc check run test:integration:content --range` passes, since content tests read shipped prose. A site in its files
 that 4.1 assigns to a later batch's heading rename stays for that batch.
 
-### `[ ]` **4.1 Segment 3's sites enumerated at its head, and the generic uses of the new terms reworded — § 1, § 9**
+### `[x]` **4.1 Segment 3's sites enumerated at its head, and the generic uses of the new terms reworded — § 1, § 9**
 
 - _Goal:_ Every vocabulary site in shipped prose is assigned to exactly one of tasks 4.2–4.5, and the root `README.md`'s
   to 5.2. Each existing use of the new terms in shipped prose, listed at this head, takes § 1's sense review: a use
