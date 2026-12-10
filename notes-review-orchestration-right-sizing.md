@@ -981,3 +981,14 @@ The draft holds each decision, by subject. Settled so far:
   `delivery-rebuild-continuity`'s specs and drafts and the stored-records register in the clone. Kept version: sha256
   `d55f288d30771651f4d496c80f1c384b97b8e31d6d430ff59efaee4be50a54e2`; prompt
   `ab81bc28cffc73fc461c180d5b8e21fd3ad63ea11c2043ebef95482c39cfbe87`. Files in the run folder under `spec-fix-check-1`.
+- **Fix check, round 1, returned 2:03 pm CT:** 19 findings (1 critical, 15 major, 3 minor), checked at source by the
+  author: 18 hold, F1 regraded major (a commit made inside the push command's seconds), and F19 does not hold (under a
+  rule requiring a current base the head holds the base tip). F2's correction runs the other way from the reviewer's:
+  the narrowed rule stands and the sentences that said every hand-resolved conflict fails it are corrected. Trend: the
+  hosted fallback drew findings in a fourth consecutive look (F2, F6, F14) and D1.17's new text drew five (F7, F8, F10,
+  F11, F12). Report and proposed set in the run folder under `spec-fix-check-1`.
+- **Approved by the Owner 2026-12-10, 2:08 pm CT ("ok, agreed"):** the 18 fixes, F19 accepted, then pass 2 of 2 with the
+  pass 1 partition, in place of a second fix-check round. Applied and saved at 2:13 pm CT.
+- **Pass 2 of 2, launched 2026-12-10:** four fresh readers as in pass 1, on a disposable clone at `5e2698accd`, each
+  given this loop's findings with their approved actions and the Owner's 12-10 decisions as stated limits. Kept version
+  and prompts in the run folder under `spec-review-loop-2-pass-2`. At this cap the carried-list rule applies.
