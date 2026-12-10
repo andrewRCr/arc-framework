@@ -1,0 +1,149 @@
+```yaml
+findings:
+  - title: "Rebuilding the primary checkout does not select the CLI that runs in a review root"
+    severity: major
+    locus: "D10, When the refusal starts, and Rollout and coordination, At landing"
+    evidence: >-
+      pre-compact-seed.mjs:21–26,58–67 and session-start-compact.mjs:11–12,48–59 resolve the command from
+      ARC_HOOK_ARC_COMMAND or bare arc and spawn it with the session checkout as cwd. The self-hosted package
+      declares its own arc bin in packages/arc-framework/package.json:6–8. In a disposable linked worktree with
+      the repository's workspace layout, npm 11.20.0 selected the primary stub at the clean root, the reviewed
+      stub from packages/arc-framework, and the reviewed stub at the root once a local bin was present.
+      review-materialization.ts:180–189 uses --untracked-files=no, so the local bin can coexist with a valid root.
+    rationale: >-
+      The primary rebuild is insufficient even with the stated npx override. The seed or audit can select a build
+      without the guard. State the availability condition and mixed-version exposure for the executable each hook
+      and printed recovery command actually runs, and verify that route at rollout.
+    fails: "closure; behavioral grounding and spec-review binding completeness"
+
+  - title: "The chunked checks still accept two named assigned reports using one writer ID"
+    severity: major
+    locus: "D1, D4, L2, and criterion 9"
+    evidence: >-
+      D4 tests uniqueness only among disclosures. An aggregate can name distinct assigned reports A and B,
+      give them the same reviewRunId, and list only A's disclosure. The aggregate reports an assigned input,
+      the list has one distinct ID, and both references match. local-review-result.ts:15–21 takes the supplied ID.
+      forward-receipt-ledger-schema.ts:17–25 checks recorded request and run pairs. D4 gives children no receipts.
+    rationale: >-
+      The evaluator reports the distinction between A and B. Reducing each assignment to its run ID would erase
+      that evidence. The new test covers two disclosures with the same ID and misses the original case. Require
+      an unambiguous reported writer match while allowing repeated references to the same report.
+    fails: "closure; design-audit mechanism validity and spec-review binding completeness"
+
+  - title: "The ambiguous-reader redo rule never reaches the shipped procedures"
+    severity: major
+    locus: "D4, When a contributor returns, D11, and criterion 16"
+    evidence: >-
+      D4 reruns a report whose dependency on the discarded result is uncertain. D11 and criterion 16 require only
+      that shipped methods rerun reports that read it. .arc/system/methods/adversarial-review.md:600–611 allows ready
+      scopes to run concurrently, and .arc/system/methods/code-review.md:199–201 puts them in the same root.
+      D4 assigns the redo to the caller. Attest only checks request data.
+    rationale: >-
+      The mandated method edits and criterion can pass while a caller following the shipped procedure keeps a sibling
+      that may have read the discarded report. Carry D4's uncertainty rule into that procedure and its acceptance check.
+    fails: "propagation and completeness; spec-review binding completeness"
+
+  - title: "The failed-clear continuation is missing from the recovery workflow contract and its test"
+    severity: major
+    locus: "D9, Codex after compaction, D11, session-recover.md, and criterion 3"
+    evidence: >-
+      D3 and D9 say to continue if the clear fails. D9's Codex walkthrough still says the marker is cleared because
+      Node runs it, D11 says to clear and continue, and criterion 3 only exercises successful clearing.
+      .arc/system/workflows/arc/session-lifecycle/session-recover.md:17–35 routes ordinary command failure to a stop
+      that keeps the marker. In a disposable worktree with the reviewed helper absent, the shipped
+      markerClearCommand selected that missing helper and Node exited 1. The marker remained, and neither hook
+      injected on the next boundary. claimPendingInjection skips claimed markers until a later seed write re-arms one.
+    rationale: >-
+      The shipped workflow and verification can satisfy D11 and criterion 3 without covering the newly required
+      continuation after the failed clear. Carry that branch through the Codex walkthrough, workflow and test.
+      Describe the outstanding marker as claimed, with possible reinjection on a later compaction.
+    fails: "closure; behavioral grounding, propagation, and recovery-complete verification"
+
+  - title: "The mixed-version recovery still promises success after merging base"
+    severity: major
+    locus: "Stated limit L6 and D10"
+    evidence: >-
+      local-attest-command.ts:409–411 publishes before release. local-attest-composition.ts:69–75 calls the off-branch
+      cleanup inventory, whose unfinished check reads each retained owner's outcome in source-sweep-records.ts:33–43.
+      The ended replay compares the stored receipt before releasing it and can then return stale-target with
+      receiptRecorded true (local-attest-command.ts:160–176). On first publication it can return stale-target with
+      receiptRecorded false (lines 368–382). repository-target.ts:288–309 re-derives the ordinary checkout target.
+    rationale: >-
+      A base merge restores the reader but can move the target. L6 now acknowledges a durable receipt after cleanup
+      failure, yet still promises command success after merging base. Distinguish retry before publication from exact
+      replay of a durable receipt and name the possible cost of reviewing the new target.
+    fails: "closure; design-audit failure behavior and stated-limit loss and recovery"
+
+  - title: "The storage criterion still excludes the off-branch receipt embedding"
+    severity: major
+    locus: "Criterion 15 against D10, Both storage routes keep it"
+    evidence: >-
+      Criterion 15 now allows the command schema changes and names the ledger embedding. Its no-other-stored-schema
+      rule omits review/outcome, registered in lib/store/kinds/review/outcome/registration.ts:6–8. The outcome decoder
+      uses ReviewOutcomeSchema (parser.ts:11–18), whose local binding embeds ReviewReceiptV2Schema (schema.ts:52 and
+      local.ts:13–22). Adding the member changes what the stored outcome accepts through that embedding too.
+    rationale: >-
+      The criterion can reject the off-branch change D10 requires. Apply the invariant to independent stored format
+      changes and allow the same nested receipt change on both storage routes.
+    fails: "closure; spec-review coherence and binding completeness"
+
+  - title: "The forgotten-exposure limit omits forgotten caller reasoning"
+    severity: major
+    locus: "D1 statement 4, D9 after compaction, and L9"
+    evidence: >-
+      .arc/system/workflows/arc/session-lifecycle/session-recover.md:11–15 says compaction loss is silent.
+      D1 explicitly covers preferred fixes and other excluded material given directly at launch or afterwards.
+      D9 covers a remembered fix with a forgotten origin. L9 covers forgotten reads of files and reports.
+    rationale: >-
+      An evaluator can forget that the caller gave it a preferred fix in a message and honestly return five complete
+      answers. The result can count without the acceptance D5 would require if the exposure were remembered.
+      State that loss and its unmeasured frequency. Launcher provenance covers what the launcher supplies.
+      Witnessing actual reads takes observation beyond filesystem restrictions.
+    fails: "closure; stated-limit loss and route to closing"
+
+  - title: "The disclosure still gives fixed orientation no explicit treatment"
+    severity: major
+    locus: "D1 statements 1 and 4 and D4's input table"
+    evidence: >-
+      .arc/system/methods/code-review-standard.md:62–76 allows the adversarial-review carrier.
+      .arc/system/methods/adversarial-review.md:108–122,165–172,660–669 supplies fixed orientation separately
+      from the prompt template, rubric and reviewed artifacts. Its project briefs supply governing context as a
+      distinct input. D1 adds global instruction files and the method's own wording.
+    rationale: >-
+      The closed list still leaves a caller-supplied governing brief without an explicit disclosure or exemption.
+      Cover the fixed orientation and governing context while keeping author reasoning in populated prompt inputs
+      subject to the existing exclusion rule.
+    fails: "closure; spec-review binding completeness"
+
+  - title: "A linked materialization can retain the recognition path shape"
+    severity: minor
+    locus: "D9, Recognising a root, and L10"
+    evidence: >-
+      createLocalReviewSourceDescriptor and ensureCheckout in review-materialization.ts:65–88,169–177 use the
+      joined materialization path. A disposable linked worktree redirected materializations to another directory
+      with the same arc/review-gate/materializations segments. Its physical cwd passed the lexical filter and Git's
+      top level matched the expected directory after real-path resolution. Redirecting to a path without those segments
+      failed the lexical filter as L10 describes.
+    rationale: >-
+      Qualify the stated limit by the spelling the first check sees. The guarded cases and the decision to accept the
+      remaining link case stay the same.
+    fails: "none: correction, no decision rests on it"
+
+  - title: "A zero seed exit can also produce a fallback marker"
+    severity: minor
+    locus: "D9, The refusal's output"
+    evidence: >-
+      pre-compact-seed.mjs:107–137 writes a fallback marker for a non-zero status, and also after a zero status
+      with absent or malformed JSON or an envelope that does not confirm a valid seed write.
+    rationale: >-
+      State that non-zero status selects the fallback directly. The public non-zero, stderr-only refusal still works.
+    fails: "none: correction, no decision rests on it"
+
+withstood:
+  - "D9's local stderr-only refusal contract stands on its own. Criterion 1 now names the actionable check increment command and exercises ordinary directories inside the root."
+  - "L8 separates the exact-result binding and local identity check from witnessing the Owner's answer. The proposed direct evaluator launch preserves that distinction."
+  - "The neutral-pointer change consistently asks for the kind in D2, D7 and criterion 10. D11 also moves successful attestation to the caller's checkout."
+  - "L4 covers loss while a replacement is running and leaves resume behavior to the recorded replacement's outcome."
+
+verdict: "Several approved fixes remain incomplete, and the changes introduce grounding and propagation gaps. Independent fold fix check at a51edea99e. No personal session files loaded."
+```
