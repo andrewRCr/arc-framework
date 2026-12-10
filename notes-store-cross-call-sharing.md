@@ -1554,3 +1554,7 @@ reported, raw measurement records, and each change by locus. Left out: the spec 
 no longer adds an oldest-format check to `decodeRecord` (it cites the Owner, 8:13 am CT). Its agreement recorded above
 lapses. § 3.2's "older format" example and the clause after it are then out of date. The rule they illustrate stands
 without them. The spec is left as the rerun is reading it until then.
+
+**The rerun returned** at 8:26 am CT on 2026-12-10, report `1d059f25….md`; runner `independent`, no session files loaded,
+so it counts as the fix check. 8 findings (reviewer: 6 major, 2 minor). Each was verified at source by the primary: 3
+major, 5 minor. Dispositions await approval.
