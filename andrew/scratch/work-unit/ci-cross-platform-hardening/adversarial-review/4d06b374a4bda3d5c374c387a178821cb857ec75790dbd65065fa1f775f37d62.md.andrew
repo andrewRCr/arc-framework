@@ -1,0 +1,136 @@
+findings:
+  - title: D3 drops the cleanup failures that S8 explicitly owns
+    severity: critical
+    locus: "The known-failures list, lines 201–213 and 232–233, S8, and D3 Timeouts"
+    evidence: >-
+      In the full Windows reports, 127, 114 and 103 timeout-first tests recorded a removal error on
+      December 8, 9 and 10 respectively (review-input/reports/). In run 48270535003, removeGitBackedDir
+      in __tests__/helpers/temp-repo.ts reports exhausted retries on arc-prepared-copy directories. It records
+      the path and last errno, without establishing why the directory was busy. The draft folds that cleanup
+      into S8. draft-test-suite-contention-hardening.md explicitly returns it under 3ebac08b.
+    rationale: >-
+      The summary drops a diagnostic because it arose during cleanup. D3 reviews only the diagnostics
+      in that summary, so an independent fixture teardown failure can qualify for all three nights.
+      Group repeated cleanup signatures for review and keep an unexplained group open until it has
+      evidence tying it to the timeout or a disposition allowed by D3. A confirmed hang can outlive
+      TSCH's limit changes, so those changes supply no guaranteed later observation.
+    fails: "Design-audit efficacy, the stated success signal, and the TSCH route-out boundary."
+
+  - title: A passing retry can erase an observed new failure from the nightly verdict
+    severity: major
+    locus: "The known-failures list, lines 198–207, D3 Pass, and D5"
+    evidence: >-
+      .github/actions/full-portability-shard/action.yml includes github.run_attempt in each artifact name.
+      The test “combines outcomes from all attempts and shards of either run” in
+      __tests__/unit/scripts/portability-verdict.test.ts exercises a failure followed by a pass.
+      compareWithNightly treats the mixed evidence as flaky. D9 takes only the last attempt of each shard.
+    rationale: >-
+      If an unlisted assertion fails on the first attempt and passes on a rerun, the run ID can end green
+      and count toward D3 without anyone recording that failure. Before counting a retried night, compare
+      the attempts of the rerun shards and hold an earlier unexplained failure for triage. This adds one
+      comparison per rerun shard. All three supplied runs have only attempt-one reports.
+    fails: "Design-audit mechanism validity for D5 and the three-night success signal."
+
+  - title: One ordinary list entry can excuse two separately recorded assertions
+    severity: major
+    locus: "The known-failures list, lines 190–201 and 226–233, and D9 Why"
+    evidence: >-
+      In 48270535003 Windows shard 8, three withdrawn-source cases in store-ref-follow-copy-handoff.test.ts
+      each record a role-conflict remedy mismatch and a failed subsequent migration. The first is a soft
+      assertion at line 118 and the second is a separate error at line 124. Only capture entries and
+      errors outside tests require matching text.
+    rationale: >-
+      The ordinary entry identifies a test, while the green rule asks whether each error belongs to a
+      known failure. A later run with an additional assertion at a different step can match the same row.
+      The stated limits discuss an earlier failure replacing the known one and a second failure inside
+      one message. Neither describes this observable extra error. Require review of an extra diagnostic,
+      or state that the whole test is excused until retirement and disclose the loss. Non-timeout-first
+      tests carried multiple diagnostics on all three Windows nights (11, 11 and 5 tests).
+    fails: "Readiness criterion 1, source-grounding propagation, and the stated-limit bar."
+
+  - title: D3 cannot see a new test filtered out before collection
+    severity: major
+    locus: "D3 Skips and Proof, D4, and The known-failures list"
+    evidence: >-
+      In packages/arc-framework/__tests__/integration/pre-commit-markdown-links.test.ts, filenameCases filters
+      the table before it.each. The 48270535003 reports contain 12 rows on Windows and 14 on macOS. The two
+      tab-name cases leave no Windows skip row. Adding another filtered row to that table would leave both
+      the baseline and the new Windows report without a row for it.
+    rationale: >-
+      A comparison with a fixed historical list cannot establish expected membership for tests added since
+      that list. D3 can count three nights while a new platform omission escapes D4. When a changed collector
+      or a difference between current platform memberships leaves an absence unexplained, hold the night
+      for a source read of the affected declaration. That costs one local comparison for each such change.
+    fails: "Readiness criteria 1 and 2, design-audit efficacy, and source-grounding propagation."
+
+  - title: A shard or suite timeout can be attributed to the wrong hang
+    severity: major
+    locus: "D2 Hangs come here and the lifted-limit proof in The known-failures list"
+    evidence: >-
+      full-portability.yml gives the entire job 150 minutes, including setup and build. The named-file job in
+      ci.yml has 60 minutes. planPlatformShards partitions files. local-vitest-related.test.ts has 13 sequential
+      cases that each reached 90 seconds on Windows on all three nights. At tenfold limits those 13 could
+      consume 195 minutes in one file. The TSCH draft says a capped shard leaves no completed report.
+    rationale: >-
+      D2 permits naming the shard cap when handing back an individual hang. That observation cannot tell which
+      case ran out of time, or whether a later case even started. Keep a capped job unresolved. Require evidence
+      from the named case or hook before creating a hang exception. This costs a narrower run on a cap without
+      individual evidence. All three measured nightlies supplied every numbered shard report. For a hook,
+      apply the same stop when the diagnostic identifies only its enclosing suite. Windows shard 10 of
+      48270535003 reports a generic hook timeout for markdown-file-lint.test.ts, which declares both
+      beforeAll and afterAll. Check the hook phase or registration site before excusing a later occurrence.
+    fails: "Design-audit failure behavior, the TSCH handoff, and the fail-closed evidence rule."
+
+  - title: The post-close callback is too early to certify final runner success
+    severity: minor
+    locus: "D9 Composes and The known-failures list, lines 205–209"
+    evidence: >-
+      In src/lib/vitest-execution.ts, executeVitestSelection invokes afterClose inside artifact ownership.
+      closeVitestController logs close failures and sets process.exitCode. The logged-only path has no
+      unhandled error, as __tests__/unit/vitest-closing.test.ts demonstrates. withRenewableLease in
+      src/lib/renewable-lease.ts awaits releaseLock after the callback returns.
+    rationale: >-
+      Reading the task tree at that callback cannot distinguish a listed failure alone from the same failure
+      plus a logged close error, and ownership release can still fail. Preserve runner diagnostics where they
+      arise and make final acceptance conditional on successful release. This is a correction for the spec
+      and build. D9 already requires the runner's own errors to stay red.
+    fails: "Artifact-scope source grounding of D9's proposed capture point."
+
+  - title: The measurement labels collected test rows as executions
+    severity: minor
+    locus: "Measurement, lines 42–44"
+    evidence: >-
+      The 48270535003 reports contain 41,347 rows per platform. On Windows, 38,255 passed, 1,277 failed
+      and 1,815 were skipped. On macOS, 39,660 passed, 16 failed and 1,671 were skipped.
+    rationale: >-
+      The executed populations were 39,532 and 39,676. Keep the collection and execution denominators
+      distinct. This is a correction for the spec and build. The failure counts and routing decisions stand.
+    fails: "Artifact-scope source grounding of the measurement."
+
+withstood:
+  - >-
+    The latest-result seed reproduces the 16 newly unlisted Windows failures on December 10. Twelve had
+    timed out both earlier nights, three had passed both, and one failed then passed. The last case explains
+    why taking the union of old failures gives a different answer. The three duplicate failing-name groups
+    also match the draft. Vitest 4.1.12's JsonReporter retains assertion errors and only the first file
+    error, which supports using native results alongside the existing phase-close report.
+  - >-
+    The Linux proof composes existing selectors. ci.yml sets ARC_STORE_BURSTS on the dispatched Linux
+    portability job, and portability_store_full requests the store selection on a non-main ref. The two
+    timing files need the separate enabled run named in Evidence. D24 of draft-store-cross-call-sharing.md
+    assigns both timing jobs a Linux leg.
+  - >-
+    The fixture changes have concrete targets. validateRoot rejects drive-less Windows roots, fixturePath
+    restores the POSIX keys used by the readiness fake, and writeRepositoryFile searches a native joined
+    path for a literal slash. D4 preserves the newline-path assertion through a Git tree and requires a
+    hosted denial probe before skipping an ACL assertion. The hidden attribute in S8 remains a hypothesis
+    for its probe.
+  - >-
+    The supplied receiver drafts cover timeout derivation, relevance-gated pre-merge feedback, Linux
+    timing, and app-authored dependency updates. captures.md holds the module-cycle and tooling captures.
+    inbound-entry-to-tsch.md covers the middle queue and delayed timeout switch. Live status for all four
+    receiving units and the target's pending inbox count could not be checked. The clone has no runnable
+    ARC CLI, .arc/backlog, or .arc/active. The cited Part 1 deletion scope for
+    review-orchestration-right-sizing was also unavailable.
+
+verdict: "Andrew, the draft is not formalization-ready. D3 can count nights with unresolved cleanup failures or missing coverage. Independent Codex runner, artifact scope. Read the supplied capture and inbound extracts. No .arc/user/ files or meta session context loaded."
