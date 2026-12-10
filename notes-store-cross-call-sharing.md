@@ -1642,7 +1642,7 @@ by locus. Left out: the spec stage's record and the prototype reports.
 
 **Pass 2 returned** at 10:59 am CT on 2026-12-10, report `5b6243b3….md`; runner `independent`, no session files loaded,
 1,137 s. 10 findings (reviewer: 4 major, 6 minor). Each was verified at source by the primary: 1 major, 8 minor, 1 not
-supported. Dispositions await approval.
+supported. Dispositions below.
 
 **Found while verifying it.** Every session-start and handoff figure in § Where commands stand comes from this planning
 checkout, which has no branch. Its `worktree` and `baseDistance` slots read `detached-head` with remote evidence
@@ -1651,3 +1651,40 @@ checkout, which has no branch. Its `worktree` and `baseDistance` slots read `det
 **The figure D27 asked for,** from the landing re-measure's rows (`6ba21605e7`) through `git-read-reuse`'s
 `cross-call.mjs`: configuration and remote reads that repeat an earlier store call's in the same test case are 474 of
 12,051 starts (3.9%), 583 of 10,841 (5.4%) and 3,168 of 33,727 (9.4%), in § Store-suite cost's order of files.
+
+### Spec review, pass 2: dispositions
+
+**Decisions 94 to 96** (Owner, 2026-12-10, 11:40 am CT: "yes - agreed").
+
+- **94. Seven fixes and three rejections.** Labels are the report's own order. None is a cut.
+    - F1, major, new design: the fixture gets a local code remote, with the unit on a branch that tracks it, and one rule
+      covers every part of the two status envelopes: each slot answered, and each that reports on the remote read it.
+      Cause: what a measured run proves, which has drawn a finding in all five looks at this spec. The fix is that rule,
+      not another assertion for one part. The proportionality check found nothing to revise: the rule reads fields the
+      envelopes already carry.
+    - F2, minor (reviewer: major): G4 and § 5 name the exception for a unit whose upstream branch is gone, as the draft
+      did.
+    - F3, minor (reviewer: major): § 5 says the command already fails its own check on a failed checkout-identity probe.
+      Errand `ea5e814b` holds the repair.
+    - F4, minor (reviewer: major): an open reader that still answers from a removed pack is a stated limit.
+    - F5 and F6, minor: what an apply's stated limits cost and detect.
+    - F7 and F8, minor: rejected, left to the build. The session reuses `saveCapturedManifest` and `readBatchObjects`,
+      which already behave as the findings say.
+    - F9, minor: the draft's promised figure on repeated configuration and remote reads is reported in § Non-Goals.
+    - F10: rejected, not supported. The spec already says that a rebuild answers both listings from its inventory.
+- **95. One fix check of these edits runs,** round 1 since pass 2.
+- **96. The spec review ends there if the fix check finds nothing major.** The Owner accepts the named risk: no complete
+  pass has come back without a major finding.
+
+The fixes other than F1 are local corrections. Origins: F1, F2, F3, F5, F6 and F9 the spec's own text; F4 the
+spec's own text, carried from the draft.
+
+**Author grounding of the folds** (author-run, at `71bd1cb8d0`). Made while carrying out the approved actions:
+
+1. F1: `remoteEvidence` also reads `exact` where the remote holds no such upstream or base
+   (`analyzeBaseDistanceSnapshot`), so the rule also requires the seeded states: `worktree` `clean` and `baseDistance`
+   `diverged`.
+2. F1: the base has moved since the unit branched, since the comparison's two costlier parts run only then
+   (`analyzeAvailableBase`). The primary checkout's base is level with the remote's, so the agenda's sync prefix does not
+   end in a command.
+3. F1: § The bar includes the code remote's local work, as it does the pull's.
