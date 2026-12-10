@@ -124,8 +124,8 @@ and those renamed-path terms, and the tests that pin its literals pass.
 - _Outcome:_ At `b8216fc208` the check's source-literal run finds no vocabulary term and no `wu` command path outside
   the allow-list, which now names the test folders `lib/local-vitest-runner.ts` lists; its 61 matches are path terms
   that tasks 2.2–3.5 rename. `arc check segment` passed, as did the integration tier and the store suites over the
-  range. `arc --help` and the help of all 64 command groups name no old term. Phase 1's Windows and macOS run is owed
-  (notes § Deferred review).
+  range. `arc --help` and the help of all 64 command groups name no old term. Phase 1's Windows and macOS run is
+  CI run `48556066078` (notes § Deferred review).
 
 ## **Phase 2:** The inboxes' laid names and the index format
 
@@ -186,8 +186,8 @@ its references and batch-verified.
 - _Outcome:_ 86 sites renamed, the README's tree having moved with 2.2. The 23 ADR lines naming an old inbox are dated
   statements and keep it, allow-listed with the tests that name an old inbox on purpose: plants beside the new name,
   the surface-name lint's old spellings, the store's keys and the dormant `shapeForFile`. The check finds no old inbox
-  name outside the allow-list, closing the inbox family. Phase 2's Windows and macOS run is owed (notes § Deferred
-  review). Commit `4679129d4f`.
+  name outside the allow-list, closing the inbox family. Phase 2's Windows and macOS run is in CI run
+  `48556066078` (notes § Deferred review). Commit `4679129d4f`.
 
 ## **Phase 3:** Shipped file and folder renames
 
