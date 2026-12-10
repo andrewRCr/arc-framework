@@ -86,8 +86,8 @@ raw** · `[invariant]`. Saving state with `arc save` is a persist, not a commit 
 gates stay on lifecycle transitions, stage advances, task closes, and code commits. The release wrapper bypasses the
 harness's per-invocation prompt; it does **not** bypass the user's approval gate.
 
-The sole bounded exception assembles a provisional integration candidate after the WU's routed review obligation
-is authoritatively settled. Three operations may run before their structured review at the final integration
+The sole bounded exception assembles a provisional integration candidate after the design unit's routed review
+obligation is authoritatively settled. Three operations may run before their structured review at the final integration
 interlock:
 
 - candidate-tail cleanup, committed and pushed
@@ -115,10 +115,10 @@ not yet exist.
 
 ## Scaled Process, Invariant Discipline
 
-A work unit's weight (its `Class`) scales the process around it — how much design is authored in planning, and
+A design unit's weight (its `Class`) scales the process around it — how much design is authored in planning, and
 how much review and integration ceremony it warrants. **What never scales is execution discipline** ·
 `[invariant]`: the [review-increment invariant](#review-increment-invariant), the interlocks that gate review and
-merge, and the quality gates hold identically across the whole range, from a single-concern Errand to a novel work
+merge, and the quality gates hold identically across the whole range, from a single-concern Errand to a novel design
 unit.
 
 ---
@@ -270,8 +270,8 @@ delegates: the human's formative involvement in changes, and judgment staying wi
 - **Judgment** — validation against ground truth, break-out detection, gates, commits: never
   delegates, under any mode.
 
-**Execution relaxations.** A relaxation may cover one change, a work unit, or the whole project. One that outlasts a
-single change names the kinds of work it covers and when it ends, and is written where it survives a handoff: the work
+**Execution relaxations.** A relaxation may cover one change, a design unit, or the whole project. One that outlasts a
+single change names the kinds of work it covers and when it ends, and is written where it survives a handoff: the design
 unit's notes, or `DEV-RULES.PROJECT` for a project-wide one. It is never assumed or self-granted.
 Under any relaxation the primary reviews the delegated diff against the task and spec, runs the checks and tests
 itself, and keeps the gates and the commit; the builder's report is never evidence.
@@ -340,9 +340,9 @@ Before implementing any task, assess whether tests come first; the [test-sequenc
 When you encounter an issue — in a file you're editing, during analysis, anywhere in the course of work —
 take responsibility for it. Never silently drop an observation that should be fixed or captured.
 
-**The core invariant.** A work unit's stub/draft is the single authoritative source for the decisions it owns;
+**The core invariant.** A design unit's stub/draft is the single authoritative source for the decisions it owns;
 capture surfaces (the personal inbox and the shared project inbox) are transient buffers, never authoritative. An item's
-home is the work unit whose decision it shapes — shared domain alone makes a neighbor, not a home, and an
+home is the design unit whose decision it shapes — shared domain alone makes a neighbor, not a home, and an
 Errand-shaped item has none: it runs as an Errand or waits as an Errand capture. Place it by the
 [route-discovered-work][arc-methods-rdw] method. **No item with a known home may rest in a capture surface** · `[invariant]`.
 
@@ -362,31 +362,31 @@ inside the change already under review discharges that: fix it and name the corr
 **Otherwise, route by urgency × isolation** — a coarse _inline / message / errand-now / inbox-defer_ call. The finer
 destination (existing stub, new stub, standalone errand, flush to shared) resolves later, at drain.
 
-| The concern is…                        | Can I write its home here?      | Route                                                  |
-| -------------------------------------- | ------------------------------- | ------------------------------------------------------ |
-| The current WU's own                   | With record edit rights         | Fix **inline**. Never capture.                         |
-| Another WU's, live (it has a checkout) | Use [routing][arc-methods-rdw]. | If admitted, add to inbound and message (`arc-inbox`). |
-| Out-of-WU, **urgent**                  | No — isolation needed now       | **Errand now** — own session (`arc-session --errand`). |
-| Out-of-WU, not urgent                  | No — defer the write            | **Capture** to your personal inbox (via `arc-inbox`).  |
+| The concern is…                                 | Can I write its home here?      | Route                                                  |
+| ----------------------------------------------- | ------------------------------- | ------------------------------------------------------ |
+| The current design unit's own                   | With record edit rights         | Fix **inline**. Never capture.                         |
+| Another design unit's, live (it has a checkout) | Use [routing][arc-methods-rdw]. | If admitted, add to inbound and message (`arc-inbox`). |
+| Outside the design unit, **urgent**             | No — isolation needed now       | **Errand now** — own session (`arc-session --errand`). |
+| Outside the design unit, not urgent             | No — defer the write            | **Capture** to your personal inbox (via `arc-inbox`).  |
 
-In-WU multi-step discovery folds into the active task list (an existing task, a new subtask, or a new task; a
-whole new phase may mean it isn't this WU's — ask).
+Multi-step discovery within the design unit folds into the active task list (an existing task, a new subtask, or a new
+task; a whole new phase may mean it isn't this design unit's — ask).
 
 **Express lanes, never forced.** When you already hold the commitment, you may skip the inbox and act
 directly — run an errand (a self-evident concern, atomic, possibly extended) or scaffold a `backlog/` stub
 (spec-worthy future work) — but never must: capture-plus-drain reaches the same place. Lack of time is never a
 reason to lose a thought.
 
-**Where captures drain.** The personal inbox drains at the between-WUs `arc-housekeep` flow; the inline, holding,
-and anti-rider rules hold under every PM mode.
+**Where captures drain.** The personal inbox drains in the `arc-housekeep` flow between design units; the inline,
+holding, and anti-rider rules hold under every PM mode.
 
 ### Holding ≠ execution
 
 Capture _holds_; it never _executes_. Capture is inbox-only — a deferred concern lands in your personal inbox (via
-`arc-inbox`), never as a queued or seeded errand. **An errand _is_ its execution:** out-of-WU work runs through
-the `run-errand` lifecycle on its own isolated branch — entered warm with `arc-errand` or cold with
-`arc-session --errand` — never hand-rolled on your current WU branch. The isolation rule is universal — get off
-the WU branch — while its _shape_ follows protection mode.
+`arc-inbox`), never as a queued or seeded errand. **An errand _is_ its execution:** work outside the design unit runs
+through the `run-errand` lifecycle on its own isolated branch — entered warm with `arc-errand` or cold with
+`arc-session --errand` — never hand-rolled on your current design unit's branch. The isolation rule is universal — get
+off that branch — while its _shape_ follows protection mode.
 
 ### Anti-rider
 
@@ -397,8 +397,8 @@ distinct concerns never share a PR even on a shared file — sequence them (reba
 
 ### Planning artifacts aren't capture surfaces
 
-A WU's planning artifacts — draft, spec, notes, meta, a `Coordination §` — may _cross-reference_ another WU's
-concern but must never hold it as their **record-of-record** (completion notes and session context record what
+A design unit's planning artifacts — draft, spec, notes, meta, a `Coordination §` — may _cross-reference_ another design
+unit's concern but must never hold it as their **record-of-record** (completion notes and session context record what
 was done; they aren't actionable-work queues). The dual of the core invariant: no foreign concern rests in a
 planning artifact.
 
@@ -410,7 +410,7 @@ planning artifact.
 
 **Session handoff is human-invoked.** Agents do not initiate handoff — the user signals when to
 hand off (typically via `arc-handoff` skill invocation); the agent then executes the handoff workflow.
-A work unit's session context is written only at handoff.
+A design unit's session context is written only at handoff.
 
 ### Context quality
 
@@ -451,7 +451,7 @@ Implementation details, file locations, and existing content are yours to establ
 - What code "probably does" — read the actual implementation
 - Task phase content or summaries — read the task list
 - Implementation approaches without understanding requirements
-- A work unit's existence, location, or lifecycle state — resolve it by slug with `arc status <slug>`, never infer
+- A design unit's existence, location, or lifecycle state — resolve it by slug with `arc status <slug>`, never infer
   from directory listings, branch names, or state-blind `Depends On` edges
 
 **Clarifying questions improve outcomes.** When you mostly understand a request but see
@@ -492,14 +492,14 @@ docstrings (including file-level), identifiers, test names, and prose.
 Meta-commentary vs. substantive reference: citations that justify the code by appeal to process artifacts — `per
 the team's TDD playbook`, `implements the spec from RFC-042`, `per the test-sequencing method's batching-judgment
 clause` — couple code to a document on its own evolution schedule. Replace them with what the code does; route
-process rationale to a planning artifact (specs, drafts, task lists, meta files, ADRs, work-unit notes, commit
+process rationale to a planning artifact (specs, drafts, task lists, meta files, ADRs, design-unit notes, commit
 `Context:` footers). Substantive references — test names describing behavior, comments on non-obvious invariants —
 stay.
 
 ### `.arc/` artifact references
 
-Movable `.arc/` records — every work-item and cohort record: a WU's `draft-*`, `spec-*`, `tasks-*`, `meta-*`, and
-companions, an Errand's records, and `cohort-*` — are project-internal. Each one's path varies by lifecycle and by
+Movable `.arc/` records — every work-item and cohort record: a design unit's `draft-*`, `spec-*`, `tasks-*`, `meta-*`,
+and companions, an Errand's records, and `cohort-*` — are project-internal. Each one's path varies by lifecycle and by
 checkout (`active/current/`, `active/in-flight/<slug>/`, `completed/`); personal records and the project inbox keep one
 path. Except for the commit-pinned link to the design document in a pull request's diff, shipped or published content
 cannot reference movable records. Apply these rules to local references:
@@ -524,7 +524,7 @@ readers have no context for the old state. Document what _is_, not what _was_. H
 commit messages and task list completion notes, not in the living document.
 
 **Also applies to communication artifacts** — PR descriptions, notes files, and documentation handoffs describe
-what the artifact delivers, not the author's workflow continuity, which belongs in the active WU's meta and its
+what the artifact delivers, not the author's workflow continuity, which belongs in the active design unit's meta and its
 session context.
 
 **Examples of reader-hostile patterns:**

@@ -13,18 +13,18 @@ describe.each([
   const rules = (): Promise<string> => read("system/rules/DEV-RULES.ARC.md");
 
   it("routes to a live unit's inbound list only when its lifecycle admits the concern", async () => {
-    const row = (await rules()).match(/^\| Another WU's, live .+$/mu)?.[0] ?? "";
+    const row = (await rules()).match(/^\| Another design unit's, live .+$/mu)?.[0] ?? "";
     expect(row).toMatch(/\[arc-methods-rdw\]/u);
     expect(row).toMatch(/(?:if|when)\b[^|]*\badmit\w*\b[^|]*\binbound\b[^|]*\bmessage\b/iu);
   });
 
   it("bases inline routing on record edit rights and allows planning before the work branch exists", async () => {
-    const row = (await rules()).match(/^\| The current WU's own .+$/mu)?.[0] ?? "";
+    const row = (await rules()).match(/^\| The current design unit's own .+$/mu)?.[0] ?? "";
     expect.soft(row).toMatch(/edit rights/u);
     expect.soft(row).not.toMatch(/\bbranch\b/u);
 
     const brief = await read("reference/agent-briefs/AGENT-BRIEF.ARC.md");
-    const definition = brief.match(/^- \*\*Work unit \(WU\):\*\*.+(?:\n {2}.+)*/mu)?.[0] ?? "";
+    const definition = brief.match(/^- \*\*Design unit:\*\*.+(?:\n {2}.+)*/mu)?.[0] ?? "";
     expect(definition).toMatch(/branch[^.]*activat|activat[^.]*branch/u);
   });
 

@@ -1,4 +1,4 @@
-# Spec (`brief`): {wu-name}
+# Spec (`brief`): {design-unit-name}
 
 - **Origin:** {`[internal]` default; external tracker URL when applicable.}
 

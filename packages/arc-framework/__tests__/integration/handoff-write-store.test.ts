@@ -183,13 +183,13 @@ it("routes a contributor with a local-only contribution through between-work-uni
 
   for (const root of workspaceCopies) {
     const brief = await readFile(join(import.meta.dirname, root, "reference/agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md"), "utf8");
-    expect(brief, root).toMatch(/without a (?:bound|held) work unit[\s\S]*between-work-units/iu);
+    expect(brief, root).toMatch(/without a (?:bound|held) design unit[\s\S]*between-work-units/iu);
   }
 });
 it.each(workspaceCopies)("documents portable contributor handoff surfaces in %s", async (root) => {
   const readme = await readFile(join(import.meta.dirname, root, "user/README.md"), "utf8");
   expect(readme, "Personal planning guidance should lead to handoff without an owned work unit")
-    .toMatch(/contributor[\s\S]*between-work-units/iu);
+    .toMatch(/contributor[\s\S]*handoff between design units/iu);
   expect(readme).toMatch(/`scratch\/`[^\n]*portable|portable[^\n]*`scratch\/`/iu);
 
   const workflowFile = root === "../../arc" ? "session-handoff.template.md" : "session-handoff.md";

@@ -8,9 +8,9 @@ reference, test-first patterns, and annotated examples. The Quick Format Checkli
 
 ---
 
-## Work Unit Task List
+## Design Unit Task List
 
-`Design` is a bare filename naming the work unit's own record, wherever its lifecycle projects it, so a lifecycle
+`Design` is a bare filename naming the design unit's own record, wherever its lifecycle projects it, so a lifecycle
 move needs no field edit. The design is canonical for Scope (Will Do / Won't Do); the task list focuses on execution.
 
 ```markdown

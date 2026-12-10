@@ -138,9 +138,9 @@ the command existed.
 follows the meta's `Design` list: the first entry with a Purpose field, or the first readable entry when none has one.
 `--path` prints the selected file's absolute path; `--editor` or `-e` opens that same real file in the configured editor.
 
-`--for <slug>` resolves the work unit by its current or a former slug in the store. The command renders the
+`--for <slug>` resolves the design unit by its current or a former slug in the store. The command renders the
 projected file in this checkout when present, including local edits. `--path` and `--editor` require that file. If the
-projection is absent, omit `--path` and `--editor` to render the stored content. `session-notes` reads the work unit's
+projection is absent, omit `--path` and `--editor` to render the stored content. `session-notes` reads the design unit's
 session context from its meta. `inbox --project` selects the shared project inbox.
 
 Use a non-empty `ARC_EDITOR` to supply an editor command, including arguments and shell expansion. Otherwise ARC
@@ -183,12 +183,12 @@ arc update
 
 ### Lifecycle Verbs
 
-The complete work-unit lifecycle command set — the full verb index. The `design-unit-lifecycle/` workflow files
+The complete design-unit lifecycle command set — the full verb index. The `design-unit-lifecycle/` workflow files
 cover only the judgment-bearing subset, so a verb with no workflow file (`demote`, `rename`, `teardown`, `stub`) is
 by design, not a missing ceremony.
 
 ```bash
-# Resolve one work unit's lifecycle state — (phase, location), derived enum, predicates, dep-edges
+# Resolve one design unit's lifecycle state — (phase, location), derived enum, predicates, dep-edges
 arc status <slug> [--json]
 
 # Create a backlog stub at a committed tier — no ceremony (judgment-light; required fields per strategy-work-organization.md § Stub required fields)
@@ -197,19 +197,19 @@ arc status <slug> [--json]
 arc stub <name> --commitment <provisional|planned> --priority <P#> [--class <Class>] \
   [--origin <ref>] [--design <ref>] [--cohort <cohort-path>]
 
-# Start an existing work unit in Planning; --new explicitly creates an absent name.
+# Start an existing design unit in Planning; --new explicitly creates an absent name.
 # Spawns a worktree; --here uses the current checkout (init-design-unit.md).
 arc start [name] [--new] [--here] [--from <pointer-or-blurb>]
 
-# Rename a WU or cohort by slug or UID, with a WU's branch, remote, marker, and worktree identities — no ceremony
-# --cohort selects only a cohort, as when a work unit shares its slug or UID.
+# Rename a design unit or cohort by slug or UID, with a design unit's branch, remote, marker, and worktree identities — no ceremony
+# --cohort selects only a cohort, as when a design unit shares its slug or UID.
 arc rename [--cohort] <slug|uid> <new-slug>
 
 # Close a cohort, or remove an empty one, by slug or UID — no ceremony
 arc cohort close <cohort> --yes
 arc cohort remove <cohort> --yes
 
-# Set Class at any lifecycle placement; the slug defaults to the checkout's work unit
+# Set Class at any lifecycle placement; the slug defaults to the checkout's design unit
 arc set-class <Light|Heavy|Novel> [slug]
 
 # Promote a provisional stub to planned, requires a resolved Class (promote-design-unit.md)
@@ -217,14 +217,14 @@ arc promote <slug>
 # Demote a planned stub back to provisional — no ceremony (see promote-design-unit.md § Inverse)
 arc demote <slug>
 
-# Set the current WU's planning-stage pointer; --advance also resets Next Action for the new stage.
+# Set the current design unit's planning-stage pointer; --advance also resets Next Action for the new stage.
 arc set-stage <draft-design|create-spec|generate-tasks> [--advance]
-# Advance the current WU's Design pointer at a planning event.
+# Advance the current design unit's Design pointer at a planning event.
 arc repoint-design <draft-created|spec-finalized>
 # Persist Class at a planning ceremony; generate-tasks also writes Task List and Next Action.
 arc finalize <create-spec|amend-design|generate-tasks> --class <Light|Heavy|Novel>
 
-# Save pending edits in every projected root — work-unit records and your personal records
+# Save pending edits in every projected root — work-item records and your personal records
 arc save
 # For tracked changes, close tasks after committing and capture the increment's commits (process-task-loop.md)
 # With no tracked changes, close approved tasks directly.
@@ -236,18 +236,18 @@ arc task defer <id>
 # Write the handoff's session context and state from a JSON request (session-handoff.md)
 arc handoff write <file|->
 
-# Activate a planning WU: Planning → Active (activate-design-unit.md)
+# Activate a planning design unit: Planning → Active (activate-design-unit.md)
 arc activate [slug] --type <type> --action <next action>
 # Deactivate a premature activation: Active → Planning (deactivate-design-unit.md)
 arc deactivate [slug]
 
-# Pause a started WU in place, with its reason and what it waits on (park-design-unit.md)
+# Pause a started design unit in place, with its reason and what it waits on (park-design-unit.md)
 arc pause [slug] --reason <text> [--waits-on <slug> | --waits-on-note <text>] [--resume-notes <text>] [--open]
-# Resume a paused WU (resume-design-unit.md)
+# Resume a paused design unit (resume-design-unit.md)
 arc resume [slug]
-# Hand a WU to another owner once its work is shared
+# Hand a design unit to another owner once its work is shared
 arc handover [slug] --to <identity>
-# Pick up an owned in-flight WU with no local holding checkout, including one released on this machine.
+# Pick up an owned in-flight design unit with no local holding checkout, including one released on this machine.
 # --here uses the current checkout (resume-design-unit.md).
 arc materialize <slug> [--here]
 # Release the current checkout without a slug, or the named unit's holding checkout with a slug.
@@ -267,7 +267,7 @@ arc integrate merge <name> --checkpoint <handle>
 # Withdraw from review: Integrating → Active (reopen-design-unit.md)
 arc reopen [slug] [--keep-pr]
 
-# Split one WU into a cohort of members per a cut-map, or extract from it (decompose-design-unit.md)
+# Split one design unit into a cohort of members per a cut-map, or extract from it (decompose-design-unit.md)
 arc decompose <origin> --preflight
 arc decompose <origin> --execute <cut-map>
 arc decompose <origin> --extract <cut-map>
@@ -278,10 +278,10 @@ arc decompose <origin> --finish [--apply <authority>]
 arc decompose <origin> --revise <cut-map> [--apply <authority>]
 arc decompose <origin> --discard [--apply <authority>]
 
-# Abandon a pre-merge WU — artifacts, branch, worktree; prints the impact plan (deactivate-design-unit.md § Case A-delete)
+# Abandon a pre-merge design unit — artifacts, branch, worktree; prints the impact plan (deactivate-design-unit.md § Case A-delete)
 arc abandon <slug> --yes
 
-# Archive a shipped WU's records to their dated completed/ placement (archive-design-unit.md)
+# Archive a shipped design unit's records to their dated completed/ placement (archive-design-unit.md)
 arc archive [slug|uid] [--pr-url <url>] [--completed <date>]
 # Post-merge cleanup — reap branch, remove worktree, prune refs — no ceremony (invoked from integrate-design-unit.md Step 11)
 arc teardown <name> [--husk <absolute-path>]
@@ -289,7 +289,7 @@ arc teardown <name> [--husk <absolute-path>]
 # Safely fast-forward the configured local base from any worktree
 arc base sync [--json]
 
-# Inboxes — list a personal, project, or work-unit inbox; move a listed entry, print a section's entry template,
+# Inboxes — list a personal, project, or work-item inbox; move a listed entry, print a section's entry template,
 # or insert one from stdin
 arc inbox <personal|project|slug> [--json]
 arc inbox personal --target <slug> [--json]
@@ -382,7 +382,7 @@ Discipline for the trust model and opt-in semantics.
 ### Standalone Work History
 
 ```bash
-# Browse off-WU standalone commits from history
+# Browse standalone commits made outside design units
 arc log standalone
 
 # Filter by category (maintenance | planning | documentation | refactor)

@@ -27,9 +27,9 @@ Under `arc.commitInterlock: on-task-approval`, commit release stages code only.
 ## Session Workflow
 
 The [session-init agenda][session-init] can read an optional local `user/{identity}/active/meta-{name}.md` at entry.
-A work-unit handoff requires a held store record. If you are working without a bound work unit, follow the
+A design-unit handoff requires a held store record. If you are working without a bound design unit, follow the
 `between-work-units` path in [session handoff][session-handoff]. Keep deferred work in the personal inbox,
-approved cross-work-unit context in working memory, and freeform planning notes in `scratch/`.
+approved context that spans design units in working memory, and freeform planning notes in `scratch/`.
 
 ## Personal Workspace
 

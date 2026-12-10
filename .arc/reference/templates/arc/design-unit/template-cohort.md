@@ -9,7 +9,7 @@
 cohort's nesting: each open member's `Cohort` path must agree with it.}
 
 **Purpose:** {Required floor — one paragraph expanding the slug into why this grouping exists: the single
-concern its members share, and what distinguishes it from "a pile of loosely-related work units." This is the
+concern its members share, and what distinguishes it from "a pile of loosely-related design units." This is the
 minimum that makes the file non-vacuous, and the grouping's own reality check — if you cannot write it, the
 cohort should not exist. It may sharpen into a thesis as the grouping tightens.}
 

@@ -1,8 +1,8 @@
-# Spec (`detailed` · `RFC`): {wu-name}
+# Spec (`detailed` · `RFC`): {design-unit-name}
 
 - **Origin:** {`[internal]` default; external tracker URL when applicable.}
 
-- **Purpose:** {One- to three-line north-star summary of the WU's intent, opening with a one-sentence thesis.
+- **Purpose:** {One- to three-line north-star summary of the design unit's intent, opening with a one-sentence thesis.
   Distilled "what + why," not framing prose; body sections carry the full context.}
 
 ---
@@ -60,7 +60,7 @@ where the technical change surfaces to users.
 
 ## Success Criteria
 
-How will you know the design was realized correctly? Concrete checks validated at work-unit completion — not
+How will you know the design was realized correctly? Concrete checks validated at design-unit completion — not
 aspirations.
 
 ## Open Questions

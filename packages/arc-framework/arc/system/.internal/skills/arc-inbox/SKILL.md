@@ -15,9 +15,9 @@ inline / message / errand-now / defer call. `arc-housekeep` drains captures; `ar
 
 1. Choose route-now or capture.
 
-   - Fix a current-WU concern inline. A concern for another work unit with a checkout takes the fast path below
-     whatever the commitment; the method decides any message to its session. For another concern, ask whether the
-     session holds the commitment to place it now. Without commitment, continue at step 2 for capture; with it,
+   - Fix a concern of the current design unit inline. A concern for another design unit with a checkout takes the fast
+     path below whatever the commitment; the method decides any message to its session. For another concern, ask whether
+     the session holds the commitment to place it now. Without commitment, continue at step 2 for capture; with it,
      invoke the fast path below.
 
    **Method fire-point** · `route-discovered-work` — load `.arc/system/methods/route-discovered-work.md`:
@@ -33,19 +33,19 @@ inline / message / errand-now / defer call. `arc-housekeep` drains captures; `ar
    > pair and its four record answers, the coupled target's horizon advisory verbatim, and any message to a live
    > target. For a new stub, show every minting judgment the method requires. Await approval before the hand-off.
 
-   **Hand-off — follow the method's binding.** A `fold` lands only in the session's own work unit. Run an immediate
-   `errand` through `arc-errand`. Carry out a now-route outside the session's own work unit — a `hold` or a
+   **Hand-off — follow the method's binding.** A `fold` lands only in the session's own design unit. Run an immediate
+   `errand` through `arc-errand`. Carry out a now-route outside the session's own design unit — a `hold` or a
    `new-stub` — here, through the binding's verbs, and send a live target's confirmed message beside it or hand it to
    the Owner to relay. Deferred `errand`, pre-routed capture, and `capture` outcomes continue at step 3, with
    section, `WU_Target` and `_Shapes:_` from the confirmed result, skipping step 2. Errands use `## Errand` without a
-   work-unit home; a Work Unit capture carries its candidate target or `TBD`. `dismiss` writes nothing.
+   design-unit home; a design-unit capture carries its candidate target or `TBD`. `dismiss` writes nothing.
 
 2. Classify by fate → section.
 
    - **Errand** — self-evident, single-session, below both intrinsic floors → `## Errand`. Atomic in character:
      one indivisible concern (possibly an extended sweep), no design to record and no durable cross-session plan a
      correct execution must navigate.
-   - **Work Unit** — clears either floor (a design worth recording, or a durable cross-session plan) → `## Work Unit`.
+   - **Design unit** — clears either floor (a design worth recording, or a durable cross-session plan) → `## Work Unit`.
    - Pick by _fate_ (the two-floor gate), not by destination — the section is the routing fate; the finer home
      (existing stub, new stub, standalone errand, shared flush) resolves later at the drain.
    - **Infra smell (advisory, never a gate):** touching load-bearing infrastructure is a review-lane signal.
@@ -60,11 +60,11 @@ inline / message / errand-now / defer call. `arc-housekeep` drains captures; `ar
      on standard input to the same command without `--template`. The verb stamps `_Id:_` and `_Created:_` and refuses
      a malformed field with its grammar. ARC accepts personal inbox writes only from the inbox's identity, and anyone
      with read access to the state remote can read entries published by `arc sync`.
-   - A Work Unit capture's `_WU_Target:_` names a candidate the drain's gate checks: an existing work unit, whose
+   - A design-unit capture's `_WU_Target:_` names a candidate the drain's gate checks: an existing design unit, whose
      existence alone never establishes a home; a slug marked `(planned)` or `(provisional)`, a new-stub commitment hint
      subject to the drain's Owner stop; or `TBD`, undecided. An optional `_Shapes:_` records capture-time coupling
      evidence, which the drain validates against the target's current design.
    - Set an Errand capture's `_Remind:_` only when the developer asks not to forget it; session-init then nudges after
      `inbox.remind_after_days` (`strategy-session-operations.md § INBOX.USER`).
-   - An Errand capture has no work-unit home: the next drain places it. Never write the project inbox from capture,
-     and leave existing entries in place for the between-WUs `arc-housekeep` drain.
+   - An Errand capture has no design-unit home: the next drain places it. Never write the project inbox from capture,
+     and leave existing entries in place for the `arc-housekeep` drain between design units.

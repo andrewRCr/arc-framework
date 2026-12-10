@@ -438,7 +438,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
       "utf-8",
     );
     expect(config).toContain("archive.cadence: with-integration");
-    expect(config).toMatch(/# Work-unit archival cadence[\s\S]*?archive\.cadence: with-integration/);
+    expect(config).toMatch(/# Design-unit archival cadence[\s\S]*?archive\.cadence: with-integration/);
   });
 
   // --- Conditional File Exclusion ---

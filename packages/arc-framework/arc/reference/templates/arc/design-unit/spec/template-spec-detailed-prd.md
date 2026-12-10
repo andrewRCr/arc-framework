@@ -1,9 +1,9 @@
-# Spec (`detailed` · `PRD`): {wu-name}
+# Spec (`detailed` · `PRD`): {design-unit-name}
 
 - **Origin:** {`[internal]` default; external tracker URL when applicable.}
 
-- **Purpose:** {One- to three-line north-star summary of the WU's intent that opens with a one-sentence thesis. Keep
-  it bounded so the core thesis stays visible at a glance. Distilled "what + why," not framing prose — body
+- **Purpose:** {One- to three-line north-star summary of the design unit's intent that opens with a one-sentence thesis.
+  Keep it bounded so the core thesis stays visible at a glance. Distilled "what + why," not framing prose — body
   sections carry the full context.}
 
 ---
@@ -71,7 +71,7 @@ UI/UX requirements, mockups, component patterns, or design-system constraints wh
 
 ## Success Criteria
 
-How will you know this succeeded? Define measurable outcomes — concrete checks validated explicitly at work-unit
+How will you know this succeeded? Define measurable outcomes — concrete checks validated explicitly at design-unit
 completion, not aspirations.
 
 ## Open Questions

@@ -1,8 +1,8 @@
-# Spec (`outline`): {wu-name}
+# Spec (`outline`): {design-unit-name}
 
 - **Origin:** {`[internal]` default; external tracker URL when applicable.}
 
-- **Purpose:** {One- to three-line north-star summary of the WU's intent, opening with a one-sentence thesis.
+- **Purpose:** {One- to three-line north-star summary of the design unit's intent, opening with a one-sentence thesis.
   Distilled "what + why," not framing prose; body sections carry the full context.}
 
 ---
@@ -51,7 +51,7 @@ aspirations: each should be unambiguously true or false when the work is done.
 
 ## Open items
 
-Questions worked out _during_ this work — not design debt deferred to a later WU. An `outline` settles all
+Questions worked out _during_ this work — not design debt deferred to a later design unit. An `outline` settles all
 settle-able design upfront; this section holds the genuinely-emergent items that resolve through
 implementation. If a "settle-before-starting" blocker lands here, the spec isn't ready.
 

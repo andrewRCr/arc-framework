@@ -91,7 +91,7 @@ check_file() {
 }
 
 # Core files that must exist in every ARC installation.
-# Note: active/ is lazily created at first work unit activation — no core-file
+# Note: active/ is lazily created at first design unit activation — no core-file
 # check for status files here; the Session State section below handles
 # presence/validation.
 check_file "$ARC_DIR/reference/agent-briefs/AGENT-BRIEF.ARC.md" "Agent brief (ARC)"
