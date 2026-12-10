@@ -415,3 +415,17 @@
   the Owner.
 - _Captured during:_ project-manager.ARC's follow-through on that decision
 
+### `[ ]` **Keep retired Candidate records readable as history in D12**
+- _Shapes:_ `D12, § Stored formats and success criterion 22`
+- _Created:_ `2026-12-10`
+- _Id:_ `a194a0f5`
+
+- _Observation:_ This corrects `d5a1e19f`, which says to keep the Candidate kind "registered with no readers". The Owner
+  settled the wording on 2026-12-10, 10:37 am CT: an old kind stays registered, nothing resumes work from it, and what
+  reads or counts its records as history still does. The rule covers records that hold work in progress or history; what
+  a build can regenerate is still cleared. The `state-storage` register's row on record formats across CLI builds holds
+  the full rule. Success criterion 22 still has an older Candidate record read as absent.
+- _Approach:_ in D12 and criterion 22, name what still reads a Candidate record as history, archived units included, and
+  keep only that. No delivery path resumes from one. The rest of `d5a1e19f` stands.
+- _Captured during:_ project-manager.ARC's follow-through on `frontline-lane-removal`'s fourth design review
+
