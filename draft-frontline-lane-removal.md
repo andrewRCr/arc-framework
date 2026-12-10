@@ -11,15 +11,16 @@
       still fulfilled here to me"): remove the frontline review lane, keeping older stored records readable, so that a
       review in progress carries on through the upgrade. Cut: the version boundary, for review state and for stored
       state generally (What the change cut).
-- **State:** Draft — amended after its fifth design review (the Owner, 2026-12-10, 12:15 pm CT).
+- **State:** Draft — amended after its fifth design review and that review's fix check (the Owner, 2026-12-10, 12:15 and
+  12:51 pm CT).
 - **Created:** 2026-12-08
 
 ---
 
 ## Grooming Status
 
-- **Readiness:** ready by the author's readiness, proportionality and grounding checks, run on this version on
-  2026-12-10. The independent check of the fifth review's changes has not run.
+- **Readiness:** ready by the author's readiness, proportionality and grounding checks (2026-12-10). The Owner ended the
+  design reviews at 12:51 pm CT with the last fixes unreviewed; the spec's own review reads them.
 - **Depth and Class:** depth `high`; `Heavy` holds on scale, for the review gate's surface the removal has to navigate.
 - **Boundary fit:** stays one work unit. The forecast, about 17,000–20,000 changed lines, is past the project's
   10,000-line mark, so the call is the Owner's: one unit, because most of its lines are whole-file deletions a reviewer
@@ -37,8 +38,7 @@
     - Records that hold work in progress or history stay readable, while what a build can regenerate is still cleared
       (the Owner, 2026-12-10, 10:37 am CT).
 - **Open:** none; detail under settled rules is carried to the spec with its reasons.
-- **Next:** the independent check of the fifth review's changes (approved 12:15 pm CT); then the Owner's call on a
-  second complete pass, the capture and `create-spec`.
+- **Next:** `project-manager.ARC`'s check of what goes to other units, then `create-spec`.
 
 ## Problem
 
@@ -230,9 +230,10 @@ The standard lane's records keep their exact form. The frontline lane's records 
 
 - **The standard lane's records keep their exact form.**
     - **The flag `frontlineActive` stays in a policy request's schema as it is:** optional on input and `false` by
-      default. A newly composed request says `false`. A stored request keeps its value, also when its record is updated,
-      because `isReviewEvidenceAdvance` compares the whole record. No decision reads the flag. So both builds read and
-      advance each other's `review/evidence`, and a saved checkpoint's settlement plan keeps its digest
+      default. A newly composed request says `false`. A stored request keeps its value, also when its record is updated.
+      Most updates are refused if the value changes (`isReviewEvidenceAdvance`); the one that is not, where `arc review
+      respond` completes a pending policy projection, keeps the stored value too. No decision reads the flag. So both
+      builds read and advance each other's `review/evidence`, and a saved checkpoint's settlement plan keeps its digest
       (`digestComposition`). Two places compare a stored request with a fresh one, the ordinary and the successor replay
       in `respond-command.ts`; they leave the flag out, since a stored request can say `true`.
     - **The routing reason `frontline-inactive` stays readable, and new routing no longer produces it.** A review
@@ -241,10 +242,12 @@ The standard lane's records keep their exact form. The frontline lane's records 
       local prepare` for an extra pass (`ReviewProducerPolicyMismatchError`), `arc review local prepare` on a unit with
       a reserved review (`assertReservedLocalObligation`), and a replayed `arc review respond`.
     - **What those refusals say.** Where the stored side has that reason, the remedy is to finish the review on the ARC
-      version that started it, rerun `arc review pre-publication` there until it reports `candidate-publish-ready`, and
-      go on with the new version. Today's remedy at pre-publication (`routingMismatchCorrection`) says to prepare a
-      fresh review, which prepare answers with `review-complete`; the other refusals name no way out. The work adds no
-      check that looks for the reason.
+      version that started it and then go on with the new one. For a work unit, that is until `arc review
+      pre-publication`, rerun there with the judgments it was first given, reports `candidate-publish-ready`; a
+      Candidate already there needs no rerun. An Errand has no such step: its response is finished there, up to its
+      settled review. Today's remedy at pre-publication (`routingMismatchCorrection`) says to prepare a fresh review,
+      which prepare answers with `review-complete`; the other refusals name no way out. The work adds no check that
+      looks for the reason.
     - **Stated limit: a hosted request retried with that reason gone.** Loss: an Errand's retried request takes another
       lock (`hosted-request-owner-index.ts`), does not find its admission, and can answer `ambiguous-delivery` without
       naming the old version. Frequency: only a project with the method off that upgrades between an Errand's hosted
@@ -257,27 +260,27 @@ The standard lane's records keep their exact form. The frontline lane's records 
 - **The frontline lane's records stay readable, as history.**
     - **They read to the values the old build gives.** That covers an outcome's `frontline` binding, with the trimming
       of a failure's `detail` (`policy/frontline-outcome.ts`), an in-flight attempt's binding, a disposition set's
-      `frontlineBinding`, the `lane-skip` choice, the in-flight `frontline-run` state and the lane value `frontline`.
+      `frontlineBinding`, the `lane-skip` choice, the in-flight `frontline-run` state and the lane value `frontline`. It
+      also covers a frontline step in a saved checkpoint (`ReviewResponseSettlementSourceSchema`):
+      `readIntegrationCheckpointComposition` parses the whole plan before ARC asks the host whether the merge happened.
       `arc store repair-review-roots` keeps working on them.
     - **Nothing starts or resumes a frontline review or waits for one,** and the removal adds no code that looks for
       frontline work.
-    - **Stated limit: a live unit with leftover frontline work.** Where a standard record names a frontline response,
-      today's refusals fire once the lane's own lookups are gone: at the checkpoint (`resolveApprovedOriginTarget`), and
-      for a later Candidate when the earlier one has only frontline responses (`readCandidateInheritedLaneProgress`).
-      Their remedy is to finish the unit on the version that has the lane. An approved frontline fix nobody made is
-      still offered as pending, as today (`readPendingCandidateReviewFixAuthority`), and the unit is refused at its
-      checkpoint once a Candidate names it. An unanswered finding that no standard record names is neither shown nor
-      blocking, and a saved frontline response is refused as input. Loss: that unit finishes on the old build, or merges
-      with the finding unseen. Frequency: no live unit has any, and the check below looks again. Route to closing: the
-      old build; in this repository, not merging `main` into that unit until it is done.
-- **The check before the merge.** When this unit's merge is close, its session reads every live unit's stored records
-  and this clone's in-flight records for frontline findings, frontline responses, saved frontline steps and the reason
-  `frontline-inactive`, and takes any to the Owner. On 2026-12-10 there were none. A search of all 480 store refs and of
-  this clone's in-flight records found the two common routing reasons in 424 stored and 1,861 in-flight records. It
-  found `frontline-inactive` in no stored code review record and in one in-flight file, retired in September. The 15
-  frontline runs still marked pending were on changes already in `main` or shipped. One open Errand holds five evidence
-  records with the flag `true` and one `lane-skip` decision, which need nothing. The check does not see another clone's
-  in-flight or unsynced records; the Owner's desktop and laptop hold no clone (the Owner, 12:15 pm CT).
+    - **Stated limit: a live unit with leftover frontline work.** The new build does not carry it. Where a command would
+      have to act on a frontline response, it stops, before the unit's checkpoint or at it, and the refusals that fire
+      there say to finish the unit on the version that has the lane. A finding that nothing refers to is neither shown
+      nor blocking. Loss: that unit finishes on the old build, or merges with the finding unseen. Frequency: no live
+      unit has any, and the check below looks again. Route to closing: the old build; in this repository, not merging
+      `main` into that unit until it is done.
+- **The check before the merge.** When this unit's merge is close, its session reads every live unit's stored records,
+  this clone's in-flight records and the saved checkpoints for frontline findings, frontline responses, saved frontline
+  steps and the reason `frontline-inactive`, and takes any to the Owner. On 2026-12-10 there were none. A search of all
+  480 store refs and of this clone's in-flight records found the two common routing reasons in 424 stored and 1,861
+  in-flight records. It found `frontline-inactive` in no stored code review record and in one in-flight file, retired in
+  September. The 15 frontline runs still marked pending were on changes already in `main` or shipped, and the two of ten
+  saved checkpoints with a frontline step belong to `cutover-documentation`, which has shipped. One open Errand holds
+  evidence records with the flag `true` and a `lane-skip` decision, which need nothing. The check does not see another
+  clone's in-flight or unsynced records; the Owner's desktop and laptop hold no clone (the Owner, 12:15 pm CT).
 - **Saved continuations.** An integration boundary can hold a replay token with a frontline part
   (`pre-publication-replay.ts`). The reader drops that part and keeps the standard one. Where a saved action names a
   removed command, the remedy is to run `arc review pre-publication` again, which derives the action afresh.
@@ -291,8 +294,8 @@ The standard lane's records keep their exact form. The frontline lane's records 
   as the build before it, apart from the flag it dropped. All 166 stored policy requests parsed as command input. The
   build before it read all 448 standard-lane records as the prototype parsed them.
 - **The flag.** On `d7ba1f2d66`, with the flag left out of a new record, today's checkpoint reader and
-  `isReviewEvidenceAdvance` refused it; with the flag written as `false`, both accepted it. An update that changes a
-  stored `true` to `false` is refused.
+  `isReviewEvidenceAdvance` refused it; with the flag written as `false`, both accepted it. An ordinary update that
+  changes a stored `true` to `false` is refused.
 - **The way back.** On `d7ba1f2d66`, with the real CLI in a project as `arc init` makes it, its frontline method off.
   Fresh routing that left the reason out stood for the new build. A local review that the old build had started crossed
   while pending, when finished, with an approved extra pass, and on a unit with a reserved hosted review. Each time the
@@ -315,10 +318,12 @@ then, with the change unmoved, responds, attests where the vehicle does, and rea
 Four more cases:
 
 - A review started where the frontline method was off is refused with the remedy above, at each command that compares
-  routings. With the records as the old build leaves them at `candidate-publish-ready`, the new build publishes.
-- A unit whose Candidate names a frontline response is refused at its checkpoint, with the remedy that names the version
-  with the lane.
-- A checkpoint from before the upgrade whose merge the host had already completed records its landing link.
+  routings, for a work unit and for an Errand. With the records as the old build leaves them at
+  `candidate-publish-ready`, the new build publishes.
+- A unit with leftover frontline work is refused with the remedy that names the version with the lane: one whose
+  Candidate names a frontline response, and one with an approved frontline fix nobody made.
+- A checkpoint from before the upgrade that holds a frontline step, and whose merge the host had already completed,
+  records its landing link.
 - Stored records and live input apart. Stored readers accept every older frontline shape. Live commands refuse the lane
   value `frontline`, the `coderabbit-cli` source and the frontline half of a request, and accept the ignored flag.
 
@@ -343,8 +348,8 @@ records:
   back, which was run.
 - **Ignoring an outstanding frontline finding bypasses the Owner.** Not stopped and not listed: the Owner cut both. Live
   units are checked before the merge.
-- **An approved frontline fix is still required at merge.** Not carried: the fix is still offered, and the unit is then
-  refused at its checkpoint and finishes on the old build. No live unit has one.
+- **An approved frontline fix is still required at merge.** Not carried: the unit is refused, before its checkpoint or
+  at it, and finishes on the old build. No live unit has one.
 - **A saved continuation can name a removed command.** Covered: the frontline part is dropped, or pre-publication runs
   again.
 - **Settlement replays the stored request as strict input.** Covered: the request's schema keeps the flag.
@@ -511,11 +516,11 @@ records and the kept readers on 2026-12-10 at `b4ba075a72`.
   `BoundFrontlineResponseBindingSchema`. Following schema imports from the stored review kinds and the in-flight record
   reaches seven lane-named modules, 943 lines; the frontline resolve request's module is an eighth.
 - **Who reads them.** `readReviewReadinessBinding` lists every outcome, evidence record and decision of one owner, and
-  `deriveReviewReadinessBinding` parses them before it filters. `checkReviewOutcome` lists and parses an owner's
-  outcomes on each write of one. `prepareLocalReview` runs a source sweep in which `createNativeLocalSourceSweepRecords`
-  reads the in-flight record of every pinned local review, whoever owns it, and that owner's outcome by a point read,
-  whose failure stops the cleanup. No code deletes an in-flight record; ending that is
-  `review-orchestration-right-sizing`'s (its D1.19).
+  `deriveReviewReadinessBinding` parses them before it filters. `checkReviewIntegrationBoundary` lists the same three
+  again when a unit is published. `checkReviewOutcome` lists and parses an owner's outcomes on each write of one.
+  `prepareLocalReview` runs a source sweep in which `createNativeLocalSourceSweepRecords` reads the in-flight record of
+  every pinned local review, whoever owns it, and that owner's outcome by a point read, whose failure stops the cleanup.
+  No code deletes an in-flight record; ending that is `review-orchestration-right-sizing`'s (its D1.19).
 - **Keys.** An outcome's key is its attempt ID, or its hosted admission ID rewritten as one path segment
   (`reviewOutcomeKey`). A decision's key is a digest of its subject, lane, choice, decider and basis, with a separate
   formula for an approved fix (`reviewDecisionKey`). `nextPassNumber` takes one above the highest listed planning pass.
@@ -552,8 +557,8 @@ Measured at `a6cb1bece0`.
 
 - Four design review reports on `local-review-default`'s draft (three complete passes and one fix check), kept by
   content hash with that unit's notes: `dd16e02f…`, `be945f70…`, `39c606b9…`, `f4f5dca7…`.
-- Five design review passes on this draft, and one fix check, each kept with its dispositions as a planning pass of this
-  unit.
+- Five design review passes on this draft, and two fix checks, each kept with its dispositions as a planning pass of
+  this unit.
 - The record measurements, the prototype, the trial of the flag and the run of the way back, all of 2026-12-10, kept
   outside the repository; their numbers are above.
 
