@@ -270,13 +270,13 @@ come from Git's trace of the measured run, so they include the start hook and th
 The decode and parse counts and the parts' completion come from the same run through Node diagnostics channels, which do
 nothing without a subscriber. Shipped code publishes five events:
 
-| Event            | Published by                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Carries                                                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Decode           | `decodeRecord`, the excluded-record validation (§ 3.2), `decodeArchiveFolder`, and a replay's content read (`HistoricalReadMemo.content`)                                                                                                                                                                                                                                                                                                                         | the decode key (§ 3.3), or for a replay the blob ID and record kind, and the session                              |
-| Metadata parse   | `parseRefMetadata`                                                                                                                                                                                                                                                                                                                                                                                                                                                | the blob ID and the session                                                                                       |
-| Content parse    | `readRefContent` when it parses, once a run: it puts a never-projected kind's JSON in canonical form, runs the kind's parser, or both; and each check that parses content apart from it: the project identity's (`checkProjectIdentity`, `projectOwnerFromEntries`), a conflict's target (`conflictTarget`), a claim's ID where its kind has no parser (`storedClaimId`), and the pull's lineage checks (`publishedTerminalLineage`, `observeTerminalEndedTwice`) | the blob ID, the record kind or the check, the session and whether the result is kept                             |
-| Projection start | the command start hook (`registerProjectionHooks`)                                                                                                                                                                                                                                                                                                                                                                                                                | the `ProjectionStart` outcome, and whether the checkout replayed a change window, rebuilt or had nothing to apply |
-| Pull             | `pullRemote`, where it calls `onMerged`                                                                                                                                                                                                                                                                                                                                                                                                                           | the remote, the name of each incoming ref handed to the merge, and every notice the fetch and the merge raised    |
+| Event            | Published by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Carries                                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Decode           | `decodeRecord`, the excluded-record validation (§ 3.2), `decodeArchiveFolder`, and a replay's content read (`HistoricalReadMemo.content`)                                                                                                                                                                                                                                                                                                                                                                                              | the decode key (§ 3.3), or for a replay the blob ID and record kind, and the session                              |
+| Metadata parse   | `parseRefMetadata`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | the blob ID and the session                                                                                       |
+| Content parse    | `readRefContent` when it parses, once a run: it puts a never-projected kind's JSON in canonical form, runs the kind's parser, or both, except in a replay's content read, which publishes its decode alone; and each check that parses content apart from it: the project identity's (`checkProjectIdentity`, `projectOwnerFromEntries`), a conflict's target (`conflictTarget`), a claim's ID where its kind has no parser (`storedClaimId`), and the pull's lineage checks (`publishedTerminalLineage`, `observeTerminalEndedTwice`) | the blob ID, the record kind or the check, the session and whether the result is kept                             |
+| Projection start | the command start hook (`registerProjectionHooks`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | the `ProjectionStart` outcome, and whether the checkout replayed a change window, rebuilt or had nothing to apply |
+| Pull             | `pullRemote`, where it calls `onMerged`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | the remote, the name of each incoming ref handed to the merge, and every notice the fetch and the merge raised    |
 
 The session an event carries is the read session the work ran through, or none.
 
@@ -516,8 +516,8 @@ unpinned (`readDerivedLocusStateSnapshot`); under the session it reads the sessi
   although the record it selects is intact. **Stated limit:** a session answers there from its capture. The answer is
   right for its snapshot, and the next command refuses. It needs another process to remove an object that the store's
   refs or a saved version name while the command runs, so it is expected very rarely, and what is lost is a refusal that
-  comes one command later. Closing it would take re-reading every directory at each read by name, a cost that grows with
-  the store.
+  comes one command later. Closing it would take re-reading every directory behind the lookup at each read by name, and
+  the whole manifest at each read at a version, costs that grow with the store.
 - **A Candidate or review-fix read** inside session start's locus probe (`lib/locus/subject-meta.ts`) is a record read
   like any other and reads the snapshot; its history retry is in § 2.3.
 - **A failed capture** surfaces in each probe that needed it, never as an empty or clean result.
@@ -640,11 +640,12 @@ empty, not absent.
 
 #### 3.3 One decode a key, one parse a blob
 
-**Through one session, nothing is decoded or parsed twice:** a decode by its decode key, metadata by blob ID, and
-content by blob ID and record kind or check. The check observes all three (§ 1.1). Nothing is shared with work outside
-the session, such as the start hook's, the pull's and the end hook's. A `history` or `changes` call made through the
-session keeps its own per-call memo (`HistoricalReadMemo`), and what it replays counts as outside the session. The rule
-covers the store's own decoding and parsing, not a caller that parses the content of one record it read.
+**Through one session, nothing is decoded or parsed twice,** save a kind whose results are not kept (below): a decode by
+its decode key, metadata by blob ID, and content by blob ID and record kind or check. The check observes all three
+(§ 1.1). Nothing is shared with work outside the session, such as the start hook's, the pull's and the end hook's. A
+`history` or `changes` call made through the session keeps its own per-call memo (`HistoricalReadMemo`), and what it
+replays counts as outside the session. The rule covers the store's own decoding and parsing, not a caller that parses
+the content of one record it read.
 
 - **Decodes kept for the session.** A decoded record, a validated excluded record and a decoded archived folder are each
   kept for the session and served to every read whose decode key is the same. What is kept is whatever the decode
@@ -891,7 +892,9 @@ The conditions it keeps:
 4. **The operation scope ends the session and waits for its process** on success, refusal, a thrown error and an
    interrupt, before anything removes the repository's directories; on Windows a live process keeps its handles open.
 5. **At the scope's directory events** (`directoryEvent`, such as the migration's layout switch), the session is closed
-   and its process awaited.
+   and its process awaited. The scope's `refresh` closes it, which those events call, as do a read, a write, a pull and
+   a push that restart. A copy that restarts (`prepareRefCopy`) calls no `refresh`, and keeps its process for the same
+   repository.
 6. **Each transaction is admitted by `bindDeadline`'s rule,** as `updateRefTransaction` is today: allowed while the
    deadline's signal is live, past the clock end included, as `store-ref-transaction-deadline.test.ts` requires ("admits
    a transaction after the clock end while the deadline signal remains live").
@@ -954,9 +957,9 @@ start's report scope with the supplied checkout observation; the pull's skip; th
 
 - **New ADR: the latency bar and its check.** It records the bar and what it covers; that Git starts must be equal at
   two store sizes, every count must match its row, below as well as above, and nothing is decoded or parsed twice in one
-  session, and that these block pull requests; that time is bounded where the timing suites run; that the bounds are a
-  reviewed table with no waiver; what the larger store grows; and that a unit's session reports on its own unit, except
-  where its branch is gone from the code remote (§ 5).
+  session save a kind the bounds table names as not kept, and that these block pull requests; that time is bounded where
+  the timing suites run; that the bounds are a reviewed table with no waiver; what the larger store grows; and that a
+  unit's session reports on its own unit, except where its branch is gone from the code remote (§ 5).
 - **New ADR: sharing within a command's and a store call's lifetime.** It records the read session (one snapshot for a
   command's reads, taken after its pull, replaced after its own write, and kept across a later pull only where that pull
   moved nothing it reads; its lifetime, version and guarantee; what stays live; reads sized by need; the registry as the
@@ -1069,12 +1072,12 @@ scope awaits it before removing directories (§ 8, condition 4).
 - **Reads sized by need:** a placement-filtered listing decodes only selected units and still reports an excluded
   record's diagnostics, a damaged conflict beside it among them; with every record excluded, a listing at a version is
   complete and empty and a live one absent, as today; nothing is decoded or parsed twice through one session, the
-  project identity, a conflict's target, a claim's ID and a never-projected kind's canonical form included; a record's
-  text and fields come from the same bytes when its blob is replaced and the reader reopens; an archived folder read
-  while its metadata blob is missing is decoded once the blob is there; one blob whose content does not parse gives each
-  caller its own answer when read as a point read, in a listing, for validation only and at a version; a listed
-  transition record is not parsed again, and one without parsed fields is `namespace-corrupt`; kept results are frozen;
-  a parser returning a map is not kept and is parsed per read.
+  project identity, a conflict's target, a claim's ID and a never-projected kind's canonical form included, save a kind
+  the bounds table names as not kept; a record's text and fields come from the same bytes when its blob is replaced and
+  the reader reopens; an archived folder read while its metadata blob is missing is decoded once the blob is there; one
+  blob whose content does not parse gives each caller its own answer when read as a point read, in a listing, for
+  validation only and at a version; a listed transition record is not parsed again, and one without parsed fields is
+  `namespace-corrupt`; kept results are frozen; a parser returning a map is not kept and is parsed per read.
 - **Former names:** a transition record carries its owner's registry entry as `aliases`; the map matches today's walk
   for a unit renamed away and back and then ended, for two ended units sharing both names, and for a former name two
   ended units with different final names both held, which each consumer decides at its own point: a name a live unit
