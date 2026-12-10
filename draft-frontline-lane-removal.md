@@ -40,6 +40,8 @@
       never silently absent, and a reader that acts on it stops with an explicit reset of the unit's review state (in
       place of whole-family retirement, hold fields and per-ref recognition, which gave way); no stored format
       identity; authored records never retire; and the deletion stays one unit past the size mark.
+    - Decided after the author's read (the Owner, 2026-12-10, 7:32 am CT, "yes"): the reset's confirmation covers the
+      operations and conflicts it cannot read; it refuses only for those it can read as pending or unresolved.
     - The `state-storage` register carries the boundary's row, owned here (same decision).
     - Settled in this draft by trace on 2026-12-09, each reversible and named to the Owner: the on-branch arm's format
       (rule 5); rule 4's wording, present where it holds something and left out where it is only shown; cleanup never
@@ -53,12 +55,7 @@
       project (the Owner, 2026-12-09, 7:48 am CT, on `project-manager.ARC`'s line).
     - The lane field, the removed config keys, the `outcomes` namespace's files and records one person's checkouts
       share (the Owner, 2026-12-09, 7:49 am CT; Details decided).
-- **Open:** what the reset does with an operation whose record it cannot read (rule 2; found in the author's read,
-  2026-12-10). In-flight records are kept after their operations end (no code deletes one; this clone held 228), an
-  ended operation is known only by its `review/outcome` (`pruneEndedReviewExecution`), and a lane's pending attempts sit
-  inside its in-flight record. A build that reads neither cannot tell ended from pending, so a reset that refuses while
-  an operation is pending would refuse for every unit that has reviewed. Other detail under settled rules is carried to
-  the spec with its reasons.
+- **Open:** none; detail under settled rules is carried to the spec with its reasons.
 - **Next:** the readiness check and author checks, then a fresh design review (up to two passes) with the ended loop's
   findings as context, then the cut through `decompose-work-unit`.
 
@@ -210,16 +207,23 @@ Decided by the Owner, 2026-12-09, 7:34 am CT ("agree with your leans"); amended 
       too). The reset (`arc review reset <unit>`, its name settled at the spec) is one act the person confirms. It
       retires the unit's review records in one store write, which the owner's history keeps, retires the unit's records
       off the store (in-flight operations, the hosted request index's entries, saved integration checkpoints) and
-      releases their pins, and refuses while an operation is pending or a conflict unresolved, naming each. After it the
-      unit attests a new Candidate root and reviews again; with the old records gone from the tip, a create-only key is
-      free.
+      releases their pins, and refuses while an operation it can read is pending or a conflict it can read is
+      unresolved, naming each. After it the unit attests a new Candidate root and reviews again; with the old records
+      gone from the tip, a create-only key is free.
+    - **The confirmation covers what the reset cannot read** (decided 2026-12-10, 7:32 am). In-flight records stay after
+      their operations end (no code deletes one), an ended operation is known only by its `review/outcome`
+      (`pruneEndedReviewExecution`), and a lane's pending attempts sit inside its in-flight record, so a build that
+      reads neither cannot tell ended from pending. The reset lists each operation and conflict it cannot read, and
+      confirming it retires them with the rest. Keeping some fields readable in every format was turned down: every
+      later format would have to preserve them, to avoid at worst a repeated review.
     - **Planning passes are outside the reset.** A reader stops only on an older record of a kind it reads, and nothing
       resumes a planning pass: `arc review adversarial record` lists that kind only to number the next one
       (`nextPassNumber`). Older passes are left out, and the reader says so.
-    - **Stated limit: a pending operation or conflict the build cannot read.** The reset names it but cannot finish
-      it. Loss: that unit's review waits until a build that reads it, the checkout's previous build, finishes or
-      cancels it. Frequency: only a unit that merges a narrowing with an operation pending or a conflict open, which
-      the rollout step asks it not to do. Route to closing: the rollout step.
+    - **Stated limit: a review still running when the reset retires it.** Loss: its result has nowhere to land and that
+      review runs again, with a second hosted request where its source is hosted; an unresolved conflict's sides stay
+      only in the owner's history. Frequency: only a unit that merges a narrowing with an operation pending or a
+      conflict open, which the rollout step asks it not to do, and then confirms the reset. Route to closing: the
+      rollout step.
     - **Stated limit: a cancel saved before a reset.** An operation's identity hashes its inputs
       (`createLocalReviewAdmission`), so a fresh attempt with the same inputs gets the retired one's identity, and a
       cancel saved before the reset addresses it. Loss: that attempt is cancelled and started again. Frequency: only
@@ -432,10 +436,10 @@ files for an owner it cannot list completely, and a review listing that refuses 
 (`review.listing-incomplete`, `fact-access.ts`). Merging base is the remedy when one stops, and works then, since base
 holds the boundary. **The rollout step:** at the boundary's merge `project-manager.ARC` tells live sessions to merge
 `main` before their next local review. Each unit or Errand that changes a stored format says at its opening which class
-it is, and for a narrowing checks at its integration that the boundary is in base (in force, the Owner, 2026-12-09,
-7:48 am CT). At the merge of a narrowing of review kinds, `project-manager.ARC` also asks live sessions to finish or
-cancel pending review operations and resolve open review conflicts before they merge `main`, so a reset meets nothing
-it cannot read (rule 2).
+it is, and for a narrowing checks at its integration that the boundary is in base (in force, the Owner, 2026-12-09, 7:48
+am CT). At the merge of a narrowing of review kinds, `project-manager.ARC` also asks live sessions to finish or cancel
+pending review operations and resolve open review conflicts before they merge `main`, so that a confirmed reset retires
+no review still running (rule 2).
 
 ### What goes
 
@@ -536,10 +540,11 @@ anyway"):
 - **Narrowing waits for the boundary; additions may land**: covered by the boundary's ADR (its rollout).
 - **The refinements settled by trace** (rule 4's wording, cleanup never reading "cannot read" as "missing", no record
   moved under an older sweep, strict shapes raising the format): covered by the boundary's ADR.
-- **The 9:45 am decisions** (a stop with an explicit reset for older records, holding stores only gaining, a
-  key-grammar change as a new kind, no stored format identity, authored records never retiring, and their stated
-  limits), with the 8:36 am amendments that survive them (bytes and format travelling together, one raise of a kind at
-  a time with its integration check, the ref arm's scope): covered by the boundary's ADR.
+- **The 9:45 am decisions** (a stop with an explicit reset for older records, whose confirmation covers what it cannot
+  read (2026-12-10), holding stores only gaining, a key-grammar change as a new kind, no stored format identity,
+  authored records never retiring, and their stated limits), with the 8:36 am amendments that survive them (bytes and
+  format travelling together, one raise of a kind at a time with its integration check, the ref arm's scope): covered by
+  the boundary's ADR.
 - **The deletion staying one unit past the size mark**: `none`; a planning decision, recorded here.
 - **Configs naming the removed keys keep today's warning**: `none`, temporary under the pre-release posture.
 - **The `outcomes` namespace's files stay**: `none`, a tactical choice.
