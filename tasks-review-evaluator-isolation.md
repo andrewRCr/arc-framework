@@ -15,7 +15,7 @@ _Exit criterion:_ Through the built CLI, one prepared review is stopped as `disc
 `separation-failure` with nothing recorded, and is then recorded with the Owner's acceptance of the last; a second is
 stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`.
 
-### `[ ]` **1.1 The disclosure's shape and its label — D1, D2**
+### `[x]` **1.1 The disclosure's shape and its label — D1, D2**
 
 - _Goal:_ The same disclosure always gives the same label, and one that lacks an answer gives none.
 
