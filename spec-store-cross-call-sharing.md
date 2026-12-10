@@ -207,9 +207,10 @@ against it. Every part names the shipped code it composes; behavior not named as
   is not established.
 - **Nothing twice in one read session.** The same key decoded or parsed twice through one session fails the check
   whatever the total (§ 3.3), except a key of a kind the bounds table names as not kept. Work outside a session counts
-  only toward the rows: the start hook's; the pull's, which parses every archived folder's metadata before the session
-  opens (`readPendingArchiveHistories`); and the replay inside a `history` or `changes` call. A parse whose result was
-  not kept, of a kind the table does not name, also fails, so naming a kind is a reviewed change.
+  only toward the rows: the start hook's; the pull's, which before the session opens parses every archived folder's
+  metadata (`readPendingArchiveHistories`) and the transition record of each ended unit that has history and no archived
+  folder (`observeTerminalEndedTwice`); and the replay inside a `history` or `changes` call. A parse through a session
+  whose result was not kept, of a kind the table does not name, also fails, so naming a kind is a reviewed change.
 - **Wall time:** a median over repeated samples against a per-platform bound, where the timing suites run (§ 1.6).
 - **The bounds table.** Every bound lives in one checked-in table beside `projectionPerformanceBounds`, keyed by
   command, case (caught up or long-idle), store size, and platform where it applies. Each count row is the count the
@@ -244,14 +245,14 @@ bar names), current unit, active and backlog units, dependency edges and persona
   changes that unit's depth or readiness in `arc status --project`, since its output carries the written name.
 - **Caught up.** Each linked checkout is caught up with the store before the measured run.
 - **One long-idle checkout** at each store size, measured apart in its own copy of that fixture, where one linked
-  checkout is 250 store commits behind. It runs `arc status --json`. That is below any window limit a projection refresh
-  sets for falling back to a rebuild, so the case measures a catch-up. Its measured run is the first command on a fresh
-  copy with no warm-up, since a warm-up performs the catch-up (`refreshProjectionRoot` advances the index). The case
-  asserts the projection's state before and after the run, requires the projection-start event to report a replayed
-  change window, and counts starts, decodes and parses against its own rows, with starts equal at the two sizes. Whether
-  a catch-up starts as many processes at both is not yet measured: the check's first run shows it (§ 9), and a
-  difference comes back as a design amendment. The state alone cannot show a catch-up: `refreshProjectionRoot` falls
-  back to `planProjectionRebuild` when the window does not resolve, and a rebuild ends `ready` at the same version.
+  checkout is 250 store commits behind. That is below any window limit a projection refresh sets for falling back to a
+  rebuild, so the case measures a catch-up. Its measured run, `arc status --json`, is the first command on a fresh copy
+  with no warm-up, since a warm-up performs the catch-up (`refreshProjectionRoot` advances the index). The case asserts
+  the projection's state before and after the run, requires the projection-start event to report a replayed change
+  window, and counts starts, decodes and parses against its own rows, with starts equal at the two sizes. Whether a
+  catch-up starts as many processes at both is not yet measured: the check's first run shows it (§ 9), and a difference
+  comes back as a design amendment. The state alone cannot show a catch-up: `refreshProjectionRoot` falls back to
+  `planProjectionRebuild` when the window does not resolve, and a rebuild ends `ready` at the same version.
 - **A handoff baseline 250 store writes behind,** written by the identity the check runs as, since the handoff probe
   reads every change only then today, with other units' writes among them, so neither the freshness note's window nor
   the handoff probe's is empty. Inside it the current unit closes a task and changes its notes, and the handoff's commit
@@ -634,7 +635,8 @@ covers the store's own decoding and parsing, not a caller that parses the conten
 - **The checks that parse content apart are kept too,** by blob ID and check. The project identity's check and a
   conflict's target (§ 1.3) are parsed outside `readRefContent` so that neither a replaced parser nor a newer conflict
   format changes their answer, and they stay apart from it. One listing that returns the project identity runs the
-  identity's check on the same blob twice today, and a conflict's target is parsed again by each read of its record.
+  identity's check on the same blob twice today, and a conflict's target is parsed again for each record listed or read
+  beside it.
 - **Listed transition records are not parsed again.** `validateTransitionRecordEnumeration` parses each listed record's
   content a second time (`parseLineageRecord`), outside `readRefContent`. For records read from the store
   (`storeLineageEnumeration`, `queryUidDisposition`) it uses the record's parsed `fields` instead and answers
