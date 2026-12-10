@@ -19,6 +19,19 @@ export function evaluatorDisclosure(overrides: Partial<EvaluatorStatements> = {}
   return { statements: answeredStatements(overrides) };
 }
 
+/** A chunked review's aggregate: one chunk's report handed to it, listed with that chunk's own disclosure. */
+export function chunkedEvaluatorDisclosure(): EvaluatorDisclosure {
+  return {
+    statements: answeredStatements({ otherReviews: [{ name: "chunk-1 report", origins: ["assigned"], samePassRunId: "chunk-1" }] }),
+    contributors: [{ reviewRunId: "chunk-1", statements: answeredStatements() }],
+  };
+}
+
+/** The independent disclosure a review prepared with this scope returns. */
+export function evaluatorDisclosureFor(scopeMode: "whole-target" | "chunked"): EvaluatorDisclosure {
+  return scopeMode === "chunked" ? chunkedEvaluatorDisclosure() : evaluatorDisclosure();
+}
+
 /** An independent run's disclosure as its receipt keeps it. */
 export function recordedDisclosure(overrides: Partial<CompleteEvaluatorStatements> = {}): RecordedEvaluatorDisclosure {
   return { statements: { ...ANSWERED, ...overrides }, label: "independent" };

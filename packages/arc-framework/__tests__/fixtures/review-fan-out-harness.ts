@@ -1,5 +1,5 @@
 /** Real delivery review repository, publication bindings, and handler adapters shared by integration scenarios. */
-import { evaluatorDisclosure } from "./evaluator-disclosure.js";
+import { evaluatorDisclosureFor } from "./evaluator-disclosure.js";
 import { withReviewReport } from "./review-report-input.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -711,7 +711,9 @@ export async function completeLocalReviewThroughHandlers(
       operationId: prepared.payload.operationId,
       result: {
         status: result === "failed" ? "failed" : "complete",
-        ...(result === "failed" ? {} : { disclosure: evaluatorDisclosure() }),
+        ...(result === "failed" ? {} : {
+          disclosure: evaluatorDisclosureFor(deliveryAdmission.scopeSelection?.mode ?? "whole-target"),
+        }),
         result: result === "failed" ? null : result,
         evaluatorIdentity: "fresh-reviewer",
         reviewRunId: `run-${prepared.payload.operationId}`,

@@ -5,11 +5,13 @@ import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import {
   completeEvaluatorDisclosure,
   deriveEvaluatorLabel,
+  type EvaluatorDisclosure,
   type EvaluatorStatements,
   type RecordedEvaluatorDisclosure,
   type SeparationAcceptance,
 } from "../core/evaluator-disclosure.js";
 import type { NormalizedLocalReviewResult } from "../core/local-review-result.js";
+import type { ReviewScopeMode } from "../core/review-primitives.js";
 import { renderEvaluatorDisclosureLine } from "./evaluator-disclosure-line.js";
 
 /** A disclosure attest has to stop for, so no receipt may hold it. */
@@ -84,6 +86,40 @@ function missingAnswers(result: NormalizedLocalReviewResult): string {
   return `The disclosure is incomplete: ${gaps.join("; ")}.`;
 }
 
+/** The runs whose reports one evaluator names as handed to it from this pass. */
+function assignedRuns(statements: EvaluatorStatements): string[] {
+  if (!Array.isArray(statements.otherReviews)) return [];
+  return statements.otherReviews.flatMap(({ origins, samePassRunId }) =>
+    origins.includes("assigned") && samePassRunId !== undefined ? [samePassRunId] : []);
+}
+
+/**
+ * Find where a disclosure fails to account for the reports of its own pass.
+ *
+ * @param disclosure - The aggregate's disclosure, with its contributors
+ * @param scopeMode - How the review was prepared
+ * @param aggregateRunId - The attested result's own run
+ * @returns Each failure, empty when every report named as assigned from this pass has its writer's disclosure
+ */
+export function samePassDisclosureGaps(disclosure: EvaluatorDisclosure, scopeMode: ReviewScopeMode,
+  aggregateRunId: string): string[] {
+  const contributors = disclosure.contributors ?? [];
+  const gaps: string[] = [];
+  if (scopeMode === "chunked" && assignedRuns(disclosure.statements).length === 0) {
+    gaps.push("the aggregate names no report of its own pass as assigned");
+  }
+  const runs = contributors.map(({ reviewRunId }) => reviewRunId);
+  for (const run of new Set(runs.filter((run, index) => runs.indexOf(run) !== index))) {
+    gaps.push(`two contributors report run ${run}`);
+  }
+  if (runs.includes(aggregateRunId)) gaps.push(`a contributor reports the aggregate's run ${aggregateRunId}`);
+  const accounts = [disclosure.statements, ...contributors.map(({ statements }) => statements)];
+  for (const run of new Set(accounts.flatMap(assignedRuns))) {
+    if (!runs.includes(run)) gaps.push(`no contributor disclosure for assigned run ${run}`);
+  }
+  return gaps;
+}
+
 /**
  * Check a complete result's disclosure, last before its receipt is published.
  *
@@ -97,14 +133,22 @@ export function checkLocalAttestDisclosure(input: {
   acceptance?: SeparationAcceptance;
   resultDigest: CanonicalDigest;
   activeIdentity: string;
+  scopeMode: ReviewScopeMode;
 }): LocalAttestDisclosureStop | null {
   const { result, acceptance, resultDigest } = input;
   const disclosureLine = renderEvaluatorDisclosureLine(result.disclosure);
-  const label = result.disclosure === undefined ? null : deriveEvaluatorLabel(result.disclosure);
-  if (label === null) return { state: "disclosure-missing", condition: missingAnswers(result), disclosureLine,
+  const disclosure = result.disclosure;
+  const label = disclosure === undefined ? null : deriveEvaluatorLabel(disclosure);
+  if (disclosure === undefined || label === null) return { state: "disclosure-missing", condition: missingAnswers(result), disclosureLine,
     continuations: ["Ask the evaluator for the missing answers, then attest its result again with them.",
       "Where it cannot give them, rerun the review. `arc review local prepare`, called again, returns this pending "
         + "review with its stored instructions for a fresh evaluator of the same kind."] };
+  const gaps = samePassDisclosureGaps(disclosure, input.scopeMode, result.reviewRunId);
+  if (gaps.length > 0) return { state: "disclosure-missing", disclosureLine,
+    condition: `The disclosure does not account for this pass's reports: ${gaps.join("; ")}.`,
+    continuations: ["Add each missing contributor's disclosure to the list under its `reviewRunId`, then attest the "
+      + "aggregate's result again.", "Where a contributor cannot give one, rerun it and every report that read its "
+      + "report, then attest the new aggregate's result."] };
   if (label === "author-run") return { state: "author-run", disclosureLine,
     condition: "The disclosure shows an author's run: an evaluator worked on the change, or continues a conversation "
       + "that did. It cannot count, and no acceptance can make it count.",

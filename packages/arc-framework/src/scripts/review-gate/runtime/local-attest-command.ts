@@ -21,6 +21,7 @@ import {
 } from "../core/local-review-result.js";
 import type { LocalReviewAuthority } from "../core/local-review-authority.js";
 import type { LocalReviewState } from "../core/operation-state-schema.js";
+import type { ReviewScopeMode } from "../core/review-primitives.js";
 import type {
   ForwardReviewReceiptStore,
   LocalReviewSourceStore,
@@ -157,10 +158,11 @@ const STOP_NEXT_ACTIONS = {
 
 /** Check the disclosure last before publication, returning the stop envelope when the result cannot be recorded. */
 function disclosureStop(request: AttestRequest, persistedVersion: number, result: NormalizedLocalReviewResult,
-  resultDigest: CanonicalDigest, activeIdentity: string): z.infer<typeof LocalAttestEnvelopeSchema> | null {
+  resultDigest: CanonicalDigest, activeIdentity: string, scopeMode: ReviewScopeMode):
+  z.infer<typeof LocalAttestEnvelopeSchema> | null {
   let stop;
   try {
-    stop = checkLocalAttestDisclosure({ result, acceptance: request.acceptance, resultDigest, activeIdentity });
+    stop = checkLocalAttestDisclosure({ result, acceptance: request.acceptance, resultDigest, activeIdentity, scopeMode });
   } catch (error) {
     if (error instanceof LocalAttestDisclosureInputError) throw new LocalAttestCommandError("invalid-input", error.message);
     throw error;
@@ -462,7 +464,8 @@ async function attestLocalReviewFromWorkingState(
   if (guidanceDigest !== state.guidanceDigest) {
     throw new LocalAttestCommandError("corrupt-state", "local review delivered guidance changed");
   }
-  const stop = disclosureStop(request, persisted.version, result, composed.resultDigest, authority.authorIdentity);
+  const stop = disclosureStop(request, persisted.version, result, composed.resultDigest, authority.authorIdentity,
+    state.scopeMode);
   if (stop !== null) return stop;
   const appended = await publishAttestReceipt(dependencies, state, receipt, ledger.ledgerVersion);
   await dependencies.releaseMaterialization(request.operationId);

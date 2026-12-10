@@ -1,5 +1,6 @@
 /** Review command handlers driven in this process, for setup a test does not assert on at the CLI boundary. */
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
+import type { EvaluatorDisclosure } from "../../src/scripts/review-gate/core/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 
 import {
@@ -96,19 +97,21 @@ export interface LocalReviewFinding {
  * @param prepared - The prepared operation's payload
  * @param reviewRunId - Evaluator run identity for the result
  * @param findings - Findings to report; none makes the result clean
+ * @param disclosure - What reached the evaluator; a chunked review's aggregate passes one with its contributors
  * @returns An attest request for that operation
  */
 export function localReviewResult(
   prepared: PreparedLocalReview,
   reviewRunId: string,
   findings: readonly LocalReviewFinding[],
+  disclosure: EvaluatorDisclosure = evaluatorDisclosure(),
 ): Record<string, unknown> {
   return {
     schemaVersion: 1,
     operationId: prepared.operationId,
     result: {
       status: "complete",
-      disclosure: evaluatorDisclosure(),
+      disclosure,
       result: findings.length === 0 ? "clean" : "findings",
       targetId: prepared.target.targetId,
       headSha: prepared.target.headSha,
