@@ -1,0 +1,103 @@
+You are performing one fresh adversarial-review pass.
+
+Goal: a fix check, round 1 since pass 1, of the design draft for the work unit `ci-cross-platform-hardening`. Question:
+did the changes made since pass 1 fix the findings they answer, are they grounded in source, did they propagate to
+every place the corrected rule or claim lives, and did they introduce a new defect?
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric (four axes):
+- closure — does each fix resolve its finding?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed: every claim the
+  change makes about shipped code, tests, workflows, other units or the measurement holds at source;
+- propagation and completeness — `source-grounding`'s sweep: each corrected rule, count or claim is corrected wherever
+  the draft (and the changed side records) state it, and nothing the account lists is missing from the diff;
+- new failure — did a fix introduce a defect, a contradiction between sections, or a decision two competent engineers
+  would now build differently?
+Grading bar for this repository's design reviews (binding):
+  (a) a wrong or incomplete claim about today's code is a material finding only where a decision in the draft would
+      change if it were corrected; otherwise report it as `minor` and say it is a correction for the spec and build;
+  (b) name each finding's cause, so distinct causes can be counted; do not split one cause into several findings;
+  (c) where a rule must hold across in-flight races or Git histories the tool cannot witness, the design should stop
+      and re-read (fail closed) rather than write an exact carry rule, stating each stop's frequency and cost; where no
+      observation can witness a window and a re-read would share it, the design states a limit with its loss, frequency
+      and route to closing, and you grade it as a stated limit, checking those three are true.
+Route-outs: each item the draft routes out names a receiving unit that holds it in scope, what the project loses
+meanwhile, and when it returns.
+
+Artifacts (paths relative to this clone — read them directly before forming any finding; none of `review-input/` is
+tracked):
+- `review-input/draft-v1.md` — the draft as pass 1 reviewed it (kept version).
+- `review-input/draft-v2.md` — the settled draft after the change (kept version; the subject).
+- `review-input/side-records-before.md` and `review-input/side-records-after.md` — two personal inbox captures and
+  another unit's stub draft that changed with the draft.
+- Measurement evidence the draft relies on: `review-input/48270535003.cases.json`, `review-input/48028489830.cases.json`
+  (every failing case of the two compared nightly runs: platform, shard, file, name, duration, message),
+  `review-input/buckets-48270535003.json` (the draft's own per-case bucket assignment; part of the artifact, not ground
+  truth) and `review-input/timeout-residue-48270535003.md`.
+- Key files, not necessarily complete: `packages/arc-framework/__tests__/helpers/`, `packages/arc-framework/src/lib/config/`,
+  `.github/workflows/ci.yml`, `.github/workflows/full-portability.yml`, `.github/dependabot.yml`,
+  `.arc/system/rules/DEV-RULES.PROJECT.md` § Platform feedback at phase close.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+`review-input/pass1-report.yaml` (pass 1's findings as reported) and `review-input/account.md` (their approved actions,
+the author's grounding corrections and other approved changes).
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: write only under `review-probes/` and the report file; change no tracked file. Checks: focused probes only
+(reading source, `git` history, small scripts over the evidence JSON). Do not run test tiers or the full suite. Write
+the report early and keep it current, so a stopped run still leaves findings. Do the work yourself; do not delegate.
+Advisor: consult the advisor skill at most once, before writing the verdict.
+
+Return exactly this report shape, as YAML in the report file:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the cause
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the question; name the runner as independent and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
