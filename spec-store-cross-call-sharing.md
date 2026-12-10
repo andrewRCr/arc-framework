@@ -381,16 +381,16 @@ sooner: the command's own store write, or a fetch from the store's remote.
 - **A write or a pull through the handle** ends the session before it reaches the live store. The next read waits for it
   to settle, fulfilled or rejected, and opens a new session, so reads after the command's own write see it (ADR-043 rule
   3). Reads already running on the ended session finish on it.
-- **One bound path does this:** the history retry of a review read. The locus probe passes its store to
+- **One bound path is known to do this:** the history retry of a review read. The locus probe passes its store to
   `inspectRepositoryDeliveryEntry` (`siblingAccess`), and `resolveReviewInvocation` wraps that store in
   `retryEndedItemHistory`. A read refused because an ended item's history objects are missing here (`state-unresolvable`
   naming history refs) then pulls those refs and runs once more. The report joins two snapshots, as two store operations
   do today. It is expected rarely, only where a review read reaches an ended item whose history this repository has not
   fetched. It costs the fetch, as today, and the new session's capture and decodes.
-- **Nothing else in a bound command does.** Session start's probes report and offer (§ 2.9), its own pull runs before
-  the session opens, the compaction seed only takes the version (`emitCompactionSeed` accepts `Pick<Store, "version">`),
-  and delivery's fetch moves neither namespace (below). The session's own keeper update is no such event: the version
-  keeper (`refs/arc/tmp/version`) is no part of the state a version names (`isManifestRef`).
+- **No other bound path is known to.** Session start's probes report and offer (§ 2.9), its own pull runs before the
+  session opens, the compaction seed only takes the version (`emitCompactionSeed` accepts `Pick<Store, "version">`), and
+  delivery's fetch moves neither namespace (below). The session's own keeper update is no such event: the version keeper
+  (`refs/arc/tmp/version`) is no part of the state a version names (`isManifestRef`).
 - **The end hook runs after it.** The command's `postAction` hook runs `endProjection`, whose second check
   (`runSecondCheck`) can take a late edit to an aside copy into the store, through the hook's own store. The session has
   ended by then, so the report keeps its snapshot and the edit lands as today.
@@ -675,7 +675,6 @@ unit's former names alone moves no version a guard compares. Each of the followi
   is expected rarely. Closing it would take a guard over the transition records as a set, which no store guard gives
   (`RecordObservation` names one record).
 
-
 ### 5. What a unit's session start reports
 
 A unit's session start reports on its own unit; reporting across the project is the primary checkout's.
@@ -837,14 +836,14 @@ start's report scope with the supplied checkout observation; the pull's skip; th
   two store sizes, decode and parse counts bounded at each and nothing decoded or parsed twice in one session, and that
   these block pull requests; that time is bounded where the timing suites run; that the bounds are a reviewed table with
   no waiver; what the larger store grows; and that a unit's session reports on its own unit.
-- **New ADR: sharing within a command's and a store call's lifetime.** It records the read session (one snapshot a
-  command, taken after its writes; its lifetime, version and guarantee; what stays live; reads sized by need; the
-  registry as the record of former names; the seams for a later index) and the ref-update session (one process a store
-  call, its conditions and the accepted configuration staleness). Both are decisions ADR-043 left to later. The read
-  session is a new holder whose lifetime is one command, beside the two rule 5 names (the reader's own call and one
-  store operation scope); the ref-update session is held by the existing operation scope, and its hook-path limit is
-  recorded on its own, since ADR-043's staleness rules cover read answers. Its rejected alternatives are those in §
-  Alternatives & Rationale.
+- **New ADR: sharing within a command's and a store call's lifetime.** It records the read session (one snapshot for a
+  command's reads, taken after its pull and replaced after its own write or pull; its lifetime, version and guarantee;
+  what stays live; reads sized by need; the registry as the record of former names; the seams for a later index) and the
+  ref-update session (one process a store call, its conditions and the accepted configuration staleness). Both are
+  decisions ADR-043 left to later. The read session is a new holder whose lifetime is one command, beside the two rule 5
+  names (the reader's own call and one store operation scope); the ref-update session is held by the existing operation
+  scope, and its hook-path limit is recorded on its own, since ADR-043's staleness rules cover read answers. Its
+  rejected alternatives are those in § Alternatives & Rationale.
 - **ADR-043 is superseded** by the sharing ADR, which restates the rules that still stand and adds the read session to
   rule 5's holders, since a change to a Decision section is a supersession, not an amendment.
 - **The state-storage cohort's shared contracts** (`cohort-state-storage.md` § Shared contracts) gain the transition
@@ -946,7 +945,6 @@ scope awaits it before removing directories (§ 8, condition 4).
 - **The pull's skip,** in the pull and in a remote re-copy: an equal tip is skipped with no lock taken; a ref moved
   during the merge restarts the pull; the expected final value of a route's source, a routed destination and a rebuilt
   quarter; the deadline test at a skipped ref; a held lock on a skipped ref neither refuses nor times out the pull.
-
 - **The ref-update session:** consecutive transactions share one process; a failed transaction ends it with today's
   refusal and the next opens a new process; a directory event closes it; the scope awaits the process on success,
   refusal, error and interrupt; a configuration-changing command in the call closes it; admission past the clock end
