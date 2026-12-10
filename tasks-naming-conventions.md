@@ -361,7 +361,7 @@ and its coverage search comes back empty. The convention and the three ADR chang
 
 - _Outcome:_ As the Goal states. Commit `f712d9d002`.
 
-### `[ ]` **5.2 `DEV-RULES.PROJECT`'s spelled-out rule and the root `README.md` — § 1**
+### `[x]` **5.2 `DEV-RULES.PROJECT`'s spelled-out rule and the root `README.md` — § 1**
 
 - _Goal:_ `DEV-RULES.PROJECT` § Documentation Standards states that `DU`, like `WU`, is internal shorthand only, and
   that user-facing surfaces spell out "design unit". The root `README.md`'s two occurrences read in the decided terms.
