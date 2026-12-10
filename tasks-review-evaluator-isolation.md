@@ -78,25 +78,10 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
 - _Goal:_ Every way a complete result from one evaluator can be recorded, stopped or turned away is shown by a run of
   the built CLI, on both storage routes.
 
-    - An end-to-end file of its own beside `review-protocol.e2e.test.ts`, reusing its setup. Each scenario asserts
-      everything its success criterion states, the spec's 6, 7, 8 or 11. After each stop, the receipts, the operation's
-      state and the lane attempts are as prepare left them
-    - Scenarios:
-        - a search that reached an earlier report, named as found: recorded, and the line names the report
-        - working memory stating a preferred fix, loaded by the harness, with ARC's text as the only brief: recorded,
-          and the line names the file
-        - a later message pointing the evaluator at the author's session notes, and a brief carrying a preferred fix:
-          each stops as `separation-failure` and shows its note
-        - a fork of the authoring session, and a statement answered "cannot say": each stops with no acceptance offered
-        - one prepared review stopped as `disclosure-missing`, `author-run` and `separation-failure` in turn, then
-          recorded with the Owner's acceptance, its findings reaching `arc review respond` from the receipt
-        - a stopped review's report and its acceptance, sent after a cancel against the review prepared again at the
-          same head for the same evaluator, so that only the operation differs: stops as `separation-failure` with that
-          review's own digest
-        - an acceptor who is not the active local identity: refused
-        - a target that moved before the acceptance, once by a commit and once by base moving: `stale-target`
-        - a rerun by the same kind of evaluator on the same prepared review, and one by another kind, refused until the
-          review is cancelled and prepared again
+- _Outcome:_ `e2e/review-evaluator-disclosure.e2e.test.ts` runs every scenario on both storage routes, sharing
+  review-protocol's seeded work unit and requests through `helpers/review-protocol.ts`. After each stop and refusal it
+  compares the operation, lane and receipt records with what prepare left, and checks the root is still there. The two
+  reruns are separate cases, since recording one ends the pending review the other needs.
 
 ### `[ ]` **1.6 One evaluator's review, end to end** — validate exit criterion at segment scope
 
