@@ -61,13 +61,11 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
         - Tests that build a receipt directly stay as they are: they show the member is optional
 
     - `[ ]` **1.4.b Render the line**
-        - One renderer for a recorded disclosure and for a stop: the label, each named file and report with its origins,
-          everywhere the evaluator worked, the kinds it was given, the one-line notes, each contributor's disclosure
-          under its `reviewRunId`, and the acceptor and time of an acceptance
-        - A neutral pointer shows its kind and never its content; a receipt without the member renders "disclosure not
-          recorded"
-        - `attested-current` returns it as `disclosureLine`, from both the first attest and a replay; a result recorded
-          as its target goes stale returns no line
+        - `runtime/evaluator-disclosure-line.ts` renders one line for the evaluator and one for each contributor under
+          its run, from a receipt or from a stopped result. An unanswered statement reads "not answered", a
+          "cannot-say" one "cannot say", and a receipt without the member "disclosure not recorded"
+        - `attested-current` carries `disclosureLine` from the first attest and from a replay on both routes; neither
+          `stale-target` payload has one
 
     - `[ ]` **1.4.c The three stops and the acceptance**
         - States and next actions: `disclosure-missing / complete-disclosure`, `author-run / rerun-review` and
