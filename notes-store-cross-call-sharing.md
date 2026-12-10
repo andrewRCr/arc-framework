@@ -1733,3 +1733,104 @@ are removed; every look's prompt and report stays in scratch `adversarial-review
 
 **Author reread before Gate 1** (2026-12-10, author-run): the whole spec was reread for coherence after the last fixes.
 No correction. Finalize's own reread still runs after the notes migration.
+
+## Carried from the draft at finalize
+
+Audited on 2026-12-10 against the spec, which holds every binding decision. Where the spec and this history differ, the
+spec is right: the Owner's later decisions changed the draft's design in places. What follows is context for task
+generation and the build.
+
+### The draft's `D` numbers
+
+Earlier sections cite the draft's decisions by these numbers. The last column is the decisions each came from, which
+this file keeps in full.
+
+| Number | Decision                                                         | From                                     |
+| ------ | ---------------------------------------------------------------- | ---------------------------------------- |
+| D1     | What the bar covers                                              | 1                                        |
+| D2     | Which commands it binds                                          | 2, 41 and 61                             |
+| D3     | Scale                                                            | 5 and 27                                 |
+| D4     | The bar is a default with an explicit override                   | 7                                        |
+| D5     | One work unit                                                    | 4                                        |
+| D6     | The check and its fixture are built first                        | 3, 15, 42, 54 and 64                     |
+| D7     | What is built ahead of this unit, or beside it                   | 26, 31 and 44                            |
+| D8     | Its shape                                                        | 9, 51 and 72                             |
+| D9     | Its lifetime                                                     | 32 and 48                                |
+| D10    | Its version                                                      | 32 and 49                                |
+| D11    | What it guarantees                                               | 33 and 51                                |
+| D12    | A store directory replaced under it                              | 50 and 65                                |
+| D13    | What stays live                                                  | 10 and 20                                |
+| D14    | Reads sized by need                                              | 5, proved by the prototypes of 12 and 23 |
+| D15    | One decode a unit and one parse a blob, kept in the session      | 21, 22, 29, 37, 52 and 67                |
+| D16    | The registry is the record of an ended unit's former names       | 9, 34, 46 and 70                         |
+| D17    | `arc wu reconcile --apply` guards no transition record, as today | 47, 70 and 71                            |
+| D18    | A unit's session start reports on its own unit                   | 25                                       |
+| D19    | The freshness note asks only about the entering unit             | 24 and 35                                |
+| D20    | No user-reference slot in a unit's checkout                      | 36, 63, which replaced 53, and 69        |
+| D21    | The equal-tip skip, in the shared merge                          | 28, 40, 57, 66 and 68                    |
+| D22    | What it counts and asserts                                       | 6, 13, 21, 38 and 52                     |
+| D23    | The fixtures                                                     | 11, 30, 38, 55, 56 and 73                |
+| D24    | Time                                                             | 6, 14 and 39                             |
+| D25    | Cost that grows with live units is not guarded here              | 11, 45 and 60                            |
+| D26    | Its rule as numbers                                              | 16, 43, 58 and 59                        |
+| D27    | Cross-call sharing for the suites is closed                      | 17                                       |
+| D28    | The ADR and inbound dispositions below                           | 18 and 19                                |
+| D29    | Where two approvals stand upstream                               | 5 and 62                                 |
+
+### For the build
+
+- **What the prototypes left a build to answer:** the holder, since theirs lived as long as the process; that a kept
+  answer is right only while its key names everything `checkRecord` reads; that shared results are immutable; and that a
+  parser result that is not plain data cannot be shared.
+- **Three write paths edit parsed metadata in place:** `capturedGroupMetadata`, `preserveSiblingLineage` and
+  `withdrawComposedMetadata`. A write path does not read through the session, so a frozen result should not reach them.
+- **Counts repeat after one warm-up.** At `a6cb1bece0`, on fresh copies of the 20- and 200-unit fixtures, starts were 212
+  and 842 every time; the first run added three for the projection's first-run set-up.
+- **`git-read-reuse`'s counter** attributes Git starts to their callers. It is that unit's tooling, useful for explaining
+  a row that moved, and no part of the check.
+- **The two timing jobs** whose matrices gain a Linux leg are also `ci-cross-platform-hardening`'s ground. Read where that
+  unit stands before editing `ci.yml` and `full-portability.yml`.
+- **Not measured at the draft's close:** hosted Windows and macOS for commands; any command while other sessions run; the
+  agenda, the pull, the fan-out and command start at 2,000 units; how cost grows with checkouts; cost against live units
+  alone.
+
+### Where the neighboring work is
+
+| Work                                                              | Home                                |
+| ----------------------------------------------------------------- | ----------------------------------- |
+| A check of the transition records `arc wu reconcile --apply` read | Personal Errand `85ae5d05`          |
+| The tracked-state guard's repeats at command start                | Personal Errand `407e5efd`          |
+| The fan-out's tracked-state check in each sibling                 | Personal Errand `66d98e09`          |
+| View selection's shared load                                      | Personal Errand `2c9b393d`          |
+| The schema mismatch on a failed checkout-identity probe           | Personal Errand `ea5e814b`          |
+| A unit name between underscores, missed by the reconcile          | Personal Errand `2ded3220`          |
+| A cheaper read of a cohort by name at a saved state               | Personal Errand `d1559072`          |
+| A record created and removed inside the freshness note's window   | Personal Errand `9245d96a`          |
+| A persisted index, and cost that grows with live units            | `query-cache`, inbound `f0f5c973`   |
+| The review commands' reads                                        | `review-orchestration-right-sizing` |
+| Store-suite time limits                                           | `test-suite-contention-hardening`   |
+| `session-init-performance`'s notes items                          | `seam-locus`                        |
+
+### Inbound dispositions
+
+As the draft recorded them; section and `D` references are to the draft.
+
+| Entry      | Outcome | Fold location, or reason                                                                     |
+| ---------- | ------- | -------------------------------------------------------------------------------------------- |
+| `6721746c` | fold    | Purpose, § The bar and where commands stand, D1 and D2: this draft's charter.                |
+| `6f21615c` | fold    | D6 and § The conditional tail: when the build goes ahead.                                    |
+| `915f593c` | fold    | § Command start and fan-out: view selection captures once.                                   |
+| `ebece4b5` | fold    | § The read session: replacement refs end or bound the session; no Git memo by argument list. |
+| `6fc9f9d9` | fold    | § The pull's skip (its per-ref captures) and § The conditional tail (the rest).              |
+| `83957ea2` | fold    | § The read session (identity by composition) and § The conditional tail.                     |
+| `7086b310` | fold    | § The conditional tail's rule and § Unmeasured: a Windows figure beside each Linux saving.   |
+| `56c3c8fa` | fold    | § The conditional tail: the session, its six conditions, the unresolved behaviors, probes.   |
+| `65f7ae1d` | reject  | The epoch outlives a command (§ The conditional tail). Its residual is held, below.          |
+| `fcd78bcf` | dismiss | `spec-git-read-reuse.md` § 3.2 commits that unit, now building, to this fix; not yet landed. |
+| `83ab318b` | fold    | § Scope boundary: the compaction seed is emitted from session start's own result.            |
+| `48147bdd` | dismiss | The stub's pointer to this fold, moved here so the stub could retire; the fold resolves it.  |
+| `66d98e09` | errand  | Stays a personal Errand capture (§ Command start and fan-out).                               |
+
+`65f7ae1d`'s residual, the review response port's repeated listings, is held in `review-orchestration-right-sizing`'s
+inbound list. `session-init-performance` was folded in whole, and its stub's two entries, `83ab318b` and `48147bdd`, are
+in the table.
