@@ -1549,3 +1549,8 @@ decode (F2, F6), and when the session starts and ends (F4, F5).
 disposable clone at `1c28661657`. Checks spec `558dab1c….md` against `38aa038e….md`; notes `83d9c664….md`, draft
 unchanged; prompt `6fcf2d98….md`. Supplied: both specs, the draft, the findings of pass 1 and of the first run as
 reported, raw measurement records, and each change by locus. Left out: the spec stage's record and the prototype reports.
+
+**To fold with the rerun's dispositions, once approved:** `draft-design.FLR` reported at 8:14 am CT on 2026-12-10 that it
+no longer adds an oldest-format check to `decodeRecord` (it cites the Owner, 8:13 am CT). Its agreement recorded above
+lapses. § 3.2's "older format" example and the clause after it are then out of date. The rule they illustrate stands
+without them. The spec is left as the rerun is reading it until then.
