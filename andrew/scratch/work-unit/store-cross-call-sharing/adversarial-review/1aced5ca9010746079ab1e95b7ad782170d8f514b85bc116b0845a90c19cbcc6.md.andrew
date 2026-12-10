@@ -1,0 +1,20 @@
+findings:
+  - title: "A push can move the store and settle without publishing"
+    severity: major
+    locus: "Tasks 2.4.b and 2.5.b and specification § 2.3 and Testing's read-session item"
+    evidence: "In `packages/arc-framework/src/lib/store/ref/push.ts:110`, `publishRefAttempt` runs `pullPushBasis` before capturing the listing at line 125. `readPushListing` in `push-listing.ts:58–75` produces an empty change list when the reconciled local refs match tracking. `publishListing` at `push.ts:199–201` then returns without starting publication. The extracted-source probe `review-probes/fold-behavior.mjs` moved a local state ref in the nested pull and observed the outer push return with zero publication calls."
+    rationale: "The revised wording and test allow an implementation to make publication a prerequisite for the comparison. A push that only advances local state must also produce `store-moved` when it settles. Otherwise the command can continue from a different snapshot. The test needs both a push that publishes and one that only reconciles."
+    fails: "Closure of the push-settlement finding, behavioral grounding, and completeness of the test cases."
+
+  - title: "Reftable can backdate the first and only reflog entry a process writes"
+    severity: minor
+    locus: "Specification § 8 Reflog times and Concurrency and stated limits, as carried into the sharing ADR by § 10 and task 6.5.a"
+    evidence: "`updateRefTransaction` in `packages/arc-framework/src/lib/git/ref-transaction.ts:35–50` sends the start, prepare, and commit sequence in a fresh process today. In `review-probes/reflog-single.py`, Git 2.55.0 with `core.logAllRefUpdates=false` created an unlogged store ref and, two seconds later, updated a different ref with an existing reflog. Reftable stamped the retained process's sole entry with the unlogged transaction's time. A lookup between the transactions returned the later value. The files backend and a fresh reftable process for the logged transaction both returned the earlier value."
+    rationale: "This is a correction to the stated limit. On reftable, a call that writes just one reflog entry can distort time-based lookup. The observed error fell within the call duration, and a fresh process for the logged transaction restored the correct timestamp."
+    fails: "Behavioral grounding of the stated limit's loss and incidence, and propagation to the concurrency table and sharing ADR."
+
+withstood:
+  - "The timing repair requires projection and pull evidence from each timed sample alongside the output checks. The extracted source confirmed that the start hook discards an explicit skip and that the pull can return `noop` with or without a merge callback. The Node probe confirmed that subscribing to two channels leaves the three count payloads unbuilt."
+  - "The `store-moved` cases are a separate Testing list item again. Comparing both kept versions confirmed that the restored item preserves its wording after normalizing line wraps."
+
+verdict: "Andrew, the repairs leave a push-settlement gap and a reflog correction at fold scope. Runner independent. Session material loaded only from `review-evidence/notes-for-task-1.6.md`."
