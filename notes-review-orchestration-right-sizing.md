@@ -929,3 +929,20 @@ The draft holds each decision, by subject. Settled so far:
 - **Where the material findings land.** Of the 47 distinct critical and major findings, 28 sit on text written by loop
   1's fixes, including 7 of the 8 critical ones; about a quarter of the spec's sentences are new since loop 1. The
   hosted fallback of the read-source rule draws findings in a third consecutive look.
+- **Disposition set presented 2026-12-09, 10:03 am CT; approved by the Owner 2026-12-10, 1:19 pm CT ("yes, agreed").**
+  It carried 47 fixes, 6 findings carried to the build, 10 rejections and the recommended option of each decision: A1 (a
+  hosted pass does not count for a change it was not shown) and B1 (drop the promise that a stack member's records stay
+  readable). Decisions the Owner made between the ask and the answer change part of it: no version boundary and older
+  records stay readable (12-10, 8:13 am), the Findings, Cuts and Splits rules (8:04 and 8:39 am), and the Candidate
+  proof's hole made this unit's (12:53 pm).
+- **Applied on that approval** (checkout moved to `5e2698accd` first; every code symbol the spec names was checked there
+  again): every approved fix whose facts did not change. A1's local half is in (a local read, a complete pass included,
+  is given the comparison's whole difference).
+- **Held for a second answer, not applied:** B1 with N7 and N30, since it rested on the dropped boundary; N14, rejected
+  for a reason the boundary gave; A1's hosted half with N47, since writing it out showed that a second hosted pass could
+  almost never count once base had moved, which the ask had not said; N28 and N37, which rest on state kept on the
+  branch; and the six inbound entries. The pass record waits for that answer, since it is create-only.
+- **Probe for the hosted half:** nine Git histories in the run folder (`spec-review-loop-2-pass-1/probes/a1-narrow`). The
+  test "re-applied onto the tip, the last-read head lands what merging it lands" refuses the four where base's move lost
+  or conflicted with reviewed content and passes the five where it did not.
+- **Leftover in-flight records, counted 2026-12-10:** 243 in this clone from 96 owners, 94 of them closed.
