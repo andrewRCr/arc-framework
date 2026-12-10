@@ -16,8 +16,9 @@ export const HistoryInputSchema = z.strictObject({ reference: RecordReferenceSch
 /** Changes between saved states, optionally bound to named records. */
 export const ChangesInputSchema = z.strictObject({ from: StateVersionSchema, to: StateVersionSchema, references: z.array(RecordReferenceSchema).optional(),
   /**
-   * Lets the backend refuse as `window-too-long`, before reading any change, when the compared state is more than this
-   * many commits behind. A backend that cannot count a comparison's commits answers it in full.
+   * Lets the backend refuse as `window-too-long`, before reading any change, when it estimates that the compared state
+   * is more than this many commits behind. The estimate may be low or high: it decides only whether to refuse, never
+   * what a full answer contains. A backend that cannot estimate a comparison's commits answers it in full.
    */
   limit: z.number().int().positive().optional() });
 /** Exact landed record content and provenance; removals pair null version and content. */

@@ -72,11 +72,14 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
 }
 
 /**
- * Every live ref the interval moved, as its commit range, archive quarter refs left out. A work item or cohort that ended
- * inside the interval counts from its old live tip to its retained history, so its edits before the end still count. A
- * reopen inside the interval removes that history ref and no older tip reaches it, so a reopened item counts its whole
- * retained history: when that exceeds the limit, the caller lays current state once where a short replay would do, with
- * the same result. Bounding it needs the archived batch that only the end-window scan reads.
+ * The commit ranges that estimate how many commits the interval holds: each live ref it moved, archive quarter refs left
+ * out, and each work item or cohort that ended inside it, from its old live tip to its retained history.
+ *
+ * The estimate is low for an item created and ended inside the interval, or edited after it ended, since neither manifest
+ * holds a live ref for it. It is high for a reopened item, whose earlier history all counts because the reopen removed the
+ * history ref that would bound it. Retained history is read as it stands now, so an item that ends or reopens after the
+ * interval shifts the estimate too. A low estimate answers a longer interval than the limit asks for, and a high one
+ * refuses a shorter one. Exact bounds need the end-window scan, which this check runs ahead of.
  */
 async function countedWindows(context: RefBackendContext, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>,
   identity: string | null): Promise<{ upper: string; lower: string | undefined }[]> {
@@ -91,9 +94,8 @@ async function countedWindows(context: RefBackendContext, before: ReadonlyMap<st
 }
 
 /**
- * Count the live refs' window commits, each once, before any window, end or lifecycle read, and refuse past the
- * caller's limit. Archive and ended-item history movement is left out of the count. A commit the count cannot reach
- * leaves the decision to the window reads, which name what is missing.
+ * Count the ranges' commits, each once, before any window, end or lifecycle read, and refuse past the caller's limit. A
+ * commit the count cannot reach leaves the decision to the window reads, which name what is missing.
  */
 async function windowsOverLimit(context: RefBackendContext, windows: readonly { upper: string; lower: string | undefined }[],
   limit: number): Promise<StoreRefusal | null> {
@@ -110,7 +112,7 @@ async function windowsOverLimit(context: RefBackendContext, windows: readonly { 
   const commits = Number.parseInt(stdout.trim(), 10);
   if (!Number.isSafeInteger(commits) || commits <= limit) return null;
   return { code: "window-too-long", class: "recoverable", commits, limit,
-    condition: `The compared state is ${String(commits)} commits behind, more than the requested limit of ${String(limit)}.`,
+    condition: `The compared state is about ${String(commits)} commits behind, more than the requested limit of ${String(limit)}.`,
     remedy: { text: "Lay current state instead of replaying the changes, or compare a nearer state." } };
 }
 
