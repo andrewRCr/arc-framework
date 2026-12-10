@@ -1470,7 +1470,14 @@ actions:
   through the context's sync port, so a pull through that port also ends an open session.
 - **84. The fix check, round 1 since pass 1, runs,** after decision 83's text so that it is checked too.
 
-**Fix check, round 1 since pass 1,** launched 7:46 am CT on 2026-12-10 (decision 84): independent, headless Codex on a fresh
+**Fix check, round 1 since pass 1,** launched 7:46 am CT on 2026-12-10 (decision 84): headless Codex on a fresh
 disposable clone at `1c28661657`. Checked spec `0a3cd996….md` against `38aa038e….md`; notes `bba8800c….md`, draft
 unchanged; prompt `6615d791….md`. Supplied: both specs, the draft, the spec stage's record as pass 1 had it, pass 1's
 report, the measurement records and an account of each change by locus, with no rationale.
+
+Returned 7:59 am CT, report `9004478c….md`: 11 findings (reviewer: 8 major, 3 minor). Each was verified at source by the
+primary: 3 major, 8 minor. Dispositions await approval.
+
+**Its runner is `separation-failure`, so it does not count as the fix check unless the Owner accepts it.** The supplied
+record of the spec stage (`create-spec-record.md`) carries the author's decisions and probe results. Pass 1 was given
+the same record and labelled itself `independent`, naming the record in its verdict.
