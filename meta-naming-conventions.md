@@ -20,7 +20,7 @@
 
 - **Next Action:** Start Task 3.1 — `reference/briefs/` becomes `reference/agent-briefs/`, resuming the deferred range
 
-- **State at Handoff:** `22fc8666f70fb7fe3aa8dbf330481f194188f9ee`
+- **State at Handoff:** `61a1273fb7e2d39cc1d1a63c290f0c57cedcc304`
 - **Commit at Handoff:** `4679129d4f9711ed35e335ce403f4c041a67d152`
 
 ## Session Context
@@ -48,6 +48,5 @@
 - CI run `48556066078` was still running at handoff. Read its result before dispatching another run on the branch.
 - The range's report also owes one item no outcome holds: 2.2's four behavior tests were written together before the
   code, because the format raise and the rename land as one edit.
-
 
 ---
