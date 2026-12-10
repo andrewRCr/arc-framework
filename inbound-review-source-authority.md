@@ -591,3 +591,19 @@
 
 - _Captured during:_ `local-review-default` create-spec, spec review after pass 2.
 
+### `[ ]` **Drop the parts of this design that rest on the frontline lane**
+- _Shapes:_ `Operator Selection Override, Capability Re-cut (D2.1, D2.2) and Provider-owned Capabilities`
+- _Created:_ `2026-12-10`
+- _Id:_ `f4cb47e7`
+
+- _Observation:_ `frontline-lane-removal` removes the frontline review lane: `arc review frontline`, its settings and
+  the `coderabbit-cli` source (the Owner, 2026-12-08, 11:15 am CT; its draft was finished on 2026-12-10). The lane field
+  stays, with `standard` the one value written. Old frontline records stay readable, and nothing acts on them. This unit
+  builds after it (its draft, Coordination).
+- _Approach:_ At the next planning pass: the override's `lane` has one value, so its `lane-mismatch` reason has no case.
+  D2.1 and D2.2 are on `main` and go with the lane, as does the `coderabbit-cli` registration the relocation would move.
+  Moot: `c7d9455d`, `26b6845e` and `61ca6487`. They keep only a part: `8d459e4c` its standard-lane confirmation,
+  `1fb78f92` everything but the comparison with the frontline retry, and `612fc459` everything but the quota
+  `coderabbit-cli` shares with `coderabbit-pr`.
+- _Captured during:_ `frontline-lane-removal`'s readiness check by `project-manager.ARC`, 2026-12-10
+
