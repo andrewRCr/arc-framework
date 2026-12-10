@@ -17,8 +17,6 @@ These gate behaviors prevent misleading results:
 
 - `lint:md:staged` certifies the **git index**, not the worktree — the false-green trap is index-versus-worktree
   bytes, not a second rule set; **re-stage after every fix**, or findings target already-corrected lines.
-- `lint:md` **fails closed** when a staged Markdown-gate path still differs in the worktree, so a green worktree
-  run cannot hide a dirty index.
 - Run **both** type checks before declaring types green. Vitest's esbuild transpile skips type-checking, so a
   test-only type error passes a source-only check and surfaces only at commit.
 - `test:changed` must select at least one affected unit test. An empty selection is its own non-passing outcome,
@@ -39,9 +37,9 @@ Four behaviors decide whether the gate tells the truth:
 - **Run it through the npm scripts.** Baseline keys are relative to the directory ESLint runs in, so a bare
   `npx eslint <path>` from the repository root finds no baseline and reports every recorded violation as new.
   `lint:ts` and `lint:ts:file` both run with the package as their working directory.
-- **Only a whole-project run can shrink the record.** Pruning examines just the files in the current run, so a
-  per-file run can never notice that a violation was fixed. After reducing one, run `lint:ts` — it exits 2 and
-  names the unused suppression — then re-run it with `--prune-suppressions` and commit the shrunk record.
+- **Shrink the record when you fix a recorded violation.** A run that lints the fixed file exits 2 and says to
+  re-run it with `--prune-suppressions`; do so and commit the smaller record. Entries for deleted files drop only in
+  a whole-project `lint:ts -- --prune-suppressions`.
 - **A new violation surfaces its whole bucket.** Suppressions count violations per file per rule, never per
   line, so exceeding a recorded count reports _every_ violation of that rule in the file. Attribute by diff:
   the violations on lines the branch changed are its own, and the rest are pre-existing. The count delta
@@ -198,14 +196,11 @@ scope says what the primary still does under it.
 **TypeScript standards:**
 
 - Strict mode with `noUncheckedIndexedAccess` — no `any` types except at validated system boundaries
-- ESM throughout (`type: "module"`, Node16 module resolution)
 - Prefer explicit return types on exported functions
 - Use `unknown` over `any` for external data; validate and narrow before use
 - Shared helpers return only what they establish; each caller applies its own failure policy
   (never bake one consumer's "safe default" into a shared resolver — e.g. identity helpers)
-- TSDoc on the exported surface: a doc block on every exported function and a file-level doc comment describing
-  the module's purpose, which lint enforces in `src/**`; add `@param` and `@returns` only where they say what the
-  name and type do not
+- In TSDoc, add `@param` and `@returns` only where they say what the name and type do not
 - Write inside the size gate rather than against it: in `src/**`, functions ≤100 lines and cognitive
   complexity ≤15, files ≤1000 lines, nesting depth and nested callbacks ≤4; in `__tests__/**`, files
   ≤1500 lines and nothing else — blank lines and comments do not count, and `eslint.config.js` is the
