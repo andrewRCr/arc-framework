@@ -130,7 +130,7 @@ every contributor, and once accepted returns the same line from attest, resume a
   as independent with both in its line (`integration/local-attest-disclosure.test.ts`). The lost reply's replay on both
   routes is that file's existing replay case.
 
-### `[ ]` **2.4 A chunked review, through the built CLI — D4, D7**
+### `[x]` **2.4 A chunked review, through the built CLI — D4, D7**
 
 - _Goal:_ A chunked review's stop, its acceptance and its line on re-entry are shown by one run of the built CLI.
 
