@@ -21,16 +21,18 @@
   (`lib/store/projection/timings.ts`): 750 ms on Linux, 2,800 ms on macOS and 6,000 ms on Windows.
 
 The bar is stated for Linux, in a checkout holding a current work unit, at 20 registered checkouts and about 200 live
-records. It includes the pull's local work and excludes real network time, and it applies to one command on an otherwise
-idle machine. Windows and macOS get their own measured bounds, as `projectionPerformanceBounds` already gives the
-fan-out budget. Nothing fails today when a command gets slower.
+records. It includes the local work of the pull and of the code remote's read and excludes real network time, and it
+applies to one command on an otherwise idle machine. Windows and macOS get their own measured bounds, as
+`projectionPerformanceBounds` already gives the fan-out budget. Nothing fails today when a command gets slower.
 
 ### Where commands stand
 
 Measured on 2026-12-09 at `1c28661657` with the built CLI in a checkout holding a current work unit: Linux, 20
 registered checkouts, three runs each. Git processes are counted from Git's own trace (`GIT_TRACE2_EVENT`, top-level
 processes). Load average was 2.6 to 9.2, with other sessions running. The handoff row is from 2026-12-10 at
-`71bd1cb8d0`, measured the same way: three runs timed at a load average of about 3, and three counted.
+`71bd1cb8d0`, measured the same way: three runs timed at a load average of about 3, and three counted. The checkout had
+no branch checked out, so these runs left out work that a unit on a branch adds: session start compared its branch with
+neither its upstream nor the base, and handoff did not read the code remote.
 
 | Command                               | Wall time   | Git starts | Bar |
 | ------------------------------------- | ----------- | ---------- | --- |
@@ -136,7 +138,7 @@ runs `41168089588`, `41226101032`, `41230108485`); the cause is not measured.
    removes them without lowering its row, fails a test on every pull request that the e2e tier covers, naming the
    command, the store size, the count and its row.
 4. **G4 — Session start in a unit's checkout reports on its own unit.** It reports on the entering unit and leaves
-   project-wide hygiene to the primary checkout.
+   project-wide hygiene to the primary checkout, except where the unit's branch is gone from the code remote (§ 5).
 5. **G5 — Lower store-suite cost.** One store call's ref transactions share one `update-ref --stdin` process, cutting
    about a tenth of the Git starts in the follow and copy store suites.
 
@@ -172,7 +174,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **Test time limits.** This change sets and raises no test time limit; store-suite limits are derived elsewhere from
   measured durations.
 - **Configuration answers shared across store calls, and a write epoch per repository.** Each needs a holder that
-  outlives a command, which ADR-043 rules out.
+  outlives a command, which ADR-043 rules out. Configuration and remote reads that repeat an earlier store call's were
+  3.9%, 5.4% and 9.4% of the starts of the three files in § Store-suite cost, in its order, at `6ba21605e7`.
 - **Reusing sync-ref captures within one store call.** Measured at a further 2.6 to 3.6% of starts in the files the
   ref-update session serves (5.9% in one file only if held locks are ignored), below the 5% this design required.
 - **Paid CI capacity.** The check runs on runners CI already has, or locally.
@@ -233,6 +236,11 @@ bar names), current unit, active and backlog units, dependency edges and persona
   (`lineageFormerSlugs`), and dependency edges.
 - **A local state remote** holding the same refs as the checkout, designated as the state remote with role `push`, so
   the pull fetches and merges with no network: `pullRemote` merges only from that remote (`mergePulledRefState`).
+- **A local code remote, `origin`,** the same at both sizes, holding the base branch and the current unit's branch. The
+  unit's checkout has that branch checked out, with commits of its own and level with its upstream, and the base has
+  moved since it branched, so the comparison with the base runs in full (`analyzeBaseDistanceSnapshot`). The primary
+  checkout's base branch is level with the remote's, so the agenda's sync prefix has nothing to run. One local
+  repository can be both remotes.
 - **The workload.** The live units carry at least 60 distinct dependency names, each a former name of a live unit or the
   name of an ended unit, never a live unit's current name (which `resolveStoreProjectDependencies` skips through
   `liveNames`). The current unit's records hold at least 800 distinct slug-shaped words, some of them former names of
@@ -288,6 +296,11 @@ part did its work correctly is for the functional suites to show:
   tracking refs behind; `store-ref-fetch.test.ts` covers what a fetch brings. The pull's own result cannot show a merge:
   the fixture's tips are equal, and `pullRemote` reports `noop` both for a merge that changed nothing and for a fetch
   that never merged;
+- in `arc status --session-init --json` and `arc status --session-handoff --json`, every slot of the envelope is `ok`,
+  every slot whose value has a `remoteEvidence` field reads `exact` there, and the slots that compare the unit's branch
+  read as seeded: `worktree` is `clean`, and `baseDistance`, which only session start has, is `diverged`. The states are
+  needed beside the evidence, which also reads `exact` for an upstream or a base the remote does not hold.
+  `arc agenda session-init` composes the same status (`composeSessionInitStatus`) and prints no envelope;
 - the command's own work, shown in its output from records the fixture seeds for it:
     - `arc status --session-init --json`: the envelope's reconcile slot carries the seeded renames;
     - `arc agenda session-init --json`: the agenda resumes the intended unit, and its freshness note lists the seeded
@@ -308,10 +321,11 @@ another session to create and remove one of those records between two of the uni
 left nothing in the current records. The fixture seeds no such record.
 
 A part that reports a skip, a refusal or an unavailable note fails the run. Known ways a part ends early today: the
-start hook ignores a skipped or refused projection start; `probeStoreUserPull` can return without pulling;
-`compileWorkUnitResume` returns before the freshness note when the sync prefix ends in a command, and the note can
-report itself unavailable; a dependency edge to a missing target carries a `dangling-dependency` warning; a list never
-saved lists as empty and as listed (`rowsInList`); and a failed probe still returns an envelope (`safeProbe`).
+start hook ignores a skipped or refused projection start; `probeStoreUserPull` can return without pulling; with no
+`origin` or no branch, the slots that read the code remote are `ok` without reading it; `compileWorkUnitResume` returns
+before the freshness note when the sync prefix ends in a command, and the note can report itself unavailable; a
+dependency edge to a missing target carries a `dangling-dependency` warning; a list never saved lists as empty and as
+listed (`rowsInList`); and a failed probe still returns an envelope (`safeProbe`).
 
 #### 1.4 Commands measured
 
@@ -620,7 +634,11 @@ covers the store's own decoding and parsing, not a caller that parses the conten
   returned, unchanged, including nothing. Only an outcome decoded from blobs the read acquired is kept: where an object
   is missing or is not a blob, the read answers as it does today, and that answer is neither kept nor counted as a
   decode. Each call still acquires its trees and blobs through the reader, so a read whose object has gone missing fails
-  as it does today, also after the reader reopens.
+  as it does today, also after the reader reopens, with one stated limit: a reader already open can still answer from a
+  pack that another process has removed. The content is the object's own, so the answer is right, and the next reader
+  reports the object missing. It needs another process to remove an object the capture names while the command runs, so
+  it is expected very rarely, and ADR-043 accepts an answer that misses an object's removal (rule 2). Closing it would
+  take a new reader for each read.
 - **The decode key** is everything the outcome depends on: the reference, the content blob, the metadata blob, the
   stored path, the conflicts passed in, the placement override, the mode (point read, listing or validation only) and
   the source (live or at a version). Blob and kind are not enough: `readRefContent` tolerates a failed parse on a point
@@ -707,7 +725,10 @@ have a former name.
 **What binds an apply.** A transition record's version (`refRecordVersion`) covers only its own blob and format, and
 stays so: a checkout awaiting cleanup holds that version in its retirement stamp (`readRetiredOrigin`;
 `huskEvidenceMatches` compares it exactly), and sync compares two sides' versions (`sync-records.ts`). So a change to a
-unit's former names alone moves no version a guard compares. Each of the following is a stated limit:
+unit's former names alone moves no version a guard compares. Each of the following is a stated limit. In each, the next
+reconcile reads the current records but does not take back an edit already applied: a dependency that
+`arc wu reconcile --apply` dropped is put back by hand, since a reconcile plans only from the edges still listed
+(`planStoreDependencyReconcile`).
 
 - **A registry entry changes between an apply's plan and its write.** The apply lands the plan it made, and the next
   reconcile reads the new names. It needs another session's write or a pull to change that entry in the seconds an apply
@@ -723,12 +744,14 @@ unit's former names alone moves no version a guard compares. Each of the followi
   (`BatchInputSchema`).
 - **`arc user reconcile-references --apply` checks before its write, not at it,** as today. Under its lock it re-reads
   every acquired record, transition records among them (`acquireStoreUserReferenceAuthority`,
-  `runPreparedUserReferenceReconcile`). One its plan read that has changed or gone missing by then refuses the apply
-  (`version-conflict`, or the read's own refusal such as `not-found`), at the cost of running it again. Its write then
-  carries only the edited inbox records and no observation (`applyPreparedLifecycleWrite`), so a transition record that
-  changes after the re-read is not detected, and the apply lands its plan. It needs another session's lifecycle change
-  or a pull between the re-read and the write, so it is expected rarely. Closing it would take an observation of those
-  records on the write.
+  `runPreparedUserReferenceReconcile`). One its plan read whose version has changed, or that has gone missing, by then
+  refuses the apply (`version-conflict`, or the read's own refusal such as `not-found`), at the cost of running it
+  again. A conflict recorded beside it changes no version, so one that arrives after planning is not detected, where a
+  fresh plan would refuse on it (`completeRecords`). Its write then carries only the edited inbox records and no
+  observation (`applyPreparedLifecycleWrite`), so a transition record that changes after the re-read is not detected,
+  and the apply lands its plan. Each needs another session's lifecycle change or a pull in the seconds the apply runs,
+  so each is expected rarely. Closing both would take an observation of those records on the write, which compares their
+  conflicts beside their versions.
 - **Neither apply is bound against a transition record that arrives after planning.** A transition record added for
   another unit that held the same former name is not detected, and the plan's edit lands where a fresh plan would refuse
   on the ambiguity, as today. It needs another session to end such a unit between an apply's plan and its write, so it
@@ -738,11 +761,12 @@ unit's former names alone moves no version a guard compares. Each of the followi
 ### 5. What a unit's session start reports
 
 A unit's session start reports on its own unit; reporting across the project is the primary checkout's.
-`runSessionInitStatus` (`commands/status/run.ts`) already holds the stale-worktree sweep, the orphan-branch sweep,
-paused work and the project-wide probes to the primary checkout, following the published worktree identity
-(`primaryCheckout`), and the freshness note already asks only about the entering unit and its cohort. What a linked
-checkout holding a unit still runs that reports beyond its unit is the **user-reference slot**,
-`userReferenceReconcile`.
+`runSessionInitStatus` (`commands/status/run.ts`) already holds the stale-worktree sweep, the orphan-branch sweep and
+paused work to the primary checkout, following the published worktree identity (`primaryCheckout`), and the freshness
+note already asks only about the entering unit and its cohort. What a linked checkout holding a unit still runs that
+reports beyond its unit is the **user-reference slot**, `userReferenceReconcile`, and, only where the unit's upstream
+branch is gone, the checkout roster, the recovery built from it and the person's integrating units (`roster`,
+`recovery`, `workUnitState`). Those three stay as they are.
 
 - **No user-reference slot in a unit's checkout.** The probe scans the inbox, working memory and scratch folders, and
   adds the entering unit's session context when a unit is named (`acquireSessionContext`). The unit's own reconcile
@@ -751,7 +775,9 @@ checkout holding a unit still runs that reports beyond its unit is the **user-re
 - **The personal files are reported in the primary** by a form of the probe that takes no unit, whether or not the
   primary holds one. Where the probe that identifies the checkout fails, the slot follows the published identity
   (`runSessionInitStatus` publishes `primary` there), as the three moved scans do. It does not take `primaryIdentity`'s
-  stricter gate, which leaves `inboxState` and `errandSweep` out on that failure.
+  stricter gate, which leaves `inboxState` and `errandSweep` out on that failure. The schema requires both there, so
+  with a known identity the command already fails its own check (`assertSessionInitProbeResult`) and prints no envelope.
+  This design does not change that, and the slot's presence there is tested on `runSessionInitStatus`' result.
 - **The schema.** `commands/status/schema.ts` requires the slot today wherever a single unit is held and the identity is
   known. It requires it instead wherever the identity is known and the published worktree identity is `primary`, a
   failed checkout-identity probe included, and forbids it elsewhere.
@@ -976,17 +1002,19 @@ scope awaits it before removing directories (§ 8, condition 4).
 | A read finds its history missing here                          | The handle pulls it and goes on over the same state; if the location or the state moved, the command stops with `store-moved` (§ 2.3) | Rarely                                       | One fetch, as today, and a second capture; one rerun if it stops |
 | The store's location changes under a session                   | The whole command stops with `store-moved`, recoverable (§ 2.6)                                                                       | Rarely: a one-time layout move               | One rerun                                                        |
 | The store moves out and back to the same path in one command   | Not seen: a stated limit (§ 2.6)                                                                                                      | Very rarely: two layout moves                | One rerun                                                        |
+| A pack is removed while the session's reader holds it open     | The reader can still return the object's content: a stated limit (§ 3.3)                                                              | Very rarely                                  | None: the content is right                                       |
 | A skipped ref changes during the pull's merge                  | The pull restarts (§ 6)                                                                                                               | Rarely                                       | One restart                                                      |
 | A skipped ref changes and is restored within one merge         | Not seen: a stated limit (§ 6)                                                                                                        | Very rarely                                  | One missed restart                                               |
-| A transition record or a former name changes during an apply   | Stated limits (§ 4)                                                                                                                   | Rarely                                       | The next reconcile                                               |
+| A transition record or a former name changes during an apply   | Stated limits (§ 4)                                                                                                                   | Rarely                                       | A rerun; an edit already applied is corrected by hand            |
 | Another process changes `core.hooksPath` during one store call | The old hook admits the call's later transactions (§ 8)                                                                               | Very rarely                                  | A stated limit                                                   |
 
 ### Testing
 
 - **The check** (§ 1), its fixture builder's own test, and the timing cases' assertions; a count below its row fails as
-  one above it does; a ref the merge holds back fails the run; a replay's content reads are counted; a session built
-  without its decode cache fails the decode rule while the parse counts hold; a long-idle checkout whose window does not
-  resolve rebuilds and fails its case.
+  one above it does; a ref the merge holds back fails the run; a fixture with no `origin`, and one whose unit has no
+  branch checked out, each fail the session-start and handoff status runs; a replay's content reads are counted; a
+  session built without its decode cache fails the decode rule while the parse counts hold; a long-idle checkout whose
+  window does not resolve rebuilds and fails its case.
 - **The read session:** reads from one capture start no Git process; writes through the view throw; a write through the
   handle ends the session, and the next read opens a new one that sees the write; a review read whose history is missing
   pulls through the handle, and a handoff read through the sync port, and each succeeds on a new session; a pull that
@@ -1014,8 +1042,8 @@ scope awaits it before removing directories (§ 8, condition 4).
   ambiguous as today; `terminalAliasRecord` and `terminalPrerequisiteRecord` resolve through the registry, and each
   still refuses an incomplete listing and a conflicted transition record.
 - **Session start's report scope:** no user-reference slot in a linked checkout holding a unit; a slot in the primary
-  with and without a unit; none where the identity is unknown; the slot on a failed checkout-identity probe; none on a
-  failed worktree probe, which publishes no identity; the schema's presence rule.
+  with and without a unit; none where the identity is unknown; the slot in `runSessionInitStatus`' result on a failed
+  checkout-identity probe; none on a failed worktree probe, which publishes no identity; the schema's presence rule.
 - **The pull's skip,** in the pull and in a remote re-copy: an equal tip is skipped with no lock taken; a ref moved
   during the merge restarts the pull; the expected final value of a route's source, a routed destination and a rebuilt
   quarter; the deadline test at a skipped ref; a held lock on a skipped ref neither refuses nor times out the pull.
@@ -1043,8 +1071,8 @@ bounds are set from the fixture once the build lands.
    decode or a parse to a measured command, or removes one without lowering its row, fails it with a message naming the
    command, the store size, the count and its row.
 5. **SC5.** Every measured run shows the projection start `ready`, the pull's merge event with every seeded ref and no
-   notice where the command pulls, a replayed change window in the long-idle case, and the command's seeded output
-   (§ 1.3); a skipped or refused part fails the run.
+   notice where the command pulls, a replayed change window in the long-idle case, every slot answered as § 1.3 requires
+   in the two status envelopes, and the command's seeded output (§ 1.3); a skipped or refused part fails the run.
 6. **SC6.** The timing cases fail on a median over bound on Linux, macOS and Windows, and both timing jobs run a Linux
    leg.
 7. **SC7.** `arc status --session-init --json` carries no user-reference slot in a linked checkout holding a unit. Where
