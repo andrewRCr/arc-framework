@@ -73,7 +73,7 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
         - An acceptance sent with an independent result is invalid input, as is one from anyone but the active local
           identity, which attest reads from the authority it already resolves
 
-### `[ ]` **1.5 One evaluator's review, through the built CLI — D5, D6, D7**
+### `[x]` **1.5 One evaluator's review, through the built CLI — D5, D6, D7**
 
 - _Goal:_ Every way a complete result from one evaluator can be recorded, stopped or turned away is shown by a run of
   the built CLI, on both storage routes.
