@@ -68,7 +68,7 @@ too, since several builds against one store is any team's normal case.
 content no longer name the lane. A unit that crosses the boundary in the middle of its review reaches
 `candidate-publish-ready` again by attesting and reviewing on the new build, with no hand edit of a record.
 
-**Success signal, changed 2026-12-10** (the Owner, 8:13 am CT):
+**Success signal, changed 2026-12-10** (the Owner, 8:13 am CT; this signal agreed 8:39 am CT, "yes, agreed"):
 
 - `arc review frontline` and the frontline settings no longer exist. Shipped content no longer names the lane. Source
   and tests name it only where they read, or close, what older builds stored.
