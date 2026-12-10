@@ -25,8 +25,8 @@ override-active: false
 
 When authoring the phase structure and its exit criteria, divide the plan into an ordered sequence of contiguous
 segments. Each segment spans one or more phases and closes on one stated kind of progress. Attach the mode to the
-segment, not the work unit; mixed-mode plans are ordinary, while a single-mode plan is the simplest case. The read is
-universal — a light work unit still yields one segment with an evident mode.
+segment, not the design unit; mixed-mode plans are ordinary, while a single-mode plan is the simplest case. The read is
+universal — a light design unit still yields one segment with an evident mode.
 
 Choose each segment's mode from the dominant residual risk after planning closes:
 

@@ -1,6 +1,6 @@
 ---
 name: validate-criteria
-description: Evidence-led success-criteria validation over an explicit member or work-unit scope.
+description: Evidence-led success-criteria validation over an explicit member or design-unit scope.
 related:
   - verification-review
 override-active: false
@@ -10,7 +10,7 @@ override-active: false
 
 > - **Workflow:** [verification-review][verification-review], [deliver-stack][deliver-stack], and
 >   [amend-design][amend-design] for evidence-only deltas.
-> - **When:** A delivery member or whole work unit reaches its criteria-validation boundary.
+> - **When:** A delivery member or whole design unit reaches its criteria-validation boundary.
 >
 > - **Signature:** `validate-criteria(scope)` → criteria report
 > - **Contract:** Walk the criteria, diff, and reachable tree selected by one explicit scope; bind every immutable
@@ -25,10 +25,10 @@ override-active: false
 
 The caller supplies one scope value. That value binds all three validation coordinates together:
 
-- `criteria` — the member group at member scope; the flat Success Criteria section at work-unit scope when no
-  Delivery Plan is present; or recorded delivery-member reports plus the seam group at work-unit scope when one is;
-- `diff` — the bounded member diff or complete work-unit diff; and
-- `reachability` — the cumulative tree through that member or the complete work-unit tree.
+- `criteria` — the member group at member scope; the flat Success Criteria section at design-unit scope when no
+  Delivery Plan is present; or recorded delivery-member reports plus the seam group at design-unit scope when one is;
+- `diff` — the bounded member diff or complete design-unit diff; and
+- `reachability` — the cumulative tree through that member or the complete design-unit tree.
 
 Do not widen or reconstruct one coordinate independently of the others. At member scope, read the upstream design,
 inspect the bounded diff and reachable tree, and resolve each criterion in the selected member group against
@@ -41,10 +41,10 @@ or an exhaustive file-body reading requirement. Report concrete incidental defec
 and approval protocol; their discovery does not widen every remaining assignment. Criteria-review evidence does not
 satisfy the separate standard-review obligation.
 
-At work-unit scope, first inspect whether the task list contains a Delivery Plan. When none is present, open the
-upstream design/spec artifact, inspect the complete work-unit diff and reachable tree, and resolve every criterion
+At design-unit scope, first inspect whether the task list contains a Delivery Plan. When none is present, open the
+upstream design/spec artifact, inspect the complete design-unit diff and reachable tree, and resolve every criterion
 in the flat Success Criteria section against actual outcomes. When a Delivery Plan is present, disposition each
-member group from its recorded boundary report; do not re-derive member criteria from the complete work-unit diff.
+member group from its recorded boundary report; do not re-derive member criteria from the complete design-unit diff.
 Require one report whose span matches each planned member, carry its criterion loci, digests, evidence, and state
 forward, then use the complete diff and reachable tree to detect regressions across group boundaries and walk the seam
 group and union coherence. Resolve each recorded locus against the current task list before carrying it. A missing,
@@ -61,7 +61,7 @@ Its `criterion-digest` is the SHA-256 digest of the parsed criterion text after 
 marker; marker state and Markdown layout are not identity. The task-list text remains the authority; the digest detects
 identity drift without duplicating or paraphrasing that text into a second authority.
 
-When carrying a member report into work-unit validation, resolve its locus and recompute the criterion digest from
+When carrying a member report into design-unit validation, resolve its locus and recompute the criterion digest from
 the current task list. A changed digest — including one caused by an insertion or reorder that leaves the recorded
 ordinal occupied by another criterion — is unresolved `[ ]`; never transfer the recorded evidence to the new text.
 
@@ -69,7 +69,7 @@ The normal member span records the bounded member diff and cumulative reachabili
 approved boundary-order deviation made a member's closing walk depend on a later member change, keep the original
 member diff bounded and record the exception under `boundary-order-deviation`: name the deviation, identify the
 later task or commit that supplies the dependency, and give the exact cumulative reachability actually inspected.
-At work-unit scope, validate that dependency as a cross-boundary seam. The exception never absorbs unrelated later
+At design-unit scope, validate that dependency as a cross-boundary seam. The exception never absorbs unrelated later
 work into the member report or permits member-criterion re-derivation.
 
 Use the three-state model in every report:
@@ -81,7 +81,7 @@ Use the three-state model in every report:
 Criterion text is immutable. Resolve it through the exact locus and attach evidence or disposition; never rewrite
 the criterion or its locator to agree with the implementation.
 
-Return one entry per criterion in the selected scope beneath the report's shared span. At work-unit scope without a
+Return one entry per criterion in the selected scope beneath the report's shared span. At design-unit scope without a
 Delivery Plan, entries carry evidence from the terminal flat-criteria walk. With a Delivery Plan, member entries
 carry their recorded boundary evidence plus any union-level regression disposition, and seam entries carry evidence
 from the terminal walk:
@@ -89,8 +89,8 @@ from the terminal walk:
 ```yaml
 criteria-slice:      # exact task-list heading path selected by the caller
 span:
-  diff:              # bounded member diff or complete work-unit diff
-  reachability:      # cumulative member tree or complete work-unit tree
+  diff:              # bounded member diff or complete design-unit diff
+  reachability:      # cumulative member tree or complete design-unit tree
   boundary-order-deviation: # null, or the named approved exception and exact later dependency
 criteria:
   - locus:             # exact heading path plus 1-based ordinal within criteria-slice
@@ -101,7 +101,7 @@ summary:         # count by state and any unresolved gap
 ```
 
 At member scope, record the report as ordinary closing-task evidence without changing the task list's criterion
-checkboxes. At work-unit scope, let the terminal verification workflow own marking after it consumes the flat report
+checkboxes. At design-unit scope, let the terminal verification workflow own marking after it consumes the flat report
 or the combined member-and-seam report.
 
 ### Amendment deltas
@@ -114,8 +114,8 @@ A member's **effective report** is its base boundary report plus its ordered del
 effective report produced by all preceding deltas. For a same-locus entry, the delta supplies current evidence and
 state while inheriting the `criterion-digest` from the preceding effective entry, including one introduced by an
 earlier delta; the delta never restates it. An appended criterion must carry its own `criterion-digest`. The latest
-delta supplies the span. Consume the effective report wherever the work-unit-scope walk above consumes the base one —
-dispositioning a member group and detecting cross-boundary regressions read it the same way.
+delta supplies the span. Consume the effective report wherever the walk at design-unit scope above consumes the base one
+— dispositioning a member group and detecting cross-boundary regressions read it the same way.
 
 A **delta** here is a supplement to one member's report, not a diff of the work tree. It carries the changed
 criteria with their evidence, any criteria the amendment appended with theirs and a new digest, the new span, and
@@ -151,7 +151,7 @@ fact.
 ### Verification subject
 
 For the caller's pre-walk `arc review changeset resolve -`, use the selected diff's actual baseline: the member's
-bounded base or the work unit's merge base. A committed subject uses its exact commit coordinates. For local content,
+bounded base or the design unit's merge base. A committed subject uses its exact commit coordinates. For local content,
 anchor `target.headSha` to current HEAD and supply `localSubject: index` or `localSubject: worktree` to include the
 index or staged, unstaged, and non-ignored untracked content respectively. Use `kind: change-set` for local sizing
 with that bounded diff base; a snapshot has no published delivery-member binding. Never measure HEAD alone when

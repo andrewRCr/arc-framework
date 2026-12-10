@@ -59,8 +59,8 @@ Structural design is settled; only the **thresholds** — what breadth reads `hi
 ### Depth band & guardrails
 
 A stage's level is a **choice within a band**, not a lock: entry sets a default cascade derived from `Class`, and
-the author may re-select it per stage at each transition — a `light` WU can still warrant a careful pass over one
-tricky stage. Depth is the per-context default, never a `Class`-lock. Two guardrails bound the float:
+the author may re-select it per stage at each transition — a `light` design unit can still warrant a careful pass over
+one tricky stage. Depth is the per-context default, never a `Class`-lock. Two guardrails bound the float:
 
 - **Down-switch floor.** Down-switching is bounded by the **demand floor** — never below the forced
   derivation / scale floor the stage's axis requires. That floor is the realized `Class` floor, which only

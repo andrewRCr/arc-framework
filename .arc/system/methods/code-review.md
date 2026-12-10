@@ -186,8 +186,8 @@ Off delivery, measure once coverage is known: first/complete review uses the who
 `diffBaseSha: correctionScope.predecessorHeadSha` and the current head with the target's kind and base ref. That gate
 binds the fix range. A private member's retained whole-member selection serves only complete review.
 
-For pre-publication, keep a recorded `stays one WU` decision silent while its evidence is semantically unchanged.
-Otherwise invoke `arc review changeset resolve -` with the exact range and its bound `scopeSelection`.
+For pre-publication, keep a recorded `stays one design unit` decision silent while its evidence is semantically
+unchanged. Otherwise invoke `arc review changeset resolve -` with the exact range and its bound `scopeSelection`.
 `disabled / none`, `below-threshold / continue-review`, `scope-selected / continue-review`, and
 `evidence-unavailable / continue-review` continue without attention text. `delivery-bound / continue-review` renders
 its action and uses the bound plan without also offering chunks. At `consider-chunks / select-review-scope`, render
@@ -371,7 +371,7 @@ must complete before a coverage-required stop can take effect. Honor existing ex
 second confirmation on unchanged re-entry. The caller authenticates and records the decision through its own route.
 
 Pre-publication carries `lanes.standard.terminus: { mode: "owner-accepted" }` after explicit Owner
-acceptance. Work-unit delivery uses the supplied `terminusAction` and its exact acceptance continuation. The published
+acceptance. Design-unit delivery uses the supplied `terminusAction` and its exact acceptance continuation. The published
 singleton and member-target route take no new Owner terminus: state that limit and follow their typed action.
 Do not turn a declined pass into completed review, weaken carrier-native requirements, or invent a stop capability.
 

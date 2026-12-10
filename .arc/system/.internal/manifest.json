@@ -330,11 +330,11 @@
     },
     "system/methods/adversarial-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "96e2a9871b5534f9889163f134ac95a963d95cffaea8105ffdf2c85139d7feb1"
+      "pristine_hash": "19cfda090269acd2f742d806ad5401dd55fb4905562458210ebb39bf0b55c496"
     },
     "system/methods/assess-boundary-fit.md": {
       "classification": "Configurable",
-      "pristine_hash": "16e2e3155979f94d7d75ef585b65d0304456f0cc53ca8654b986e608c0fd8818"
+      "pristine_hash": "d3069dc3b4f99c577a567322e6fc5a0e1006f7305cdde65c26cf2b7a808d3887"
     },
     "system/methods/assess-design-proportionality.md": {
       "classification": "Configurable",
@@ -342,7 +342,7 @@
     },
     "system/methods/assess-draft-readiness.md": {
       "classification": "Configurable",
-      "pristine_hash": "ede20d41284922e761c01a0f8315fc7a906e520d89f0c3faa637990e70b4a8d7"
+      "pristine_hash": "8ba0d6040d765f4f10a84c77ca7957e224ace844534fc3e51a9288f236c7acfe"
     },
     "system/methods/assess-evidence-applicability.md": {
       "classification": "Configurable",
@@ -350,7 +350,7 @@
     },
     "system/methods/assess-parallel-fit.md": {
       "classification": "Configurable",
-      "pristine_hash": "2073f8385432e3a14444c374dc12d2ccdf5f13882462519490178511bab1eb55"
+      "pristine_hash": "46e1deb51a3e01fa717f7ed2e9fdd0a310cb9e42b5fc632d7ac0427e6824e8bc"
     },
     "system/methods/assess-start-readiness.md": {
       "classification": "Configurable",
@@ -358,7 +358,7 @@
     },
     "system/methods/branch-format.md": {
       "classification": "Configurable",
-      "pristine_hash": "342680224f5093e9aef9f8d8998b5eedfeaf514184d2e8718e5adfc0e2c78f88"
+      "pristine_hash": "3276cfc32bb2cfec725c056fc53c95af5b45e5cb822c9878e6ca87c6017e42cb"
     },
     "system/methods/classify-review-risk.md": {
       "classification": "Configurable",
@@ -366,7 +366,7 @@
     },
     "system/methods/classify-design-unit.md": {
       "classification": "Configurable",
-      "pristine_hash": "3c46f4bf2e530b01d1831f358d331cc16cece4a7f7fb9d7533d7485cd46887de"
+      "pristine_hash": "10414d155bc20fed2da6b2d7bf185d9a4526e05988093d8eb3843f2104c7a0ac"
     },
     "system/methods/code-review-author.md": {
       "classification": "Configurable",
@@ -382,15 +382,15 @@
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "8856ad561ce7a1a26db701478de9a8944bbf27265ada7e6748300ac827d59636"
+      "pristine_hash": "22af6dccebe2977ba3fdeaf8bfc7ba6e567ffdc3a2df19ea2fe27b84edfd329f"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",
-      "pristine_hash": "4f199e1d5dc1689c8c422fd2fc121f59b2cdc7eb1f00e3030555f8025a4a5716"
+      "pristine_hash": "c2e6c6a442d878185d90215fad8570b366f50bd8a848219daa7a046efa727a0b"
     },
     "system/methods/commit-format.md": {
       "classification": "Configurable",
-      "pristine_hash": "b1931399fe596d93c28d99518ac56bdeefc8a1912284cf17c606acf247420bae"
+      "pristine_hash": "349d1261477aa0ee220d7e50bbb3c8a65261e021f300ca991ba21049dfcb0507"
     },
     "system/methods/design-audit.md": {
       "classification": "Configurable",
@@ -398,7 +398,7 @@
     },
     "system/methods/discover-next-work.md": {
       "classification": "Configurable",
-      "pristine_hash": "64d3707c53b383c222d4cf6ae16945876fb6ee424af7f0f7481e9c0035932378"
+      "pristine_hash": "240b6a93f5716d13a1cf45af16d9fc9a7e9bed2989e4e095e807aacd3e90b7ed"
     },
     "system/methods/disposition-report.md": {
       "classification": "Configurable",
@@ -414,11 +414,11 @@
     },
     "system/methods/planning-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "edc5c6276c0206645609fc4bdef28cedb4e9b760af613170ebd443027a3e3053"
+      "pristine_hash": "bf113587351b5637f54676d408e0267390a5b6fa7ba121c4b021ea3c1faed8a4"
     },
     "system/methods/pull-request-format.md": {
       "classification": "Configurable",
-      "pristine_hash": "d096b325df35608243b4464fe90c34dd161e8712215b32074dad69f8ee939df0"
+      "pristine_hash": "6d1373e6b98c999b940bf16420ba419213631a24ac461be79341c07138f9cef8"
     },
     "system/methods/read-load-set.md": {
       "classification": "Configurable",
@@ -426,19 +426,19 @@
     },
     "system/methods/resolve-plan-segmentation.md": {
       "classification": "Configurable",
-      "pristine_hash": "441e9ffbf3c48e7ccd8d61daa98ba2d2152d4b8db5d2a6995534fdc3045329df"
+      "pristine_hash": "11cfc0efb489c58370a6cf40cc98957e67249ff6b1018154d94db28fa17d94a7"
     },
     "system/methods/resolve-planning-depth.md": {
       "classification": "Configurable",
-      "pristine_hash": "51834cf29fa6e5b0af9bb0052bf7f85f9a6dcd9f8e9c2e338955ca43b03eaf8c"
+      "pristine_hash": "5d4908dc16db7805e99148a613f746b0f0d4444379e458287bf987dd5bd6b808"
     },
     "system/methods/review-chunking.md": {
       "classification": "Configurable",
-      "pristine_hash": "ef9b2c8546ab5319d2484eb0896b90e1ed65fe7aba262bfa6a7a258bcdc8fe8f"
+      "pristine_hash": "96a287846170bc6f6610999362fc590f442f4243aa5081babd57c7dba283eedc"
     },
     "system/methods/review-model.md": {
       "classification": "Configurable",
-      "pristine_hash": "0573887916264b16fe5e0e6d553a171e319ea2dd7e42f0c74aeebd9b1c4cac50"
+      "pristine_hash": "99b1ae8a2a379075de180f0df55819d0e9c6a52de7aeeec60b1659f6583ef342"
     },
     "system/methods/review-response.md": {
       "classification": "Configurable",
@@ -446,23 +446,23 @@
     },
     "system/methods/review-triage.md": {
       "classification": "Configurable",
-      "pristine_hash": "e0b96239e010370c8c51eb2e164b691e0b278d98e443fe3fed49506e89e94d94"
+      "pristine_hash": "28ca8d1e0adb273ed039b3f26d101b60f7f1f3edc31035ae6950aac866df55a2"
     },
     "system/methods/route-discovered-work.md": {
       "classification": "Configurable",
-      "pristine_hash": "f110a8292d100f722713e3ab9acc1a23bbac47ae6943af613a734e45de098091"
+      "pristine_hash": "68ad6924051ec6a52fdea57a6d9aa99eda24add303a94e30a89ad12805264b04"
     },
     "system/methods/session-state.md": {
       "classification": "Configurable",
-      "pristine_hash": "0f0390a9cb3a7b8139132719ef36c4a3c509287970ac7ae9dafd0ec1362da16b"
+      "pristine_hash": "8894178a159604d98fdb3a267ffdbfbecd56cc9fe3d571e962dedfe89e3ac909"
     },
     "system/methods/source-grounding.md": {
       "classification": "Configurable",
-      "pristine_hash": "1445cdc65fe2dd2d6cb13866578d3a9f7379abfd6ea2af46914ea1dc79a2b850"
+      "pristine_hash": "8e6a2f862d74d496bee701fbfd9e9e2851133052dffa1e9d69892cbec98ff012"
     },
     "system/methods/spec-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "e1678f7fc17b9a1a6b0e729471a9ec2f4719ee29ef1e70adf2b0a79f52bb2958"
+      "pristine_hash": "fb57c95fda9b9a20a5d21e33c890635fb7d4404fe2c8281788c0ba509248518a"
     },
     "system/methods/task-audit.md": {
       "classification": "Configurable",
@@ -478,11 +478,11 @@
     },
     "system/methods/validate-criteria.md": {
       "classification": "Configurable",
-      "pristine_hash": "8b728f9d2cbfb199e2654e64c7f829fa30da389a346e461e45151c1d66d72549"
+      "pristine_hash": "8a61663adb1856b0f62cd0eadee2b73771534c6df710bca92ee68616b7c06f2b"
     },
     "system/methods/verification-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "0bcfb80236edb26615d4291e294cd0acee5fa20a177d69cc9863d4c4b8e15b5c"
+      "pristine_hash": "98ab92e425736abd720f5905ea74c0627a8b5693a3e34d07621fde39398c296a"
     },
     "system/rules/DEV-RULES.ARC.md": {
       "classification": "Framework",

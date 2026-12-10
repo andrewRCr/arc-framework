@@ -12,7 +12,7 @@ override-active: false
 > - **When:** A caller explicitly selects chunked review, or the derived exact-target changeset-size attention
 >   signal recommends considering it
 >
-> - **Contract:** Partition one exact change set into bounded review scopes without changing its work-unit, branch,
+> - **Contract:** Partition one exact change set into bounded review scopes without changing its design-unit, branch,
 >   pull-request, or merge boundary. Preserve complete local and cross-chunk review through dependency closure,
 >   union coverage, and a dedicated seam scope.
 
@@ -23,7 +23,7 @@ override-active: false
 ## review-chunking.default
 
 A **chunk** is a bounded, contract-cohesive slice of one exact change set reviewed in one pass. It is a review
-boundary only: it does not create another work unit, review increment, task-plan phase, branch, pull request, or
+boundary only: it does not create another design unit, review increment, task-plan phase, branch, pull request, or
 merge unit. A downstream delivery model may define a `deliverable` as a chunk with an independent merge boundary
 and a `stack` as a dependency ordering over deliverables; this method neither requires nor implements that topology.
 

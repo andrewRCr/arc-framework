@@ -1,6 +1,6 @@
 ---
 name: classify-design-unit
-description: Boundary-test triage and estimate-vs-realized ratchet for a work unit's Class
+description: Boundary-test triage and estimate-vs-realized ratchet for a design unit's Class
 related:
   - route-discovered-work
 override-active: false
@@ -11,11 +11,11 @@ override-active: false
 > - **Workflow:** [init-design-unit.md][init-design-unit], [activate-design-unit.md][activate-design-unit],
 >   [draft-design.md][draft-design], [create-spec.md][create-spec],
 >   [generate-tasks.md][generate-tasks], [run-errand.md][run-errand]
-> - **When:** A work unit's `Class` is set or re-confirmed at a lifecycle touchpoint — promotion to planned (the
->   forcing point), `init` as the WU starts planning, `activate` at the pre-implementation settle, the planning stages,
->   and an Errand’s Launch classification or promote trigger.
+> - **When:** A design unit's `Class` is set or re-confirmed at a lifecycle touchpoint — promotion to planned (the
+>   forcing point), `init` as the design unit starts planning, `activate` at the pre-implementation settle, the planning
+>   stages, and an Errand’s Launch classification or promote trigger.
 >
-> - **Contract:** Given a work unit, return its `Class` — `Light` / `Heavy` / `Novel`, or `[TBD]` when its
+> - **Contract:** Given a design unit, return its `Class` — `Light` / `Heavy` / `Novel`, or `[TBD]` when its
 >   weight is genuinely not yet knowable — by applying the boundary tests, never resolving below the floor the
 >   ratchet protects. The full model and reasoning live in
 >   [strategy-work-organization][work-org]; this method is the single triage home every touchpoint declares.
@@ -31,22 +31,22 @@ Boundary-test triage, then ratchet against any realized design-authoring work.
 ### Boundary tests
 
 Apply in order. The first test sorts work below the wrapper out of the `Class` model entirely; the next two
-each independently promote a WU to `Heavy`; the last promotes `Heavy → Novel` on the derivation axis alone.
+each independently promote a design unit to `Heavy`; the last promotes `Heavy → Novel` on the derivation axis alone.
 
-1. **Errand vs. WU (the wrapper floor):** Apply the record test on the two intrinsic axes at their
+1. **Errand vs. design unit (the wrapper floor):** Apply the record test on the two intrinsic axes at their
    **sub-floor**. The Owner decides; the agent proposes with all four answers shown at the stop where placement
    already reaches the Owner. This test adds no stop and settles nothing alone.
     1. **Steps not knowable yet (scale).** A step cannot be named without first mapping the code to find it, or the
        Owner says one sitting will not hold the work. Ask no duration estimate: a sweep with known steps stays an
-       Errand however many files it touches. Waiting on review, a merge, or another work unit does not count.
+       Errand however many files it touches. Waiting on review, a merge, or another work item does not count.
     2. **A deliberate exclusion (derivation).** The change leaves out something a reader would expect, and it must
        stay left out: a scope boundary that the Errand's intent line has nowhere to state.
     3. **Costly if wrong (derivation).** Putting a wrong choice right takes more than another Errand, such as
        persisted data to migrate or a contract other work builds on to unwind.
     4. **The decision outgrows its line (derivation).** A later reader needs alternatives and rationale beyond the
        one line per decision an Errand records in its PR body and commit.
-    - **Any yes** → a **Work Unit**; continue to the two `Heavy` triggers.
-    - **Otherwise** → an **Errand**, design discussion included: outside the `Class` model, with no meta or WU
+    - **Any yes** → a **design unit**; continue to the two `Heavy` triggers.
+    - **Otherwise** → an **Errand**, design discussion included: outside the `Class` model, with no meta or design-unit
       lifecycle, atomic in character — one indivisible concern in a single session. Commit- and review-pass-count
       are incidental; a determinate concern may take bounded in-session passes. Stop here.
     - **Unclear, happening now:** run as an Errand and promote the moment an answer flips. Question 1 names
@@ -63,12 +63,12 @@ each independently promote a WU to `Heavy`; the last promotes `Heavy → Novel` 
     - **Floor:** count only _spec-worthy_ design — what must be settled before a competent engineer starts. A
       decision resolved _during_ implementation (naming a variable, local structure, a tactical choice) is not
       derivation, even though it is "deciding something" — this is the design-vs-implementation line. Without the
-      floor every WU trips `Heavy`.
+      floor every design unit trips `Heavy`.
 
 3. **Scale / complexity trigger (→ `Heavy`):** _"Does producing a correct implementation plan require a
    **substantial** codebase-grounding / mapping pass — a large or intricate surface of symbols and
    relationships to verify — beyond the routine floor?"_
-    - **Yes** → `Heavy`. Guard the bar at _substantial_: most WUs carry some grounding, so a soft bar makes
+    - **Yes** → `Heavy`. Guard the bar at _substantial_: most design units carry some grounding, so a soft bar makes
       everything `Heavy`.
 
 4. **Invent-vs-compose trigger (`Heavy → Novel`):** _"Does settling the design require **inventing** concepts /
@@ -93,7 +93,7 @@ the depth or care the work demands.
 
 ### Resolving the estimate (and `[TBD]`)
 
-`[TBD]` is the pre-classification sentinel: every WU _has_ a `Class`, and `[TBD]` means it is merely unresolved
+`[TBD]` is the pre-classification sentinel: every design unit _has_ a `Class`, and `[TBD]` means it is merely unresolved
 (distinct from `[none]`). It is legal only on a provisional stub. Wherever a start decision is imminent — promotion
 to planned and everything downstream — resolve it to a real value.
 

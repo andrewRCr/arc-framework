@@ -120,7 +120,7 @@ describe("lifecycle review driver", () => {
       expect(chunkGate).toContain(pair);
       expect(errand).not.toContain(pair);
     }
-    expect(chunkGate).toContain("semantically unchanged");
+    expect(chunkGate).toMatch(softWrappedProse("semantically unchanged"));
     expect(chunkGate).toMatch(softWrappedProse("render `recommendedActionText` verbatim"));
     expect(chunkGate).toContain("uses the bound plan without also offering chunks");
     expect(errand).toMatch(/chunk selection is not an\s+Errand review action/u);

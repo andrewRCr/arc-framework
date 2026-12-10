@@ -23,8 +23,8 @@ override-active: false
 Use the supplied `pmMode`, `protection`, and optional `seed`. Carry the candidate, readiness, proposed next action and
 question into orientation.
 
-When a seed names a backlog work unit, pre-focus it as the candidate and offer to initialize it: confirmation only,
-never automatic initialization. Resolve work-unit state by slug with `arc status <slug>`. Otherwise follow `pmMode`:
+When a seed names a backlog design unit, pre-focus it as the candidate and offer to initialize it: confirmation only,
+never automatic initialization. Resolve design-unit state by slug with `arc status <slug>`. Otherwise follow `pmMode`:
 
 - **`arc-in-git`:** Render the live project view with `arc status --project` and identify the next queued or suggested
   item. Read its records with `arc view <kind> --for <slug>` — PRDs, drafts and meta. Report what exists and its

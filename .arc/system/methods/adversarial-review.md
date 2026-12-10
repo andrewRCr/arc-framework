@@ -25,7 +25,7 @@ override-active: false
 
 > - **Workflow:** [planning-review](planning-review.md), [verification-review](verification-review.md),
 >   [code-review-frontline](code-review-frontline.md), and [code-review-standard](code-review-standard.md).
-> - **When:** A stage boundary runs its readiness, finalization, task-generation, or work-unit verification gate
+> - **When:** A stage boundary runs its readiness, finalization, task-generation, or design-unit verification gate
 >   and has a supplied rubric to attack.
 >
 > - **Signature:** `adversarial-review(rubric, artifacts, orientation, pass-cap, fold-verification?,
@@ -68,7 +68,7 @@ approved response performance. A permitted successor pass attacks the settled ar
 the original report, so fresh signal — rather than settlement of old signal — determines convergence.
 
 **Launch-neutral and caller-scaled.** The caller owns launch policy. An offer callout marks a discretionary
-invocation whose recommendation posture and pass cap may scale with the work unit's `Class`; a required invocation
+invocation whose recommendation posture and pass cap may scale with the design unit's `Class`; a required invocation
 is unconditional and uses the same mechanism without an offer. The mechanism never weakens the caller's obligation
 or replaces its interlock.
 
@@ -507,9 +507,9 @@ replace the rounds' verification. After the last look, the post-settle coherence
 residual once rounds converge or the Owner stops them with that residual named.
 
 **Kept reviewed versions.** At each pass's launch and each round's launch, copy every present planning artifact of
-the work unit — draft, spec, task list, notes — since folds can extend beyond the reviewed set. Keep the copies under
-`.arc/user/{identity}/.internal/reviewed-versions/{slug}/{sha256}.md`, keyed by work-unit or stub slug and content hash.
-The identity's internal directory is per checkout, a stub groomed before start included, and the store holds no
+the design unit — draft, spec, task list, notes — since folds can extend beyond the reviewed set. Keep the copies under
+`.arc/user/{identity}/.internal/reviewed-versions/{slug}/{sha256}.md`, keyed by design-unit or stub slug and content
+hash. The identity's internal directory is per checkout, a stub groomed before start included, and the store holds no
 record under it, so the copies stay local.
 
 When [Pass record](#pass-record) applies, include each artifact's filename and hash for the pass and each round.
@@ -518,8 +518,8 @@ copies are unavailable in another machine or checkout, scope the fix check from 
 limitation in its report.
 
 **Kept prompts and reports.** Whether fold verification is on or off, save each look's exact prompts before sending
-and its returned reports on receipt, including scoped, chunk, seam, aggregate, and fix-check calls. For the work-unit
-activities in [Pass record](#pass-record), keep them in `adversarial-review/` under the work unit's scratch folder,
+and reports on receipt, including scoped, chunk, seam, aggregate, and fix-check calls. For the design-unit
+activities in [Pass record](#pass-record), keep them in `adversarial-review/` under the design unit's scratch folder,
 `.arc/user/{identity}/scratch/work-unit/{slug}/`, including for a stub groomed before it starts. For other looks, use
 the identity's scratch folder. Keep the files after the loop ends. Name each file `{sha256}.md` from its exact content
 and reuse a name only for identical content.
@@ -527,15 +527,15 @@ and reuse a name only for identical content.
 ### Pass record
 
 For `draft-readiness` with a stored draft, `spec-finalization`, `task-generation`, `design-amendment`, `verification`,
-and `criteria`, record each approved pass with `arc review adversarial record`, naming its activity and work unit,
+and `criteria`, record each approved pass with `arc review adversarial record`, naming its activity and design unit,
 including a stub groomed before it starts. The request carries the rubric, the pass number and its cap, the approval
 and any over-cap approval, the stop reason, and each finding's action and account. The verb adds the versions of the
-work unit's stored artifacts and, for a `verification` or `criteria` pass, the checkout's code head. The request's
+design unit's stored artifacts and, for a `verification` or `criteria` pass, the checkout's code head. The request's
 `report` carries the rest of the entry below. This creates no lane-progress record, stored review-gate operation,
 Candidate, policy binding, or receipt.
 
 Frontline and local standard code review use the producer results, disposition sets, and lane progress described by
-[review-model](review-model.md#cadence-and-records), including for Errands and changes outside work units.
+[review-model](review-model.md#cadence-and-records), including for Errands and changes outside design units.
 
 Each record's `report` names each kept look file's filename, content hash, and role (`prompt` or `report`),
 identifying its pass and any fix-check round, chunk, seam, or aggregate call.
@@ -651,7 +651,7 @@ for whether the implementation satisfies the spec.
 
 At `frontline review` and `standard review`, when the change under review is governed by a spec, also supply that
 spec's scope boundary — the section recording what the work deliberately does not do. Both lanes run routinely on
-errands and off-work-unit changes that have no such boundary; there is nothing extra to supply in those cases.
+errands and changes outside design units that have no such boundary; there is nothing extra to supply.
 
 For those two rows only, a finding whose remedy would cross that boundary must say so plainly and ground the
 crossing in behavior required for correctness, safety, or a stated goal. That the change could be more complete,

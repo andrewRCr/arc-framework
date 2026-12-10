@@ -143,7 +143,7 @@ describe("routing workflow contract", () => {
     expect(binding).toMatch(softWrappedProse("`arc route --to <destination>`, with the entry on standard input"));
     expect(binding).toContain("`arc user inbox-remove --id <id> --expected-version <version>`");
     expect(binding).toMatch(softWrappedProse("a moved entry has already left its list"));
-    expect(binding).toMatch(softWrappedProse("A `hold` into a started work unit is an entry like any other"));
+    expect(binding).toMatch(softWrappedProse("A `hold` into a started design unit is an entry like any other"));
     expect(binding).toMatch(softWrappedProse("no other record keeps an owner's-pass disposition, so give every entry a row"));
     expect(binding).toMatch(softWrappedProse("with a routing receipt for each move into or out of an inbox"));
     expect(binding).toMatch(softWrappedProse("move it into your personal inbox and remove it there"));

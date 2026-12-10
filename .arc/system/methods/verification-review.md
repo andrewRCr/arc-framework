@@ -38,11 +38,11 @@ verification-review:
   scope:
     kind:            # delivery-member | design-unit
     criteria:        # selected member group, flat criteria, or recorded member reports plus seams
-    diff:            # bounded member diff or complete work-unit diff
-    reachability:    # cumulative member tree or complete work-unit tree
+    diff:            # bounded member diff or complete design-unit diff
+    reachability:    # cumulative member tree or complete design-unit tree
 ```
 
-Use the work unit's recorded `Class` for the companion posture and cap. Keep all scope coordinates together.
+Use the design unit's recorded `Class` for the companion posture and cap. Keep all scope coordinates together.
 Return the exact criteria report from the author walk plus the companion's pass record, complete dispositions,
 stop reason, and any conditional next-pass decision. An unresolved criterion stays `[ ]`; independent findings remain
 advisory until source-verified and dispositioned. This method marks no task-list criterion or task.
@@ -69,8 +69,8 @@ and the independent evidence below; the check owns member-report composition and
 
 ### Independent companion
 
-After the author criteria walk, offer one fresh-context pass over the same selected scope. Use the work unit's
-`Class`-scaled posture at both member and work-unit scope: recommend at `Novel`; make a neutral offer at `Light` or
+After the author criteria walk, offer one fresh-context pass over the same selected scope. Use the design unit's
+`Class`-scaled posture at both member and design-unit scope: recommend at `Novel`; make a neutral offer at `Light` or
 `Heavy`. Withhold the primary report and all task-list criterion markings from the fresh pass. The primary compares
 the returned report with its own walk and retains judgment over every finding.
 

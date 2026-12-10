@@ -474,7 +474,7 @@ describe("PR lifecycle and review contracts", () => {
       for (const activity of ReviewAdversarialActivitySchema.options) {
         expect(recordingRule).toContain(`\`${activity}\``);
       }
-      expect(scratch?.replace(/\s+/gu, " ")).toMatch(/(?:for|on) (?:the|these) work-unit activities[^.]*scratch folder/iu);
+      expect(scratch?.replace(/\s+/gu, " ")).toMatch(/(?:for|on) (?:the|these) design-unit activities[^.]*scratch folder/iu);
       expect(recordingRule).toMatch(/stub groomed before (?:it starts|its start)/iu);
       expect(passRecord).toMatch(
         /frontline and local standard code review[^.]*producer results[^.]*lane progress[^.]*\[review-model\]/iu,
