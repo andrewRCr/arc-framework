@@ -1,0 +1,126 @@
+findings:
+  - title: The unit can land while S8's prepared-copy cleanup still fails
+    severity: major
+    locus: 'review-input/draft-after.md, S8, The known-failures list, D1 and D3 Timeouts'
+    evidence: >-
+      D1 requires a green head dispatch and no entry naming a shared fix. Timeout-first cases are green
+      and the seed uses the latest non-timeout result. In the 48270535003 Windows reports, 54 cases with a
+      prepared-copy removal error after a timeout would have no entry in the two-night seed. On Windows
+      shard 6, the forwarded-source case in store-ref-follow-copy-off.test.ts records an EPERM removal
+      under arc-prepared-copy and times out on all three measured nights. The TSCH draft returns the
+      cleanup under 3ebac08b.
+    rationale: >-
+      The cause is that the new S8 hold applies only to the final verification Errand. The shared fix
+      can be accepted at D1 with the same failure still present and no list entry to keep its owner on
+      it. Apply the S8 check to the existing D1 dispatch too. The cleanup occurred on all three supplied
+      nights, and the extra cost is reading the relevant group on the landing dispatch.
+    fails: 'Closure of Q1 and propagation to the shared-fix landing proof.'
+
+  - title: A message group does not establish a shared cause for its members
+    severity: major
+    locus: 'review-input/draft-after.md, The known-failures list, summary groups, and D3 Timeouts'
+    evidence: >-
+      In the full Windows reports, the errors following timeout-first cases have 129, 116 and 105
+      distinct first lines, while the draft gives 14, 13 and 16 groups without defining the
+      normalization. removeGitBackedDir in __tests__/helpers/temp-repo.ts:63-89 emits the random
+      absolute path and either propagates the original error or emits the last retry errno. Counting
+      both removal forms with either path separator gives 67, 64 and 49 affected prepared-copy tests,
+      compared with D3's 66, 63 and 48. On 48270535003, Windows shards 6 and 14 also have an identical
+      post-limit status assertion message from distinct sites in store-ref-follow-copy-off.test.ts:47
+      and store-ref-copy-journal-exits.test.ts:121.
+    rationale: >-
+      The cause is using message equality as the unit of causal review without defining what each
+      group retains and what the reader must establish for its occurrences. One build can print a
+      representative and count, while another preserves case, source site and each underlying error.
+      A diagnostic explained by the limit in one member can then clear an unexplained member. Keep
+      the group as a summary, preserve its members for review, and hold unresolved members. The need
+      to group occurred on all three measured nights, and the added review is for occurrences whose
+      cause cannot be established together.
+    fails: 'Closure of Q1, behavioral grounding of the group and cleanup counts, and completeness of the D3 proof.'
+
+  - title: A passing rerun can still hide an earlier attempt with no record
+    severity: major
+    locus: 'review-input/draft-after.md, The known-failures list, The evidence and The rule'
+    evidence: >-
+      The new passage reads every attempt's record and explicitly requires one for the last attempt
+      that ran a shard. .github/actions/full-portability-shard/action.yml:52-71 uploads after the test
+      with an attempt-numbered name and fails if the report is absent.
+      src/scripts/portability-verdict.ts:61-79,218-221 separately inventories job attempts and refuses
+      a missing failed-job report. __tests__/unit/scripts/portability-verdict.test.ts:278-282 covers an
+      earlier missing record with a passing latest report. The three supplied runs have no retries.
+    rationale: >-
+      The cause is that available artifacts do not enumerate the attempts that require evidence.
+      A build that checks only for the last record and reads every artifact it finds can count the
+      passing rerun even though it cannot read the original failure. Reconcile attempts and records
+      from the jobs inventory and hold a run with missing earlier evidence. This adds an attempt
+      inventory lookup and costs a fresh complete run if a required record cannot be recovered.
+    fails: 'Closure of Q2 and fail-closed handling of incomplete attempt evidence.'
+
+  - title: D3 does not say whether an earlier timing failure disqualifies a retried night
+    severity: major
+    locus: 'review-input/draft-after.md, The known-failures list, The evidence and The two timing jobs, and D3 Timeouts and Proof'
+    evidence: >-
+      The new all-attempt rule applies to numbered shard records. The timing jobs retain their own
+      results, while D3 says a timing timeout means the night does not count and records proof by run
+      ID. The separate timing job in .github/workflows/full-portability.yml:85-142 uploads an artifact
+      keyed by github.run_attempt. .github/workflows/ci.yml:1184-1200 does the same for the head
+      dispatch. Both timing jobs passed on attempt one in all three supplied runs.
+    rationale: >-
+      The cause is that D3 never defines the attempt boundary for its unlisted timing evidence. A reader
+      accepting the final job result can count a run whose first timing attempt timed out. A reader
+      applying the revised all-attempt rule to the whole run must refuse it. Specify which timing
+      attempts count and bind the recorded proof to the attempts actually read. The additional check
+      is confined to timing reruns.
+    fails: 'Propagation of Q2 and new ambiguity in the three-night success signal.'
+
+  - title: A new test filtered out on both hosted platforms remains invisible to D3
+    severity: major
+    locus: 'review-input/draft-after.md, D3 Skips and D4'
+    evidence: >-
+      __tests__/integration/pre-commit-markdown-links.test.ts:18-23,52 filters the parameter table
+      before it.each. The 48270535003 reports have 12 Windows and 14 macOS rows for the file, with
+      no Windows skip rows for the tab-name cases. The revised D3 adds the opposite platform's
+      same-night rows to the fixed historical baseline.
+    rationale: >-
+      The cause is deriving expected collection exclusively from report rows. A new row removed by
+      a collector before registration on both hosts leaves all three inputs identical. D4 still
+      governs that skip. Hold the night when a changed collector can silently exclude cases on both
+      hosts, and read the affected declaration. That read is paid once per affected change.
+    fails: 'Closure of Q4 and completeness of the D4 coverage proof.'
+
+  - title: D9 still describes green as ruling out any unrecorded failure
+    severity: minor
+    locus: 'review-input/draft-after.md, The known-failures list, Message text and Stated limits, and D9 Why'
+    evidence: >-
+      The revised list explicitly makes an ordinary row cover every diagnostic in its case. On
+      48270535003, Windows shard 8 records both the remedy mismatch and the later migration failure
+      in three withdrawn-source cases of store-ref-follow-copy-handoff.test.ts, from lines 118
+      and 124. D9 still says the result tells whether main has a failure nobody recorded.
+    rationale: >-
+      The cause is that the summary of the verdict still describes a failure-level guarantee after the
+      fix explicitly chose a case-level exception for ordinary rows. Qualify the D9 promise and its ADR
+      and rule text. This is a correction for the spec and build. The matching decision itself is explicit.
+    fails: 'Propagation of Q3 to the durable meaning of a green result.'
+
+withstood:
+  - >-
+    Q7 uses the correct population. The December 9 reports contain 41,347 collected rows per platform,
+    including two timing rows each. Windows executed 39,532 and macOS executed 39,676.
+  - >-
+    Q2 closes the original passing-rerun example when both numbered-shard records exist. The revised
+    rule keeps the earlier unlisted failure, and portability-verdict.test.ts:173-184 exercises that
+    two-artifact pattern in the existing phase-close reader.
+  - >-
+    Q4's same-night comparison makes a one-sided pre-collection omission visible when the opposite
+    platform collects the matching case. The tab-name rows demonstrate that path. Q3 explicitly
+    discloses the coverage of an ordinary row, while D3 allows only captures with message text.
+  - >-
+    The receiver records hold the routed work. TSCH keeps timeout derivation and explicitly returns
+    cleanup to this unit. Its supplied inbound entry covers the queue and the eventual timeout switch.
+    The other drafts hold pre-merge portability, the Linux timing jobs and app-authored dependency review.
+
+verdict: >-
+  Independent Codex runner, fold scope. The fixes correct the measurement and cover the direct retry
+  and one-platform skip examples. The cleanup landing proof, attempt completeness and two-platform
+  collection gaps remain. Compared both kept target drafts and read the single supplied TSCH inbound
+  extract. No personal or meta session files loaded.
