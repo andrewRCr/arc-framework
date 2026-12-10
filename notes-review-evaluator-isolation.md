@@ -1134,4 +1134,48 @@ approved actions:
   `review-triage.md` on the `Fails:` line, and a five-case probe of the recognition rule. A grounding correction: the
   new D11 line avoids "until", which criterion 16 bars from the shipped text.
 
+##### Fix check, round 1 since pass 2 (2026-12-10)
+
+- **Artifact:** from the version pass 2 reviewed (`6fa9715b…`) to `spec-review-evaluator-isolation.md`, sha256
+  `ea39197b75659a900a6d0880a385c870862ce64232110b99970bd65c9d46e7a1`; the draft unchanged; notes at launch `b42eea9f…`.
+- **Look:** one fresh reviewer, headless Codex on the registry's fix-check route, on a push-disabled disposable clone
+  detached at 3dfb9b3491, given both versions, the draft, and pass 2's findings with their approved actions and the
+  other approved changes. Runner: independent; no session files loaded. 385 s. Look files: prompt
+  `9350a30703d75080d4d10bc051673111aae8909d72c4b1dfc49eb498d8be0218.md`; report
+  `4a005f533b3423a63498d46509b77c4a7a1ecb3ec4d3f2289f321c2e6e065056.md`.
+- **Result:** 5 findings, 2 major and 3 minor as verified (the reviewer graded four major and one minor).
+- **Signal:** sustained non-convergence. How ARC recognises a root drew a major finding in three looks (pass 1 F1, pass
+  2 F1, here F1). F1 settles the rule, everything inside a root is refused, instead of repairing another case.
+- **Withstood:** D11 and criterion 16 carrying D4's rules; the rollout's order; several work locations in the third
+  statement.
+
+Findings, as presented (the report's order), with their approved actions:
+
+- **F1** (major; `fix`, local correction). A separate repository inside a root was allowed, and ARC looks for its
+  project past a Git boundary, so a command there could read the author's working memory. Everything inside a root is
+  refused, from one Git call made at the root itself (D9, criteria 1 and 2, Testing).
+- **F2** (major; `fix`, new design). A repository or worktree left inside a root makes its release fail after attest has
+  recorded. An existing defect, added to this build: the release cleans with `-ffdx` (D9, L4, criterion 13).
+- **F3** (minor; the reviewer's major; `fix`, new design). Moving a report out of the root could strand a finding's
+  reference. A finding refers to its report by the run's `reviewRunId`, and the caller keeps the report where that id
+  finds it (D3, D4, D11, criterion 4).
+- **F4** (minor; the reviewer's major; `fix`, local correction). The stop-and-redo entry for a replacement that read its
+  predecessor misstated its cost and frequency. It is cut to the rule.
+- **F5** (minor; `fix`, local correction). Attest can defer a release, so it "can remove" what is in the root.
+
+- **Dispositions:** the complete set approved on 2026-12-10 at 10:37 am CT ("yes, agreed"): 5 fixes, F2's addition to
+  the build included, and the spec review ends there.
+- **Stop reason: Owner-accepted,** an accepted-risk terminus and not a converged result. Pass 2 was the last the cap
+  allows, and no third pass and no further round runs. Named at the ask: no independent reviewer checks these last five
+  fixes; the author's final consistency read covers them, and the task list's review reads the spec against source.
+- **Proportionality** of the new-design folds: one flag on an existing command and one naming rule over an existing
+  free-text field; no new mechanism and no stored shape.
+- **Author grounding** of the folds: `resolveArcRoot`, `releaseWithinLock` and its callers, `ReviewFindingContentSchema`
+  and `ReviewIdentifierSchema` at d7ba1f2d66, and probes of six paths against the recognition rule and of both clean
+  flags. Two corrections: the kept report is found by its run id whatever the file is named, since
+  `adversarial-review.md` names a kept report by its content hash and a run id may hold characters a file name cannot;
+  and the decision record gives the folds' tactical choices an ADR disposition of `none`.
+- **Settled spec** after these fixes and the final consistency read: sha256
+  `7530d356addfec90dad35f25844971c7fcdb61905596cd919ef917af96ec45ca`.
+
 ---
