@@ -452,7 +452,7 @@ and its coverage search comes back empty. The convention and the three ADR chang
 
 ## **Phase 6:** Verification
 
-### `[ ]` **6.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
 
 ---
 
