@@ -24,7 +24,7 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
   shape does not ask for one, and an evaluator's words are kept as written, since a stored value can be widened later
   and not narrowed.
 
-### `[ ]` **1.2 The receipt keeps the disclosure — D10**
+### `[x]` **1.2 The receipt keeps the disclosure — D10**
 
 - _Goal:_ A recorded result carries its disclosure, label and any acceptance on both storage routes, and every receipt
   written before this change reads and digests as it did.
