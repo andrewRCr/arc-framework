@@ -416,33 +416,49 @@ and its coverage search comes back empty. The convention and the three ADR chang
 
 ### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
 
+- _Quality gates:_ The forced merge gate at `209215215e` passed 24 checks, leaving 4 to CI. CI run `48644235871` at that
+  head, dispatched with no diagnostic inputs: passed on its second attempt, which reran only E2E shard 3 after three 30
+  s time-limit failures in the first: two in `candidate-lineage-settlement.e2e` and one in
+  `integrate-base-movement.e2e`. The increment check passed. The platform runs `48556066078` and `48610787740` attribute
+  no failure to this unit (`notes-naming-conventions.md` § Deferred review).
+- _Success criteria:_ 8 criteria: 8 met (`notes-naming-conventions.md` § Verification). The independent pass, 1 of 2,
+  found 1 major and 6 minor: 4 fixed, 2 deferred, 1 rejected, with no second pass.
+- _Leftover-term check at `209215215e`:_ 0 reported outside the allow-list; 857 allowed, by sense: `test-first` naming
+  the approach or the task marker 52, `lib/work-unit/` 145, a dated ADR statement naming an old workflow 23 or an old
+  inbox 26, reviewed sites 28, ADR-019's file name 7, stored or machine-read tokens 40, the inbox's stored Work Unit
+  section 27, `scratch/work-unit/` 15, the kept `USER-INBOX.md` exclusion 9, shipped lines quoting a stored workflow
+  value 8, stored Current Workflow values in tests 338 and in the code that reads them 52, tests naming an old inbox on
+  purpose 41, the `work-unit/` test folders 21, store-boundary fixture keys 4, the stored personal inbox ref in tests 2,
+  dormant code 15, `SURFACE_NAME` 2, `lib/store/registry.ts` 2. Coverage: no tracked file with an old term is
+  unclassified.
+
 ---
 
 ## Success Criteria
 
-- `[ ]` `arc --help` and every in-scope command's help and output read "design unit" or "work item" where they read
+- `[x]` `arc --help` and every in-scope command's help and output read "design unit" or "work item" where they read
   "work unit", apart from the stored and machine-read names the spec keeps. `arc design-unit reconcile` runs with
   `arc wu reconcile`'s options and behavior, and `arc wu` is an unknown command.
 
-- `[ ]` Every file and folder in the spec's rename table exists at its new path and none at its old: in both copies for
+- `[x]` Every file and folder in the spec's rename table exists at its new path and none at its old: in both copies for
   a mirrored file, and in the package for a package-only one. `init-recipe.json` and the install manifest name only the
   new paths, and `framework-sync.test.ts` passes.
 
-- `[ ]` After updating, a checkout's first projecting command rebuilds it from no index, and by the first rebuild with
+- `[x]` After updating, a checkout's first projecting command rebuilds it from no index, and by the first rebuild with
   complete evidence an existing personal inbox is laid as `INBOX.USER.md` and an existing project inbox as
   `INBOX.PROJECT.md`; an absent project inbox stays absent. No unsaved edit in an old inbox file is lost: the file is
   never removed while it holds one, and the rebuild holds it withheld; once a rebuild has complete evidence, the remedy
   tells its owner to reapply the edit in the record's file. The regeneration tests pass, and this checkout's own laid
   personal inbox is `INBOX.USER.md`.
 
-- `[ ]` `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
+- `[x]` `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
   sort, and the new ADR, the ADR-021 amendment, and the ADR-022 correction and amendment are present.
 
-- `[ ]` The leftover-term check returns nothing outside its allow-list, and its output is recorded in this list's
+- `[x]` The leftover-term check returns nothing outside its allow-list, and its output is recorded in this list's
   verification record.
 
-- `[ ]` The full test suite passes with behavior unchanged, and no stored data is migrated.
+- `[x]` The full test suite passes with behavior unchanged, and no stored data is migrated.
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
