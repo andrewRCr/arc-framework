@@ -1043,6 +1043,7 @@ jobs:
           echo "::error::The portability file list exceeds 32,000 characters; dispatch fewer files"
           exit 1
         fi
+        export PATH="$PWD/node_modules/.bin:$PATH"
         node --import tsx packages/arc-framework/src/scripts/run-focused-tests.ts "${files[@]}" --shard="$SHARD" \
           --reporter=default --reporter=github-actions --reporter=json --outputFile=portability-files-report.json
       env:
