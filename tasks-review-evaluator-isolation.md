@@ -112,7 +112,7 @@ every contributor, and once accepted returns the same line from attest, resume a
   send `chunkedEvaluatorDisclosure()`, an aggregate naming one chunk's report with that chunk listed: the fan-out
   harness picks it from the delivery admission's scope, and the extra-pass and delivery-position cases pass it.
 
-### `[ ]` **2.2 Resume and reduce return the line — D7**
+### `[x]` **2.2 Resume and reduce return the line — D7**
 
 - _Goal:_ A session that returns to a recorded local review can show the Owner the line without attesting again.
 
