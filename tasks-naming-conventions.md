@@ -306,15 +306,15 @@ that 4.1 assigns to a later batch's heading rename stays for that batch.
   `{wu-name}` are spelled out too, which § 1 implies but no list named. `template-tasks.md`'s member-verifier line
   changed with 4.5, since one test holds it and a strategy to the same words. Commit `0a168d8502`.
 
-### `[ ]` **4.3 Prose: workflows — § 1**
+### `[x]` **4.3 Prose: workflows — § 1**
 
 - _Goal:_ Every workflow reads in the decided terms in both copies, its file and folder names already renamed.
 
-    - `[ ]` 4.3.a The design-unit lifecycle workflows
+    - `[x]` 4.3.a The design-unit lifecycle workflows
 
-    - `[ ]` 4.3.b The planning stages, `process-task-loop` and the session-lifecycle workflows
+    - `[x]` 4.3.b The planning stages, `process-task-loop` and the session-lifecycle workflows
 
-    - `[ ]` 4.3.c The supplemental and initial-setup workflows
+    - `[x]` 4.3.c The supplemental and initial-setup workflows
 
 - _Outcome:_ Every workflow follows. Six section headings and the workflow titles were renamed with every link to them,
   and the `verification-review` scope kind became `design-unit` in the method and its calls. The workflows held at a
