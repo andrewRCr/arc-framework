@@ -647,7 +647,7 @@ export async function handleStub(
     refuse(result.reason);
     return;
   }
-  reportOutcome("Stubbed", [`Design unit: ${parsed.data.name}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome("Stubbed", [`Design unit: ${parsed.data.name}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 /** `arc rename <slug> <new-slug>` — atomically rename a work unit or cohort and its applicable identities. */
@@ -719,7 +719,7 @@ async function handleBacklogMove(
     refuse(result.reason, result.refusal);
     return;
   }
-  reportOutcome(label, [`Design unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome(label, [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 /** `arc promote <slug>` — raise a provisional stub to planned (Class ratchet enforced by `runPromote`). */
@@ -769,7 +769,7 @@ export async function handlePromote(
     refuse(result.reason, result.refusal);
     return;
   }
-  reportOutcome("Promoted", [`Design unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome("Promoted", [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 async function recordedPromoteClass(base: VerbBase, executor: Awaited<ReturnType<typeof buildExecutor>>["executor"], target: string)
@@ -845,9 +845,9 @@ export async function handleActivate(
   }
   reportOutcome("Activated", [
     `Design unit: ${target}`,
-    `Branch:    ${result.branch ?? `${type}/${target}`}`,
-    ...(!usesOffBranchState(executor.store) ? [`Meta:      ${result.metaPath}`] : []),
-    ...(result.removedDraft === undefined ? [] : [`Removed:   ${result.removedDraft}`]),
+    `Branch:      ${result.branch ?? `${type}/${target}`}`,
+    ...(!usesOffBranchState(executor.store) ? [`Meta:        ${result.metaPath}`] : []),
+    ...(result.removedDraft === undefined ? [] : [`Removed:     ${result.removedDraft}`]),
     ...(result.report ?? []), ...(result.remoteDelete === undefined ? [] : [result.remoteDelete.text])], result.outcome);
 }
 
@@ -876,8 +876,8 @@ export async function handleDeactivate(slug: string | undefined, context?: Inter
     "Deactivated",
     [
       `Design unit: ${target}`,
-      `Branch:    ${result.branch ?? `plan/${target}`}`,
-      ...(!usesOffBranchState(executor.store) ? [`Meta:      ${result.metaPath}`] : []),
+      `Branch:      ${result.branch ?? `plan/${target}`}`,
+      ...(!usesOffBranchState(executor.store) ? [`Meta:        ${result.metaPath}`] : []),
       ...(result.report ?? []),
     ],
     result.outcome,
@@ -952,7 +952,7 @@ export async function handleResume(
     refuse(result.reason);
     return;
   }
-  reportOutcome("Resumed", [`Design unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome("Resumed", [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 function formatMaterializeCandidates(candidates: readonly MaterializableWorkUnit[]): string {
@@ -1092,8 +1092,8 @@ export async function handleMaterialize(
       "Materialized (in place)",
       [
         `Design unit: ${candidate.name}`,
-        `Branch:    ${candidate.branch}`,
-        `Worktree:  ${result.worktreePath}`,
+        `Branch:      ${candidate.branch}`,
+        `Worktree:    ${result.worktreePath}`,
         ``,
         `Re-run session init to resume.`,
       ],
@@ -1131,8 +1131,8 @@ export async function handleMaterialize(
       "Materialized",
       [
         `Design unit: ${candidate.name}`,
-        `Branch:    ${candidate.branch}`,
-        `Worktree:  ${result.worktreePath}`,
+        `Branch:      ${candidate.branch}`,
+        `Worktree:    ${result.worktreePath}`,
         ``,
         `Re-run session init in the materialized checkout to resume.`,
       ],
@@ -1306,7 +1306,7 @@ export async function handleReopen(
     refuse(result.reason, result.refusal, result.remedy);
     return;
   }
-  reportOutcome("Reopened", [`Design unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome("Reopened", [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 // ---------------------------------------------------------------------------
@@ -1411,7 +1411,7 @@ export async function handleAbandon(
   }
   const abandonedLines = [`Design unit: ${target}`];
   if (retirementCleanupRequired(result.lifecycle)) {
-    abandonedLines.push(`Cleanup:   after landing — \`arc teardown ${target}\``);
+    abandonedLines.push(`Cleanup:     after landing — \`arc teardown ${target}\``);
   }
   reportOutcome("Abandoned", abandonedLines, result.outcome);
 }
@@ -1469,10 +1469,10 @@ export async function handleArchive(
     return;
   }
   for (const warning of result.warnings) p.log.warn(warning);
-  const lines = [`Design unit: ${target}`, `Archive:   ${result.destination.toDir}`];
-  if (result.cohortSwept !== null) lines.push(`Cohort:    ${result.cohortSwept} (last member shipped)`);
+  const lines = [`Design unit: ${target}`, `Archive:     ${result.destination.toDir}`];
+  if (result.cohortSwept !== null) lines.push(`Cohort:      ${result.cohortSwept} (last member shipped)`);
   if (result.nestedParentSwept !== null) {
-    lines.push(`Cohort:    ${result.nestedParentSwept} (nested parent — last member shipped)`);
+    lines.push(`Cohort:      ${result.nestedParentSwept} (nested parent — last member shipped)`);
   }
   if (result.continuation !== undefined) {
     p.log.warn(`Workspace close failed (${result.continuation.reason}); run \`arc user close ${target}\`.`);
@@ -1539,14 +1539,14 @@ function reportTeardownResult(
   const liveHusk = result.worktreeRemoved === null ? result.husk : null;
   const lines = [
     ...(options.leadingLines ?? []),
-    `Branch:    ${branchLine}`,
+    `Branch:      ${branchLine}`,
     ...(liveHusk === null
-      ? [`Worktree:  ${result.worktreeRemoved ?? "(none — in-place)"}`]
+      ? [`Worktree:    ${result.worktreeRemoved ?? "(none — in-place)"}`]
       : [
-          `Husk:      ${liveHusk.worktreePath} (detached; physical removal deferred)`,
-          `Marker:    ${liveHusk.stamped ? "stamped" : "externally managed"}`,
+          `Husk:        ${liveHusk.worktreePath} (detached; physical removal deferred)`,
+          `Marker:      ${liveHusk.stamped ? "stamped" : "externally managed"}`,
         ]),
-    `Prune:     ${result.pruned ? "done" : "skipped"}`,
+    `Prune:       ${result.pruned ? "done" : "skipped"}`,
   ];
   p.note(lines.join("\n"), liveHusk === null ? options.tornDownTitle : options.huskedTitle);
   if (liveHusk?.stamped === true) {
@@ -1761,7 +1761,7 @@ export async function handleSetStage(
     return;
   }
   const lines = [
-    `Design unit:        ${slug}`,
+    `Design unit:      ${slug}`,
     `Current Workflow: ${result.stage}`,
   ];
   if (result.advanced) lines.push("Next Action:      [begin current workflow]");
@@ -1820,7 +1820,7 @@ export async function handleFinalizeStage(
     refuse(result.reason, result.refusal);
     return;
   }
-  const lines = [`Design unit:   ${slug}`, `Fire-point:  ${result.firePoint}`];
+  const lines = [`Design unit: ${slug}`, `Fire-point:  ${result.firePoint}`];
   if (result.workClass !== null) lines.push(`Class:       ${result.workClass}`);
   if (result.taskList !== null) lines.push(`Task List:   ${result.taskList}`);
   if (result.nextAction !== null) lines.push(`Next Action: ${result.nextAction}`);
@@ -1872,8 +1872,8 @@ export async function handleRepointDesign(
     return;
   }
   p.note(
-    [`Design unit: ${slug}`, `Design:    ${result.design}`, `Meta:      ${result.metaPath}`,
-      ...(result.removedDraft === undefined ? [] : [`Removed:   ${result.removedDraft}`])].join("\n"),
+    [`Design unit: ${slug}`, `Design:      ${result.design}`, `Meta:        ${result.metaPath}`,
+      ...(result.removedDraft === undefined ? [] : [`Removed:     ${result.removedDraft}`])].join("\n"),
     "Design repointed",
   );
   p.outro("Done.");

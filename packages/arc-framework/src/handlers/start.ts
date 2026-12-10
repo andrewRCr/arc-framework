@@ -450,9 +450,9 @@ async function createNew(
   p.note(
     [
       `Design unit: ${r.wuName}`,
-      `Branch:    ${branch}`,
-      `Worktree:  ${r.worktreePath}`,
-      `Meta:      ${materializeArcPath(r.worktreePath, projectActiveMetaPath(r.wuName))}`,
+      `Branch:      ${branch}`,
+      `Worktree:    ${r.worktreePath}`,
+      `Meta:        ${materializeArcPath(r.worktreePath, projectActiveMetaPath(r.wuName))}`,
     ].join("\n"),
     "Spawned",
   );
@@ -676,7 +676,7 @@ async function graduate(
       return;
     }
     p.note(
-      [`Design unit: ${wuName}`, `Branch:    ${result.branch}`, `Meta:      ${result.metaPath}`].join("\n"),
+      [`Design unit: ${wuName}`, `Branch:      ${result.branch}`, `Meta:        ${result.metaPath}`].join("\n"),
       "Graduated (in place)",
     );
     reportAdvisories(result.outcome);
@@ -761,9 +761,9 @@ async function graduate(
   p.note(
     [
       `Design unit: ${wuName}`,
-      `Branch:    ${result.branch}`,
-      ...(result.worktreePath === undefined ? [] : [`Worktree:  ${result.worktreePath}`]),
-      `Meta:      ${result.metaPath}`,
+      `Branch:      ${result.branch}`,
+      ...(result.worktreePath === undefined ? [] : [`Worktree:    ${result.worktreePath}`]),
+      `Meta:        ${result.metaPath}`,
     ].join("\n"),
     "Graduated",
   );
@@ -860,7 +860,7 @@ async function resume(wuName: string, opts: StartOptions, ctx: ArmContext): Prom
     }
     p.note([
       `Design unit: ${wuName}`,
-      `Meta:      ${result.metaPath}`,
+      `Meta:        ${result.metaPath}`,
       "",
       `After the pointer removal lands, continue: git checkout ${result.branch} && `
         + `arc design-unit reconcile ${wuName} --apply --json`,
@@ -914,7 +914,7 @@ async function resume(wuName: string, opts: StartOptions, ctx: ArmContext): Prom
     return;
   }
 
-  p.note([`Design unit: ${wuName}`, `Meta:      ${result.metaPath}`].join("\n"), "Resumed");
+  p.note([`Design unit: ${wuName}`, `Meta:        ${result.metaPath}`].join("\n"), "Resumed");
   reportAdvisories(result.outcome);
   p.outro("Done.");
 }

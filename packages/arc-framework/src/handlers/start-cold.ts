@@ -67,12 +67,12 @@ export async function runColdStartArm(
   }
 
   const r = outcome.value;
-  const lines = offBranch ? [`Design unit: ${r.wuName}`, `Checkout:  ${r.worktreePath}`] : [
+  const lines = offBranch ? [`Design unit: ${r.wuName}`, `Checkout:    ${r.worktreePath}`] : [
     `Design unit: ${r.wuName}`,
-    `Branch:    ${r.branch}${r.cutFromBase ? ` (cut off protected base ${r.cutFromBase})` : ""}`,
-    `Meta:      ${await workItemArtifactPath(r.worktreePath, r.wuName, "meta", { kind: "active" }, null)}`,
+    `Branch:      ${r.branch}${r.cutFromBase ? ` (cut off protected base ${r.cutFromBase})` : ""}`,
+    `Meta:        ${await workItemArtifactPath(r.worktreePath, r.wuName, "meta", { kind: "active" }, null)}`,
   ];
-  if (r.origin) lines.push(`Origin:    ${r.origin}`);
+  if (r.origin) lines.push(`Origin:      ${r.origin}`);
   if (r.passthrough) {
     lines.push(
       `Spec input (${r.passthrough.kind}): ${r.passthrough.value}`,

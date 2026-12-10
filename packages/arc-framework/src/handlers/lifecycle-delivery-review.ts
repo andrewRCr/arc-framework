@@ -578,13 +578,13 @@ async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestComma
   } else {
     const lines = [
       `Design unit: ${result.locus.workUnit}`,
-      `Candidate: ${result.locus.candidateId}`,
-      `Locus:     ${result.locus.locus}`,
+      `Candidate:   ${result.locus.candidateId}`,
+      `Locus:       ${result.locus.locus}`,
     ];
     if (result.designExport?.overwritten === true) lines.push(`Replaced design review copy: ${result.designExport.path}`);
     if ("operation" in result && result.operation === "convergence") {
-      lines.push(`Scope:     ${result.scope}`);
-      lines.push(`Evidence:  ${result.verificationEvidenceRef}`);
+      lines.push(`Scope:       ${result.scope}`);
+      lines.push(`Evidence:    ${result.verificationEvidenceRef}`);
     }
     p.note(lines.join("\n"), result.status === "unchanged" ? "Candidate unchanged" : "Candidate attested");
     p.outro("Done.");
@@ -740,7 +740,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
       process.stdout.write(`${JSON.stringify(result)}\n`);
     } else {
       p.note(
-        `Design unit: ${target}\nLocus:     ${result.boundary.locus}\nNext:      ${result.boundary.nextAction.command}`,
+        `Design unit: ${target}\nLocus:       ${result.boundary.locus}\nNext:        ${result.boundary.nextAction.command}`,
         "Submission unchanged",
       );
     }
@@ -779,7 +779,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     process.stdout.write(`${JSON.stringify(result)}\n`);
     return;
   }
-  reportOutcome("Integrating", [`Design unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome("Integrating", [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 /** Refuse ordinary reopen as missing delivery evidence. */

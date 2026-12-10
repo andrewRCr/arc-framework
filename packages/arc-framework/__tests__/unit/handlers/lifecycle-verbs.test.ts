@@ -819,7 +819,7 @@ describe("handleMaterialize", () => {
     expect(mockSpinnerStart).toHaveBeenCalledWith("Spawning materialize worktree...");
     expect(mockSpinnerStop).toHaveBeenCalledWith("Worktree ready.");
     expect(mockNote).toHaveBeenCalledWith(
-      expect.stringContaining("Worktree:  /repos/myrepo-feat-foo"),
+      expect.stringContaining("Worktree:    /repos/myrepo-feat-foo"),
       "Materialized",
     );
     expect(mockNote).toHaveBeenCalledWith(
@@ -855,7 +855,7 @@ describe("handleMaterialize", () => {
     expect(mockSpinnerStart).toHaveBeenCalledWith("Materializing in place...");
     expect(mockSpinnerStop).toHaveBeenCalledWith("Materialize complete.");
     expect(mockNote).toHaveBeenCalledWith(
-      expect.stringContaining("Worktree:  /repo"),
+      expect.stringContaining("Worktree:    /repo"),
       "Materialized (in place)",
     );
     expect(mockNote).toHaveBeenCalledWith(
