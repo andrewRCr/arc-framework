@@ -787,6 +787,7 @@ const EXACT: Array<{ sense: string; file: string; includes: string }> = [
   { sense: "the row kind `arc locus --json` prints", file: `${PKG}arc/system/methods/assess-start-readiness.md`, includes: "to be a `work-unit` whose" },
   { sense: "the personal inbox's two section names", file: ".arc/reference/strategies/arc/strategy-planning-module.md", includes: "Live capture in Errand or Work Unit" },
   { sense: "the personal inbox's two section names", file: `${PKG}arc/reference/strategies/arc/strategy-planning-module.md`, includes: "Live capture in Errand or Work Unit" },
+  { sense: "an ADR naming the command it renames", file: ".arc/reference/adr/adr-021-introduce-errand-work-class.md", includes: "in place of `arc wu reconcile`" },
   { sense: "a captured hosted review, kept as received", file: `${PKG}__tests__/fixtures/coderabbit-hosted/actionable-findings-v1-review-body.txt`, includes: "" },
   { sense: "a retired template's old install path, which the update test replays removing", file: `${PKG}__tests__/integration/update.test.ts`, includes: 'const old = "reference/templates/arc/work-unit/template-pull-request.md"' },
   { sense: "test-first naming the approach beside the renamed method", file: ".arc/reference/strategies/arc/strategy-task-list-formatting.md", includes: "assessment selects test-first for this work" },
@@ -822,7 +823,8 @@ const KEPT_INBOX_TESTS: Record<string, string> = {
 
 /** ADRs whose old inbox names sit in dated statements of what was true then. */
 const DATED_INBOX_ADRS = ["adr-012-adopt-unified-user-directory-model.md", "adr-019-work-unit-lifecycle-reform.md",
-  "adr-021-introduce-errand-work-class.md", "adr-022-managed-operational-state-documents.md"];
+  "adr-021-introduce-errand-work-class.md", "adr-022-managed-operational-state-documents.md",
+  "adr-044-name-file-families-by-type-and-qualifier.md"];
 
 /** ADRs whose old workflow names sit in dated statements or revision-pinned paths. */
 const DATED_WORKFLOW_ADRS = ["adr-008-decompose-framework-into-core-and-pm-layers.md",
