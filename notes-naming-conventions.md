@@ -1,5 +1,25 @@
 # Notes: Naming Conventions
 
+## Contents
+
+- Plan and rules
+    - [Neighboring units](#neighboring-units)
+    - [Capture dispositions](#capture-dispositions)
+    - [Execution rules](#execution-rules)
+    - [Rename family checklist](#rename-family-checklist)
+    - [ADR number](#adr-number)
+- Execution record
+    - [Deferred review](#deferred-review)
+    - [Existing uses of the new terms](#existing-uses-of-the-new-terms)
+    - [Enumerations](#enumerations)
+- Scripts and the landing
+    - [Leftover-term check](#leftover-term-check)
+    - [Landing step](#landing-step)
+- Review records
+    - [Design review](#design-review)
+    - [Spec review](#spec-review)
+    - [Task-list review](#task-list-review)
+
 ## Neighboring units
 
 Where the concerns this unit leaves out are held, as recorded when the design was settled (2026-12-01):
@@ -166,48 +186,11 @@ task, and the inboxes at task 2.3, which carries their plain mentions (§ Execut
 
 ## Deferred review
 
-The Owner's direction, 2026-12-09 at 7:06 am CT: "you can batch all non-verification phases under deferred review (As per
-the protocol), with atomic commits as you go where viable; use /delegate where applicable". The deferred range is
-Phases 1–5 (tasks 1.1–5.5); task 6.1 keeps its own stop. Each task's work commits as it completes, without `--close`,
-and the tasks stay open until the range's approval closes them by the commits below. Pushes are not part of the
-direction, so each phase close's Windows and macOS run is owed until a push is approved. Tasks 3.1 and 3.5 each end a
-session (§ Execution rules 8), so the range resumes in a fresh session from this section.
-
-On 2026-12-10 at 7:58 am CT the Owner confirmed the range on the same terms: "I do approve the whole range, and using
-/delegate where applicable with atomic commits as you go under deferred review". It was read as approval to run the rest
-of the range, so the closes below still wait for the range's report, and pushes still need their own approval.
-
-On 2026-12-10 at 11:34 am CT the Owner approved pushing the branch once 5.5 passes, and one Windows and macOS run over
-Phases 3 to 5 ("great. yes, go ahead"). It approved no close and no later push.
-
-| Task | Commits                    | Close                                                                      |
-| ---- | -------------------------- | -------------------------------------------------------------------------- |
-| 1.1  | none                       | `arc task close 1.1.a 1.1.b 1.1.c 1.1.d --state-only`                      |
-| 1.2  | `3445bf2408`               | `arc task close 1.2 --commit 3445bf2408`                                   |
-| 1.3  | `54e48c27fe`, `b8216fc208` | `arc task close 1.3.a 1.3.b 1.3.c --commit 54e48c27fe --commit b8216fc208` |
-| 1.4  | `c18ebf3c91`               | `arc task close 1.4.a 1.4.b --commit c18ebf3c91`                           |
-| 1.5  | `0a9a3400ee`, `3422d4de83` | `arc task close 1.5.a 1.5.b 1.5.c --commit 0a9a3400ee --commit 3422d4de83` |
-| 1.6  | `d63a1fdce9`               | `arc task close 1.6.a 1.6.b --commit d63a1fdce9`                           |
-| 1.7  | none                       | `arc task close 1.7 --state-only`                                          |
-| 2.1  | none                       | `arc task close 2.1 --state-only`                                          |
-| 2.2  | `151e916ee4`               | `arc task close 2.2 --commit 151e916ee4`                                   |
-| 2.3  | `4679129d4f`               | `arc task close 2.3.a 2.3.b 2.3.c --commit 4679129d4f`                     |
-| 3.1  | `08d5e6c696`               | `arc task close 3.1 --commit 08d5e6c696`                                   |
-| 3.2  | `eeda6a995d`               | `arc task close 3.2 --commit eeda6a995d`                                   |
-| 3.3  | `7f84a998a1`               | `arc task close 3.3 --commit 7f84a998a1`                                   |
-| 3.4  | `465058e1c3`               | `arc task close 3.4 --commit 465058e1c3`                                   |
-| 3.5  | `5ee2a6ef06`               | `arc task close 3.5 --commit 5ee2a6ef06`                                   |
-| 3.6  | none                       | `arc task close 3.6 --state-only`                                          |
-| 4.1  | `2acf47050b`               | `arc task close 4.1 --commit 2acf47050b`                                   |
-| 4.2  | `0a168d8502`               | `arc task close 4.2.a 4.2.b --commit 0a168d8502`                           |
-| 4.3  | `033bc5e05f`, `714e0e3765` | `arc task close 4.3.a 4.3.b 4.3.c --commit 033bc5e05f --commit 714e0e3765` |
-| 4.4  | `a89615e4b6`               | `arc task close 4.4 --commit a89615e4b6`                                   |
-| 4.5  | `6447a7c2ab`               | `arc task close 4.5.a 4.5.b 4.5.c --commit 6447a7c2ab`                     |
-| 5.1  | `f712d9d002`               | `arc task close 5.1 --commit f712d9d002`                                   |
-| 5.2  | `7aa8b9c3f7`               | `arc task close 5.2 --commit 7aa8b9c3f7`                                   |
-| 5.3  | `c87b98541d`               | `arc task close 5.3.a 5.3.b 5.3.c --commit c87b98541d`                     |
-| 5.4  | none                       | `arc task close 5.4.a 5.4.b 5.4.c --state-only`                            |
-| 5.5  | none                       | `arc task close 5.5 --state-only`                                          |
+Phases 1–5 ran under deferred review, with a commit for each task. The Owner gave the direction on 2026-12-09 at 7:06 am
+CT ("you can batch all non-verification phases under deferred review … with atomic commits as you go where viable; use
+/delegate where applicable") and confirmed the range on 2026-12-10 at 7:58 am CT. On 2026-12-10 the Owner also approved
+one push with the platform run for Phases 3 to 5 (11:34 am CT, "great. yes, go ahead") and, after the range's report,
+the closes of tasks 1.1–5.5 (11:57 am CT). Each task's outcome names its commits.
 
 **Phases 1 and 2's platform run.** The branch is pushed at `4679129d4f`, and CI run `48556066078` takes both phases'
 files on Windows and macOS (rule 11); its result goes in the range's report, read against `main`'s nightly results by
@@ -250,25 +233,6 @@ same pass and skip counts as the check's own shards. Tasks 3.1–3.5 are covered
 **At the next merge of `main`,** #1501 conflicts in `lib/handoff/restate-candidates.ts`: `guidance.ARC` reports that it
 removes the `identity` input from the guard whose error this branch rewords. Check its suggested resolution against the
 code then.
-
-**A fresh session after 3.1 and 3.5 is not needed** unless a session compacted before the commit: a seed takes its load
-set from the build that writes it, so one written after the rebuild names the moved paths.
-
-**Operating notes for the range.**
-
-- Scratch tools, untracked in `packages/arc-framework/.scratch/` and run from that folder: `leftover-check.mts` (the
-  check, as in § Leftover-term check); `assign-sites.py <check --terms path --json output>` (assigns segment 2's sites to
-  tasks and writes `sites-<task>.tsv` into `$SITES_DIR`); `occurrences.py [git diff args]` (rule 4's occurrence list,
-  run from the repository root); `install-hashes.mts [--write <entries>]` (rule 6's manifest hashes);
-  `kept-guard.mts [<rev>]` (comments, test titles and whitespace-free literals unchanged since a revision);
-  `brief-pattern.txt` (a builder brief to adapt).
-- Hold `.scratch/` outside the checkout during a routed integration or file run, and edit nothing in the checkout until
-  it ends: a captured root stages untracked files (capture `8e5ce019`), and an edit mid-run leaves a shard unable to
-  run.
-- After each batch, run the changed integration and end-to-end test files by name and
-  `arc check run test:integration:content --range`, beside `arc check increment` and the related tests; at a phase
-  close, run the whole end-to-end tier, since `--changed` selects end-to-end tests by changed test files.
-- Lint the notes and task list before `arc save`, and save only on a clean result.
 
 ## Leftover-term check
 
