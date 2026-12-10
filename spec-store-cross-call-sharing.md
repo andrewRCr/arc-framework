@@ -29,8 +29,8 @@ fan-out budget. Nothing fails today when a command gets slower.
 
 Measured on 2026-12-09 at `1c28661657` with the built CLI in a checkout holding a current work unit: Linux, 20
 registered checkouts, three runs each. Git processes are counted from Git's own trace (`GIT_TRACE2_EVENT`, top-level
-processes). Load average was 2.6 to 9.2, with other sessions running. The handoff row is from 2026-12-10, measured the
-same way at a load average of about 2.5, with three runs timed and two counted.
+processes). Load average was 2.6 to 9.2, with other sessions running. The handoff row is from 2026-12-10 at
+`71bd1cb8d0`, measured the same way: three runs timed at a load average of about 3, and three counted.
 
 | Command                               | Wall time   | Git starts | Bar |
 | ------------------------------------- | ----------- | ---------- | --- |
@@ -40,7 +40,7 @@ same way at a load average of about 2.5, with three runs timed and two counted.
 | `arc locus`                           | 3.10–3.48 s | 114        | 1 s |
 | `arc status --session-init --json`    | 13.1–17.0 s | 572–815    | 2 s |
 | `arc agenda session-init --json`      | 14.9–15.4 s | 582–583    | 2 s |
-| `arc status --session-handoff --json` | 7.8–8.3 s   | 207        | 2 s |
+| `arc status --session-handoff --json` | 3.17–3.20 s | 134–135    | 2 s |
 
 Batched point reads (ADR-043) already cut session start's two per-item reconcile loops, and session start in a unit's
 checkout no longer runs the stale-worktree sweep, the orphan-branch sweep or paused work, so its starts fell from 1,995
@@ -66,11 +66,8 @@ Session start's 572 starts are 300 tip listings (`for-each-ref`), 120 object rea
   call takes `withRefLocks` and re-reads the ref before finding it unchanged.
 - **Two remote round trips** cost session start a fixed 0.55 s: the pull's `fetch` and the code remote's
   `ls-remote --heads` under `readRemoteHeadSnapshot`.
-- **The handoff probe reads every change in the store.** When the same person wrote the last handoff,
-  `deriveStoreRestateCandidates` (`lib/handoff/restate-store.ts`) asks `store.changes` for every change since it and
-  uses only those to the unit's task list and notes. On this repository's store at `b4ba075a72` that scan took 21.5 s,
-  and 0.28 s when limited to those two records, with the same entries used. In a checkout without the faster replay it
-  ran for over nine minutes.
+- **Handoff repeats the same reads.** Of 135 starts in one run of `arc status --session-handoff --json` at `71bd1cb8d0`,
+  65 were object readers and 35 tip listings.
 
 ### Growth with the store
 
@@ -168,8 +165,6 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **A projection's long catch-up.** On a 2,000-unit store a 1,500-commit catch-up takes minutes; it is the case a
   projection rebuild answers.
 - **The review commands' reads** (`arc review local prepare`, `attest` and their movement checks).
-- **The handoff scan's own fix.** Limiting `deriveStoreRestateCandidates`' change scan to the unit's task list and notes
-  is a separate change. It lands before this design sets the handoff probe's bounds (§ 9).
 - **Delivery.** `deliveryPosition` keeps its own stores and movement checks. The one change in delivery code is the
   landing fetch's empty refmap (§ 2.3).
 - **The tracked-state guard's repeats.** The start hook's check (`findTrackedStateRefusal`), the check at each store a
@@ -197,9 +192,9 @@ against it. Every part names the shipped code it composes; behavior not named as
 - **Records decoded and blobs parsed:** its row's exact count at each store size, not equal at both, since each unit is
   still decoded and parsed. The check counts decodes by decode key, content parses by blob and record kind or check, and
   metadata parses by blob, each from its own event (§ 1.3). Each one in the measured run counts toward its row.
-- **Exact, not at most.** A count below its row fails as one above it does, so a run that skips work does not pass as a
-  faster one, whichever part it skipped. A change that makes a command do less lowers its row in the same diff. The
-  evidence of § 1.3 is still needed: an exact count cannot show that the run its row was set from did all its work.
+- **Exact, not at most.** A count below its row fails as one above it does, so a run that skips counted work does not
+  pass as a faster one. A change that makes a command do less lowers its row in the same diff. The evidence of § 1.3 is
+  still needed: an exact count cannot show that the run its row was set from did all its work.
 - **Steady first.** Exact rows need repeatable counts. Before the rows block, five measured runs of each case give the
   same counts, on a development machine and in CI's `e2e` job (§ 9). A count that varies is traced and made steady; one
   that cannot be comes back as a design amendment, not as a margin. In the runs of § Where commands stand,
@@ -255,9 +250,7 @@ bar names), current unit, active and backlog units, dependency edges and persona
   `planProjectionRebuild` when the window does not resolve, and a rebuild ends `ready` at the same version.
 - **A handoff baseline 250 store writes behind,** other units' writes among them, so neither the freshness note's window
   nor the handoff probe's is empty. Inside it the current unit closes a task and changes its notes, and the handoff's
-  commit is in the fixture's Git history. One identity owns the current unit, wrote its handoff and runs the check:
-  today the handoff probe reads every change only when the unit's Owner at that handoff is the person asking
-  (`readAnchorOwner`).
+  commit is in the fixture's Git history.
 - **A current unit in a cohort** whose document changes inside that window, since the freshness note reads the cohort
   only for a unit that names one (`unitOwners`) and that case costs more.
 
@@ -285,15 +278,16 @@ its event. The functions named are the known ones, not a complete list.
 The test subscribes by preloading a module into the CLI's process. No handler is called in-process, and no environment
 switch is added to shipped code.
 
-**What a measured run must show.** A faster run that skipped work does not pass. A run passes only when it shows that
-each part it measures ran to completion. The evidence is whole: it is compared with everything the fixture seeded for
-that part, never with a sample or a count above zero:
+**What a measured run must show.** A run passes only when it shows that each part it measures ran to completion. That a
+part did its work correctly is for the functional suites to show:
 
 - the start hook's projection start ended `ready` (the hook ignores the result today);
 - in the two session-start commands, the pull's event names exactly the refs the fixture's remote holds, history refs
   aside, and carries no notice. A ref the merge then held back (`captureLifecycleHolds`) is still named, and raises a
-  notice. The pull's own result cannot show a merge: the fixture's tips are equal, and `pullRemote` reports `noop` both
-  for a merge that changed nothing and for a fetch that never merged;
+  notice. The names show that the merge ran, not that this fetch brought each ref, since the warm-up's pull leaves its
+  tracking refs behind; `store-ref-fetch.test.ts` covers what a fetch brings. The pull's own result cannot show a merge:
+  the fixture's tips are equal, and `pullRemote` reports `noop` both for a merge that changed nothing and for a fetch
+  that never merged;
 - the command's own work, shown in its output from records the fixture seeds for it:
     - `arc status --session-init --json`: the envelope's reconcile slot carries the seeded renames;
     - `arc agenda session-init --json`: the agenda resumes the intended unit, and its freshness note lists the seeded
@@ -435,7 +429,7 @@ sooner: the command's own store write, or a fetch from the store's remote.
   not fetched. It costs the fetch, as today, and a second capture and its decodes. It stops the command when the same
   pull brings another change, or another process writes the store before it settles: in a command that pulled at its
   start, only a change made in those seconds; in one that did not (`arc locus`, the handoff probe), whenever the remote
-  is ahead. The cost is one rerun, which finds the history already here.
+  is ahead. The cost is one rerun.
 - **No other bound path is known to.** Session start's and the handoff's probes report and offer (§ 2.9), session
   start's own pull runs before the session opens, the compaction seed only takes the version (`emitCompactionSeed`
   accepts `Pick<Store, "version">`), and delivery's fetch moves neither namespace (below). The session's own keeper
@@ -524,8 +518,8 @@ says to run the command again. The rerun opens its session on the new location.
 - **A stated limit.** The checks compare locations, so a store moved out and back to the same path between two of them
   is not seen, as today's check sees only whether the directory is there (`storeDirectoryVanished`). The report then
   describes the departed copy, and a version retained in it may not resolve. It needs two layout moves inside one
-  command, so it is expected very rarely, and running the command again reads the current store. Closing it would take
-  comparing the directory itself and not only its path.
+  command, so it is expected very rarely, and running the command again reads the current store. Closing it would take a
+  mark that every layout move changes.
 - **The whole command stops.** A probe turns a thrown error into its own failure (`safeProbe`), and the locus frame
   reads a refused version as none (`readDerivedLocusStateSnapshot`), so a probe's result cannot carry the refusal out.
   The handle keeps a move that any of its sessions finds, every later read through it refuses, and the command exits
@@ -622,11 +616,11 @@ session keeps its own per-call memo (`HistoricalReadMemo`), and what it replays 
 covers the store's own decoding and parsing, not a caller that parses the content of one record it read.
 
 - **Decodes kept for the session.** A decoded record, a validated excluded record and a decoded archived folder are each
-  kept for the session and served to every read whose decode key is the same. What is kept is the outcome as
-  `decodeRecord` decided it, whether a record or a diagnostic, and neither is turned into the other. Only an outcome
-  decoded from blobs the read acquired is kept: where an object is missing or is not a blob, the read answers as it does
-  today, and that answer is neither kept nor counted as a decode. Each call still acquires its trees and blobs through
-  the reader, so a read whose object has gone missing fails as it does today, also after the reader reopens.
+  kept for the session and served to every read whose decode key is the same. What is kept is whatever the decode
+  returned, unchanged, including nothing. Only an outcome decoded from blobs the read acquired is kept: where an object
+  is missing or is not a blob, the read answers as it does today, and that answer is neither kept nor counted as a
+  decode. Each call still acquires its trees and blobs through the reader, so a read whose object has gone missing fails
+  as it does today, also after the reader reopens.
 - **The decode key** is everything the outcome depends on: the reference, the content blob, the metadata blob, the
   stored path, the conflicts passed in, the placement override, the mode (point read, listing or validation only) and
   the source (live or at a version). Blob and kind are not enough: `readRefContent` tolerates a failed parse on a point
@@ -891,8 +885,8 @@ Build order:
 2. The read session (§ 2), reads sized by need (§ 3), former names (§ 4) and identity by composition (§ 2.10).
 3. The unit-scoped user-reference slot (§ 5), the pull's skip (§ 6) and the supplied checkout observation (§ 7).
 4. The ref-update session and its Windows report (§ 8).
-5. The rows and time bounds set from the fixture's measurements, once the counts are steady (§ 1.1) and the handoff
-   scan's fix has landed (§ Non-Goals), and the two decision records below.
+5. The rows and time bounds set from the fixture's measurements, once the counts are steady (§ 1.1), and the two
+   decision records below.
 
 Review chunks: the check and fixture; the read session with reads sized by need and identity; former names; session
 start's report scope with the supplied checkout observation; the pull's skip; the ref-update session.
@@ -990,9 +984,9 @@ scope awaits it before removing directories (§ 8, condition 4).
 ### Testing
 
 - **The check** (§ 1), its fixture builder's own test, and the timing cases' assertions; a count below its row fails as
-  one above it does; a ref the merge holds back fails the run, and so does a pull that leaves out a family of refs; a
-  replay's content reads are counted; a session built without its decode cache fails the decode rule while the parse
-  counts hold; a long-idle checkout whose window does not resolve rebuilds and fails its case.
+  one above it does; a ref the merge holds back fails the run; a replay's content reads are counted; a session built
+  without its decode cache fails the decode rule while the parse counts hold; a long-idle checkout whose window does not
+  resolve rebuilds and fails its case.
 - **The read session:** reads from one capture start no Git process; writes through the view throw; a write through the
   handle ends the session, and the next read opens a new one that sees the write; a review read whose history is missing
   pulls through the handle, and a handoff read through the sync port, and each succeeds on a new session; a pull that
