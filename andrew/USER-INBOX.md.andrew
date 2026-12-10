@@ -5426,3 +5426,20 @@
   that read a changed chunk.
 - _Captured during:_ `chunk-scope-binding`'s draft design, 2026-12-09, on `project-manager.ARC`'s route-out check.
 
+### `[ ]` **Keep a work unit's charter fixed, and show every cut against it**
+- _Created:_ `2026-12-10`
+- _Id:_ `fe3907a3`
+
+- _Observation:_ a unit's purpose sits in the draft its session reworks, so each cut is judged against the latest wording
+  and not against what the unit was started for. Read through the store on 2026-12-10, the purpose had been rewritten
+  in all ten live units checked; many rewrites were the Owner's and sound, and one quoted the text it replaced. An audit
+  of 488 review findings the same day graded 42 actions as dropping or narrowing behavior: 41 were shown as `FIX`, and 32
+  named no home. The Owner, 7:54 am CT: "a user ends up approving what seem like well reasoned cuts and deferrals and not
+  realizing until later that the resulting work isn't actually achieving what it was started for".
+- _Approach:_ keep the purpose, problem and success signal as first approved, changed only by the Owner's decision, with
+  the earlier text kept. Give a disposition set a way to say that behavior is cut, with the loss and its home. Have an ask
+  that cuts, defers, narrows or splits show the charter and what has gone since the start. Give the planning reviewer the
+  original charter and one more question: if this shipped as written, would the original problem be solved? Design it
+  with `3e54ee3d`, which checks that each route-out lands.
+- _Captured during:_ project-manager.ARC, with the Owner, 2026-12-10; an interim in-force line carries the rule
+
