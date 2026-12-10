@@ -79,4 +79,4 @@ exist yet, so it never overwrites anyone's content.
 
 ---
 
-[between-design-units]: ../system/workflows/arc/session-lifecycle/session-handoff.md#between-wus-handoff-path
+[between-design-units]: ../system/workflows/arc/session-lifecycle/session-handoff.md#handoff-path-between-design-units

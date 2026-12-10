@@ -21,7 +21,7 @@ describe("prepublication workflow boundary", () => {
         "utf8",
       );
 
-      expect(integrate).not.toContain("arc review pre-publication <wu>");
+      expect(integrate).not.toContain("arc review pre-publication <design-unit>");
       expect(integrate).toContain("**When to use:** `arc view meta` shows `**State:** Integrating`");
       expect(integrate).toContain("### 1) Push the branch and open the PR");
       const reviewIteration = integrate.indexOf("### 2) Review iteration");
@@ -39,8 +39,8 @@ describe("prepublication workflow boundary", () => {
         resolve(root, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"),
         "utf8",
       );
-      expect(prepare).toContain("# Workflow: Prepare Work Unit for Publication");
-      expect(prepare).toContain("arc review pre-publication <wu>");
+      expect(prepare).toContain("# Workflow: Prepare Design Unit for Publication");
+      expect(prepare).toContain("arc review pre-publication <design-unit>");
       expect(prepare).toContain("arc review local prepare -");
       expect(prepare).toContain("arc publish {name} --json");
       expect(prepare).not.toContain("gh pr create");
@@ -56,7 +56,7 @@ describe("prepublication workflow boundary", () => {
       ]);
       const entry = prepare.indexOf("arc delivery entry inspect -");
       const privateCandidates = prepare.indexOf("Prepare private delivery candidates", entry);
-      const review = prepare.indexOf("arc review pre-publication <wu>", privateCandidates);
+      const review = prepare.indexOf("arc review pre-publication <design-unit>", privateCandidates);
       expect(entry).toBeGreaterThan(-1);
       expect(prepare).toContain('{"entryMode":"prepublication"}');
       expect(privateCandidates).toBeGreaterThan(entry);
@@ -216,7 +216,7 @@ describe("prepublication workflow boundary", () => {
 
       expect(verification).toContain("    - verification-review");
       expect(verification).not.toContain("    - adversarial-review");
-      expect(verification).toContain("verification-review:\n  scope:\n    kind: work-unit");
+      expect(verification).toContain("verification-review:\n  scope:\n    kind: design-unit");
       expect(verification).toContain("Without a Delivery Plan:");
       expect(verification).toContain("criteria: task list's complete flat Success Criteria section");
       expect(validateCriteria).toMatch(softWrappedProse("open the upstream design/spec artifact"));
@@ -227,7 +227,7 @@ describe("prepublication workflow boundary", () => {
       expect(verification).toMatch(softWrappedProse("Present-tense architecture and completion claims distinguish"));
       expect(verification).toMatch(softWrappedProse("Every deferred part of original intent"));
       expect(verification).toMatch(softWrappedProse("member-scope verification tasks"));
-      expect(verification).toMatch(softWrappedProse("sole terminal work-unit verification task"));
+      expect(verification).toMatch(softWrappedProse("sole terminal design-unit verification task"));
       expect(verification).not.toMatch(softWrappedProse("without becoming additional verification tasks"));
       expect(taskLoop).toContain("    - verification-review");
       expect(taskLoop).not.toContain("    - adversarial-review");
@@ -300,7 +300,7 @@ describe("prepublication workflow boundary", () => {
       expect(publication).toMatch(softWrappedProse("Do not supply `designReference`"));
       expect(publication).toContain("multi-member");
       expect(publication).toContain("one-member");
-      expect(delivery).toMatch(softWrappedProse("scope is the work-unit ID"));
+      expect(delivery).toMatch(softWrappedProse("scope is the design-unit ID"));
     }
   });
 
@@ -388,7 +388,7 @@ describe("prepublication workflow boundary", () => {
           : "system/workflows/arc/process-task-loop.md"), "utf8"),
       ]);
 
-      const cleanup = indexOfSoftWrappedProse(verification, "Before the Candidate exists, clean the WU content");
+      const cleanup = indexOfSoftWrappedProse(verification, "Before the Candidate exists, clean the design-unit content");
       const selfReview = verification.indexOf("[code-author-check]");
       const mergeChecks = verification.indexOf("arc check gate merge --force");
       const attest = verification.indexOf("arc attest {name} --json");

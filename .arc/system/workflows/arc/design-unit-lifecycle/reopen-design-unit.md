@@ -1,30 +1,30 @@
 ---
-purpose: Withdraw an Integrating work unit back to Active task execution or Candidate preparation.
+purpose: Withdraw an Integrating design unit back to Active task execution or Candidate preparation.
 audience: agent
 ---
 
-# Workflow: Reopen Work Unit
+# Workflow: Reopen Design Unit
 
-Pull a work unit out of public integration back to private work — the inverse of the publication transition in
+Pull a design unit out of public integration back to private work — the inverse of the publication transition in
 [`prepare-design-unit.md`][prepare]. A `set-phase`-only move (`Integrating → Active`, no location move and no branch
 rotation — the working branch keeps the `<type>/` prefix it took at activation) that withdraws the open PR. An
 exact reopened-task input returns to execution; otherwise the ordinary destination is Candidate preparation.
 
-**When to use:** A WU sits in `**State:** Integrating` (PR open, awaiting review), but it needs substantial rework
-before it can merge — a reviewer requested changes large enough to leave public review for, or a problem surfaced
+**When to use:** A design unit sits in `**State:** Integrating` (PR open, awaiting review), but it needs substantial
+rework before it can merge — a reviewer requested changes large enough to leave public review for, or a problem surfaced
 that needs private convergence. Withdrawing returns it to Candidate-bearing `Active` and pulls the PR out of review.
 
 > [!NOTE]
 > **PR already merged?** `reopen` refuses a merged PR (the `pr-unmerged` guard) — backing out merged work is a new
-> origin-linked follow-up WU, not a reopen. See § Related workflows.
+> origin-linked follow-up design unit, not a reopen. See § Related workflows.
 
 ---
 
 ## Prerequisites
 
-- In the checkout `arc locus` resolves to the WU, on its linked work branch
+- In the checkout `arc locus` resolves to the design unit, on its linked work branch
 - `arc view meta` shows `**State:** Integrating`
-- The WU's PR is open and **not merged** (a draft PR still qualifies; a merged PR does not)
+- The design unit's PR is open and **not merged** (a draft PR still qualifies; a merged PR does not)
 - The canonical task list has exactly the intended shape: a found executable cursor for `--task`, or
   `no-open-task` when reopening directly to Candidate preparation
 
@@ -72,8 +72,8 @@ with the exact corrective boundary.
 The executor then fires the `reopen` edge: flips `**State:** Integrating → Active`, clears the now-stale integration
 `**Next Action:**` pointer, and fires the `withdraw-pr` side-effect — `gh pr close` (default) or
 `gh pr ready --undo` (`--keep-pr`). Without `--task`, `Current Workflow` returns to `prepare-work-unit`. With an
-exact `--task`, the transition sets `Current Workflow` to `process-task-loop`, returning the Active work unit to task
-execution. `{name}` defaults to the current checkout's WU. Candidate currentness remains mandatory before
+exact `--task`, the transition sets `Current Workflow` to `process-task-loop`, returning the Active design unit to task
+execution. `{name}` defaults to the current checkout's design unit. Candidate currentness remains mandatory before
 prepublication resumes; reopened task execution carries no review or publication authority from the stale Candidate.
 
 The PR's merge fact is resolved live against `gh` (never fabricated); the guard clears only a positively-unmerged
@@ -93,7 +93,7 @@ condition and retain the continuation command for retry. Proceed only after the 
 
 With `--task`, resume [`process-task-loop.md`](../process-task-loop.md) at the exact canonical cursor. When the final
 task closes, session init and recovery project `verify-work-unit` until Candidate attestation. Without `--task`, the
-already-closed WU is back in Candidate-bearing `**State:** Active`, which projects
+already-closed design unit is back in Candidate-bearing `**State:** Active`, which projects
 `sessionType: prepublication` and `workflow: prepare-work-unit`; return to [`prepare-design-unit.md`][prepare].
 Candidate currentness and review procedures account for head-changing fixes;
 never route from the cleared narrative `**Next Action:**` field.
@@ -102,7 +102,7 @@ never route from the cleared narrative `**Next Action:**` field.
 
 ## Next step
 
-Reopened execution, when selected, returns through work-unit verification and establishes a new Candidate root.
+Reopened execution, when selected, returns through design-unit verification and establishes a new Candidate root.
 Candidate preparation then resumes. When it settles, `arc publish` schedules public integration again and hands
 back to [`integrate-design-unit.md`][integrate].
 
@@ -112,8 +112,8 @@ back to [`integrate-design-unit.md`][integrate].
 - [`integrate-design-unit.md`][integrate] — the public integration phase this workflow withdraws from.
 - [`deactivate-design-unit.md`](deactivate-design-unit.md) — the other phase-axis reversal; Active → Planning (own-file
   precedent).
-- Backing out **merged** work has no reopen path: open a new origin-linked follow-up WU (its `**Origin:**` records the
-  continuation).
+- Backing out **merged** work has no reopen path: open a new origin-linked follow-up design unit (its `**Origin:**`
+  records the continuation).
 
 ---
 

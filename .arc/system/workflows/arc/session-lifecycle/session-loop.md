@@ -29,7 +29,7 @@ Each session follows the same rhythm: establish context, co-develop, preserve st
    increment at a time per [DEV-RULES.ARC][dev-rules-arc] § Task Execution.
 
 4. **Hand off.** When the session should end (see [When to End a Session](#when-to-end-a-session)), trigger the
-   [session-handoff workflow][session-handoff]. The agent writes the work unit's handoff — its session context and
+   [session-handoff workflow][session-handoff]. The agent writes the design unit's handoff — its session context and
    next action — with any unfinished context. Committing before handoff is recommended but at your discretion. Invoke
    via the `arc-handoff` skill or conversational request.
 
@@ -69,7 +69,7 @@ context recovery outperforms a degraded session with more raw history.
 
 ### Natural stopping points
 
-Complete a work unit, finish a logical phase, reach a clean commit point with no immediate next step — these are natural
+Complete a work item, finish a logical phase, reach a clean commit point with no immediate next step — these are natural
 session boundaries regardless of context state. Shorter, focused sessions with intentional handoffs produce better
 results than marathon sessions, even when context permits continuation. See [Session Operations
 Strategy][session-ops-strategy] § Focused Sessions for the reasoning.

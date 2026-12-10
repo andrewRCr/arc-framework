@@ -110,7 +110,7 @@ A dry run executes nothing, and a commit that changes the declaration runs every
 not only the files that commit touches; a check with `widen: false` keeps to its changed inputs. Install every tool
 those checks call before committing the declaration, or the pre-commit hook cannot run them.
 
-Each work unit runs in its own worktree, which starts with only what Git tracks, so prepare one for these checks:
+Each design unit runs in its own worktree, which starts with only what Git tracks, so prepare one for these checks:
 
 - Set `worktree.post_create` in `.arc/system/arc-config.yml` to the command that installs what the checks call, such as
   `npm ci`, then check it with `arc config validate`.
@@ -186,8 +186,8 @@ local file.
 - **PROJECT-PRD** — when the project's documented problem, scope, or principles shift. A
   pivot, a scope boundary redrawn, or a new constraint changes what work gets planned.
 <!-- arc:if pm.mode == arc-in-git -->
-- **Backlog stubs** — when a work unit's priority, commitment, or dependencies change. Stale backlog metadata
-  misguides next-work-unit discovery; `arc status --project` renders it live.
+- **Backlog stubs** — when a design unit's priority, commitment, or dependencies change. Stale backlog metadata
+  misguides discovery of the next design unit; `arc status --project` renders it live.
 <!-- arc:endif -->
 
 TECHNICAL-OVERVIEW evolves naturally alongside the code — update it when architectural
@@ -210,16 +210,16 @@ planning and architecture decisions.
 
 <!-- arc:if pm.mode == arc-in-git -->
 Clear your context and start a fresh session by invoking the `arc-session` skill (invocation
-syntax is agent-specific). With no active work unit yet, session initialization enters
+syntax is agent-specific). With no active design unit yet, session initialization enters
 discovery mode: the agent renders the live project status view, checks the matching backlog
-artifacts, and helps you create a PRD and task list for your first work unit. From there, the normal session rhythm —
+artifacts, and helps you create a PRD and task list for your first design unit. From there, the normal session rhythm —
 `arc-session`, task execution, `arc-commit`, `arc-handoff` — takes over.
 <!-- arc:endif -->
 
 <!-- arc:if pm.mode == none -->
 Clear your context and start a fresh session by invoking the `arc-session` skill (invocation
-syntax is agent-specific). With no active work unit yet, session initialization reports the
-empty state and awaits your direction. When ready to begin your first work unit, follow
+syntax is agent-specific). With no active design unit yet, session initialization reports the
+empty state and awaits your direction. When ready to begin your first design unit, follow
 [create-spec.md][create-spec] to define it from your project docs, then [generate-tasks.md][generate-tasks] for the task
 list. From there, the normal session rhythm — `arc-session`, task execution, `arc-commit`, `arc-handoff` — takes over.
 <!-- arc:endif -->

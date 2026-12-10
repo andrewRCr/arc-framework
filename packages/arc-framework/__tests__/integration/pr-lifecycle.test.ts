@@ -107,7 +107,7 @@ describe("PR lifecycle and review contracts", () => {
       resolve(packageArc, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
       "utf8",
     );
-    const push = workflow.indexOf("Push the WU branch upstream");
+    const push = workflow.indexOf("Push the design-unit branch upstream");
     const preOpen = workflow.indexOf("--require-remote");
     const create = workflow.indexOf("gh pr create");
     const postOpen = workflow.indexOf("Bind the open PR");
@@ -140,7 +140,7 @@ describe("PR lifecycle and review contracts", () => {
       const submit = prepare.indexOf("\narc publish {name}", publicationStep);
       const handoff = prepare.indexOf("Then load [`integrate-design-unit.md`]", submit);
       const pushInterlock = integrate.indexOf("`push-interlock`");
-      const push = integrate.indexOf("Push the WU branch upstream", pushInterlock);
+      const push = integrate.indexOf("Push the design-unit branch upstream", pushInterlock);
 
       expect([publicationStep, submit, handoff, pushInterlock, push]
         .every((index) => index >= 0)).toBe(true);
@@ -171,7 +171,7 @@ describe("PR lifecycle and review contracts", () => {
     const resolveFrontline = prepare.indexOf("`nextAction.command`", prePublication);
     const resumeFrontline = prepare.indexOf("`nextAction.resumeCommand`", resolveFrontline);
     const submit = prepare.indexOf("arc publish {name}", resolveFrontline);
-    const push = integrate.indexOf("Push the WU branch upstream");
+    const push = integrate.indexOf("Push the design-unit branch upstream");
     const preOpen = integrate.indexOf("Immediately before creation");
     const create = integrate.indexOf("gh pr create", preOpen);
 
@@ -221,7 +221,7 @@ describe("PR lifecycle and review contracts", () => {
     expect(workflow.slice(openedChangeRequest, hostedRequest)).not.toContain("arc review changeset resolve -");
     const publicDeliveryResume = workflow.slice(deliveryResume, singletonResume);
     expect(publicDeliveryResume).toContain("integrationBoundary.nextAction.command");
-    expect(publicDeliveryResume).toContain("WU-scoped public status reducer");
+    expect(publicDeliveryResume).toContain("public status reducer for the design unit");
     expect(publicDeliveryResume).not.toContain("arc review pre-publication");
     expect(publicDeliveryResume).not.toContain("policy.payload");
   });

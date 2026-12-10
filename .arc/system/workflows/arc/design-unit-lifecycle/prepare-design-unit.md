@@ -8,7 +8,7 @@ arc:
     - commit-footer
 ---
 
-# Workflow: Prepare Work Unit for Publication
+# Workflow: Prepare Design Unit for Publication
 
 Prepare a verified Candidate for public integration. Verification remains the final execution task; this workflow
 starts from its durable Candidate attestation, settles private review and convergence, then schedules publication.
@@ -49,7 +49,7 @@ advance, leave the Candidate in `Active` and state the exact source change or di
 
 From the local Candidate branch, compose the change-set routing facts — content kind, risk, determinacy,
 ownership, and surface authority — as the author judgment the repository cannot read. The lane routing target, the
-routed `standardReview` projection, the work unit's `Class`, and each lane's effective method activity are composed
+routed `standardReview` projection, the design unit's `Class`, and each lane's effective method activity are composed
 from repository state by the command below; never assemble or restate them here.
 
 **Method fire-point** · [`classify-review-risk`][classify-review-risk]: Load and apply it to set the risk fact.
@@ -61,16 +61,16 @@ exact target the command composes: `kind: change-set`, `baseRef` the configured 
 merge base of `refs/heads/<branch.base>` and `HEAD`, and `headSha` `HEAD`. Size each carrier over the envelope's exact
 `target` (below), chosen coverage, and any correction scope.
 
-Invoke `arc review pre-publication <wu>`, carrying the routing facts as `--change-set`, each lane's scope
+Invoke `arc review pre-publication <design-unit>`, carrying the routing facts as `--change-set`, each lane's scope
 mode and one-run invocation override, and any approved ceiling override as `--lanes`, and a
 completed author self-review as `--self-review settled` only when the effective method is active and ran; omit the
 option when the method is inactive. A user-directed skip of an enabled frontline lane is
 `lanes.frontline.invocation: { mode: "skip" }`; it cannot suppress the standard lane. An explicit Owner selection
 of a configured standard source is `lanes.standard.invocation: { mode: "force", sourceId: "<source-id>" }`; configured
-order remains the default when it is absent. After the active Work Unit Owner explicitly accepts the current review
-terminus, carry `lanes.standard.terminus: { mode: "owner-accepted" }`. The command authenticates that Owner and reports
-a distinct `owner-accepted / none` conclusion; it never means clean, converged, no-op, or evaluator-satisfied. The
-Owner's decision is the authorization, so do not ask for a second confirmation while the exact Candidate remains
+order remains the default when it is absent. After the Owner of the active design unit explicitly accepts the current
+review terminus, carry `lanes.standard.terminus: { mode: "owner-accepted" }`. The command authenticates that Owner and
+reports a distinct `owner-accepted / none` conclusion; it never means clean, converged, no-op, or evaluator-satisfied.
+The Owner's decision is the authorization, so do not ask for a second confirmation while the exact Candidate remains
 current.
 
 For a singleton Candidate lineage, frontline is an opening phase. Its configured allowance applies while that phase is
@@ -148,7 +148,7 @@ copy the attestation stages; for a single-PR integration, [`integrate-design-uni
 commits that copy before its first push.
 
 - `skipped | no-op | pass-complete / none` — lane complete.
-- `owner-accepted / none` — standard lane complete by the Work Unit Owner's explicit accepted-risk decision.
+- `owner-accepted / none` — standard lane complete by the design unit's Owner explicitly accepting the risk.
 - `ready / run-frontline` — submit the envelope's `nextAction.request` as JSON stdin to `nextAction.command` and
   retain both `nextAction.authorizationRequest` and `nextAction.resumeCommand`. On
   `offered / obtain-authorization`, surface the exact one-pass consequence and ask `Approve (or redirect)?`; only
@@ -204,7 +204,7 @@ Owner-accepted terminus into publication without classifying either as settled, 
 
 > [!IMPORTANT]
 > `workflow-interlock`: Stop before publication unless the Owner has already explicitly approved this Candidate's
-> transition. Present the work unit, its `candidate-publish-ready` Candidate ID and subject digest, and the
+> transition. Present the design unit, its `candidate-publish-ready` Candidate ID and subject digest, and the
 > `Active → Integrating` transition. Close with `Approve publication?` and await approval before invoking the
 > verb. If the Candidate changes before invocation, return to this gate for the new Candidate.
 

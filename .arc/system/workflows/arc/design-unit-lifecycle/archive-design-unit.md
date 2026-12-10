@@ -1,19 +1,19 @@
 ---
-purpose: Archive a shipped work unit — state flip, archive placement, cohort closeout. Cadence-invariant body.
+purpose: Archive a shipped design unit — state flip, archive placement, cohort closeout. Cadence-invariant body.
 audience: agent
 ---
 
-# Workflow: Archive Work Unit
+# Workflow: Archive Design Unit
 
-Archival mechanics for a shipped WU — state flip `Integrating → Shipped`, the move of its records to their dated
-archive placement, and cohort closeout when the shipped WU is the final member. Body is invariant across invocation
-contexts: invoked inline from [`integrate-design-unit.md`][integrate-design-unit] under `archive.cadence:
+Archival mechanics for a shipped design unit — state flip `Integrating → Shipped`, the move of its records to their
+dated archive placement, and cohort closeout when the shipped design unit is the final member. Body is invariant across
+invocation contexts: invoked inline from [`integrate-design-unit.md`][integrate-design-unit] under `archive.cadence:
 with-integration` (default), or standalone post-merge under `manual` cadence per [Work Organization
 Strategy][work-org] § Archival.
 
 **When to use:** Composition is complete (Release Notes Entry + Completion Notes composed and saved into the meta per
 `integrate-design-unit.md` Steps 5–7). Use this workflow for the initial archive or to finish publication and cohort
-closeout for the same work unit's persisted archive.
+closeout for the same design unit's persisted archive.
 
 ---
 
@@ -21,14 +21,14 @@ closeout for the same work unit's persisted archive.
 
 ### 1) Pre-condition gate — initial archive or recovery
 
-Query the work unit's authoritative lifecycle state:
+Query the design unit's authoritative lifecycle state:
 
 ```bash
 arc status {name} --json
 ```
 
 For a first archive, require `state: "integrating"` and saved upstream composition. For recovery, require
-`state: "shipped"` in `completed` for the same work unit. Halt on a failed query or any other state. Surface the
+`state: "shipped"` in `completed` for the same design unit. Halt on a failed query or any other state. Surface the
 observed condition, follow any reported remedy, and rerun `arc status {name} --json` before continuing.
 
 ### 2) Run the archive — `arc archive`
@@ -36,17 +36,17 @@ observed condition, follow any reported remedy, and rerun `arc status {name} --j
 For recovery, run the archive retry a refusal named, or `arc archive {name}` when none was named, to settle the
 persisted archive and recover its cohort report.
 
-For an initial archive, use the command below. It computes the dated, numbered archive placement, moves the WU's records
-there, flips `**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets the orientation soft
-fields, writes the `**PR URL:**` / `**Completed:**` finalize facts as managed fields, and — when this WU is its cohort's
-final member — closes the cohort, moving its document to a `{NN}a_cohort-<leaf>` closeout placement. Before running it,
-set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is this work unit,
-wherever the command runs. When no row holds the unit or its branch is null, do not guess one: pass the integration PR's
-URL to `--pr-url` directly, or omit it as described below.
+For an initial archive, use the command below. It computes the dated, numbered archive placement, moves the design
+unit's records there, flips `**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets the
+orientation soft fields, writes the `**PR URL:**` / `**Completed:**` finalize facts as managed fields, and — when the
+unit is its cohort's final member — closes the cohort, moving its document to a `{NN}a_cohort-<leaf>` closeout
+placement. Before running it, set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose
+subject is the unit, wherever the command runs. When no row holds the unit or its branch is null, do not guess one: pass
+the integration PR's URL to `--pr-url` directly, or omit it as described below.
 
 ```bash
 arc archive {name} --pr-url "$(gh pr view {branch} --json url --jq .url)"
-# Bare `arc archive` context-defaults to the current worktree's WU.
+# Bare `arc archive` context-defaults to the current worktree's design unit.
 ```
 
 Source `--pr-url` from the integration PR (opened earlier this ceremony). Omit it when no PR exists yet (offline /
@@ -61,7 +61,7 @@ Pass it only on the initial archive when recording a past ship date.
 reset per quarter — both computed by the command. The write is published by the command itself, with nothing to commit
 or push. The command reports the archived meta's path and each cohort document it closed — the final-member signal
 Step 3 consumes. On refusal, surface the reason and follow the supplied remedy. If it names an archive retry, run that
-retry after repair; it selects the archived work unit by UID. Require a successful archive report before Step 3.
+retry after repair; it selects the archived design unit by UID. Require a successful archive report before Step 3.
 
 **No teardown.** `arc archive` does **not** delete the working branch or tear down the worktree: that physical
 teardown stays the integration tail's post-merge cleanup ([`integrate-design-unit.md`][integrate-design-unit] Step 11).
@@ -69,7 +69,7 @@ The archive itself is protection-agnostic and runs the same under either cadence
 
 ### 3) Cohort closeout content — final member only
 
-Use the successful archive report as evidence of the cohorts this work unit closed. Open only the reported
+Use the successful archive report as evidence of the cohorts this design unit closed. Open only the reported
 closeout paths. Skip authoring if the document already has a complete `## Closeout` section. Otherwise, complete
 the section as follows. Save any outstanding closeout edits with `arc save` and require success before continuing.
 On refusal, surface the condition and apply the reported remedy. If the remedy saves the edits, continue.
@@ -91,7 +91,7 @@ Otherwise retry the save after repair.
     - **Follow-up:** [none] or <routed destination>
     ```
 
-The cohort closeout entry is not a WU archive: it carries no meta, task list, branch, or release notes entry.
+The cohort closeout entry is not a design-unit archive: it carries no meta, task list, branch, or release notes entry.
 It preserves completion-order browsing while the cohort doc's `Parent` field records its nesting.
 
 ---
@@ -101,7 +101,7 @@ It preserves completion-order browsing while the cohort doc's `Parent` field rec
 Release Notes Entry edits after `**State:** Shipped` are errata only, matching keep-a-changelog norms: open the
 archived meta with `arc edit <path>`, edit its Release Notes Entry, then save it with `arc save`, which lays the file
 read-only again; the store's history of the archived meta records each correction. A substantial change is a new,
-origin-linked work unit, since no verb reopens archived work. No mechanical enforcement; convention only.
+origin-linked design unit, since no verb reopens archived work. No mechanical enforcement; convention only.
 
 ---
 

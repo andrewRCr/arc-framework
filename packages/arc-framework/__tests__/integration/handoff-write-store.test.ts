@@ -74,7 +74,7 @@ it("checks Markdown introduced by the handoff after writing the meta and before 
   const base = "system/workflows/arc/session-lifecycle";
   for (const path of [`../../arc/${base}/session-handoff.template.md`, `../../../../.arc/${base}/session-handoff.md`]) {
     const workflow = await readFile(join(import.meta.dirname, path), "utf8");
-    const active = workflow.split("## Active-WU Handoff Format")[1]?.split("## Sync")[0] ?? "";
+    const active = workflow.split("## Active Design Unit Handoff Format")[1]?.split("## Sync")[0] ?? "";
     const afterWrite = active.split("arc handoff write -")[1];
     expect(afterWrite, "The handoff wrote ###Blockers (MD018) without a Markdown check on the written meta")
       .toMatch(/Markdown[\s\S]*written meta[\s\S]*correct[\s\S]*request[\s\S]*recheck[\s\S]*Sync/u);
@@ -194,8 +194,8 @@ it.each(workspaceCopies)("documents portable contributor handoff surfaces in %s"
 
   const workflowFile = root === "../../arc" ? "session-handoff.template.md" : "session-handoff.md";
   const workflow = await readFile(join(import.meta.dirname, root, "system/workflows/arc/session-lifecycle", workflowFile), "utf8");
-  const between = workflow.split("## Between-WUs Handoff Path")[1]?.split("## Active-WU Handoff Format")[0];
-  expect(between).toMatch(/contributor[\s\S]*maintainer-owned work-unit records/iu);
+  const between = workflow.split("## Handoff Path Between Design Units")[1]?.split("## Active Design Unit Handoff Format")[0];
+  expect(between).toMatch(/contributor[\s\S]*maintainer-owned design-unit records/iu);
 });
 it("maintains once after the landed write and reports only excessive measurements", async () => {
   const h = await fixture();

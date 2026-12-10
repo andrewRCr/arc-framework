@@ -324,8 +324,8 @@ describe("decompose workflow contract", () => {
       expect(refusal).toContain("surface the complete typed refusal envelope unchanged");
       expect(refusal).toContain("Stop until the reported correction is complete");
       expect(map).toContain("`externalEdges`");
-      expect(map).toContain("new member or live existing-home work unit");
-      expect(map).toContain("work unit outside the cut");
+      expect(map).toContain("new member or a live design unit serving as an existing home");
+      expect(map).toContain("design unit outside the cut");
       expect(map).toContain("`internalEdges`");
       expect(map).toContain("`outgoingDispositions`");
       expect(candidate).not.toMatch(/\bnpx\s+arc\b/u);

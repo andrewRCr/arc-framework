@@ -78,7 +78,7 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
        delivery-member checks have completed. Keep task markers unchanged for the task verbs in item 5.
        - Update task description to reflect actual work done (not just original plan)
        - **No inline dates**: Don't add completion dates to individual tasks (e.g., "Completed: 2025-11-02"). Inline
-         dates become temporal noise during archival. WU-level completion date lives on the completion doc's
+         dates become temporal noise during archival. The design unit's completion date lives on the completion doc's
          `**Completed:**` field; no task list or per-task date stamp is expected.
        - **Completion notes — content discipline.** At completion, **`_Goal:_`, every `_Retired in:_ Phase N`
          detail bullet, and every `_Amended in:_ X.R (An)` detail bullet are preserved verbatim**.
@@ -94,7 +94,7 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
          notes or Goal? No → skip.
 
          **Granularity:** at most one Outcome per closing cascade, at the deepest parent whose
-         scope matches the work-unit-of-this-commit. Ancestors that close by cascade take no new
+         scope matches the work carried by this commit. Ancestors that close by cascade take no new
          Outcome.
 
          See [strategy-task-list-formatting § Goal/Note Lines][strat-tlf] for full pre/post shape.
@@ -117,8 +117,8 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
          "what got done." A `_Retired in:_ Phase N` or `_Amended in:_ X.R (An)` detail bullet stays verbatim instead
          of shifting.
        - **Deferred or superseded tasks**: When a task is intentionally skipped, write a brief outcome note explaining
-         why (e.g., "Deferred to WU3", "Superseded by ADR-011"). Check the note with the increment in item 4 and report
-         the proposed deferral by ID at the approval stop.
+         why (e.g., "Deferred to design unit 3", "Superseded by ADR-011"). Check the note with the increment in item 4
+         and report the proposed deferral by ID at the approval stop.
        - **Do not update the meta at this step.** See [DEV-RULES.ARC][dev-rules-arc] § Commit Discipline.
      - **Second**: Verify the task work before the boundary checks below.
 
@@ -134,7 +134,7 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
      **Deferred-review policy for item 4:** When the user explicitly requests continuation through a specific set
      of tasks (e.g., "work through tasks 5.2-5.4 while I'm away"), the mandatory stop between
      those tasks is deferred. The user defines the scope — the agent never self-invokes this.
-     The deferral changes only item 4's task-interlock cadence. Delivery-member and work-unit verification methods,
+     The deferral changes only item 4's task-interlock cadence. Delivery-member and design-unit verification methods,
      including any advisory companions they invoke, still fire at their ordinary boundaries.
      Complete only the specified work — write each task's completion note and run the quality request after it, then
      continue without waiting for approval. Leave the completion notes written, quality gates passing, and changes
@@ -294,8 +294,8 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
        `verification`. Dispatch the returned exact acknowledgment action, re-enter the same continuation, invoke its
        Candidate-renewal authority action and require `status: unchanged`, then re-enter and require the
        retained hosted-review authority action. Any refusal, malformed action, other attestation result, or other
-       continuation route stops. Never reconstruct or refresh a locator, and never substitute whole-WU verification,
-       frontline review, or generic prepublication.
+       continuation route stops. Never reconstruct or refresh a locator, and never substitute verification of the whole
+       design unit, frontline review, or generic prepublication.
      - **Second**: Verify completion against the pre-report checklist.
 
      **Pre-Report Checklist** (verify before generating the completion report):
@@ -385,7 +385,7 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
 ## Crash Recovery
 
 On session resume after a suspected agent crash mid-cascade, run the recovery scan. Read the meta's `**Next Action:**`
-workflow-step pointer and session-init's freshness note, which lists each change to the work unit's records and its
+workflow-step pointer and session-init's freshness note, which lists each change to the design unit's records and its
 cohort's record since the handoff's state version with the verb that wrote it (a record created and removed in between
 is not listed); list the state edited since the last save with `arc selection --changed`; and read the commits no task
 has closed yet, `arc locus --json`'s `active.context.unclosedTaskCommits`. Then inspect `git status --porcelain`,
@@ -418,9 +418,9 @@ publication transition. Public integration follows through `integrate-design-uni
 ## Incidental Work Management
 
 When work surfaces mid-task that should be fixed, route it by urgency × isolation — fix inline (same concern), message
-a live work unit's session (its concern), run an Errand (out-of-WU), or capture through `arc-inbox` for later. See
-[DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing for the full decision table: the atomic-vs-multi-step call,
-capture routing, and where captures drain.
+a live design unit's session (its concern), run an Errand (work outside the design unit), or capture through `arc-inbox`
+for later. See [DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing for the full decision table: the
+atomic-vs-multi-step call, capture routing, and where captures drain.
 
 ### Atomic Task Completion
 

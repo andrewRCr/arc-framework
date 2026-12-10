@@ -99,7 +99,7 @@ describe("routing workflow contract", () => {
       .toBeLessThan(tasks.indexOf("check whether dependencies are resolved"));
     expect(tasks.indexOf("](#inbound-entry-check) first")).toBeGreaterThan(-1);
     expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "a later arrival waits for the next gate")
-      .toMatch(/\brouted\s+in\s+later\s+waits\s+for\s+activation's\s+pass,\s+or\s+for\s+verification's\s+when\s+the\s+work\s+unit\s+is\s+already\s+`Active`/iu);
+      .toMatch(/\brouted\s+in\s+later\s+waits\s+for\s+activation's\s+pass,\s+or\s+for\s+verification's\s+when\s+the\s+design\s+unit\s+is\s+already\s+`Active`/iu);
     expect(section(tasks, "## Finalize the task list", "## Task List Format"), "task generation does not check again")
       .not.toContain("#inbound-entry-check");
     expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "dispositions outlive the draft")

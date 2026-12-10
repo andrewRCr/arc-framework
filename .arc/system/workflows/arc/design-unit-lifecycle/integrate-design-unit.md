@@ -1,5 +1,6 @@
 ---
-purpose: Integrate a published work unit — push, change request, hosted review, composition, checkpoint, merge, and cleanup.
+purpose: Integrate a published design unit — push, change request, hosted review,
+  composition, checkpoint, merge, and cleanup.
 audience: agent
 arc:
   methods:
@@ -10,9 +11,9 @@ arc:
     - pull-request-format
 ---
 
-# Workflow: Integrate Work Unit
+# Workflow: Integrate Design Unit
 
-Integrate a publicly scheduled WU through the single merge-to-main moment. Private Candidate preparation has already
+Integrate a publicly scheduled design unit through the single merge-to-main moment. Private Candidate preparation has
 settled; this workflow pushes the published branch, opens and reviews the change request, composes the final
 candidate tail, checkpoints, merges, and cleans up.
 
@@ -20,9 +21,8 @@ candidate tail, checkpoints, merges, and cleans up.
 tail.
 
 > [!NOTE]
-> **WU still Active?** If it carries a Candidate, run
-> [`prepare-design-unit.md`](prepare-design-unit.md). Without a Candidate, finish
-> [`verify-design-unit.md`](verify-design-unit.md).
+> **Design unit still Active?** If it carries a Candidate, run [`prepare-design-unit.md`](prepare-design-unit.md).
+> Without a Candidate, finish [`verify-design-unit.md`](verify-design-unit.md).
 
 **Two timing phases inside one PR:**
 
@@ -58,12 +58,12 @@ Dispatch only on the returned route. `not-applicable` continues ordinary singlet
 `deliveryStatusAction`; only a downstream explicit review action represents review work; do not resolve a singleton
 change request or enter delivery publication / position reconciliation. `review-fix-verification-required` invokes
 `arc delivery review-fix continue -` with only the repository and remote identities, then follows the resumable
-correction procedure in `deliver-stack.md`; do not enter whole-WU verification, frontline review, or singleton
-prepublication. `candidate-verification-required` leaves this workflow for Candidate verification closeout; it
+correction procedure in `deliver-stack.md`; do not enter verification of the whole design unit, frontline review, or
+singleton prepublication. `candidate-verification-required` leaves this workflow for Candidate verification closeout; it
 synthesizes no attestation or review action. `correction-route-ambiguous` stops after rendering `recommendedActionText`.
-The seam has separated a work-unit branch carrying non-lifecycle content from an outstanding non-terminal member review,
-and it attributes that content to neither route. Obtain the Owner's selection between the two returned routes and enter
-the selected one unchanged; never infer it from branch movement, task-cursor position, or commit prose.
+The seam has separated a design-unit branch carrying non-lifecycle content from an outstanding non-terminal member
+review, and it attributes that content to neither route. Obtain the Owner's selection between the two returned routes
+and enter the selected one unchanged; never infer it from branch movement, task-cursor position, or commit prose.
 `candidate-renewal-required` invokes its exact `attestationAction`, requires `unchanged`, then re-runs this entry
 inspection; attestation alone revalidates and refreshes the public delivery continuation without replaying verification
 or leaving `Integrating`. `canonicalize-provisional`, `validate-canonical`, `continue-publication`, and `resume-bound`
@@ -72,7 +72,7 @@ that workflow owns publication, state binding, member pull requests, and the lan
 rendering `recommendedActionText`; any other route also stops as an integration-entry contract violation. Do not perform
 this entry dispatch on the `shipped` tail, which has already crossed initial publication.
 
-Set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is this work unit;
+Set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is this design unit;
 activation can keep a linked branch whose name is not `{type}/{name}`. When no row holds the unit or its branch is null,
 stop and report that the unit's branch link is missing, and never construct the name. Resolve the branch head, then
 invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. Follow its typed state:
@@ -116,9 +116,8 @@ no attestation reported `designExport`, and take `{head-sha}` from the resulting
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `-u origin {branch}`.
 
-**Push the WU branch upstream.** Re-entry from the no-PR resume row starts at the review-copy check above; pushing an
-unchanged branch is idempotent, so both transitioned-but-unpushed and pushed-but-uncreated interruptions use this same
-resume action.
+**Push the design-unit branch upstream.** For no-PR resumes, start at the review-copy check above. Pushing an unchanged
+branch is idempotent, so the same action serves unpushed and pushed-but-uncreated resumes.
 
 Invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. `none /
 create-change-request` continues below; `open / reuse-change-request` proceeds to Step 2; `closed-unmerged /
@@ -129,7 +128,7 @@ Immediately before creation, re-resolve the current head with:
 
 `arc review change-request resolve --head-ref {branch} --head-sha {head-sha} --require-remote`. Continue only from
 `none / create-change-request`; every other typed action dispatches as above. This exact replay requires the remote
-branch itself to carry the creation head.
+branch to carry the creation head.
 
 Invoke `arc merge lock resolve -` with the exact tree root. Follow only its typed action: `locked / open-locked`
 creates the PR locked; `none / open-plain` creates it plain; `blocked / stop` halts creation before any PR exists.
@@ -158,11 +157,11 @@ must match the current Candidate and carries the ordered sources and exact oblig
 `integrationBoundary.nextAction.kind`:
 
 - `resolve-delivery-status` requires a delivery reservation. Execute `integrationBoundary.nextAction.command`. The
-  WU-scoped public status reducer joins the current delivery bindings and durable review progress, selects the first
-  outstanding retained member, observes that member's exact change request and checks, and returns a top-level
-  `deliveryCursor`, the complete supporting conjunction, and the existing driver's next action. Only an exact
+  public status reducer for the design unit joins the current delivery bindings and durable review progress, selects the
+  first outstanding retained member, observes that member's exact change request and checks, and returns a top-level
+  `deliveryCursor`, the complete supporting conjunction, and the driver's next action. Only an exact
   `review-hosted-request` result authorizes provider work. Do not invoke frontline review, generic prepublication,
-  private source selection, or a whole-work-unit fallback.
+  private source selection, or a fallback at design-unit scope.
 - For an ordinary singleton with a carried reservation, an exact open PR at the current head completes the
   `publication-pending / continue-publication` handoff. Resolve its `targetRef` and invoke
   `arc review status --target '{targetRef}'`. That status binds the reservation and durable pass progress to the
@@ -178,33 +177,34 @@ must match the current Candidate and carries the ordered sources and exact oblig
 Every other boundary action stops. Dispatch only on `nextAction` from the status result; `continue-pre-publication`
 carries the boundary's own pre-publication `action`, so handle it as that boundary action, never as a review request.
 
-Throughout this iteration, **re-enter status** means preserve the same status scope: execute the WU-scoped boundary
+Throughout this iteration, **re-enter status** means preserve the same status scope: execute the design unit's boundary
 command again for a delivery, or use the exact `targetRef` command for an ordinary singleton. Append an authorized
 judgment option; never narrow a delivery-status action to an agent-reconstructed member target.
 
 Before source dispatch, run [code-review's successor decision][code-successor-decision] with the returned exact
 subject; a selected delivery member uses `deliveryCursor.currentMember.target.headSha` as `memberHeadObjectId`.
-This work-unit delivery route supplies its `terminusAction`; the published singleton supplies its explicit stop limit.
+The design unit's delivery route supplies its `terminusAction`; the published singleton supplies its explicit stop
+limit.
 
 `select-coverage` applies [code-review's coverage selection][code-coverage-selection] to the returned offer and this
 caller's stop capability. Re-enter the same status scope through its returned command; retain the resulting admission.
 
-`stop` renders the refusal's `reason`, `detail`, and `remedy.text` verbatim. On the work-unit delivery route, a supplied
-`terminusAction` also offers the exact Owner stop; render its `offer.interactionText` and follow the acceptance
+`stop` renders the refusal's `reason`, `detail`, and `remedy.text` verbatim. On the design unit's delivery route, a
+supplied `terminusAction` also offers the exact Owner stop; render its `offer.interactionText` and follow the acceptance
 procedure below on explicit acceptance. Otherwise stop, preserve the structured remedy, and follow its exact command
 after repair.
 
 At `obtain-ceiling-override`, apply [code-review's ceiling override][code-ceiling-override] with this exact status
-scope and any supplied member terminus. Carry an approved consequence through `--ceiling-override` on the same
-WU-scoped status command for delivery, or `arc review status --target '{targetRef}'` for an ordinary singleton.
+scope and any supplied member terminus. Carry an approved consequence through `--ceiling-override` on the same status
+command for the design unit's delivery, or `arc review status --target '{targetRef}'` for an ordinary singleton.
 
 A `review-hosted-request` or `review-local-prepare` result may also carry `terminusAction` after an earlier complete
 pass. Surface it as an optional Owner alternative. The successor decision's recommendation above determines whether to
 stop for that choice; otherwise, absent explicit acceptance, execute the returned review action unchanged.
 
 Apply [code-review's convergence procedure][code-convergence] to the concluded look and returned applicability.
-A delivery's authorized additional complete pass is exact JSON in `--additional-pass` on the same WU-scoped status
-command. The ordinary singleton's discharge takes no additional-pass authorization and status returns `settled`;
+A delivery's authorized additional complete pass is exact JSON in `--additional-pass` on the same status command for the
+design unit. The ordinary singleton's discharge takes no additional-pass authorization and status returns `settled`;
 this scope cannot launch an additional pass by supplying that option.
 
 Apply [code-review's chunk gate][code-chunk-gate] before either carrier. Delivery uses status's returned measure;
@@ -233,8 +233,8 @@ arc review local prepare -
 
 Keep the returned member head and driver admission through preparation.
 
-`review-singleton-local-prepare` supplies an ordinary work-unit request seed in `action.request`. Add
-`evaluatorIdentity` and the work-unit `routingFacts`, then submit that request to `arc review local prepare -`.
+`review-singleton-local-prepare` supplies an ordinary design-unit request seed in `action.request`. Add
+`evaluatorIdentity` and the design-unit `routingFacts`, then submit that request to `arc review local prepare -`.
 Local prepare binds the Candidate lineage and reserved obligation from the submission boundary.
 
 For the singleton's plain commit, apply [code-review's convergence procedure][code-convergence] to the returned
@@ -261,7 +261,7 @@ before-fix settlement first, then pass `payload.correctionAction` unchanged. Aut
 authoring.
 
 A Candidate-bound private-member fix instead returns `ready-to-fix / apply-fix` with `payload.authoring`. Author
-only at that exact active work-unit checkout, ref, and head; follow the Candidate response path in
+only at that exact active design-unit checkout, ref, and head; follow the Candidate response path in
 [`prepare-design-unit.md`](prepare-design-unit.md), and reconstruct the delivery suffix only after Candidate advance as
 the returned `deliverySuffixReconstruction` directs. A `ready-to-fix` response without `authoring` remains the
 ordinary singleton route and never substitutes for the delivery-owned controller.
@@ -327,7 +327,7 @@ which attests the approved scope as performed, a `focused` scope also requests `
 and a `full` scope `arc check gate merge --force` over the new target. A new target invalidates clearance and merge
 authorization; never rewrite a prior exact-target result as if it ran on the new head.
 
-The WU stays in `**State:** Integrating` throughout this phase. Composition and archival do not fire here.
+The design unit stays in `**State:** Integrating` throughout this phase. Composition and archival do not fire here.
 
 ---
 
@@ -335,7 +335,7 @@ The WU stays in `**State:** Integrating` throughout this phase. Composition and 
 
 ### 3) Confirm review coordination
 
-Confirm the public open-PR review protocol has reduced the routed WU obligation to `review-settled` — the
+Confirm the public open-PR review protocol has reduced the design unit's routed obligation to `review-settled` — the
 candidate-entry state, never merge readiness, and never established by a raw local clean report, a launched review
 pass, or an unattested result. Candidate assembly begins only after that reduction. Every mutation- or
 disposition set must already be approved for its exact target. An approved no-action record-only set may retain its
@@ -351,14 +351,14 @@ failed quality gate, base conflict, or unexpected state.
 
 ### 4) Spec-presence + alignment checks
 
-Read the named work unit's `**Design:**` field with `arc view meta --for {name}`. Locate its projection using
+Read the named design unit's `**Design:**` field with `arc view meta --for {name}`. Locate its projection using
 `arc view meta --for {name} --path`, then confirm that every declared spec file is readable beside that meta.
 Require `spec-{name}.md` for a single spec or both `spec-{name}-prd.md` and `spec-{name}-rfc.md` for a layered
 design. If the declaration is incomplete or a file is missing or unreadable, stop and name the missing or
-unreadable part. Restore the declared design in the work unit's projection, then repeat this check.
+unreadable part. Restore the declared design in the design unit's projection, then repeat this check.
 
-Bind alignment and composition to the canonical settled WU change set, completed task outcomes, spec intent and
-non-goals, success-criteria disposition, and verification evidence. The alignment checks below are soft; rarely
+Bind alignment and composition to the design unit's canonical settled change set, completed task outcomes, spec intent
+and non-goals, success-criteria disposition, and verification evidence. The alignment checks below are soft; rarely
 block if [`create-spec.md`][create-spec]'s alignment checks passed. Stop on material disagreement with final reviewed
 scope; correct the source of truth before recomposing.
 
@@ -374,8 +374,8 @@ infrastructure). Independent of the PROJECT-PRD check — scope distinction is t
 ### 5) Compose Release Notes Entry
 
 Compose a public entry into the meta's archive-phase `## Release Notes Entry` section. Describe only
-shipped reader/operator-visible outcomes supported by the exact candidate diff. Never include WU names or slugs,
-task or phase references, branches, roadmap pointers, internal review or provider machinery, other internal
+shipped reader/operator-visible outcomes supported by the exact candidate diff. Never include design-unit names or
+slugs, task or phase references, branches, roadmap pointers, internal review or provider machinery, other internal
 development jargon, or planned-but-unshipped work. Publicly supported review concepts and configuration may be
 named when they are the shipped outcome.
 
@@ -437,14 +437,14 @@ See [DEV-RULES.ARC][dev-rules-arc] § Commit format and the [`commit-footer` met
 Read `archive.cadence` from [`arc-config.yml`][arc-config]:
 
 - **`with-integration`** (default): Invoke [`archive-design-unit.md`][archive-design-unit] inline. Its `arc archive`
-  write flips `Integrating → Shipped`, moves the work unit's records to their dated archive placement, records the
+  write flips `Integrating → Shipped`, moves the design unit's records to their dated archive placement, records the
   logical `Branch → [none]` and the `PR URL` / `Completed` finalize facts (sourcing the PR URL from this ceremony's
-  open PR), and closes any cohort this work unit completes. Physical branch/worktree teardown is **not** archive's:
-  it is Step 11's post-merge cleanup below. Returns; resume at Step 9.
+  open PR), and closes any cohort the unit completes. Physical branch/worktree teardown is **not** archive's:
+  it is Step 11's post-merge cleanup. Resume at Step 9 on return.
 - **`manual`**: Skip inline invocation and proceed to Step 9. The archive then awaits its own invocation after landing;
   Step 11 does not run it.
 
-**Persisted archive recovery:** When the same work unit is already Shipped in completed placement, enter the
+**Persisted archive recovery:** When the same design unit is already Shipped in completed placement, enter the
 recovery route in [`archive-design-unit.md`][archive-design-unit]. Require a successful archive report and save any
 outstanding Closeout at each reported cohort path before resuming. An open PR returns to Step 10. A merged PR
 returns to the merged-at-head tail below.
@@ -463,7 +463,7 @@ judgment. Only Step 10's exact-head integration authorization can release the me
 
 ### 10) Behind-base reconcile gate and merge
 
-Apply the current WU's exact reconcile before composing a checkpoint:
+Apply the current design unit's exact reconcile before composing a checkpoint:
 
 ```bash
 arc design-unit reconcile {name} --apply --json
@@ -501,13 +501,13 @@ that needs a renewed export before removing it again.
 After a cleanup push, restart the exact lookup at the pushed head. Require the confirmed PR head to exclude the copy
 before checkpointing.
 
-Invoke the checkpoint:
+Invoke the checkpoint once per entry:
 
 ```bash
 arc integrate checkpoint {name}
 ```
 
-Invoke the checkpoint once per entry. Dispatch only on its typed `state` / `nextAction`, render the supplied next
+Dispatch only on its typed `state` / `nextAction`, render the supplied next
 action and presentation or remedy, and do not reconstruct movement, provider, eligibility, or review policy from its
 payload.
 
@@ -668,7 +668,7 @@ checkpoint. `invalidated / reconcile-base` invokes the supplied `remedy.argv` un
 planner-observed `--expected-base` and approved `--expected-head`. When settlement reports `fix-not-performed`, complete
 the approved fix and submit its exact `verifiedFix` response at the approved verification scope before re-checkpointing
 the resulting head; the prior merge approval does not carry to a changed head. Dispatch the typed base-merge result
-through the same result arms above, including the new-head check, push, checkpoint, and approval after
+through the result arms above, including the new-head check, push, checkpoint, and approval after
 `merged / run-quality-gates`. `blocked / stop` stops. Render the merge result's supplied `nextAction` and remedy or
 terminal explanation on every non-success arm rather than deriving a continuation from its evidence fields.
 The integration interlock is the sole merge authority.
@@ -678,8 +678,8 @@ Use the retained `written` or `not-applicable` merge result for that target or r
 `arc integrate merge {name} --checkpoint {handle}` after confirming it binds this repository, PR number, and head. Apply
 the same landing-link result check to the replay. If the result is unconfirmed and the checkpoint is unavailable,
 surface the missing evidence and keep the checkout. Recover the exact approved handle or completed merge result
-for the landed request, then resume here. For a delivery, the checkpoint's typed arm has already
-bound the exact terminal claim, landed heads, residual, top target, and member-review conjunction before the integration
+for the landed request, then resume here. For a delivery, the checkpoint's typed arm has bound the exact terminal claim,
+landed heads, residual, top target, and member-review conjunction before the integration
 interlock.
 
 Invoke delivery closeout with the exact current change-request repository bound as `repositoryRef` in Step 1:
@@ -694,20 +694,20 @@ arc delivery closeout -
 
 `closed-out` renders `recommendedActionText` and continues. `blocked` renders `recommendedActionText` and stops;
 every other typed result stops. The call is idempotent and returns `closed-out` with no plan IDs for an ordinary
-non-delivery work unit.
+non-delivery design unit.
 
 ### 11) Post-merge worktree cleanup
 
 Under `manual`, the archive awaits its own invocation: stop after delivery closeout, keeping the checkout, and report
-that [`archive-design-unit.md`][archive-design-unit] runs when it is invoked for this work unit; that workflow resumes
+that [`archive-design-unit.md`][archive-design-unit] runs when invoked for this design unit; it resumes
 here at teardown once the archive and any reported cohort Closeout are complete. Under `with-integration`, archival
 completes before merge.
 
-After archival and delivery closeout succeed, run `arc teardown <wu-name>` under the pre-merge
+After archival and delivery closeout succeed, run `arc teardown <design-unit-name>` under the pre-merge
 `integration-interlock` approval. This is the **physical** branch/worktree teardown the archive (Step 8) leaves: it
-runs post-merge, since a merged branch can only be reaped once its PR has landed. The verb resolves the shipped
-WU's branch and composes the cleanup deterministically, presence-guarded throughout — a resume that re-enters
-after a partial teardown skips what is already done:
+runs post-merge, since a merged branch can only be reaped once its PR lands. The verb resolves the shipped
+design unit's branch and composes the cleanup deterministically, presence-guarded throughout — a resume after partial
+teardown skips completed steps:
 
 - reaps the merged branch with a **merged-safe** delete, containment-checked against the upstream — so squash and
   rebase ships are handled where a reachability-from-base delete would refuse, and never a force delete;
@@ -718,7 +718,7 @@ after a partial teardown skips what is already done:
 - from inside that worktree, preflights cleanliness, preservation, and every user-surface reconciliation before
   detaching `HEAD`; the personal `arc.selfTeardownMode` preference defaults to `husk`, leaving an unlocked,
   stamped terminal husk after reaping refs. With `remove`, the CLI moves to primary and removes the checkout;
-- keeps the primary/in-place arm unchanged — switch away from the WU branch and reap refs without husking;
+- keeps the primary/in-place arm unchanged — switch away from the unit's branch and reap refs without husking;
 - prunes the stale remote-tracking ref a deleted remote branch left behind.
 
 Interpret a self-teardown result explicitly:

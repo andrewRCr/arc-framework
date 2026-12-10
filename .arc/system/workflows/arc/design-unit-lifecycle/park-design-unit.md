@@ -1,11 +1,11 @@
 ---
-purpose: Pause a started work unit in place — record why and what it waits on, keeping its checkout and branch.
+purpose: Pause a started design unit in place — record why and what it waits on, keeping its checkout and branch.
 audience: agent
 ---
 
-# Workflow: Pause Work Unit
+# Workflow: Pause Design Unit
 
-Step a started work unit aside without abandoning it. `arc pause` writes a pause section into the work unit's meta —
+Step a started design unit aside without abandoning it. `arc pause` writes a pause section into the design unit's meta —
 who paused it and since when, the reason, what it waits on, resume notes, and whether others may take it over — and
 changes neither its `State` nor its placement, so the unit stays in flight with its checkout and branch as they are.
 [`arc resume`][resume] clears the pause.
@@ -33,7 +33,7 @@ Read the selected unit's `**State:**` with `arc view meta --for {name}`.
 ### 2) Judgment — the reason and what it waits on
 
 Compose the **`--reason`** — required on a first pause, never fabricated — from the actual cause for stepping aside
-(blocked dependency, priority pivot, awaiting a decision). Name what resumption waits on: a work unit by slug
+(blocked dependency, priority pivot, awaiting a decision). Name what resumption waits on: a design unit by slug
 (`--waits-on <slug>`), or a note (`--waits-on-note <text>`). Add `--resume-notes <text>` for whoever picks the unit up,
 and `--open` when someone else may take it over. Confirm this is a resumable pause, not a teardown — if the unit will
 not be resumed, the transition is [`abandon`][deactivate].

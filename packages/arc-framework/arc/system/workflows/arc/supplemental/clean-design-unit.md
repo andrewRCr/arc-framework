@@ -1,16 +1,16 @@
 ---
-purpose: Toolkit for work-unit content cleanup — notes-file consolidation and task-list temporal-noise removal.
+purpose: Toolkit for design-unit content cleanup — notes-file consolidation and task-list temporal-noise removal.
 audience: agent
 ---
 
-# Workflow: Clean Work Unit
+# Workflow: Clean Design Unit
 
-A precision toolkit for work-unit content cleanup. Sections are independently invocable; no linear
+A precision toolkit for design-unit content cleanup. Sections are independently invocable; no linear
 top-to-bottom flow is required.
 
 ## When to Use
 
-- **From [`verify-design-unit.md`][verify] Step 1.** Invoked as a delegated subroutine when the work unit's notes file
+- **From [`verify-design-unit.md`][verify] Step 1.** Invoked as a delegated subroutine when the design unit's notes file
   is not yet reference-ready (`§ Notes File Consolidation`), or when verification's survey finds temporal markers /
   accumulated scratchpad content in the task list (`§ Task List Temporal-Noise Pass`).
 

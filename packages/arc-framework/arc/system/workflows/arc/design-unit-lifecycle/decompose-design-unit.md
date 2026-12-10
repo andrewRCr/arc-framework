@@ -1,12 +1,12 @@
 ---
-purpose: Transform one planning work unit into exact authored destinations through the canonical decompose lifecycle.
+purpose: Transform one planning design unit into exact authored destinations through the canonical decompose lifecycle.
 audience: agent
 arc:
   methods:
     - spec-review
 ---
 
-# Workflow: Decompose Work Unit
+# Workflow: Decompose Design Unit
 
 **The operator owns semantic distribution; `arc decompose` owns source discovery, closed mode dispatch, topology,
 every record write, and validation. Retirement alone writes the origin's lineage record** · `[invariant]`.
@@ -28,8 +28,8 @@ obligations and definitions without reviewing unrelated content; unchanged bytes
 
 ## Preconditions
 
-- A retirement origin is a backlog stub or a started `Planning` work unit.
-- An extraction origin is a started `Planning` or `Active` work unit whose implementation stays with the origin.
+- A retirement origin is a backlog stub or a started `Planning` design unit.
+- An extraction origin is a started `Planning` or `Active` design unit whose implementation stays with the origin.
 - The origin holds no inbound entries: fold each into its design or route it first.
 - Destination, dependency, retained/transferred ownership, and placement intent is settled.
 - Existing destinations are exact edit homes, never implicit new members.
@@ -65,7 +65,7 @@ refinements and cross-field checks stay with `arc decompose`.
 
 Edit only the starter map's authoring slots:
 
-- name each new member or exact existing destination; an existing home is an open work unit, and an allocation into a
+- name each new member or exact existing destination; an existing home is an open design unit, and an allocation into a
   started home targets its draft, spec, or notes and needs a home you own. For another owner's started home, route the
   content as an inbound entry for its owner to integrate, or choose another destination; an open stub takes allocations
   whoever owns it;
@@ -77,7 +77,8 @@ Edit only the starter map's authoring slots:
 - disposition every incoming and outgoing dependency edge once;
 - use `internalEdges` for dependencies between declared destinations and `outgoingDispositions` to redistribute an
   existing origin prerequisite;
-- add an `externalEdges` entry only from a new member or live existing-home work unit to a work unit outside the cut;
+- add an `externalEdges` entry only from a new member or a live design unit serving as an existing home to a design unit
+  outside the cut;
 - select the already-settled authoring shape and placement, giving each cohort document the cut creates its Purpose.
   A cohort created by the cut cannot take the origin's name.
 
@@ -89,8 +90,8 @@ derive machine facts from prose.
 
 Before the additive batch, confirm that this checkout projects every existing home the map allocates into: its targeted
 files appear in `arc selection`. A started home this checkout's view leaves out is absent until pinned, such as one
-outside the cohort of this checkout's own work unit under `arc.inflightView` `cohort`, or any started home in a checkout
-with no claim. Unless `git config --local --get-all arc.inflightPin` already lists it, pin it with
+outside the cohort of this checkout's own design unit under `arc.inflightView` `cohort`, or any started home in a
+checkout with no claim. Unless `git config --local --get-all arc.inflightPin` already lists it, pin it with
 `git config --local --add arc.inflightPin <slug>`, then run `arc selection` again. A targeted file whose edit is
 withheld, or that carries conflict markers, is left out too: repair it in this checkout by the remedy reported for it,
 then check again. If a home is still absent, this checkout cannot project it. A stub origin's cut can run from a
@@ -217,7 +218,7 @@ A rejection runs the discard instead, and a revision the revision:
   by the current map, including untouched destinations. Also surface known authoring edits that would survive and any
   dependency settlements identified from the additive report's `records` and from the writes of each revision this
   session applied. A revision applied from another session may have settled dependencies this session never saw, so
-  also check the `Depends On` of each work unit that names the origin or a member, and surface any edge that survives
+  also check the `Depends On` of each design unit that names the origin or a member, and surface any edge that survives
   the discard.
 - **Revision.** `arc decompose <origin> --revise > <scratch-revision-starter>` emits a `carried` result, the complete
   revised map, or a `reauthor` result, a fresh starter with the stored authoring beside it and the first place to

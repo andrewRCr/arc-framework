@@ -35,14 +35,14 @@ is built and reviewed against. Run it once the spec has been created and reviewe
 This stage reads the **scale** axis: the implementation surface and the codebase-grounding breadth a correct
 task plan needs.
 
-Before starting, read the spec thoroughly, and settle its inbound entries through [§ Inbound entry
+Read the spec thoroughly and settle its inbound entries through [§ Inbound entry
 check](#inbound-entry-check) first, since a `fold` there can amend it. Then, if the spec has pre-activation metadata
 (`**State:**` and/or `**Related Work:**` fields), check whether dependencies are resolved. Those fields record state at
-authoring time, so resolve each named blocker against live work-unit state (`arc status <slug>`) rather than reading the
-recorded value — a shipped dependency still listed as blocking is the common case. Stop and confirm with the user only
-on a blocker that is genuinely still open — generating tasks against unresolved dependencies produces a plan that can't
-execute. Pre-activation metadata is removed at activation (see `activate-design-unit.md` Step 4), not here — leave the
-fields in place during task generation.
+authoring time, so resolve each named blocker against live design-unit state (`arc status <slug>`) rather than reading
+the recorded value — a shipped dependency still listed as blocking is the common case. Stop and confirm with the user
+only on a blocker that is genuinely still open — generating tasks against unresolved dependencies produces a plan that
+can't execute. Pre-activation metadata is removed at activation (see `activate-design-unit.md` Step 4), not here — leave
+the fields in place during task generation.
 
 **Stage pointer** — no entry write: reaching generate-tasks always passes through `create-spec`, whose finalization
 already advanced `Current Workflow` here.
@@ -51,20 +51,20 @@ already advanced `Current Workflow` here.
 
 ## Inbound entry check
 
-Run this first, before the dependency check above and the depth read, so an entry routed into the work unit after spec
+Run this first, before the dependency check above and the depth read, so an entry routed into the design unit after spec
 work began is settled before the plan builds on the spec; one routed in later waits for activation's pass, or for
-verification's when the work unit is already `Active`. List the captures that still name this work unit with
+verification's when the design unit is already `Active`. List captures still naming the unit with
 `arc inbox personal --target {name} --json`, held or not, and its inbound list with `arc inbox <list> --json`, where
-`<list>` is `{name}`, or the work unit's UID when `{name}` is `personal` or `project`; `--target` always takes `{name}`.
-A `refused` listing stops here until its remedy is applied. If the inbound list's pending count is nonzero or the
-personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass entry-check
+`<list>` is `{name}`, or the design unit's UID when `{name}` is `personal` or `project`; `--target` always takes
+`{name}`. A `refused` listing stops here until its remedy is applied. If the inbound list's pending count is nonzero or
+the personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass entry-check
 fire-point:
 
 ```yaml
 route-discovered-work:
   entry: each inbound entry, and each listed capture
   door: owner's planning pass
-  host: this work unit
+  host: this design unit
 ```
 
 Show the outcomes at the Owner's pass and, on confirmation, carry them out, save their edits, and settle each source by
@@ -281,7 +281,7 @@ control without treating the result as `proportionate`.
 Run [`assess-boundary-fit`][arc-methods-abf] against the provisional skeleton: this is the first concrete
 task-scale evidence and is independent of the scale/derivation depth valve. A derivation gap returns to design;
 orthogonal concerns route a complete cut-map to `decompose-design-unit`; a cohesive concern with separable delivery
-surfaces selects `stays one WU + delivery-plan candidate`. Record the selected outcome and evidence basis in
+surfaces selects `stays one design unit + delivery-plan candidate`. Record the selected outcome and evidence basis in
 existing draft or spec decision prose. After a bounded batch of substantive specification decision writes,
 run [spec-review][spec-review] over the changed contract before proceeding past this procedure's existing boundary.
 Feed corrections or decisions into the existing iteration and approval flow; draft-only writes do not trigger it.
@@ -298,7 +298,7 @@ Use the provisional coverage to emit the delivery-aware task shape:
   authority.
 - End each member's task range with a member-scope verification parent assigned to that member and carrying the exact
   `— validate criteria at member scope` suffix. Its Goal is the member-scope criteria walk through
-  [verification-review][verification-review]; it stays distinct from the sole terminal work-unit verification task and
+  [verification-review][verification-review]; it stays distinct from the sole terminal design-unit verification task and
   adds no phase.
 - Group Success Criteria beneath the member headings, followed by `### Cross-member seams`. Assign each criterion
   to the earliest boundary that can see its evidence; criteria with no visible member boundary go to the seam group.
@@ -436,7 +436,7 @@ document what _is_, not what _was_). Fold "fix before starting" findings into Go
 directly; a corrected mechanism _becomes_ the design statement, not an annotation on the old one.
 
 **Spec-propagation.** When a finding corrects a _spec-level_ assumption — a named mechanism, shape, or interface
-was wrong — route the correction back to the spec (`spec-{name}.md`), not only the task list, so the whole WU
+was wrong — route the correction back to the spec (`spec-{name}.md`), not only the task list, so the whole design-unit
 suite stays coherent (per [DEV-RULES.ARC][dev-rules-arc] § Design before implementation). This is the
 **in-place** sibling of the re-entry valve (Surface findings + decisions, confirm what needs deciding): an
 existing decision was wrong and is corrected in place — distinct from re-entering the spec to _author_ design
@@ -482,7 +482,7 @@ the post-settle re-fire of this procedure follows the same rule.
 
 ## Finalize the task list
 
-By now, `tasks-{name}.md` is already on disk (created during **Structural decomposition**, iterated through the
+`tasks-{name}.md` is on disk (created during **Structural decomposition**, iterated through the
 content-fill and grounding procedures). Implementation notes, technical context, and design rationale belong in
 the dedicated notes file (`notes-{name}.md`), not in the task list. Finalize verifies the file against the
 pre-save checklist and saves it.
@@ -528,7 +528,7 @@ pre-save checklist and saves it.
 - [ ] Verification phase as final phase (single task pointing to `verify-design-unit.md`)
 - [ ] Delivery member ranges, when present, end in member-scope verification parents assigned through coverage and
       carrying the exact `— validate criteria at member scope` suffix; they add no phase and stay distinct from the
-      sole terminal work-unit verification task
+      sole terminal design-unit verification task
 - [ ] All "carry as context" findings from the grounding audit are durably captured (inline `_Note:_` or
       cross-reference to `notes-{name}.md` companion file)
 - [ ] Task bodies read as a coherent forward artifact — no audit / correction / "pending" / amendment
@@ -536,17 +536,17 @@ pre-save checklist and saves it.
       for the reader). A post-completion `_Amended in:_` bullet is the one exception — it records a correction
       made after the task closed and is preserved verbatim, per [strategy-task-list-formatting][task-list-formatting]
 - [ ] Task instructions targeting shipped or published files are written in the shipped-content
-      register — no movable WU artifact references (`draft-*` / `spec-*` / `tasks-*` / `meta-*` / companions)
+      register — no movable design-unit artifact references (`draft-*` / `spec-*` / `tasks-*` / `meta-*` / companions)
       that would survive verbatim execution into the target. See [strategy-task-list-formatting § Instruction
       Audience][task-list-formatting]
 - [ ] On a composition-risk plan, every mandatory lifecycle row stated by the spec is present in Success Criteria
       and assigned to a `slice` segment or parent task that wires its production callsite and proves it with an
       executable scenario. Inventory and assign the rows before any boundary report is recorded.
 - [ ] Success Criteria section at bottom with root-indent checkboxes; a Delivery Plan groups them by member and
-      cross-member seams, while a single-deliverable work unit keeps the flat form (marked only at verification)
+      cross-member seams, while a single-deliverable design unit keeps the flat form (marked only at verification)
 
 **Destination path** (referenced by **Structural decomposition**'s file creation) — run
-`arc view meta --for {name} --path` for the selected work unit and write `tasks-{name}.md` beside that meta file.
+`arc view meta --for {name} --path` for the selected design unit and write `tasks-{name}.md` beside that meta file.
 
 Name matches the spec (e.g., `spec-api-modernization.md` → `tasks-api-modernization.md`).
 
@@ -564,7 +564,7 @@ planning-review:
 ### Canonicalize active delivery authoring
 
 Run this only for a selected delivery-plan candidate in Planning when `arc locus` shows this checkout holds
-that started work unit, after all grounding, adversarial folds, and suite coherence have settled. Incubating authoring
+that started design unit, after all grounding, adversarial folds, and suite coherence have settled. Incubating authoring
 remains provisional: keep its unmarked section and resolve any meta outside the active locus at a later attended
 delivery-authoring entry.
 
@@ -611,7 +611,7 @@ each aside copy before removing it. Resolve conflict blocks in place and remove 
 line. Then repeat `arc check increment`, the save, and the status check.
 
 **Update the meta.** For a pre-start stub, persist the resolved Class with `arc set-class <Class> {name}` and stop.
-For a started work unit in `Planning`, verify that `arc locus` shows this checkout holds `{name}`. Then run
+For a started design unit in `Planning`, verify that `arc locus` shows this checkout holds `{name}`. Then run
 `arc finalize generate-tasks --class <Class>` to write the resolved Class, the task-list pointer, and the terminal
 Next Action. Activation sets the next workflow.
 

@@ -13,7 +13,7 @@ arc:
 # Workflow: Deliver Stack
 
 Use this workflow when an operator enters delivery during implementation or resumes a bound plan at the owning
-work-unit control locus. Delivery is an attended projection of the existing work-unit, review, and integration
+design-unit control locus. Delivery is an attended projection of the existing design-unit, review, and integration
 authorities. It does not infer a concern boundary, copy review verdicts, or create a per-member session locus.
 
 Every command below emits a strict verb-specific JSON result. Render its `recommendedActionText` or consequence
@@ -34,7 +34,7 @@ was reviewed), the closed `{ "entryMode": "execution" }` context supplied by the
 Render `laterEntryCostText` and `recommendedActionText` verbatim when present, then dispatch the returned route; the
 workflow never parses headings, derives members, or re-decides cohesion:
 
-- `not-applicable` returns to ordinary work-unit execution, including singleton integration from the pre-push door.
+- `not-applicable` returns to ordinary design-unit execution, including singleton integration from the pre-push door.
 - `authoring-required` enters the existing inventory-schema, `from-tasks`, author-slot, and compose sequence.
 - `canonicalize-provisional` runs that same canonicalization sequence or its receipt-pinned recovery.
 - `validate-canonical` advances to eligibility.
@@ -59,7 +59,7 @@ arc delivery authoring locate -
 ```
 
 Record each authored cut at its returned private candidate ref and returned matching detached gate path. Do not leave
-ordinary local branches or branched worktrees for these cuts — ARC may interpret them as work-unit loci or cleanup
+ordinary local branches or branched worktrees for these cuts — ARC may interpret them as design-unit loci or cleanup
 residue. The private refs are identity-free locators only and grant no delivery authority. Gate execution waits for
 the materialized member scale recheck below.
 
@@ -137,7 +137,7 @@ one `presentations` entry per non-terminal deliverable ID, and its full title/bo
   }],
   "terminalPresentation": {
     "title": "{authored terminal title under the method contract}",
-    "body": "{complete ordinary work-unit pull-request body}"
+    "body": "{complete ordinary design-unit pull-request body}"
   }
 }
 ```
@@ -156,14 +156,14 @@ arc delivery publish -
 ```
 
 A refusal stops without publication. The verb resolves the current plan and originating top from repository-owned
-work-unit state, validates the complete presentation set, and reruns mechanical eligibility and exact push-gate result
+design-unit state, validates the complete presentation set, and reruns mechanical eligibility and exact push-gate result
 admission against the post-gate checkouts before the first ref push or host mutation. It then creates or adopts
 every member ref before opening any request: delivery refs in plan order, the content-neutral top adoption and ordinary
 top-branch push, then requests bottom-up. Each request is based on its predecessor branch; the terminal request uses the
 originating branch over the highest delivery ref. Set `draft` from the configured `merge.lock` posture (`draft` ⇒
 `true`) so every request opens under the configured hold; the landing sequence releases that lock only after readiness.
-The verb composes every request title in a multi-member delivery as `{type}({work-unit-slug}): [{n}/{N}] {summary}` —
-the shared type comes from the authored terminal title, scope is the work-unit ID, positions come from the canonical
+The verb composes every request title in a multi-member delivery as `{type}({design-unit-slug}): [{n}/{N}] {summary}` —
+the shared type comes from the authored terminal title, scope is the design-unit ID, positions come from the canonical
 plan, and non-terminal summaries come from the plan's member titles — so delivery identity and the complete range stay
 visible even when the host cannot link the requests natively. A one-member delivery is not a stack and keeps its
 authored title unchanged. Authored presentation is used only when creating a missing request; an exact existing request

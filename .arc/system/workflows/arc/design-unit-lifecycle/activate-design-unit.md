@@ -1,5 +1,6 @@
 ---
-purpose: Transition a work unit from Planning to Active — the state flip, its work branch, and absorption-source cleanup.
+purpose: Transition a design unit from Planning to Active —
+  the state flip, its work branch, and absorption-source cleanup.
 audience: agent
 arc:
   methods:
@@ -9,17 +10,18 @@ arc:
     - route-discovered-work
 ---
 
-# Workflow: Activate Work Unit
+# Workflow: Activate Design Unit
 
-Transition an existing WU from `**State:** Planning` to `**State:** Active` in the checkout that holds it. `arc activate`
-flips the state and establishes the work branch in that checkout. It creates one at base's tip from a detached checkout
-or one on base, takes over a branch of your own by renaming it, or keeps the branch the WU already links.
+Transition an existing design unit from `**State:** Planning` to `**State:** Active` in the checkout that holds it.
+`arc activate` flips the state and establishes the work branch in that checkout. It creates one at base's tip from a
+detached checkout or one on base, takes over a branch of your own by renaming it, or keeps the branch the design unit
+already links.
 
 **When to use:** After `generate-tasks.md` produces the task list, when ready to begin implementation.
 
 > [!NOTE]
-> **No WU in this checkout?** If `arc locus` finds no work unit this checkout holds, start with
-> [`init-design-unit.md`][init-design-unit] instead. This workflow transitions an existing WU; it does not create one.
+> **No design unit in this checkout?** If `arc locus` finds no design unit this checkout holds, start with
+> [`init-design-unit.md`][init-design-unit] instead. This workflow transitions an existing unit; it does not create one.
 
 ---
 
@@ -29,13 +31,13 @@ or one on base, takes over a branch of your own by renaming it, or keeps the bra
 
 Verify the activation context is well-formed:
 
-- `arc locus` resolves this checkout to the `{name}` work unit
+- `arc locus` resolves this checkout to the `{name}` design unit
 - `arc view meta` shows `**State:** Planning`
 - `arc view design` finds the design the meta's Design field names, a single spec or a PRD and RFC pair, and every
   design the field names is present beside the meta (`arc view meta --path` gives its folder); `arc view tasks` finds
   the task list
-- `arc inbox personal --target {name} --json` reports `clear` — no capture, held or not, still names this work unit —
-  and `arc inbox <list> --json` reports no pending inbound entry, where `<list>` is `{name}`, or the work unit's UID
+- `arc inbox personal --target {name} --json` reports `clear` — no capture, held or not, still names this design unit —
+  and `arc inbox <list> --json` reports no pending inbound entry, where `<list>` is `{name}`, or the design unit's UID
   when `{name}` is `personal` or `project`
 
 If any check fails, surface the mismatch and halt — do not proceed to the activation.
@@ -49,11 +51,11 @@ listing. A `named` capture or a pending inbound entry clears by its disposition 
 route-discovered-work:
   entry: each inbound entry, and each listed capture
   door: owner's planning pass
-  host: this work unit
+  host: this design unit
 ```
 
 On confirmation, carry out each outcome before activation. A `fold` amends the spec and carries what it changes into
-the task list and its success criteria. An outcome cannot hold a capture in this work unit.
+the task list and its success criteria. An outcome cannot hold a capture in this design unit.
 
 Record each rejection or dismissal and its reason in the `notes-{name}.md` companion, creating it on first need. Record
 the source list, entry ID, and version with each rejection, dismissal, or fold in the notes. Run `arc check increment`
@@ -85,22 +87,22 @@ and require the gate to pass before proceeding.
 
 #### PROJECT-PRD
 
-Fires only when PROJECT-PRD has been edited since the WU's PRD was approved. Soft check; rarely blocks. Surface
-any conflict with the WU's PRD; halt and ask on material disagreement.
+Fires only when PROJECT-PRD has been edited since the design unit's PRD was approved. Soft check; rarely blocks. Surface
+any conflict with the design unit's PRD; halt and ask on material disagreement.
 
 #### TECHNICAL-OVERVIEW
 
-Fires only when TECHNICAL-OVERVIEW has been edited since the WU's PRD was approved **and** the PRD touches
+Fires only when TECHNICAL-OVERVIEW has been edited since the design unit's PRD was approved **and** the PRD touches
 technical surfaces (tech stack, architecture, runtime, dependencies, infrastructure). Soft check; rarely blocks.
 Independent of the PROJECT-PRD check — scope distinction is the trigger.
 
 #### In-flight overlap
 
 Apply [`assess-parallel-fit`][assess-parallel-fit]'s **overlap read only** against the current in-flight set
-(`arc active in-flight --json`). The WU's design is settled at the flip, so the design-load read self-quiets; this
-re-checks overlap, which may have drifted since the WU was scoped at pick/scaffold time. Advisory, never gates —
-surface any overlap (a foreign-owned collision can warrant pausing the WU until that unit integrates) and proceed
-unless the operator redirects.
+(`arc active in-flight --json`). The design unit's design is settled at the flip, so the design-load read self-quiets;
+this re-checks overlap, which may have drifted since the design unit was scoped at pick/scaffold time. Advisory, never
+gates — surface any overlap (a foreign-owned collision can warrant pausing the design unit until that unit integrates)
+and proceed unless the operator redirects.
 
 ### 3) Settle Class, then run the `activate` transition
 
@@ -140,7 +142,7 @@ arc activate {name} --type {type} --action "{next action}"
 The verb flips `**State:** Planning → Active`, links the selected work branch, and saves `**Next Action:**` with
 any old origin branch scheduled for deletion and its observed tip. The same write discharges satisfied
 `**Depends On:**` edges and removes a draft that `Design` no longer names. `{name}` defaults to the current
-checkout's WU. The report also names any commits excluded from the WU's task work.
+checkout's design unit. The report also names any commits excluded from the design unit's task work.
 
 When Next Action points to the pending commit, stage the named files after activation succeeds. If a fresh session
 resumes at this pointer with the unit already Active, continue here on the linked work branch. If Git history shows
@@ -184,11 +186,11 @@ retry the deletion with the lease set to the merged tip. If the old branch is co
 
 > **Skip this step** under `pm.mode: none` or `external`.
 
-If planning already incorporated entries from your inbox or the project inbox into this WU's spec or task list,
+If planning already incorporated entries from your inbox or the project inbox into this design unit's spec or task list,
 finalize that absorption now. Remove only the source entries that were incorporated: yours with
 `arc user inbox-remove --id <id> --expected-version <version>`, taking both from `arc inbox personal`, and the project
 inbox's by editing its list, then saving it with `arc save`. Do not drain or reroute unrelated personal captures here
-— between-WUs housekeep remains the broad inbox drain.
+— housekeep between design units remains the broad inbox drain.
 
 See [DEV-RULES.ARC § Discovered Work Routing][dev-rules-discovered-routing] for the capture-routing table.
 
@@ -204,7 +206,7 @@ next task action is saved.
 
 ## Related workflows
 
-- [`init-design-unit.md`][init-design-unit] — preceding ceremony; starts the WU in Planning.
+- [`init-design-unit.md`][init-design-unit] — preceding ceremony; starts the design unit in Planning.
 - [`integrate-design-unit.md`][integrate-design-unit] — succeeding ceremony; PR-open through merge.
 - [`deactivate-design-unit.md`][deactivate] — the inverse; Active → Planning (undo a premature activation).
 

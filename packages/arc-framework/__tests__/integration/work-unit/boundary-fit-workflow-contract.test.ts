@@ -23,9 +23,9 @@ describe("boundary-fit workflow contract", () => {
       expect(declarations.methods).toContain("assess-boundary-fit");
       expect(declarations.methods).not.toContain("assess-cohort-fit");
       expect(packaged).toContain("| Outcome");
-      expect(packaged).toContain("`stays one WU`");
+      expect(packaged).toContain("`stays one design unit`");
       expect(packaged).toContain("`cut-map`");
-      expect(packaged).toContain("`stays one WU + delivery-plan candidate`");
+      expect(packaged).toContain("`stays one design unit + delivery-plan candidate`");
       expect(packaged).toContain("`decompose-design-unit`");
       expect(packaged).toMatch(softWrappedProse("outcome and evidence basis"));
       expect(packaged).toContain("slice-aware");

@@ -431,7 +431,7 @@ describe("trusted review-gate workflows", () => {
     expect(candidate).toMatch(softWrappedProse("candidate-entry state"));
     expect(candidate).toMatch(softWrappedProse("never merge readiness"));
     expect(candidate).toMatch(softWrappedPattern(/raw\s+local\s+clean\s+report[\s\S]*unattested/iu));
-    expect(candidate).toMatch(softWrappedPattern(/canonical\s+settled\s+WU\s+change\s+set[\s\S]*completed\s+task\s+outcomes/u));
+    expect(candidate).toMatch(softWrappedPattern(/design\s+unit's\s+canonical\s+settled\s+change\s+set[\s\S]*completed\s+task\s+outcomes/u));
     expect(candidate).toMatch(softWrappedPattern(/spec\s+intent\s+and\s+non-goals[\s\S]*success-criteria\s+disposition/u));
     expect(candidate).toMatch(softWrappedProse("verification evidence"));
     expect(candidate).toMatch(softWrappedPattern(/alignment\s+disagreement|failed\s+quality\s+gate|base\s+conflict|unexpected\s+state/u));
@@ -451,7 +451,7 @@ describe("trusted review-gate workflows", () => {
       "### 6) Compose Completion Notes",
     );
     expect(releaseNotes).toMatch(softWrappedPattern(/shipped\s+reader\/operator-visible\s+outcomes/u));
-    expect(releaseNotes).toMatch(softWrappedPattern(/WU\s+names\s+or\s+slugs[\s\S]*task\s+or\s+phase\s+references[\s\S]*branches/u));
+    expect(releaseNotes).toMatch(softWrappedPattern(/design-unit\s+names\s+or\s+slugs[\s\S]*task\s+or\s+phase\s+references[\s\S]*branches/u));
     expect(releaseNotes).toMatch(softWrappedPattern(/roadmap\s+pointers[\s\S]*internal\s+review\s+or\s+provider\s+machinery/u));
     expect(releaseNotes).toMatch(softWrappedProse("planned-but-unshipped work"));
     expect(releaseNotes).toMatch(softWrappedPattern(/publicly\s+supported\s+review\s+concepts\s+and\s+configuration[\s\S]*shipped\s+outcome/iu));

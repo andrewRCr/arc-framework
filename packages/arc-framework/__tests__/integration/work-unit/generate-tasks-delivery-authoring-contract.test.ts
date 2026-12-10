@@ -119,7 +119,7 @@ describe("generate-tasks delivery authoring contract", () => {
 
       expect(memberCloseOut).toMatch(softWrappedProse("member-scope verification parent"));
       expect(memberCloseOut).toContain("— validate criteria at member scope");
-      expect(memberCloseOut).toMatch(softWrappedProse("sole terminal work-unit verification task"));
+      expect(memberCloseOut).toMatch(softWrappedProse("sole terminal design-unit verification task"));
       expect(memberCloseOut).not.toMatch(softWrappedProse("ordinary implementation parent"));
     }
   });

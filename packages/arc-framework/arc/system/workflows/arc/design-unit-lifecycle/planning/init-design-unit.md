@@ -1,5 +1,5 @@
 ---
-purpose: Start a work unit in Planning, or promote an in-flight errand into a work unit.
+purpose: Start a design unit in Planning, or promote an in-flight errand into a design unit.
 audience: agent
 arc:
   methods:
@@ -7,14 +7,14 @@ arc:
     - classify-design-unit
 ---
 
-# Workflow: Initialize Work Unit
+# Workflow: Initialize Design Unit
 
-Starts a work unit in Planning: `arc start` creates its meta record from the code field model (`renderMetaFile`) and
+Starts a design unit in Planning: `arc start` creates its meta record from the code field model (`renderMetaFile`) and
 holds a checkout for it, with no branch until activation creates one. Also carries the promotion path for an in-flight
-errand that has crossed the work-unit threshold after launch.
+errand that has crossed the design-unit threshold after launch.
 
-**When to use:** Starting a new work unit, or promoting a current in-flight errand into a tracked work
-unit. See [Branch Protection Modes][work-org-protection] for when work-unit ceremony is mandatory vs the
+**When to use:** Starting a new design unit, or promoting a current in-flight errand into a tracked design
+unit. See [Branch Protection Modes][work-org-protection] for when design-unit ceremony is mandatory vs the
 default path.
 
 **What comes after:**
@@ -32,7 +32,7 @@ integrate-design-unit       — PR, review, merge to main
 ```
 
 Promoted errands already have implementation history on a branch. The promotion path cuts `<type>/<name>` at the
-Errand's tip and turns the Errand's record into the work unit's receipt-bearing meta in one write, settling the exact
+Errand's tip and turns the Errand's record into the design unit's receipt-bearing meta in one write, settling the exact
 originating identity and checkout occupancy there. A scale-floor promotion enters `Active` and skips
 `activate-design-unit`; a derivation-floor one plans on the promoted branch until activation. Either backfills spec and
 tasks as needed.
@@ -41,17 +41,18 @@ tasks as needed.
 
 ## Execution Modes
 
-The new-work-unit path runs in one of two placement modes. Placement is never keyed on `Class` or planning depth:
-under full protection, callers inherit spawned placement by omitting a flag, while `--here` is the explicit
+The path for a new design unit runs in one of two placement modes. Placement is never keyed on `Class` or planning
+depth: under full protection, callers inherit spawned placement by omitting a flag, while `--here` is the explicit
 in-place escape hatch.
 
 - **Spawned** — `arc start` creates a dedicated worktree, detached at the base branch's tip, and claims that checkout
-  for the WU. Before spawning, run the [in-flight scope check][in-flight-scope-check] — an advisory pass over
-  in-flight work units that surfaces scope overlap and never gates.
-- **In-place** — `arc start --here` converts the current checkout into the WU-owned checkout, leaving its `HEAD` where
-  it stands. When that checkout is the physical primary, the primary is occupied until exact WU teardown, or a release
-  (`arc locus release`), removes the WU marker: it is not also the launchpad or available to an Errand, grooming pass,
-  housekeep drain, or another WU. Teardown also restores base, which makes it the free primary again.
+  for the design unit. Before spawning, run the [in-flight scope check][in-flight-scope-check] — an advisory pass over
+  in-flight work items that surfaces scope overlap and never gates.
+- **In-place** — `arc start --here` converts the current checkout into the design unit's checkout, leaving its `HEAD`
+  where it stands. When that checkout is the physical primary, the primary is occupied until exact design-unit teardown,
+  or a release (`arc locus release`), removes the design-unit marker: it is not also the launchpad or available to an
+  Errand, grooming pass, housekeep drain, or another design unit. Teardown also restores base, which makes it the free
+  primary again.
 
 **Default mode selection.** Resolve the mode per protection mode ([§ Branch Protection Modes][work-org-protection]):
 
@@ -61,17 +62,18 @@ in-place escape hatch.
 - **Partial protection** — new work proceeds directly from the base checkout (the documented no-ceremony default), so
   these numbered steps don't run.
 
-Both modes dispatch through `arc start`, which establishes the exact WU role as part of placement. Starting a backlog
-stub (Step 3) uses the same default/escape-hatch contract; reconciling the started stub's meta (Step 4, Path A) and the
-idempotent-resume case reconcile records that already exist, whereas a fresh start creates new ones.
+Both modes dispatch through `arc start`, which establishes the exact design-unit role as part of placement. Starting a
+backlog stub (Step 3) uses the same default/escape-hatch contract; reconciling the started stub's meta (Step 4, Path A)
+and the idempotent-resume case reconcile records that already exist, whereas a fresh start creates new ones.
 
 Promoting an errand is a separate entry path: it starts from an existing errand branch and uses
-[Promote Errand to Work Unit Path](#promote-errand-to-work-unit-path), not the numbered new-WU steps below.
+[Promote Errand to Design Unit Path](#promote-errand-to-design-unit-path), not the numbered steps for a new design unit
+below.
 
 ## Steps
 
-The numbered steps below are the new-work-unit initialization path. For an in-flight errand that has become
-spec-worthy, jump to [Promote Errand to Work Unit Path](#promote-errand-to-work-unit-path).
+The numbered steps below are the initialization path for a new design unit. For an in-flight errand that has become
+spec-worthy, jump to [Promote Errand to Design Unit Path](#promote-errand-to-design-unit-path).
 
 ### 1) Check the inbox
 
@@ -90,11 +92,11 @@ chooses to pause:
 inbox — consider running `arc-housekeep` first.
 ```
 
-This is a backstop, not a gate: do not refuse WU creation, do not auto-dispatch housekeep, and do not require
+This is a backstop, not a gate: do not refuse design-unit creation, do not auto-dispatch housekeep, and do not require
 zero pending captures. If the user pauses to drain, run housekeep, then continue at Step 2. If identity is absent,
 `inboxState` is omitted, or the slot failed, surface the degraded state only when useful and continue.
 
-### 2) Start a fresh WU
+### 2) Start a fresh design unit
 
 _Initializing an existing backlog stub uses Step 3 instead._
 
@@ -103,17 +105,17 @@ arc start {name} --new          # spawned placement (full-protection default)
 arc start {name} --new --here   # explicit in-place placement
 ```
 
-The verb creates the WU's meta record in Planning, recording you as its `Owner`, and establishes the checkout as
-WU-owned. It writes only records. After a spawned start, follow the [spawned handoff](#spawned-handoff). On
-`--here`, run Step 4 Path B in the now WU-owned checkout. If that checkout is the physical primary, do not allocate
-transient work there until the WU exits through guarded teardown.
+The verb creates the design unit's meta record in Planning, recording you as its `Owner`, and claims the checkout for
+it. It writes only records. After a spawned start, follow the [spawned handoff](#spawned-handoff). On `--here`, run Step
+4 Path B in the checkout now held for the unit. If that checkout is the physical primary, do not allocate transient work
+there until the unit exits through guarded teardown.
 
 ### 3) Start a Backlog Stub · `arc-in-git` only
 
 > **Skip this step** if `pm.mode` is `none` or `external`. Skip also when `arc status {name}` finds no backlog stub
-> named `{name}` — that is the fresh-WU path (Step 2 + Step 4 Path B).
+> named `{name}` — that is the path for a fresh design unit (Step 2 + Step 4 Path B).
 
-When starting from a backlog stub, run the `start` transition to bring the work unit up. It moves the stub's records
+When starting from a backlog stub, run the `start` transition to bring the design unit up. It moves the stub's records
 (its meta, plus any draft, notes, and companions) to active placement in one write, records you as its `Owner`, and
 holds the checkout for it as Step 2 does. On the normal readiness-ladder path this is the `planned → active` rung;
 [promote-design-unit][promote-design-unit] has already performed `provisional → planned`.
@@ -133,14 +135,14 @@ caller explicitly chooses in-place work. The session locus occupancy guard refus
 occupied checkout; it never displaces the current role. Like a fresh start, it writes only records.
 
 After a spawned start, follow the [spawned handoff](#spawned-handoff). On `--here`, run Step 4 Path A in the
-now WU-owned checkout. Preserve the stub's `Origin`, `Depends On`, and `Cohort` during reconciliation.
+checkout now held for the design unit. Preserve the stub's `Origin`, `Depends On`, and `Cohort` during reconciliation.
 
 See [Work Planning Strategy][work-planning] for the draft-doc lifecycle.
 
 #### Spawned handoff
 
 Use the worktree path printed by `arc start` to hand off to a fresh session in that worktree. Name Step 4 in
-the handoff and have the next session complete Path B for a fresh WU or Path A for a graduated stub before
+the handoff and have the next session complete Path B for a fresh design unit or Path A for a graduated stub before
 entering planning.
 
 - **Claude Code** — tell the user to start a fresh session in the emitted worktree path and invoke `/arc-session`
@@ -149,8 +151,8 @@ entering planning.
   refuses edits and some commands that reach outside the worktree.
 - **Codex CLI** — no live-session relocate. Do not launch nested Codex from a shell escape inside the current
   session. Tell the user to open a fresh terminal (or end this session and reuse the terminal), run
-  `codex --cd <worktree-path>`, then invoke `arc-session`. The invoking no-active-WU session needs no handoff unless
-  extra context surfaced after the start and has not been captured.
+  `codex --cd <worktree-path>`, then invoke `arc-session`. The invoking session, which has no active design unit, needs
+  no handoff unless extra context surfaced after the start and has not been captured.
 - **Other harnesses** — enter the emitted worktree root by the harness-native mechanism, then invoke that
   harness's ARC session entry. Record only capability differences forced by the harness's own discovery model.
 
@@ -178,10 +180,10 @@ it up to the realized floor via [`classify-design-unit`][classify-design-unit]. 
 **Preserve** `Origin`, `Depends On`, `Cohort`, and all other fields set at stub creation — `arc start` left them
 untouched. The backlog stub's intentional metadata survives the start.
 
-**Path B — Fresh WU** (no backlog stub):
+**Path B — Fresh design unit** (no backlog stub):
 
 `arc start` creates the meta record from the code field model (`renderMetaFile`) — every managed field present, no
-template to drift. It sets the fresh-WU values:
+template to drift. It sets the values for a fresh design unit:
 
 1. **State** → `Planning`
 2. **Owner** → the resolved `arc.identity`
@@ -198,7 +200,7 @@ Then reconcile the judgment fields the scaffold seeds at defaults:
 
 Remaining fields take their field-model defaults.
 
-**Idempotent.** If the work unit's meta already exists (e.g., resuming a partial init from a prior session, not from a
+**Idempotent.** If the design unit's meta already exists (e.g., resuming a partial init from a prior session, not from a
 stub's start), do not recreate it. Reconcile **Design** and **Next Action** as in Path B and resolve **Class** there if
 it is still `[TBD]`. Set **Current Workflow** with `arc set-stage <stage>` and preserve the remaining fields.
 
@@ -215,10 +217,11 @@ arc save
   Strategy][work-planning] for conventions)
 - Otherwise, if ready for requirements: proceed to [create-spec][create-spec]
 
-## Promote Errand to Work Unit Path
+## Promote Errand to Design Unit Path
 
 Use this path when [run-errand][run-errand]'s Execute phase finds the current full-protection errand has crossed a
-**wrapper floor** — it is no longer self-evident and single-session. The floor crossed routes the WU's entry stage:
+**wrapper floor** — it is no longer self-evident and single-session. The floor crossed routes the design unit's entry
+stage:
 
 - **Derivation** — the work now needs **design authored** (requirements, a referenced spec) → enter planning at
   `draft-design`.
@@ -230,9 +233,9 @@ A bounded few in-session review passes alone do **not** cross a floor — that s
 floor, the name/type) plus deterministic CLI.
 
 It promotes an errand already in motion; it does not start one (cold errands enter via `arc-session --errand`).
-Under **partial** protection there is no errand branch — stop the direct base-branch edits and start a normal work
+Under **partial** protection there is no errand branch — stop the direct base-branch edits and start a normal design
 unit from the base at the floor's stage: derivation enters `draft-design`; scale enters `Active` for a `brief` +
-task-list backfill. Carry any landed errand commit as context in the new WU's spec or notes.
+task-list backfill. Carry any landed errand commit as context in the new design unit's spec or notes.
 
 > [!IMPORTANT]
 > `workflow-interlock`: Stop before promotion. Show the four record answers, identify which flipped, and name the
@@ -251,7 +254,7 @@ task-list backfill. Carry any landed errand commit as context in the new WU's sp
    run the verb with JSON output. It cuts `{type}/{name}` at the Errand's tip (commits preserved), switches the
    checkout onto it, and turns the Errand's record into the receipt-bearing meta at the floor's stage (derivation →
    `Planning` + `Current Workflow: draft-design`; scale → `Active`) in one write. The Errand branch stays linked to
-   the work unit.
+   the design unit.
 
    ```bash
    arc errand promote {slug} --name {name} --type {type} --floor {derivation|scale} --json
@@ -278,8 +281,8 @@ task-list backfill. Carry any landed errand commit as context in the new WU's sp
    - **Derivation** → the meta points at `draft-design`; work the design out, then [create-spec][create-spec], then
      [generate-tasks][generate-tasks], then `activate-design-unit`, which keeps the promoted branch when `--type` names
      its type.
-   - **Scale** → the work unit is already `Active`, so do **not** run `activate-design-unit`: [create-spec][create-spec]
-     for a `brief` anchoring the durable plan, then [generate-tasks][generate-tasks], then
+   - **Scale** → the design unit is already `Active`, so do **not** run `activate-design-unit`:
+     [create-spec][create-spec] for a `brief` anchoring the durable plan, then [generate-tasks][generate-tasks], then
      [process-task-loop][process-task-loop]. The errand's commits carry forward intact.
 
 ---

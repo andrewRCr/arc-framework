@@ -33,10 +33,10 @@ determinate enough to need none); this stage **crystallizes** it. Discovery here
 design exploration: if it surfaces unsettled _design_ (a real open decision, not merely unwritten detail), that
 is a derivation signal — step back to draft-design rather than re-opening shaping here.
 
-**Not the PROJECT-PRD.** This workflow produces work-unit specs, not the project-wide constitutional PROJECT-PRD
+**Not the PROJECT-PRD.** This workflow produces design-unit specs, not the project-wide constitutional PROJECT-PRD
 — for that, use [02_define-project.md](initial-setup/02_define-project.md).
 
-**Mark the stage** on entry for a started work unit in `Planning` without a draft. Verify with `arc locus` that
+**Mark the stage** on entry for a started design unit in `Planning` without a draft. Verify with `arc locus` that
 this checkout holds the selected unit, then run `arc set-stage create-spec` to correct a stale `draft-design`
 pointer for handoff.
 
@@ -53,11 +53,11 @@ to a level, and the mid-stage re-entry valve.
 Off the same read, run [`assess-boundary-fit`][assess-boundary-fit] — the boundary confirm paired with
 `classify-design-unit`. Dispatch its one selected outcome before crystallizing the spec:
 
-| Outcome                                  | Owner                   | Action                                                                                                                                                        |
-| ---------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stays one WU`                           | Current authoring stage | Record outcome and evidence basis in existing spec decision prose; continue whole and stay silent while evidence is materially unchanged.                     |
-| `cut-map`                                | `decompose-design-unit` | Route the complete cut-map before crystallizing a monolith; that workflow alone owns the transform.                                                           |
-| `stays one WU + delivery-plan candidate` | Current authoring stage | Record outcome and evidence basis in existing spec decision prose; make discovery and spec emission slice-aware without publishing or binding delivery state. |
+| Outcome                                           | Owner                   | Action                                                                                                                                                        |
+| ------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stays one design unit`                           | Current authoring stage | Record outcome and evidence basis in existing spec decision prose; continue whole and stay silent while evidence is materially unchanged.                     |
+| `cut-map`                                         | `decompose-design-unit` | Route the complete cut-map before crystallizing a monolith; that workflow alone owns the transform.                                                           |
+| `stays one design unit + delivery-plan candidate` | Current authoring stage | Record outcome and evidence basis in existing spec decision prose; make discovery and spec emission slice-aware without publishing or binding delivery state. |
 
 The selected result is sticky planning judgment. At later fire-points, compare the evidence semantically and
 re-raise only for a material new-evidence delta, never for mere invocation, elapsed time, or restatement. No CLI
@@ -68,8 +68,8 @@ let its produced shape indicate the form — a rich, fully-shaped draft feeds `d
 determinacy-confirm feeds `brief` / `outline`. With no draft, read the standing `Class` plus the problem
 directly, narrowing to a **brief-vs-outline** disambiguation.
 
-Settle the work unit's inbound entries through [§ Inbound entry check](#inbound-entry-check) before the draft feeds the
-spec. Then assess formalization-readiness via the [assess-draft-readiness][assess-draft-readiness] method; on
+Settle the design unit's inbound entries through [§ Inbound entry check](#inbound-entry-check) before the draft feeds
+the spec. Then assess formalization-readiness via the [assess-draft-readiness][assess-draft-readiness] method; on
 **not-ready**, surface the returned gaps and resolve them inline (or return to drafting) before investing in spec
 writing.
 
@@ -79,8 +79,8 @@ its write defers to Finalize.
 
 ### Inbound entry check
 
-Run `arc inbox personal --target {name} --json` for the captures that still name this work unit, held or not, and
-`arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the work unit's UID when `{name}` is
+Run `arc inbox personal --target {name} --json` for the captures that still name this design unit, held or not, and
+`arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the design unit's UID when `{name}` is
 `personal` or `project`; `--target` always takes `{name}`. A `refused` listing stops here until its remedy is applied.
 If the inbound list's pending count is nonzero or the personal listing is `named`, run
 [route-discovered-work][route-discovered-work] at this owner's-pass entry-check fire-point:
@@ -89,13 +89,13 @@ If the inbound list's pending count is nonzero or the personal listing is `named
 route-discovered-work:
   entry: each inbound entry, and each listed capture
   door: owner's planning pass
-  host: this work unit
+  host: this design unit
 ```
 
 Show each outcome and its `_Shapes:_`, any Owner-decided pair, and the coupled target's horizon advisory at the Owner's
-pass. On confirmation, execute through the binding and leave the dispositions table in the draft, or, when the work unit
-has no draft, record each rejection or dismissal and its reason in the `notes-{name}.md` companion, creating it on first
-need; no entry stays held at this pass. Run `arc check increment` and `arc save` before removing any source whose
+pass. On confirmation, execute through the binding and leave the dispositions table in the draft, or, when the design
+unit has no draft, record each rejection or dismissal and its reason in the `notes-{name}.md` companion, creating it on
+first need; no entry stays held at this pass. Run `arc check increment` and `arc save` before removing any source whose
 disposition edited a record here. If `arc save` refuses, apply its reported remedy and continue once the disposition and
 its edits are saved. After a successful save, inspect `arc status --json`. Require a ready projection with no `files` or
 `copies` entries for the records those dispositions edited and no unresolved ARC conflict blocks in them. Report
@@ -153,13 +153,13 @@ against the draft rather than re-deriving the decision set.
 
 Work the form to completeness across its substrate and validation surface:
 
-- **Subtype.** Resolve PRD vs RFC by **which kind of derivation dominates** the work unit: product /
+- **Subtype.** Resolve PRD vs RFC by **which kind of derivation dominates** the design unit: product /
   requirements derivation → **PRD** (the open question is _what should this do_); technical-design derivation →
   **RFC** (the open question is _what's the right technical design and its tradeoffs_ — refactor, migration,
-  internal architecture, performance rework). One spec per work unit by derivation-kind; the secondary dimension
+  internal architecture, performance rework). One spec per design unit by derivation-kind; the secondary dimension
   rides as a subsection (a PRD's technical constraints; an RFC's note on user-facing impact). If the work seems
-  to want **both** a full PRD and a full RFC, treat that as a **decomposition signal** — the work unit holds two
-  concerns and wants splitting (one spec per resulting WU by derivation-kind), not two specs authored here.
+  to want **both** a full PRD and a full RFC, treat that as a **decomposition signal** — the design unit holds two
+  concerns and wants splitting (one spec per resulting unit by derivation-kind), not two specs authored here.
 - **Substrate completeness.** The enumerable unit set the task list is built from and validated against —
   numbered **Requirements** (PRD) or the structured **Proposed Design** (RFC) — is complete and unambiguous.
 - **Success criteria.** Concrete, falsifiable, validated at completion — the form-invariant validation anchor.
@@ -173,7 +173,7 @@ Work the form to completeness across its substrate and validation surface:
   implementation.
 
 An ADR is a **non-moving artifact** under `reference/adr/`. Write it with the implementation and deliver it in
-the change that completes the work unit. See the [ADR lifecycle][adr-methodology].
+the change that completes the design unit. See the [ADR lifecycle][adr-methodology].
 
 ## PROJECT-PRD alignment check
 
@@ -243,12 +243,12 @@ where that form applies:
 _Editable in place until activation, then frozen; changes after that append: `Amended YYYY-MM-DD — <delta> — <prompt>`_
 ```
 
-**Naming:** The `{name}` descriptor in the spec filename becomes the work unit's identifier across all artifacts
+**Naming:** The `{name}` descriptor in the spec filename becomes the design unit's identifier across all artifacts
 — task list (`tasks-{name}.md`), notes (`notes-{name}.md`), completion record, and branch name. Choose a
 concise, descriptive slug (e.g., `api-modernization`, `cli-implementation`). Avoid abbreviations that only make
 sense in context or overly long compound names.
 
-**Save location** — run `arc view meta --for {name} --path` for the selected work unit and write `spec-{name}.md`
+**Save location** — run `arc view meta --for {name} --path` for the selected design unit and write `spec-{name}.md`
 beside that meta file.
 
 ## Finalize — review, save, retire the draft, persist `Class`
@@ -280,7 +280,7 @@ resolve-by-hand line. Then repeat the check, save, and status check. Apply the s
 > spec — amend and re-surface until the spec is right. This approval means the spec is correct; it does **not**
 > authorize the irreversible finalize actions below · `[invariant]`.
 
-Once the spec is approved as correct, finalize the work unit. The remaining steps are irreversible, so they take
+Once the spec is approved as correct, finalize the design unit. The remaining steps are irreversible, so they take
 a second, separate approval:
 
 > [!IMPORTANT]
@@ -310,7 +310,7 @@ a second, separate approval:
    projection with no `files` or `copies` entries for the spec or migrated notes and no unresolved ARC conflict
    blocks in either file. Repair outstanding conditions as at Gate 1 and repeat the check, save, and status check.
 4. **Update the meta.** For a pre-start stub, persist the resolved Class with `arc set-class <Class> {name}`.
-   Its draft stays available until start. For a started work unit in `Planning`, verify that `arc locus` shows
+   Its draft stays available until start. For a started design unit in `Planning`, verify that `arc locus` shows
    this checkout holds `{name}`. Persist Class with `arc finalize create-spec --class <Class>` and confirm success
    before running `arc repoint-design spec-finalized`. The repoint sets `Design` to the spec, retires any draft, and
    advances to `generate-tasks` with the `[begin current workflow]` sentinel.

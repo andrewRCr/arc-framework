@@ -66,7 +66,7 @@ describe("session authority documentation", () => {
 
   it("carries a blocker found only in the outgoing context into the second handoff", async () => {
     for (const base of arcRoots) {
-      const content = section(await readHandoff(base), "Active-WU Handoff Format");
+      const content = section(await readHandoff(base), "Active Design Unit Handoff Format");
       expect(content).toMatch(/carry forward[\s\S]*still-applicable[\s\S]*outgoing Session Context/iu);
       const init = await readFile(resolve(ROOT, base, "system/workflows/arc/session-lifecycle/session-init.md"), "utf8");
       expect(init).toMatch(softWrappedProse("Include unresolved blockers from Session Context in the composed Blockers line"));

@@ -208,7 +208,7 @@ describe("shared code-review workflow contracts", () => {
     expect(packaged).toMatch(/arc review resolve -[\s\S]*code-findings-round/iu);
     expect(packaged).toMatch(softWrappedPattern(/On\s+interruption[\s\S]*typed\s+`state`\s+\/\s+`nextAction`/iu));
     expect(packaged).not.toMatch(softWrappedPattern(/vehicle-neutral\s+response-state\s+store|review-suspension|promoted\s+watcher/u));
-    expect(packaged).toMatch(softWrappedPattern(/Never\s+reconstruct\s+review\s+state[\s\S]*invent\s+WU\s+state/iu));
+    expect(packaged).toMatch(softWrappedPattern(/Never\s+reconstruct\s+review\s+state[\s\S]*invent\s+design-unit\s+state/iu));
     const settlement = packaged.slice(finalHead, integrationInterlock);
     expect(settlement).toContain('`lane: "reviewed"`');
     expect(settlement).toMatch(softWrappedProse("`lane` is always `reviewed`"));
@@ -417,8 +417,8 @@ describe("shared code-review workflow contracts", () => {
     expect(full).toMatch(/applicability-judgment-required[\s\S]*supplemental[\s\S]*fresh/u);
     expect(full).toMatch(/load \[pull-request-format\]\[pull-request-format\]/iu);
     expect(full).not.toContain("**Local review:**");
-    expect(full).toMatch(softWrappedPattern(/`vehicle: errand`[\s\S]*outside\s+WU\s+composition-product\s+requirements/u));
-    expect(full).toMatch(softWrappedPattern(/never\s+infer[\s\S]*absent\s+or\s+malformed\s+WU\s+state/iu));
+    expect(full).toMatch(softWrappedPattern(/`vehicle: errand`[\s\S]*exempt\s+from\s+design-unit\s+composition-product\s+requirements/u));
+    expect(full).toMatch(softWrappedPattern(/never\s+infer[\s\S]*absent\s+or\s+malformed\s+design-unit\s+state/iu));
     expect(full).toMatch(softWrappedPattern(/strict\s+Errand\s+record[\s\S]*exact\s+PR/iu));
 
     const interlock = full.lastIndexOf("`integration-interlock`");

@@ -36,7 +36,7 @@ Apply [review-model][review-model] before running or assessing this review.
 ```yaml
 verification-review:
   scope:
-    kind:            # delivery-member | work-unit
+    kind:            # delivery-member | design-unit
     criteria:        # selected member group, flat criteria, or recorded member reports plus seams
     diff:            # bounded member diff or complete work-unit diff
     reachability:    # cumulative member tree or complete work-unit tree

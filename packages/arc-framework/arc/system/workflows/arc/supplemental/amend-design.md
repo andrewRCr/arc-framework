@@ -74,7 +74,7 @@ criterion that decided it.
    append a criterion to the group whose validator can see its evidence, so the hole becomes checkable.
 4. **A settled statement must change** — a decision reversed, a criterion superseded, a Non-Goal breached. →
    **design arm**: settle the fix through narrowed elicitation, record the supersession, then revision work.
-5. **Outside the Goals, or it changes what the work unit is** — its purpose, a deliverable boundary, a landed
+5. **Outside the Goals, or it changes what the design unit is** — its purpose, a deliverable boundary, a landed
    member's contract. → **escalate**. § The ceiling.
 
 Steps 2 and 3 are a lookup against the record: where the settled design would have produced the outcome, an
@@ -132,8 +132,8 @@ record it unchanged.
 ## Depth and rigor
 
 The arm says what changes and who decides; **depth** says how much must be derived, and it is what sets the rigor.
-Run [`resolve-planning-depth`][resolve-planning-depth] over the finding and the gap — not over the work unit — and
-take the level it returns. The work unit's `Class` does not set the amendment's depth.
+Run [`resolve-planning-depth`][resolve-planning-depth] over the finding and the gap — not over the design unit — and
+take the level it returns. The design unit's `Class` does not set the amendment's depth.
 
 The written amendment receives the shared [author checks][planning-author-checks] at release, as directed in
 The capture save below. The footprint includes removals and affected surrounding obligations and definitions.
@@ -149,7 +149,7 @@ The capture save below. The footprint includes removals and affected surrounding
   capture save (§ The capture save).
 
 **Stage procedures at scope move nothing.** They carry no lifecycle prerequisite beyond the artifacts existing, so
-running them inside an active work unit moves no lifecycle state, advances no stage pointer, and repoints nothing.
+running them inside an active design unit moves no lifecycle state, advances no stage pointer, and repoints nothing.
 Skip their ceremony steps by reference.
 
 ### The assurance invariant
@@ -169,10 +169,10 @@ The adversarial offer runs as § The assurance invariant's pass does, on that ru
 ## The ceiling
 
 An amendment that invalidates the purpose, most of the design, or a landed delivery member's contract re-opens
-what the work unit **is** rather than how it lands. Exit by extraction — [`decompose-design-unit`][decompose] in its
+what the design unit **is** rather than how it lands. Exit by extraction — [`decompose-design-unit`][decompose] in its
 extraction mode, invoked per that workflow's own shape, since a complete extraction writes an additive batch from a
 cut map and then thins the source in its terminal batch. The origin keeps its implementation and ships as the
-surviving, still-valid part; the invalidated concern becomes a new work unit that takes the full canonical process
+surviving, still-valid part; the invalidated concern becomes a new design unit that takes the full canonical process
 from the headwater.
 
 Never a whole planning-workflow re-entry, and never a lifecycle regression.
@@ -180,12 +180,12 @@ Never a whole planning-workflow re-entry, and never a lifecycle regression.
 Two consequences are accepted.
 
 - **Extraction moves scope, not code.** A landed member's contract is immutable, so where the invalidated part has
-  already landed, the origin ships it as-is and the new work unit corrects it after merge — unless a later
-  unlanded member can carry the correction in this work unit, in which case the design arm applies and the ceiling
+  already landed, the origin ships it as-is and the new design unit corrects it after merge — unless a later
+  unlanded member can carry the correction in this design unit, in which case the design arm applies and the ceiling
   does not.
 - **"Can carry" is a judgment read.** The delivery classifier refuses any change to a landed member, which narrows
   the question to the unlanded members and the terminal; nothing computes the answer. And a hole large enough to
-  be an unauthored design area, while the work unit's identity still holds, is the Owner's call: use the design arm
+  be an unauthored design area, while the design unit's identity still holds, is the Owner's call: use the design arm
   at `high`, or stop this procedure for a separate planning-stage decision. This procedure neither selects nor
   performs any resulting lifecycle move.
 
@@ -333,7 +333,7 @@ live in [the task-list formatting strategy][task-list-formatting]. What the amen
   member or the terminal, passes the plan revision through the classifier, and re-verifies a review-driven fix
   through [`deliver-stack`][deliver-stack]'s review-fix continuation. This procedure supplies the design-record
   side only.
-- **A review finding that reopens design** takes the design arm. Where the work unit was withdrawn, it returns to
+- **A review finding that reopens design** takes the design arm. Where the design unit was withdrawn, it returns to
   execution through [`reopen-design-unit`][reopen-design-unit], anchored on the cursor leaf rather than the parent;
   that path refuses a coherently bound delivery, so a bound stack's correction runs through the review-fix
   continuation instead. Author and save the corrective parent before the reopen runs.
@@ -384,11 +384,11 @@ re-walk** — it consumes that report plus its deltas. That branch reads a fact 
 
 **Review-site closure.** On the spec-changing arms at review there is no corrective parent: the correction is the
 review-fix increment, `_Work:_` is `review-fix`, and `_Revalidated:_` is that increment's verification at the
-scope the fix disclosed. Where the finding warrants withdrawal, the work unit reopens and the ordinary rules
+scope the fix disclosed. Where the finding warrants withdrawal, the design unit reopens and the ordinary rules
 apply.
 
 **Terminal closure is unchanged** — [`verify-design-unit`][verify-design-unit] reruns its walk against the current
-work-unit subject as it already prescribes; the delta form is for member re-records.
+design-unit subject as it already prescribes; the delta form is for member re-records.
 
 The check request's selection decides which checks re-run. Once a Candidate exists,
 whether prior review, verification, and merge evidence still holds — and at what scope — is settled by the

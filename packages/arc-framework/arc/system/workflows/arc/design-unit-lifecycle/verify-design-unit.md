@@ -14,7 +14,7 @@ arc:
 
 Every task list ends with a verification phase containing a single task that points here. Delivery-member closing
 tasks fire criteria validation as member-scope verification tasks without loading this workflow. They remain distinct
-from the sole terminal work-unit verification task. The terminal task description is intentionally thin — this
+from the sole terminal design-unit verification task. The terminal task description is intentionally thin — this
 workflow is the authoritative protocol. Complete the first two steps below, then Step 3, which writes the single
 verification task's [verification record](#verification-record), closes the task, and attests the Candidate.
 
@@ -24,8 +24,8 @@ task. Candidate attestation hands off to [prepare-design-unit][prepare-design-un
 
 ## Step 1 — Clean, Self-Review, and Run the Merge Quality Gate
 
-Run `arc inbox personal --target {name} --json` for every capture that still names this work unit, including held
-captures, and `arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the work unit's UID when
+Run `arc inbox personal --target {name} --json` for every capture that still names this design unit, including held
+captures, and `arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the design unit's UID when
 `{name}` is `personal` or `project`; `--target` always takes `{name}`. A successful personal listing must report
 `clear`. A successful inbound listing must report `listed` and `pending.count` is zero. On a failed or refused listing,
 surface the diagnostic and apply its reported remedy. If the remedy completes the listing, use its result to establish
@@ -39,10 +39,10 @@ lists.
 route-discovered-work:
   entry: each inbound entry, and each listed capture
   door: owner's planning pass
-  host: this work unit
+  host: this design unit
 ```
 
-On confirmation, carry out each outcome; no outcome holds the capture in this work unit. A `fold` enters
+On confirmation, carry out each outcome; no outcome holds the capture in this design unit. A `fold` enters
 [`amend-design`][amend-design] over the capture, and any work it adds returns to the task loop before verification
 resumes. Before removing anything, record each rejection or dismissal, with its reason, in the verification record's
 `_Captures:_` category, save it with `arc save`, and confirm the edit is stored with the `arc status --json` check Step
@@ -53,9 +53,9 @@ that version changed. For an inbound entry the pass settled in place, whether fo
 that its listed ID and version still match, delete that row from the inbound list, and save with `arc save`; a moved
 entry has already left the list. Then recheck both lists as above.
 
-Before the Candidate exists, clean the WU content:
+Before the Candidate exists, clean the design-unit content:
 
-- If `notes-{name}.md` exists, it stays with the work unit through its archive: follow [`clean-design-unit.md`][clean]
+- If `notes-{name}.md` exists, it stays with the design unit through its archive: follow [`clean-design-unit.md`][clean]
   `§ Notes File Consolidation` unless it is already reference-ready.
 - Apply [`clean-design-unit.md`][clean] `§ Task List Temporal-Noise Pass` when the task list carries temporal markers,
   ad-hoc inline status, or accumulated scratchpad content.
@@ -74,10 +74,10 @@ exact post-materialization recheck.
 
 Request `arc check gate merge --force` before the final local attestation.
 
-## Step 2 — Validate Success Criteria at Work-Unit Scope
+## Step 2 — Validate Success Criteria at Design-Unit Scope
 
 Before the criteria walk or its first independent reviewer, invoke `arc review changeset resolve -` over the complete
-work-unit diff, including local edits, using `validate-criteria` § Verification subject for its exact coordinates.
+design-unit diff, including local edits, using `validate-criteria` § Verification subject for its exact coordinates.
 This also applies without a Delivery Plan. Dispatch on the resolver's typed state/action pair:
 
 - `disabled / none`, `below-threshold / continue-review`, or `scope-selected / continue-review` — continue.
@@ -93,7 +93,7 @@ Retain the returned target, state, metrics when supplied, and scope disposition 
 unchanged exact-subject result. This check creates no review evidence and leaves the independent companion's offer
 intact; the committed member-close and post-materialization checks retain their own boundaries.
 
-Inspect the task list for a Delivery Plan, then run the criteria walk at work-unit scope with exactly one of these
+Inspect the task list for a Delivery Plan, then run the criteria walk at design-unit scope with exactly one of these
 criteria shapes.
 
 Without a Delivery Plan:
@@ -101,10 +101,10 @@ Without a Delivery Plan:
 ```yaml
 verification-review:
   scope:
-    kind: work-unit
+    kind: design-unit
     criteria: task list's complete flat Success Criteria section
-    diff: complete work-unit diff
-    reachability: complete work-unit tree
+    diff: complete design-unit diff
+    reachability: complete design-unit tree
 ```
 
 With a Delivery Plan:
@@ -112,12 +112,12 @@ With a Delivery Plan:
 ```yaml
 verification-review:
   scope:
-    kind: work-unit
+    kind: design-unit
     criteria:
       member-groups: recorded delivery-member criteria reports
       seams: task list's Cross-member seams group
-    diff: complete work-unit diff
-    reachability: complete work-unit tree
+    diff: complete design-unit diff
+    reachability: complete design-unit tree
 ```
 
 Run [verification-review][verification-review] over the selected scope, including its [author criteria
@@ -133,9 +133,9 @@ model:
   decision during implementation (add a **Superseded** note).
 - `[ ]` — **Not met.** A genuine gap that needs discussion before the work is complete.
 
-If the combined report contains any `[ ]` criterion, stop. Leave the terminal work-unit verification task
+If the combined report contains any `[ ]` criterion, stop. Leave the terminal design-unit verification task
 incomplete and do not enter Step 3 until the gap is fixed, deliberately superseded (including an approved
-deferral), or otherwise resolved; then rerun the criteria walk against the current work-unit subject.
+deferral), or otherwise resolved; then rerun the criteria walk against the current design-unit subject.
 
 Enter [`amend-design`][amend-design] over the gap at that stop; its [entry gate][amend-design-gate] decides what
 the gap changes, and the corrective work takes a revision parent of its own rather than being patched in here. The
@@ -150,8 +150,8 @@ get checked when the implementer validates the scoped criteria against implement
 
 Before closing the criteria pass, verify delivery integrity:
 
-- At least one executable check fails when the composed system misses the work unit's top-level intent. If proof
-  is possible only after deployment, record the forcing event and owning follow-on work unit explicitly.
+- At least one executable check fails when the composed system misses the design unit's top-level intent. If proof
+  is possible only after deployment, record the forcing event and owning follow-on design unit explicitly.
 - Present-tense architecture and completion claims distinguish implemented behavior from behavior proven live.
 - Every deferred part of original intent has a correctly classified, sufficiently specified owner; essential
   unproven intent never rests on an assumed Errand or an unowned note.

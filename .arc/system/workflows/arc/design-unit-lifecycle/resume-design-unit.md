@@ -1,12 +1,12 @@
 ---
-purpose: Resume a paused work unit — clear its pause, give it a checkout where none holds it, and reconcile.
+purpose: Resume a paused design unit — clear its pause, give it a checkout where none holds it, and reconcile.
 audience: agent
 ---
 
-# Workflow: Resume Work Unit
+# Workflow: Resume Design Unit
 
-Bring a paused work unit back to its work. `resume` is the inverse of [`pause`][park]: `arc resume` clears the pause
-section in the work unit's meta and nothing else, since a pause moved nothing.
+Bring a paused design unit back to its work. `resume` is the inverse of [`pause`][park]: `arc resume` clears the pause
+section in the design unit's meta and nothing else, since a pause moved nothing.
 
 ---
 
@@ -29,12 +29,12 @@ Run the resume from the checkout that holds the unit (`arc locus`). When the pau
 this machine holds the unit, get one first:
 
 ```bash
-arc materialize {name}          # spawn a fresh WU-owned worktree (full-protection default)
-arc materialize {name} --here   # explicitly convert the current checkout into the WU-owned checkout
+arc materialize {name}          # spawn a fresh worktree for the design unit (full-protection default)
+arc materialize {name} --here   # explicitly convert the current checkout into the design unit's checkout
 ```
 
 The session locus occupancy guard refuses an occupied checkout rather than displacing its role. When this is the
-physical primary, it is unavailable to transient work and other WUs until exact teardown, or a release
+physical primary, it is unavailable to transient work and other design units until exact teardown, or a release
 (`arc locus release`), removes its marker.
 
 ### 3) Run `arc resume`
@@ -46,10 +46,10 @@ arc resume {name}
 `{name}` defaults to this checkout's unit. The verb clears the pause in one write; nothing is staged, committed, or
 pushed.
 
-### 4) Reconcile the work unit
+### 4) Reconcile the design unit
 
-Run the bounded current-WU reconcile from the WU-owned checkout — the fresh worktree reported by `arc materialize`
-after a spawn — since a pause defers the edge reconciles other work units' retirements call for:
+Run the bounded reconcile for the current design unit from its checkout — the fresh worktree reported by
+`arc materialize` after a spawn — since a pause defers the edge reconciles other design units' retirements call for:
 
 ```bash
 arc design-unit reconcile {name} --apply --json
@@ -71,9 +71,9 @@ or explicitly retained and no held edge remains.
 
 ## Next step
 
-The unit is back at its work. Continue the [task loop][process-task-loop], or its planning stage, from that WU-owned
-checkout. On `--here`, do not treat the physical primary as free until exact teardown or `arc locus release` removes
-the WU marker.
+The unit is back at its work. Continue the [task loop][process-task-loop], or its planning stage, from the design unit's
+checkout. On `--here`, do not treat the physical primary as free until exact teardown or `arc locus release` removes the
+design-unit marker.
 
 ## Related workflows
 

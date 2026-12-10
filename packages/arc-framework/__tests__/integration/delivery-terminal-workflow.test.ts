@@ -25,7 +25,7 @@ describe("delivery terminal integration handoff", () => {
     const merge = packaged.indexOf("arc integrate merge {name} --checkpoint {payload.checkpointHandle}");
     const resume = packaged.indexOf("On a `merged-at-head` resume", merge);
     const deliveryCloseout = packaged.indexOf("arc delivery closeout -", resume);
-    const teardown = packaged.indexOf("arc teardown <wu-name>", deliveryCloseout);
+    const teardown = packaged.indexOf("arc teardown <design-unit-name>", deliveryCloseout);
     for (const position of [checkpoint, interlock, merge, resume, deliveryCloseout, teardown]) {
       expect(position).toBeGreaterThan(-1);
     }
@@ -84,14 +84,14 @@ describe("delivery terminal integration handoff", () => {
     ]);
     expect(installed).toBe(packaged);
     expect(installedPreparation).toBe(preparation);
-    const prePublication = preparation.indexOf("arc review pre-publication <wu>");
+    const prePublication = preparation.indexOf("arc review pre-publication <design-unit>");
     const reservation = indexOfSoftWrappedProse(preparation, "hosted-first reservation", prePublication);
     const publication = preparation.indexOf("arc publish {name} --json", reservation);
     const integrationHandoff = indexOfSoftWrappedProse(preparation, "Then load [`integrate-design-unit.md`]", publication);
     const status = packaged.indexOf("arc status {name} --json");
     const inspect = packaged.indexOf("arc delivery entry inspect -");
     const singletonResolution = packaged.indexOf("arc review change-request resolve --head-ref");
-    const push = packaged.indexOf("**Push the WU branch upstream.**");
+    const push = packaged.indexOf("**Push the design-unit branch upstream.**");
 
     for (const position of [
       prePublication,
