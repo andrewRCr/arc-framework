@@ -1,0 +1,63 @@
+```yaml
+findings:
+  - title: A launcher failure still has conflicting recovery directions in a review root
+    severity: major
+    locus: D3 After a compaction, D9 post-compaction walkthrough, D10 When the refusal starts, D11 session-recover.md, and criterion 3
+    evidence: >-
+      packages/arc-framework/bin/arc.js:10–13 imports dist/cli.js before any preAction
+      hook runs. In a disposable linked worktree with the tracked manifests and
+      launcher, npm 11.20.0 selected the primary bundle at the clean root and the
+      reviewed launcher at the root with a local bin or from packages/arc-framework
+      without one. With the reviewed bundle absent, the audit exited ERR_MODULE_NOT_FOUND.
+      Driving the shipped pre-compact-seed.mjs and user-prompt-recover.mjs produced
+      a mandatory seed-and-audit injection. The shipped session-start-compact.mjs
+      likewise injected a mandatory audit.
+      .arc/system/workflows/arc/session-lifecycle/session-recover.md:17–35 routes a
+      failed audit to a stop and keeps its marker. D11 specifies an exception for
+      the review-root refusal.
+    rationale: >-
+      D10 relies on D3 to tell the evaluator to clear the marker and continue.
+      A launcher error occurs before the refusal that triggers D11's exception.
+      An evaluator following the mandatory injection and recovery workflow can stop
+      and keep the marker, while one following D3 can clear it and continue. Specify
+      which instruction governs when the audit cannot start in a known review root,
+      and cover that case in verification.
+    fails: closure, propagation and completeness, and detailed spec-review binding completeness
+
+  - title: The disclosure still leaves a report with two origins underspecified
+    severity: major
+    locus: D1 Other reviews and origin rule, D2 label, D4 assigned-writer check, and criterion 9
+    evidence: >-
+      .arc/system/methods/review-chunking.md:74–80 allows a seam to consume a child's
+      bounded summary, and .arc/system/methods/code-review-standard.md:48–55 defines
+      distinct seam and aggregate inputs. The caller can also direct the seam to
+      the same child's full report. D1 removes the once-only rule but still
+      specifies one origin per name without requiring both origins in this case.
+      D2 checks for a recorded caller-directed origin, and D4 matches only
+      references recorded as assigned.
+    rationale: >-
+      An implementation keyed by report name can keep the assigned entry and miss
+      the separation failure, or keep the caller-directed entry and let an accepted
+      result bypass the assigned-writer check. An implementation that emits both
+      entries preserves both outcomes. Require the disclosure to preserve both
+      facts when the evaluator received the same report through both routes.
+    fails: closure and detailed spec-review binding completeness
+
+withstood:
+  - >-
+    L7 now accounts for the attesting checkout and the reviewed head independently.
+    resolveLocalPreparationContext and confirmLocalReviewTarget keep a delivery member
+    pinned to its recorded commits, so upgrading the attestor can leave the root's
+    older executable in play, as the stated limit allows.
+  - >-
+    D4, L2, and criterion 9 agree on the accepted shared-ID limit. Duplicate
+    contributor disclosures stop. A single listed disclosure can satisfy references
+    sharing that ID because the reported names supply no canonical writer identity.
+  - >-
+    L6 preserves whichever state was actually recorded. attestLocalReviewFromWorkingState
+    releases after publication for a complete result and can release without a receipt
+    for a failed or unavailable result. The in-repository ledger validates the whole
+    record before filtering by target.
+
+verdict: "Independent fold fix check at a51edea99e. All five approved edits landed. Two earlier findings remain unresolved. No session files loaded."
+```
