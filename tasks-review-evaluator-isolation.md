@@ -34,7 +34,7 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
   needs in the `state-storage` register was already there from planning. The review core bans runner vocabulary, and
   its test now admits `harness` as a disclosed origin alone.
 
-### `[ ]` **1.3 What `arc review local prepare` prints — D3**
+### `[x]` **1.3 What `arc review local prepare` prints — D3**
 
 - _Goal:_ An evaluator holding only ARC's printed text knows where to work, what to disclose and how to continue after a
   compaction, and its pointers to earlier fixes carry locations only.
