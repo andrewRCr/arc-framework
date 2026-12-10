@@ -22,7 +22,8 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 
     - `[ ]` **1.1.a Publish decodes and parses**
         - One module under `lib/store/` owns the channels' names and payload types. A payload is built only when its
-          channel has a subscriber, and its session field reads none until a session exists.
+          channel has a subscriber, and its session field reads none until a session exists. Each of the five events has
+          a channel of its own, so a subscriber can take the projection start and the pull alone.
         - The publishers are those in § 1.3's table. `readRefContent` and `checkProjectIdentity` take bytes and text
           today, so their callers hand them the blob ID. A content parse includes putting a never-projected kind's JSON
           in canonical form, which `readRefContent` does before any parser runs.
@@ -39,6 +40,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
             - `store.changes` over a window publishes its replay's content reads as decodes with no session
             - a missing blob publishes no decode
             - with no subscriber, no payload is built
+            - with a subscriber to the projection start and the pull alone, no decode or parse payload is built
 
     - `[ ]` **1.1.b Publish how the projection start ended**
         - `refreshProjectionRoot` knows whether it replayed a window, rebuilt or had nothing to apply, and
@@ -167,11 +169,13 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 
     - `[ ]` **1.4.a Show the projection start and the pull**
         - Every run's projection start ended `ready`, with nothing to apply outside the long-idle case. In the two
-          session-start commands the pull names exactly the refs the state remote holds, history refs aside, with no
-          notice. The long-idle case shows its projection's state before and after, and a replayed window.
+          session-start commands the pull names exactly the state refs that `fetchRefRemote` fetches from the state
+          remote for this identity, history refs aside, with no notice; that list comes from the fixture, not from the
+          pull's event. The long-idle case shows its projection's state before and after, and a replayed window.
         - Each case runs against a fixture copy changed to cause it.
         - Build `test-first` (one behavior at a time):
             - a ref the merge holds back fails the run
+            - a seeded state ref that the pull's event leaves out fails the run
             - session start with its remote sync turned off, so that it never pulls, fails
             - a skipped projection start fails
             - a caught-up checkout whose index is made unusable after the warm-up rebuilds and fails its case
@@ -209,9 +213,17 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 
     - `[ ]` **1.5.b Time the nine commands**
         - Each case runs the built CLI in the small fixture's unit checkout: one warm-up, then the file's 11 samples,
-          with no trace and no subscriber. The medians join `projection-timing.json`.
+          with no Git trace and a subscriber to the projection-start and pull channels only, so the decode and parse
+          channels have none and do no work. The medians join `projection-timing.json`.
         - No command has a bound yet. The large store's cases join in 6.3, once session start no longer grows with the
           store.
+        - Each sample shows its projection start and, in the two session-start commands, its pull, as 1.4.a requires,
+          and passes 1.4.b's and 1.4.c's checks of its output once its clock stops, so a sample that skipped a part
+          fails its case and sets no bound.
+        - Build `test-first` (one behavior at a time):
+            - a sample whose projection start is skipped fails its case
+            - a session-start sample with its remote sync turned off fails its case
+            - a sample whose freshness note reports itself unavailable fails its case
 
 ### `[ ]` **1.6 Run the timing files on hosted Linux — § 1.6**
 
@@ -228,6 +240,8 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
     - `reportArtifact` (`lib/portability-verdict/reports.ts`) admits only Windows and macOS reports, so the verdict
       script passes over a Linux timing report. A test pins that, since the script compares the Windows and macOS pair.
     - `DEV-RULES.PROJECT.md` describes `portability_timing_only` as the Windows and macOS timing job, and names Linux
+      too.
+    - `ci.yml`'s `portability_timing_only` input describes its run as Windows/macOS operation timing, and names Linux
       too.
 
 ### `[ ]` **1.7 Record the first run — § 1.1, § 9** — validate exit criterion at segment scope
@@ -277,13 +291,16 @@ follow the store's size.
         - The handle is composed with the store in `lib/store/create.ts`, where the ref ports are known, so the `Store`
           contract gains nothing. It is an explicit object that lives for one command: never module state, never keyed
           by an executor, never reached through an ambient context.
-        - It opens its session at the first read and passes everything else to the live store. The tracked-state check
+        - It opens its session at the first read and passes everything but a push to the live store, ending the session
+          first at a write or a pull (2.4). Like the view, it offers no push: a push through it throws a programming
+          error, and a command that pushes uses the store it composes. The tracked-state check
           (`findTrackedStateRefusal`) still runs once for each composed store.
         - Build `test-first` (one behavior at a time):
             - a command that never reads starts no Git process for a session
             - reads that arrive together open one session
             - over a `HEAD` that tracks ARC state, each read returns today's refusal
             - with `ARC_IN_REPO_STORE` set, the handle opens no session and reads as today
+            - a push through the handle throws a programming error
 
     - `[ ]` **2.1.c Give `arc inbox` the handle**
         - `openInboxRuntime` composes the store with the identity it resolves, and its dormant arm still returns before
@@ -331,13 +348,15 @@ follow the store's size.
 - _Goal:_ A session writes at most one version keeper, and a failure to write it costs only the call that needed it.
 
     - Retention runs over the session's captured tips through `saveCapturedManifest`, and the session remembers a
-      success.
+      success. A call that arrives while an attempt runs shares it, and tries again if that attempt failed.
     - The cases run on both ref formats.
     - Build `test-first` (one behavior at a time):
         - opening a session retains nothing
         - the first listing that names no version retains it, and so does a first `version()`; later ones write nothing
         - a listing refused at its own admission, and one that names a version, retain nothing
         - a held keeper lock refuses that one call, and the next such call retains the version
+        - two calls made together retain the version once; when that attempt meets a held keeper lock, its own call
+          refuses and the waiting one tries again
         - where a competing checkout's token is the one kept, the version is returned as today
 
 ### `[ ]` **2.4 End the session at a write or a pull — § 2.3**
@@ -458,12 +477,15 @@ follow the store's size.
 - _Note:_ `handlers/status.ts` is 914 lines against a limit of 1,000, so new wiring goes in `handlers/status/`.
 
     - `[ ]` **2.8.a Open after the pull settles**
-        - `composeSessionInitStatus` has the handle wait for its pull (`getStoreUser`), with a rejection caught, before
-          the first read opens a session. Nothing the pull waits for may read through the handle.
+        - Where the user identity is known, which is where session start pulls (`userSlot` runs no probe without one),
+          `composeSessionInitStatus` has the handle wait for its pull (`getStoreUser`), with a rejection caught, before
+          the first read opens a session. With no identity the handle waits for nothing and starts no pull. Nothing the
+          pull waits for may read through the handle.
         - Build `test-first` (one behavior at a time):
             - the first probe to read waits, and sees what the pull merged
             - a pull that rejects leaves the probes reading local state, as today
             - with remote sync off, the session opens at the first read
+            - with no user identity, the first read through the handle starts no pull
 
     - `[ ]` **2.8.b Read every probe and the agenda from it**
         - The store-backed probes, the projection-removal slots, the project identity reader and
@@ -474,12 +496,14 @@ follow the store's size.
             - a move found inside a probe stops each command with `store-moved`, the agenda in its own refusal shape
 
     - `[ ]` **2.8.c Write the compaction seed from the same snapshot**
-        - The check at the end runs before `writeSessionCompactionSeed`, which then takes the session's version. The
-          check sits outside that function's catch, which turns an error into a failed seed and lets the command go on.
+        - The session's version is taken before the check at the end, and `writeSessionCompactionSeed` writes the seed
+          with it once the check has passed. The check sits outside that function's catch, which turns an error into a
+          failed seed and lets the command go on.
         - Build `test-first` (one behavior at a time):
             - the seed names the version that the printed result was read at
             - a pull that also moves a ref, and a store that moves while the pull runs, each stop the command with no
               seed written, and the rerun writes one
+            - a move found while that version is retained stops the command with no seed written
 
     - `[ ]` **2.8.d Give handoff the handle**
         - Build `test-first` (one behavior at a time):
@@ -488,15 +512,18 @@ follow the store's size.
             - when that pull also moves a ref, the command stops with `store-moved`
 
     - `[ ]` **2.8.e Stop re-reading at session start**
-        - `createStoreUserReferencePrepareContext` ends with `revalidateLifecycleRecords`. That check moves to the
-          apply, which keeps it and its second one under its lock (`runPreparedUserReferenceReconcile`). The checks of
-          § 2.8 that compare two reads stay as written and read the snapshot.
+        - `createStoreUserReferencePrepareContext` ends with `revalidateLifecycleRecords`. Session start's call skips
+          that check. `arc user reconcile-references` keeps it, in its preview as in its apply, and the apply keeps its
+          second one under its lock (`runPreparedUserReferenceReconcile`). The checks of § 2.8 that compare two reads
+          stay as written and read the snapshot.
         - `reconcile-revalidation-git-starts.test.ts` counts the check's starts at session start, and asserts instead
           that session start re-reads nothing.
         - Build `test-first` (one behavior at a time):
             - session start reads no acquired record a second time to compare it
             - `arc user reconcile-references --apply` refuses when an acquired record changes before its first check,
               and when one changes before its check under the lock
+            - `arc user reconcile-references` without `--apply` reports the plan unavailable when an acquired record
+              changes while it is prepared, as today
 
     - `[ ]` **2.8.f Fail on a write through the handle**
         - The test fixtures that compose session start, the agenda and handoff supply a handle that fails on any write,
@@ -584,9 +611,9 @@ included, and its median on hosted Linux at the small size is within its bar.
       `filterListingLocations` filters the decoded records of all three today.
     - An excluded record goes through a validation-only pass, which shares one function with `decodeRecord` for every
       rule that `decodeRecord` applies before content. It publishes a decode in its own mode.
-    - After the content, the pass keeps the two refusals that `decodeRecord` can still make: an owner in the content
-      that differs from the ref's (`parsedOwnerProblem`), and a placement its kind does not allow or lacks
-      (`StoreRecordSchema`).
+    - After the content, the pass keeps the refusals that `decodeRecord` can still make: an owner in the content that
+      differs from the ref's (`parsedOwnerProblem`), and the record checked against the whole of `StoreRecordSchema`,
+      built as `decodeRecord` builds it, so its diagnostic is today's.
     - The conflicts beside an excluded record are checked as `attachOpenConflicts` checks those beside a returned one.
     - Build `test-first` (one behavior at a time):
         - only the units in the requested placements are decoded as records
@@ -594,6 +621,7 @@ included, and its median on hosted Linux at the small size is within its bar.
           supports
         - an excluded conflict record that names another owner is reported as today, and so is a unit whose placement is
           missing or not one its kind allows
+        - an excluded cohort whose metadata carries links is reported with today's whole diagnostic
         - a damaged conflict beside an excluded unit is reported as today, live and at a version
         - with every record excluded, a listing at a version is complete and empty and a live one is absent
         - one blob read for validation only and in a listing gives each its own answer
@@ -760,8 +788,8 @@ reports the stale personal references that the unit's checkout no longer does.
         - Build `test-first` (one behavior at a time):
             - a skipped ref that another process moves during the merge restarts the pull, in the first merge and in the
               second
-            - a route's deleted source, a routed destination and a rebuilt archive quarter, each skipped as a ref of its
-              own, do not restart it
+            - a route's deleted source and a routed destination, each skipped as a ref of its own, do not restart it
+            - an archive quarter skipped in the first merge and rebuilt in the second does not restart it
 
     - `[ ]` **4.3.c Hold the same rules in a remote re-copy**
         - `prepareRefCopy` passes a lock that does nothing and a capture in logical ref names. A remote move, a follow
@@ -952,8 +980,9 @@ pass their bounds on Linux, macOS and Windows.
 - **Additional Context:** `strategy-adr-methodology.md`
 
     - `[ ]` **6.5.a Write the sharing ADR**
-        - It holds what § 10's second entry lists: the read session, the ref-update session and its hook-path limit, the
-          change to ADR-043's rule 2, and the alternatives declined in § Alternatives & Rationale.
+        - It holds what § 10's second entry lists: the read session, the ref-update session and its hook-path and
+          reflog-time limits, the change to ADR-043's rule 2, and the alternatives declined in § Alternatives &
+          Rationale.
         - It restates the rules of ADR-043 that still stand, with the read session added to rule 5's holders.
 
     - `[ ]` **6.5.b Supersede ADR-043**
