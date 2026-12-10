@@ -19,8 +19,8 @@
   Owner settled D1–D7 on 2026-12-09 (7:32 am CT), D8 at 7:58 am CT, and D2's two rules with TSCH at 8:11 am CT. The
   design review's first loop ended at 7:56 am CT on 2026-12-10 with a return to shaping for one part, how a failing case
   is tracked and settled. The Owner settled that at 8:03 am CT as the known-failures list (D9). The fresh loop's first
-  pass was folded at 8:38 am CT its fix check at 10:36 am CT, its second pass at 11:41 am CT, and that pass's fix check
-  at 11:57 am CT.
+  pass was folded at 8:38 am CT its fix check at 10:36 am CT, its second pass at 11:41 am CT, that pass's fix check at
+  11:57 am CT, and its third and last full pass at 12:16 pm CT.
 - **Class:** `Heavy`. Scale triggers it: a correct plan maps about 200 failing test files onto about ten
   shared fix points. Derivation is low, since the fixes compose existing patterns such as `fixturePath` and the
   resolved-path comparison against Git's worktree listing. Nothing has to be invented, so not `Novel`.
@@ -39,10 +39,10 @@ to hold on Windows.
 ## Measurement
 
 Measured at nightly run `48270535003` (`326ec46d5b`, 2026-12-09). It is the first nightly to include `git-read-reuse`
-(#1487) and comes after `cutover-tracked-state-removal` (#1461) and #1462. Each platform ran 41,347 cases, compared case
-by case with run `48028489830` (`3803f2b580`, 2026-12-08). A timeout is a vitest case or hook limit, which the report
-records as `STACK_TRACE_ERROR`, or a helper's own process limit (`runScript`, CLI invocation, writer). A case counts as
-one when that is the first error it recorded.
+(#1487) and comes after `cutover-tracked-state-removal` (#1461) and #1462. Each platform collected 41,347 cases,
+compared case by case with run `48028489830` (`3803f2b580`, 2026-12-08). A timeout is a vitest case or hook limit, which
+the report records as `STACK_TRACE_ERROR`, or a helper's own process limit (`runScript`, CLI invocation, writer). A case
+counts as one when that is the first error it recorded.
 
 | Platform | Failed cases                                                | Timeouts | Non-timeout        |
 | -------- | ----------------------------------------------------------- | -------: | ------------------ |
@@ -193,7 +193,7 @@ package. A check reads every whole-suite run against it (D9).
   the three failing groups whose tests share one (`rename-reference-sweep`, `view/artifact`) get distinct names here.
 - **Message text:** a capture's entry, and one for a failure outside any test, also holds the part of the message that
   stays the same from run to run, such as "Executable `/bin/bash` not found". Every error the entry covers must contain
-  it.
+  it. An entry without text covers every error its case records.
 - **The rule:** the check is green only when every error in the run belongs to an entry or to a time limit. Anything
   else, and anything the check cannot read, is red. Each is read, then fixed or given an entry. On 12-10 that would have
   been sixteen cases.
@@ -202,14 +202,16 @@ package. A check reads every whole-suite run against it (D9).
   On the three measured nights 128, 117 and 109 Windows timeouts recorded another error afterwards, nearly all a failed
   cleanup.
 - **The evidence** is one record that each shard's own test runner writes after it closes, holding every error Vitest
-  holds, in order, and the runner's own. It comes from the last attempt that ran the shard. The shard still uploads its
-  JSON report, which `portability-verdict` and D3's skip baseline read, and the record names a test the same way.
+  holds, in order, and the runner's own. The check reads every attempt's record, and the last attempt that ran a shard
+  must have one, so an unlisted failure stays red after a passing rerun until it is read, then fixed or given an entry.
+  The shard still uploads its JSON report, which `portability-verdict` and D3's skip baseline read, and the record names
+  a test the same way.
 - **The proof** is a test for each kind of error, showing that it turns the check red beside a listed failure. The spec
   settles the rest.
 - **It reports, and stays green,** for those timeouts (D2), a listed case that passed, and an entry whose test is gone.
-  Cases that flip between nights would otherwise turn it red for no new defect: six did on 12-10. Its summary also lists
-  each error recorded after a time limit that is not a failed cleanup: one, three and six Windows tests on the measured
-  nights.
+  Cases that flip between nights would otherwise turn it red for no new defect: six did on 12-10. Its summary also
+  groups every error recorded after a time limit by its message, failed cleanups included: 14, 13 and 16 groups on the
+  measured nights.
 - **The two timing jobs** keep their own result and have no list. A whole-suite run is green only when the check and
   both timing jobs are, whatever failed in them, a timeout included. They passed on all three measured nights.
 - **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix in place, three
@@ -224,12 +226,12 @@ package. A check reads every whole-suite run against it (D9).
 
 Stated limits:
 
-- A listed case can break at an earlier step than its known failure, and nobody sees it until its entry is worked. How
-  often is unknown. It closes when the case passes, and whoever removes or moves an entry reads the case's current
-  failure first.
+- A listed case without message text can break at an earlier step than its known failure, or record a further error, and
+  nobody sees it until its entry is worked. How often is unknown. It closes when the case passes, and whoever removes or
+  moves an entry reads the case's current failure first.
 - A second failure inside a message that an entry's text matches is excused until the entry goes. How often is unknown.
 - An error that a test records after a time limit does not turn the check red until the limit stops firing, which TSCH's
-  limits bring. The summary lists it, and D3 has it read.
+  limits bring. The summary shows it, and D3 has it read.
 - A listed test that another branch renames shows the next night as one unlisted failure and one entry whose test is
   gone. It costs that night's reader one edit.
 
@@ -292,13 +294,15 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
       under load handed to TSCH (D2). As with a skip (D4), a capture covers only what its defect breaks, splitting a
       case where needed. A failure that a test change can fix holds D3 until it is fixed, whatever tracks it.
     - **Timeouts** the check reads are TSCH's and stay outside these nights (D2). A timeout in a timing job fails that
-      job, and the night does not count. Before a night counts, the verification Errand reads each error the summary
-      lists after a time limit. One that the limit did not cause gets an entry or a capture, under the same rule as any
-      other failure.
+      job, and the night does not count. Before a night counts, the verification Errand reads each group of errors the
+      summary shows after a time limit. The failed cleanups of prepared copies (`3ebac08b`, 66, 63 and 48 Windows tests
+      on the measured nights) must be gone, since S8 fixes them. Any other group is shown to come from the limit, or
+      gets an entry or a capture, under the same rule as any other failure.
     - **Skips**, meaning tests that a platform skips or filters out before they are collected, are compared by test
       name, not by total, with run `48270535003`, leaving out the 37 Windows tests it skipped only because their suite
-      failed. Every test skipped since is one D4 names, or is read again before the night counts. That run's full
-      reports are kept with the measurement evidence, since GitHub drops them after 90 days.
+      failed, and with the other platform's tests on the same night, which shows a newer test that one platform filters
+      out. Every test skipped since is one D4 names, or is read again before the night counts. That run's full reports
+      are kept with the measurement evidence, since GitHub drops them after 90 days.
     - **Proof:** the nightly run IDs, the list at their heads, and the Linux runs, the timing suites' included.
     - ADR: `none`, this unit's own success criteria.
 - **D4 — Platform skips** only where the filesystem cannot represent the case (a newline in a filename, case-only
@@ -313,7 +317,7 @@ Settled by the Owner on 2026-12-09 (7:32 am CT), as recommended.
   tactical test-fixture choice, stated in each fixture.
 - **D5 — Keeping it green** composes what exists:
     - the nightly and its check, which stays after this unit: a new non-timeout failure in a case the list does not hold
-      turns the nightly red the night it lands, unless it follows a time limit, when the summary lists it;
+      turns the nightly red the night it lands, unless it follows a time limit, when the summary shows it;
     - the phase-close platform dispatch that `portability-verdict` (#1493) scripts;
     - once `main` is green, few of a dispatch's red cases match a failure on `main`, so the attribution procedure in
       `DEV-RULES.PROJECT` § Platform feedback at phase close keeps its conditions and takes less work to run.
@@ -430,8 +434,9 @@ pinning was delivered before it opened.
     - the fresh loop's first pass: 16 findings fixed (Owner, 8:38 am CT 2026-12-10), and its fix check: seven fixed,
       three left to the build and one rejected (Owner, 10:36 am CT);
     - its second pass: the check's rule rewritten, 11 findings fixed and two left to the build (Owner, 11:41 am CT
-      2026-12-10), and its fix check: four fixed, two left to the build and one not supported (Owner, 11:57 am CT).
+      2026-12-10), and its fix check: four fixed, two left to the build and one not supported (Owner, 11:57 am CT);
+    - its third and last full pass: five fixed and two left to the build (Owner, 12:16 pm CT 2026-12-10).
 - **Open:** none for the draft. The unknowns above resolve at spec or at the Errand cut.
-- **Next:** the third and last full pass the Owner approved, then create-spec.
+- **Next:** the fix check the Owner approved, the draft's approval, then create-spec.
 - **Dropped in this rewrite:** the 2026-06-27 matrix-generalization plan, which #1452's nightly delivered, and the
   pinning facet's approach text, since the pins landed. Facets 2 and 3 move to D6.
