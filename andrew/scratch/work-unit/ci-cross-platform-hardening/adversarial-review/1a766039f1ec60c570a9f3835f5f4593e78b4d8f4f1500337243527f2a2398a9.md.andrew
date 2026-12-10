@@ -1,0 +1,147 @@
+findings:
+  - title: The first timeout excuses recorded non-timeout failures that D3 requires this unit to clear
+    severity: major
+    locus: "review-input/draft-after.md lines 197–207, 224–228, D2, D3, D5 and Scope boundary"
+    evidence: >-
+      In the full reports for runs 48270535003 (Windows shard 14) and 48514273673 (Windows shard 8),
+      store-ref-copy-journal-exits.test.ts's 'follow' copy at 'before-report' has STACK_TRACE_ERROR followed by
+      a failed status assertion. The source at lines 120–121 asserts that a subsequent migration succeeds.
+      The 48270535003 timeout residue sends the case to TSCH on its first error. Across the three runs, 128,
+      117 and 109 Windows timeout-first cases have companion diagnostics, including 1, 3 and 6 status
+      assertions respectively. The receiving draft's Scope boundary and edd3e5b5 hand non-timeout failures,
+      including cleanup after a timeout, back to this unit. The supplied inbound entry carries the timeout
+      switch and hang destinations without carrying the companion errors.
+    rationale: >-
+      The rewritten exemption uses diagnostic order to assign ownership without determining what caused the
+      later failure. D3 can count a night with an observed test-owned assertion failure and no entry or owner.
+      D5 also promises a new unlisted non-timeout failure turns the nightly red. Lifting limits may change which
+      errors occur, and a listed hang can keep the exemption after TSCH lands. The stated limit needs to
+      distinguish an unobserved outcome from an already recorded diagnostic. Settle who checks and clears or
+      accounts for the latter.
+    fails: "New failure, propagation and completeness, and the route-out requirement."
+
+  - title: The post-close capture point has already lost some runner failures
+    severity: major
+    locus: "review-input/draft-after.md lines 204–207 and D9's Composes and What changes around it"
+    evidence: >-
+      executeVitestSelection in src/lib/vitest-execution.ts:39–46 calls checkVitestUnitLaunchFloor and
+      closeVitestController before afterClose. checkVitestUnitLaunchFloor in vitest-completion.ts:17–31
+      logs and sets process.exitCode. closeVitestController in vitest-closing.ts:14–31 logs a close rejection
+      or a close-time logger error and sets the same status without returning those diagnostics.
+      Vitest 4.1.12's Vitest.close logs rejected global setup teardown and project closes outside its
+      unhandled-error state. The repository's vitest-closing.test.ts exercises logged, rejected and worker
+      failures as separate cases. The afterClose callback also runs inside artifact ownership, before the
+      owning call returns.
+    rationale: >-
+      The draft identifies a place to walk the native task tree but leaves runner outcome capture at that
+      same boundary. With a listed failed test, a close failure can leave the same task tree, unhandled-error
+      collection and exit code as a clean close. Letting the check decide the shard outcome requires these
+      diagnostics to survive independently, and a successful record must remain conditional on the final
+      runner outcome. A second read of the same post-close state cannot reconstruct a logged failure.
+    fails: "Closure of P1's runner-error coverage and behavior-grade source grounding."
+
+  - title: The entry lifecycle still depends on a test case for a hook hang
+    severity: major
+    locus: "review-input/draft-after.md lines 189–196, 212–220 and D2's timeout switch and hang handoff"
+    evidence: >-
+      Windows run 48270535003's shard 10 records markdown-file-lint.test.ts as a file error with 25 skipped
+      assertions and no failed assertion. That file registers beforeAll at line 20 and afterAll at line 51.
+      Vitest 4.1.12's runSuite attaches errors of either hook to the same owning suite task, and makeTimeoutError
+      uses the same generic message for hooks with the same limit. The revised entry admits a hook, suite or
+      file, but D2 still exempts a timeout when its case is listed as a hang. The seed and removal paragraphs
+      still state their criteria in terms of a case, including passing or deletion.
+    rationale: >-
+      The revised data model adds non-case subjects while settlement, exemption and handoff still assume a
+      case result. A hook hang can remain red after the switch, or one implementation can exempt the owning
+      file and also excuse a different hook with the same timeout text. Define what identifies the hook or
+      finalizer independently and what observation creates, exempts and retires that entry.
+    fails: "Closure of P3 and propagation and completeness across failure types."
+
+  - title: Native records need a compatibility rule for the saved baseline and phase-close reader
+    severity: major
+    locus: "review-input/draft-after.md lines 204–205, 218–220, D3 skip proof, D5 and D9 Composes"
+    evidence: >-
+      The lockfile's Vitest 4.1.12 JsonReporter.onTestRunEnd joins ancestor titles and the case title with
+      spaces for fullName. Native TestCase.fullName joins those same components with ' > '. caseKey in
+      src/lib/portability-verdict/reports.ts:73–76 serializes the name as supplied. The 48270535003 Windows
+      report for pre-commit-markdown-links.test.ts has nested names in the legacy form. The shard action
+      uploads that legacy report. reportArtifact and indexReports in reports.ts require its artifact name
+      and testResults schema, and readNightly in src/scripts/portability-verdict.ts:91–108 supplies those
+      reports to phase-close attribution. DEV-RULES.PROJECT § Platform feedback at phase close still directs
+      readers to that command.
+    rationale: >-
+      Switching the check from JSON to native results leaves the cross-format contract implicit. One engineer
+      can preserve the existing artifact and normalize name components. Another can use native fullName and
+      replace the JSON artifact with the new record. The latter yields stale seeds, false disappearances in
+      D3 and lost phase-close attribution. Require a common case identity for both formats and preserve the
+      reader's evidence contract or migrate it with the change.
+    fails: "New failure, propagation and completeness, and behavior-grade source grounding."
+
+  - title: The skip proof has no way to find a new case filtered out before collection
+    severity: major
+    locus: "review-input/draft-after.md D3 Skips and Proof, and D4"
+    evidence: >-
+      pre-commit-markdown-links.test.ts:18–23 filters filenameCases before it.each at line 52. In 48270535003
+      Windows shard 13 contains 12 rows for the file and macOS shard 6 contains 14. Both tab-name cases are
+      absent from Windows, with no skipped row. D3 adds filtering to the definition of skips but names only
+      a comparison with the fixed 48270535003 baseline.
+    rationale: >-
+      D3 does not require comparing collected membership and skip status by platform, file and case, or
+      sourcing expected membership for cases added after the baseline. A new table row filtered out on
+      Windows from its first commit has no Windows row in either run, so even a per-platform membership diff
+      against the baseline misses it. Require a source or current-platform membership re-read before counting
+      a night where the current case set cannot explain the absence. Apply the stop when a new or changed
+      collector or a membership difference leaves coverage uncertain. The cost is one source re-read of the
+      affected declaration or filter.
+    fails: "Closure of P8, propagation into D3's proof, and the fail-closed evidence rule."
+
+  - title: The Markdown capture still describes a whole-case exclusion
+    severity: minor
+    locus: "review-input/captures.md lines 48–55, capture 0b1516d6, and review-input/draft-after.md lines 122–126 and D3"
+    evidence: >-
+      markdown-selection-recipes.test.ts:17 and 82–95 enumerate and inspect lint, underwrap and link checks.
+      The Windows failure in all three reports occurs in the lint check. The revised draft assigns only the
+      split lint case to the capture. The supplied capture still says this unit excludes the original case
+      until the linter fix lands.
+    rationale: >-
+      The draft settles the split and the capture keeps the old boundary in its current scope statement.
+      Align the receiving record with the lint-only case so it cannot be read as deferring the other two.
+      This is a correction for the spec and build.
+    fails: "Propagation to a receiving record."
+
+  - title: The first-error measurement omits a helper timer from the December 10 split
+    severity: minor
+    locus: "review-input/draft-after.md lines 41–51, 65–68 and 197–203"
+    evidence: >-
+      Run 48514273673's Windows shard 10 records 'runCli timed out after 10000ms' as the sole error for
+      sync-purity.e2e.test.ts's state+worktree case. The case calls runCli at line 114 and its setTimeout in
+      __tests__/helpers/run-cli.ts:83–86 produces that exact rejection. Counting it as a helper limit
+      changes the 16 new Windows non-timeout keys to 15. The December 9 total of 41,347 per platform
+      includes 1,815 Windows and 1,671 macOS skipped cases. The file-level markdown-file-lint hook
+      diagnostic is 'Hook timed out in 10000ms', distinct from the assertion-stack marker.
+    rationale: >-
+      The revised measurement describes a harness-origin, first-error convention but retains a count
+      that excludes this helper spelling. Distinguish collected cases from executions and keep the
+      assertion-stack marker separate from file-hook messages. The counts are sizing evidence and the
+      design already gives proven helper timers to TSCH. This is a correction for the spec and build.
+    fails: "Behavior-grade source grounding and propagation of the measurement convention."
+
+withstood:
+  - >-
+    The exact-head Linux dispatch with portability_store_full closes the non-main-ref gap for all three burst
+    files. The dispatch sets ARC_STORE_BURSTS, resolveReachForm bypasses reach exclusions for a full ask, and
+    PORTABILITY_SUITES names the three files. The two timing files have separate proof at the last head.
+  - >-
+    Walking the native suite tree addresses the specific nested-cleanup loss in P1. Vitest runSuite appends
+    teardown errors to the owning suite and SuiteImplementation.errors exposes them. Matching the stable
+    text against each individual capture diagnostic addresses P6 when the case has no timeout exemption.
+  - >-
+    The proposed Markdown split gives the two other recipes independent assertions. D4 requires hosted
+    Windows evidence before an ACL denial failure authorizes a platform skip, so a desktop result alone
+    cannot remove that coverage.
+  - >-
+    All 16 prepared-copy S8 cases repeat their EPERM open failure on all three nights. rewriteRequiredPath
+    overwrites the copied pointer. The draft treats the hidden attribute as a hypothesis with an owned probe
+    and distinguishes the two removal failures.
+
+verdict: "Andrew, the fixes close the Linux coverage gap and narrow the capture match, but the rewritten check still leaves observable failures and skip coverage unaccounted for. Independent Codex runner at fold scope. Compared both kept drafts and checked the side records as supplied. No session files loaded."
