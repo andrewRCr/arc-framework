@@ -124,22 +124,20 @@ every contributor, and once accepted returns the same line from attest, resume a
 
 - _Goal:_ The check holds on every path that shares attest, with no vehicle exempt.
 
-    - A delivery member whose evaluator reports a preferred fix from its brief stops as `separation-failure`. The case
-      is in the delivery-position suite, listed in its `E2E_CASES`, and attests through `runArcWithStdin` from
-      `e2e/helpers.ts`; the suite's own function of that name calls the handler
-    - A complete successor, chunked and whole-target, given the earlier findings as reported and a list of where fixes
-      were made: the first is named as assigned without `samePassRunId`, the second shows by its kind, and the run
-      counts
-    - An attest whose reply was lost, sent again unchanged, replays the recorded receipt on both storage routes
+- _Outcome:_ A delivery-position e2e case stops a member's review whose brief carried a preferred fix as
+  `separation-failure` through the built CLI, with no receipt and the review still pending. A complete successor,
+  whole-target and chunked, given the earlier findings as assigned with no `samePassRunId` and `fix-locations`, records
+  as independent with both in its line (`integration/local-attest-disclosure.test.ts`). The lost reply's replay on both
+  routes is that file's existing replay case.
 
 ### `[ ]` **2.4 A chunked review, through the built CLI — D4, D7**
 
 - _Goal:_ A chunked review's stop, its acceptance and its line on re-entry are shown by one run of the built CLI.
 
-    - A scenario in the end-to-end file from 1.5: a review prepared as chunked, with two chunk evaluators, a seam handed
-      the session's own summary of their reports, and an aggregate. Attest stops as `separation-failure` and shows every
-      contributor; with the Owner's acceptance it records; attest, `arc review local resume` and `arc review reduce`
-      return the same line
+- _Outcome:_ The scenario runs on both storage routes: two chunks and a seam that disclosed the session's own summary
+  stop the aggregate's result as `separation-failure` with all three contributors shown and nothing recorded; with the
+  Owner's acceptance it records, and attest, resume and reduce return the identical line. `prepareLocal` gained an
+  optional scope for it.
 
 ### `[ ]` **2.5 A chunked review, end to end** — validate exit criterion at segment scope
 
