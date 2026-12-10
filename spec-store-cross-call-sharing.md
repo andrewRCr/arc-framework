@@ -13,7 +13,8 @@
 
 ### The bar
 
-- **Session start:** `arc agenda session-init` and `arc status --session-init` within 2 s.
+- **Session start and handoff:** `arc agenda session-init`, `arc status --session-init` and
+  `arc status --session-handoff` within 2 s.
 - **Other read commands:** `arc status`, `arc status --project`, `arc locus` and `arc inbox` (all three selectors)
   within 1 s.
 - **A write's projection fan-out:** within its existing budget, `tenFileFanOut` in `projectionPerformanceBounds`
@@ -28,16 +29,18 @@ fan-out budget. Nothing fails today when a command gets slower.
 
 Measured on 2026-12-09 at `1c28661657` with the built CLI in a checkout holding a current work unit: Linux, 20
 registered checkouts, three runs each. Git processes are counted from Git's own trace (`GIT_TRACE2_EVENT`, top-level
-processes). Load average was 2.6 to 9.2, with other sessions running.
+processes). Load average was 2.6 to 9.2, with other sessions running. The handoff row was measured the same way on
+2026-12-10, at a load average of about 2.5.
 
-| Command                            | Wall time   | Git starts | Bar |
-| ---------------------------------- | ----------- | ---------- | --- |
-| `arc inbox personal --json`        | 0.47–0.52 s | 19         | 1 s |
-| `arc status --json`                | 1.03–1.10 s | 23         | 1 s |
-| `arc status --project --json`      | 2.10–2.32 s | 83         | 1 s |
-| `arc locus`                        | 3.10–3.48 s | 114        | 1 s |
-| `arc status --session-init --json` | 13.1–17.0 s | 572–815    | 2 s |
-| `arc agenda session-init --json`   | 14.9–15.4 s | 582–583    | 2 s |
+| Command                               | Wall time   | Git starts | Bar |
+| ------------------------------------- | ----------- | ---------- | --- |
+| `arc inbox personal --json`           | 0.47–0.52 s | 19         | 1 s |
+| `arc status --json`                   | 1.03–1.10 s | 23         | 1 s |
+| `arc status --project --json`         | 2.10–2.32 s | 83         | 1 s |
+| `arc locus`                           | 3.10–3.48 s | 114        | 1 s |
+| `arc status --session-init --json`    | 13.1–17.0 s | 572–815    | 2 s |
+| `arc agenda session-init --json`      | 14.9–15.4 s | 582–583    | 2 s |
+| `arc status --session-handoff --json` | 7.8–8.3 s   | 207        | 2 s |
 
 Batched point reads (ADR-043) already cut session start's two per-item reconcile loops, and session start in a unit's
 checkout no longer runs the stale-worktree sweep, the orphan-branch sweep or paused work, so its starts fell from 1,995
@@ -61,8 +64,13 @@ Session start's 572 starts are 300 tip listings (`for-each-ref`), 120 object rea
   `store.lookup` (`StoreDependencyResolver.resolveName`), and `arc locus` makes one claim lookup a checkout.
 - **The pull locks every incoming ref.** `mergeRefSets` calls `mergeCapturedSyncRef` for each incoming ref, and each
   call takes `withRefLocks` and re-reads the ref before finding it unchanged.
-- **Two remote round trips** cost a fixed 0.55 s: the pull's `fetch` and the code remote's `ls-remote --heads` under
-  `readRemoteHeadSnapshot`.
+- **Two remote round trips** cost session start a fixed 0.55 s: the pull's `fetch` and the code remote's
+  `ls-remote --heads` under `readRemoteHeadSnapshot`.
+- **The handoff probe reads every change in the store.** When the same person wrote the last handoff,
+  `deriveStoreRestateCandidates` (`lib/handoff/restate-store.ts`) asks `store.changes` for every change since it and
+  uses only those to the unit's task list and notes. On this repository's store at `b4ba075a72` that scan took 21.5 s,
+  and 0.28 s when limited to those two records, with the same entries used. In a checkout without the faster replay it
+  ran for over nine minutes.
 
 ### Growth with the store
 
@@ -159,6 +167,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **A projection's long catch-up.** On a 2,000-unit store a 1,500-commit catch-up takes minutes; it is the case a
   projection rebuild answers.
 - **The review commands' reads** (`arc review local prepare`, `attest` and their movement checks).
+- **The handoff scan's own fix.** Limiting `deriveStoreRestateCandidates`' change scan to the unit's task list and notes
+  is a separate change. It lands before this design sets the handoff probe's bounds (§ 9).
 - **Delivery.** `deliveryPosition` keeps its own stores and movement checks. The one change in delivery code is the
   landing fetch's empty refmap (§ 2.3).
 - **The tracked-state guard's repeats.** The start hook's check (`findTrackedStateRefusal`), the check at each store a
@@ -230,8 +240,9 @@ bar names), current unit, active and backlog units, dependency edges and persona
   the run, requires the projection-start event to report a replayed change window, and counts starts, decodes and
   parses. The state alone cannot show a catch-up: `refreshProjectionRoot` falls back to `planProjectionRebuild` when the
   window does not resolve, and a rebuild ends `ready` at the same version.
-- **A handoff baseline 250 store writes behind,** other units' writes among them, so the freshness note's window is not
-  empty.
+- **A handoff baseline 250 store writes behind,** other units' writes among them, so neither the freshness note's window
+  nor the handoff probe's is empty. Inside it the current unit closes a task and changes its notes, and the handoff's
+  commit is in the fixture's Git history.
 - **A current unit in a cohort** whose document changes inside that window, since the freshness note reads the cohort
   only for a unit that names one (`unitOwners`) and that case costs more.
 
@@ -267,6 +278,8 @@ each part it measures ran to completion:
     - `arc status --session-init --json`: the envelope's reconcile slot carries the seeded renames;
     - `arc agenda session-init --json`: the agenda resumes the intended unit, and its freshness note lists the seeded
       changes to the unit and its cohort and not the seeded change to another unit;
+    - `arc status --session-handoff --json`: `restateCandidates` lists the task closed and the notes changed since the
+      handoff, with no `baselineSignal`;
     - `arc status --json`: the current unit and its state;
     - `arc status --project --json`: every live unit, with the depths and readiness the seeded former names produce;
       `dependency-retired` on each seeded edge to an abandoned or decomposed unit; and no `dangling-dependency` or
@@ -288,9 +301,9 @@ saved lists as empty and as listed (`rowsInList`); and a failed probe still retu
 
 #### 1.4 Commands measured
 
-`arc agenda session-init --json`, `arc status --session-init --json`, `arc status --json`, `arc status --project
---json`, `arc locus`, and `arc inbox` by all three selectors: `personal`, the current unit's (which resolves the unit's
-primary first, `resolveWorkItemList`), and `project` (`projectList`).
+`arc agenda session-init --json`, `arc status --session-init --json`, `arc status --session-handoff --json`,
+`arc status --json`, `arc status --project --json`, `arc locus`, and `arc inbox` by all three selectors: `personal`, the
+current unit's (which resolves the unit's primary first, `resolveWorkItemList`), and `project` (`projectList`).
 
 #### 1.5 Where the counts block
 
@@ -326,7 +339,8 @@ A **read session** is a read-only `Store` view over one capture of the store's t
 - **Held by the command's context, handed out where the store is today.** Session start composes one operational store
   (`createSessionStatusContext`) and passes it to every store-backed probe, and `commands/agenda/index.ts` compiles the
   agenda through the same context after `composeSessionInitStatus`. One session serves the status probes and the
-  agenda's compile. `arc locus`'s probe composes its own store (`runDerivedLocusStateProbe`), and its command opens the
+  agenda's compile. The handoff probe reads through a context of the same kind (`createHandoffProbes`) and opens its
+  session on it. `arc locus`'s probe composes its own store (`runDerivedLocusStateProbe`), and its command opens the
   session on that store. Each other bound command opens one on the store it composes.
 - **An explicit object whose lifetime is one command.** Never module state, never keyed by an executor, never reached
   through an ambient context.
@@ -367,7 +381,8 @@ The handle passes a write or a pull to the live store, ending the session first 
 creates before the session opens reads through the handle, not the store it was given: `readUserInbox` in
 `createSessionStatusContext` among them, and the status command's projection view status (`readProjectionViewStatus`)
 reads through it too. The default sync port that context creates (`storeSync`, whose `pull` and `maintain` close over
-the store) keeps the live store, since it is the pull.
+the store) keeps the live store, since it is the pull. A pull through that port after a session has opened ends the
+session first, as one through the handle does.
 
 **The compaction seed shares the run's session.** The pre-compaction hook's `arc status --session-init
 --write-compaction-seed` run writes the seed (`emitCompactionSeed`, called from `writeSessionCompactionSeed` in
@@ -379,19 +394,24 @@ session and the seed describes the same snapshot as the result.
 The session ends when the command's handler returns. Only an event that can move `refs/arc/` or `refs/replace/` ends it
 sooner: the command's own store write, or a fetch from the store's remote.
 
-- **A write or a pull through the handle** ends the session before it reaches the live store. The next read waits for it
-  to settle, fulfilled or rejected, and opens a new session, so reads after the command's own write see it (ADR-043 rule
-  3). Reads already running on the ended session finish on it.
-- **One bound path is known to do this:** the history retry of a review read. The locus probe passes its store to
-  `inspectRepositoryDeliveryEntry` (`siblingAccess`), and `resolveReviewInvocation` wraps that store in
-  `retryEndedItemHistory`. A read refused because an ended item's history objects are missing here (`state-unresolvable`
-  naming history refs) then pulls those refs and runs once more. The report joins two snapshots, as two store operations
-  do today. It is expected rarely, only where a review read reaches an ended item whose history this repository has not
-  fetched. It costs the fetch, as today, and the new session's capture and decodes.
-- **No other bound path is known to.** Session start's probes report and offer (§ 2.9), its own pull runs before the
-  session opens, the compaction seed only takes the version (`emitCompactionSeed` accepts `Pick<Store, "version">`), and
-  delivery's fetch moves neither namespace (below). The session's own keeper update is no such event: the version keeper
-  (`refs/arc/tmp/version`) is no part of the state a version names (`isManifestRef`).
+- **A write or a pull through the handle,** or a pull through the context's sync port, ends the session before it
+  reaches the live store. The next read waits for it to settle, fulfilled or rejected, and opens a new session, so reads
+  after the command's own write see it (ADR-043 rule 3). Reads already running on the ended session finish on it.
+- **Two bound paths are known to do this,** each a retry for an ended or saved state whose history objects are missing
+  here.
+    - A review read in the locus probe: the probe passes its store to `inspectRepositoryDeliveryEntry`
+      (`siblingAccess`), and `resolveReviewInvocation` wraps that store in `retryEndedItemHistory`. A read refused for
+      missing history (`state-unresolvable` naming history refs) pulls those refs and runs once more.
+    - The handoff probe's history reads (`deriveStoreRestateCandidates`), which `readStateHistory` retries the same way
+      through the context's sync port.
+- **What that retry costs.** The report joins two snapshots, as two store operations do today. It is expected rarely,
+  only where a read reaches a state whose history this repository has not fetched. It costs the fetch, as today, and the
+  new session's capture and decodes.
+- **No other bound path is known to.** Session start's and the handoff's probes report and offer (§ 2.9), session
+  start's own pull runs before the session opens, the compaction seed only takes the version (`emitCompactionSeed`
+  accepts `Pick<Store, "version">`), and delivery's fetch moves neither namespace (below). The session's own keeper
+  update is no such event: the version keeper (`refs/arc/tmp/version`) is no part of the state a version names
+  (`isManifestRef`).
 - **The end hook runs after it.** The command's `postAction` hook runs `endProjection`, whose second check
   (`runSecondCheck`) can take a late edit to an aside copy into the store, through the hook's own store. The session has
   ended by then, so the report keeps its snapshot and the edit lands as today.
@@ -505,11 +525,12 @@ with the store, not two store reads, and is unchanged.
 
 #### 2.9 Session start writes nothing it read
 
-Every probe reports, and offers commands as data; none acts on what it read through the store.
+Every probe reports, and offers commands as data; none acts on what it read through the store. The handoff probe's slots
+only report too (`createHandoffProbes`).
 
 - **Store writes:** the ones session start is known to make today are the pull's fetch and merges, before the session
-  opens; version retention, which the session keeps (§ 2.4); a review read's history pull; and the end hook's late edit
-  (both § 2.3). The reconcile probe prepares without applying (`CurrentWuReconcileSessionOp` omits `apply`).
+  opens; version retention, which the session keeps (§ 2.4); a history retry's pull; and the end hook's late edit (both
+  § 2.3). The reconcile probe prepares without applying (`CurrentWuReconcileSessionOp` omits `apply`).
 - **Offered commands** are returned for the person or agent to run, among them `arc wu reconcile <slug> --apply`,
   `arc resume`, `arc materialize`, `arc teardown`, `arc locus release`, `arc pause --open`, `arc abandon --yes`,
   `arc rename … --settle-move`, `git branch -D`, `git worktree remove` and `git reset --hard <target>`.
@@ -826,7 +847,8 @@ Build order:
 2. The read session (§ 2), reads sized by need (§ 3), former names (§ 4) and identity by composition (§ 2.10).
 3. The unit-scoped user-reference slot (§ 5), the pull's skip (§ 6) and the supplied checkout observation (§ 7).
 4. The ref-update session and its Windows report (§ 8).
-5. The bounds set from the fixture's measurements, and the two decision records below.
+5. The bounds set from the fixture's measurements, once the handoff scan's fix has landed (§ Non-Goals), and the two
+   decision records below.
 
 Review chunks: the check and fixture; the read session with reads sized by need and identity; former names; session
 start's report scope with the supplied checkout observation; the pull's skip; the ref-update session.
@@ -907,7 +929,7 @@ scope awaits it before removing directories (§ 8, condition 4).
 | -------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------- |
 | Another process writes the store during a session              | Reads keep the session's snapshot (§ 2.5)                       | Often; session start reports and offers only | None: no probe acts on it                 |
 | The keeper's lock is held when the session retains a version   | That one call is refused, as today (§ 2.4)                      | Rarely                                       | The caller's policy                       |
-| A review read finds an ended item's history missing            | The handle pulls it, and later reads open a new session (§ 2.3) | Rarely                                       | One fetch, as today, and a second capture |
+| A read finds its history missing here                          | The handle pulls it, and later reads open a new session (§ 2.3) | Rarely                                       | One fetch, as today, and a second capture |
 | The store's location changes under a session                   | The whole command stops with `store-moved`, recoverable (§ 2.6) | Rarely: a one-time layout move               | One rerun                                 |
 | A skipped ref changes during the pull's merge                  | The pull restarts (§ 6)                                         | Rarely                                       | One restart                               |
 | A skipped ref changes and is restored within one merge         | Not seen: a stated limit (§ 6)                                  | Very rarely                                  | One missed restart                        |
@@ -921,11 +943,12 @@ scope awaits it before removing directories (§ 8, condition 4).
   rebuilds and fails its case.
 - **The read session:** reads from one capture start no Git process; writes through the view throw; a write through the
   handle ends the session, and the next read opens a new one that sees the write; a review read whose history is missing
-  pulls through the handle and succeeds on a new session; a late edit the end hook takes in lands after the session has
-  ended; the version is retained by the first listing or `version()` and a failure refuses only that call; a read naming
-  another version reads that version's manifest once; `lookup` and `history` read the snapshot; an entry in the
-  module-level lookup capture from before a fetch is not served; delivery's fetch closes and reopens the reader and
-  keeps the capture; the landing fetch writes no ref under `refs/replace/` or `refs/arc/`.
+  pulls through the handle, and a handoff read through the sync port, and each succeeds on a new session; a late edit
+  the end hook takes in lands after the session has ended; the version is retained by the first listing or `version()`
+  and a failure refuses only that call; a read naming another version reads that version's manifest once; `lookup` and
+  `history` read the snapshot; an entry in the module-level lookup capture from before a fetch is not served; delivery's
+  fetch closes and reopens the reader and keeps the capture; the landing fetch writes no ref under `refs/replace/` or
+  `refs/arc/`.
 - **`store-moved`:** from each layout, a store directory placed and one removed under an open session each refuse before
   the version is retained, and each refuse at the check at the end when the move comes after retention; a move found
   inside a probe stops the whole command; and the rerun succeeds on the new location.
@@ -959,9 +982,9 @@ bounds are set from the fixture once the build lands.
 ## Success Criteria
 
 1. **SC1.** At 200 units, on Linux, each bound command's median wall time is within its bar: 2 s for the two
-   session-start commands and 1 s for `arc status`, `arc status --project`, `arc locus` and each `arc inbox` selector.
-   The run that shows it is the Linux leg of `ci.yml`'s `portability-timing` job, dispatched at the verified head with
-   `run_portability_pair=true`.
+   session-start commands and `arc status --session-handoff`, and 1 s for `arc status`, `arc status --project`,
+   `arc locus` and each `arc inbox` selector. The run that shows it is the Linux leg of `ci.yml`'s `portability-timing`
+   job, dispatched at the verified head with `run_portability_pair=true`.
 2. **SC2.** Each bound command starts the same number of Git processes at 200 and 2,000 units, counted from Git's trace.
 3. **SC3.** In any measured run, one read session decodes no decode key twice, parses no metadata blob twice, and parses
    no record content twice for one blob and kind, except for a kind the bounds table names as not kept.
