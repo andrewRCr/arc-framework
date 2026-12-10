@@ -1801,7 +1801,7 @@ The owner-review class in `160d770a` is left out as a non-goal (the Owner, 2:34 
 
 The inbound entry and the three personal captures that named this unit when the spec stage opened, and two entries
 routed here during it. `83f64a26` and `86f00399` were routed after the spec's first review and folded at the
-split. No entry stays held.
+split. The last six were routed on 2026-12-10 and settled with the second review's findings. No entry stays held.
 
 | Entry      | Outcome                 | Where its substance sits, or the reason                                |
 | ---------- | ----------------------- | ---------------------------------------------------------------------- |
@@ -1813,6 +1813,12 @@ split. No entry stays held.
 | `9fb29599` | fold (9:03 pm CT)       | The sequence up to publication: the landing asks read the line         |
 | `83f64a26` | fold (12-09 7:31 am CT) | The spec, Testing: suites this unit rewrites re-derive time limits     |
 | `86f00399` | fold (12-09 7:39 am CT) | The spec, D2.5: findings shown by stable identity, looks qualified     |
+| `921a3d52` | fold (12-10 1:36 pm CT) | The spec, D1.19 and SC16: teardown also clears closed owners' records  |
+| `32ad6597` | fold (12-10 1:36 pm CT) | The spec, Prerequisites and D1.17; D1.20 is cut to a Non-Goal          |
+| `b4362619` | fold (12-10 1:36 pm CT) | The spec, D1.17: older looks, stops and approvals are history          |
+| `f030a74a` | fold (12-10 1:36 pm CT) | The spec, D2.5: the Findings rule; accepted findings under `reject`    |
+| `6583b79a` | fold (12-10 1:36 pm CT) | The spec, D1.3 and Alternatives; this draft retires at finalize        |
+| `664c2c44` | fold (12-10 1:36 pm CT) | The spec, D1.15; a stack member's goes with the record at its rebuild  |
 
 ## Provenance
 
