@@ -749,6 +749,9 @@ const EXACT: Array<{ sense: string; file: string; includes: string }> = [
   { sense: "the stored kind value \"work-unit\" compared inside a template", file: `${PKG}src/lib/store/kinds/meta/pause-section.ts`, includes: 'waitsOn.kind === "work-unit"' },
   { sense: "the Git worktree lock reason each checkout stores, compared to recognize ARC's own locks", file: `${PKG}src/lib/git/worktree-removal.ts`, includes: "PROJECTION_LOCK_REASON = " },
   { sense: "shapeForFile keeps the old laid name for the dormant migration", file: `${PKG}src/lib/user-sync/parser.ts`, includes: 'base === "USER-INBOX.md"' },
+  { sense: "a retired template's old install path, which the update test replays removing", file: `${PKG}__tests__/integration/update.test.ts`, includes: 'const old = "reference/templates/arc/work-unit/template-pull-request.md"' },
+  { sense: "test-first naming the approach beside the renamed method", file: ".arc/reference/strategies/arc/strategy-task-list-formatting.md", includes: "assessment selects test-first for this work" },
+  { sense: "test-first naming the approach beside the renamed method", file: `${PKG}arc/reference/strategies/arc/strategy-task-list-formatting.md`, includes: "assessment selects test-first for this work" },
   { sense: "the Last Completed value promotion seeds into a stored meta, compared byte for byte on retry", file: `${PKG}src/lib/errand/promote-runtime.ts`, includes: 'lastCompleted: "Errand promoted to work unit"' },
 ];
 
