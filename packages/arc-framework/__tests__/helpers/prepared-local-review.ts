@@ -1,0 +1,63 @@
+/** A local review prepared through the built CLI, for tests that run commands in its root. */
+import { rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect } from "vitest";
+
+import { cleanupTempDir, commitAll, createTempRepo, git, runArcNoTty, runArcWithStdin } from "../e2e/helpers.js";
+import type { PreparedLocalReview } from "./in-process-review.js";
+import { seedWorkUnit } from "./store/seed-work-unit.js";
+
+const workUnit = "review-root";
+const branch = `feat/${workUnit}`;
+export const reviewHookPath = join(".arc", "system", ".internal", "harness-hooks", "common");
+
+interface PreparedReview extends PreparedLocalReview {
+  operationRef?: string;
+  reviewerPayload: PreparedLocalReview["reviewerPayload"] & { reviewRoot: string };
+}
+
+const prepareRequest = {
+  schemaVersion: 1,
+  evaluatorIdentity: "reviewer-1",
+  routingFacts: {
+    contentKind: "code-bearing",
+    reviewRisk: "routine",
+    changeDeterminacy: "ordinary",
+    ownership: "self",
+    surfaceAuthority: "ordinary",
+  },
+};
+
+export async function prepareReviewRoot(options: { omitClearScript?: boolean } = {}) {
+  const author = await createTempRepo("arc-review-root-");
+  try {
+    const initialized = await runArcNoTty(["init", "--yes", "--name", workUnit], author);
+    expect(initialized.exitCode, initialized.stderr).toBe(0);
+    await commitAll(author, "install ARC");
+    await git(author, ["switch", "-c", branch]);
+    await seedWorkUnit(author, workUnit, {
+      identity: "test-user", branch, bind: author,
+      meta: {
+        state: "Active", owner: "test-user", branch, workClass: "Light", priority: "P2",
+        taskList: `tasks-${workUnit}.md`, lastCompleted: "verification", nextAction: "verification complete",
+      },
+      taskList: "# Task List: Review Root\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verification complete**\n",
+    });
+    await writeFile(join(author, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", { flag: "a" });
+    if (options.omitClearScript) await rm(join(author, reviewHookPath, "clear-codex-recovery-pending.mjs"));
+    await writeFile(join(author, "reviewed.txt"), "reviewed change\n");
+    await commitAll(author, "add reviewed change");
+    const candidate = await runArcNoTty(["attest", workUnit, "--json"], author);
+    expect(candidate.exitCode, candidate.stderr || candidate.stdout).toBe(0);
+    const prepared = await runArcWithStdin(["review", "local", "prepare", "-"], author, JSON.stringify(prepareRequest));
+    expect(prepared.exitCode, prepared.stderr || prepared.stdout).toBe(0);
+    const envelope = JSON.parse(prepared.stdout) as { state: string; payload: PreparedReview };
+    expect(envelope.state, prepared.stdout).toBe("ready");
+    return { author, checkout: envelope.payload.reviewerPayload.reviewRoot, prepared: envelope.payload };
+  } catch (error) {
+    await cleanupTempDir(author);
+    throw error;
+  }
+}
+
+export type ReviewRootFixture = Awaited<ReturnType<typeof prepareReviewRoot>>;

@@ -1,8 +1,12 @@
 /** Recognize local review materializations before running a CLI command. */
 
+import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 
+import { CommanderError } from "commander";
+
 import { resolveGitCommonDir, type GitExec } from "./git/exec.js";
+import { createExecaGitExec } from "./git/process-executor.js";
 
 export const LOCAL_REVIEW_ROOT_SEGMENTS = ["arc", "review-gate", "materializations"] as const;
 
@@ -34,4 +38,15 @@ export async function isLocalReviewRoot(
   } catch {
     return false;
   }
+}
+
+/** Refuse command actions before they can read project state in a review root. */
+export async function refuseLocalReviewRootCommand(): Promise<void> {
+  if (!await isLocalReviewRoot(process.cwd(), createExecaGitExec(), realpath)) return;
+  const message = "This checkout is a local review's root. Recovery and session entry do not apply here. "
+    + "Continue the review from the instructions you were given. "
+    + "If a recovery marker is pending, clear it with the command the recovery text printed, "
+    + "and continue whether or not that succeeds.";
+  process.stderr.write(`error: ${message}\n`);
+  throw new CommanderError(1, "arc.localReviewRoot", message);
 }
