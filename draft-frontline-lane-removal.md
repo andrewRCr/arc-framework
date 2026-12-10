@@ -19,7 +19,8 @@
 
 ## Grooming Status
 
-- **Readiness:** formalization-ready by the author's check (2026-12-10); no independent review has read this version.
+- **Readiness:** not yet. The fifth design review (2026-12-10) found 3 critical and 8 major problems in the reworked
+  text. The readiness, proportionality and grounding checks were not rerun after the rework.
 - **Depth and Class:** depth `high`; `Heavy` holds on scale, for the review gate's surface the removal has to navigate.
 - **Boundary fit:** stays one work unit. The forecast, about 17,000–20,000 changed lines, is past the project's
   10,000-line mark, so the call is the Owner's: one unit, because most of its lines are whole-file deletions a reviewer
@@ -36,8 +37,7 @@
     - Records that hold work in progress or history stay readable, while what a build can regenerate is still cleared
       (the Owner, 2026-12-10, 10:37 am CT).
 - **Open:** none; detail under settled rules is carried to the spec with its reasons.
-- **Next:** a fresh design review, approved with the rework (the Owner, 11:34 am CT); then the capture and
-  `create-spec`.
+- **Next:** the Owner's decision on the fifth review's findings.
 
 ## Problem
 
