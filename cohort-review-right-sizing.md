@@ -57,15 +57,17 @@ to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base 
 - `frontline-lane-removal` was cut from `local-review-default` (the Owner, 2026-12-08, 3:13 pm CT; cut at 3:23 pm CT),
   after three design review loops there showed the removal is not mostly deletion, which was the reason one unit could
   hold it: stored review records are suspended work a newer CLI has to resume, and the store has no version boundary.
-  `frontline-lane-removal` (`Heavy`) starts with that boundary, then deletes the lane, about 13,400 gross lines.
-  `local-review-default` (`Heavy`, the Owner, 7:12 pm CT, for the review gate's surface a correct build has to
-  navigate) keeps the shipped default and the off value, with no migration and no notice, since ARC has no users beyond
-  its own projects. Neither depends on the other; both change `arc-config.yml` and the setup workflow's review-sources
-  text, so whichever lands second re-reads the other's change there. Nothing replaces the frontline lane: a second
-  reviewer is a no-go with a trigger in `local-review-default`'s spec.
+  `frontline-lane-removal` (`Heavy`) deletes the lane, about 13,400 gross lines, and keeps older stored records
+  readable, so a review in progress carries on; the version boundary it was to start with is dropped (the Owner,
+  2026-12-10, 8:13 am CT). `local-review-default` (`Heavy`, the Owner, 7:12 pm CT, for the review gate's surface a
+  correct build has to navigate) keeps the shipped default and the off value, with no migration and no notice, since ARC
+  has no users beyond its own projects. Neither depends on the other; both change `arc-config.yml` and the setup
+  workflow's review-sources text, so whichever lands second re-reads the other's change there. Nothing replaces the
+  frontline lane: a second reviewer is a no-go with a trigger in `local-review-default`'s spec.
 - `review-orchestration-right-sizing` lands after `frontline-lane-removal` (its `Depends On`; the Owner, 3:15 pm CT),
-  since its model assumes one lane. Its record changes go behind that unit's version boundary, and it withdrew its
-  "stored review shapes only gain" rule (3:49 pm CT).
+  since its model assumes one lane. Its record changes follow that unit's rule that older stored records stay readable
+  (the `state-storage` register's row), which replaced the version boundary on 2026-12-10; it had withdrawn its own
+  "stored review shapes only gain" rule for that boundary (2026-12-08, 3:49 pm CT).
 - `review-guidance-cut` and `frontline-lane-removal` both change `code-review-frontline` and `code-review-standard`.
   Whichever lands second re-reads its list against the other's change.
 - `review-guidance-cut` removes only text a command or another passage already states. Text that waits on CLI work
