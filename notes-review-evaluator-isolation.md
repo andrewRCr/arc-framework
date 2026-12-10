@@ -56,6 +56,8 @@ receipt both name the member `disclosure`.
 - **`samePassRunId`** is how attest tells a report of this pass from an earlier one's, which D1 has the evaluator name
   as it knows it. An earlier report never carries it, even where its run id is known, or the writer match would stop a
   successor pass.
+- **A contributor's report** carries its disclosure in the form `contributors` keeps, its own `reviewRunId` beside its
+  `statements`, so a report with no findings still names its run.
 - **The request's acceptance** has the receipt's three fields. A digest that does not match is no acceptance, so attest
   stops again as `separation-failure`; an acceptor who is not the active local identity is invalid input.
 
@@ -1236,5 +1238,59 @@ Findings, as presented (the report's order), with their approved actions:
   and the decision record gives the folds' tactical choices an ADR disposition of `none`.
 - **Settled spec** after these fixes and the final consistency read: sha256
   `7530d356addfec90dad35f25844971c7fcdb61905596cd919ef917af96ec45ca`.
+
+### Task-list review
+
+#### Pass 1 of 2 (2026-12-10)
+
+- **Artifact:** `tasks-review-evaluator-isolation.md`, sha256
+  `467f7cd63ee47b009dc6a5cae2779406f9ba99eb185f05f3594c219803f62b49`, with the settled spec (`7530d356…`) and §
+  Disclosure shape; notes at launch `b63995ad…`.
+- **Look:** one fresh whole-target reviewer, headless Codex on the registry's review route, on a push-disabled
+  disposable clone detached at 6effef5dda. Rubric: `task-audit` at full depth, `source-grounding` at artifact scope.
+  Runner: independent; no session files loaded. 904 s. Look files: prompt
+  `40cbacd7871f51eeb861aeed9351a4064cc1e22d62c477d657d06afbf18f4ef2.md`; report
+  `0938e2e037657b8ca5a2009baaa17c0fb39fc73300cad8d848558e6b9abd491c.md`.
+- **Result:** 15 findings, 3 major and 12 minor as verified (the reviewer graded twelve major and three minor). Every
+  finding originates in the original task list.
+- **Shared cause:** F2, F3 and F11 are one cause, end-to-end evidence with no task that produces it, fixed by giving the
+  scenarios tasks of their own.
+- **Withstood:** the excluded kinds and an unanswered statement's precedence; D8's route to the existing additional
+  pass; the phases' modes and the verification pointer.
+
+Findings, numbered as presented (the report's order: F4, F5, F6, F1, F7, F8, F9, F10, F11, F2, F3, F12, F13, F14, F15),
+with their approved actions; every fix is a local correction:
+
+- **F1** (major; `fix`). A chunk report with no findings had no stated place for its run id. Task 4.2 and § Disclosure
+  shape put it in the report's disclosure part.
+- **F2** (major; `fix`). Criterion 8's refusals had no end-to-end test. Task 1.5 gains them.
+- **F3** (major; `fix`). The segment verifiers requested a check that does not run the evidence for their exit criteria.
+  Tasks 1.5 and 2.4 write the scenarios, 3.4 gains the closing attest, and the verifiers run those files.
+- **F4** (minor; the reviewer's major; `fix`). Task 3.3 said a leftover worktree's registration stops no command; a
+  branch checked out there stays in use until a prune. The sentence is corrected and the behavior accepted.
+- **F5** (minor; the reviewer's major; `reject`, accept). Two names that differ only in Unicode form compare as equal,
+  as in every record ARC compares.
+- **F6** (minor; the reviewer's major; `reject`, leave to the build). How an incomplete retry is told from a retry with
+  no disclosure; Task 1.4 already requires it to reach the comparison and differ.
+- **F7** (minor; the reviewer's major; `reject`, accept). Reduce's retry result gets no line; no shipped command records
+  the receipt that leads to it.
+- **F8** (minor; the reviewer's major; `fix`). Existing chunked tests need a contributor once Task 2.1 lands.
+- **F9** (minor; the reviewer's major; `reject`, accept). Prepare's text names the refusal two phases before it exists;
+  the phases merge together.
+- **F10** (minor; the reviewer's major; `fix`). Task 1.4's subtasks are ordered so that each can land alone.
+- **F11** (minor; the reviewer's major; `fix`). The delivery member's case attests through the built CLI and is
+  registered as end-to-end.
+- **F12** (minor; the reviewer's major; `fix`). Phase 4's copy rule is limited to methods and workflows; the ADR has no
+  package copy.
+- **F13** (minor; `fix`). Task 1.3's goal is narrowed to what D3 delivers.
+- **F14** (minor; `fix`). Task 4.3's coordination note is removed; the spec's rollout section holds it.
+- **F15** (minor; `fix`). Task 4.2 names the one file it edits that holds the pinned phrase.
+
+- **Dispositions:** the complete set approved on 2026-12-10 at 12:50 pm CT ("yes, agreed"): 11 fixes and 4 rejects, then
+  one fix check. No second pass was approved; stopping after the fix check was recommended unless it finds something
+  major.
+- **Author grounding** of the folds: `normalizeLocalReviewResult`, `selectRequestChecks`, the two functions named
+  `runArcWithStdin`, `E2E_CASES`, `init-recipe.json` and a probe of a branch held by a removed worktree, at 6effef5dda.
+  No correction beyond the approved actions.
 
 ---
