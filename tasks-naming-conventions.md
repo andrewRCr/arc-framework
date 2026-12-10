@@ -221,7 +221,7 @@ passes.
   recipe no longer name the method. Three phrases trimmed from `generate-tasks` offset the longer name. Commit
   `eeda6a995d`.
 
-### `[ ]` **3.3 `classify-work-unit` and `clean-work-unit` take the design-unit name — § 2.3**
+### `[x]` **3.3 `classify-work-unit` and `clean-work-unit` take the design-unit name — § 2.3**
 
 - _Goal:_ `classify-design-unit.md` and `clean-design-unit.md` live under their new names in both copies. The method's
   identity, and every `arc.methods` entry, `related:` entry, link and reference naming either file, follow.
