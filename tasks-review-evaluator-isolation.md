@@ -176,7 +176,7 @@ the author's checkout and its root removed.
   the dev-build guard, projection and every subcommand's own hooks, and reads no option. Its stderr text gives the
   condition and D9's continuation and never says the build is stale.
 
-### `[ ]` **3.3 Releasing a root removes what an evaluator left — D9**
+### `[x]` **3.3 Releasing a root removes what an evaluator left — D9**
 
 - _Goal:_ A repository or worktree left inside a root never blocks the root's removal after attest has recorded.
 
