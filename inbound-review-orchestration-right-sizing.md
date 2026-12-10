@@ -82,3 +82,27 @@
   at an unchanged head settled by overlap, was not part of that fix; check it at source.
 - _Captured during:_ project-manager.ARC's follow-through on #1505
 
+### `[ ]` **Measure the Candidate contribution from a recorded base, not one derived from the current base**
+- _Created:_ `2026-12-10`
+- _Id:_ `664c2c44`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Observation:_ `projectGitCandidateApplicability` in `lib/work-unit/git-candidate-applicability.ts` takes the Candidate
+  baseline's starting point as the merge base of the baseline revision and the current base. If base takes in the first
+  commits of the baseline and then reverts them, and the branch merges base, that merge base is one of the absorbed
+  commits: the proof reads `mechanical-reapply` although part of the verified change is gone, so the Candidate's
+  verification carries with no ask. Reproduced on 2026-12-10 in a scratch repository through `readMergeBases` and
+  `proveContributionFacts`: accepted from the derived base; `contribution-diverged` on the reverted file from the
+  original base. The review proof had the same defect, and its fix (from `5c13c191`) does not reach this one.
+
+- _Approach:_ measure from the base the baseline was recorded on. The request carries only the baseline's revision and
+  subject, so that base has to reach it: the attestation records `baseRevision`, but a baseline moved by a later
+  transition needs its own. Settle where that comes from first; a stored field would be an addition. The review proof's
+  test in `integration/review-contribution-applicability.test.ts` (base keeps the absorbed commit, then reverts it)
+  gives both cases.
+
+- _Files:_ `src/lib/work-unit/git-candidate-applicability.ts`, `candidate-applicability.ts` and the callers that compose
+  its request.
+
+- _Captured during:_ Errand `review-proof-reviewed-base` (the Owner approved the capture, 2026-12-10, 12:11 pm CT).
+
