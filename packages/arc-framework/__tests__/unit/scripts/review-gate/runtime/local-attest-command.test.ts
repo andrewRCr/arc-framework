@@ -776,6 +776,7 @@ describe("local attest command", () => {
         receiptRecorded: true,
         target: records.operation.target,
         sourceRef: records.operation.sourceRef,
+        disclosureLine: "disclosure not recorded",
       },
     });
     expect(appendReceipt).toHaveBeenCalledOnce();
@@ -995,6 +996,7 @@ describe("local attest command", () => {
       payload: {
         receiptRef: receiptRef(records.operation.operationId, "receipt.json#1"),
         receiptRecorded: true,
+        disclosureLine: "disclosure not recorded",
       },
     });
     expect(appendReceipt).toHaveBeenCalledWith(receipt, 1);

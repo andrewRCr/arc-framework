@@ -38,7 +38,7 @@ it("replays the same native attestation after its ended execution is pruned with
   const request = resultRequest(h);
   const ports = dependencies(h);
   const first = await attestLocalReviewCommand(request, ports);
-  expect(first).toMatchObject({ state: "attested-current" });
+  expect(first).toMatchObject({ state: "attested-current", payload: { disclosureLine: "disclosure not recorded" } });
   expect(await h.operations.readOperation(h.state.operationId)).toMatchObject({ state: null });
   const stored = await h.outcomes.read(h.state.operationId);
   expect(await attestLocalReviewCommand(request, ports)).toMatchObject(first);

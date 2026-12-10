@@ -405,6 +405,8 @@ export const LocalAttestEnvelopeSchema = z.union([
       sourceRef: DurableReferenceSchema.optional(),
       receiptRef: DurableReferenceSchema,
       receiptRecorded: z.literal(true),
+      /** What reached the evaluator, as its receipt records it. */
+      disclosureLine: z.string().min(1),
     }).refine(payload => payload.sourceRef !== undefined || payload.operationRef !== undefined,
       { path: ["sourceRef"], message: "omitting the source record requires a native operation reference" }),
   ),

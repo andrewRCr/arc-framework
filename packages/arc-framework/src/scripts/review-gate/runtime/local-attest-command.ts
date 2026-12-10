@@ -38,6 +38,7 @@ import {
   REVIEW_VERSION_RETRY_ATTEMPTS,
 } from "../core/version-conflict.js";
 import type { LocalTargetConfirmation } from "../hosts/local/repository-target.js";
+import { renderRecordedDisclosureLine } from "./evaluator-disclosure-line.js";
 import { createLocalReviewReceipt } from "./local-attestation.js";
 import type { DeliveryLocalReviewAdmission } from "../policy/delivery-local-review-admission.js";
 
@@ -174,6 +175,7 @@ async function replayEndedLocalAttestation(request: z.infer<typeof LocalAttestRe
       currentTarget: current.currentTarget } });
   return LocalAttestEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-local-attest", diagnostics: [],
     state: "attested-current", nextAction: "reduce", payload: { ...base, target, receiptRef, receiptRecorded: true,
+      disclosureLine: renderRecordedDisclosureLine(local.receipt.disclosure),
       ...(retained === null ? {} : { sourceRef: retained.sourceRef }) } });
 }
 
@@ -349,6 +351,7 @@ async function attestLocalReviewFromWorkingState(
         sourceRef: state.sourceRef,
         receiptRef: await receiptReference(replay.durableEvidenceRef),
         receiptRecorded: true,
+        disclosureLine: renderRecordedDisclosureLine(existing.disclosure),
       },
     });
   }
@@ -439,6 +442,7 @@ async function attestLocalReviewFromWorkingState(
       sourceRef: state.sourceRef,
       receiptRef: await receiptReference(appended.durableEvidenceRef),
       receiptRecorded: true,
+      disclosureLine: renderRecordedDisclosureLine(receipt.disclosure),
     },
   });
 }

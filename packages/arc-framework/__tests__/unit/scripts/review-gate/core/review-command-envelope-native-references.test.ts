@@ -35,7 +35,8 @@ const receiptRef = bindReviewSourceReference({ ...localOperation, kind: "atteste
   durableRef: reviewOutcomeKey(local) });
 const operationPayload = { operationId: local.attemptId, operationRef, persistedVersion: 0 };
 const attested = { schemaVersion: 1, mode: "review-local-attest", diagnostics: [], state: "attested-current",
-  nextAction: "reduce", payload: { ...operationPayload, target: local.target, receiptRef, receiptRecorded: true } };
+  nextAction: "reduce", payload: { ...operationPayload, target: local.target, receiptRef, receiptRecorded: true,
+    disclosureLine: "disclosure not recorded" } };
 const cancelled = { schemaVersion: 1, mode: "review-local-cancel", diagnostics: [], state: "terminal-operation",
   nextAction: "resume-review", payload: operationPayload };
 const evaluatorResult = { status: "partial", result: null, evaluatorIdentity: "evaluator-1", reviewRunId: "run-1",
