@@ -7,12 +7,13 @@ const checks = CheckDeclarationSchema.parse({ checks: {
   selected: { command: ["check"], mode: "selection" },
   commit: { command: ["check"], gate: "commit" }, push: { command: ["check"], gate: "push" },
   files: { command: ["check"], gate: "push", mode: "files" }, merge: { command: ["check"], gate: "merge" }, manual: { command: ["check"] },
+  related: { command: ["check"], mode: "files", increment: true },
 } }).checks;
 it.each([
   { form: { kind: "gate", gate: "commit" }, ids: ["commit"] },
   { form: { kind: "gate", gate: "push" }, ids: ["commit", "push", "files"] },
   { form: { kind: "gate", gate: "merge" }, ids: ["commit", "push", "files", "merge"] },
-  { form: { kind: "increment" }, ids: ["selected", "commit", "files"] },
+  { form: { kind: "increment" }, ids: ["selected", "commit", "files", "related"] },
   { form: { kind: "segment" }, ids: ["selected", "commit", "push", "files"] },
   { form: { kind: "new-head", from: "HEAD" }, ids: ["commit", "push", "files"] },
   { form: { kind: "pre-push", ref: "refs/heads/main", tip: "HEAD" }, ids: ["commit", "push", "files"] },
@@ -38,6 +39,11 @@ it("labels early files feedback separately from enforcement and gives named runs
   expect(selectRequestChecks(checks, named).map(([id]) => id)).toEqual(["commit", "manual"]);
   expect(checkResultKind(named, checks.commit!)).toBe("feedback");
   expect(checkResultKind(named, checks.manual!)).toBe("feedback");
+});
+
+it("runs a check declared for the increment only there, as feedback", () => {
+  expect(checkResultKind({ kind: "increment" }, checks.related!)).toBe("feedback");
+  expect(selectRequestChecks(checks, { kind: "run", ids: ["related"] }).map(([id]) => id)).toEqual(["related"]);
 });
 
 it("runs explicitly named selection checks only as feedback", () => {

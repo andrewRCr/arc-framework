@@ -68,13 +68,8 @@ frequent automated feedback during deferred human review.
 
 Report which checks passed for the current change and which broader tiers have not run.
 
-At each increment boundary, run `arc check increment`, then request related unit and local E2E feedback together:
-
-```bash
-arc check run test:changed test:e2e:local --changed
-```
-
-Source-only changes select no E2E test; when changing code an E2E test drives, run that test with
+At each increment boundary, run `arc check increment`, which also runs the related unit tests and local E2E tests as
+feedback. Source-only changes select no E2E test; when changing code an E2E test drives, run that test with
 `npm run test:file -- <repository-relative-e2e-test>`.
 
 `test:changed` never reaches integration tests, and CI runs that whole tier on every pull request that changes code or
