@@ -87,8 +87,10 @@ stopped and then recorded from a fresh evaluator's run under a new `reviewRunId`
 
 - _Goal:_ The exit criterion holds through the built CLI on both storage routes.
 
-    - Run the end-to-end file from 1.5 with `npm run test:file`, since `arc check segment` does not run it
-    - Request `arc check segment`
+- _Outcome:_ The exit criterion holds at `eabca6e0d3`, through the built CLI on both storage routes: one prepared review
+  stops as `disclosure-missing`, `author-run` and `separation-failure` with nothing recorded, then records with the
+  Owner's acceptance of the last stop's digest; another stops, and a fresh evaluator's run records under its own
+  `reviewRunId`. The end-to-end file passed through `npm run test:file`, and `arc check segment` passed.
 
 ## **Phase 2:** Chunked reviews, every vehicle and the line on re-entry
 
