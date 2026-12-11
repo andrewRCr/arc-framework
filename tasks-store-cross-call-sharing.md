@@ -72,7 +72,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           renamed unit, which the reconcile reports as an advisory with no apply action.
         - Tests: `store-ref-projection-workload-fixture.test.ts` (integration, reduced counts).
 
-    - `[ ]` **1.2.c Link the checkouts and remotes**
+    - `[x]` **1.2.c Link the checkouts and remotes**
         - `ref-projection-timing-checkouts.ts` adds twenty linked checkouts under `.arc-fixture/worktrees/`, one a
           `feat/<unit>` branch for each active unit, marked as `addLinked` marks one. A bare `origin` inside the template
           (`arc-state=push`) holds `main`, the current unit's branch with two commits of its own, and every state ref;
