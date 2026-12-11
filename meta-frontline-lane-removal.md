@@ -8,16 +8,16 @@
 - **Depends On:** [none]
 
 - **Origin:** [internal]
-- **Design:** `draft-frontline-lane-removal.md`
+- **Design:** `spec-frontline-lane-removal.md`
 - **Task List:** [none]
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** create-spec § Resolve depth & Class — then write the spec from `draft-frontline-lane-removal.md`
+- **Next Action:** [begin current workflow]
 
 - **State at Handoff:** `956fa9d2bb60385f7abeecd0fc7749909c842565`
 - **Commit at Handoff:** `6ba21605e7cc2e2952509c14d545f2544f6cf7c3`
