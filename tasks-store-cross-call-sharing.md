@@ -93,7 +93,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 - _Goal:_ One file in the e2e tier reports, for each measured command at each store size, how many Git processes its run
   started and what it decoded and parsed, and fails on any difference from a set row.
 
-    - `[ ]` **1.3.a Run a command and count its work**
+    - `[x]` **1.3.a Run a command and count its work**
         - `measureStoreCli(args, { cwd, channels, timeout, warmUp })` (`helpers/store/measure-cli.ts`) runs `bin/arc.js`
           with `--import measure-cli-preload.mjs`, which appends each event of the named channels to a file. Each run
           writes its own trace and event files, and only the measured run's are read. A start is a trace `start` whose
