@@ -28,12 +28,13 @@ Supplemental context from the retired draft and from rules made after the spec s
     - Two `candidate-lineage-settlement.e2e` cases time out at 30 s on hosted macOS at `main` as well (nightly
       48753718503) and pass natively in 11.2 and 8.5 s. They are hosted timing, homed with the capture `6bd28353`,
       limits unchanged; a timeout of theirs in Phases 2 and 3's dispatch (48798968079) does not stop the work.
-    - On hosted Windows `arc review local prepare` fails with Git's "Filename too long" (on `main` too), so no test
-      that prepares a review can show a root's release there. It belongs to the held Errand `8840001d`, ranked to run
-      after this unit lands and before `local-review-default` changes the shipped default. Task 3.5 closes with
-      release on Windows recorded as not shown; it is shown when that Errand's proof runs
-      `review-evaluator-disclosure.e2e` on hosted Windows, or by rerunning that file at this unit's verification if
-      the Errand has landed by then.
+    - On hosted Windows `arc review local prepare` fails with Git's "Filename too long" where a fixture's paths run deep
+      (on `main` too), which leaves the release of a root holding a worktree unshown there (`source-sweep.test.ts`); a
+      plain root's release and one holding a repository pass. It belongs to the held Errand `8840001d`, ranked to run
+      after this unit lands and before `local-review-default` changes the shipped default. Task 3.5 closes with that
+      release recorded as not shown; it is shown when that Errand's proof runs `source-sweep.test.ts` and
+      `review-evaluator-disclosure.e2e` on hosted Windows, or by rerunning them at this unit's verification if the
+      Errand has landed by then.
 
 ## Disclosure shape
 
