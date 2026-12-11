@@ -5087,6 +5087,24 @@
 - _Captured during:_ `project-manager.ARC`, the Owner's question about a `store-cross-call-sharing` session start's nine
   advisories, 2026-12-11.
 
+### `[ ]` **Fold into `8840001d`: hosted Windows now hits the local-review worktree path limit**
+- _Created:_ `2026-12-11`
+- _Id:_ `e1ec812b`
+
+- _Observation:_ The same defect as `8840001d` ("Keep the local-review worktree path within Windows' path limit"),
+  now on hosted Windows: `arc review local prepare` fails when `git worktree add` reports "Filename too long" for
+  `.arc/system/.internal/harness-hooks/claude-code/compaction-recovery.settings.json` (and, under longer temp names,
+  `clear-codex-recovery-pending.mjs` and two spec templates). The root is
+  `<temp>\arc-prepared-copy-XXXXXX\.git\arc\review-gate\materializations\local-<64 hex>`, about 173 characters before
+  the checkout's own paths, 70 of them the operation id. Seen in `main`'s nightly 48514273673 (`b4ba075a72`) in
+  `review-candidate-supersession.e2e` and `candidate-lineage`, and in `review-evaluator-isolation`'s dispatch
+  48654780207 (attempt 2, Windows) in all 18 cases of the new `review-evaluator-disclosure.e2e`. Once that unit lands,
+  `main`'s Windows nightly carries those 18 cases too.
+- _Approach:_ As `8840001d` and its sibling `27bebf53` suggest: `core.longpaths` where ARC creates worktrees, or a
+  shorter id in the root's path. The proof runs `review-evaluator-disclosure.e2e` on hosted Windows, which also shows
+  a root's release there, left unshown by `review-evaluator-isolation`'s Task 3.5.
+- _Captured during:_ `review-evaluator-isolation`, Phase 1's portability dispatch (Owner-approved capture, 2026-12-11).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
