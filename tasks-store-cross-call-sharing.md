@@ -73,17 +73,12 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - Tests: `store-ref-projection-workload-fixture.test.ts` (integration, reduced counts).
 
     - `[ ]` **1.2.c Link the checkouts and remotes**
-        - One local repository serves as the state remote (role `push`, the same refs as the store) and as `origin`. It
-          holds the base branch and the current unit's branch.
-        - The current unit's checkout is on its branch, level with its upstream and with commits of its own. The base
-          has moved since it branched, and the primary's base is level with the remote's.
-        - Twenty linked checkouts, each claimed as `addLinked` claims one, caught up with the store.
-        - Each case runs in a copy, whose remote URLs and worktree links have to name the copy
-          (`PreparedRepositoryTemplate`'s `multi-clone` rewrites).
-        - Build `test-first` (one behavior at a time):
-            - a copy's `git worktree list` names 21 checkouts, all inside the copy
-            - the state remote's refs equal the store's, and a pull in the copy changes nothing
-            - the unit's branch is level with its upstream and diverged from the base
+        - `ref-projection-timing-checkouts.ts` adds twenty linked checkouts under `.arc-fixture/worktrees/`, one a
+          `feat/<unit>` branch for each active unit, marked as `addLinked` marks one. A bare `origin` inside the template
+          (`arc-state=push`) holds `main`, the current unit's branch with two commits of its own, and every state ref;
+          the base then moves one commit. Copies take the `multi-clone` rewrites, then materialize all 21 projections in
+          place, since holder files name absolute paths: about 7 s a small copy and 67 s a large one.
+        - Tests: `store-ref-projection-checkouts-fixture.test.ts` (integration).
 
     - `[ ]` **1.2.d Seed the two windows**
         - The current unit's handoff anchors sit 250 store writes back, other units' writes among them. Inside that
