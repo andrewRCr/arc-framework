@@ -17,10 +17,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** generate-tasks — first move the checkout to current `main` and rename the spec's old names (Remaining Work)
 
-- **State at Handoff:** `30c40294407bddd672c9aeff0e80c20dc353971a`
-- **Commit at Handoff:** `3803f2b580a03591c4f0d8625e683643edfdc5d4`
+- **State at Handoff:** `bbbfa33ec813704981bab947add394e11677ebeb`
+- **Commit at Handoff:** `5e2698accd5e4647dd33fa36e5be0c8ec685b400`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -33,7 +33,16 @@
 
 ### Remaining Work Before Returning to Task List
 
-[none]
+1. Move this checkout to current `main` (it is detached at `5e2698accd`; `naming-conventions` landed as #1511,
+   `a66eed069b`, at 12:03 pm CT 2026-12-11, and other merges followed): `git fetch`, then `git switch --detach
+   origin/main`.
+2. Rename the spec's old names, as the Owner agreed at Gate 2 (12:27 pm CT 2026-12-11) for `generate-tasks`: visible
+   "work unit" becomes "design unit" (22 mentions), and the lifecycle workflow names move to `design-unit-lifecycle/`
+   (`integrate-`, `prepare-`, `verify-`, `archive-`, `reopen-work-unit`, 23 mentions; for example
+   `integrate-design-unit.md`). Ground each new name in the updated checkout and check the landing inventory for any
+   other renamed name the spec cites. Stored values and code identifiers keep their spelling. Wording only: no design
+   change.
+3. Then run `generate-tasks` from the finalized spec.
 
 ### Blockers
 
@@ -41,20 +50,8 @@
 
 ### Additional Context
 
-- `create-spec`'s entry readiness check will return the draft's one gap (`needs-design`, the open question under After
-  the head moves), and its default route sends that back to drafting. The Owner's decision of 2026-12-08, 6:28 pm CT,
-  for this draft only, makes the question that stage's first decision, made with the Owner, with its own narrow
-  adversarial check before the rest of the spec leans on it and no task generation or build before that check.
-- Before wording any answer to the open question, trace the two admission paths in source: a hosted read
-  (`hosted/codex.ts` request and observe, `hosted/coderabbit.ts`, `HostedTargetSchema`) and a fix response under an
-  accepted stop (`persistVerifiedReviewFix`, `confirmLocalReviewTarget`). Then walk the answer across both tables under
-  What each decision covers. Four fix-check rounds each broke a sentence written without one of those two steps.
-- Each look's prompt, report, change account and reviewer-built Git histories are kept in this unit's run folder under
-  the host's agents directory (`fix-check-1` to `fix-check-4`, `look-files`, `grounding`); the notes cite them by
-  look-file hash.
-- Inbound entry `26a42428` (a loop's stop reason has no place in a create-only pass record) was routed to this unit
-  after the Owner accepted the draft, so the draft does not fold it; `create-spec`'s inbound entry check takes it.
-- The cohort record's planning order still says `frontline-lane-removal` "has no place in it yet"; that line is the
-  project manager's to settle.
+- The spec rebuilds exactly from one-paragraph-per-line sources kept in this unit's run folder under the host's agents
+  directory (`spec-src`, with `build.py`, matching stored spec version `ec5c9a8e`). A hand edit to the spec leaves those
+  sources stale; edit the sources and rebuild, or stop using them.
 
 ---
