@@ -35,6 +35,17 @@ Supplemental context from the retired draft and from rules made after the spec s
       release recorded as not shown; it is shown when that Errand's proof runs `source-sweep.test.ts` and
       `review-evaluator-disclosure.e2e` on hosted Windows, or by rerunning them at this unit's verification if the
       Errand has landed by then.
+- **Platform evidence for Phases 2 and 3's remaining targeted files,** dispatch 48817072338 at `aa3223e1`, approved on
+  2026-12-11 at 12:28 pm CT:
+    - macOS passed. On Windows, three cases timed out in both attempts: `review-fan-out-lifecycle`'s "settles a verified
+      member fix and scopes the required local correction" at 120 s, and two `review-member-full-final` cases at 180 s.
+      `main`'s nightlies time out on them at the same limits (48514273673 on all three, 48753718503 on two), and this
+      unit changes neither file. They are hosted timing, homed with the capture `6bd28353`, limits unchanged. A fourth,
+      `review-status-errand-correction`'s "offers an authorized additional hosted pass" at 30 s, passed on the rerun.
+    - The other 93 Windows failures carry the signatures of `main`'s nightly 48514273673: 46 with the same text, 31
+      temp-file `ENOENT`s in `review-status-errand-base-movement` that match once the temp folder names are set aside,
+      and 16 with `GH_TOKEN` unset. The two of those files this unit changed only add a `disclosure` to the complete
+      results their setup records.
 
 ## Disclosure shape
 
