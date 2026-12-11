@@ -1809,20 +1809,20 @@ this file keeps in full.
 
 ### Where the neighboring work is
 
-| Work                                                              | Home                                |
-| ----------------------------------------------------------------- | ----------------------------------- |
-| A check of the transition records `arc wu reconcile --apply` read | Personal Errand `85ae5d05`          |
-| The tracked-state guard's repeats at command start                | Personal Errand `407e5efd`          |
-| The fan-out's tracked-state check in each sibling                 | Personal Errand `66d98e09`          |
-| View selection's shared load                                      | Personal Errand `2c9b393d`          |
-| The schema mismatch on a failed checkout-identity probe           | Personal Errand `ea5e814b`          |
-| A unit name between underscores, missed by the reconcile          | Personal Errand `2ded3220`          |
-| A cheaper read of a cohort by name at a saved state               | Personal Errand `d1559072`          |
-| A record created and removed inside the freshness note's window   | Personal Errand `9245d96a`          |
-| A persisted index, and cost that grows with live units            | `query-cache`, inbound `f0f5c973`   |
-| The review commands' reads                                        | `review-orchestration-right-sizing` |
-| Store-suite time limits                                           | `test-suite-contention-hardening`   |
-| `session-init-performance`'s notes items                          | `seam-locus`                        |
+| Work                                                                       | Home                                |
+| -------------------------------------------------------------------------- | ----------------------------------- |
+| A check of the transition records `arc design-unit reconcile --apply` read | Personal Errand `85ae5d05`          |
+| The tracked-state guard's repeats at command start                         | Personal Errand `407e5efd`          |
+| The fan-out's tracked-state check in each sibling                          | Personal Errand `66d98e09`          |
+| View selection's shared load                                               | Personal Errand `2c9b393d`          |
+| The schema mismatch on a failed checkout-identity probe                    | Personal Errand `ea5e814b`          |
+| A unit name between underscores, missed by the reconcile                   | Personal Errand `2ded3220`          |
+| A cheaper read of a cohort by name at a saved state                        | Personal Errand `d1559072`          |
+| A record created and removed inside the freshness note's window            | Personal Errand `9245d96a`          |
+| A persisted index, and cost that grows with live units                     | `query-cache`, inbound `f0f5c973`   |
+| The review commands' reads                                                 | `review-orchestration-right-sizing` |
+| Store-suite time limits                                                    | `test-suite-contention-hardening`   |
+| `session-init-performance`'s notes items                                   | `seam-locus`                        |
 
 ### Inbound dispositions
 
@@ -2041,3 +2041,58 @@ Trend: discovering at pass 2; material causes, pass 1: 6 → 0, pass 2: 1 → 1 
 
 **Pass 2 recorded** with `arc review adversarial record` as `task-generation` 2 (`sha256:350fb182…`), with both fix-check
 rounds' sets and stop reason `cap-exhausted`. Every fold is a local correction or a cut-back, so the stage may advance.
+
+## Build
+
+### The first run (2026-12-11)
+
+Where each command stood on code nothing has sped up, after merging `main` through `002ddff2d9`.
+
+**Counts,** at `f1eebfb23e`: the counts file on a Linux runner, five runs a case. Every case's five runs agreed, and no
+key repeated in one session, since no command opens a session yet.
+
+| Command                               | Case      | Size  | Starts | Decodes | Metadata parses | Content parses |
+| ------------------------------------- | --------- | ----- | -----: | ------: | --------------: | -------------: |
+| `arc status --json`                   | long-idle | small |    105 |     503 |             841 |            188 |
+| `arc status --json`                   | long-idle | large |    105 |  11,003 |           9,841 |          1,688 |
+| `arc agenda session-init --json`      | caught-up | small |    855 |   1,216 |           4,808 |          1,131 |
+| `arc status --session-init --json`    | caught-up | small |    840 |   1,094 |           4,779 |          1,020 |
+| `arc status --session-handoff --json` | caught-up | small |    152 |     192 |           3,555 |            189 |
+| `arc status --session-handoff --json` | caught-up | large |    152 |  70,692 |          72,555 |          1,689 |
+| `arc status --json`                   | caught-up | small |     23 |     154 |             608 |            154 |
+| `arc status --json`                   | caught-up | large |     23 |  10,654 |           9,608 |          1,654 |
+| `arc status --project --json`         | caught-up | small |    348 |     251 |           1,005 |            200 |
+| `arc status --project --json`         | caught-up | large |  1,548 |  11,411 |          11,625 |          2,000 |
+| `arc locus`                           | caught-up | small |    133 |     175 |           3,537 |            177 |
+| `arc locus`                           | caught-up | large |    133 |  70,675 |          72,537 |          1,677 |
+| `arc inbox personal`                  | caught-up | both  |     19 |       1 |               3 |              2 |
+| `arc inbox timing-active-0000`        | caught-up | small |     16 |       2 |             154 |              2 |
+| `arc inbox timing-active-0000`        | caught-up | large |     16 |   3,002 |           3,154 |              2 |
+| `arc inbox project`                   | caught-up | both  |     18 |       1 |               3 |              3 |
+
+- The long-idle case started 105 Git processes at both sizes, so its starts are equal. Before the merge it started 103 at
+  both: the two added are the replay window's count of changed refs (`changes` with `PROJECTION_REPLAY_LIMIT`), which
+  came with `main`'s far-behind rebuild (`82b9585842`). Every other count matched the run before the merge.
+
+**Hosted medians,** CI run `48873919982` at `f1eebfb23e` (`portability_timing_only`): 11 samples on the small store.
+
+| Median (ms)                           |       Linux |         macOS |       Windows |
+| ------------------------------------- | ----------: | ------------: | ------------: |
+| Ten-file fan-out (bound)              | 1,571 (750) | 1,809 (2,800) | 5,362 (6,000) |
+| One-file fan-out                      |         858 |           901 |         2,490 |
+| `arc agenda session-init --json`      |       8,728 |        13,818 |       not run |
+| `arc status --session-init --json`    |       9,512 |        13,596 |       not run |
+| `arc status --session-handoff --json` |       1,864 |         1,459 |       not run |
+| `arc status --json`                   |         729 |           548 |       not run |
+| `arc status --project --json`         |       3,662 |         5,170 |       not run |
+| `arc locus`                           |       1,652 |         1,804 |       not run |
+| `arc inbox personal`                  |         499 |           513 |       not run |
+| `arc inbox timing-active-0000`        |         506 |           506 |       not run |
+| `arc inbox project`                   |         488 |           505 |       not run |
+
+- Hosted Linux's leg failed on the ten-file fan-out alone, at about twice its bound; every timed command sample passed
+  its checks. Four local Linux runners measured the same case at 726 to 1,163 ms, and one later run at 726 ms passed.
+- Against the bar on hosted Linux: session start at 8.7 and 9.5 s and handoff at 1.9 s (bar 2 s); `arc status` at
+  0.73 s, `arc status --project` at 3.7 s, `arc locus` at 1.7 s and each `arc inbox` at about 0.5 s (bar 1 s).
+- Windows' command cases never ran. Git hides a linked checkout's `.git` file there, and the fixture copy's rewrite of
+  it, which recreated the file, failed with `EPERM`. The copy now rewrites each file in place (`41b111b6c3`).
