@@ -498,6 +498,8 @@ and their failures are on the first list.
       under load handed to `test-suite-contention-hardening` (§ 9). A capture covers only what its defect breaks,
       splitting a case where needed. A failure that a test change can fix holds the criterion until it is fixed,
       whatever tracks it.
+    - **One attempt per night:** a night's conclusion, summary and skip comparison come from its latest completed
+      attempt. If a new attempt starts before the night counts, the Errand reads the night again.
     - **Errors after a time limit:** before a night counts, the Errand reads each group in the summary. The failed
       removals of prepared copies must be gone. Any other group is shown to come from the limit, or gets an entry or a
       capture under the same rule as any other failure.
@@ -507,8 +509,8 @@ and their failures are on the first list.
       count of occurrences and their states, since names repeat in a file; where a count changes, the test definitions
       are read. Every test skipped since is one § 10 names, or is read again before the night counts. That run's
       reports are kept with the measurement evidence.
-    - **Proof:** the nightly run IDs and each one's conclusion at its latest attempt, read again if a new attempt starts
-      before the night counts; the list at their heads; and the Linux runs, timing suites included.
+    - **Proof:** the nightly run IDs and each one's conclusion, the list at their heads, and the Linux runs, timing
+      suites included.
 - **Keeping it green** (D5): the nightly and its check stay after this unit. A new non-timeout failure in a case the
   list does not hold turns the nightly red the night it lands, unless it follows a time limit, when the summary shows
   it. The phase-close dispatch and its attribution (`DEV-RULES.PROJECT` § Platform feedback at phase close) keep their
@@ -521,13 +523,11 @@ never clears this unit's work.
 
 - **The check reports time limits** and does not count them, through Goal 1's three nights. Counting them is the
   verification Errand's last change, after those nights and once that unit's derived limits have landed. From then on a
-  time-limit case's first error needs an entry, and the errors after it stay with the case and are reported as now. The
-  change adds an entry field, `hang`, which the list's unit test accepts only on a capture's entry, set for a diagnosed
-  hang. A time limit is covered only by a `hang` entry on its case for the same timer, and a `hang` entry covers nothing
-  else, so neither another capture nor text a limit's message carries from a process's output excuses a different limit.
-  The change sets how an entry names its timer. The same change updates the rule file's sentence (§ 11) to say time
-  limits count. If the derived limits have not landed, the Errand leaves the change as a personal Errand capture that
-  waits on them.
+  time limit needs an entry like any other failure, and the errors after it stay with the case and are reported as now.
+  A diagnosed hang's entry excuses only the timer it was diagnosed on and nothing else. The change sets how the list
+  marks a hang and matches a time limit to it, and states what its record cannot tell apart. The same change updates the
+  rule file's sentence (§ 11) to say time limits count. If the derived limits have not landed, the Errand leaves the
+  change as a personal Errand capture that waits on them.
 - **Hangs come here.** That unit runs the nightly once with every limit lifted by a large factor. A case that still does
   not finish is a hang, a defect, with an entry on the list. While this unit is open it comes to this unit's inbound
   list; after landing, to the per-file queue; after the verification Errand closes, to a personal capture ranked by
@@ -634,12 +634,6 @@ request.
   failed for either and records no error for the hook. Loss: the hook's failure waits until the test is fixed, when
   the suite still fails with no failing test and turns red. Frequency: none seen; it needs a hook that throws an empty
   `AggregateError`. Route: the test's fix exposes it.
-- **Two time limits the record cannot tell apart in one case**, two hooks of one suite or two processes one helper
-  starts, share a `hang` entry once time limits count, since the record does not say which timer an error came from.
-  Loss: a second hang stays hidden while the first is listed. Frequency: none seen as a hang; four `store-ref-processes`
-  cases failed on Windows on two of the three measured nights, as time limits, with a writer's limit that names no
-  writer. Route: the first hang's fix is proven only by its case passing (§ 2), so a second hang fails that proof and
-  whoever made the fix reads the case again.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
