@@ -88,14 +88,16 @@ changes (§ 5) and the shared fixes (§ 6). Build order: the list, record, check
 fixes in the order of § 6, each removing the entries it clears in the same change.
 
 It lands when a whole-suite pair run dispatched at the pull request's head (`ci.yml`, `run_full_portability_pair`) is
-green under § 4, and in that run:
+green under § 4, both timing jobs pass on it, and in that run:
 
 - no entry's cause names a shared fix: an entry a fix did not clear moves to `per-file` only once its current failure
   no longer matches the fix's trace (§ 6);
 - no failed removal of a prepared repository copy follows a time limit (§ 6, linked-`.git` file).
 
-That run is a measurement run and attests nothing for verification. The per-file queue (§ 8) then runs, and its last
-Errand verifies Goal 1.
+A timing miss on that run holds the landing like any other red result: it gets the one free look
+`DEV-RULES.ARC` § Quality gate failure gives a timing bound, and the stop reports both results. That run is a
+measurement run and attests nothing for verification. The per-file queue (§ 8) then runs, and its last Errand
+verifies Goal 1.
 
 `naming-conventions` renames lines in a dozen shared-cause test files. Neither unit waits: whichever lands second merges
 `main` in and resolves conflicts, listed tests it renames included. If this unit lands second, its landing run is at
@@ -114,11 +116,14 @@ An **entry** is one known failure on one platform:
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `platform` | `windows` or `macos`; Linux has no list                                                                                           |
 | `file`     | the test file, package-relative with `/` separators, as Vitest names the module                                                   |
-| `kind`     | `test`; `suite`, for a failure in a `describe` block's hook; `file`, for one outside any `describe` block                         |
+| `kind`     | `test`, `suite` or `file`: the task Vitest records the error on (below)                                                           |
 | `name`     | a test's ancestor titles and title joined by one space, as the JSON report's `fullName`; a suite's the same way; empty for a file |
 | `cause`    | `per-file`, a capture's eight-hex ID, or, only before this unit lands, a shared fix's slug from § 6                               |
-| `text`     | optional: a part of the message that stays the same from run to run                                                               |
+| `text`     | optional: a non-empty part of the message that stays the same from run to run                                                     |
 
+- **`kind`** follows the task Vitest records the error on: `test` for the test's own errors and its `beforeEach` and
+  `afterEach` hooks' errors; `suite` for a `describe` block's `beforeAll` and `afterAll` errors; `file` for a file's
+  top-level `beforeAll` and `afterAll` errors and its collection errors.
 - **`text`** is required for a capture's entry and for every `suite` or `file` entry. Every error the entry covers
   must contain it in its message or in a message along its `cause` chain. An entry without `text` covers every error its
   test records.
@@ -127,7 +132,8 @@ An **entry** is one known failure on one platform:
   entries and can carry two causes.
 - **Distinct names.** A listed test has a name of its own in its file. The tests that share one are renamed in this
   unit: `rename-reference-sweep`'s "rewrites the registered spec basename-bound identity H1" (four) and "…tasks…" (two),
-  and `view/artifact`'s "bare view selects the furthest present artifact" (four).
+  and `view/artifact`'s "bare view selects the furthest present artifact" (four). A later test that takes a listed
+  name turns the check red (§ 4).
 - **Errors outside any file** — Vitest's unhandled errors and the runner's own (§ 3) — cannot be listed. Each is red
   until fixed. Loss: a product defect that shows only as an unhandled error holds the nightly red until it is fixed.
   The two measured nightlies' job logs show none.
@@ -158,7 +164,7 @@ every error any level of the run threw:
 The record holds:
 
 - its platform and its shard, `i` of `n`, as the runner receives them in `--shard=i/n`;
-- every collected test, with its file, full name (as § 2 names it) and state;
+- every collected test, with its file, full name (as § 2 names it) and state, and every suite's and file's state;
 - every error Vitest holds for each test, suite and file, in recorded order, read through the reported-task API
   (`TestCase.result().errors`, `TestSuite.errors()`, `TestModule.errors()`);
 - the run's own errors: unhandled errors (`state.getUnhandledErrors()`), the diagnostics of `checkVitestCompletion`
@@ -175,8 +181,8 @@ wraps a rejection in an `AssertionError` whose `cause` is the original.
 
 `npm run -s portability:check -- <run-id>`, a new script beside `portability-verdict` (`src/scripts/`), reading runs
 through the same GitHub API port (`PortabilityPort`, `src/scripts/portability-verdict.ts`). It reads the list at the
-run's head commit, so it gives the same answer wherever it runs. It reads whole-suite runs only, `full-portability.yml`
-or `ci.yml` with `run_full_portability_pair`, and refuses any other run.
+run's head commit, where the run's own check job runs, so a run's result uses that commit's list and rule. It reads
+whole-suite runs only, `full-portability.yml` or `ci.yml` with `run_full_portability_pair`, and refuses any other run.
 
 **Inputs.** For every attempt of the run, the shard jobs and their artifacts (`reportArtifact`'s naming,
 `src/lib/portability-verdict/reports.ts`). For each of Windows and macOS, the records of the shards' last attempts must
@@ -188,7 +194,8 @@ is red; one with no archive at all is not required (§ Stated limits).
 
 **A time limit.** A test, suite or file is a time-limit case when its first recorded error is one of:
 
-- Vitest's own limit: an error whose message begins `Test timed out in <n>ms.` or `Hook timed out in <n>ms.`;
+- Vitest's own limit: an error whose message begins `Test timed out in <n>ms.`, `Hook timed out in <n>ms.`, or, for an
+  around hook, `The <phase> phase of "<hook>" hook timed out after <n>ms.`;
 - an error named `TestTimeLimitError`, at the top or anywhere along the `cause` chain.
 
 `TestTimeLimitError` is a new class in `__tests__/helpers/`. When a test helper's own limit ends a process, the helper
@@ -212,8 +219,10 @@ unit changes only what they hand back.
 **The rule.** The run is green only when every record required above is present and readable, and every error in every
 record belongs to an entry or to a time-limit case. A failed test, suite or file with no recorded error and no failed
 child counts as one error with an empty message; a suite or file whose only failure is a failing child adds none.
-Anything else is red: an error no entry covers, an entry's error missing its `text`, an error outside any file, a
-missing or unreadable record, a missing shard.
+Only a test's entry without `text` covers an empty message, so a suite or file failing this way is red until fixed.
+Anything else is red: an error no entry covers, an entry's error missing its `text`, a listed name that more than one
+collected test carries in one record, which the summary names, an error outside any file, a missing or unreadable
+record, a missing shard.
 
 **It reports, and stays green, for:**
 
@@ -235,16 +244,19 @@ Cases flip between nights: six did on 12-10.
 **Proof.** Three layers of tests:
 
 - **The writer:** an integration test runs fixture test files through `executeVitestSelection` and shows each kind of
-  error in the record: a test, a describe-block hook, a file-level hook, an import failure, an unhandled rejection, a
+  error in the record: a test, a describe-block hook, a file-level `afterAll` beside a file-level `afterEach`, which the
+  record holds on its test, an import failure, an unhandled rejection, a
   runner diagnostic, a close error, a thrown run, and a passing run whose lease release fails. A nested run that a
   fixture test starts leaves no record.
 - **The helpers:** each kind of site hands back `TestTimeLimitError` at its limit, including the ref writer's limit
   before `READY`; a malformed report followed by the limit gives the malformed report; `anchored-sequence.e2e`'s
   assertions on a requested time-limit result still run.
 - **The rule:** unit tests over constructed records show each kind turning the check red beside a listed failure:
-    - an unlisted test error, and a failed test or hook with no recorded error;
+    - an unlisted test error, a failed test with no recorded error, and an `afterAll` that fails with no recorded error
+      after its tests pass;
     - a listed test whose error lacks the entry's `text`;
     - a suite or file error;
+    - a listed name that two collected tests share;
     - an unhandled or runner error;
     - a missing last-attempt record, an unreadable one, a missing shard, and records that disagree on `n`;
     - an unlisted failure in an earlier attempt.
@@ -313,7 +325,11 @@ order:
   `PATH` inside `sh` breaks: `delivery-position-suite.ts`'s fake `git` does and exits 127 in the prototype.
 - **Why `.cmd` resolves:** the product starts `gh` and `git` through execa, whose lookup reads `PATHEXT` and runs a
   `.cmd` safely (`gitExecutable`, `src/lib/git/executable.mjs`, follows the same lookup). On the desktop, a `.cmd` fake
-  kept arguments with spaces, quotes, `%PATH%` and `&|^` intact.
+  kept arguments with spaces, quotes, `%PATH%` and `&|^` intact. Two launchers are the exception:
+  `createSpawnRawGitExec` (`src/lib/change-facts.ts`) and `NativeBatchReader` (`src/lib/git/batch-reader.ts`) start
+  `git` through Node's `spawn`, which never runs a `.cmd`. `gitExecutable` keeps the bare name when a shim comes first,
+  so on Windows the real Git answers if one is on `PATH`, and otherwise the start fails with `ENOENT`. The build traces
+  each migrated fake to its launcher before counting the cases it clears.
 - **A faked `git` and the store:** a store write's structured commit message is multi-line and reaches
   `git commit-tree` (`commitRefTreeOid`, `src/lib/store/ref/write-commits.ts`) through execa, which refuses a line
   break to a `.cmd`. A test whose fake `git` is on the product's `PATH` while the product writes the store may fail on
@@ -345,7 +361,9 @@ and `review-gate-packaging`.
   files `linked-worktree-stale-registration`, `missing-folder-lock-remedies`, `reconcile-work-unit-worktree-move`,
   `reconcile-work-unit-worktree-setup`, `schema-command/transient-provisioning`, `schema-command/work-unit-provisioning`,
   `spawn-rollback-ownership`, `start-dispatch`, `test-cost-ref` and `worktree-projection-lock`. The build sweeps again
-  for any added since.
+  for any added since. `test-cost-ref` also compares the wrong directory: its capture receives the package directory
+  inside the checkout (`measureTestCostAtRef`, `src/lib/test-cost/ref.ts`), which Git never lists. It compares the
+  checkout's root instead, and shows the root listed while the capture runs.
 - **Backing pointers:** a fixture writes `storage.backing_repository` as `JSON.stringify(path)`, 28 writes in about
   18 files. `parseArcConfig` (`src/lib/config/index.ts`) strips the quotes and keeps the escapes, so the path reads
   back with doubled backslashes. Fixtures write it single-quoted, as `writeBackingRepository`
@@ -437,7 +455,10 @@ The first list takes every test, and every hook or file failing outside a test, 
 limit is a failure across the three nightlies before the list's commit, and that the latest of them still collects. A
 test the latest does not collect, in a file that still exists, is read first: it is listed unless its definition is
 gone. Cases that straddle a time limit and a failure in either order are on it. Older nightlies have no record, so this
-one-off build reads their JSON reports; it is not kept. Those reports hold each test's errors and a file's first error,
+one-off build reads their JSON reports; it is not kept. In those reports a time limit is a first error that begins
+`Error: STACK_TRACE_ERROR`, as they print Vitest's limit, or that names a helper's limit (`Writer exceeded`,
+`timed out`); an ambiguous one, such as an assertion that mentions "timed out", is read against its source. The check
+never uses this reading. Those reports hold each test's errors and a file's first error,
 but no suite's, so a suite's errors and a file's later errors join from the landing run's record. One that does not
 recur there is not listed, and is read like any new failure if it returns. Each entry takes the cause § 6's rules
 select. The landing run then reads the list through the check, and any red error it shows is read and fixed or listed.
@@ -503,12 +524,14 @@ never clears this unit's work.
 
 - **The check reports time limits** and does not count them, through Goal 1's three nights. Counting them is the
   verification Errand's last change, after those nights and once that unit's derived limits have landed. From then on a
-  time-limit case's first error needs an entry like any other error, and the errors after it stay with the case and
-  are reported as now. Only an entry whose `text` the limit's message contains covers a time limit; an entry without
-  `text` does not. A hang's entry is a capture whose `text` is the part of its limit's message that does not change
-  with the limit's value (`Test timed out in`, `Hook timed out in`), so a capture for another defect does not excuse a
-  new limit. If the derived limits have not landed, the Errand leaves the change as a personal Errand capture that
-  waits on them.
+  time-limit case's first error needs an entry, and the errors after it stay with the case and are reported as now. The
+  change adds an entry field, `hang`, which the list's unit test accepts only on a capture's entry with `text`, set for
+  a diagnosed hang. A time limit is covered only by a `hang` entry on its case whose `text` the limit's message
+  contains, and a `hang` entry covers nothing else. A hang's `text` is the part of its limit's message that does not
+  change with the limit's value (`Test timed out in`, `Hook timed out in`), so neither another capture's `text` nor a
+  child's stderr that a helper's limit message carries excuses a new limit. The same change updates the rule file's
+  sentence (§ 11) to say time limits count. If the derived limits have not landed, the Errand leaves the change as a
+  personal Errand capture that waits on them.
 - **Hangs come here.** That unit runs the nightly once with every limit lifted by a large factor. A case that still does
   not finish is a hang, a defect, with an entry on the list. While this unit is open it comes to this unit's inbound
   list; after landing, to the per-file queue; after the verification Errand closes, to a personal capture ranked by
@@ -640,14 +663,17 @@ its sweep is unlanded.
   recurs, and the check reads it then.
 - **A timing job that passes on rerun** counts as passed. Loss: one noisy night. Frequency: none failed in the three
   nights. Route: its next failure shows.
-- **A new test both hosted platforms filter out** runs on Linux only. Frequency: none today, since today's filters are
-  for Windows only. Route: it shows on Linux in its own pull request.
+- **A test both hosted platforms filter out** runs on Linux only, and § 8's skip comparison does not show it. Loss: a
+  Windows or macOS failure in it goes unseen. Frequency: Linux-only tests exist today, such as `check-runner-local`,
+  `check-runner-key-material` and `dev-build-rerun`; how often a new one appears is unknown. Route: the review of the
+  change that adds one, which reads its platform condition.
 
 ## Success Criteria
 
 This unit lands when:
 
-1. A `run_full_portability_pair` dispatch at the pull request's head is green under § 4. In that run, no entry names a
+1. A `run_full_portability_pair` dispatch at the pull request's head is green under § 4, and both timing jobs pass on
+   it (§ 1). In that run, no entry names a
    shared fix, and no failed removal of a prepared copy follows a time limit.
 2. The tests of § 4 pass: each kind of error appears in the record, and each turns the check red beside a listed
    failure, as do a missing shard and a passing run whose lease release fails; a nested run leaves no record; each kind
@@ -659,7 +685,7 @@ This unit lands when:
 5. In every file on the first list and every shared helper, a fake program goes through the shared writer, and the
    `PATH` of a process a test launches is joined with `path.delimiter`.
 6. Every negative assertion over raw `git worktree list` output, in the files § 6 names and any the build's sweep
-   adds, compares resolved paths.
+   adds, compares resolved paths, and `test-cost-ref`'s compares the checkout's root.
 7. `DEV-RULES.PROJECT` § Test execution states what a nightly's conclusion records, and the new ADR records D9.
 
 Goal 1 is the queue's: its verification Errand confirms it (§ 8).
