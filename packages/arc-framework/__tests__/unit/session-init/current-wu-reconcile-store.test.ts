@@ -26,7 +26,7 @@ it("matches the command's prepared plan at the acquired primary's current name a
   const result = await runCurrentWuReconcileSessionProbe({ store: h.store }, op);
   expect(result).toMatchObject({ status: "pending", slug: "renamed-dependent", dependency: command.prepared.plan.dependency,
     trackedReferences: command.prepared.plan.trackedReferences,
-    actions: [expect.anything(), { argv: ["arc", "wu", "reconcile", "renamed-dependent", "--apply", "--json"], checkout: op.checkoutPath, text: expect.any(String) }] });
+    actions: [expect.anything(), { argv: ["arc", "design-unit", "reconcile", "renamed-dependent", "--apply", "--json"], checkout: op.checkoutPath, text: expect.any(String) }] });
   expect(CurrentWuReconcileSessionResultSchema.safeParse(result).success).toBe(true);
 });
 it("reports incomplete lifecycle diagnostics and each record's own remedy", async () => {
@@ -63,7 +63,7 @@ it("reports an incomplete artifact group using the prepared acquisition's repair
       ? { status: "ok", result: { ...result.result, missed: true } } : result;
   });
   expect(await runCurrentWuReconcileSessionProbe({ store: h.store }, op)).toMatchObject({ status: "unavailable",
-    condition: "The whole artifact group could not be read completely.", actions: [{ text: "Read the complete work-unit artifact group again, prepare against its current versions, then retry." }] });
+    condition: "The whole artifact group could not be read completely.", actions: [{ text: "Read the complete design-unit artifact group again, prepare against its current versions, then retry." }] });
 });
 it("retains a store refusal's condition and text remedy without offering an executable repair", async () => {
   const h = await fixture(), op = h.op, list = h.store.list.bind(h.store);

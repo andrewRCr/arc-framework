@@ -1,8 +1,10 @@
 /** Landed record mutations between exact saved manifests, grouped across physical refs. */
 import { StoreCreationReceiptReader } from "../commit-creation-receipt.js";
 import type { ChangesInput, HistoryEntry } from "../contract.js";
+import { malformedChangesLimit } from "../malformed-input.js";
 import { restartOnVanishedStore } from "./repository.js";
-import type { StoreResult } from "../refusal.js";
+import type { StoreRefusal, StoreResult } from "../refusal.js";
+import { isCompletedGitFailure, isGitProcessError } from "../../git/process-error.js";
 import { readRefManifest } from "./manifest-read.js";
 import type { RefBackendContext } from "./context.js";
 import { isLifecycleRef } from "./changes-ends.js";
@@ -10,16 +12,19 @@ import { lifecycleChangeWindows } from "./changes-lifecycle.js";
 import { isArchiveRef } from "./archive-read.js";
 import { createChangeWindowReader, type RefChangeWindow } from "./changes-graph.js";
 import { changeWindowReferences, changeWindowEvents, groupChangeBatches, type RefChangeEvent } from "./changes-records.js";
+import { isUnavailableGraphFailure } from "./history-graph.js";
 import { HistoricalReadMemo } from "./history-snapshots.js";
 import type { OwnerIdentity } from "../identity.js";
 import { checkRefKey } from "./path-admission.js";
 import { resolveChangeRestrictions, needsLifecycleWindows, matchesChangeRestriction, restrictedChangeWindow } from "./changes-scope.js";
 import { projectIdentityQueries, projectOwnerFromObjects } from "./project-identity.js";
-import { readBatchObjects } from "./batch-read.js";
+import { readBatchObjects, readRefTips } from "./batch-read.js";
 import type { ChangeWindowReader } from "./changes-graph.js";
 
 /** Compare immutable commit windows and retain each record's post-batch state once. */
 export async function changesRefRecords(context: RefBackendContext, input: ChangesInput): Promise<StoreResult<HistoryEntry[]>> {
+  const malformed = malformedChangesLimit(input.limit);
+  if (malformed) return { status: "refused", refusal: malformed };
   for (const reference of input.references ?? []) {
     const invalid = checkRefKey(reference, context.registry, false);
     if (invalid) return { status: "refused", refusal: invalid };
@@ -44,6 +49,9 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
   input = { ...input, references: restrictions.result };
   const windows: RefChangeWindow[] = [...after].filter(([ref, upper]) => !isArchiveRef(ref) && !isLifecycleRef(ref) && before.get(ref) !== upper
     && (identity !== null || !ref.startsWith("refs/arc/user/"))).map(([ref, upper]) => ({ ref, upper, lower: before.get(ref), version: input.to }));
+  const tooLong = input.limit === undefined ? null
+    : await windowsOverLimit(context, await countedWindows(context, before, after, identity), input.limit);
+  if (tooLong !== null) return { status: "refused", refusal: tooLong };
   const evidence = new StoreCreationReceiptReader();
   const readWindow = createChangeWindowReader(context, evidence);
   if (needsLifecycleWindows(context, input.references)) {
@@ -61,6 +69,61 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
     ? projectOwnerFromObjects(after, await readBatchObjects(context, projectIdentityQueries(after)), true) : { status: "ok" as const, result: null };
   if (project.status === "refused") return project;
   return collectChangeEvents(context, input, selected, readWindow, project.result ?? undefined);
+}
+
+/**
+ * The commit ranges that estimate how many commits the interval holds: each live ref it moved, archive quarter refs left
+ * out, and each work item or cohort that ended inside it, from its old live tip to its retained history.
+ *
+ * The estimate is low for an item created and ended inside the interval, or edited after it ended, since neither manifest
+ * holds a live ref for it. It is high for a reopened item, whose earlier history all counts because the reopen removed the
+ * history ref that would bound it. Retained history is read as it stands now, so an item that ends or reopens after the
+ * interval shifts the estimate too. A low estimate answers a longer interval than the limit asks for, and a high one
+ * refuses a shorter one. Exact bounds need the end-window scan, which this check runs ahead of.
+ */
+async function countedWindows(context: RefBackendContext, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>,
+  identity: string | null): Promise<{ upper: string; lower: string | undefined }[]> {
+  const counted = (ref: string): boolean => !isArchiveRef(ref) && (identity !== null || !ref.startsWith("refs/arc/user/"));
+  const moved = [...after].filter(([ref, upper]) => counted(ref) && before.get(ref) !== upper);
+  const ended = [...before].filter(([ref]) => isLifecycleRef(ref) && !after.has(ref));
+  const lifecycle = ended.length > 0 || moved.some(([ref]) => isLifecycleRef(ref) && !before.has(ref));
+  const tips = lifecycle ? await readRefTips(context, { includeHistory: true }) : new Map<string, string>();
+  const retained = (ref: string): string | undefined => isLifecycleRef(ref) ? tips.get(ref.replace("refs/arc/", "refs/arc/history/")) : undefined;
+  return [...moved.map(([ref, upper]) => ({ upper, lower: before.get(ref) ?? retained(ref) })),
+    ...ended.flatMap(([ref, lower]) => { const upper = retained(ref); return upper === undefined || upper === lower ? [] : [{ upper, lower }]; })];
+}
+
+/**
+ * Count the ranges' commits, each once, before any window, end or lifecycle read, and refuse past the caller's limit. A
+ * commit confirmed missing, or a range end that cannot be read, leaves the decision to the window reads, which refuse by
+ * name; any other failure is thrown, since going on could start the long replay the limit exists to avoid.
+ */
+async function windowsOverLimit(context: RefBackendContext, windows: readonly { upper: string; lower: string | undefined }[],
+  limit: number): Promise<StoreRefusal | null> {
+  if (windows.length === 0) return null;
+  const revisions = windows.flatMap(({ upper, lower }) => [upper, ...lower === undefined ? [] : [`^${lower}`]]);
+  let stdout: string;
+  try {
+    stdout = await context.execInput(["rev-list", "--count", "--stdin"], `${revisions.join("\n")}\n`,
+      { cwd: context.checkoutRoot, objectAccess: "local-only", diagnosticLocale: "stable" });
+  } catch (error) {
+    if (await isUnavailableGraphFailure(context, error) || await failedOnUnreadableEnd(context, error, windows)) return null;
+    throw error;
+  }
+  const commits = Number.parseInt(stdout.trim(), 10);
+  if (!Number.isSafeInteger(commits) || commits <= limit) return null;
+  return { code: "window-too-long", class: "recoverable", commits, limit,
+    condition: `The compared state is about ${String(commits)} commits behind, more than the requested limit of ${String(limit)}.`,
+    remedy: { text: "Lay current state instead of replaying the changes, or compare a nearer state." } };
+}
+
+/** Whether a completed count failed with a range end missing or damaged, however Git words the damage. */
+async function failedOnUnreadableEnd(context: RefBackendContext, error: unknown,
+  windows: readonly { upper: string; lower: string | undefined }[]): Promise<boolean> {
+  if (!isGitProcessError(error) || !isCompletedGitFailure(error)) return false;
+  const ends = new Set(windows.flatMap(({ upper, lower }) => lower === undefined ? [upper] : [upper, lower]));
+  const objects = await readBatchObjects({ ...context, writeEvidence: undefined, batchReader: undefined }, [...ends]);
+  return [...objects.values()].includes(null);
 }
 
 async function collectChangeEvents(context: RefBackendContext, input: ChangesInput, windows: readonly RefChangeWindow[], readWindow: ChangeWindowReader,

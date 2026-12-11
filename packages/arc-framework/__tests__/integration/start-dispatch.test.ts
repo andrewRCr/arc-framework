@@ -876,7 +876,7 @@ describe("arc start dispatch — against real worktrees", () => {
 
     expect(result.status).toBe("rejected");
     if (result.status !== "rejected") return;
-    expect(result.reason).toMatch(/active work unit|occupanc|one active/i);
+    expect(result.reason).toMatch(/active design unit|occupanc|one active/i);
     // No relocation happened — the stub is untouched.
     expect(await pathExists(join(h.repo, ".arc", "backlog", "planned", "widget", "meta-widget.md"))).toBe(true);
   });

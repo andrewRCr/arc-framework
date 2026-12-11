@@ -84,7 +84,7 @@ describe("classifyPackagePath", () => {
       "other",
     );
     expect(
-      classifyPackagePath("packages/arc-framework/arc/reference/briefs/README.md"),
+      classifyPackagePath("packages/arc-framework/arc/reference/agent-briefs/README.md"),
     ).toBe("other");
   });
 });

@@ -24,7 +24,7 @@ was given instead.
 
 ## When Recovery Stops
 
-A stop does not decide the project or work-unit Owner's next action. Keep any recovery marker in place; do not claim a
+A stop does not decide the project or work-item Owner's next action. Keep any recovery marker in place; do not claim a
 ready audit, load guessed context, or resume project work. Bounded diagnosis or repair and a retry of the exact audit
 may proceed within existing authority. A task instruction given before the stop is not authorization to resume project
 work with unresolved recovery. Subject to higher-priority harness instructions, only a fresh Owner acknowledgement of

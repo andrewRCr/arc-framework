@@ -64,8 +64,8 @@ it.each(["conflicts", "refusal", "fields"] as const)("refuses stored metadata wi
         refusal: { code: "namespace-corrupt", remedy: { text: "Restore the work-item metadata, then retry." } } });
     } else {
       expect(await dependencies.readAssurance("example")).toEqual({ status: "refused", reason: fault === "fields"
-        ? "Metadata fields for `example` could not be read. Repair the work unit's metadata fields, then retry."
-        : `The work-unit metadata has unresolved conflicts.${describeRecordConflicts([primary.reference])}` });
+        ? "Metadata fields for `example` could not be read. Repair the design unit's metadata fields, then retry."
+        : `The design-unit metadata has unresolved conflicts.${describeRecordConflicts([primary.reference])}` });
     }
     faulty = false;
     expect(await dependencies.readAssurance("example")).toMatchObject({ status: "resolved",

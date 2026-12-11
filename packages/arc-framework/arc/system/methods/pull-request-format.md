@@ -11,7 +11,7 @@ override-active: false
 
 # Method: pull-request-format
 
-> - **Workflow:** [run-errand.md][run-errand], [integrate-work-unit.md][integrate-work-unit],
+> - **Workflow:** [run-errand.md][run-errand], [integrate-design-unit.md][integrate-design-unit],
 >   [deliver-stack.md][deliver-stack]
 > - **When:** An agent composes or edits a pull-request title or body, or other text it posts to the host under the
 >   account
@@ -28,14 +28,14 @@ override-active: false
 
 ## pull-request-format.default
 
-Applies to every pull request, an Errand's and a work unit's alike. Planning and lifecycle records are saved rather
+Applies to every pull request, an Errand's and a design unit's alike. Planning and lifecycle records are saved rather
 than committed, so no pull request carries them.
 
 ### Surface boundary and project prescriptions
 
 Describe the change: what it does and why. By default:
 
-- No ARC process vocabulary: work unit, Errand, Candidate, cohort, review lane or carrier, task or phase IDs, or
+- No ARC process vocabulary: design unit, Errand, Candidate, cohort, review lane or carrier, task or phase IDs, or
   lifecycle actions used to narrate how the change was made.
 - No ARC artifact references: meta, draft, spec, task-list, notes, inbox, or session files, except the design link
   below. Do not restate commit traceability footers or post-merge workflow continuity.
@@ -108,7 +108,7 @@ Without a prescribed template, omit each section whose gate does not hold, with 
    Do not restate CI or local quality gates; passing them is a publication precondition. No checkboxes.
 5. **Out of Scope — when a reader would expect something left out.** Give an issue link for a tracked deferral;
    no separate Follow-Up Work section. An Errand may defer work here, but a deliberate exclusion that must stay out
-   makes the change spec-worthy under the record test and therefore a work unit.
+   makes the change spec-worthy under the record test and therefore a design unit.
 
 #### Decision guide
 
@@ -122,8 +122,8 @@ chosen over, and why; an accepted cost is optional. For example:
 
 `- _Copy timing_ — copy before the setup script rather than after it, since the script reads the copied files.`
 
-Errands list every qualifying decision, without the work-unit decision budget. A decision needing more than its
-one line signals a work unit. When more work-unit decisions qualify than the budget allows, select about three
+Errands list every qualifying decision, without the design-unit decision budget. A decision needing more than its
+one line signals a design unit. When more design-unit decisions qualify than the budget allows, select about three
 to five one-line decisions by the preferences above; the rest stay in the design. The same qualification and form
 apply whether or not a design document is reachable. Commit bodies carry the same content as plain-prose bullets
 without the Markdown descriptor.
@@ -141,7 +141,7 @@ pull-request head ref after squash or rebase. Do not use a branch URL or a bare 
 
 #### Length and voice
 
-Aim for one screen: Summary about three lines, Changes three to seven bullets, and work-unit decisions about
+Aim for one screen: Summary about three lines, Changes three to seven bullets, and design-unit decisions about
 three to five one-line bullets. This is a heuristic; Errands list every qualifying decision. More suggests design
 detail belongs in the design or the change should split. Never restate the diff, file list, CI, process narration,
 or success-criteria status. Describe without grading adjectives such as "robust" or "comprehensive" or claims a
@@ -185,5 +185,5 @@ uses the full body guidance above. Follow [deliver-stack.md][deliver-stack] for 
 
 [commit-format]: commit-format.md
 [run-errand]: ../workflows/arc/supplemental/run-errand.md
-[integrate-work-unit]: ../workflows/arc/work-unit-lifecycle/integrate-work-unit.md
+[integrate-design-unit]: ../workflows/arc/design-unit-lifecycle/integrate-design-unit.md
 [deliver-stack]: ../workflows/arc/supplemental/deliver-stack.md

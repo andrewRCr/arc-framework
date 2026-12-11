@@ -22,8 +22,8 @@ and handoff-interior toggle pattern (flow); plus context monitoring and session 
 - [Failure-Mode Recovery](#failure-mode-recovery) — taxonomy and recovery paths for interlock cascades
 - [Meta-File Timing](#meta-file-timing) — when workflows write the stored meta and task list
 - [User Workspace Directory](#user-workspace-directory) — projections of personal records
-- [SESSION-NOTES](#session-notes) — the work unit's session context, kept in its meta
-- [Working Memory](#working-memory) — cross-WU persistent context with eviction triggers
+- [SESSION-NOTES](#session-notes) — the design unit's session context, kept in its meta
+- [Working Memory](#working-memory) — persistent context across design units with eviction triggers
 - [Handoff-Interior Toggle Pattern](#handoff-interior-toggle-pattern) — sync and branch-push release
 - [Context Monitoring](#context-monitoring) — shared responsibility model
 - [Auto-Compaction](#auto-compaction) — operational guidance
@@ -56,7 +56,7 @@ The session probe reads project settings from `arc-config.yml` for agenda compil
 **T2 — State.** Content that orients the agent about where work stands and what comes next. Session-init selects the
 load set for the entering checkout and its resolved work.
 
-- The work unit's projected meta, including lifecycle fields, artifact pointers, Next Action, and Session Context.
+- The design unit's projected meta, including lifecycle fields, artifact pointers, Next Action, and Session Context.
 - The task-list overview and current task section when the agenda selects task work with a resolved cursor
   (strategic partial read).
 - The identity's working memory and the applicable cohort document when included in the load set.
@@ -66,23 +66,23 @@ a given session. Loaded on-demand when the agent enters the relevant workflow ph
 
 - arc-methods defaults and overrides (decision trees, format specs, classification rubrics)
 - Strategy documents (domain-specific patterns and guidance)
-- Workflow documents (prepare-commits, prepare-work-unit, integrate-work-unit)
+- Workflow documents (prepare-commits, prepare-design-unit, integrate-design-unit)
 
 ### State-Conditional Promotion
 
 Some T3 content becomes near-certain to be needed based on session state available at init time.
 Content meeting these criteria promotes from T3 to the session-init load set:
 
-| Content             | State Signal                                      | Promotes When                           |
-| ------------------- | ------------------------------------------------- | --------------------------------------- |
-| process-task-loop   | `sessionType: execution` with a found task cursor | Executable task work is active          |
-| verify-work-unit    | `sessionType: execution` with `no-open-task`      | Candidate attestation remains           |
-| prepare-work-unit   | Resolved `sessionType: prepublication`            | Private Candidate preparation is active |
-| integrate-work-unit | Resolved `sessionType: integration`               | Public integration is active            |
+| Content               | State Signal                                      | Promotes When                           |
+| --------------------- | ------------------------------------------------- | --------------------------------------- |
+| process-task-loop     | `sessionType: execution` with a found task cursor | Executable task work is active          |
+| verify-design-unit    | `sessionType: execution` with `no-open-task`      | Candidate attestation remains           |
+| prepare-design-unit   | Resolved `sessionType: prepublication`            | Private Candidate preparation is active |
+| integrate-design-unit | Resolved `sessionType: integration`               | Public integration is active            |
 
 Planning and prepublication may retain a task-list pointer without loading execution context. The resolved session
 type and canonical task cursor select the lifecycle workflow. Task detail loads for a resolved open-task cursor
-when the agenda selects the task loop. Execution closeout loads `verify-work-unit` without a strategic task-list
+when the agenda selects the task loop. Execution closeout loads `verify-design-unit` without a strategic task-list
 slice.
 
 ### Probe pattern
@@ -92,12 +92,12 @@ The CLI acquires ARC state through a composite probe shared by inspection and co
 The [session-init workflow][session-init] follows those steps, including any offered or automatic branch or base
 actions, and uses the emitted load set and workflow selection.
 
-The envelope carries identity, configuration, checkout and work-unit resolution, and store pull results when
+The envelope carries identity, configuration, checkout and design-unit resolution, and store pull results when
 applicable. Independent slots run concurrently where their inputs permit. A typed `Probe<T>` reports each probe's
 value or failure. A dependent slot may also report that its prerequisite is unavailable.
 
 Use `arc status --project` for project status and readiness, `arc active in-flight --json` for in-flight discovery,
-and `arc config status --json` for settings. `arc view meta` displays the selected work unit's meta. Commands that
+and `arc config status --json` for settings. `arc view meta` displays the selected design unit's meta. Commands that
 run projection work can accept pending edits and refresh projected files at startup, including inspection verbs.
 
 #### Remote access boundary
@@ -126,7 +126,7 @@ The public evidence arms have exact operational meanings:
   Status-side reads disable lazy object fetching; a missing descendant becomes that slot's local probe error and
   causes no pack, object, ref, or maintenance write.
 
-In-flight discovery derives work-unit and Errand candidates from stored records and checkout evidence.
+In-flight discovery derives design-unit and Errand candidates from stored records and checkout evidence.
 `arc active in-flight --json` exposes that view. When an operation requires code objects, its explicit acquisition
 path owns the fetch. `arc base sync --json`, `arc materialize`, and `arc sync` perform the code operations their
 results describe. After an acquisition succeeds, a fresh passive probe can use the locally available evidence.
@@ -155,7 +155,7 @@ session-entry slot shapes are available through `arc schema get session-init-env
 | `branch`, `dirty`, `worktree`   | Branch name, dirty state, and branch sync state with worktree identity.        |
 | `user`                          | With a resolved identity, the store-backed handoff probe returns `null`.       |
 | `syncInterlock`                 | Resolved mode and source. The mode controls automatic sync at handoff.         |
-| `active`                        | Active work-unit resolution from the derived checkout context.                 |
+| `active`                        | Active design-unit resolution from the derived checkout context.               |
 | `head`                          | HEAD short hash. `arc handoff write` resolves the full commit ID for the meta. |
 | `pushability`, `releaseRouting` | Branch push pre-checks and resolved wrapper routes with their rationale.       |
 | `restateCandidates`             | Commits, closed tasks, and note changes for the handoff's restatement filter.  |
@@ -339,7 +339,7 @@ agent-side compliance rule ([DEV-RULES.ARC][dev-rules-arc] § Method loading) an
 | Method                        | Trigger Workflow                                                   | Session Applicability                                         |
 | ----------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
 | issue-triage                  | process-task-loop                                                  | Universal — every task execution session                      |
-| test-first                    | process-task-loop                                                  | Conditional — tasks with test-first marker                    |
+| test-sequencing               | process-task-loop                                                  | Conditional — tasks with test-first marker                    |
 | commit-format                 | prepare-commits                                                    | User-triggered commit events                                  |
 | commit-footer                 | prepare-commits                                                    | User-triggered commit events                                  |
 | code-review-author            | code-review                                                        | Aggregate author check before verification or pre-publication |
@@ -446,7 +446,7 @@ enforcement engages the interlock until the failure is resolved; feedback failur
 ### Orthogonal Ceremony
 
 The user invokes handoff independently of the interlock stack. The workflow checks and saves the state it authored,
-captures context in the held work unit's meta, and invokes sync when the sync interlock releases it. See
+captures context in the held design unit's meta, and invokes sync when the sync interlock releases it. See
 [Session Handoff][session-handoff] for the ceremony and § Handoff-Interior Toggle Pattern for its configuration.
 
 ### Configurability Architecture
@@ -481,7 +481,7 @@ structured prompt — not parsed from arbitrary user prose.
 - `task-interlock` + `commit-interlock` bundled (`on-task-approval`): `Commit and proceed to Task
   X.Y?`
 - Boundary-aware variants: `Proceed to Phase N+1, Task N+1.1?` at phase boundaries; `Proceed to
-  handoff?` at WU end.
+  handoff?` at the end of the design unit.
 - `push-interlock` mid-session: requires explicit natural-language invocation ("push this", "push to
   origin"). No structured prompt — push is intent-scoped, not boundary-anchored.
 
@@ -514,10 +514,10 @@ to manual-with-prompt.
 
 ### Contributor Commit Release Boundary
 
-Contributor-role commit-on-task-approval stages the approved code or documentation change. Project work-unit
+Contributor-role commit-on-task-approval stages the approved code or documentation change. Project design-unit
 records stay under maintainer control, and personal captures and scratch documents are saved in the store.
-A contributor without a held work unit uses the between-work-units handoff path. The applicable handoff path
-follows the checkout's marker and the work unit's stored record. See the [Contributor Brief][contributor-brief].
+A contributor without a held design unit uses the `between-work-units` handoff path. The applicable handoff path
+follows the checkout's marker and the design unit's stored record. See the [Contributor Brief][contributor-brief].
 
 ### Deferred-Review × Commit-Interlock Release
 
@@ -566,7 +566,7 @@ retracting pushes).
 
 **Scope.** Session-local. Manual confirmation. No dedicated skill or log-file infrastructure in v1.
 Agent context plus conventional-commit footers cover cascade identification — promotion to a skill
-is a candidate future WU if dogfooding shows demand.
+is a candidate future design unit if dogfooding shows demand.
 
 ---
 
@@ -632,22 +632,22 @@ edits, task captures, and commit evidence. Surface any mismatch and confirm the 
 
 ## Meta-File Creation Contract
 
-Each work unit has one authoritative meta record keyed to its work-item identity. The checkout projects it as
+Each design unit has one authoritative meta record keyed to its work-item identity. The checkout projects it as
 `meta-<slug>.md` according to the unit's placement and the checkout's view. Use `arc view meta --path` to find its
 projected path.
 
 - `arc stub` creates the meta for a backlog item. `arc start` either places the existing record in active Planning
   or creates one for a fresh unit. A spawned Planning checkout starts detached at the base tip. In-place Planning
-  keeps the current HEAD. See [Init Work Unit][activate-plan].
+  keeps the current HEAD. See [Init Design Unit][activate-plan].
 - `arc activate` transitions the same record from Planning to Active and links the work branch. See
-  [Activate Work Unit][activate-wu].
+  [Activate Design Unit][activate-design-unit].
 
 The meta uses one managed field model across phases. The projection renders its core fields in a table and other
 fields as bullets. Many unset fields render as `[none]`. Fields such as Candidate, Promotion Receipt, and the
 handoff anchors are omitted when absent.
 
 Task List and Design carry artifact filenames. Design can name a pair. ARC resolves companions through the
-work unit's stored records and their projection paths. Use `arc view tasks` or `arc view design` to select them.
+design unit's stored records and their projection paths. Use `arc view tasks` or `arc view design` to select them.
 
 Session-init derives the phase and workflow from typed lifecycle and delivery facts, the task cursor, and, for
 Planning, Current Workflow. The stored Session Type can override discretionary planning or execution intent.
@@ -656,7 +656,7 @@ Typed prepublication and integration phases keep their authority.
 Lifecycle verbs write managed state. For permitted Markdown edits, `arc save` checks the record version, edit
 rights, and record rules. `arc archive` saves the completed placement and the unit's records, including its meta.
 Under the default `archive.cadence: with-integration`, integration runs it before the merge; under `manual`, it runs
-after landing. See [Integrate Work Unit][integrate-plan].
+after landing. See [Integrate Design Unit][integrate-plan].
 
 ---
 
@@ -681,11 +681,11 @@ current task cursor for execution and the handoff snapshot for context needed at
 ## User Workspace Directory
 
 The store projects an identity's personal records under `.arc/user/<identity>/` in eligible checkouts.
-`USER-INBOX.md` and `WORKING-MEMORY.md` are identity-scoped records. Freeform personal documents can live under
+`INBOX.USER.md` and `WORKING-MEMORY.md` are identity-scoped records. Freeform personal documents can live under
 `scratch/` and be saved with `arc save`. Use the paths resolved for the checkout, such as the handoff probe's
 working-memory path, because eligible worktrees can project the same record.
 
-Personal records follow the identity across work units through the store. The work-unit meta follows the work
+Personal records follow the identity across work items through the store. The design-unit meta follows the work
 item's placement. Use `arc locus` for the checkout's claim and `arc status` for projection health. See
 [State Storage][state-storage] for edit rights, projection, and publication.
 
@@ -693,11 +693,11 @@ item's placement. Use `arc locus` for the checkout's claim and `arc status` for 
 
 ## SESSION-NOTES
 
-The work unit's meta carries a `## Session Context` section for working context the next session needs, including
-decisions, unresolved blockers, and the results of approaches already tried. The section sits with the work unit's
+The design unit's meta carries a `## Session Context` section for working context the next session needs, including
+decisions, unresolved blockers, and the results of approaches already tried. The section sits with the design unit's
 Next Action and the State at Handoff and Commit at Handoff anchors.
 
-`arc handoff write` replaces the section in the held work unit's record. Session-init reads it with the meta and
+`arc handoff write` replaces the section in the held design unit's record. Session-init reads it with the meta and
 uses it alongside the task cursor and live checkout evidence. At archival, `arc archive` clears Session Context,
 both handoff anchors, and Session Type from the meta. See [Session Handoff][session-handoff] for the writing guide
 and § Session State Portability for how the record travels.
@@ -706,7 +706,7 @@ and § Session State Portability for how the record travels.
 
 ## Working Memory
 
-`WORKING-MEMORY.md` carries constraints, tradeoffs, and things to watch that matter across work units. Each entry
+`WORKING-MEMORY.md` carries constraints, tradeoffs, and things to watch that matter across design units. Each entry
 has an explicit removal trigger. ARC projects the identity's record at `.arc/user/<identity>/WORKING-MEMORY.md`.
 Use the working-memory path selected by the session agenda or handoff probe.
 
@@ -719,7 +719,7 @@ Use the working-memory path selected by the session agenda or handoff probe.
 Body — context, scope, what to watch for or work around.
 ```
 
-Triggers are concrete observable events (a downstream WU integrates, a tool lands, a known
+Triggers are concrete observable events (a downstream design unit integrates, a tool lands, a known
 workaround becomes obsolete). Vague triggers (`once we figure out X`) defeat the
 eviction-on-trigger discipline and let entries accumulate indefinitely.
 
@@ -727,20 +727,20 @@ Propose additions when they arise, at the latest at the next report boundary, an
 loads working memory when available. At handoff, review each entry and remove those whose triggers have fired or
 whose information is carried in project state. The remaining entries persist in the identity's record.
 
-- **Session Context** gives the next session a snapshot of the work unit in its meta.
-- **USER-INBOX** captures deferred work and drains during between-work-units housekeep.
-- **WORKING-MEMORY** keeps cross-work-unit context until its removal trigger is met.
+- **Session Context** gives the next session a snapshot of the design unit in its meta.
+- **INBOX.USER** captures deferred work and drains during housekeep between design units.
+- **WORKING-MEMORY** keeps context across design units until its removal trigger is met.
 
 The eviction-trigger convention is what makes WORKING-MEMORY work as persistent context without
 accumulating into noise — the trigger is the commitment that keeps the file actionable.
 
 ---
 
-## USER-INBOX
+## INBOX.USER
 
-`USER-INBOX.md` is the projection of the developer's personal inbox record at `.arc/user/<identity>/USER-INBOX.md`.
+`INBOX.USER.md` is the projection of the developer's personal inbox record at `.arc/user/<identity>/INBOX.USER.md`.
 Capture Errand-class items in `## Errand` and spec-worthy concerns in `## Work Unit`. Accept captures at any time
-and drain them in the between-work-units housekeep flow.
+and drain them in the housekeep flow between design units.
 
 **Section structure.**
 
@@ -750,7 +750,7 @@ and drain them in the between-work-units housekeep flow.
 - **`## Work Unit`** — spec-worthy entries that need draft-doc / PRD treatment before scheduling. Each
   carries a top-level ``- _WU_Target:_ `<value>` `` bullet (`<slug>`, `<slug> (planned|provisional)`, or `TBD`)
   naming a candidate for the drain's routing gate to check; an unindented target line that is not a list item names
-  nothing. Existence alone does not establish a home; the concern must shape a decision in that work unit's actual
+  nothing. Existence alone does not establish a home; the concern must shape a decision in that design unit's actual
   design.
 
 **Reminder flag.** A `## Errand` entry may carry an optional `_Remind:_` descriptor — a low-friction
@@ -764,31 +764,31 @@ follows, where a managed field appears only at its non-default value. Flagged en
 tool-stamped `_Created:_` date descriptor (value backtick-delimited) as the aging anchor;
 `inbox.remind_after_days` (default 1) sets the delay before the first nudge (never the same day), and the nudge is
 rate-limited to once per calendar day until a housekeep drain clears the entry. The reminder is
-personal-`USER-INBOX`-only — the shared `ATOMIC-INBOX` permits the same field grammar but is never nudged (it has no
+personal-`INBOX.USER`-only — the shared `INBOX.PROJECT` permits the same field grammar but is never nudged (it has no
 singular owner). How `arc-inbox` constructs the field and stamps the date lives with that skill; this surface documents
 the grammar and the behavior.
 
-**Retain flag.** The between-WUs drain normally clears every entry, but a developer may, per entry, **retain** a `##
-Errand` capture in place rather than route or flush it — to keep it in their own inbox, out of the shared queue, until
-vetted, or because they intend to execute it themselves soon. A retained entry is as visible as the rest of the personal
-inbox: once `arc sync` publishes it, anyone who can read the state remote can read it. Retention is **never the default
-and never agent-suggested** · `[invariant]`: it is an explicit per-entry choice at the drain's confirmation gate, set by
-a managed `_Hold:_` field (boolean, default `false`, value backtick-delimited and rendered only when `true`, the same
-render rule `_Remind:_` follows). It is set by the drain, not by `arc-inbox` at capture. A `_Hold:_` entry is **triaged,
-not un-triaged**: it is excluded from the `inboxState.housekeepNeeded` count — so session-init does not re-offer
-housekeep for a deliberately-kept capture — while the reminder sweep still surfaces it (the sweep reads `_Remind:_` _or_
-`_Hold:_`), so a retained capture cannot rot. `_Remind:_` alone cannot serve this role: it means _nudge-until-drained_,
-the opposite of exempt-from-drain. Retaining re-stamps `_Created:_` to the retain date, so the never-same-day reminder
-floor applies from the retention. The drain therefore closes on **no un-triaged entries**, not necessarily an empty
-file.
+**Retain flag.** The drain between design units normally clears every entry, but a developer may, per entry, **retain**
+a `## Errand` capture in place rather than route or flush it — to keep it in their own inbox, out of the shared queue,
+until vetted, or because they intend to execute it themselves soon. A retained entry is as visible as the rest of the
+personal inbox: once `arc sync` publishes it, anyone who can read the state remote can read it. Retention is **never the
+default and never agent-suggested** · `[invariant]`: it is an explicit per-entry choice at the drain's confirmation
+gate, set by a managed `_Hold:_` field (boolean, default `false`, value backtick-delimited and rendered only when
+`true`, the same render rule `_Remind:_` follows). It is set by the drain, not by `arc-inbox` at capture. A `_Hold:_`
+entry is **triaged, not un-triaged**: it is excluded from the `inboxState.housekeepNeeded` count — so session-init does
+not re-offer housekeep for a deliberately-kept capture — while the reminder sweep still surfaces it (the sweep reads
+`_Remind:_` _or_ `_Hold:_`), so a retained capture cannot rot. `_Remind:_` alone cannot serve this role: it means
+_nudge-until-drained_, the opposite of exempt-from-drain. Retaining re-stamps `_Created:_` to the retain date, so the
+never-same-day reminder floor applies from the retention. The drain therefore closes on **no un-triaged entries**, not
+necessarily an empty file.
 
 **Lifecycle.** Writes accepted any time (the live-capture role). The drain fires at the
-between-WUs housekeep flow — _not_ at the integration ceremony; destinations vary by PM mode:
+housekeep flow between design units — _not_ at the integration ceremony; destinations vary by PM mode:
 
 - **`pm.mode: arc-in-git`** — housekeep routes every capture through the drain's routing gate. Every
-  Errand-shaped item takes the homeless-atomic route — execution, shared `backlog/ATOMIC-INBOX.md` deferral, or
-  explicit Owner retention — since none has a work-unit home. Work-unit-shaped concerns take the gate's existing
-  or new stub outcome; `WU_Target` remains a candidate, and there is no shared Work-Unit inbox. See
+  Errand-shaped item takes the homeless-atomic route — execution, shared `backlog/INBOX.PROJECT.md` deferral, or
+  explicit Owner retention — since none has a design-unit home. Concerns that need a design unit take the gate's
+  existing or new stub outcome; `WU_Target` remains a candidate, and there is no shared design-unit inbox. See
   `strategy-planning-module.md` § Inbox Family and § Shared-Inbox Write Discipline for operational
   details.
 - **`pm.mode: external`** — entries route to the external tracker per the project's integration
@@ -796,7 +796,7 @@ between-WUs housekeep flow — _not_ at the integration ceremony; destinations v
 - **`pm.mode: none`** — drain destination follows project convention (DEV-RULES.PROJECT may
   codify a target, otherwise developer routes by judgment).
 
-**Cross-work-unit scope.** The personal inbox persists across work units and branches until drained. `arc save`
+**Scope across work items.** The personal inbox persists across work items and branches until drained. `arc save`
 persists projection edits, and `arc sync` exchanges saved state for the current identity. See § Session State Portability.
 
 ---
@@ -837,7 +837,7 @@ context estimate:
 
 - **Mode transitions** — design to implementation, investigation to fix, planning to execution.
   Analysis context carried forward crowds the window without serving the new work.
-- **Structural boundaries** — phase or work unit completion, clean commit points. A fresh session
+- **Structural boundaries** — phase or work item completion, clean commit points. A fresh session
   starts with focused context even when the current session has headroom.
 
 **The agent is the secondary safety net.** Harness-level files (e.g., `CLAUDE.md`, `AGENTS.md`)
@@ -896,14 +896,14 @@ boundary-vs-pressure fork stays deliberate.
 ## Session State Portability
 
 ARC keeps session state under `refs/arc/*` in the store. Eligible checkouts project the records into ignored,
-untracked files under `.arc/`. The work unit's handoff lives in its meta. `arc save` persists pending projection
+untracked files under `.arc/`. The design unit's handoff lives in its meta. `arc save` persists pending projection
 edits, and `arc sync` exchanges saved state before the branch leg. At session entry, ARC can pull state according
 to the remote-sync setting and refresh the projected records. See [State Storage][state-storage] for remote roles,
 merge rules, write checks, and conflict remedies.
 
 ### Scope
 
-Store exchange includes project records and the current identity's personal records and claims. Work-unit records
+Store exchange includes project records and the current identity's personal records and claims. Design-unit records
 include the meta, task list, specs, notes, and inbound list. `arc status --project` renders project status from the
 store. Personal records include the inbox, working memory, and saved scratch documents. Each checkout projects
 the records it is eligible to see.
@@ -917,9 +917,9 @@ Follow the per-machine setup in the [Interlock Release Wrappers Strategy][interl
 [session-init]: ../../../system/workflows/arc/session-lifecycle/session-init.md
 [session-handoff]: ../../../system/workflows/arc/session-lifecycle/session-handoff.md
 [setup-workflow]: ../../../system/workflows/arc/initial-setup/01_verify-and-configure.md
-[activate-plan]: ../../../system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md
-[activate-wu]: ../../../system/workflows/arc/work-unit-lifecycle/activate-work-unit.md
-[integrate-plan]: ../../../system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md
+[activate-plan]: ../../../system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md
+[activate-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/activate-design-unit.md
+[integrate-plan]: ../../../system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md
 [strategy-index]: ../STRATEGY-INDEX.md
 [workflow-authoring]: strategy-workflow-authoring.md
 [config-arch]: strategy-configurability-architecture.md
@@ -928,6 +928,6 @@ Follow the per-machine setup in the [Interlock Release Wrappers Strategy][interl
 [dev-rules-project]: ../../../system/rules/DEV-RULES.PROJECT.md
 [prepare-commits]: ../../../system/workflows/arc/supplemental/prepare-commits.md
 [arc-commit-skill]: ../../../system/.internal/skills/arc-commit/SKILL.md
-[contributor-brief]: ../../briefs/AGENT-BRIEF.CONTRIBUTOR.md
+[contributor-brief]: ../../agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md
 [process-task-loop]: ../../../system/workflows/arc/process-task-loop.md
 [state-storage]: strategy-state-storage.md

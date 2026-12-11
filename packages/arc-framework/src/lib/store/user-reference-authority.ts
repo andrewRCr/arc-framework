@@ -84,7 +84,12 @@ async function resolveAliases(store: Store, records: readonly StoreRecord[]): Pr
     const slug = SlugSchema.parse(name);
     const found = await store.lookup({ kind: "slug", slug });
     if (found.status === "refused") return found;
-    if (found.result.reference.kind !== "work-item/meta") return { status: "refused", refusal: unavailable("work-item", `Former work-unit name ${name} resolves to another record kind; repair its alias authority.`) };
+    if (found.result.reference.kind !== "work-item/meta") return {
+      status: "refused",
+      refusal: unavailable(
+        "work-item", `Former design-unit name ${name} resolves to another record kind; repair its alias authority.`,
+      ),
+    };
     const target = found.result.reference.owner.name;
     const sources = records.filter(record => record.reference.owner.name === slug || record.aliases?.includes(slug));
     const source = sources.find(record => sameReference(record.reference, found.result.reference));

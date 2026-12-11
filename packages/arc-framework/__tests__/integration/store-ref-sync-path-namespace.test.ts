@@ -19,7 +19,7 @@ describe.each(["default", "separate"] as const)("final merged paths in %s", layo
     success(await h.a.store.write({ action: "put", reference: a, expected: null, content: "Incoming side.\n", provenance }));
     success(await h.b.store.write({ action: "put", reference: b, expected: null, content: "Local side.\n", provenance }));
     const independent = RecordReferenceSchema.parse({ kind: "project-inbox/inbox", owner: { type: "project", name: "project" } });
-    const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent published update.\n";
+    const content = "# Project Inbox\n\n## Inbox\n\nIndependent published update.\n";
     success(await h.a.store.write({ action: "put", reference: independent, expected: null, content, provenance }));
     success(await h.a.store.push());
     const ref = "refs/arc/user/andrew/personal", before = (await h.b.git(["rev-parse", ref])).stdout.trim();

@@ -3,13 +3,13 @@ import { resolve } from "node:path";
 
 import { expect, it } from "vitest";
 
-const workflows = resolve(import.meta.dirname, "../../../arc/system/workflows/arc/work-unit-lifecycle");
+const workflows = resolve(import.meta.dirname, "../../../arc/system/workflows/arc/design-unit-lifecycle");
 
 it.each([
   ["activate", /\b(?:activate|activation)\b/iu],
   ["promote", /\b(?:promote|promotion)\b/iu],
 ] as const)("gates arc %s on approval for that transition before invoking it", (verb, transition) => {
-  const workflow = readFileSync(resolve(workflows, `${verb}-work-unit.md`), "utf8");
+  const workflow = readFileSync(resolve(workflows, `${verb}-design-unit.md`), "utf8");
   const invocation = workflow.indexOf(`\narc ${verb} `);
   expect(invocation, `arc ${verb} command in the workflow`).toBeGreaterThan(-1);
 

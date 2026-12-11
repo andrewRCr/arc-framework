@@ -13,7 +13,7 @@ it.each([false, true])("reports a held edge with both typed holders and the repa
   const cohort = await h.seedCohort("target");
   await writeWorktreeOwnershipMarker(f.cwd, { createdByArc: true,
     createdFor: boundWorkUnitSubject(dependent), spawningIdentity: "test-user" });
-  const result = await repairCli(f, ["wu", "reconcile", "dependent", ...(json ? ["--json"] : [])], { store: h.store });
+  const result = await repairCli(f, ["design-unit", "reconcile", "dependent", ...(json ? ["--json"] : [])], { store: h.store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   if (json) expect(result.result).toMatchObject({ status: "pending", dependency: { after: ["target"], live: [], held: [{
     edge: "target", name: "target", cause: "tie", candidates: expect.arrayContaining([target.reference, cohort.reference]),
@@ -22,7 +22,7 @@ it.each([false, true])("reports a held edge with both typed holders and the repa
   else {
     const text = result.stdout + result.stderr;
     expect(text).toContain("Held dependency `target`");
-    expect(text).toContain("work unit `target`"); expect(text).toContain("cohort `target`");
+    expect(text).toContain("design unit `target`"); expect(text).toContain("cohort `target`");
     if (target.reference.owner.type === "person" || cohort.reference.owner.type === "person") throw new Error("Expected named holder identities");
     expect(text).toContain(target.reference.owner.uid); expect(text).toContain(cohort.reference.owner.uid);
     expect(text).toContain(`arc rename ${cohort.reference.owner.uid} <new-slug>`);

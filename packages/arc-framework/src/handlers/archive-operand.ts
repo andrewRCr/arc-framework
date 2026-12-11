@@ -31,7 +31,8 @@ async function selectArchiveUid(store: Store, uid: string): Promise<ArchiveOpera
     return { status: "refused", condition: selected.refusal.condition, remedy: selected.refusal.remedy, refusal: selected.refusal };
   }
   if (selected.result === null) {
-    return { status: "refused", condition: `UID ${uid} does not select a work unit.`, remedy: { text: `Pull store state or check UID ${uid}, then retry.` } };
+    return { status: "refused", condition: `UID ${uid} does not select a design unit.`,
+      remedy: { text: `Pull store state or check UID ${uid}, then retry.` } };
   }
   const { owner } = selected.result.reference;
   return { status: "selected", target: { name: owner.name, owner } };

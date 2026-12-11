@@ -530,7 +530,7 @@ beforeEach(async () => {
     readQuality: "reachable",
   });
   mockResolveSlugState.mockReturnValue("active");
-  mockPlanAbandon.mockReturnValue({ legal: true, lines: ["Artifacts: remove the work unit's artifact set"] });
+  mockPlanAbandon.mockReturnValue({ legal: true, lines: ["Artifacts: remove the design unit's artifact set"] });
   const candidateId = `sha256:${"a".repeat(64)}`;
   const boundary = {
     schemaVersion: 1,
@@ -819,7 +819,7 @@ describe("handleMaterialize", () => {
     expect(mockSpinnerStart).toHaveBeenCalledWith("Spawning materialize worktree...");
     expect(mockSpinnerStop).toHaveBeenCalledWith("Worktree ready.");
     expect(mockNote).toHaveBeenCalledWith(
-      expect.stringContaining("Worktree:  /repos/myrepo-feat-foo"),
+      expect.stringContaining("Worktree:    /repos/myrepo-feat-foo"),
       "Materialized",
     );
     expect(mockNote).toHaveBeenCalledWith(
@@ -855,7 +855,7 @@ describe("handleMaterialize", () => {
     expect(mockSpinnerStart).toHaveBeenCalledWith("Materializing in place...");
     expect(mockSpinnerStop).toHaveBeenCalledWith("Materialize complete.");
     expect(mockNote).toHaveBeenCalledWith(
-      expect.stringContaining("Worktree:  /repo"),
+      expect.stringContaining("Worktree:    /repo"),
       "Materialized (in place)",
     );
     expect(mockNote).toHaveBeenCalledWith(
@@ -1149,12 +1149,12 @@ describe("handlePublish", () => {
   it("surfaces every pending reconcile advisory and refuses phase entry", async () => {
     mockRunPublish.mockResolvedValueOnce({
       status: "reconcile-pending",
-      reason: "Cannot publish `foo`: current-WU reconcile has 2 advisory reference(s) requiring review.",
+      reason: "Cannot publish `foo`: current design-unit reconcile has 2 advisory reference(s) requiring review.",
       remedy: {
         invariant: "Tracked references reconcile before the publication boundary is written.",
         text: "Tracked references reconcile before the publication boundary is written. "
-          + "Apply the current work unit's reconcile: `arc wu reconcile foo --apply --json`.",
-        argv: ["arc", "wu", "reconcile", "foo", "--apply", "--json"],
+          + "Apply the current design unit's reconcile: `arc design-unit reconcile foo --apply --json`.",
+        argv: ["arc", "design-unit", "reconcile", "foo", "--apply", "--json"],
       },
       metaPath: ".arc/active/meta-foo.md",
       reconcile: {
@@ -1206,9 +1206,9 @@ describe("handlePublish", () => {
         + "remove-or-retarget. Context: `notes-retired-beta.md`",
     ]);
     expect(mockLogError).toHaveBeenCalledWith(
-      "Cannot publish `foo`: current-WU reconcile has 2 advisory reference(s) requiring review.\n"
+      "Cannot publish `foo`: current design-unit reconcile has 2 advisory reference(s) requiring review.\n"
       + "Tracked references reconcile before the publication boundary is written. "
-      + "Apply the current work unit's reconcile: `arc wu reconcile foo --apply --json`.",
+      + "Apply the current design unit's reconcile: `arc design-unit reconcile foo --apply --json`.",
     );
     expect(process.exitCode).toBe(1);
     expect(mockNote).not.toHaveBeenCalled();
@@ -1222,7 +1222,7 @@ describe("handlePublish", () => {
       remedy: {
         invariant: "Tracked references reconcile before publication.",
         text: "Resolve the advisory.",
-        argv: ["arc", "wu", "reconcile", "foo", "--apply", "--json"],
+        argv: ["arc", "design-unit", "reconcile", "foo", "--apply", "--json"],
       },
       metaPath: ".arc/active/meta-foo.md",
       reconcile: {

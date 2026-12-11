@@ -150,7 +150,8 @@ async function addWorkUnits(context: InFlightProjection): Promise<void> {
   const result = lifecycle.result;
   if (result.status === "unreadable") { context.warn(`${result.condition} ${result.remedy.text}`); return; }
   if (result.status !== "complete") return;
-  if (result.missed) context.warn("Active work-unit inventory is incomplete. Repair the reported metadata, then retry.");
+  if (result.missed)
+    context.warn("Active design-unit inventory is incomplete. Repair the reported metadata, then retry.");
   for (const diagnostic of result.diagnostics) context.warn(`${diagnostic.condition} ${diagnostic.remedy.text}`, "meta-malformed");
   for (const item of result.index.entries()) await addWorkUnit(context, item);
 }
@@ -171,14 +172,17 @@ async function workUnitLocation(context: InFlightProjection, request: ReturnType
   if (rows.length > 1 || rows.some(row => row.kind !== "work-unit" || row.diagnostics.length > 0)) {
     const details = rows.flatMap(row => row.diagnostics.map(diagnostic => diagnostic.message)).join(" ");
     const repair = rows.length > 1 ? "Inspect and release the stray checkout's claim, then retry." : "Repair the reported checkout evidence, then retry.";
-    context.warn(`Work unit '${name}' has unresolved checkout evidence at ${rows.map(row => row.checkout.path).join(", ")}. ${details} ${repair}`);
+    context.warn(`Design unit '${name}' has unresolved checkout evidence at`
+      + ` ${rows.map(row => row.checkout.path).join(", ")}. ${details} ${repair}`);
     return { marks: ["degraded", rows.length > 1 ? "location-ambiguous" : "indeterminate"] };
   }
   const holder = rows[0];
   if (context.options.findHoldingCheckout === undefined) {
     const unknown = unknownCheckoutEvidence(context.options.roster);
     if (unknown !== null) {
-      context.warn(`Location for work unit '${name}' is unavailable: ${unknown} Inspect arc locus --json, repair its checkout evidence, then retry.`, "worktree-list-failed");
+      context.warn(`Location for design unit '${name}' is unavailable: ${unknown}`
+        + ` Inspect arc locus --json, repair its checkout evidence, then retry.`,
+        "worktree-list-failed");
       return { path: holder?.checkout.path, holder, marks: ["degraded", "indeterminate"] };
     }
     return { path: holder?.checkout.path, holder };
@@ -192,7 +196,9 @@ async function workUnitLocation(context: InFlightProjection, request: ReturnType
     const path = found.kind === "held" ? found.path : undefined;
     return { path, holder: rows.find(row => row.checkout.path === path) };
   } catch (error) {
-    context.warn(`Holder lookup failed for work unit '${name}': ${error instanceof Error ? error.message : String(error)} Repair its checkout evidence, then retry.`);
+    context.warn(`Holder lookup failed for design unit '${name}':`
+      + ` ${error instanceof Error ? error.message : String(error)}`
+      + ` Repair its checkout evidence, then retry.`);
     return { marks: ["degraded", "indeterminate"] };
   }
 }

@@ -221,11 +221,13 @@ export async function collectGitCandidateSubject(
   // as a raised failure and still do; only the choice made silently is converted here.
   if (sole.status !== "resolved") throw new Error("Cannot resolve the Candidate base revision");
   const base = sole.mergeBase;
+  // Rename detection would report a deleted path whose content reappears elsewhere only under the new path,
+  // so the deletion would leave the subject whenever an evidence-neutral copy happened to resemble it.
   const changed = (await input.exec(
     "git",
     input.revision === undefined
-      ? ["diff", "--cached", "--name-only", "-z", base, "--"]
-      : ["diff", "--name-only", "-z", base, head, "--"],
+      ? ["diff", "--cached", "--name-only", "--no-renames", "-z", base, "--"]
+      : ["diff", "--name-only", "--no-renames", "-z", base, head, "--"],
     options,
   )).stdout.split("\0").filter((path) => path !== "");
   const paths = [...new Set(changed)].sort(compareUtf8);
@@ -269,7 +271,7 @@ export async function collectGitCandidateSubject(
       // reviewable subject byte-identical; an edit made along the way still lands as a changed entry.
       if (entry !== null) {
         if (relocated.has(classification.key)) {
-          throw new Error(`Multiple work-unit artifacts resolve to Candidate key \`${classification.key}\``);
+          throw new Error(`Multiple design-unit artifacts resolve to Candidate key \`${classification.key}\``);
         }
         relocated.set(classification.key, { digest, mode, treatment: classification.treatment });
       }
@@ -282,7 +284,7 @@ export async function collectGitCandidateSubject(
   }
   for (const [path, relocatedEntry] of relocated) {
     if (entries.has(path) && !absentPaths.has(path)) {
-      throw new Error(`A relocated work-unit artifact collides with Candidate key \`${path}\``);
+      throw new Error(`A relocated design-unit artifact collides with Candidate key \`${path}\``);
     }
     entries.set(path, {
       path,

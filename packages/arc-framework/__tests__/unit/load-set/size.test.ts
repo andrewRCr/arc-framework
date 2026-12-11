@@ -5,7 +5,7 @@ import { measureLoadSetEntries, summarizeLoadSetSize } from "../../../src/lib/lo
 import type { LoadSetEntry } from "../../../src/lib/load-set/types.js";
 
 const entries: LoadSetEntry[] = [
-  { path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" } },
+  { path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" } },
   { path: ".arc/reference/QUICK-REFERENCE.md", readMode: { kind: "partial-section", heading: "Environment" } },
   { path: ".arc/active/tasks-demo.md", readMode: { kind: "partial-strategic" } },
   { path: "/home/user/.arc/user/me/WORKING-MEMORY.md", readMode: { kind: "full" } },

@@ -153,6 +153,6 @@ function lifecycleWindow(state: LifecycleState): ScopeWindowFact {
     case "parked":
       return fact(null, "parked; a routed concern waits for its resumption");
     case "nonexistent":
-      return fact(null, "no such work unit");
+      return fact(null, "no such design unit");
   }
 }

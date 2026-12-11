@@ -17,6 +17,7 @@ import { observeProjectionConfiguration } from "./command-configuration.js";
 import { createProjectionReadMemo, type ProjectionSource } from "./record-source.js";
 import { readProjectionIndex, commitProjectionIndex, type ProjectionIndexRead } from "./index-file.js";
 import { markStoreRefusal } from "./refusal-mark.js";
+import { layCurrentStateInstead, PROJECTION_REPLAY_LIMIT } from "./refresh.js";
 import type { ProjectionIndex } from "./index-schema.js";
 import { SIBLING_LOCK_WAIT_MS, type ProjectionLockSession } from "./lock.js";
 import { withProjectionFanOutLock } from "./fan-out-lock.js";
@@ -183,10 +184,11 @@ async function refreshTarget(round: FanOutRound, target: FanOutTarget, session: 
     if (!eligibleTarget(round, root, held, own)) return [];
     const needsReprojection = needsProjectionReprojection(root, held);
     if (held.state === round.version && !needsReprojection && (!own || round.ownWrites.length === 0)) return [];
-    if (await changesUnreachable(round, root, held)) return await keepMarks();
+    const route = await windowRoute(round, root, held, own);
+    if (route === "leave") return await keepMarks();
     if (!root.ready) root.unsent.clear();
     const refreshed = await refreshHeldProjectionRoot({ root, source: round.source, version: round.version, index: held,
-      configuration: round.configuration, evidence: round.evidence,
+      configuration: round.configuration, evidence: round.evidence, ...route === "rebuild" && { rebuild: true },
       refused: (reason, remedy) => { reportProjectionFanOutFailure(root.checkout, `Projection ignore guard refused: ${reason}. ${remedy}`); } });
     const { index, unmarked } = own ? markOwnWrites(refreshed, round) : { index: refreshed, unmarked: [] };
     await commitProjectionIndex({ location: root.location, checkout: root.checkout, index, checkpoint: session.step });
@@ -197,14 +199,20 @@ async function refreshTarget(round: FanOutRound, target: FanOutTarget, session: 
   } finally { root.checkpoint = null; }
 }
 
-/** Whether the round's changes cannot be read from the target's state; any refusal but an unresolvable state is reported. */
-async function changesUnreachable(round: FanOutRound, root: ProjectionRootState, held: ProjectionIndex): Promise<boolean> {
-  if (held.state === null || held.state === round.version) return false;
-  const changes = await round.source.changes({ from: held.state, to: round.version });
-  if (changes.status === "ok") return false;
-  // An unresolvable state waits for the target's own rebuild; any other refusal is a fault the round reports.
-  if (changes.refusal.code !== "state-unresolvable") root.context.report?.({ path: root.checkout, copy: null, mark: markStoreRefusal(changes.refusal) });
-  return true;
+/**
+ * How the round reaches the round's version from the target's saved window: replay it, lay current state in place, or
+ * leave the target to its own next command. The writer's own checkout, which its command reads next, lays a window too
+ * long to replay in place; a sibling's waits for its own command rather than running inside another checkout's write,
+ * as does any window that cannot be read. Any other refusal is a fault the round reports.
+ */
+async function windowRoute(round: FanOutRound, root: ProjectionRootState, held: ProjectionIndex,
+  own: boolean): Promise<"replay" | "rebuild" | "leave"> {
+  if (held.state === null || held.state === round.version) return "replay";
+  const changes = await round.source.changes({ from: held.state, to: round.version, limit: PROJECTION_REPLAY_LIMIT });
+  if (changes.status === "ok") return "replay";
+  if (own && changes.refusal.code === "window-too-long") return "rebuild";
+  if (!layCurrentStateInstead(changes.refusal)) root.context.report?.({ path: root.checkout, copy: null, mark: markStoreRefusal(changes.refusal) });
+  return "leave";
 }
 
 async function targetRoot(round: FanOutRound, target: FanOutTarget, session: ProjectionLockSession): Promise<ProjectionRootState> {

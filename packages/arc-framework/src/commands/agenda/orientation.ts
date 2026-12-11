@@ -120,7 +120,7 @@ export function compileUnconsumedSignals(input: Pick<AgendaCompileInput, "signal
   const steps: Extract<AgendaStep, { type: "note" }>[] = [];
   const add = (text: string): void => { steps.push({ type: "note", surface: "unconsumed-signal", text }); };
   if (input.signals.seed !== undefined && !consumed.seed) add(`Entry seed '${input.signals.seed}' was not consumed; starting fresh work from it means spawning or checking out a new worktree and entering there.`);
-  if (input.signals.next && !consumed.next) add("--next auto-proceeds only a work-unit resume.");
+  if (input.signals.next && !consumed.next) add("--next auto-proceeds only a design-unit resume.");
   if (input.signals.start !== undefined && !consumed.start) add(`Run arc-session --start '${input.signals.start}' on its own to vet that launch.`);
   return steps;
 }

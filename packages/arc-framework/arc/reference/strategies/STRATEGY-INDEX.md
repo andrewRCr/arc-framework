@@ -12,7 +12,7 @@
 - `arc/strategy-file-classification.md`
     - Consult when: classifying new files, naming new artifacts, determining merge strategies
 - `arc/strategy-integration.md`
-    - ALWAYS load before designing or changing one work unit's publication boundary, delivery landing window,
+    - ALWAYS load before designing or changing one design unit's publication boundary, delivery landing window,
       terminal merge authority, or post-landing closeout; do not distribute integration doctrine across lifecycle
       workflows.
 - `arc/strategy-work-planning.md` - Planning pipeline, depth model, spec forms (brief/outline/detailed), layered
@@ -44,15 +44,15 @@
     - ALWAYS load before authoring or editing a workflow file — frontmatter, method declarations,
       interlock markers, routing class tags; do not copy the shape from an existing workflow.
 - `arc/strategy-team-coordination.md`
-    - ALWAYS load before assigning or transferring work-unit ownership across developers, or setting
+    - ALWAYS load before assigning or transferring design-unit ownership across developers, or setting
       interlock-release configuration in a shared repository; do not resolve cross-person coordination from the
       single-owner conventions.
 - `arc/strategy-concurrent-work.md`
-    - Consult when: running multiple work units at once, deciding whether to parallelize, integrating concurrent work
+    - Consult when: running multiple work items at once, deciding whether to parallelize, integrating concurrent work
 - `arc/strategy-work-organization.md`
     - ALWAYS load when the routine path does not settle it — the `Class` model's worked examples, the
-      Errand-versus-work-unit boundary, branch protection modes, spec-flow invariants, cohort nesting; the
-      `classify-work-unit` / `assess-boundary-fit` methods and the work-unit lifecycle workflows cover routine
+      boundary between Errands and design units, branch protection modes, spec-flow invariants, cohort nesting; the
+      `classify-design-unit` / `assess-boundary-fit` methods and the design-unit lifecycle workflows cover routine
       classification, branch, and archival calls.
 
 ## Project Strategies

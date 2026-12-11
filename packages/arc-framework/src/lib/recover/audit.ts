@@ -494,7 +494,7 @@ async function auditLoadSet(
   } else if (archivalRelocation !== null) {
     explainedDrift.push({
       kind: "load-set-archival-relocation",
-      message: "the integrating work unit's exact meta moved from active to its completed archive",
+      message: "the integrating design unit's exact meta moved from active to its completed archive",
       detail: archivalRelocation,
     });
   } else if (prepublicationProjection !== null) {
@@ -537,8 +537,8 @@ function candidatePrepublicationProjection(
     || entering.row.context.taskCursor?.status !== "no-open-task") return null;
 
   const workflowRoot = resolveArcPath({ kind: "procedure-root", family: "workflows" });
-  const verifyPath = posix.join(workflowRoot, "arc/work-unit-lifecycle/verify-work-unit.md");
-  const preparePath = posix.join(workflowRoot, "arc/work-unit-lifecycle/prepare-work-unit.md");
+  const verifyPath = posix.join(workflowRoot, "arc/design-unit-lifecycle/verify-design-unit.md");
+  const preparePath = posix.join(workflowRoot, "arc/design-unit-lifecycle/prepare-design-unit.md");
   if (options.seed.loadSet.entries.some((entry) => entry.readMode.kind === "partial-strategic")
     || options.seed.loadSet.entries.filter((entry) => entry.path === verifyPath).length !== 1) return null;
   const projected = {

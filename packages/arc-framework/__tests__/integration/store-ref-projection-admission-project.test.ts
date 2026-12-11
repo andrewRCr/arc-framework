@@ -25,7 +25,7 @@ for (const backend of ["reference", "default", "separate"] as const) {
         provenance: { verb: "init", lifecycleAction: "create" } }));
       const identity = success(await f.store.read({ reference: created.reference }));
       const path = resolveArcPath({ kind: "inbox", scope: { kind: "project" } });
-      const authored = "# Atomic Inbox\n\n## Errand\n\n";
+      const authored = "# Project Inbox\n\n## Errand\n\n";
       const prepare = () => prepareAdoptedProjectionSubmission(h.context, h.checkout, path,
         { content: authored, stamp: null, mtimeNs: "0" }, h.index);
       const prepared = success(await prepare());

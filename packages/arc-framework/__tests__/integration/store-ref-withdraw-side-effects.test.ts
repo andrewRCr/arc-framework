@@ -87,7 +87,7 @@ describe.each(["default", "separate"] as const)("withdrawal side effects in the 
       if (made.reference.owner.type !== "work-item" || !made.reference.owner.uid) throw new Error("Expected a work UID");
       const beforeReceipt = routeContent(null, made.reference.owner.uid);
       const returnedReceipt = routeContent(made.reference.owner.uid, scope);
-      const empty = scope === "project" ? "# Atomic Inbox\n\n## Inbox\n\n" : "# User Inbox\n\n## Errand\n\n## Work Unit\n\n";
+      const empty = scope === "project" ? "# Project Inbox\n\n## Inbox\n\n" : "# User Inbox\n\n## Errand\n\n## Work Unit\n\n";
       const entry = "### **Returned concern**\n\n- _Id:_ `11111111`\n\nReturned concern.\n";
       const unrelated = "### **New concern**\n\n- _Id:_ `22222222`\n\nCaptured independently.\n";
       const route = { verb: "route", lifecycleAction: "archive" };
@@ -236,7 +236,7 @@ describe.each(["default", "separate"] as const)("withdrawal side effects in the 
         entryId: "11111111", source: source === null ? null : { list: source },
         destination: { list: destination, ...(scope === "personal" ? { identity: "andrew" } : {}) }, time: "2026-01-01T00:00:00Z",
       }));
-      const empty = scope === "project" ? "# Atomic Inbox\n\n## Inbox\n\n" : "# User Inbox\n\n## Errand\n\n## Work Unit\n\n";
+      const empty = scope === "project" ? "# Project Inbox\n\n## Inbox\n\n" : "# User Inbox\n\n## Errand\n\n## Work Unit\n\n";
       const entry = "### **Returned concern**\n\n- _Id:_ `11111111`\n\nReturned concern.\n";
       const unrelated = "### **New concern**\n\n- _Id:_ `22222222`\n\nCaptured independently.\n";
       success(await h.a.store.batch({ writes: [

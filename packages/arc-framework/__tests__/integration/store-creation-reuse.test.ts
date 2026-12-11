@@ -116,7 +116,7 @@ it.each(modes.flatMap(mode => (["stub", "in-flight"] as const).map(dependent => 
     expect(lifecycleSuccess(await h.store.read({ reference: edge.reference })).fields).toMatchObject({ dependsOn: [] });
   } else {
     expect(result.exitCode).toBe(1);
-    expect(result.stdout + result.stderr).toContain("arc wu reconcile --apply");
+    expect(result.stdout + result.stderr).toContain("arc design-unit reconcile --apply");
     expect(lifecycleSuccess(await h.store.version())).toBe(before);
     expect(lifecycleSuccess(await h.store.read({ reference: edge.reference }))).toEqual(edge);
     expect(await readWorktreeMarker(h.cwd)).toEqual(marker);

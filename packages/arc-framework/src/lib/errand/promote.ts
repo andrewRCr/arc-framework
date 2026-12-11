@@ -89,7 +89,7 @@ export async function promoteOrdinaryErrand(
     return refusal("promotion-source-invalid", "Promotion slug, name, and branch type must be non-empty.");
   }
   if (!SlugSchema.safeParse(name).success || name === "." || name === ".." || /[\\/]/u.test(name)) {
-    return refusal("promotion-source-invalid", "The requested work-unit name is invalid.");
+    return refusal("promotion-source-invalid", "The requested design-unit name is invalid.");
   }
 
   let read: IdentityRead;
@@ -103,7 +103,8 @@ export async function promoteOrdinaryErrand(
   if (read.record === null) {
     const recovered = await runFrame("locus.errand-promote.recover", () => options.dependencies.recoverPromoted());
     if (recovered === null) {
-      return refusal("promotion-source-invalid", `No exact Errand or promoted work-unit generation exists for '${slug}'.`);
+      return refusal("promotion-source-invalid",
+        `No exact Errand or promoted design-unit generation exists for '${slug}'.`);
     }
     if ("result" in recovered) return recovered.result;
     const committed = await settleCommittedFrame(options.dependencies, recovered.frame);

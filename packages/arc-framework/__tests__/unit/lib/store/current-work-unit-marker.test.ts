@@ -289,7 +289,7 @@ describe("current work-unit store refusals", () => {
     store.lookup = async input => { if (missing) throw failure; return lookup(input); };
     const resolve = () => resolveCurrentWorkUnit({ cwd: h.cwd, store });
     expect(await resolve()).toEqual({ status: "none", candidates: [], cause: failure,
-      warnings: [`Unable to resolve the checkout's work-unit claim: ${failure.message}`] });
+      warnings: [`Unable to resolve the checkout's design-unit claim: ${failure.message}`] });
     missing = false;
     expect(await resolve()).toMatchObject({ status: "resolved", warnings: [] });
   });
@@ -300,7 +300,7 @@ describe("current work-unit store refusals", () => {
     const store = Object.create(h.reference.store) as Store;
     store.lookup = async () => { throw new Error("Claim index unavailable."); };
     expect(await resolveCurrentWorkUnit({ cwd: h.cwd, store })).toEqual({ status: "none", candidates: [],
-      warnings: ["Unable to resolve the checkout's work-unit claim: Claim index unavailable."] });
+      warnings: ["Unable to resolve the checkout's design-unit claim: Claim index unavailable."] });
     store.lookup = async () => ({ status: "refused", refusal: { code: "not-found", class: "recoverable",
       reference: h.record.reference, condition: "No record holds this claim.", remedy: { text: "Bind the work unit, then retry." } } });
     expect(await resolveCurrentWorkUnit({ cwd: h.cwd, store })).toEqual({ status: "none", candidates: [], warnings: [] });

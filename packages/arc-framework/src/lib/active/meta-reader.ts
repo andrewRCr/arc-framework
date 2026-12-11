@@ -101,10 +101,10 @@ export async function readActiveMetaCandidates(
   }
 
   if (activeDir === join(cwd, ...DEFAULT_ROOT_SEGMENTS)) return readHeldCandidates(cwd, options?.store,
-    exists ? undefined : `${rootDisplay} not found — no active work units to enumerate.`);
+    exists ? undefined : `${rootDisplay} not found — no active design units to enumerate.`);
 
   if (!exists) {
-    warnings.push(`${rootDisplay} not found — no active work units to enumerate.`);
+    warnings.push(`${rootDisplay} not found — no active design units to enumerate.`);
     return { layout: "full", candidates: [], warnings };
   }
 

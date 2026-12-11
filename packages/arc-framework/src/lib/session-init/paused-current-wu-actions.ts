@@ -6,9 +6,9 @@ import type { CurrentWuReconcileSessionResult } from "./current-wu-reconcile.js"
 export function withPausedCurrentWuActions(result: CurrentWuReconcileSessionResult,
   store: Store, context: Pick<NonNullable<DerivedCheckoutRow["context"]>, "pause"> | null): CurrentWuReconcileSessionResult {
   if (!store.capabilities.stateOffBranch || context?.pause == null || result.status !== "pending") return result;
-  const apply = ["arc", "wu", "reconcile", result.slug, "--apply", "--json"];
+  const apply = ["arc", "design-unit", "reconcile", result.slug, "--apply", "--json"];
   return { ...result, ...(result.actions === undefined ? {} : { actions: result.actions.map(action =>
     action.argv?.length === apply.length && action.argv.every((arg, index) => arg === apply[index])
-      ? { ...action, text: `Run arc resume ${result.slug}, then arc wu reconcile ${result.slug} --apply --json once resumed.`,
+      ? { ...action, text: `Run arc resume ${result.slug}, then arc design-unit reconcile ${result.slug} --apply --json once resumed.`,
         argv: ["arc", "resume", result.slug] } : action) }) };
 }

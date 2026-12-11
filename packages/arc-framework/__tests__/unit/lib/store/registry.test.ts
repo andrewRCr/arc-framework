@@ -196,7 +196,7 @@ describe("role-based storage registry", () => {
   it("keeps presentation filenames in the declared storage homes", () => {
     const root = resolve(import.meta.dirname, "../../../../src/lib/store");
     const sources = sourceFiles(root).filter((source) => source !== join(root, "registry.ts"));
-    for (const source of sources) expect(readFileSync(source, "utf8")).not.toMatch(/(?:USER-INBOX|WORKING-MEMORY|SESSION-NOTES|ATOMIC-INBOX|ROADMAP|STATUS\.USER)\.(?:md|json)/u);
+    for (const source of sources) expect(readFileSync(source, "utf8")).not.toMatch(/(?:INBOX\.USER|WORKING-MEMORY|SESSION-NOTES|INBOX\.PROJECT|ROADMAP|STATUS\.USER)\.(?:md|json)/u);
   });
   it("records every interim family substrate explicitly", () => {
     const unhomed: KindId[] = ["work-item/description", "work-item/inbound", "work-item/cut-map", "personal/errand-queue", "review/evidence", "review/evidence-root-selection", "review/outcome", "review/decision", "review/adversarial-pass", "project-registry/identity", "project-registry/counter", "project-machinery/prose", "constitution/prose"];

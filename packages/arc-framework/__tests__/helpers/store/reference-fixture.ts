@@ -30,6 +30,7 @@ export const referenceDeclarations: FixtureDeclarations = {
     "checkout-not-writable": "A memory namespace has no checkout write authority.",
     "store-imported": "A memory namespace has no repository whose store an import could seal.",
     "tracked-state": "A memory namespace has no checkout tree for the store selection to read.",
+    "window-too-long": "A memory namespace keeps no commit windows to count, so it answers a limited comparison in full.",
     "unsupported:cross-substrate-batch": "Every memory batch uses one atomic substrate.",
     "unsupported:uncovered-state-version": "Memory snapshots cover every family.",
     "unsupported:work-item-kind-required": "Memory enumerates every kind in a work-item family.",

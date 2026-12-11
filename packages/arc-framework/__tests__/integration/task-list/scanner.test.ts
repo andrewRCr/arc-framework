@@ -153,7 +153,7 @@ describe("scanTaskListStructure", () => {
 
   it("ignores task markers inside backtick and tilde fenced examples", () => {
     const canonicalTemplate = readFileSync(new URL(
-      "../../../arc/reference/templates/arc/work-unit/template-tasks.md",
+      "../../../arc/reference/templates/arc/design-unit/template-tasks.md",
       import.meta.url,
     ), "utf8");
     const content = [

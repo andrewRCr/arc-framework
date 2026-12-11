@@ -27,7 +27,7 @@ export async function readCandidateRecordVersioned(cwd: string, name: string,
   const path = resolveCandidateRecordRelativePath(workUnit);
   const stored = await readReviewRecord(access.store,
     recordReferences["review/candidate"](selectReviewRecordOwner(access.store, workUnit, access.owner))).catch((error: unknown) => {
-    if (isInRepoKeyMismatch(error)) throw new Error(`Candidate record work unit does not match its path: ${path}`);
+    if (isInRepoKeyMismatch(error)) throw new Error(`Candidate record design unit does not match its path: ${path}`);
     throw error;
   });
   if (stored === null) return { record: null, version: null };
@@ -37,7 +37,7 @@ export async function readCandidateRecordVersioned(cwd: string, name: string,
   if (record === null) throw new Error(`Candidate record is malformed: ${path}`);
   if (record.attestation.workUnit !== workUnit) {
     throw storedWorkUnitMismatch(access.store, "Candidate record", workUnit, record.attestation.workUnit,
-      `Candidate record work unit does not match its path: ${path}`);
+      `Candidate record design unit does not match its path: ${path}`);
   }
   return { record, version: stored.version };
 }

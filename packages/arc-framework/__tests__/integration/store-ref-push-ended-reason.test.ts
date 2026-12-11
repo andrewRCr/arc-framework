@@ -45,7 +45,7 @@ describe.each(["default", "separate"] as const)("double-end publication reasons 
     success(await h.a.store.write({ action: "put", reference: active.reference, expected: active.version,
       content: `${active.content}\nIndependent edit.\n`, placement: active.placement, provenance }));
     const inbox = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
-    const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent of the double end.\n";
+    const content = "# Project Inbox\n\n## Inbox\n\nIndependent of the double end.\n";
     success(await h.a.store.write({ action: "put", reference: inbox, expected: null, content, provenance }));
     const result = PushResultSchema.parse(success(await h.a.store.push()));
     const notices = result.pulls.flatMap(({ notices }) => notices);

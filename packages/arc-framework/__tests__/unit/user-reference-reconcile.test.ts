@@ -41,7 +41,7 @@ describe("planUserReferenceReconcile", () => {
   it("rewrites only an exact Work Unit WU_Target and preserves its suffix", () => {
     const result = planUserReferenceReconcile({
       transitions: [{ subject: "origin", outcome: { kind: "rename", targetSlug: "successor" } }],
-      userInbox: { path: "USER-INBOX.md", content: inbox },
+      userInbox: { path: "INBOX.USER.md", content: inbox },
       workingMemory: { path: "WORKING-MEMORY.md", content: "origin remains prose\n" },
       sessionNotes: { path: "SESSION-NOTES.md", content: "origin remains prose\n" },
     });
@@ -49,7 +49,7 @@ describe("planUserReferenceReconcile", () => {
     expect(result).toMatchObject({
       status: "pending",
       edits: [{
-        path: "USER-INBOX.md",
+        path: "INBOX.USER.md",
         replacements: [{ subject: "origin", targetSlug: "successor" }],
       }],
     });
@@ -72,7 +72,7 @@ describe("planUserReferenceReconcile", () => {
       transitions: [{ subject: "origin", outcome: { kind: "rename", targetSlug: "successor" } }],
       apply: true,
       readSurfaces: () => Promise.resolve({
-        userInbox: { path: "USER-INBOX.md", content: current },
+        userInbox: { path: "INBOX.USER.md", content: current },
       }),
       acquireLock: async () => {
         current = current.replace("\n---\n", "\n### `[ ]` **Sibling edit**\n\n- detail\n\n---\n");
@@ -144,7 +144,7 @@ describe("planUserReferenceReconcile", () => {
     });
     if (authority.status !== "ready") throw new Error("expected exact authority");
     expect(projectUserReferenceSessionResult(authority, {
-      userInbox: { path: "USER-INBOX.md", content: inbox },
+      userInbox: { path: "INBOX.USER.md", content: inbox },
     })).toMatchObject({ status: "clean", plan: { status: "clean" } });
     expect(refs).toEqual([BASE_OID]);
   });
@@ -161,7 +161,7 @@ describe("planUserReferenceReconcile", () => {
     } as const;
 
     expect(projectUserReferenceSessionResult(authority, {
-      userInbox: { path: "USER-INBOX.md", content: "" },
+      userInbox: { path: "INBOX.USER.md", content: "" },
     })).toMatchObject({
       status: "unavailable",
       plan: null,
@@ -179,7 +179,7 @@ describe("planUserReferenceReconcile", () => {
     } as const;
 
     expect(projectUserReferenceSessionResult(authority, {
-      userInbox: { path: "USER-INBOX.md", content: "" },
+      userInbox: { path: "INBOX.USER.md", content: "" },
     })).toMatchObject({ recommendedAction: "surface" });
   });
 
@@ -388,14 +388,14 @@ describe("planUserReferenceReconcile", () => {
   it("keeps decompose targets and ordinary prose advisory-only", () => {
     const result = planUserReferenceReconcile({
       transitions: [{ subject: "origin", outcome: { kind: "decompose" } }],
-      userInbox: { path: "USER-INBOX.md", content: inbox },
+      userInbox: { path: "INBOX.USER.md", content: inbox },
       workingMemory: { path: "WORKING-MEMORY.md", content: "origin\n" },
     });
 
     expect(result.status).toBe("advisory");
     expect(result.edits).toEqual([]);
     expect(result.advisories).toEqual(expect.arrayContaining([
-      expect.objectContaining({ path: "USER-INBOX.md", kind: "terminal" }),
+      expect.objectContaining({ path: "INBOX.USER.md", kind: "terminal" }),
       expect.objectContaining({ path: "WORKING-MEMORY.md", kind: "terminal" }),
     ]));
   });
@@ -408,7 +408,7 @@ describe("planUserReferenceReconcile", () => {
       transitions: [{ subject: "origin", outcome: { kind: "rename", targetSlug: "successor" } }],
       apply: true,
       readSurfaces: () => Promise.resolve({
-        userInbox: { path: "USER-INBOX.md", content: current },
+        userInbox: { path: "INBOX.USER.md", content: current },
       }),
       acquireLock: () => Promise.resolve({ token: "held" }),
       releaseLock: async () => { released = true; },
@@ -427,7 +427,7 @@ describe("planUserReferenceReconcile", () => {
       transitions: [{ subject: "origin", outcome: { kind: "rename", targetSlug: "successor" } }],
       apply: true,
       readSurfaces: () => Promise.resolve({
-        userInbox: { path: "USER-INBOX.md", content: current },
+        userInbox: { path: "INBOX.USER.md", content: current },
       }),
       acquireLock: () => Promise.reject(new Error("lock unavailable")),
       releaseLock: () => Promise.resolve(),
@@ -447,14 +447,14 @@ describe("user-reference session repair actions", () => {
   it.each([undefined, false])("preserves the legacy pending recommendation with off-branch state %s", stateOffBranch => {
     expect(projectUserReferenceSessionResult({ status: "ready", ref: "main", remoteEvidence: "exact",
       transitions: [{ subject: "origin", outcome: { kind: "rename", targetSlug: "successor" } }],
-    }, { userInbox: { path: "USER-INBOX.md", content: inbox }, stateOffBranch }).recommendedPromptText)
-      .toBe("Managed USER-INBOX references can be reconciled from authoritative rename evidence.");
+    }, { userInbox: { path: "INBOX.USER.md", content: inbox }, stateOffBranch }).recommendedPromptText)
+      .toBe("Managed INBOX.USER references can be reconciled from authoritative rename evidence.");
   });
 
   it.each([undefined, false])("preserves the legacy advisory recommendation with off-branch state %s", stateOffBranch => {
     const result = projectUserReferenceSessionResult({ status: "ready", ref: "main", remoteEvidence: "exact",
       transitions: [{ subject: "origin", outcome: { kind: "decompose" } }],
-    }, { userInbox: { path: "USER-INBOX.md", content: inbox }, stateOffBranch });
+    }, { userInbox: { path: "INBOX.USER.md", content: inbox }, stateOffBranch });
     expect(result.recommendedPromptText).toBe(`User-reference reconcile found ${result.plan?.advisories.length} advisory reference(s).`);
   });
 
@@ -462,7 +462,7 @@ describe("user-reference session repair actions", () => {
     const pending = projectUserReferenceSessionResult({
       status: "ready", ref: "main", remoteEvidence: "exact",
       transitions: [{ subject: "origin", outcome: { kind: "rename", targetSlug: "successor" } }],
-    }, { userInbox: { path: "USER-INBOX.md", content: inbox } });
+    }, { userInbox: { path: "INBOX.USER.md", content: inbox } });
     expect(pending).toMatchObject({ actions: [
       { text: "arc user reconcile-references --json", argv: ["arc", "user", "reconcile-references", "--json"] },
       { text: "arc user reconcile-references --apply --json",
@@ -471,14 +471,14 @@ describe("user-reference session repair actions", () => {
     const advisory = projectUserReferenceSessionResult({
       status: "ready", ref: "main", remoteEvidence: "exact",
       transitions: [{ subject: "origin", outcome: { kind: "decompose" } }],
-    }, { userInbox: { path: "USER-INBOX.md", content: inbox } });
+    }, { userInbox: { path: "INBOX.USER.md", content: inbox } });
     expect(advisory).toMatchObject({ actions: [
       { text: "arc user reconcile-references --json", argv: ["arc", "user", "reconcile-references", "--json"] },
     ] });
   });
 
   it("carries the authority diagnostic as text and omits actions when authority was deliberately unnecessary", () => {
-    const surfaces = { userInbox: { path: "USER-INBOX.md", content: "" } };
+    const surfaces = { userInbox: { path: "INBOX.USER.md", content: "" } };
     const unreachable = projectUserReferenceSessionResult({
       status: "unavailable", ref: "origin/main", remoteEvidence: "unreachable", failureReason: "network",
     }, surfaces);

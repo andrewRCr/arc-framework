@@ -1,6 +1,6 @@
 # Session Notes
 
-> _Personal context for this work unit — written at handoff, read at next session-init.
+> _Personal context for this design unit — written at handoff, read at next session-init.
 > See `strategy-session-operations.md` § SESSION-NOTES._
 
 ## Handoff Metadata
@@ -9,8 +9,8 @@
 <!--
 Markers:
   [none]                        — no active work
-  [planning: {category}/{name}] — planning cycle, no WU yet
-  [between work units]          — between activation and archive of adjacent WUs
+  [planning: {category}/{name}] — planning cycle, no design unit yet
+  [between design units]        — between activation and archive of adjacent design units
   meta-{name}.md                — normal case, file reference
 -->
 

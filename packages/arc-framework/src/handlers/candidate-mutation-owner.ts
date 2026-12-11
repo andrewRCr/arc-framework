@@ -100,9 +100,9 @@ async function readLiveNames(store: Store): Promise<ReadonlySet<string>> {
   const result = listing.result;
   if (result.status === "unreadable") throw new ReviewOwnerSelectionError("corrupt-state", result.condition, result.remedy);
   if (result.status === "complete" && result.missed) {
-    throw new ReviewOwnerSelectionError("corrupt-state", ["The live work-unit inventory is incomplete.",
+    throw new ReviewOwnerSelectionError("corrupt-state", ["The live design-unit inventory is incomplete.",
       ...result.diagnostics.map(item => `${item.condition} ${item.remedy.text}`)].join(" "),
-    { text: "Repair the live work units' metadata and restore the complete inventory, then retry." });
+    { text: "Repair the live design units' metadata and restore the complete inventory, then retry." });
   }
   return result.status === "complete" ? liveNames(result) : new Set();
 }
@@ -114,9 +114,9 @@ async function readCompletedOwners(store: Store): Promise<readonly OwnerIdentity
   if (result.status === "unreadable") throw new ReviewOwnerSelectionError("corrupt-state", result.condition, result.remedy);
   if (result.status === "absent") return [];
   if (result.missed || result.diagnostics.length > 0) {
-    throw new ReviewOwnerSelectionError("corrupt-state", ["The completed work-unit inventory is incomplete.",
+    throw new ReviewOwnerSelectionError("corrupt-state", ["The completed design-unit inventory is incomplete.",
       ...result.diagnostics.map(item => `${item.condition} ${item.remedy.text}`)].join(" "),
-    { text: "Repair the completed work units' metadata, then retry." });
+    { text: "Repair the completed design units' metadata, then retry." });
   }
   return result.index.entries().map(entry => entry.reference.owner);
 }
@@ -185,8 +185,9 @@ async function resolveOwnedGeneration(checkoutRoot: string, store: Store, workUn
   const record = await readOwnedRecord(store, workUnit);
   if (checkout?.completed === true && record.placement?.kind !== "completed") {
     throw new ReviewOwnerSelectionError("invalid-input",
-      `\`${workUnit}\` names a live work unit, and neither this checkout's marker nor its branch selects its completed one.`,
-      { text: `Check out the branch the completed \`${workUnit}\` work unit links, then retry.` });
+      `\`${workUnit}\` names a live design unit, and neither this checkout's marker nor its branch`
+        + ` selects its completed one.`,
+      { text: `Check out the branch the completed \`${workUnit}\` design unit links, then retry.` });
   }
   return record.reference.owner;
 }
@@ -208,7 +209,7 @@ async function resolveCompletedGeneration(store: Store, workUnit: string, candid
   }
   const [owner] = completed.length > 1 ? await holdingCandidate(store, workUnit, completed, candidate) : completed;
   if (owner === undefined) {
-    throw new ReviewOwnerSelectionError("invalid-input", `\`${workUnit}\` is not a completed work unit.`,
+    throw new ReviewOwnerSelectionError("invalid-input", `\`${workUnit}\` is not a completed design unit.`,
       { text: "Run the command from its checkout." });
   }
   return owner;
@@ -224,8 +225,8 @@ async function holdingCandidate(store: Store, workUnit: string, completed: reado
   }
   if (holders.length === 1) return holders;
   throw new ReviewOwnerSelectionError(holders.length === 0 ? "invalid-input" : "corrupt-state", holders.length === 0
-    ? `No completed \`${workUnit}\` work unit holds Candidate \`${candidate.candidateId}\`.`
-    : `More than one completed \`${workUnit}\` work unit holds Candidate \`${candidate.candidateId}\`.`,
-  { text: holders.length === 0 ? "Name the Candidate the work unit holds, then retry."
-    : `Inspect the completed \`${workUnit}\` work units' Candidate records, then retry.` });
+    ? `No completed \`${workUnit}\` design unit holds Candidate \`${candidate.candidateId}\`.`
+    : `More than one completed \`${workUnit}\` design unit holds Candidate \`${candidate.candidateId}\`.`,
+  { text: holders.length === 0 ? "Name the Candidate the design unit holds, then retry."
+    : `Inspect the completed \`${workUnit}\` design units' Candidate records, then retry.` });
 }

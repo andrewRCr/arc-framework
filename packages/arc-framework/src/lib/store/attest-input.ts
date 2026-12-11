@@ -58,8 +58,8 @@ async function readMetadata(ports: AttestInputPorts, name: string, newRoot: bool
     const archived = await ports.readArchivedMeta(name);
     if (archived?.location !== "completed") return { status: "rejected",
       reason: `\`arc attest\` requires an active or archived record for \`${name}\`.`,
-      remedy: spineRemedy("Candidate attestation requires a resolvable work-unit record.",
-        "Inspect the work-unit lifecycle state", ["arc", "status", name, "--json"]) };
+      remedy: spineRemedy("Candidate attestation requires a resolvable design-unit record.",
+        "Inspect the design-unit lifecycle state", ["arc", "status", name, "--json"]) };
     metaPath = validateManagedPath(archived.path);
     metaContent = await ports.readFile(materializeArcPath(ports.cwd, metaPath));
   }
@@ -101,7 +101,7 @@ export async function readAttestInput(ports: AttestInputPorts, name: string, new
   if (lifecycle !== "Active" && lifecycle !== "Integrating" && lifecycle !== "Shipped") return {
     status: "rejected", reason: `\`arc attest\` requires \`${name}\` to be Active, Integrating, or Shipped.`,
     remedy: spineRemedy("Candidate attestation runs only from an active publication lifecycle.",
-      "Inspect the work-unit lifecycle state", ["arc", "status", name, "--json"]) };
+      "Inspect the design-unit lifecycle state", ["arc", "status", name, "--json"]) };
   const tasks = await readTasks(ports, basis, name, newRoot);
   if ("status" in tasks) return tasks;
   const cursor = resolveTaskListCursor(tasks.taskList);
@@ -111,7 +111,7 @@ export async function readAttestInput(ports: AttestInputPorts, name: string, new
     "Candidate attestation requires a structurally closed task list.");
   if (cursor.status === "found") return reject(name, newRoot,
     `\`arc attest\` cannot attest \`${name}\` while task remains open: Task ${cursor.cursor.leaf.id} — ${cursor.cursor.leaf.title}.`,
-    "Complete the current task and work-unit verification, then attest",
+    "Complete the current task and design-unit verification, then attest",
     "Candidate attestation begins only after canonical task execution is closed.");
   const completed = resolveLastCompletedTask(tasks.taskList);
   return { status: "ready", ...basis, ...tasks, lifecycle,

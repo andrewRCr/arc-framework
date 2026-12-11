@@ -45,6 +45,16 @@ export function createRefRecovery(fixture: RefConformanceFixture) {
       repairs.set(id, async () => { asOf = success(await fixture.store.version()); });
       return { run: () => fixture.store.read({ reference: record.reference, asOf }) };
     }
+    if (id === "window-too-long") {
+      await seed(fixture, fixture.reference("work-item/meta"));
+      const from = success(await fixture.store.version());
+      await seed(fixture, fixture.reference("work-item/meta", "two"));
+      await seed(fixture, fixture.reference("work-item/meta", "three"));
+      const to = success(await fixture.store.version());
+      let limit: number | undefined = 1;
+      repairs.set(id, async () => { limit = undefined; });
+      return { run: () => fixture.store.changes({ from, to, ...limit === undefined ? {} : { limit } }) };
+    }
     if (id === "ambiguous-match") {
       const branch = { repository: "ambiguous-repository", ref: "shared-branch", linkedAs: "created" as const, excluded: [] };
       await seed(fixture, fixture.reference("work-item/meta"), undefined, { kind: "active" }, { branches: [branch] });

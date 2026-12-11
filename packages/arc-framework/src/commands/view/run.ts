@@ -178,7 +178,7 @@ function rejectInvalidOptions(options: RunViewOptions, kind: string | undefined)
     if (!isSlugSafe(options.forSlug)) {
       return {
         stdout: "",
-        stderr: `Invalid work-unit slug "${options.forSlug}".\n`,
+        stderr: `Invalid design-unit slug "${options.forSlug}".\n`,
         exitCode: 1,
       };
     }

@@ -303,7 +303,7 @@ describe("delivery closeout", () => {
     });
     for (const result of [headMoved, baseWrong]) {
       if (result.status !== "blocked") throw new Error("both arrangements must block");
-      expect(result.recommendedActionText).not.toContain("with the same work-unit, repository, and remote");
+      expect(result.recommendedActionText).not.toContain("with the same design-unit, repository, and remote");
     }
   });
 
@@ -365,7 +365,7 @@ describe("delivery closeout", () => {
       reason: "retire-member-ref-observation-refused",
       planId: fixture.plan.planId,
       deliverableId: fixture.state.members[0]!.deliverableId,
-      recommendedActionText: expect.stringContaining("with the same work-unit, repository, and remote"),
+      recommendedActionText: expect.stringContaining("with the same design-unit, repository, and remote"),
     });
   });
 

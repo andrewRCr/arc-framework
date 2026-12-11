@@ -60,6 +60,7 @@ const changed = [
   ".arc/active/current/.VENV-probe.md", ".arc/active/current/.hidden/temp-probe.md",
   ".arc/user/alice/WORKING-MEMORY.md", ".arc/user/alice/USER-INBOX.md",
   ".arc/user/alice/nested/WORKING-MEMORY.md", ".arc/user/alice/nested/USER-INBOX.md",
+  ".arc/user/alice/INBOX.USER.md", ".arc/user/alice/nested/INBOX.USER.md",
   ".arc/user/alice/nested/working-memory.md", ".arc/active/current/probe.template.md",
   ".arc/active/current/template-probe.md",
 ];

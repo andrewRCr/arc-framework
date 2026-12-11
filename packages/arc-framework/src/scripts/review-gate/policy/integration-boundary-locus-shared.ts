@@ -92,7 +92,7 @@ export const ContinueHostedReviewActionSchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["command"],
-      message: "the hosted-review action must be self-contained for its work unit",
+      message: "the hosted-review action must be self-contained for its design unit",
     });
   }
 });
@@ -105,7 +105,7 @@ export const ResolveDeliveryStatusActionSchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["command"],
-      message: "the delivery-status action must be self-contained for its work unit",
+      message: "the delivery-status action must be self-contained for its design unit",
     });
   }
 });

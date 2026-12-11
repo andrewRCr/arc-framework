@@ -33,8 +33,8 @@ describe("createUserSurfaceResolver", () => {
       identityGlobalRoot: join("/repo", ".arc", "user", "andrew"),
     });
 
-    expect(resolver.identityGlobalPath("USER-INBOX.md"))
-      .toBe(join("/repo", ".arc", "user", "andrew", "USER-INBOX.md"));
+    expect(resolver.identityGlobalPath("INBOX.USER.md"))
+      .toBe(join("/repo", ".arc", "user", "andrew", "INBOX.USER.md"));
     expect(resolver.identityGlobalPath("WORKING-MEMORY.md"))
       .toBe(join("/repo", ".arc", "user", "andrew", "WORKING-MEMORY.md"));
     expect(resolver.workingMemoryPath)

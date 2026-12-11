@@ -12,7 +12,7 @@ override-active: false
 # Method: spec-review
 
 > - **Workflow:** [planning-review](planning-review.md), [create-spec.md][create-spec],
->   [generate-tasks.md][generate-tasks], [decompose-work-unit.md][decompose-work-unit], and
+>   [generate-tasks.md][generate-tasks], [decompose-design-unit.md][decompose-design-unit], and
 >   [amend-design.md][amend-design].
 > - **When:** A new specification set or a bounded batch of substantive changes to any existing specification is
 >   ready for its existing approval or release boundary.
@@ -36,7 +36,7 @@ no retrofit.
 **Common reader checks — required for either slice**, including grounding-only calls and coherence-only rereads:
 
 - **Reader independence:** Desired behavior, scope, required concepts, and observable success conditions stand
-  without planning history. Work-unit names, register rows, drafts, notes, and another work unit's specification
+  without planning history. Design-unit names, register rows, drafts, notes, and another design unit's specification
   cannot supply missing meaning. Replace dependence on them with the substance they supplied; exclusions state
   behavior rather than another change's ownership.
 - **Binding completeness:** The form's enumerable design supports complete task coverage, and its criteria
@@ -54,7 +54,7 @@ no retrofit.
   required meaning is established or defined locally.
 - Treat an accessible complementary PRD/RFC pair by distinct product and engineering authors as one specification
   set, preserving its division of content. An unavailable companion cannot supply context or binding design;
-  another work unit's specification cannot substitute for it.
+  another design unit's specification cannot substitute for it.
 - Preserve title identity, `Origin`, and `Purpose` where present, and existing pre-activation `State` and
   `Related Work` tracking. The substantive thesis stands without tracking fields; they supply no missing design.
 - Preserve amendment records, boundary carriers, and task locators. Each binding amendment states its behavior
@@ -115,7 +115,7 @@ rationale and surface any gap at the finalization stop.
 
 [create-spec]: ../workflows/arc/create-spec.md
 [generate-tasks]: ../workflows/arc/generate-tasks.md
-[decompose-work-unit]: ../workflows/arc/work-unit-lifecycle/decompose-work-unit.md
+[decompose-design-unit]: ../workflows/arc/design-unit-lifecycle/decompose-design-unit.md
 [amend-design]: ../workflows/arc/supplemental/amend-design.md
 [source-grounding]: source-grounding.md
 [assess-draft-readiness]: assess-draft-readiness.md

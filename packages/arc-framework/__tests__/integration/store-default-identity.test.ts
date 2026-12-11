@@ -16,9 +16,9 @@ it("reads the selected person's records while another identity is configured or 
   await exec("git", ["commit", "--allow-empty", "-m", "Initialize personal fixture"]);
   const alice = SlugSchema.parse("alice");
   const reference = personalReference("personal/inbox", undefined, "alice");
-  await seedStore(root, alice, [{ reference, content: "# USER-INBOX\n\nSelected Alice\n" }]);
+  await seedStore(root, alice, [{ reference, content: "# User Inbox\n\nSelected Alice\n" }]);
   await seedStore(root, SlugSchema.parse("andrew"), [{
-    reference: personalReference("personal/inbox"), content: "# USER-INBOX\n\nConfigured Andrew\n",
+    reference: personalReference("personal/inbox"), content: "# User Inbox\n\nConfigured Andrew\n",
   }]);
   const selected = createStore(createDefaultStorePorts({ checkoutRoot: root, exec, identity: alice }));
   expect(selected.capabilities.stateOffBranch).toBe(true);

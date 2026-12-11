@@ -176,7 +176,7 @@ export async function handleSessionHandoffStatus(context: SessionStatusContext, 
             : surfaces.workingMemoryPath,
           sessionNotesPath: (workUnitName: string) => {
             if (selected !== null) return selected;
-            if (probes.stateOffBranch) throw new Error("The active work unit has no resolved session context.");
+            if (probes.stateOffBranch) throw new Error("The active design unit has no resolved session context.");
             return surfaces.sessionNotesPath(SlugSchema.parse(workUnitName));
           },
         };

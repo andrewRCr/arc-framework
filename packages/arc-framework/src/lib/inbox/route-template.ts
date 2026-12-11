@@ -60,7 +60,7 @@ function entryTemplate(kind: EntryKind, section: string): Omit<RouteTemplate, "d
     "- _Observation:_ <what surfaced and why it matters>",
     "- _Approach:_ <the likely shape of the fix; optional>",
     "- _Captured during:_ <the work in hand>",
-    ...(target ? ["- _WU_Target:_ `<work-unit slug, or TBD>`"] : []),
+    ...(target ? ["- _WU_Target:_ `<design-unit slug, or TBD>`"] : []),
   ];
   return { template: `${lines.join("\n")}\n`, fields: uses.map(([field, use]) => ({ field, use, grammar: ENTRY_FIELD_GRAMMAR[field] })) };
 }

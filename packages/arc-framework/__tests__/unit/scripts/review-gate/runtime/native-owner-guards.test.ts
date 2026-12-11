@@ -21,7 +21,7 @@ import { createReviewHarness } from "../../../../helpers/store/review-harness.js
 import { candidateFixture } from "../../../../helpers/store/tracked-write-fixture.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
-const remedy = { text: "Run the command from the work unit's checkout, or continue it from the reference its producer emitted." };
+const remedy = { text: "Run the command from the work item's checkout, or continue it from the reference its producer emitted." };
 
 async function native() {
   const h = createReviewHarness();

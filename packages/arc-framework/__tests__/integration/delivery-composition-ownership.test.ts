@@ -11,11 +11,11 @@ describe("delivery lifecycle composition ownership", () => {
       readFile(join(ROOT, "packages/arc-framework/arc/system/workflows/arc/generate-tasks.template.md"), "utf8"),
       readFile(join(
         ROOT,
-        "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+        "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
       ), "utf8"),
       readFile(join(
         ROOT,
-        "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+        "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
       ), "utf8"),
     ]);
 

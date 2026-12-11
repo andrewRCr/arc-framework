@@ -23,7 +23,7 @@ it.each([false, true].flatMap(ranked => [false, true].map(wrapped => ({ ranked, 
     if (wrapped) refuseWithRemedy(refusal.condition, refusal.remedy, false, refusal);
     else refuse(refusal.condition, refusal);
     expect(process.exitCode).toBe(1);
-    expect(output).toContain("work unit `example`"); expect(output).toContain("cohort `example`");
+    expect(output).toContain("design unit `example`"); expect(output).toContain("cohort `example`");
     expect(output).toContain(uidA); expect(output).toContain(uidB);
     expect(output).toContain("Repair the recorded links.");
     expect(output).not.toContain("arc rename");

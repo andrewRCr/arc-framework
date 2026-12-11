@@ -31,6 +31,8 @@ export interface ProjectionCommandInput {
   readonly resolve?: string;
   /** Bypass automatic projection work for this command alone. */
   readonly skipProjection?: boolean;
+  /** Rebuild this checkout's projection from current state instead of replaying the changes since it was last laid. */
+  readonly rebuildProjection?: boolean;
   /** The refusal a Git hook command runs under while `HEAD` tracks ARC state, with its projection switched off. */
   readonly trackedState?: TrackedStateRefusal;
   /** The command runs where no checkout holds a projection, so it starts with none and reads nothing to find one. */

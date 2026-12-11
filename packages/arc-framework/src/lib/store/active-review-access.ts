@@ -42,7 +42,7 @@ export function createActiveReviewAccess(input: ReviewInvocationInput): ActiveRe
       const linked = selectWorkBranchLink(primary, { repository: await invocation.projectId() });
       if (linked.kind !== "linked") {
         throw new ReviewOwnerSelectionError("corrupt-state", linked.kind === "ambiguous" ? linked.reason
-          : "The work unit has no work-branch link.", { text: "Repair the work unit's branch links, then retry." });
+          : "The design unit has no work-branch link.", { text: "Repair the design unit's branch links, then retry." });
       }
       branch = workBranchName(linked.link.ref);
     }

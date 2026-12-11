@@ -23,7 +23,9 @@ export class IncompleteWorktreePreparationError extends AggregateError {
   describeRecovery(retryCommand: readonly string[]): string {
     return `${this.message}; ${this.recoveryReason}\n`
       + "Inspect: arc locus --json; git worktree list --porcelain\n"
-      + "Have the checkout owner inspect the stored work-unit state, checkout path, branch, local edits, and ownership claim. Preserve all work and changed marker generations. The owner must restore the pre-operation checkout/branch/claim or finish the conflicting work before retrying.\n"
+      + "Have the checkout owner inspect the stored design-unit state, checkout path, branch, local edits, "
+      + "and ownership claim. Preserve all work and changed marker generations. The owner must restore the "
+      + "pre-operation checkout/branch/claim or finish the conflicting work before retrying.\n"
       + `Retry only after the owner repairs the physical state: ${retryCommand.map(quoteShellArgument).join(" ")}`;
   }
 }

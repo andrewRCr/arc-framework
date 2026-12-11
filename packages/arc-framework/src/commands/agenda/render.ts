@@ -12,7 +12,7 @@ export function renderLocus(envelope: SessionInitProbeResult, stop = false): Age
   if (stop) {
     const locus = envelope.derivedLocusState;
     if (locus.ok && locus.value.entering.kind === "selected") {
-      lines.push(`No work-unit context resolves for checkout ${locus.value.entering.row.checkout.path}.`);
+      lines.push(`No design-unit context resolves for checkout ${locus.value.entering.row.checkout.path}.`);
     }
   }
   return lines.length === 0 ? null : { type: "render", surface: "locus", text: lines.join("\n") };

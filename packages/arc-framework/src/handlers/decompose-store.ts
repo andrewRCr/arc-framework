@@ -26,7 +26,7 @@ export async function runStoreDecomposeCommand(input: DecomposeCommandInput,
   try {
     const bound: VerbBase = { ...base, identity };
     const { executor, settings } = await buildExecutor(bound);
-    const cohortTemplate = await readFile(join(getArcTemplatePath(), "reference/templates/arc/work-unit/template-cohort.md"), "utf8");
+    const cohortTemplate = await readFile(join(getArcTemplatePath(), "reference/templates/arc/design-unit/template-cohort.md"), "utf8");
     const ctx: DecomposeContext = { executor: { ...executor, store: base.store, exec: executor.exec ?? base.io.exec },
       identity, cohortTemplate, inboundGrammar: ENTRY_CONFIGS["work-item/inbound"], baseBranch: settings["branch.base"],
       removal: { exec: base.io.exec }, storeTeardown: createStoreTeardownContext(bound, executor) };

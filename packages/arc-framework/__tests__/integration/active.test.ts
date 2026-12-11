@@ -888,7 +888,7 @@ describe("runActiveSessionInitStatus — sessionType inference", () => {
   it("keeps sessionType=execution when Active narration begins with integrate-work-unit", async () => {
     const store = await holdStatus("technical", "foo", {
       taskList: "`.arc/active/tasks-foo.md`",
-      nextAction: "integrate-work-unit Step 3 — push and create PR",
+      nextAction: "integrate-design-unit Step 3 — push and create PR",
     });
     const result = await runActiveSessionInitStatus({ cwd: fixture.root, store, exec: defaultExec });
     expect(result.resolution).toBe("single");
@@ -898,7 +898,7 @@ describe("runActiveSessionInitStatus — sessionType inference", () => {
   it("keeps sessionType=execution when Active narration begins with archive-work-unit", async () => {
     const store = await holdStatus("technical", "foo", {
       taskList: "`.arc/active/tasks-foo.md`",
-      nextAction: "archive-work-unit Step 1 — archive artifacts and retire the status file",
+      nextAction: "archive-design-unit Step 1 — archive artifacts and retire the status file",
     });
     const result = await runActiveSessionInitStatus({ cwd: fixture.root, store, exec: defaultExec });
     expect(result.resolution).toBe("single");
@@ -923,7 +923,7 @@ describe("runActiveSessionInitStatus — sessionType inference", () => {
         state: "Active",
         branch: "technical/foo",
         taskList: "`.arc/active/tasks-foo.md`",
-        nextAction: "archive-work-unit Step 1",
+        nextAction: "archive-design-unit Step 1",
         candidateId,
         currentWorkflow: "prepare-work-unit",
       }),
@@ -1355,7 +1355,7 @@ describe("runActiveSessionInitStatus — sessionType inference", () => {
   it("emits sessionType=execution for non-integration lifecycle workflows (e.g., clean-work-unit)", async () => {
     const store = await holdStatus("technical", "foo", {
       taskList: "`.arc/active/tasks-foo.md`",
-      nextAction: "clean-work-unit Step 3 — Mode 1 mid-work cleanup",
+      nextAction: "clean-design-unit Step 3 — Mode 1 mid-work cleanup",
     });
     const result = await runActiveSessionInitStatus({ cwd: fixture.root, store, exec: defaultExec });
     expect(result.resolution).toBe("single");
@@ -1386,7 +1386,7 @@ describe("runActiveSessionInitStatus — sessionType inference", () => {
         state: "Active",
         branch: "user/alice/foo",
         taskList: "`.arc/user/alice/active/tasks-foo.md`",
-        nextAction: "integrate-work-unit Step 7 — push and create PR",
+        nextAction: "integrate-design-unit Step 7 — push and create PR",
       }),
     );
 

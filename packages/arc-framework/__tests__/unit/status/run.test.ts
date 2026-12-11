@@ -1418,7 +1418,7 @@ describe("runSessionInitStatus — current work-unit reconcile", () => {
           conflicts: [],
         },
         recommendedAction: "surface" as const,
-        recommendedCommand: ["arc", "wu", "reconcile", slug, "--apply", "--json"],
+        recommendedCommand: ["arc", "design-unit", "reconcile", slug, "--apply", "--json"],
         recommendedPromptText: "Apply the pending tracked reconcile.",
       })),
     });

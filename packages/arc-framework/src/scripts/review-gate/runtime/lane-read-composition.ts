@@ -127,7 +127,8 @@ export async function readReviewLane(request: ReviewLaneReadRequest, input: Lane
     const detail = error instanceof Error ? error.message : String(error);
     const correction = request.memberHeadObjectId === undefined
       ? `Use the checkout for the intended Errand claim or Candidate (current checkout: ${input.cwd}), then retry`
-      : `Use the owning work-unit checkout (${input.cwd}) and a bound delivery member head; requested ${request.memberHeadObjectId}. Retry`;
+      : `Use the owning design-unit checkout (${input.cwd}) and a bound delivery member head;`
+        + ` requested ${request.memberHeadObjectId}. Retry`;
     return refusedLaneRead(code, detail, spineRemedy(detail, correction, LANE_READ_RETRY, request));
   }
 }

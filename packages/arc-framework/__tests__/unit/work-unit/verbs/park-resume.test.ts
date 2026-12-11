@@ -153,7 +153,7 @@ function buildCtx(metas: MetaSpec[], occupancyOk = true): Harness {
     // (the CLI binds the real worktree reads); both pass by default here.
     guardValidators: {
       "worktree-occupancy": () =>
-        occupancyOk ? { ok: true } : { ok: false, message: "worktree already holds an active work unit `other`." },
+        occupancyOk ? { ok: true } : { ok: false, message: "worktree already holds an active design unit `other`." },
     },
   };
 
@@ -318,7 +318,7 @@ describe("runResume", () => {
 
     expect(result.status).toBe("rejected");
     if (result.status !== "rejected") return;
-    expect(result.reason).toMatch(/already holds an active work unit/i);
+    expect(result.reason).toMatch(/already holds an active design unit/i);
     // Refusal is total — no placement, no pointer removal.
     expect(calls.some((c) => c.startsWith("relocate:") || c.startsWith("worktree:"))).toBe(false);
     expect(removals).toEqual([]);

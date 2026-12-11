@@ -72,8 +72,8 @@ describe("read-budget audit", () => {
   it("measures the session-start files read whole, not a section-only read, then the procedures once each", () => {
     const paths = readBudgetPaths([WORKFLOW, ".arc/system/rules/DEV-RULES.ARC.md"]);
     expect(paths).toEqual([
-      ".arc/reference/briefs/AGENT-BRIEF.ARC.md",
-      ".arc/reference/briefs/AGENT-BRIEF.PROJECT.md",
+      ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
+      ".arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md",
       ".arc/system/rules/DEV-RULES.ARC.md",
       ".arc/system/rules/DEV-RULES.PROJECT.md",
       ".arc/reference/strategies/STRATEGY-INDEX.md",

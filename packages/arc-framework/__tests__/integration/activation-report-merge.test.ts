@@ -69,7 +69,7 @@ describe("activation report merge", () => {
   }, MERGE_REPORT_TIMEOUT_MS);
 
   it("completes the reported merge before the workflow push and waits for the push before deletion", async () => {
-    const workflow = await readFile(new URL("../../arc/system/workflows/arc/work-unit-lifecycle/activate-work-unit.md",
+    const workflow = await readFile(new URL("../../arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md",
       import.meta.url), "utf8");
     const pushStep = workflow.slice(workflow.indexOf("### 4)"), workflow.indexOf("### 5)"));
     const push = pushStep.indexOf("`workflowPush`");

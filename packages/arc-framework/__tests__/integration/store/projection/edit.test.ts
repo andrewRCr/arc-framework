@@ -519,7 +519,7 @@ it("refuses an unclaimed linked checkout without a projection and opens after ma
   await configureEngineCheckout(checkout);
   expect(await edit(h.f.store, checkout, h.path)).toMatchObject({ status: "refused", refusal: {
     code: "projection-refused", condition: expect.stringContaining("no projection"),
-    remedy: { text: expect.stringContaining("materialize") },
+    remedy: { text: "Run arc edit in the primary checkout or another checkout holding the file's projection." },
   } });
   await seedProjection({ store: h.f.store, checkout, files: [{ reference: h.primary.reference, path: h.path }] });
   expect(await edit(h.f.store, checkout, h.path)).toMatchObject({ status: "ok" });

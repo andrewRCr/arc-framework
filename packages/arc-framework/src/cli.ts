@@ -120,6 +120,8 @@ program
   .description("CLI for installing, updating, and managing ARC framework files")
   .option("--no-input", "Forbid prompts, presenters, editors, and ambient child-process input")
   .option("--skip-projection", "Skip automatic projection work for this command, leaving edits pending")
+  .addOption(new Option("--rebuild-projection", "Rebuild this checkout's projection from current state instead of replaying the changes since it was last laid")
+    .conflicts("skipProjection"))
   .version(getFrameworkVersion());
 
 // --- Checks ---
@@ -367,12 +369,12 @@ program
 // --- Work units ---
 
 const wu = program
-  .command("wu")
-  .description("Current work-unit operations");
+  .command("design-unit")
+  .description("Current design-unit operations");
 
 wu
   .command("reconcile [slug]")
-  .description("Plan or apply version-checked repairs owned by the current work unit")
+  .description("Plan or apply version-checked repairs owned by the current design unit")
   .option("--apply", "Apply the exact version-checked repairs to the store")
   .option("--json", "Emit a typed JSON result")
   .action(withInteractionContext(
@@ -385,22 +387,23 @@ wu
 program
   .command("start [name]")
   .description(
-    "Start a work unit in the ref store. By default, create an isolated worktree with a detached HEAD. "
+    "Start a design unit in the ref store. By default, create an isolated worktree with a detached HEAD. "
     + "Use --here to start in the current worktree.",
   )
   .option(
     "--here",
-    "Work in the current worktree, no spawn: cold-start a fresh WU, or bring up an existing backlog stub",
+    "Work in the current worktree, no spawn: cold-start a fresh design unit, or bring up an existing backlog stub",
   )
   .option(
     "--from <pointer-or-blurb>",
-    "Seed a new work unit started with --here — issue ref → Origin; documents and descriptions pass through for assessment",
+    "Seed a new design unit started with --here — issue ref → Origin; "
+    + "documents and descriptions pass through for assessment",
   )
   .option(
     "--class <value>",
     "Resolved Class (Light | Heavy | Novel) for a stub still `[TBD]` — the start ceremony records it in the meta",
   )
-  .option("--new", "Require a fresh work unit with an available slug in the store")
+  .option("--new", "Require a fresh design unit with an available slug in the store")
   .option("-y, --yes", "Skip the confirmation prompt for an in-place cold start")
   .action(withInteractionContext(
     { yes: "compatibility" },
@@ -415,9 +418,9 @@ program
 
 program
   .command("stub [name]")
-  .description("Create a new backlog work unit at a committed tier (provisional | planned)")
+  .description("Create a new backlog design unit at a committed tier (provisional | planned)")
   .option("--commitment <tier>", "Committed backlog tier: `provisional` or `planned` (required)")
-  .option("--priority <priority>", "Work-unit priority, e.g. `P1` (required)")
+  .option("--priority <priority>", "Design-unit priority, e.g. `P1` (required)")
   .option("--origin <ref>", "External reference (issue / URL) → meta `Origin`")
   .option("--design <ref>", "Design artifact (spec / draft) → meta `Design`")
   .option(
@@ -437,7 +440,7 @@ program
   .description("Plan, execute, extract, finish, revise, or discard one decomposition")
   .option("--preflight", "Emit a canonical read-only starter map for the storage backend")
   .option("--execute <cut-map>", "Create members and store a cut for retirement with --finish")
-  .option("--extract <cut-map>", "Create members and store an extraction that keeps the origin work unit")
+  .option("--extract <cut-map>", "Create members and store an extraction that keeps the origin design unit")
   .option("--finish", "Preview finishing a stored cut with --finish. Apply it with --finish --apply <authority>.")
   .option("--revise [cut-map]", "Emit a fresh map without an operand, or preview a revision from the supplied map")
   .option("--discard", "Preview discarding a stored cut. Use --apply to land the preview")
@@ -453,7 +456,9 @@ program
 
 program
   .command("rename <slug> <new-slug>")
-  .description("Rename a stored work unit or cohort by slug or UID. Update eligible work-unit branches and checkouts")
+  .description(
+    "Rename a stored design unit or cohort by slug or UID. Update eligible design-unit branches and checkouts",
+  )
   .option("--settle-move <generation>", "Settle only the deferred move with this marker generation from its destination")
   .option("--cohort", "Select only a cohort, by slug or UID")
   .option("--json", "Emit the rename result and follow-up report as JSON")
@@ -511,7 +516,7 @@ program
 
 program
   .command("resume [slug]")
-  .description("Clear a work unit's pause in the ref store")
+  .description("Clear a design unit's pause in the ref store")
   .action(withInteractionContext(
     {},
     async (context, slug: string | undefined) => {
@@ -522,10 +527,13 @@ program
 program
   .command("materialize [slug]")
   .description(
-    "Give an owned in-flight work unit a local checkout. By default, create a worktree. "
+    "Give an owned in-flight design unit a local checkout. By default, create a worktree. "
     + "Use --here to bind the current worktree.",
   )
-  .option("--here", "Bind this worktree and check out the work unit’s linked branch, if any. Otherwise, keep the current HEAD")
+  .option(
+    "--here",
+    "Bind this worktree and check out the design unit’s linked branch, if any. Otherwise, keep the current HEAD",
+  )
   .action(withInteractionContext(
     {},
     async (context, slug: string | undefined, opts: MaterializeOptions) => {
@@ -535,7 +543,7 @@ program
 
 program
   .command("activate [slug]")
-  .description("Raise a planning work unit to Active (defaults to the current WU)")
+  .description("Raise a planning design unit to Active (defaults to the current design unit)")
   .option("--type <type>", "Working-branch type, e.g. `feat` — composes `<type>/<slug>` (required)")
   .option("--action <action>", "Next action pointer → meta `Next Action` (required)")
   .action(withInteractionContext(
@@ -547,7 +555,7 @@ program
 
 program
   .command("deactivate [slug]")
-  .description("Undo a premature activation: Active → Planning (defaults to the current WU)")
+  .description("Undo a premature activation: Active → Planning (defaults to the current design unit)")
   .action(withInteractionContext(
     {},
     async (context, slug: string | undefined) => {
@@ -557,7 +565,9 @@ program
 
 program
   .command("publish [slug]")
-  .description("Schedule publication for an Active work unit: Active → Integrating (defaults to the current WU)")
+  .description(
+    "Schedule publication for an Active design unit: Active → Integrating (defaults to the current design unit)",
+  )
   .option("--action <action>", "Override meta `Next Action` (default: the publication boundary's own pointer)")
   .option("--allow-advisories", "Retain every surfaced advisory-only reconcile finding and enter review")
   .option("--json", "Emit the typed publication-resume boundary as JSON")
@@ -606,7 +616,9 @@ integrateCmd
 
 program
   .command("reopen [slug]")
-  .description("Withdraw an Integrating work unit back to Active (defaults to the current WU); closes its open PR")
+  .description(
+    "Withdraw an Integrating design unit back to Active (defaults to the current design unit); closes its open PR",
+  )
   .option("--keep-pr", "Convert the PR to a draft instead of closing it")
   .option("--task <task>", "Return to an exact reopened task instead of Candidate preparation")
   .action(withInteractionContext(
@@ -618,7 +630,7 @@ program
 
 program
   .command("abandon [slug]")
-  .description("Destroy a pre-merge work unit (artifacts, branch, worktree) — prints the impact plan; requires --yes")
+  .description("Destroy a pre-merge design unit (artifacts, branch, worktree) — prints the impact plan; requires --yes")
   .option("-y, --yes", "Confirm the destructive cascade (required to proceed)")
   .action(withInteractionContext(
     { yes: "authority" },
@@ -629,7 +641,10 @@ program
 
 program
   .command("archive [slug]")
-  .description("Sweep a shipped work unit to completed/ by slug or UID (defaults to the current WU); computes the dated path")
+  .description(
+    "Sweep a shipped design unit to completed/ by slug or UID (defaults to the current design unit); "
+    + "computes the dated path",
+  )
   .option("--pr-url <url>", "Integration PR URL → meta `PR URL` (absent writes a placeholder + warns)")
   .option("--completed <date>", "Completion date YYYY-MM-DD → meta `Completed` (defaults to today)")
   .action(withInteractionContext(
@@ -641,7 +656,7 @@ program
 
 program
   .command("teardown [name]")
-  .description("Clean up a retired work unit by slug or UID: reap refs, remove or husk its worktree, and prune")
+  .description("Clean up a retired design unit by slug or UID: reap refs, remove or husk its worktree, and prune")
   .option("--branch <branch>", "Reap a merged recordless chore/<slug> branch by exact name")
   .option("--husk <absolute-path>", "Replay cleanup for one exact registered detached husk")
   .option("-y, --yes", "Confirm removal of eligible stamped husks when no name or branch is supplied")
@@ -656,7 +671,7 @@ program
   .command("pause [slug]")
   .description("Pause work in place and report unshared changes")
   .option("--reason <text>", "Reason (required for the first pause)")
-  .option("--waits-on <slug>", "Work unit that blocks resumption")
+  .option("--waits-on <slug>", "Design unit that blocks resumption")
   .option("--waits-on-note <text>", "Prose describing what resumption awaits")
   .option("--resume-notes <text>", "Context for resuming work")
   .option("--open", "Open to takers")
@@ -668,13 +683,13 @@ program
   }));
 program
   .command("handover [slug]")
-  .description("Hand a work unit to another owner once its work is shared")
+  .description("Hand a design unit to another owner once its work is shared")
   .requiredOption("--to <identity>", "New owner")
   .action(withInteractionContext({}, async (context, slug: string | undefined, opts: { to?: string }) => {
     await (await import("./handlers/lifecycle.js")).handleHandover(slug, opts, context);
   }));
 
-const task = program.command("task").description("Close or defer work-unit tasks");
+const task = program.command("task").description("Close or defer design-unit tasks");
 task
   .command("close [ids...]")
   .description("Close tasks and capture the increment's code commits")
@@ -693,7 +708,7 @@ task
 
 program
   .command("set-class <class> [slug]")
-  .description("Set a work unit's Class at any lifecycle placement: Light | Heavy | Novel")
+  .description("Set a design unit's Class at any lifecycle placement: Light | Heavy | Novel")
   .action(withInteractionContext(
     {},
     async (context, workClass: string, slug?: string) => {
@@ -704,7 +719,7 @@ program
 program
   .command("set-stage <stage>")
   .description(
-    "Set the current work unit's planning-stage pointer (meta `Current Workflow`): "
+    "Set the current design unit's planning-stage pointer (meta `Current Workflow`): "
     + "draft-design | create-spec | generate-tasks",
   )
   .option(
@@ -734,7 +749,7 @@ program
 
 program
   .command("attest <name>")
-  .description("Attest a verified work-unit Candidate while leaving lifecycle State unchanged")
+  .description("Attest a verified design-unit Candidate while leaving lifecycle State unchanged")
   .option("--json", "Emit the typed pre-publication locus as JSON")
   .option(
     "--new-root",
@@ -781,7 +796,7 @@ candidateApplicability
 program
   .command("repoint-design <event>")
   .description(
-    "Advance the current work unit's design pointer (meta `Design`) at a planning event: "
+    "Advance the current design unit's design pointer (meta `Design`) at a planning event: "
     + "draft-created | spec-finalized",
   )
   .action(withInteractionContext(
@@ -823,7 +838,7 @@ errand
 
 errand
   .command("check")
-  .description("Report which in-flight work units and Errands touch the target path(s) — advisory, never blocks")
+  .description("Report which in-flight work items touch the target path(s) — advisory, never blocks")
   .option("--target <paths...>", "Target path(s) the errand will edit (prefix-matched)")
   .option("--json", "Emit overlap facts as JSON (for skill consumption)")
   .action(withInteractionContext(
@@ -927,12 +942,12 @@ errand
 
 errand
   .command("promote <slug>")
-  .description("Promote an Errand to a receipt-backed work unit and settle its exact identity")
-  .option("--name <name>", "The new work-unit name (meta filename + branch leaf); defaults to the slug")
-  .option("--type <type>", "WU branch nature-type prefixing the name (default: feat)")
+  .description("Promote an Errand to a receipt-backed design unit and settle its exact identity")
+  .option("--name <name>", "The new design-unit name (meta filename + branch leaf); defaults to the slug")
+  .option("--type <type>", "Design unit branch nature-type prefixing the name (default: feat)")
   .option("--floor <floor>", "Which floor the errand crossed: derivation | scale (required)")
-  .option("--priority <priority>", "WU priority for the minted meta")
-  .option("--class <class>", "WU Class for the minted meta")
+  .option("--priority <priority>", "Design unit priority for the minted meta")
+  .option("--class <class>", "Design unit Class for the minted meta")
   .option("--confirm-foreign-generation <generation>", "Confirm the exact foreign Errand generation")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(
@@ -1243,7 +1258,7 @@ const deliveryTransfer = delivery
 
 deliveryTransfer
   .command("export")
-  .description("Export the active work unit's exact delivery plan and state")
+  .description("Export the active design unit's exact delivery plan and state")
   .option("--output <path>", "Write the transfer bundle to a new file")
   .option("--json", "Emit the typed export result as JSON")
   .action(withInteractionContext(
@@ -1255,7 +1270,7 @@ deliveryTransfer
 
 deliveryTransfer
   .command("import")
-  .description("Import an exact delivery plan and state for the active work unit")
+  .description("Import an exact delivery plan and state for the active design unit")
   .option("--input <path>", "Read the transfer bundle from a file")
   .option("--json", "Emit the typed import result as JSON")
   .action(withInteractionContext(
@@ -1329,7 +1344,7 @@ userCmd
 userCmd
   .command("reconcile-references")
   .description("Inspect or apply protection-aware managed user-reference repairs")
-  .option("--apply", "Apply exact managed USER-INBOX repairs under the notes lock")
+  .option("--apply", "Apply exact managed INBOX.USER repairs under the notes lock")
   .option("--json", "Emit the typed result as JSON")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
@@ -1406,7 +1421,7 @@ const activeCmd = program
 
 activeCmd
   .command("status")
-  .description("Enumerate in-flight work units and their status-file fields")
+  .description("Enumerate in-flight design units and their status-file fields")
   .option("--session-init", "Emit resolved path / null / candidate list for session-init")
   .option("--json", "Emit the typed result as JSON")
   .action(withInteractionContext(
@@ -1418,7 +1433,7 @@ activeCmd
 
 activeCmd
   .command("roster")
-  .description("Emit the cross-worktree in-flight work-unit roster (concurrency-advisory data input)")
+  .description("Emit the cross-worktree in-flight design-unit roster (concurrency-advisory data input)")
   .option("--json", "Emit the typed result as JSON")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
@@ -1429,7 +1444,7 @@ activeCmd
 
 activeCmd
   .command("in-flight")
-  .description("Emit the oracle-backed in-flight set — your work units and errands across worktrees and machines")
+  .description("Emit the oracle-backed in-flight set — your work items across worktrees and machines")
   .option("--json", "Emit the typed result as JSON")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
@@ -1451,11 +1466,11 @@ program
   .option("--current", "With tasks: render only the current task region")
   .option("--path", "Print the selected file's absolute path; refuse ref-only artifacts")
   .option("-e, --editor", "Open the selected real file in the configured editor; refuse ref-only artifacts")
-  .option("--for <slug>", "Select a work unit by current or former slug in the local store")
+  .option("--for <slug>", "Select a design unit by current or former slug in the local store")
   .addHelpText("after", [
     "",
     "Bare selection: tasks -> spec -> draft -> meta.",
-    "session-notes displays the work unit's meta, which holds session context.",
+    "session-notes displays the design unit's meta, which holds session context.",
     "View renders the projected file in this checkout when present, including",
     "uncommitted edits. Otherwise it renders the record from the local store.",
     "--path and --editor require the file to be present in this checkout.",
@@ -1489,7 +1504,7 @@ program
   .option("--errand [concern]", "Enter an isolated errand")
   .option("--next", "Proceed to the next action when the session permits")
   .option("--isolate", "Give an errand its own checkout")
-  .option("--start <slug>", "Assess a named work unit for launch")
+  .option("--start <slug>", "Assess a named design unit for launch")
   .option("--housekeep", "Enter inbox housekeeping")
   .option("--context", "Load context without discovering next work")
   .option("--answered <key=answer>", "Carry a recorded answer (repeatable)",
@@ -1507,7 +1522,7 @@ program
   .description("Inspect ARC state and checkout projection, or select a work, project, or session view")
   .argument(
     "[slug]",
-    "Work unit to inspect; omit for composite status",
+    "Design unit to inspect; omit for composite status",
   )
   .addOption(
     new Option(
@@ -1578,7 +1593,7 @@ const locus = program
 
 locus
   .command("release [slug]")
-  .description("Release the current checkout's work-item occupancy")
+  .description("Release the current checkout's design-unit occupancy")
   .action(withInteractionContext({}, async (_context, slug: string | undefined) => {
     await (await import("./handlers/locus-release.js")).handleLocusRelease(slug, locus.opts<LocusCliOptions>());
   }));
@@ -1586,7 +1601,7 @@ locus
 program
   .command("inbox <list>")
   .description("List entries in a personal, project, or work-item inbox")
-  .option("--target <slug>", "Filter the personal inbox by work-unit target")
+  .option("--target <slug>", "Filter the personal inbox by design-unit target")
   .option("--json", "Emit the typed inbox listing")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, list: string, opts: { target?: string; json?: boolean }) => {
     await (await import("./handlers/inbox.js")).handleInbox(list, opts, context);
@@ -1841,7 +1856,7 @@ const logCmd = program
 
 logCmd
   .command("standalone")
-  .description("Show off-WU standalone commits")
+  .description("Show standalone commits outside design units")
   .option("--since <date>", "Show commits after date (e.g., 2026-03-01)")
   .option("--author <name>", "Filter by author")
   .option("--limit <n>", "Maximum number of commits (default: 50)", parseInt)
@@ -2284,7 +2299,7 @@ reviewCmd
 
 reviewCmd
   .command("pre-publication <name>")
-  .description("Resolve one work unit's typed pre-publication review procedure as JSON")
+  .description("Resolve one design unit's typed pre-publication review procedure as JSON")
   .option("--self-review <state>", "Report completed author self-review: settled")
   .option("--change-set <file | ->", "Change-set routing facts as JSON; omitted routes as unestablished")
   .option(

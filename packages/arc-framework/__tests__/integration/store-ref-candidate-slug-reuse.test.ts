@@ -76,9 +76,9 @@ it("refuses from a free primary a Candidate no completed generation of its slug 
   await handleCandidateApplicabilityResolve("example", "-", undefined, { readText: async () => JSON.stringify(request),
     write: text => { output += text; }, setExitCode: () => undefined }, invocation);
   expect(JSON.parse(output)).toMatchObject({ state: "execution-unavailable", reason: "execution-failed",
-    detail: `No completed \`example\` work unit holds Candidate \`${request.candidateId}\`.`,
+    detail: `No completed \`example\` design unit holds Candidate \`${request.candidateId}\`.`,
     remedy: { argv: ["arc", "candidate", "applicability", "resolve", "example", "-"], stdin: request,
-      text: expect.stringContaining("Name the Candidate the work unit holds, then retry") } });
+      text: expect.stringContaining("Name the Candidate the design unit holds, then retry") } });
 
   expect(await resolveCandidateMutationGeneration(store, "example", "unowned", held[0]!)).toEqual(first);
   expect(await resolveCandidateMutationGeneration(store, "example", "unowned", held[1]!)).toEqual(second);

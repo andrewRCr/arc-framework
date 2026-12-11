@@ -16,7 +16,8 @@ function historicalCandidate(entry: HistoryEntry, workUnit: string): { record: C
   if (entry.content === null || entry.version === null) return null;
   const record = parseCandidateManagedRecord(entry.content);
   if (record === null || record.attestation.workUnit !== workUnit) {
-    throw new CandidateSupersessionResolutionError(`Candidate record at store version ${entry.version} is malformed or belongs to another work unit. `
+    throw new CandidateSupersessionResolutionError(
+      `Candidate record at store version ${entry.version} is malformed or belongs to another design unit. `
       + "Repair its record history, then retry the command.");
   }
   return { record, version: entry.version };

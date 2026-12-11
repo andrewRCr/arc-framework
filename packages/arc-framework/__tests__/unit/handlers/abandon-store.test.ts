@@ -41,7 +41,7 @@ describe("operational abandon handler", () => {
     await handleAbandon("demo", { yes: true });
     expect(state.error).not.toHaveBeenCalled(); expect(process.exitCode).toBeUndefined();
     expect(state.remote).not.toHaveBeenCalled(); expect(h.exec).not.toHaveBeenCalled(); expect(h.io.readFile).not.toHaveBeenCalled();
-    expect(state.note.mock.calls.some((call) => String(call[0]).includes("Integrating work unit dependent depends on demo"))).toBe(true);
+    expect(state.note.mock.calls.some((call) => String(call[0]).includes("Integrating design unit dependent depends on demo"))).toBe(true);
     expect(await h.store.read({ reference: h.meta.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   });
   it("keeps confirmation in the handler before any terminal mutation", async () => {
@@ -56,7 +56,7 @@ describe("operational abandon handler", () => {
     await h.seedMeta("dependent", { state: "Integrating", currentWorkflow: "integrate-work-unit", dependsOn: [SlugSchema.parse("demo")] });
     await handleAbandon("demo", { yes: true });
     expect(state.error).not.toHaveBeenCalled();
-    expect(state.note.mock.calls.some((call) => String(call[0]).includes("Integrating work unit dependent depends on renamed"))).toBe(true);
+    expect(state.note.mock.calls.some((call) => String(call[0]).includes("Integrating design unit dependent depends on renamed"))).toBe(true);
     expect(state.remote).not.toHaveBeenCalled(); expect(h.exec).not.toHaveBeenCalled();
   });
 

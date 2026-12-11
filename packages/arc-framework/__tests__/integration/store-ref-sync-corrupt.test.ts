@@ -73,7 +73,7 @@ describe("damaged sync refs in the default layout", () => {
         content: `${before.content}\nOwn pending work.\n`, placement: before.placement, provenance }));
     }
     const other = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
-    const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent local work.\n";
+    const content = "# Project Inbox\n\n## Inbox\n\nIndependent local work.\n";
     success(await h.b.store.write({ action: "put", reference: other, expected: null, content, provenance }));
     const kept = (await h.b.git(["rev-parse", h.home.ref])).stdout.trim();
     const clock = createRefClock(new Date(0), 0);

@@ -64,7 +64,9 @@ async function abandonmentSubject(ctx: Pick<AbandonContext, "executor" | "remova
   const entry = view.result.entries.find((item) => sameReference(item.reference, primary.reference));
   if (entry === undefined) throw new Error("The selected primary is absent from the complete lifecycle view.");
   if (entry.phase === "Integrating") return { status: "rejected" as const, reason: `Withdraw the PR with arc reopen ${entry.reference.owner.name} before abandonment.` };
-  if (entry.phase !== "Planning" && entry.phase !== "Active") return { status: "rejected" as const, reason: "Only a stub, Planning, or Active work unit can be abandoned." };
+  if (entry.phase !== "Planning" && entry.phase !== "Active") return {
+    status: "rejected" as const, reason: "Only a stub, Planning, or Active design unit can be abandoned.",
+  };
   if (params.confirmed !== true) return { status: "rejected" as const, reason: "Abandonment requires explicit --yes confirmation." };
   const exec = ctx.executor.exec;
   const checkout = exec === undefined ? null : await findWorkUnitHoldingCheckout({ cwd: ctx.executor.cwd, exec, locusPorts: ctx.executor.locusPorts, store }, primary);

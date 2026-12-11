@@ -102,7 +102,8 @@ export async function runRenameCommand(
   params: { sourceSlug: string; targetSlug: string; settleMove?: string; cohort?: boolean },
 ): Promise<RunRenameResult> {
   if (params.cohort === true && params.settleMove !== undefined) {
-    return { status: "rejected", reason: "`--cohort` renames a cohort and `--settle-move` settles a work unit's checkout move; pass only one." };
+    return { status: "rejected", reason: "`--cohort` renames a cohort and `--settle-move` settles a design unit's "
+      + "checkout move; pass only one." };
   }
   if (params.settleMove !== undefined) return settleStoreRenameMove(command, params, params.settleMove);
   if (command.store !== undefined && usesOffBranchState(command.store)) return runRename({
@@ -135,7 +136,7 @@ async function runInRepoRenameCommand(
           readSubmissionBoundary(command.cwd, plan.sourceSlug, { store: command.store, exec }),
         ]);
         if (candidate !== null || boundary !== null) {
-          throw new Error("A work unit with Candidate publication state cannot be renamed.");
+          throw new Error("A design unit with Candidate publication state cannot be renamed.");
         }
       }
       await command.onPreparedAdvisories?.(plan.coordinationAdvisories);
@@ -152,7 +153,7 @@ async function runInRepoRenameCommand(
         baseBranch: command.baseBranch,
       });
       if (expandedInFlight.candidateExpansion.status !== "complete") {
-        throw new Error("Could not completely expand remote work-unit candidates.");
+        throw new Error("Could not completely expand remote design-unit candidates.");
       }
       const composed = await resolveComposedLifecycleIndex({
         cwd: command.cwd,
@@ -474,7 +475,7 @@ async function resolveSubjectShape(
   composed: Awaited<ReturnType<typeof resolveComposedLifecycleIndex>>,
 ): Promise<RenameSubjectShape> {
   if (entry.location === "planned" || entry.location === "provisional") return "stub";
-  if (branch === null) throw new Error(`work unit ${resolvedSlug} has no branch identity`);
+  if (branch === null) throw new Error(`design unit ${resolvedSlug} has no branch identity`);
   const byBranch = await resolveWorktreePathsByBranch(command.io.exec);
   const holding = composed.worktreePathBySlug.get(resolvedSlug) ?? byBranch.get(branch);
   if (holding === undefined) throw new Error(`cannot resolve the checkout holding ${branch}`);
@@ -496,10 +497,10 @@ function branchPair(
   shape: RenameSubjectShape,
 ): Pick<RenamePlan, "oldBranch" | "newBranch"> {
   if (shape === "stub") return { oldBranch: null, newBranch: null };
-  if (branch === null) throw new Error("started work-unit rename requires a branch");
+  if (branch === null) throw new Error("started design-unit rename requires a branch");
   const expectedSuffix = `/${resuming ? newSlug : oldSlug}`;
   if (!branch.endsWith(expectedSuffix)) {
-    throw new Error(`work-unit branch does not end with ${expectedSuffix}: ${branch}`);
+    throw new Error(`design-unit branch does not end with ${expectedSuffix}: ${branch}`);
   }
   const prefix = branch.slice(0, -expectedSuffix.length);
   return { oldBranch: `${prefix}/${oldSlug}`, newBranch: `${prefix}/${newSlug}` };
@@ -515,7 +516,7 @@ function renameDirectories(
   if (entry.location === "active") return { sourceDir: currentDir, resultDir: currentDir };
   const currentSlug = resuming ? newSlug : oldSlug;
   if (basename(currentDir) !== currentSlug) {
-    throw new Error(`backlog work-unit directory does not match its slug: ${currentDir}`);
+    throw new Error(`backlog design-unit directory does not match its slug: ${currentDir}`);
   }
   const parent = dirname(currentDir).replaceAll("\\", "/");
   return {
@@ -552,6 +553,6 @@ function escapeRegExp(value: string): string {
 }
 
 function renameCommitSubject(sourceSlug: string, targetSlug: string): string {
-  const descriptive = `chore(work-unit): rename ${sourceSlug} to ${targetSlug}`;
-  return descriptive.length <= 72 ? descriptive : "chore(work-unit): rename work unit identity";
+  const descriptive = `chore(design-unit): rename ${sourceSlug} to ${targetSlug}`;
+  return descriptive.length <= 72 ? descriptive : "chore(design-unit): rename design unit identity";
 }

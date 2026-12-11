@@ -110,7 +110,8 @@ export async function runActivate(
   if (nextTask === undefined) return { status: "rejected", reason: "Activation requires --task; supply the first task before activating." };
   const slug = SlugSchema.safeParse(name);
   if (!slug.success) {
-    return { status: "rejected", reason: `\`${name}\` is not a planning WU in \`active/\` — nothing to activate.` };
+    return { status: "rejected",
+      reason: `\`${name}\` is not a planning design unit in \`active/\` — nothing to activate.` };
   }
   const metaPath = resolveArcPath({
     kind: "work-unit-artifact",
@@ -123,10 +124,12 @@ export async function runActivate(
   try {
     record = parseMetaRecord(await ctx.indexFs.readFile(join(ctx.cwd, metaPath)));
   } catch {
-    return { status: "rejected", reason: `\`${name}\` is not a planning WU in \`active/\` — nothing to activate.` };
+    return { status: "rejected",
+      reason: `\`${name}\` is not a planning design unit in \`active/\` — nothing to activate.` };
   }
   if (record.state !== "Planning") {
-    return { status: "rejected", reason: `\`${name}\` is not a planning WU in \`active/\` — nothing to activate.` };
+    return { status: "rejected",
+      reason: `\`${name}\` is not a planning design unit in \`active/\` — nothing to activate.` };
   }
 
   const branch = record.branch;
@@ -141,7 +144,7 @@ export async function runActivate(
   if (reconcile.status === "conflict") {
     return {
       status: "rejected",
-      reason: `Cannot activate \`${name}\`: current-WU reconcile refused (${reconcile.reason}).`,
+      reason: `Cannot activate \`${name}\`: current design-unit reconcile refused (${reconcile.reason}).`,
     };
   }
   const applied = await ctx.currentWuReconcile.apply(reconcile.prepared);
@@ -188,7 +191,8 @@ export async function runDeactivate(
   const { name } = params;
   const slug = SlugSchema.safeParse(name);
   if (!slug.success) {
-    return { status: "rejected", reason: `\`${name}\` is not an active WU in \`active/\` — nothing to deactivate.` };
+    return { status: "rejected",
+      reason: `\`${name}\` is not an active design unit in \`active/\` — nothing to deactivate.` };
   }
   const metaPath = resolveArcPath({
     kind: "work-unit-artifact",
@@ -201,7 +205,8 @@ export async function runDeactivate(
   try {
     record = parseMetaRecord(await ctx.indexFs.readFile(join(ctx.cwd, metaPath)));
   } catch {
-    return { status: "rejected", reason: `\`${name}\` is not an active WU in \`active/\` — nothing to deactivate.` };
+    return { status: "rejected",
+      reason: `\`${name}\` is not an active design unit in \`active/\` — nothing to deactivate.` };
   }
 
   const branch = record.branch;

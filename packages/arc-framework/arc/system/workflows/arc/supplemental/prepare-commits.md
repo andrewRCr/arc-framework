@@ -46,7 +46,7 @@ updates to a final `docs(...): update [doc] for Tasks X.Y-X.Z` commit after the 
 
 - **Applies** when multiple independent code tasks each justify edits to one shared doc that
   would otherwise tangle across the code commits.
-- **Does NOT apply** to pure-docs WUs where the docs ARE the work (audits, restructures, writing
+- **Does NOT apply** to pure-docs design units where the docs ARE the work (audits, restructures, writing
   sweeps). Commit groupings follow § Granularity guidance below.
 - **Does NOT apply** to task list or meta updates. These are ARC state, saved with `arc save` and
   never committed — see § Granularity guidance.

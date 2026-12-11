@@ -30,7 +30,7 @@ export async function createStoreReconcilePrepareContext(checkoutRoot: string, s
   const acquired = await acquireLifecycleRecords(store, selected.result.reference);
   if (acquired.status === "refused") return acquired;
   const primary = acquired.result.find((record) => record.reference.kind === "work-item/meta");
-  if (primary === undefined) throw new Error("The acquired work-unit group lacks its primary");
+  if (primary === undefined) throw new Error("The acquired design-unit group lacks its primary");
   const byPath = new Map<string, StoreRecord>();
   for (const record of acquired.result) {
     const path = await lifecycleRecordPath(checkoutRoot, primary, record);

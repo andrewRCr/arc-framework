@@ -178,7 +178,7 @@ it("does not fall back to checkout acquisition when off-branch work-unit authori
   await writeFile(h.localCandidatePath, h.authoritative.content);
   const result = await projectCheckoutSubjectMeta({ ...h.options, workUnit: undefined, candidates: [{ kind: "read",
     name: "meta-demo.md", path: join(h.options.cwd, ".arc/active/meta-demo.md"), text: h.meta.content }] });
-  expect(result).toMatchObject({ kind: "unresolved", code: "subject-unresolved", message: expect.stringMatching(/work-unit authority.*retry/iu) });
+  expect(result).toMatchObject({ kind: "unresolved", code: "subject-unresolved", message: expect.stringMatching(/design-unit authority.*retry/iu) });
 });
 
 it("retains the selected generation when reading pending Candidate fix authority", async () => {

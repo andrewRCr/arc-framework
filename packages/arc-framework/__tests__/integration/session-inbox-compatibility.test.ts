@@ -17,7 +17,7 @@ it("counts and reminds valid in-repository captures despite another malformed en
   await exec("git", ["config", "arc.identity", "alice"]);
   await exec("git", ["config", "arc.role", "maintainer"]);
   const personal = join(cwd, ".arc", "user", "alice"); await mkdir(personal, { recursive: true });
-  const path = join(personal, "USER-INBOX.md");
+  const path = join(personal, "INBOX.USER.md");
   const content = "## Errand\n\n### **Valid capture**\n- _Created:_ `2026-10-16`\n- _Remind:_ `true`\n\nKeep this pending.\n\n### Missing bold title\n- _Created:_ `2026-10-16`\n- _Remind:_ `true`\n\nRepair this block.\n\n## Work Unit\n";
   await writeFile(path, content);
   const store = inRepoStore(createDefaultStorePorts({ checkoutRoot: cwd, exec }));

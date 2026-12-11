@@ -1,13 +1,20 @@
 /** Git and filesystem selection boundaries for repository Markdown operations. */
 
-import { isAbsolute, join, relative, sep } from "node:path";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
 
 import { UserFacingError } from "../errors.js";
 import type { GitExec } from "../git/index.js";
 import { isGitProcessError } from "../git/process-error.js";
 import { resolveCheckoutGitDir, resolveGitCommonDir } from "../git/exec.js";
 import { ArcError, type ManagedPath } from "../kernel/index.js";
+import { SlugSchema } from "../kernel/index.js";
+import { resolveArcPath } from "../layout/index.js";
 import { isMarkdownPathExcluded, validateMarkdownPath } from "./authority.js";
+
+/** The personal inbox's laid file name, which the selection excludes. */
+const PERSONAL_INBOX_FILE = basename(resolveArcPath({
+  kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse("person") },
+}));
 
 /** Canonical repository Markdown selection mirrored by the root markdownlint config. */
 export const MARKDOWN_SELECTION = {
@@ -20,6 +27,7 @@ export const MARKDOWN_SELECTION = {
     ".arc/completed/**",
     ".arc/user/**/WORKING-MEMORY.md",
     ".arc/user/**/USER-INBOX.md",
+    `.arc/user/**/${PERSONAL_INBOX_FILE}`,
     ".arc/**/temp-*.md",
     "arc/**",
   ],

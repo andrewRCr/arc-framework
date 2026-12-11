@@ -40,7 +40,7 @@ it.each([1, 2] as const)("carries format %s consistently through the session env
   const boundary = version === 1 ? original : { ...fields, schemaVersion: 2 };
   const cursor = { status: "no-open-task" };
   const loadSet = { ...owned.context.loadSet, entries: owned.context.loadSet.entries.map(entry =>
-    entry.path.endsWith("/process-task-loop.md") ? { ...entry, path: ".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md" } : entry) };
+    entry.path.endsWith("/process-task-loop.md") ? { ...entry, path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md" } : entry) };
   const context = { ...owned.context, sessionType: "prepublication", workflow: "prepare-work-unit",
     integrationBoundary: boundary, taskCursor: cursor, workUnitStage: undefined, loadSet };
   const input = { ...captured, taskCursor: { ok: true, value: cursor }, loadSet: { ok: true, value: loadSet },

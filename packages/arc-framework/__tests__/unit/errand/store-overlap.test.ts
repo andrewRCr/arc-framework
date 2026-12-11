@@ -39,7 +39,7 @@ it("reports another active work item's state target without code probes and supp
   const h = createLifecycleHarness(); const caller = await h.seedMeta("caller"); await h.seedMeta("other", { state: "Planning", currentWorkflow: "draft-design" });
   const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] }]);
   const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", teamMode: false, baseBranch: "main",
-    projectId: async () => "project", readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }), targetPaths: [".arc/active/meta-other.md", ".arc/user/alice/USER-INBOX.md", ".arc/backlog/ATOMIC-INBOX.md", ".arc/user/alice/WORKING-MEMORY.md"] });
+    projectId: async () => "project", readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }), targetPaths: [".arc/active/meta-other.md", ".arc/user/alice/INBOX.USER.md", ".arc/backlog/INBOX.PROJECT.md", ".arc/user/alice/WORKING-MEMORY.md"] });
   expect(result.result).toEqual({ overlaps: [{ workItem: "other", remoteOnly: false, matchedPaths: [".arc/active/meta-other.md"] }] });
 });
 it("excludes the calling marker's work-item identity, even with no branch", async () => {

@@ -1603,7 +1603,7 @@ function branchResidueWarning(branch: string): InFlightWarning {
   return warning({
     code: "branch-residue",
     branch,
-    rendered: `Branch \`${branch}\` has no errand record or active work-unit meta; cleanup may be required.`,
+    rendered: `Branch \`${branch}\` has no errand record or active design-unit meta; cleanup may be required.`,
   });
 }
 

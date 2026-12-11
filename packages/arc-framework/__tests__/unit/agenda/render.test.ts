@@ -23,7 +23,7 @@ describe("agenda locus and invocation narration", () => {
     const value = createAgendaFixtureInput(await sessionInitFixture(), { signals: { seed: "Fresh concern", next: true, start: "target" } });
     const steps = compileUnconsumedSignals(value, { seed: true });
     expect(steps).toEqual([
-      { type: "note", surface: "unconsumed-signal", text: "--next auto-proceeds only a work-unit resume." },
+      { type: "note", surface: "unconsumed-signal", text: "--next auto-proceeds only a design-unit resume." },
       { type: "note", surface: "unconsumed-signal", text: "Run arc-session --start 'target' on its own to vet that launch." },
     ]);
   });

@@ -96,8 +96,8 @@ async function fixture(project = true, vehicle: "errand" | "work-unit" = "errand
     { match: ["rev-parse", "--verify", `${head}^{commit}`], responses: [{ stdout: head }] },
     { match: ["merge-base", "--all", head, base], responses: [{ stdout: base }] },
     { match: ["merge-base", "--all", "refs/heads/main", head], responses: [{ stdout: base }] },
-    { match: ["diff", "--cached", "--name-only", "-z", base, "--"], responses: [{ stdout: "" }] },
-    { match: ["diff", "--name-only", "-z", base, head, "--"], responses: [{ stdout: "" }] },
+    { match: ["diff", "--cached", "--name-only", "--no-renames", "-z", base, "--"], responses: [{ stdout: "" }] },
+    { match: ["diff", "--name-only", "--no-renames", "-z", base, head, "--"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [() => ({ stdout: currentHead })] },
     { match: ["rev-parse", "--verify", "refs/heads/main"], responses: [{ stdout: base }] },
     { match: ["merge-base", "--all", base, head], responses: [{ stdout: base }] },
@@ -320,7 +320,7 @@ it("reports missing project identity and resolves normally after repair", async 
 it("names the ways to get a review vehicle and resolves normally after marker repair", async () => {
   const h = await fixture();
   await unlink(resolveWorktreeMarkerPath(h.cwd));
-  expect(await h.resolve()).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("work unit or Errand") },
+  expect(await h.resolve()).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("work item") },
     remedy: { text: expect.stringContaining("arc errand open"), argv: ["arc", "review", "frontline", "resolve", "-"],
       stdin: h.request("skip") } });
   await h.occupy("chore/repair", { kind: "errand", slug: "repair", claimId: h.claimId });

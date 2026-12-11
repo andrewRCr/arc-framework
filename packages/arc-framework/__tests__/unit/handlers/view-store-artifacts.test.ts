@@ -34,8 +34,8 @@ const cases: { kind: ViewKind; project?: boolean; path: string }[] = [
   { kind: "design", path: ".arc/active/spec-demo-rfc.md" },
   { kind: "cohort", path: ".arc/backlog/planned/group/cohort-group.md" },
   { kind: "working-memory", path: ".arc/user/alice/WORKING-MEMORY.md" },
-  { kind: "inbox", path: ".arc/user/alice/USER-INBOX.md" },
-  { kind: "inbox", project: true, path: ".arc/backlog/ATOMIC-INBOX.md" },
+  { kind: "inbox", path: ".arc/user/alice/INBOX.USER.md" },
+  { kind: "inbox", project: true, path: ".arc/backlog/INBOX.PROJECT.md" },
 ];
 it.each(cases)("opens $kind (project=$project) at the selected record's projected path", async ({ kind, project = false, path }) => {
   const f = await fixture();

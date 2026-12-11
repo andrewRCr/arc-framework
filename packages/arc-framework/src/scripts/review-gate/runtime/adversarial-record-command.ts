@@ -27,11 +27,14 @@ export async function recordApprovedAdversarialPass(request: ReviewAdversarialRe
     throw new AdversarialRecordError("unsupported", "Adversarial pass records require off-branch state.",
       { text: adversarialRecordStep(request.activity, request.workUnit) });
   }
-  const primary = requireRead(input.store, await readWorkUnit(input.store, request.workUnit), `Work unit \`${request.workUnit}\`: `);
-  if (primary.conflicts.length > 0) throw new AdversarialRecordError("corrupt-state", "Resolve the work unit's metadata conflicts, then retry.");
+  const primary = requireRead(input.store, await readWorkUnit(input.store, request.workUnit),
+    `Design unit \`${request.workUnit}\`: `);
+  if (primary.conflicts.length > 0)
+    throw new AdversarialRecordError("corrupt-state", "Resolve the design unit's metadata conflicts, then retry.");
   const owner = primary.reference.owner;
   if (input.workItem !== undefined && !sameOwner(input.workItem, owner)) {
-    throw new AdversarialRecordError("invalid-input", "The requested slug and selected work-item generation differ. Select the matching work unit, then retry.");
+    throw new AdversarialRecordError("invalid-input", "The requested slug and selected work-item generation differ."
+      + " Select the matching design unit, then retry.");
   }
   const code = request.activity === "verification" || request.activity === "criteria";
   if (code) await requireCheckoutHolds(input.store, options.cwd, owner, request.workUnit);
@@ -56,14 +59,16 @@ async function requireCheckoutHolds(store: Store, cwd: string, owner: OwnerIdent
   const current = await resolveCurrentWorkUnit({ cwd, store });
   if (current.status === "resolved" && sameOwner(current.candidate.reference.owner, owner)) return;
   if (current.status !== "resolved" && current.warnings.length > 0) {
-    throw new AdversarialRecordError("corrupt-state", `This checkout's work-unit claim could not be read. ${current.warnings.join(" ")}`);
+    throw new AdversarialRecordError("corrupt-state",
+      `This checkout's design-unit claim could not be read. ${current.warnings.join(" ")}`);
   }
   if (current.status === "ambiguous") {
-    throw new AdversarialRecordError("corrupt-state", "This checkout's claim names more than one work unit ("
+    throw new AdversarialRecordError("corrupt-state", "This checkout's claim names more than one design unit ("
       + `${current.candidates.map(({ reference }) => `\`${reference.owner.name}\``).join(", ")}). Repair the checkout's claim, then retry.`);
   }
-  throw new AdversarialRecordError("invalid-input", `This checkout does not hold work unit \`${workUnit}\`, so its HEAD is not `
-    + `that work unit's code. Run the command from work unit \`${workUnit}\`'s checkout, then retry.`);
+  throw new AdversarialRecordError("invalid-input",
+    `This checkout does not hold design unit \`${workUnit}\`, so its HEAD is not `
+    + `that design unit's code. Run the command from design unit \`${workUnit}\`'s checkout, then retry.`);
 }
 
 // Absence and a slug naming an Errand are the caller's input to correct; a stored record that does not decode, and every

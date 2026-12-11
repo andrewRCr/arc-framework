@@ -34,7 +34,7 @@ it("withholds session reconciliation without a marker and resumes after its bind
   expect(await removeWorktreeMarkerGeneration(cwd, generation.bytes)).toEqual({ kind: "removed" });
   const op = { slug: "example", metaPath: "stale-path.md", checkoutPath: cwd };
   expect(await runCurrentWuReconcileSessionProbe({ store: h.store }, op)).toMatchObject({ status: "unavailable",
-    condition: expect.stringContaining("does not hold an active work-unit claim"),
+    condition: expect.stringContaining("does not hold an active design-unit claim"),
     actions: [{ text: expect.stringMatching(/Inspect arc locus.*repair.*retry/isu) }] });
   await writeWorktreeMarker(cwd, generation.marker);
   expect(await runCurrentWuReconcileSessionProbe({ store: h.store }, op)).toMatchObject({ status: "clean", slug: "example" });

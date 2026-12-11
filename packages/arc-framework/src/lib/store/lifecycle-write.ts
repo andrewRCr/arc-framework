@@ -25,7 +25,7 @@ export async function readWorkUnitTaskList(store: Pick<Store, "read">, owner: Ow
   if (read.status !== "refused" || read.refusal.code !== "not-found") return read;
   return { status: "refused", refusal: {
     ...read.refusal, reference,
-    condition: `The task-list record for work unit \`${owner.name}\` is missing.`,
+    condition: `The task-list record for design unit \`${owner.name}\` is missing.`,
     remedy: { text: `Restore or recreate the task list for \`${owner.name}\`, then retry.` },
   } };
 }
@@ -42,10 +42,11 @@ export async function readWorkUnit(store: Pick<Store, "lookup" | "read">, slug: 
   if (lookup.status === "refused") return lookup;
   if (lookup.result.reference.kind !== "work-item/meta") return { status: "refused", refusal: {
     code: "record-malformed", class: "recoverable", reference: lookup.result.reference, rule: "lifecycle.work-unit",
-    condition: `\`${slug}\` resolves to ${lookup.result.reference.kind === "cohort/document" ? "a cohort" : "an Errand"} rather than a work unit.`,
+    condition: `\`${slug}\` resolves to `
+      + `${lookup.result.reference.kind === "cohort/document" ? "a cohort" : "an Errand"} rather than a design unit.`,
     remedy: { text: lookup.result.reference.kind === "cohort/document"
-      ? `Use the cohort's own commands for \`${slug}\`, or name a work unit.`
-      : `Use the Errand verb for \`${slug}\`, or name a work unit.` },
+      ? `Use the cohort's own commands for \`${slug}\`, or name a design unit.`
+      : `Use the Errand verb for \`${slug}\`, or name a design unit.` },
   } };
   return store.read({ reference: lookup.result.reference });
 }
@@ -56,7 +57,7 @@ export function readLifecycleMetaFields(record: StoreRecord): StoreResult<Parsed
   if (parsed.success) return { status: "ok", result: parsed.data };
   return { status: "refused", refusal: { code: "record-malformed", class: "recoverable", reference: record.reference,
     rule: "lifecycle.meta-fields", condition: `Metadata fields for \`${record.reference.owner.name}\` could not be read.`,
-    remedy: { text: "Repair the work unit's metadata fields, then retry." } } };
+    remedy: { text: "Repair the design unit's metadata fields, then retry." } } };
 }
 
 /** Convert backend-assigned read placement into the caller's write coordinates.
@@ -136,7 +137,7 @@ export function flatWorkUnitMetaPath(record: StoreRecord, override?: ReadPlaceme
 }
 function metaReportCoordinates(record: StoreRecord, override?: ReadPlacement | WritePlacement) {
   const selected = override ?? record.placement;
-  if (selected === undefined) throw new Error("A work-unit meta has no placement");
+  if (selected === undefined) throw new Error("A design-unit meta has no placement");
   if (selected.kind === "completed" && !("sequence" in selected)) throw new Error("A completed meta's report path requires its assigned archive sequence");
   const placement = WorkUnitReadPlacementSchema.parse(selected);
   const cohort = selected.kind === "backlog" ? ParsedMetaRecordSchema.parse(record.fields).cohort : null;

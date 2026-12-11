@@ -677,7 +677,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     });
     expect(closeout.taskCursor).toEqual({ ok: true, value: { status: "no-open-task" } });
     expect(closeout.loadSet?.value?.entries).toContainEqual({
-      path: ".arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md",
+      path: ".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md",
       readMode: { kind: "full" },
     });
     expect(closeout.loadSet?.value?.entries.map((entry) => entry.path))
@@ -791,7 +791,7 @@ describe("session-init E2E — sessionType across type variants", () => {
       },
     ]));
     expect(envelope.loadSet?.value?.entries.map((entry) => entry.path))
-      .not.toContain(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md");
+      .not.toContain(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md");
 
     const audited = await runArc(["recover", "audit", "--json"], tmpDir);
     expect(audited.exitCode, audited.stdout + audited.stderr).toBe(0);
@@ -867,7 +867,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     });
     expect(envelope.taskCursor).toEqual({ ok: true, value: { status: "no-open-task" } });
     expect(envelope.loadSet?.value?.entries).toContainEqual({
-      path: ".arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md",
+      path: ".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md",
       readMode: { kind: "full" },
     });
     expect(envelope.loadSet?.value?.entries.map((entry) => entry.path))
@@ -1018,7 +1018,7 @@ describe("session-init E2E — sessionType across type variants", () => {
 
   it("keeps sessionType=execution when Active narration begins with integrate-work-unit", async () => {
     await seedBoundWorkUnit(tmpDir, "technical/foo", "foo", singletonTaskListFixture("Write unit tests"), {
-      nextAction: "integrate-work-unit Step 7 — push and create PR",
+      nextAction: "integrate-design-unit Step 7 — push and create PR",
     });
 
     const result = await runArc(["status", "--session-init", "--json"], tmpDir);
@@ -1032,7 +1032,7 @@ describe("session-init E2E — sessionType across type variants", () => {
 
   it("carries the typed Candidate resume locus through session initialization", async () => {
     await seedBoundWorkUnit(tmpDir, "technical/foo", "foo",
-      taskListFixture("Complete verification").replace("`[ ]`", "`[x]`"), { nextAction: "archive-work-unit Step 1" });
+      taskListFixture("Complete verification").replace("`[ ]`", "`[x]`"), { nextAction: "archive-design-unit Step 1" });
     await writeFile(join(tmpDir, "reviewed.txt"), "attested implementation\n");
     await git(tmpDir, ["add", "reviewed.txt"]);
     const attested = await runArc(["attest", "foo", "--json"], tmpDir);
@@ -1060,7 +1060,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     try {
       await seedBoundWorkUnit(tmpDir, "technical/large-candidate", "large-candidate",
         singletonTaskListFixture("Complete verification").replace("`[ ]`", "`[x]`"),
-        { nextAction: "archive-work-unit Step 1" });
+        { nextAction: "archive-design-unit Step 1" });
       const fixtureDir = join(tmpDir, "large-candidate");
       await mkdir(fixtureDir, { recursive: true });
       await Promise.all(Array.from({ length: 400 }, async (_unused, index) => {

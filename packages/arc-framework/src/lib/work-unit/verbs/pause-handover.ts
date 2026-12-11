@@ -38,7 +38,7 @@ export async function runPause(ctx: PauseHandoverContext, params: PauseParams): 
   if (record.placement?.kind === "backlog") return { status: "rejected", reason: `A stub is not in flight; use arc start ${params.name} before pausing it.`,
     remedy: { text: "Start the stub before pausing.", argv: ["arc", "start", params.name] } };
   if (record.placement?.kind !== "active" || (fields.state !== "Planning" && fields.state !== "Active")) {
-    return { status: "rejected", reason: "Only Planning or Active work units can be paused." };
+    return { status: "rejected", reason: "Only Planning or Active design units can be paused." };
   }
   const prepared = preparePause(fields.pause, params, ctx.now?.() ?? new Date());
   if (prepared.status === "rejected") return prepared;
@@ -77,7 +77,11 @@ function requestedWait(params: PauseParams, previous: MetaPause["waitsOn"]): Met
  * @returns Resumption or an actionable refusal.
  */
 export async function runResumePaused(ctx: PauseHandoverContext, params: { name: string }): Promise<ResumePausedResult> {
-  if (ctx.store === undefined || !usesOffBranchState(ctx.store)) return { status: "rejected", code: "unsupported", reason: `arc resume of a paused work unit is unsupported before the storage flip. ${resumeParkedStep(params.name)}` };
+  if (ctx.store === undefined || !usesOffBranchState(ctx.store)) return {
+    status: "rejected", code: "unsupported",
+    reason: "arc resume of a paused design unit is unsupported before the storage flip. "
+      + resumeParkedStep(params.name),
+  };
   const read = await readWorkUnit(ctx.store, params.name);
   if (read.status === "refused") return { status: "rejected", reason: read.refusal.condition, refusal: read.refusal };
   const record = read.result;
@@ -104,7 +108,7 @@ export async function runHandover(ctx: PauseHandoverContext & { identity: string
   if (parsed.status === "refused") return { status: "rejected", reason: parsed.refusal.condition, refusal: parsed.refusal, remedy: parsed.refusal.remedy };
   const previousOwner = parsed.result.owner ?? "";
   if (previousOwner !== identity.data) return { status: "rejected", reason: previousOwner === ""
-    ? `Work unit ${params.name} has no recorded Owner; resolve its ownership before retrying handover.`
+    ? `Design unit ${params.name} has no recorded Owner; resolve its ownership before retrying handover.`
     : `Only Owner ${previousOwner} can hand over ${params.name}; ask them to run arc handover ${params.name} --to ${owner.data}.` };
   const report = await sharingReport(ctx, record);
   const blocked = handoverSharingRefusal(report);

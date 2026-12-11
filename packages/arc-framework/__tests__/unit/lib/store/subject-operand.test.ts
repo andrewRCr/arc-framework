@@ -37,7 +37,7 @@ it.each(cells)("$typeRule applies its type rule to $kind", async ({ typeRule, ki
       return;
     }
     expect(result.refusal).toMatchObject({ code: "record-malformed", rule: `identity.${typeRule}-subject`, reference: record.reference });
-    expect(result.refusal.remedy.text).toContain(kind === "work-item/record" ? `arc errand close ${uid(record)}` : "work-unit");
+    expect(result.refusal.remedy.text).toContain(kind === "work-item/record" ? `arc errand close ${uid(record)}` : "design-unit");
   }
   if (result.status === "unselected") expect(result.condition).toContain(uid(record));
 });

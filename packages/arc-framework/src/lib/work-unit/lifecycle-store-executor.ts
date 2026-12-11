@@ -78,7 +78,8 @@ async function selectTransitionSubject(store: Store, params: { verb: Verb; slug:
   const slug = basis?.reference.owner.name ?? params.slug;
   const entry = basis === undefined ? undefined : view.entries.find(candidate => sameReference(candidate.reference, basis.reference));
   if (basis !== undefined && (entry === undefined || entry.version !== basis.version)) return {
-    status: "rejected", stage: "store", message: `The work unit changed during transition preparation; retry arc ${verb} ${slug}.`,
+    status: "rejected", stage: "store",
+    message: `The design unit changed during transition preparation; retry arc ${verb} ${slug}.`,
   };
   const selectedPosition = await selectTransitionPosition(store, inputs, slug, entry);
   if ("status" in selectedPosition) return selectedPosition;
@@ -217,11 +218,13 @@ async function selectPrimary(store: Store, slug: string, creation: Extract<Mutat
   let primary = supplied;
   if (creation !== undefined) {
     if (primary !== undefined || creation.reference.kind !== "work-item/meta" || creation.reference.owner.name !== slug
-      || creation.expected !== null) return { status: "rejected", stage: "inputs", message: "Creation must name the selected work unit's absent meta." };
+      || creation.expected !== null) return { status: "rejected", stage: "inputs",
+      message: "Creation must name the selected design unit's absent meta." };
   } else {
     if (primary !== undefined && (primary.reference.kind !== "work-item/meta"
       || (primary.reference.owner.name !== slug && !primary.aliases?.some(alias => alias === slug)))) {
-      return { status: "rejected", stage: "inputs", message: "The prepared primary does not belong to the selected work unit." };
+      return { status: "rejected", stage: "inputs",
+        message: "The prepared primary does not belong to the selected design unit." };
     }
     const read = primary === undefined ? await readWorkUnit(store, slug) : await store.read({ reference: primary.reference });
     if (read.status === "refused") return { status: "rejected", stage: "store", message: read.refusal.condition, refusal: read.refusal };

@@ -24,8 +24,8 @@ This workflow runs once after init — for ongoing health checks, use `/arc-veri
 
 Confirm that `.arc/` was created at the repo root with the expected structure:
 
-- `active/` — Current work tracking (per-WU meta files, task lists). Created
-  lazily at first work unit activation; absent immediately after init.
+- `active/` — Current work tracking (meta files and task lists for each design unit). Created
+  lazily at first design unit activation; absent immediately after init.
 - `backlog/` — Future work pipeline (backlog stubs and drafts) · only with `pm.mode: arc-in-git`. Projected once the
   first stub or the project inbox exists; absent immediately after init.
 - `reference/` — Constitutional documents, strategies, ADRs
@@ -33,7 +33,7 @@ Confirm that `.arc/` was created at the repo root with the expected structure:
 
 ### Verify Session State
 
-No work unit exists yet. ARC creates a work unit's records, its meta among them, with the work unit, not at
+No design unit exists yet. ARC creates a design unit's records, its meta among them, with the unit, not at
 init.
 
 Run `arc status --json` to project your personal records, then confirm the bootstrap entry that `arc init` seeded
@@ -61,8 +61,8 @@ settings for that agent platform.
 ### User Workspace
 
 Setup seeds the working-memory and personal-inbox records. After the status command, confirm `WORKING-MEMORY.md`
-and `USER-INBOX.md` are projected into your gitignored `.arc/user/{identity}/` workspace. Read personal captures with
-`arc inbox personal`. A work unit's session context lives in its meta, written at session handoff.
+and `INBOX.USER.md` are projected into your gitignored `.arc/user/{identity}/` workspace. Read personal captures with
+`arc inbox personal`. A design unit's session context lives in its meta, written at session handoff.
 
 Confirm identity is set:
 
@@ -205,7 +205,7 @@ These choices are independently selectable and default off. Configure only the l
   checks; without it the lane stops after a pass approves material fixes. Hosted sources run complete passes first
   or after a converged look.
 - **Draft-state merge lock** — set `merge.lock: draft` in project config (or leave `none`) when you want
-  `arc merge lock` / draft-PR structural hold semantics. Opens work-unit PRs locked (draft) and releases only at
+  `arc merge lock` / draft-PR structural hold semantics. Opens design-unit PRs locked (draft) and releases only at
   the lifecycle-ready exact-head interlock; the integration interlock remains the merge authority. See the
   [Draft-State Merge Lock][draft-state-merge-lock] section. Config opt-in only — no install ceremony.
 
@@ -242,7 +242,7 @@ Confirm that `arc init` set up the local environment:
 - **Identity** — `git config arc.identity` is set. This determines your personal
   workspace directory (`user/{identity}/`).
 - **User workspace** — setup seeds any missing personal records. Run `arc status --json` to project them, then
-  confirm `WORKING-MEMORY.md` and `USER-INBOX.md` in `.arc/user/{identity}/`.
+  confirm `WORKING-MEMORY.md` and `INBOX.USER.md` in `.arc/user/{identity}/`.
 
 ### Configuration Review
 

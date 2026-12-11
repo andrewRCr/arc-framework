@@ -167,7 +167,7 @@ it("raises a branch link naming absent work-unit metadata from the live claim ma
   const refused = readLiveErrandClaimId(input, h.claimId);
   await expect(refused).rejects.toBeInstanceOf(ReviewOwnerSelectionError);
   await expect(refused).rejects.toMatchObject({ code: "corrupt-state",
-    condition: expect.stringMatching(/linked work-unit metadata is missing/u) });
+    condition: expect.stringMatching(/linked design-unit metadata is missing/u) });
   dangling = false;
   expect(await readLiveErrandClaimId(input, h.claimId)).toBe(h.claimId);
 });

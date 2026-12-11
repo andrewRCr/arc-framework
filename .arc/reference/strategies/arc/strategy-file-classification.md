@@ -54,7 +54,7 @@ Never included in or affected by framework updates.
 
 **Examples:** ADRs, project strategy docs, and reference research.
 
-**Update behavior:** Framework updates leave these documents in place. ARC manages work-unit records such as
+**Update behavior:** Framework updates leave these documents in place. ARC manages design-unit records such as
 task lists, specs, and notes through the store and its projection. See [State Storage][state-storage].
 
 ---
@@ -82,22 +82,39 @@ Examples: `spec-authentication.md`, `tasks-api-modernization.md`, `strategy-work
 coordination point." Lowercase prefix signals "there can be many of these, and the prefix tells
 you what kind."
 
+**Families of ALL-CAPS files** are named `{TYPE}.{QUALIFIER}`. Members share a TYPE because they serve the same role,
+such as rules, a brief, or an inbox, and the qualifier names what sets each one apart. It is one of three kinds:
+
+- **A scope,** from the ladder `ARC` ⊃ `PROJECT` ⊃ `USER` ⊃ `SESSION`: `DEV-RULES.ARC.md`, `INBOX.USER.md`
+- **An audience:** `AGENT-BRIEF.CONTRIBUTOR.md`
+- **A subject domain:** `DEV-RULES.FRONTEND.md`
+
+The sibling tells you which contrast is meant: `PROJECT` contrasts with `ARC` in `DEV-RULES.PROJECT.md` and with `USER`
+in `INBOX.PROJECT.md`. How a file is updated is not part of its name: `AGENT-BRIEF.ARC.md` is framework-managed and
+`AGENT-BRIEF.PROJECT.md` is yours to edit, under one TYPE.
+
+A file takes no qualifier when it has no sibling, such as `QUICK-REFERENCE.md` and `WORKING-MEMORY.md`, or when its
+folder names its subject, such as a folder's `README.md` or a skill's `SKILL.md`.
+
+Choose a new TYPE with its sort position in mind, so that a family sits together in an explorer or a file search. The
+two inboxes, for example, sort next to each other as `INBOX.PROJECT.md` and `INBOX.USER.md`.
+
 ### Prefix patterns
 
 | Prefix      | What It Is            | Created By       | Example                           |
 | ----------- | --------------------- | ---------------- | --------------------------------- |
-| `meta-`     | Work-unit pointer     | Agent            | `meta-api-modernization.md`       |
-| `spec-`     | Work unit spec        | User/agent       | `spec-authentication.md`          |
+| `meta-`     | Design-unit pointer   | Agent            | `meta-api-modernization.md`       |
+| `spec-`     | Design unit spec      | User/agent       | `spec-authentication.md`          |
 | `tasks-`    | Task list             | User/agent       | `tasks-api-modernization.md`      |
 | `draft-`    | Work draft (pre-spec) | User/agent       | `draft-api-migration.md`          |
-| `notes-`    | Work unit notes       | Agent            | `notes-api-modernization.md`      |
+| `notes-`    | Design unit notes     | Agent            | `notes-api-modernization.md`      |
 | `strategy-` | Strategy document     | Framework / user | `strategy-work-organization.md`   |
 | `research-` | Research document     | User/agent       | `research-context-loading.md`     |
 | `adr-`      | Architecture Decision | User/agent       | `adr-001-define-core-identity.md` |
 | `template-` | Copy-ready template   | Framework / user | `template-spec-detailed-prd.md`   |
 
-Projected work-unit files (`meta-`, `draft-`, `spec-`, `tasks-`, `notes-`) share the work unit's current slug.
-`meta-authentication.md`, `spec-authentication.md`, and `tasks-authentication.md` all belong to the same work unit.
+Projected design-unit files (`meta-`, `draft-`, `spec-`, `tasks-`, `notes-`) share the design unit's current slug.
+`meta-authentication.md`, `spec-authentication.md`, and `tasks-authentication.md` all belong to the same design unit.
 ARC keys the stored work item by a stable ID that survives a slug change.
 
 The `spec-*` filename is uniform across forms; the spec's **form** is signalled by the H1, not the
@@ -167,7 +184,7 @@ when authoring or editing a template:
 Markdown reference links (`[text][ref]`) and inline links (`[text](url)`) keep their brackets as part of the link
 syntax. Use `{kebab-token}` for author-substitution slots.
 
-Personal records project under `.arc/user/<identity>/` from the store. `arc handoff write` records work-unit
+Personal records project under `.arc/user/<identity>/` from the store. `arc handoff write` records design-unit
 session context in the stored meta.
 
 ### Workflow numbering
@@ -204,7 +221,7 @@ When creating project-specific artifacts:
 - **Domain-specific dev-rules** follow `DEV-RULES.{DOMAIN}.md` in ALL-CAPS: `DEV-RULES.FRONTEND.md`
 - **ADRs** continue the sequential numbering: `adr-011-your-decision.md`
 - **Research docs** use the `research-` prefix: `research-performance-benchmarks.md`
-- **Work unit artifacts** always use the matching prefixes (`spec-`, `tasks-`, etc.) with a shared
+- **Design unit artifacts** always use the matching prefixes (`spec-`, `tasks-`, etc.) with a shared
   slug
 
 ---
@@ -222,7 +239,7 @@ governs which top-level directory a file belongs in.
   methods, githooks, development rules (`system/rules/`), and configuration (`arc-config.yml`).
   This content governs behavior or is consumed by the process to do work.
 - **`reference/` holds consultative look-up material** — content you _consult_ to orient or decide: agent
-  briefs (`reference/briefs/`), strategies, ADRs, PROJECT-PRD, TECHNICAL-OVERVIEW, QUICK-REFERENCE, and
+  briefs (`reference/agent-briefs/`), strategies, ADRs, PROJECT-PRD, TECHNICAL-OVERVIEW, QUICK-REFERENCE, and
   templates. This content describes what is true, not what to do.
 
 **The test:** does the content govern behavior or get consumed by the process (→ `system/`), or do you look

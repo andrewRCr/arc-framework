@@ -82,11 +82,17 @@ describe("arc wu reconcile", () => {
     await cleanupTempDir(repo);
   });
 
+  it("rejects the removed command group", async () => {
+    const removed = await runArc(["wu"], repo);
+    expect(removed.stdout + removed.stderr).toContain("unknown command 'wu'");
+    expect(removed.exitCode).toBe(1);
+  });
+
   it("plans without writing, then applies and stages only the owned meta", async () => {
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const before = await readFile(metaPath, "utf8");
 
-    const planned = await runArc(["wu", "reconcile", "dependent", "--json"], repo);
+    const planned = await runArc(["design-unit", "reconcile", "dependent", "--json"], repo);
     expect(planned.exitCode).toBe(0);
     expect(JSON.parse(planned.stdout)).toMatchObject({
       status: "pending",
@@ -95,7 +101,7 @@ describe("arc wu reconcile", () => {
     });
     expect(await readFile(metaPath, "utf8")).toBe(before);
 
-    const applied = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], repo);
+    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
     expect(applied.exitCode).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({
       status: "applied",
@@ -111,7 +117,7 @@ describe("arc wu reconcile", () => {
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
 
     const result = await runArc(
-      ["wu", "reconcile", "dependent", "--apply", "--json"],
+      ["design-unit", "reconcile", "dependent", "--apply", "--json"],
       repo,
       {
         env: {
@@ -136,7 +142,7 @@ describe("arc wu reconcile", () => {
     await git(repo, ["commit", "-m", "reference-only dependent"]);
     const before = await readFile(specPath, "utf8");
 
-    const planned = await runArc(["wu", "reconcile", "dependent", "--json"], repo);
+    const planned = await runArc(["design-unit", "reconcile", "dependent", "--json"], repo);
     expect(planned.exitCode).toBe(0);
     expect(JSON.parse(planned.stdout)).toMatchObject({
       status: "pending",
@@ -165,21 +171,21 @@ describe("arc wu reconcile", () => {
           status: "pending",
           recommendedCommand: [
             "arc",
-            "wu",
+            "design-unit",
             "reconcile",
             "dependent",
             "--apply",
             "--json",
           ],
           recommendedPromptText: expect.stringContaining(
-            "arc wu reconcile dependent --apply --json",
+            "arc design-unit reconcile dependent --apply --json",
           ),
         },
       },
     });
     expect(await readFile(specPath, "utf8")).toBe(before);
 
-    const applied = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], repo);
+    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
     expect(applied.exitCode).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({
       status: "applied",
@@ -201,7 +207,7 @@ describe("arc wu reconcile", () => {
     await git(repo, ["add", "--all"]);
     await git(repo, ["commit", "-m", "advisory-only dependent"]);
 
-    const json = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], repo);
+    const json = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
     expect(json.exitCode).toBe(0);
     expect(JSON.parse(json.stdout)).toMatchObject({
       status: "pending",
@@ -214,7 +220,7 @@ describe("arc wu reconcile", () => {
       })],
     });
 
-    const human = await runArc(["wu", "reconcile", "dependent", "--apply"], repo);
+    const human = await runArc(["design-unit", "reconcile", "dependent", "--apply"], repo);
     expect(human.exitCode).toBe(0);
     expect(human.stdout + human.stderr).toMatch(/Pending reconcile[\s\S]*1 advisory finding/u);
     expect(await git(repo, ["diff", "--cached", "--name-only"])).toBe("");
@@ -266,7 +272,7 @@ describe("arc wu reconcile", () => {
     await writeFile(transitionPath, transitionContent, "utf8");
     await git(repo, ["add", transitionRelativePath]);
     await git(repo, ["commit", "-m", "merge transition evidence"]);
-    const applied = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], repo);
+    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
 
     expect(applied.exitCode).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({
@@ -281,13 +287,13 @@ describe("arc wu reconcile", () => {
     const beforeDependent = await readFile(dependentPath, "utf8");
     const beforeSuccessor = await readFile(successorPath, "utf8");
 
-    const result = await runArc(["wu", "reconcile", "successor", "--apply", "--json"], repo);
+    const result = await runArc(["design-unit", "reconcile", "successor", "--apply", "--json"], repo);
 
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({
       status: "conflict",
       slug: "successor",
-      reason: "work unit `successor` is not owned by branch `main`",
+      reason: "design unit `successor` is not owned by branch `main`",
     });
     expect(await readFile(dependentPath, "utf8")).toBe(beforeDependent);
     expect(await readFile(successorPath, "utf8")).toBe(beforeSuccessor);
@@ -301,7 +307,7 @@ describe("arc wu reconcile", () => {
       const siblingMeta = join(sibling, ".arc", "active", "meta-dependent.md");
       const before = await readFile(siblingMeta, "utf8");
 
-      const result = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], repo);
+      const result = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
 
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({ status: "applied" });
@@ -317,7 +323,7 @@ describe("arc wu reconcile", () => {
   it("reconciles managed user targets", async () => {
     const userRoot = join(repo, ".arc", "user", "test-user");
     const sessionRoot = join(userRoot, "dependent");
-    const inboxPath = join(userRoot, "USER-INBOX.md");
+    const inboxPath = join(userRoot, "INBOX.USER.md");
     const workingMemoryPath = join(userRoot, "WORKING-MEMORY.md");
     const sessionNotesPath = join(sessionRoot, "SESSION-NOTES.md");
     await mkdir(sessionRoot, { recursive: true });
@@ -438,7 +444,7 @@ describe("arc wu reconcile", () => {
     });
     await expect(readdir(lociRoot)).rejects.toMatchObject({ code: "ENOENT" });
 
-    const applied = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], repo);
+    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
 
     expect(applied.exitCode).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({
@@ -447,7 +453,7 @@ describe("arc wu reconcile", () => {
     });
     await expect(readdir(lociRoot)).rejects.toMatchObject({ code: "ENOENT" });
 
-    const replay = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], repo);
+    const replay = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
 
     expect(replay.exitCode).toBe(0);
     expect(JSON.parse(replay.stdout)).toMatchObject({ status: "clean", stagedPaths: [] });
@@ -472,7 +478,7 @@ describe("arc wu reconcile", () => {
     await git(repo, ["add", ".arc/completed/2026/dependent/meta-dependent.md"]);
     await git(repo, ["commit", "-m", "archive candidate"]);
 
-    const result = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], repo);
+    const result = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({
@@ -514,7 +520,7 @@ describe("arc wu reconcile on the store", () => {
   it("rejects the retired session-attachment option", async () => {
     repo = await createTempRepo("arc-wu-reconcile-store-");
 
-    const result = await runArc(["wu", "reconcile", "dependent", "--attach-session", "--json"], repo);
+    const result = await runArc(["design-unit", "reconcile", "dependent", "--attach-session", "--json"], repo);
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toMatch(/unknown option '--attach-session'/u);
@@ -524,7 +530,7 @@ describe("arc wu reconcile on the store", () => {
     const f = await storeFixture();
     const before = await f.read();
 
-    const planned = await runArc(["wu", "reconcile", "dependent", "--json"], f.repo);
+    const planned = await runArc(["design-unit", "reconcile", "dependent", "--json"], f.repo);
     expect(planned.exitCode, planned.stdout + planned.stderr).toBe(0);
     expect(JSON.parse(planned.stdout)).toMatchObject({
       status: "pending",
@@ -533,7 +539,7 @@ describe("arc wu reconcile on the store", () => {
     });
     expect(await f.read()).toEqual(before);
 
-    const applied = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], f.repo);
+    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], f.repo);
     expect(applied.exitCode, applied.stdout + applied.stderr).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({ status: "applied", stagedPaths: [] });
     expect(await f.read()).toMatchObject({ fields: { dependsOn: ["successor"] } });
@@ -561,13 +567,13 @@ describe("arc wu reconcile on the store", () => {
     const before = await f.read();
     const successorBefore = await f.read(successor);
 
-    const result = await runArc(["wu", "reconcile", "successor", "--apply", "--json"], f.repo);
+    const result = await runArc(["design-unit", "reconcile", "successor", "--apply", "--json"], f.repo);
 
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({
       status: "conflict",
       slug: "successor",
-      reason: "The requested work unit does not match the checkout's work-unit identity.",
+      reason: "The requested design unit does not match the checkout's design-unit identity.",
     });
     expect(await f.read()).toEqual(before);
     expect(await f.read(successor)).toEqual(successorBefore);
@@ -590,7 +596,7 @@ describe("arc wu reconcile on the store", () => {
       },
     });
     for (let run = 0; run < 2; run += 1) {
-      const applied = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], f.repo);
+      const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], f.repo);
       expect(applied.exitCode, applied.stdout + applied.stderr).toBe(0);
       expect(JSON.parse(applied.stdout)).toMatchObject({ status: "clean", stagedPaths: [] });
     }
@@ -606,7 +612,7 @@ describe("arc wu reconcile on the store", () => {
     if (spec === undefined) throw new Error("The fixture holds no spec record.");
     const before = await f.read(spec);
 
-    const planned = await runArc(["wu", "reconcile", "dependent", "--json"], f.repo);
+    const planned = await runArc(["design-unit", "reconcile", "dependent", "--json"], f.repo);
     expect(planned.exitCode, planned.stdout + planned.stderr).toBe(0);
     expect(JSON.parse(planned.stdout)).toMatchObject({
       status: "pending",
@@ -624,7 +630,7 @@ describe("arc wu reconcile on the store", () => {
     });
     expect(await f.read(spec)).toEqual(before);
 
-    const applied = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], f.repo);
+    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], f.repo);
     expect(applied.exitCode, applied.stdout + applied.stderr).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({ status: "applied", stagedPaths: [] });
     expect(await f.read(spec)).toMatchObject({ content: "See `spec-successor.md`; origin remains narrative context.\n" });
@@ -638,7 +644,7 @@ describe("arc wu reconcile on the store", () => {
     if (notes === undefined) throw new Error("The fixture holds no notes record.");
     const before = await f.read(notes);
 
-    const json = await runArc(["wu", "reconcile", "dependent", "--apply", "--json"], f.repo);
+    const json = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], f.repo);
     expect(json.exitCode, json.stdout + json.stderr).toBe(0);
     expect(JSON.parse(json.stdout)).toMatchObject({
       status: "pending",
@@ -651,7 +657,7 @@ describe("arc wu reconcile on the store", () => {
       })],
     });
 
-    const human = await runArc(["wu", "reconcile", "dependent", "--apply"], f.repo);
+    const human = await runArc(["design-unit", "reconcile", "dependent", "--apply"], f.repo);
     expect(human.exitCode).toBe(0);
     expect(human.stdout + human.stderr).toMatch(/Pending reconcile[\s\S]*1 advisory finding/u);
     expect(await f.read(notes)).toEqual(before);

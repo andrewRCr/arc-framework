@@ -158,10 +158,10 @@ function composeBody(
 ): [string, string] {
   switch (decision.code) {
     case 10: {
-      const what = decision.hint ?? "Multiple active work units resolved in `.arc/active/`.";
+      const what = decision.hint ?? "Multiple active design units resolved in `.arc/active/`.";
       return [
         what,
-        "Run session-init to disambiguate which work unit is active.",
+        "Run session-init to disambiguate which design unit is active.",
       ];
     }
     case 11: {

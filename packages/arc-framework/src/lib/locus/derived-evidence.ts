@@ -365,7 +365,9 @@ async function workUnitInventoryFailure(store: Store): Promise<string | null> {
     if (listing.status === "refused") return `${listing.refusal.condition} ${listing.refusal.remedy.text}`;
     const result = listing.result;
     if (result.status === "unreadable") return `${result.condition} ${result.remedy.text}`;
-    if (result.status === "complete" && (result.missed || result.diagnostics.length > 0)) return `Work-unit inventory is incomplete: ${result.diagnostics.map(item => `${item.condition} ${item.remedy.text}`).join("; ") || "records were missed"}`;
+    if (result.status === "complete" && (result.missed || result.diagnostics.length > 0))
+      return `Design-unit inventory is incomplete: ${result.diagnostics.map(item =>
+        `${item.condition} ${item.remedy.text}`).join("; ") || "records were missed"}`;
     return null;
   } catch (error) { return errorMessage(error); }
 }

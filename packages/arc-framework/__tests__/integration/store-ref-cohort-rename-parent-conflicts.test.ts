@@ -110,7 +110,7 @@ async function rename(f: Fixture, id: string, target: string) {
 
 function parseRemedy(text: string): Named[] {
   const body = text.replace(/ Then retry the rename\.$/u, "");
-  const named = [...body.matchAll(/For (?:work unit|cohort) (\S+) \(UID ([^)]+)\): (.+?)\.(?= For |$)/gu)]
+  const named = [...body.matchAll(/For (?:design unit|cohort) (\S+) \(UID ([^)]+)\): (.+?)\.(?= For |$)/gu)]
     .map(([, name = "", id = "", exits = ""]) => ({ name, uid: id, exits: exits.split(", or ").map(parseExit) }));
   expect(named.map(item => `For ${item.name}`).length, text).toBeGreaterThan(0);
   return named;

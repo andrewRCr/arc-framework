@@ -123,7 +123,7 @@ it("directs a started origin to its own reconcile and admits a freshly bound map
   const before = await h.plan();
   const refused = await checkDecomposeWrittenEdges(h.ctx, h.map, before.facts, before.projection);
   expect(refused).toMatchObject({ status: "refused", reason: "provider", class: "recoverable" });
-  expect(refused?.remedy.text).toContain("arc wu reconcile --apply");
+  expect(refused?.remedy.text).toContain("arc design-unit reconcile --apply");
   expect(refused?.remedy.text).toContain("origin's checkout");
   const current = lifecycleSuccess(await h.store.read({ reference: h.primary.reference }));
   lifecycleSuccess(await h.store.write({ ...recordPut(current, { content: writeMetaDependsOn(current.content, []) }),

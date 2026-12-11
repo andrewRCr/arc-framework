@@ -209,7 +209,7 @@ describe("parseCrossWuEntries — USER-INBOX", () => {
     const failures = parseCrossWuEntries(content, "user-inbox").filter((p) => !p.ok);
 
     expect(failures).toEqual([
-      { ok: false, reason: "USER-INBOX Errand entry missing bold title: ### no bold title here" },
+      { ok: false, reason: "INBOX.USER Errand entry missing bold title: ### no bold title here" },
     ]);
   });
 

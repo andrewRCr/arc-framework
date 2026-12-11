@@ -54,9 +54,9 @@ it("preserves a missing task's repair route and admits it after restoration", as
   const missing = await h.store.read({ reference: h.reference });
   if (missing.status !== "refused") throw new Error("Expected missing task");
   expect(await readAttestInput(h.ports, "example")).toMatchObject({ status: "rejected",
-    reason: "The task-list record for work unit `example` is missing.",
+    reason: "The task-list record for design unit `example` is missing.",
     remedy: { text: "Restore or recreate the task list for `example`, then retry." },
-    refusal: { ...missing.refusal, condition: "The task-list record for work unit `example` is missing.",
+    refusal: { ...missing.refusal, condition: "The task-list record for design unit `example` is missing.",
       remedy: { text: "Restore or recreate the task list for `example`, then retry." } } });
   await h.seed(h.reference, closedTasks);
   expect(await readAttestInput(h.ports, "example")).toMatchObject({ status: "ready" });

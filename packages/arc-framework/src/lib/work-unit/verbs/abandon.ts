@@ -188,7 +188,7 @@ export interface AbandonPlan {
  */
 export function planAbandon(state: LifecycleState, branch: string | null, name: string): AbandonPlan {
   if (!validFromStates("abandon").includes(state)) return { legal: false, lines: [] };
-  const lines = ["Artifacts: remove the work unit's artifact set"];
+  const lines = ["Artifacts: remove the design unit's artifact set"];
   if (STARTED.has(state)) {
     lines.push(`Teardown:  after landing — \`arc teardown ${name}\` (Git-proven cleanup)`);
   } else if (PARKED.has(state)) {

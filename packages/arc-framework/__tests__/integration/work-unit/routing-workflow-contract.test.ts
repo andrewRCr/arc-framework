@@ -55,7 +55,7 @@ const housekeepSkill = "system/.internal/skills/arc-housekeep/SKILL.md";
 
 describe("routing workflow contract", () => {
   it("settles activation captures by their actual source and rechecks both lists", async () => {
-    const workflow = await shipped("system/workflows/arc/work-unit-lifecycle/activate-work-unit.md");
+    const workflow = await shipped("system/workflows/arc/design-unit-lifecycle/activate-design-unit.md");
     const gate = section(workflow, "### 1) Pre-condition gate", "### 2)");
     const removalInstructions = gate.split(/(?<=[.!?])\s+/u).filter(sentence => sentence.includes("`arc user inbox-remove"));
 
@@ -99,7 +99,7 @@ describe("routing workflow contract", () => {
       .toBeLessThan(tasks.indexOf("check whether dependencies are resolved"));
     expect(tasks.indexOf("](#inbound-entry-check) first")).toBeGreaterThan(-1);
     expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "a later arrival waits for the next gate")
-      .toMatch(/\brouted\s+in\s+later\s+waits\s+for\s+activation's\s+pass,\s+or\s+for\s+verification's\s+when\s+the\s+work\s+unit\s+is\s+already\s+`Active`/iu);
+      .toMatch(/\brouted\s+in\s+later\s+waits\s+for\s+activation's\s+pass,\s+or\s+for\s+verification's\s+when\s+the\s+design\s+unit\s+is\s+already\s+`Active`/iu);
     expect(section(tasks, "## Finalize the task list", "## Task List Format"), "task generation does not check again")
       .not.toContain("#inbound-entry-check");
     expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "dispositions outlive the draft")
@@ -111,8 +111,8 @@ describe("routing workflow contract", () => {
     for (const [path, read] of [["system/workflows/arc/create-spec.md", shipped], ["system/workflows/arc/draft-design.md", shipped],
       // A project may override this configurable method, so only its packaged default is pinned.
       ["system/methods/assess-draft-readiness.md", packaged],
-      ["system/workflows/arc/work-unit-lifecycle/activate-work-unit.md", shipped],
-      ["system/workflows/arc/work-unit-lifecycle/verify-work-unit.md", shipped],
+      ["system/workflows/arc/design-unit-lifecycle/activate-design-unit.md", shipped],
+      ["system/workflows/arc/design-unit-lifecycle/verify-design-unit.md", shipped],
       ["system/workflows/arc/generate-tasks.template.md", packaged]] as const) {
       const reads = (await read(path)).split(/\n\n/u).filter(block => /`arc inbox (?:\{name\}|<slug>|<list>)/u.test(block));
       expect(reads.length, path).toBeGreaterThan(0);
@@ -127,7 +127,7 @@ describe("routing workflow contract", () => {
     expect(section(await shipped("system/workflows/arc/create-spec.md"), "### Inbound entry check", "\n## "),
       "an edit is stored before either kind of source is removed").toMatch(/\bbefore\s+removing\s+any\s+source\b/iu);
     for (const path of ["system/workflows/arc/create-spec.md",
-      "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"]) {
+      "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"]) {
       const workflow = await shipped(path);
       expect(workflow, path).toMatch(/\binbound\s+entry\b[^.]*\brejected\b[^.]*\bdelete\s+that\s+row\b[^.]*\barc\s+save\b/iu);
       expect(workflow, path).toMatch(/\bmoved\s+entry\s+has\s+already\s+left\s+the\s+list\b/iu);
@@ -143,14 +143,14 @@ describe("routing workflow contract", () => {
     expect(binding).toMatch(softWrappedProse("`arc route --to <destination>`, with the entry on standard input"));
     expect(binding).toContain("`arc user inbox-remove --id <id> --expected-version <version>`");
     expect(binding).toMatch(softWrappedProse("a moved entry has already left its list"));
-    expect(binding).toMatch(softWrappedProse("A `hold` into a started work unit is an entry like any other"));
+    expect(binding).toMatch(softWrappedProse("A `hold` into a started design unit is an entry like any other"));
     expect(binding).toMatch(softWrappedProse("no other record keeps an owner's-pass disposition, so give every entry a row"));
     expect(binding).toMatch(softWrappedProse("with a routing receipt for each move into or out of an inbox"));
     expect(binding).toMatch(softWrappedProse("move it into your personal inbox and remove it there"));
     expect(binding).toMatch(softWrappedProse("with no `--section`: every such home has one section"));
     expect(binding).toMatch(softWrappedProse("no Errand carries it"));
     expect(binding).toContain("`survivor.home`");
-    for (const retired of ["Inbound Buffer", "Writer line", "Named gap", "route-only", "owner adoption", "USER-INBOX",
+    for (const retired of ["Inbound Buffer", "Writer line", "Named gap", "route-only", "owner adoption", "INBOX.USER",
       "planning-grooming", "grooming PR"]) {
       expect(binding).not.toContain(retired);
     }
@@ -245,7 +245,7 @@ describe("routing workflow contract", () => {
     expect(workflow).toContain("`arc errand queue set <file | ->`");
     expect(workflow).toMatch(softWrappedProse("pass the confirmed member's qualified selector unchanged"));
     for (const retired of ["arc review planning-grooming resolve", "arc review planning-lane", "gh pr", "arc merge lock",
-      "`integration-interlock`", "arc housekeep check", "inbox-mark-execute-bound", "ATOMIC-INBOX", "USER-INBOX",
+      "`integration-interlock`", "arc housekeep check", "inbox-mark-execute-bound", "INBOX.PROJECT", "INBOX.USER",
       "owner-adoption", "named wait", "--inbox-entry-file"]) {
       expect(workflow).not.toContain(retired);
     }
@@ -555,7 +555,7 @@ describe("routing workflow contract", () => {
     expect(errandEntry).not.toContain("route-discovered-work");
     expect(housekeep).not.toContain("write-context");
     for (const skill of [inbox, errandEntry, housekeep]) {
-      expect(skill).not.toMatch(/USER-INBOX\.md|route-only|owner-adoption|named wait/u);
+      expect(skill).not.toMatch(/INBOX\.USER\.md|route-only|owner-adoption|named wait/u);
     }
   });
 });

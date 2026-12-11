@@ -27,7 +27,7 @@ describe("cold-start entry", () => {
     const input = await fixture({ worktree: async () => worktreeSync({ branch: "feat/cold", state: "remote-ahead", behind: 2 }) });
     const agenda = await compile(input);
     expect(agenda.orientation).toEqual({ shape: "work-state" });
-    expect(agenda.steps[0]).toEqual({ type: "fragment", target: { kind: "workflow", path: ".arc/system/workflows/arc/work-unit-lifecycle/in-flight-scope-check.md" }, args: {} });
+    expect(agenda.steps[0]).toEqual({ type: "fragment", target: { kind: "workflow", path: ".arc/system/workflows/arc/design-unit-lifecycle/in-flight-scope-check.md" }, args: {} });
     expect(agenda.steps[1]).toEqual({ type: "offer", id: "cold-start:scaffold", ask: "now", text: expect.any(String), choices: [
       { kind: "actions", label: "Scaffold here", accepts: ["cold-start:scaffold"], actions: [
         { text: "arc start --here", argv: ["arc", "start", "--here"] },
