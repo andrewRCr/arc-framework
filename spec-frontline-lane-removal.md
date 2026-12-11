@@ -252,7 +252,7 @@ on the host, and records the landing link without running the plan.
 
 ### 8. The request for an Owner-accepted stop
 
-`prepare-work-unit` states how to record that the Owner accepts the review as done. With the lane gone, the request is
+`prepare-design-unit` states how to record that the Owner accepts the review as done. With the lane gone, the request is
 the standard half alone, given to `arc review pre-publication <wu> --lanes -`:
 
 ```json
@@ -275,7 +275,7 @@ it, `{ "invocation": { "mode": "skip" } }`, is refused as an unknown key. No oth
     - `arc-config.yml`;
     - the methods `README`, `adversarial-review`, `code-review`, `disposition-report`, `implementation-audit`,
       `review-chunking`, `review-model`, `review-response` and `review-triage`;
-    - the workflows `prepare-work-unit`, `integrate-work-unit`, `run-errand`, `01_verify-and-configure` and
+    - the workflows `prepare-design-unit`, `integrate-design-unit`, `run-errand`, `01_verify-and-configure` and
       `process-task-loop`;
     - the strategies `strategy-configurability-architecture` and `strategy-session-operations`;
     - `AGENT-BRIEF.ARC`, whose rule against inferring merge safety stops naming the method.
@@ -360,10 +360,12 @@ unsynced records.
 
 ### 12. One unit, and the decisions an ADR records
 
-**Boundary:** this stays one work unit. The forecast is 17,000–20,000 changed lines: 12,000–13,000 removed, almost all
-of them whole lane-named files that a reviewer confirms by listing them, and 4,000–7,000 changed around them, which
-carry one design. The count was checked again for this spec: 37 source files (4,539 lines), 43 test files (8,607 lines),
-and 249 lines in the two provider files without the lane's name. The three moves add about 100 lines elsewhere.
+**Boundary:** this stays one design unit. The Owner decided so on 2026-12-11 (12:29 pm CT) with both size marks crossed:
+the forecast below and a task list of eight phases. One review of the whole change set holds it, chunked along the task
+list's phases, because of the forecast's shape. The forecast is 17,000–20,000 changed lines: 12,000–13,000 removed,
+almost all of them whole lane-named files that a reviewer confirms by listing them, and 4,000–7,000 changed around them,
+which carry one design. The count was checked again for this spec: 37 source files (4,539 lines), 43 test files (8,607
+lines), and 249 lines in the two provider files without the lane's name. The three moves add about 100 lines elsewhere.
 
 | Decision                                                                                                              | Disposition                                                              |
 | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -488,8 +490,8 @@ for the old keys from config validation, and sees the method file listed by `arc
    merge base, shows no difference. A record that build already refuses is listed, not counted as a difference.
 4. The older build reads, and can advance, the standard-lane outcome, evidence, decision and boundary records the new
    build writes, shown by running the older build's parsers and `isReviewEvidenceAdvance` on them.
-5. A review begun on older records carries on, each case as a whole-review test: a work unit's local review reaches
-   `candidate-publish-ready`; a work unit's hosted review reaches the checkpoint that discharges the same request, with
+5. A review begun on older records carries on, each case as a whole-review test: a design unit's local review reaches
+   `candidate-publish-ready`; a design unit's hosted review reaches the checkpoint that discharges the same request, with
    its host faked as the suite does today; an Errand's local review and its hosted review are settled.
 6. A stored request with `frontlineActive: true` keeps it through every update, a pending policy projection included,
    and replays against a submitted request that says `false`.
