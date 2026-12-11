@@ -1,7 +1,7 @@
 /** Prepared integration-repository templates and independent per-test copies. */
 
 import { spawn } from "node:child_process";
-import { cp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, open, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 
 import { makeTempRoot, removeGitBackedDir } from "./temp-repo.js";
@@ -205,7 +205,14 @@ async function rootForms(root: string, to = root): Promise<[string, string][]> {
 async function rewriteRootForms(file: string, forms: readonly [string, string][]): Promise<void> {
   const content = await readFile(file, "utf8");
   if (!forms.some(([from]) => content.includes(from))) throw new Error(`Prepared repository expected an absolute template reference in ${file}`);
-  await writeFile(file, forms.reduce((text, [from, to]) => text.replaceAll(from, () => to), content), "utf8");
+  // Rewrite in place: Windows refuses to recreate a hidden file, and Git hides a linked checkout's .git file there.
+  const handle = await open(file, "r+");
+  try {
+    await handle.truncate(0);
+    await handle.write(forms.reduce((text, [from, to]) => text.replaceAll(from, () => to), content), 0, "utf8");
+  } finally {
+    await handle.close();
+  }
 }
 
 async function objectsName(gitDirectory: string, needles: readonly Buffer[]): Promise<boolean> {
