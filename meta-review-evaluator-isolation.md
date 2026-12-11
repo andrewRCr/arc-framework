@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 5.1 — Complete verification, after reading run 48817072338's rerun (Remaining Work)
+- **Next Action:** Update this checkout for `naming-conventions` (Remaining Work), then Start Task 5.1 — Complete verification
 
-- **State at Handoff:** `2228cfd243b26e416f8b531b14b47f0b22121aa6`
+- **State at Handoff:** `255801810581835bbfbbd35f83aa64fbce0c818a`
 - **Commit at Handoff:** `aa3223e11c32122d58f7a792822164ff735bf194`
 
 - **PR URL:** [none]
@@ -33,13 +33,18 @@
 
 ### Remaining Work Before Returning to Task List
 
-1. Read attempt 2 of portability run 48817072338 (Phases 2 and 3's unreached targeted files; the failed Windows job
-   rerun once for four time-limit cases in `review-member-full-final`, `review-fan-out-lifecycle` and
-   `review-status-errand-correction`) with `npm run -s portability:verdict -- 48817072338`, and report it to the Owner
-   at the next approval. Attempt 1's other 93 Windows failures match `main`'s nightly signatures (`GH_TOKEN` unset, a
-   temp-file ENOENT, text matching 48514273673); macOS passed.
-2. Do not dispatch verification's CI on this branch until that rerun has finished: a new dispatch on the ref cancels it.
-3. Return to Task 5.1 — Complete verification.
+1. Update this checkout for `naming-conventions` (#1511, `a66eed069b`, landed 2026-12-11 at 12:03 pm CT) as § Landing
+   notice in its completed `notes-naming-conventions.md` directs: `arc save`, merge base with `arc base merge` (a trial
+   merge of `origin/main` at `a66eed069b` had no conflicts), let the first command rebuild, settle any old inbox file
+   `arc status` lists, and `arc save`. Then start a fresh session with `arc-session`, not a recovery, since this
+   handoff's load predates the update.
+2. In the updated checkout, change Task 5.1's pointer from `verify-work-unit.md` to `verify-design-unit.md` (the
+   landing inventory's executable pointer for this unit; the project manager asked for it before verification attests).
+3. Re-read the lines Phase 4 wrote in the methods the rename touched, including Task 4.3's line in `session-recover.md`
+   (no longer cleared through `naming-conventions`' session; its hold ended with the landing), and
+   `adversarial-review.md` against its read budget (49,037 of a recorded 49,041 bytes before the merge). `main`'s
+   `d5d0ca6562` changed the Codex pre-compaction hook the 3.4 tests drive.
+4. Start Task 5.1 — Complete verification.
 
 ### Blockers
 
@@ -47,17 +52,13 @@
 
 ### Additional Context
 
-- Owner, 2026-12-11 8:06 am CT, for Phases 2 and 3's dispatches only: the two macOS `candidate-lineage-settlement.e2e`
-  timeouts are `main`'s hosted timing (nightly 48753718503; home `6bd28353`) and did not stop the work. A recurrence in
-  verification's runs falls under working memory `2789f9f4` again.
 - At verification, hosted Windows fails this unit's own tests where they prepare a review with deep paths:
   `review-evaluator-disclosure.e2e` and `source-sweep.test.ts`'s worktree case, with Git's "Filename too long" (held
   Errand `8840001d`, on `main` too). They are tests this unit changed, so `f7fa88e1`'s rerun rule does not cover them:
   put them to the Owner, citing the notes' "Platform evidence for Task 3.5". `portability:verdict` labels them
   "branch's" only because the files are new (`cfe47a83`).
-- `naming-conventions` (#1511, open) renames "work unit" in the methods Phase 4 edited; the new text uses no renamed
-  term. After it lands and base is merged, re-read the new lines and `adversarial-review.md`'s read budget (49,037 of a
-  recorded 49,041 bytes), and note that `main`'s `d5d0ca6562` changed the Codex pre-compaction hook the 3.4 tests drive.
+- CI's `lint:adr:status` fails on ADR-045 reading `Proposed` (both attempts of 48817072338); a new ADR merges
+  `Accepted`. Setting it is the Owner's acceptance: ask at verification.
 - A named-file portability dispatch of the whole Phase 2–3 selection ran one shard per platform and hit the 60-minute
   limit (48798968079); split a large selection by hand until `da75a6b7` lands.
 
