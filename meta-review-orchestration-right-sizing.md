@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks — first move the checkout to current `main` and rename the spec's old names (Remaining Work)
+- **Next Action:** generate-tasks — first update the checkout to `main` and rename the spec's old names (Remaining Work)
 
-- **State at Handoff:** `bbbfa33ec813704981bab947add394e11677ebeb`
+- **State at Handoff:** `1c985aab43c6625a574d87ec0b2329551318efcb`
 - **Commit at Handoff:** `5e2698accd5e4647dd33fa36e5be0c8ec685b400`
 
 - **PR URL:** [none]
