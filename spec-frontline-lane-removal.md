@@ -127,6 +127,9 @@ neutral name instead of going.
 
 **A delivery plan's review target stays as it is.** `selectDeliveryReviewMember` walks the plan's members and stops
 early only when one owes a frontline pass. With none owed it ends on the plan's last member, and that stays the result.
+The walk itself stays: it still visits every member in order and records each in `examinedTargets`, and pre-publication
+keeps the caller's extra-pass grants only when a saved scope judgment names one of them (`savedScopeExamined`). Only the
+frontline composition and the early stop go.
 
 ### 3. Reading what older builds stored
 
@@ -157,8 +160,9 @@ Three rules hold the tolerance in place:
 - **A tolerant shape never counts as standard-lane evidence.** `validateReviewOutcome` keeps requiring exactly one
   source binding. The lane `frontline`, the `frontline` binding and the source kind `frontline` still occur together or
   not at all.
-- **Old frontline outcomes never block a new standard one.** The set rules run per lane (`checkReviewOutcomeSet`), and a
-  standard outcome written beside stored frontline ones is admitted.
+- **Old frontline outcomes never block a new standard one** while they read and hold no unresolved conflict. The set
+  rules run per lane (`checkReviewOutcomeSet`), and a standard outcome written beside stored frontline ones is admitted.
+  The write check still reads and conflict-checks every listed outcome first, as today (`checkReviewOutcome`).
 - **Nothing on the new build acts on a frontline record.** No command resumes, settles, repairs or counts one; where one
   would have to, it stops with § 6's shared error. A stored selector is read as it is, whatever its producer's lane, and
   the new build grants nothing from a frontline producer's selection. Store operations that treat records as data, such
@@ -216,7 +220,8 @@ The new build does not carry frontline work. **Where surviving code meets a stor
 to act on, it stops with one shared error**, and never skips the record or counts it as standard-lane work. Those places
 are where the build removes a branch that handled the lane: for example an approved response or a pending approved fix
 with a frontline source on a Candidate, a saved checkpoint step that names the lane, `arc review respond -` or
-`arc review reduce -` on frontline input, and `arc store repair-review-roots` for a frontline producer. At
+`arc review reduce -` on frontline input, `arc store repair-review-roots` for a frontline producer, and `arc attest`
+carrying forward a stored boundary whose saved action is a frontline step, which stops before it writes anything. At
 `arc integrate merge`, the whole saved plan is checked before `executeSettlementPlan` runs its first action, so nothing
 is settled halfway.
 
@@ -226,7 +231,9 @@ unit is stopped on the new build.
 
 The error's remedy: "This unit has frontline review work, and this ARC version has no frontline lane. Finish the unit,
 through its merge, on an ARC version that has the lane." An Errand's text says "Errand" for "unit". Each command reports
-it under its existing error code.
+it under its existing error code. Where every competing root carries performed work, the older version stops too, as it
+does today: `runReviewRootRepair` answers `policy-blocked`, and the unit needs the separate reconciliation that answer
+names.
 
 **A checkpoint the host has already merged is not refused.** `arc integrate merge` reads the saved plan, finds the merge
 on the host, and records the landing link without running the plan.
@@ -303,9 +310,10 @@ build can regenerate is still cleared and rebuilt.
 
 **Additions and older builds.** Additions may land. An older build that meets a newer record stops where it parses it,
 as it does today, until its checkout merges `main`; one lookup has no such guard and finds no match instead (a newer
-claim, under Stated limits). This change writes no shape or kind an older build cannot read. The first change that adds
-a kind brings, before its first write, a way back for a checkout whose projection an abandoned writer has frozen.
-Nothing waits for a version boundary.
+claim, under Stated limits). What that stop costs an older build is stated and owned by each change that adds a shape or
+kind, in this rule's row in the storage-coupling register. This change writes no shape or kind an older build cannot
+read. The first change that adds a kind brings, before its first write, a way back for a checkout whose projection an
+abandoned writer has frozen. Nothing waits for a version boundary.
 
 **Where the rule is recorded.** An ADR holds every clause of the rule as the Owner set it on 2026-12-10. Its Status
 section holds the landing order, this change's deletion first, then `review-orchestration-right-sizing`, then
@@ -344,8 +352,8 @@ A token whose only frontline part is the skip that sessions add to an Owner-acce
 No production path reads them: in stored mode an operation reads only its own owner's in-flight records
 (`NativeReviewInFlightStateStore`'s `readOperationSnapshot`), the source sweep reads only pinned operations
 (`createNativeLocalSourceSweepRecords`), the older `evidence` and `operations` namespaces are read only by the
-in-repository arm and by one lookup of an operation by its ID (`readReviewedTarget`), and no code on `main` names the
-`retired` one. So they stop no live unit under § 6's rule.
+in-repository arm, one lookup of an operation by its ID among them (`readReviewedTarget`), and no code on `main` names
+the `retired` one. So they stop no live unit under § 6's rule.
 
 There is no other clone of this repository (2026-12-11), and the check does not see another clone's machine-local or
 unsynced records.
@@ -394,12 +402,13 @@ and 249 lines in the two provider files without the lane's name. The three moves
 - No second model reviews one change. This is reconsidered when a project asks for one.
 - There is no general way to retire an old format of a machine record.
 - Source does not become free of the lane: the kept readers stay until something removes them, and may stay for good.
-- A frontline finding that appears after the check in § 11 is neither shown nor blocking. Only an older build can still
-  make one.
+- A frontline finding that appears after the check in § 11, or after the check has read its unit's ref, is neither
+  shown nor blocking. Only an older build can still make one.
 - A unit with leftover frontline work stops on the new build with one shared error, not a message for each command, and
   is finished on the older build.
 - A unit whose frontline producer has competing approved roots and no selector stops on the new build. A selection the
-  older build made is read as stored, and the new build grants nothing from it.
+  older build made is read as stored, and the new build grants nothing from it. Where every such root carries performed
+  work, the older build stops too, as it does today.
 - A review started where the method was off meets today's mismatch refusals, whose remedies do not name the older
   version, and is finished there.
 - A status read of a saved frontline step shows it as stored, or fails where the result is validated.
@@ -475,7 +484,8 @@ for the old keys from config validation, and sees the method file listed by `arc
 2. In source and tests, every remaining mention of the lane is one of: a reader of § 3, the flag, a readable reason,
    § 6's shared error, the dropped token parts of § 7, or a test of these. No file outside them names it.
 3. For every stored shape in § 3, a fixture reads to the value the older build gives. Before the merge, the same
-   comparison over this repository's whole store and this clone's in-flight records shows no difference.
+   comparison over this repository's whole store and this clone's in-flight records, against `main` at the change's
+   merge base, shows no difference. A record that build already refuses is listed, not counted as a difference.
 4. The older build reads, and can advance, the standard-lane outcome, evidence, decision and boundary records the new
    build writes, shown by running the older build's parsers and `isReviewEvidenceAdvance` on them.
 5. A review begun on older records carries on, each case as a whole-review test: a work unit's local review reaches
@@ -485,8 +495,9 @@ for the old keys from config validation, and sees the method file listed by `arc
    and replays against a submitted request that says `false`.
 7. New routing produces none of the reasons in § 5, and stored records and live requests that carry them still parse.
 8. § 6's shared error, with its remedy, stops a unit whose Candidate names a frontline response, a saved, unmerged
-   checkpoint that holds a frontline step before any action of its plan runs, and a frontline producer with competing
-   approved roots and no selector.
+   checkpoint that holds a frontline step before any action of its plan runs, a frontline producer with competing
+   approved roots and no selector, and an attestation that would carry forward a boundary whose saved action is a
+   frontline step, before it writes anything.
 9. A checkpoint from before the upgrade that holds a frontline step, and whose merge the host had completed, records its
    landing link.
 10. Live commands refuse the lane value `frontline`, the source `coderabbit-cli`, a frontline response source and the
@@ -494,7 +505,9 @@ for the old keys from config validation, and sees the method file listed by `arc
 11. A saved replay token that names both lanes resumes with its standard part.
 12. A standard outcome is stored beside frontline ones, and `arc store repair-review-roots` previews and applies a
     selection for a standard producer beside frontline records.
-13. For a delivery plan, pre-publication selects the same member as the older build does when no frontline pass is owed.
+13. For a delivery plan, pre-publication selects the same member and visits the same members as the older build does
+    when no frontline pass is owed, and a saved scope judgment on an earlier member keeps the caller's extra-pass
+    grants.
 14. Both ADRs, the sentence in `DEV-RULES.PROJECT` and the register rows are in place.
 15. The check in § 11 has been run at the merge, and its result, with anything found and each ref named only at
     `origin`, has gone to the Owner.
