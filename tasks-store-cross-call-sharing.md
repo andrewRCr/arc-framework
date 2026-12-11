@@ -167,7 +167,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - `createSmallProjectionTimingTemplate` builds the smaller store alone, for this file and the evidence suite.
         - Tests: a held projection lock, remote sync off, and a freshness note that cannot compare, each failing a sample.
 
-### `[ ]` **1.6 Run the timing files on hosted Linux — § 1.6**
+### `[x]` **1.6 Run the timing files on hosted Linux — § 1.6**
 
 - _Goal:_ Hosted Linux runs both timing files wherever Windows and macOS do, so a time regression that moves no count
   shows the next night at `main`'s head.
