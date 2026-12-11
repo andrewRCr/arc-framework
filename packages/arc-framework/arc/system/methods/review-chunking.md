@@ -76,8 +76,14 @@ sites and inspect boundary-spanning duplication, abstraction choices, and naming
 the local chunks; it does not re-read every chunk body as one diluted whole-target pass.
 
 Recursive chunking forms a hierarchy: local seams reconcile sibling chunks, and a top-level seam reconciles the
-domain roots. Higher seams consume the cross-boundary contracts and bounded child summaries they need, not every
-descendant body or raw diff wholesale.
+domain roots. Higher seams consume the cross-boundary contracts they need and the summary sections their children
+wrote, not every descendant body or raw diff wholesale. Hand every chunk and seam report on as its evaluator returned
+it: write no summary of a report and edit none.
+
+A replaced report takes with it every report that read it: a seam, the aggregate, and, since ready scopes may run
+concurrently, a sibling that read it and whatever read that sibling. Where you cannot tell whether a report read the
+replaced one, replace that report too. A replacement that itself read the report it replaces is rerun as well, even
+where it found that report for itself. The other chunks stand.
 
 `code-review-frontline` and `code-review-standard` may consume this method only through a carrier capable of curated
 scopes and complete aggregation. Partial chunk reports have no standalone review authority. The role-specific methods

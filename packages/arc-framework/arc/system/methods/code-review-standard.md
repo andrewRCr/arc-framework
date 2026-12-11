@@ -54,6 +54,17 @@ After complete union and seam coverage, a fresh non-author aggregate context con
 facts plus the structured chunk and seam reports. It may inspect targeted source loci as needed without loading every
 chunk body wholesale, then emits one aggregate whole-target standard-review result.
 
+Every chunk and seam evaluator discloses as the aggregate does: its report carries the five statements the review's
+printed instructions ask for, beside its run's `reviewRunId`, and the aggregate lists each contributor's disclosure, as
+returned, beside its own. The aggregate's label is the worst across them. Chunk and seam reports are returned reports:
+keep them as `code-review` § Local operation keeps any.
+
+When a contributor returns, read its disclosure. Send a missing or `cannot-say` answer back to that evaluator to supply,
+and rerun it only when it cannot. On an author's run or a separation failure, rerun the contributor without asking the
+Owner, together with the reports that read its report (`review-chunking` § Completeness and the seam). Attest is the
+backstop: it stops for the same conditions in any contributor, and the Owner's acceptance applies only to the
+aggregate's result, whose stop shows every contributor's disclosure.
+
 Hosted and whole-target-only local carriers are ineligible for chunked mode. Evaluator separation, exact-target
 identity, and the ordinary completion authority boundary remain unchanged. The completed aggregate invocation concludes
 one logical attempt and counts toward the standard ceiling only with complete coverage; evaluator-call count does not
