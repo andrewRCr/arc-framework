@@ -498,8 +498,9 @@ and their failures are on the first list.
       under load handed to `test-suite-contention-hardening` (§ 9). A capture covers only what its defect breaks,
       splitting a case where needed. A failure that a test change can fix holds the criterion until it is fixed,
       whatever tracks it.
-    - **One attempt per night:** a night's conclusion, summary and skip comparison come from its latest completed
-      attempt. If a new attempt starts before the night counts, the Errand reads the night again.
+    - **Reruns:** a night is read as § 4 reads a run: its conclusion and its check job's summary at its latest
+      completed attempt, and each shard's report from that shard's last run. If a new attempt starts before the night
+      counts, the Errand reads the night again.
     - **Errors after a time limit:** before a night counts, the Errand reads each group in the summary. The failed
       removals of prepared copies must be gone. Any other group is shown to come from the limit, or gets an entry or a
       capture under the same rule as any other failure.
@@ -523,11 +524,11 @@ never clears this unit's work.
 
 - **The check reports time limits** and does not count them, through Goal 1's three nights. Counting them is the
   verification Errand's last change, after those nights and once that unit's derived limits have landed. From then on a
-  time limit needs an entry like any other failure, and the errors after it stay with the case and are reported as now.
-  A diagnosed hang's entry excuses only the timer it was diagnosed on and nothing else. The change sets how the list
-  marks a hang and matches a time limit to it, and states what its record cannot tell apart. The same change updates the
-  rule file's sentence (§ 11) to say time limits count. If the derived limits have not landed, the Errand leaves the
-  change as a personal Errand capture that waits on them.
+  time limit is red unless a diagnosed hang's entry on its case covers it, and the errors after it stay with the case
+  and are reported as now. No other entry covers a time limit, and a hang's entry excuses only the timer it was
+  diagnosed on and nothing else. The change sets how the list marks a hang and matches a time limit to it, and states
+  what its record cannot tell apart. The same change updates the rule file's sentence (§ 11) to say time limits count.
+  If the derived limits have not landed, the Errand leaves the change as a personal Errand capture that waits on them.
 - **Hangs come here.** That unit runs the nightly once with every limit lifted by a large factor. A case that still does
   not finish is a hang, a defect, with an entry on the list. While this unit is open it comes to this unit's inbound
   list; after landing, to the per-file queue; after the verification Errand closes, to a personal capture ranked by
