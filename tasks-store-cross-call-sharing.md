@@ -94,15 +94,11 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
   started and what it decoded and parsed, and fails on any difference from a set row.
 
     - `[ ]` **1.3.a Run a command and count its work**
-        - A test helper runs `bin/arc.js` in a fixture checkout, once to warm up and once measured. Starts come from
-          `GIT_TRACE2_EVENT`, and events from a module preloaded into the CLI's process that writes what it receives to
-          a file.
-        - A start is a trace session whose ID has no parent component, so a process that Git itself starts is not
-          counted.
-        - Build `test-first` (one behavior at a time):
-            - a command that fetches counts the fetch and none of the fetch's own children
-            - events and starts from the warm-up are not in the measured run's counts
-            - a run that exits with an error fails its case with the command's output
+        - `measureStoreCli(args, { cwd, channels, timeout, warmUp })` (`helpers/store/measure-cli.ts`) runs `bin/arc.js`
+          with `--import measure-cli-preload.mjs`, which appends each event of the named channels to a file. Each run
+          writes its own trace and event files, and only the measured run's are read. A start is a trace `start` whose
+          `sid` holds no `/`. A failed run throws with the command, its exit status, stdout and stderr.
+        - Tests: `store-cli-measurement.e2e.test.ts`.
 
     - `[ ]` **1.3.b Compare the counts with the bounds table**
         - The table sits beside `projectionPerformanceBounds`, keyed by command, case, store size and, for time,
