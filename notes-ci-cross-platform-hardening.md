@@ -37,6 +37,23 @@ Critical and major findings in the full passes fell from 14 to 9 to 5. No full p
 is the Owner's and not a converged result. What no independent look has read: the last three fixes (D1's cleanup
 condition, the summary naming each test in a group, and D9's wording), which the author's closing reread covered.
 
+### Spec review
+
+Artifact `spec-ci-cross-platform-hardening.md`. Rubric: `spec-review` at the `detailed` form,
+`assess-design-proportionality`, `design-audit` and `source-grounding` at artifact scope, fold verification on. Same
+reviewers, runners and kept files as the design review; each pass's stored record (activity `spec-finalization`) holds
+every finding's account and its rounds' complete sets.
+
+| Look        | Critical and major causes | Settled (Owner, CT, 2026-12-11)                                         |
+| ----------- | ------------------------: | ----------------------------------------------------------------------- |
+| Pass 1 of 2 |                        11 | 21 fixed (the record cut back to one property), three rejected, 8:22 am |
+| Fix check 1 |                         9 | 11 fixed, one rejected, 8:41 am                                         |
+| Fix check 2 |                         4 | 7 fixed, three rejected, no round 3, 8:56 am                            |
+
+Fix check 2 found three causes at their third look: a failure recorded with no error, matching a time limit to a hang's
+entry, and when one of several entries leaves. The Owner chose to state what the record cannot tell apart as limits and
+cut the retirement clause back to "report it, and read before removing", not to repair again. Pass 2 of 2 is running.
+
 ### Left to the spec and build
 
 Real cases the review raised and the Owner left here, each with its likelihood and loss in the pass records:
