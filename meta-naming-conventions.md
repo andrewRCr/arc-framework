@@ -1,8 +1,8 @@
 # Metadata: Naming Conventions
 
-| **State**     | **Owner** | **Branch**                    | **Class** | **Priority** |
-| ------------- | --------- | ----------------------------- | --------- | ------------ |
-| `Integrating` | `andrew`  | `refactor/naming-conventions` | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch** | **Class** | **Priority** |
+| --------- | --------- | ---------- | --------- | ------------ |
+| `Shipped` | `andrew`  | [none]     | `Heavy`   | `P1`         |
 
 - **Cohort:** `doc-conventions`
 - **Depends On:** [none]
@@ -11,17 +11,18 @@
 - **Design:** `spec-naming-conventions.md`
 - **Task List:** `tasks-naming-conventions.md`
 
-- **Current Workflow:** `integrate-work-unit`
+- **Current Workflow:** [none]
 - **Last Completed:** Provisional stub captured from Worktree Foundation planning (2026-05-24): the
   `TYPE.QUALIFIER` convention + scope ladder, inbox collapse, and the `STATUS` / `MEMORY` / `NOTES`
   renames.
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
+- **Next Action:** [none]
 
-- **State at Handoff:** `61a1273fb7e2d39cc1d1a63c290f0c57cedcc304`
-- **Commit at Handoff:** `4679129d4f9711ed35e335ce403f4c041a67d152`
+- **PR URL:** <https://github.com/andrewRCr/arc-framework/pull/1511>
+- **Completed:** 2026-12-11
+
 
 ## Release Notes Entry
 
@@ -84,31 +85,5 @@ failure to the unit; and the independent criteria pass, 1 of 2, found 1 major an
 rejected). Pre-publication review ran on a delegated Codex reviewer: one complete whole-target pass at `cdcf9b024e`
 found two minor defects, both fixed in `5bef695ec2`. The Owner selected `covered` for that fix, and the standard lane
 settled.
-
-## Session Context
-
-### Uncommitted Work
-
-- Nothing to commit. `packages/arc-framework/.scratch/` is untracked on purpose (notes § Deferred review, Operating
-  notes for the range) and never staged.
-
-### Remaining Work Before Returning to Task List
-
-[none]
-
-### Blockers
-
-[none]
-
-### Additional Context
-
-- The deferred range resumes at Task 3.1. Tasks 1.1–2.3 are done but stay open until the range's approval, so the
-  cursor still reads 1.1.a; start from notes § Deferred review, not the cursor.
-- Phases 1 and 2 were reported to the Owner with their judgment calls on 2026-12-09. The answer, 2026-12-10 at 7:22 am
-  CT ("yes, agreed - then handoff"), approved pushing the branch at `4679129d4f`, its platform run and this handoff. It
-  did not approve the range's closes or any later push.
-- CI run `48556066078` was still running at handoff. Read its result before dispatching another run on the branch.
-- The range's report also owes one item no outcome holds: 2.2's four behavior tests were written together before the
-  code, because the format raise and the rename land as one edit.
 
 ---
