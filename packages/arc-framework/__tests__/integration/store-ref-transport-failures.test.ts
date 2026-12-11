@@ -34,7 +34,7 @@ it.each(["unrepresentable", "removed"] as const)("keeps another remote's applied
   success(await h.a.store.push()); success(await h.b.store.pull());
   const second = (await h.remote("git", ["rev-parse", ref])).stdout.trim();
   const inbox = RecordReferenceSchema.parse({ kind: "project-inbox/inbox", owner: { type: "project", name: "project" } });
-  const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent update.\n";
+  const content = "# Project Inbox\n\n## Inbox\n\nIndependent update.\n";
   success(await h.a.store.write({ action: "put", reference: inbox, expected: null, content, provenance }));
   await h.a.git(["push", "origin", "refs/arc/project/inbox:refs/arc/project/inbox"]);
   await h.remote("git", ["update-ref", ref, first, second]);

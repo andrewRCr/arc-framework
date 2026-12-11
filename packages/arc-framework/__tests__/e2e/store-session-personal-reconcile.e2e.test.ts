@@ -144,7 +144,7 @@ it("refuses changed supporting prose before writing and reconciles only managed 
   const applied = await runArc(args, root);
   expectExit(args, applied);
   expect(JSON.parse(applied.stdout)).toMatchObject({ status: "applied", authority: { ref: "store" },
-    plan: { edits: [expect.objectContaining({ path: `.arc/user/${sessionIdentity}/USER-INBOX.md` })],
+    plan: { edits: [expect.objectContaining({ path: `.arc/user/${sessionIdentity}/INBOX.USER.md` })],
       advisories: expect.arrayContaining([expect.objectContaining({ subject: "former" })]) } });
   expect(stored(await store.read({ reference: inbox })).content).toBe(inboxBytes.replaceAll("former", "current"));
   expect(await Promise.all(supporting.map(async reference => stored(await store.read({ reference }))))).toEqual(records);

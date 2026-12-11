@@ -19,7 +19,11 @@ export function selectWorkBranchLink(record: Pick<StoreRecord, "links">,
   if (new Set(links.map((link) => workBranchName(link.ref))).size !== links.length) return { kind: "ambiguous", reason: "Branch links contain duplicate canonical local refs; repair the links before selecting a work branch." };
   const current = input.currentBranch;
   const matches = current === undefined || current === null ? [] : links.filter((link) => workBranchName(link.ref) === workBranchName(current));
-  if (current !== undefined && matches.length === 0) return { kind: "ambiguous", reason: "The holding checkout is detached or its branch is not linked to this work unit; inspect its branch and links before continuing." };
+  if (current !== undefined && matches.length === 0) return {
+    kind: "ambiguous",
+    reason: "The holding checkout is detached or its branch is not linked to this design unit; "
+      + "inspect its branch and links before continuing.",
+  };
   if (matches.length > 1) return { kind: "ambiguous", reason: "More than one canonical link names the holding checkout's branch." };
   // Promotion appends its work branch after the retained Errand branch, and
   // keyed lifecycle link updates preserve that order. The final link is thus

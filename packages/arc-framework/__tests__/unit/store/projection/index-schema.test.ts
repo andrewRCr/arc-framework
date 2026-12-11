@@ -131,7 +131,7 @@ describe("the projection index", () => {
       .toBe(false);
   });
 
-  it.each([0, 1, 2, PROJECTION_INDEX_FORMAT + 1])("does not parse an index of format version %i", (format) => {
+  it.each([0, 1, 2, 3, PROJECTION_INDEX_FORMAT + 1])("does not parse an index of format version %i", (format) => {
     const json = JSON.parse(encodeProjectionIndex(fullIndex())) as Record<string, unknown>;
     expect(decodeProjectionIndex({ ...json, format }).success).toBe(false);
   });

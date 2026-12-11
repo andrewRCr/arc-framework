@@ -43,8 +43,9 @@ export async function runCurrentWuReconcileSessionProbe(
   const warnings: string[] = [];
   const current = await readClaimedCurrentWorkUnit({ cwd: op.checkoutPath, store: ctx.store }, warnings);
   if (current.kind === "unbound") return unavailable(op.slug, current.reason, [...current.exits]);
-  if (current.kind === "absent") return unavailable(op.slug, warnings.join("\n") || "The checkout does not hold an active work-unit claim.",
-    [{ text: "Inspect arc locus --json, repair the checkout's work-unit claim, then retry session status." }]);
+  if (current.kind === "absent") return unavailable(op.slug,
+    warnings.join("\n") || "The checkout does not hold an active design-unit claim.",
+    [{ text: "Inspect arc locus --json, repair the checkout's design-unit claim, then retry session status." }]);
   let acquired;
   try { acquired = await createStoreReconcilePrepareContext(op.checkoutPath, ctx.store, op.slug, current.record.reference); }
   catch (error) {
@@ -64,8 +65,8 @@ export async function runCurrentWuReconcileSessionProbe(
 function projectCurrentWuResult(result: Awaited<ReturnType<typeof prepareCurrentWuReconcile>>,
   op: CurrentWuReconcileSessionOp): CurrentWuReconcileSessionResult {
   const inspect = {
-    text: `arc wu reconcile ${op.slug} --json`,
-    argv: ["arc", "wu", "reconcile", op.slug, "--json"],
+    text: `arc design-unit reconcile ${op.slug} --json`,
+    argv: ["arc", "design-unit", "reconcile", op.slug, "--json"],
   };
   if (result.status === "clean") {
     return {
@@ -84,8 +85,8 @@ function projectCurrentWuResult(result: Awaited<ReturnType<typeof prepareCurrent
     return {
       status: "pending",
       actions: [inspect, ...(hasTrackedEdits ? [{
-        text: `arc wu reconcile ${op.slug} --apply --json`,
-        argv: ["arc", "wu", "reconcile", op.slug, "--apply", "--json"], checkout: op.checkoutPath,
+        text: `arc design-unit reconcile ${op.slug} --apply --json`,
+        argv: ["arc", "design-unit", "reconcile", op.slug, "--apply", "--json"], checkout: op.checkoutPath,
       }] : [])],
       slug: op.slug,
       dependency: result.prepared.plan.dependency,
@@ -93,8 +94,8 @@ function projectCurrentWuResult(result: Awaited<ReturnType<typeof prepareCurrent
       advisories: result.prepared.plan.advisories,
       recommendedAction: "surface",
       recommendedCommand: hasTrackedEdits
-        ? ["arc", "wu", "reconcile", op.slug, "--apply", "--json"]
-        : ["arc", "wu", "reconcile", op.slug, "--json"],
+        ? ["arc", "design-unit", "reconcile", op.slug, "--apply", "--json"]
+        : ["arc", "design-unit", "reconcile", op.slug, "--json"],
       recommendedPromptText: pendingPromptText(op.slug, hasTrackedEdits, result.prepared.plan.dependency.held),
     };
   }
@@ -107,20 +108,21 @@ function projectCurrentWuResult(result: Awaited<ReturnType<typeof prepareCurrent
     advisories: result.prepared.plan.advisories,
     reason: result.reason,
     recommendedAction: "surface",
-    recommendedCommand: ["arc", "wu", "reconcile", op.slug, "--json"],
+    recommendedCommand: ["arc", "design-unit", "reconcile", op.slug, "--json"],
     recommendedPromptText:
-      `Current work unit \`${op.slug}\` reconcile is blocked (${result.reason}). `
-      + `Inspect with \`arc wu reconcile ${op.slug} --json\` before applying tracked repairs.`,
+      `Current design unit \`${op.slug}\` reconcile is blocked (${result.reason}). `
+      + `Inspect with \`arc design-unit reconcile ${op.slug} --json\` before applying tracked repairs.`,
   };
 }
 
 function pendingPromptText(slug: string, hasTrackedEdits: boolean, held: readonly HeldDependencyEdge[] = []): string {
   const heldNames = [...new Set(held.map(item => item.edge))].map(edge => `\`${edge}\``).join(", ");
-  if (hasTrackedEdits) return `Current work unit \`${slug}\` has pending tracked reconcile edits. `
-    + `Apply them in its own review increment with \`arc wu reconcile ${slug} --apply --json\`.`
+  if (hasTrackedEdits) return `Current design unit \`${slug}\` has pending tracked reconcile edits. `
+    + `Apply them in its own review increment with \`arc design-unit reconcile ${slug} --apply --json\`.`
     + (heldNames === "" ? "" : ` It also has held dependency edges: ${heldNames}.`);
   const findings = heldNames === "" ? "advisory reference findings" : `held dependency edges: ${heldNames}`;
-  return `Current work unit \`${slug}\` has ${findings}. Inspect them with \`arc wu reconcile ${slug} --json\`.`;
+  return `Current design unit \`${slug}\` has ${findings}. Inspect them with`
+    + ` \`arc design-unit reconcile ${slug} --json\`.`;
 }
 
 function unavailable(slug: string, condition: string, actions: { text: string }[]): CurrentWuReconcileSessionResult {

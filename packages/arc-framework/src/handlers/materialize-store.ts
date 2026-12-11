@@ -20,7 +20,9 @@ export async function handleStoreMaterialize(input: { name?: string; here?: bool
       const held = new Map<RecordReference, MaterializeHeldCheckout>();
       const candidates = await listStoreMaterializable({ ...ctx.executor, cwd: ctx.cwd, exec: ctx.io.exec }, ctx.identity, held);
       const unbound = [...held.values()].flatMap(holder => holder.kind === "unbound" ? [holder.reason] : []);
-      refuse(`arc materialize <slug> requires a name. Available owned work units: ${candidates.map((entry) => entry.reference.owner.name).join(", ") || "[none]"}.${unbound.length === 0 ? "" : ` ${unbound.join(" ")}`}`);
+      const names = candidates.map((entry) => entry.reference.owner.name).join(", ") || "[none]";
+      refuse(`arc materialize <slug> requires a name. Available owned design units: ${names}.`
+        + (unbound.length === 0 ? "" : ` ${unbound.join(" ")}`));
     } catch (error) { refuse(String(error)); }
     return;
   }
@@ -31,7 +33,9 @@ export async function handleStoreMaterialize(input: { name?: string; here?: bool
       primaryWorktreePath: primary, registeredHarnessDirs: settings["worktree.harness_dirs"], postCreateScript: settings["worktree.post_create"] }),
   });
   if (result.status === "rejected") { refuse(result.reason, result.refusal, result.remedy); return; }
-  p.note(`Work unit: ${input.name}\nCheckout: ${result.branch ?? (input.here ? "current HEAD preserved" : "detached")}\nWorktree: ${result.worktreePath}`, "Materialized");
+  p.note(`Design unit: ${input.name}\n`
+    + `Checkout: ${result.branch ?? (input.here ? "current HEAD preserved" : "detached")}\n`
+    + `Worktree: ${result.worktreePath}`, "Materialized");
   for (const advisory of result.advisories) p.log.info(advisory);
   warnSpawnLock(result.worktreePath, result.spawnLock);
   p.outro("Done.");

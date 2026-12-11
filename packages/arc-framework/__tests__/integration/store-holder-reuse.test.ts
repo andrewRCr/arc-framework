@@ -252,7 +252,7 @@ it("release in the archived checkout offers that holder's teardown by UID", asyn
   const before = lifecycleSuccess(await h.store.version());
   const result = await repairCli({ ...h, cwd: h.archivedPath }, ["locus", "release", "--json"], { store: h.store });
   expect(result.exitCode).toBe(1);
-  expect(result.result).toEqual({ status: "refused", reason: `The work unit has ended; run arc teardown ${boundWorkUnitSubject(h.archived).uid}.` });
+  expect(result.result).toEqual({ status: "refused", reason: `The design unit has ended; run arc teardown ${boundWorkUnitSubject(h.archived).uid}.` });
   expect(await readFile(resolveWorktreeMarkerPath(livePath))).toEqual(liveMarker);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   await unchanged(h);

@@ -153,7 +153,7 @@ interface PathProbeResult {
 }
 
 const SELF_EXCLUSION_FALLBACK_NOTE =
-  "Originating work unit name was unavailable; self-exclusion fell back to worktree/meta path matching.";
+  "Originating design unit name was unavailable; self-exclusion fell back to worktree/meta path matching.";
 
 /**
  * Prefer the fetched remote base so a stale local base cannot masquerade as

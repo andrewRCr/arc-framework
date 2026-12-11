@@ -49,7 +49,7 @@ describe("cold-start editor-document provisioning", () => {
       await writeFile(join(path, directory, "partial.schema.json"), "partial output\n");
       return { ok: false, target: "documents", detail: "documents denied" };
     };
-    expect(await runColdStart(ctx, params())).toEqual({ ok: false, reason: "could not scaffold the work unit: documents denied" });
+    expect(await runColdStart(ctx, params())).toEqual({ ok: false, reason: "could not scaffold the design unit: documents denied" });
     await expect(stat(join(root, ".arc/active/meta-editor.md"))).rejects.toMatchObject({ code: "ENOENT" });
     expect((await ctx.io.exec("git", ["rev-parse", "--abbrev-ref", "HEAD"])).stdout.trim()).toBe("main");
     expect((await ctx.io.exec("git", ["for-each-ref", "--format=%(refname)", "refs/heads/plan/editor"])).stdout).toBe("");

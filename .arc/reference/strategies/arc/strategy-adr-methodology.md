@@ -168,7 +168,7 @@ These sentences come from [spec-review][spec-review]; a change to them carries h
 A new ADR meets the rule across its body. An edit to an existing ADR meets it over the changed footprint, including
 removals and affected surrounding obligations and definitions.
 
-Process narration doing the explaining goes, such as "surfaced during Task 5.2" or "ships with work unit X".
+Process narration doing the explaining goes, such as "surfaced during Task 5.2" or "ships with design unit X".
 A project's own domain vocabulary stays.
 
 ---

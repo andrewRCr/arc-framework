@@ -29,7 +29,7 @@ export async function readStoredLifecycleSummary(input: {
   if (!placement.success || !phase.success) return refusedSummary(input, { code: "record-malformed", class: "recoverable",
     reference: record.reference, rule: "integration.lifecycle-position",
     condition: `Metadata for \`${input.workUnit}\` has no valid lifecycle state or placement.`,
-    remedy: { text: "Repair the work unit's lifecycle state and placement, then retry." } });
+    remedy: { text: "Repair the design unit's lifecycle state and placement, then retry." } });
   const position = { phase: phase.data,
     location: placement.data.kind === "backlog" ? placement.data.commitment : placement.data.kind };
   const state = deriveState(position);

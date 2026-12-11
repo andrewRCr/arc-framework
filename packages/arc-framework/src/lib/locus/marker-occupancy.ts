@@ -40,7 +40,8 @@ export async function inspectCheckoutMarker(input: { cwd: string; store: Store; 
 }
 function huskMarkerExit(input: { cwd: string; store: Store }, stamp: WorktreeHuskStamp): string {
   if (input.store.capabilities.stateOffBranch && stamp.subject.kind === "work-unit" && stamp.subject.uid === undefined) {
-    return `Checkout ${input.cwd} holds a work-unit husk (pre-store-husk); cleanup requires a manual decision. Inspect its marker and preserve any remaining work before removing that checkout.`;
+    return `Checkout ${input.cwd} holds a design-unit husk (pre-store-husk); cleanup requires a manual decision.`
+      + " Inspect its marker and preserve any remaining work before removing that checkout.";
   }
   if (stamp.subject.kind === "work-unit" && stamp.subject.uid !== undefined) {
     return `Checkout ${input.cwd} holds a husk; from outside it run arc teardown ${stamp.subject.uid} --husk ${quoteShellArgument(input.cwd)}.`;
@@ -56,7 +57,9 @@ async function readWorkUnitOccupancy(input: { cwd: string; store: Store; identit
   if (listing.status === "refused") return unreadable(`${listing.refusal.condition} ${listing.refusal.remedy.text}`);
   const result = listing.result;
   if (result.status === "unreadable") return unreadable(`${result.condition} ${result.remedy.text}`);
-  if (result.status === "complete" && (result.missed || result.diagnostics.length > 0)) return unreadable(`Work-unit inventory is incomplete. ${result.diagnostics.map(item => `${item.condition} ${item.remedy.text}`).join(" ")}`);
+  if (result.status === "complete" && (result.missed || result.diagnostics.length > 0))
+    return unreadable(`Design-unit inventory is incomplete. ${result.diagnostics.map(item =>
+      `${item.condition} ${item.remedy.text}`).join(" ")}`);
   const lookup = await input.store.lookup({ kind: "claim", claim: workUnitCheckoutClaim(input.store, name, uid) });
   if (lookup.status === "refused") {
     if (lookup.refusal.code !== "not-found") return unreadable(`${lookup.refusal.condition} ${lookup.refusal.remedy.text}`);
@@ -66,7 +69,8 @@ async function readWorkUnitOccupancy(input: { cwd: string; store: Store; identit
   }
   const read = await input.store.read({ reference: lookup.result.reference });
   if (read.status === "refused") return unreadable(`${read.refusal.condition} ${read.refusal.remedy.text}`);
-  if (read.result.reference.kind !== "work-item/meta") return unreadable("The marker claim resolves to an Errand rather than a work unit.");
+  if (read.result.reference.kind !== "work-item/meta")
+    return unreadable("The marker claim resolves to an Errand rather than a design unit.");
   return occupied(marker, await workUnitMarkerExit(input.store, input.cwd, name, read.result, input.identity), read.result);
 }
 async function readUnboundOccupancy(input: { cwd: string; store: Store; identity?: string }, marker: PresentMarker,
@@ -77,7 +81,7 @@ async function readUnboundOccupancy(input: { cwd: string; store: Store; identity
 /** Preserve the owning work unit's state-specific exit at every occupancy guard. */
 export async function workUnitMarkerExit(store: Store, cwd: string, name: string, record: StoreRecord, identity?: string): Promise<string> {
   const fields = ParsedMetaRecordSchema.parse(record.fields);
-  const location = `Checkout ${cwd} already holds work unit '${name}' in ${resolveWorktreeMarkerPath(cwd)}.`;
+  const location = `Checkout ${cwd} already holds design unit '${name}' in ${resolveWorktreeMarkerPath(cwd)}.`;
   if (record.placement?.kind === "backlog") return `${location} Run arc locus release there.`;
   if (record.placement?.kind === "completed") return `${location} Run ${identity !== undefined && fields.owner !== identity ? "arc locus release" : await markerTeardown(store, record.reference.owner, name)} there.`;
   if (fields.state === "Integrating") return `${location} Work there to finish integration, then run ${await markerTeardown(store, record.reference.owner, name)} there.`;

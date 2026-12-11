@@ -17,12 +17,14 @@ export async function checkDecomposeRemovalCohorts(store: Store, removed: readon
   for (const cohort of removed) {
     const name = cohort.reference.owner.name;
     const workItems = members.filter(entry => entry.fields.cohort?.split("/").includes(name))
-      .map(entry => `work item ${entry.reference.owner.name}`);
+      .map(entry => `design unit ${entry.reference.owner.name}`);
     const children = cohorts.result.filter(entry => entry.record.placement?.kind !== "completed" && entry.path.startsWith(`${name}/`))
       .map(entry => `cohort ${entry.record.reference.owner.name}`);
     if (workItems.length + children.length > 0) holdings.push(`${name}: ${[...workItems, ...children].join(", ")}`);
   }
   return holdings.length === 0 ? undefined : { status: "refused", reason: "removed-cohort-held", class: "recoverable",
     locus: "cohort-membership", message: `Cohort documents still have open holders: ${holdings.join("; ")}.`,
-    remedy: { text: "Have each owner move its work item out of the cohort through write-back; anyone may move a stub. Change a held cohort's Parent through write-back after its own open members leave, or in one batch with their moves, then retry." } };
+    remedy: { text: "Have each owner move its design unit out of the cohort through write-back;"
+      + " anyone may move a stub. Change a held cohort's Parent through write-back"
+      + " after its own open members leave, or in one batch with their moves, then retry." } };
 }

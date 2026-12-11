@@ -49,7 +49,8 @@ export async function evaluateStoredWorkUnitReadiness(request: WorkUnitRequest, 
     `${fields.refusal.condition} ${fields.refusal.remedy.text}`)];
   const path = await workUnitMetaPath(request.treeRoot, record);
   if (record.conflicts.length > 0) {
-    return [fact("malformed-artifact", path, `The stored work-unit metadata has unresolved conflicts.${describeRecordConflicts(record.conflicts)}`)];
+    return [fact("malformed-artifact", path,
+      `The stored design-unit metadata has unresolved conflicts.${describeRecordConflicts(record.conflicts)}`)];
   }
   const manual = request.vehicle.archiveCadence === "manual";
   const position = storedPositionFacts(record, fields.result.state, manual, path);
@@ -65,7 +66,9 @@ export async function evaluateStoredWorkUnitReadiness(request: WorkUnitRequest, 
 }
 
 function workUnitOwnerMismatch(path: string, slug: string, owner: OwnerIdentity): ReviewReadinessFact {
-  return fact("malformed-artifact", path, `The bound owner ${JSON.stringify(owner)} does not identify work-unit metadata for \`${slug}\`. Select the intended work unit and recompose the request or checkpoint, then retry.`);
+  return fact("malformed-artifact", path,
+    `The bound owner ${JSON.stringify(owner)} does not identify design-unit metadata for \`${slug}\`.`
+    + ` Select the intended design unit and recompose the request or checkpoint, then retry.`);
 }
 
 /** Match a live pull request with the current Errand selected by claim or project branch. */
@@ -148,8 +151,8 @@ function refusedFact(store: Store, refusal: StoreRefusal, path: string): ReviewR
 
 function storedPositionFacts(record: StoreRecord, state: string | null, manual: boolean, path: string): ReviewReadinessFact[] {
   if (state === (manual ? "Integrating" : "Shipped") && record.placement?.kind === (manual ? "active" : "completed")) return [];
-  return [fact("wrong-cadence", path, manual ? "Manual cadence requires an active Integrating work unit."
-    : "With-integration cadence requires a completed Shipped work unit.")];
+  return [fact("wrong-cadence", path, manual ? "Manual cadence requires an active Integrating design unit."
+    : "With-integration cadence requires a completed Shipped design unit.")];
 }
 
 async function storedLinkFacts(request: WorkUnitRequest, record: StoreRecord, projectId: () => Promise<string>): Promise<ReviewReadinessFact[]> {
@@ -158,7 +161,7 @@ async function storedLinkFacts(request: WorkUnitRequest, record: StoreRecord, pr
   const branch = selectWorkBranchLink(record, { repository });
   if (branch.kind !== "linked" || workBranchName(branch.link.ref) !== workBranchName(request.pullRequest.headBranch)) {
     facts.push(fact("vehicle-branch-mismatch", "pullRequest.headBranch", branch.kind === "ambiguous" ? branch.reason
-      : "The pull-request head branch does not match the work unit's linked work branch."));
+      : "The pull-request head branch does not match the design unit's linked work branch."));
   }
   const changeRequest = record.links?.changeRequest;
   if (request.vehicle.archiveCadence !== "manual" && changeRequest !== undefined
@@ -179,7 +182,8 @@ async function readStoredLifecycleInventory(store: Store): Promise<{ entries: re
   const facts = listed.diagnostics.map(diagnostic => fact("malformed-artifact", diagnostic.key,
     `${diagnostic.condition} ${storeRemedyText(store, diagnostic.remedy)}`));
   if (listed.missed) {
-    facts.push(fact("unreadable-artifact", path, "The lifecycle inventory missed records. Repair the work-unit inventory, then retry."));
+    facts.push(fact("unreadable-artifact", path, "The lifecycle inventory missed records."
+      + " Repair the design-unit inventory, then retry."));
   }
   return { entries: listed.index.entries(), facts };
 }

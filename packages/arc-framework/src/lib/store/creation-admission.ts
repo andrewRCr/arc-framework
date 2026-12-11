@@ -66,7 +66,7 @@ export function renderCreationAdmissionRefusal(slug: string, admission: Exclude<
 export function holderCondition(slug: string, admission: Exclude<CreationAdmission, { kind: "free" }>): string {
   const state = admission.kind === "held" ? "live " : admission.cause.startsWith("completed") ? "completed " : "";
   const holders = admission.holders.map(({ reference, name }) => {
-    const type = reference.kind === "work-item/meta" ? "work unit" : reference.kind === "work-item/record" ? "Errand"
+    const type = reference.kind === "work-item/meta" ? "design unit" : reference.kind === "work-item/record" ? "Errand"
       : reference.kind === "cohort/document" ? "cohort" : reference.kind;
     const uid = reference.owner.type === "person" ? undefined : reference.owner.uid;
     return `${state}${type} '${reference.owner.name}' (UID ${uid ?? "unavailable"}; ${name} name)`;

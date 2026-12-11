@@ -35,7 +35,7 @@ const LOAD_SET = {
   manifestVersion: LOAD_SET_MANIFEST_VERSION,
   entries: [
     {
-      path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md",
+      path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
       readMode: { kind: "full" },
     },
     {
@@ -436,7 +436,7 @@ describe("emitCompactionSeed", () => {
       expect(result.seed.taskCursor).toBeNull();
       expect(result.seed.metaPath).toBeNull();
       expect(result.seed.loadSet.entries).toEqual(expect.arrayContaining([
-        expect.objectContaining({ path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md" }),
+        expect.objectContaining({ path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md" }),
         expect.objectContaining({ path: ".arc/user/andrew/WORKING-MEMORY.md" }),
       ]));
       expect(result.seed.loadSet.entries).not.toContainEqual(
@@ -641,14 +641,14 @@ describe("emitCompactionSeed", () => {
       envelope: {
         derivedLocusState: { ok: true, value: derivedWorkUnitFrame({
           sessionType: "integration",
-          workflow: "integrate-work-unit Step 4",
+          workflow: "integrate-design-unit Step 4",
         }) },
         active: {
           ok: true,
           value: {
             path: ".arc/active/meta-compaction-recovery.md",
             sessionType: "integration",
-            currentWorkflow: "integrate-work-unit Step 4",
+            currentWorkflow: "integrate-design-unit Step 4",
           },
         },
       },
@@ -705,14 +705,14 @@ describe("emitCompactionSeed", () => {
       envelope: {
         derivedLocusState: { ok: true, value: derivedWorkUnitFrame({
           sessionType: "integration",
-          workflow: "integrate-work-unit Step 4",
+          workflow: "integrate-design-unit Step 4",
         }) },
         active: {
           ok: true,
           value: {
             path: ".arc/active/meta-compaction-recovery.md",
             sessionType: "integration",
-            currentWorkflow: "integrate-work-unit Step 4",
+            currentWorkflow: "integrate-design-unit Step 4",
           },
         },
       },
@@ -720,7 +720,7 @@ describe("emitCompactionSeed", () => {
 
     expect(result.status).toBe("written");
     if (result.status === "written") {
-      expect(result.seed.currentWorkflow).toBe("integrate-work-unit Step 4");
+      expect(result.seed.currentWorkflow).toBe("integrate-design-unit Step 4");
     }
   });
 

@@ -320,7 +320,7 @@ it("reports missing project identity and resolves normally after repair", async 
 it("names the ways to get a review vehicle and resolves normally after marker repair", async () => {
   const h = await fixture();
   await unlink(resolveWorktreeMarkerPath(h.cwd));
-  expect(await h.resolve()).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("work unit or Errand") },
+  expect(await h.resolve()).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("work item") },
     remedy: { text: expect.stringContaining("arc errand open"), argv: ["arc", "review", "frontline", "resolve", "-"],
       stdin: h.request("skip") } });
   await h.occupy("chore/repair", { kind: "errand", slug: "repair", claimId: h.claimId });

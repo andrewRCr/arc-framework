@@ -18,14 +18,14 @@ checks:
       - .arc/reference/QUICK-REFERENCE.md
       - .arc/system/rules/DEV-RULES.PROJECT.md
       - .arc/reference/strategies/STRATEGY-INDEX.md
-      - .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+      - .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md
       - .arc/system/methods/assess-boundary-fit.md
       - .arc/system/methods/assess-design-proportionality.md
       - .arc/system/methods/assess-draft-readiness.md
       - .arc/system/methods/assess-evidence-applicability.md
       - .arc/system/methods/adversarial-review.md
       - .arc/system/methods/classify-review-risk.md
-      - .arc/system/methods/classify-work-unit.md
+      - .arc/system/methods/classify-design-unit.md
       - .arc/system/methods/route-discovered-work.md
       - .arc/system/methods/commit-footer.md
       - .arc/system/methods/commit-format.md
@@ -48,7 +48,7 @@ checks:
       - .arc/system/methods/source-grounding.md
       - .arc/system/methods/spec-review.md
       - .arc/system/methods/task-audit.md
-      - .arc/system/methods/test-first.md
+      - .arc/system/methods/test-sequencing.md
       - .arc/system/methods/testing-standards.md
       - .arc/system/methods/validate-criteria.md
       - .arc/system/methods/assess-parallel-fit.md
@@ -66,6 +66,7 @@ checks:
       - '!.arc/completed/**'
       - '!.arc/user/*/WORKING-MEMORY.md'
       - '!.arc/user/*/USER-INBOX.md'
+      - '!.arc/user/*/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
       - '!.arc/reference/adr/README.md'
@@ -101,6 +102,7 @@ checks:
       - '!.arc/completed/**'
       - '!.arc/user/**/WORKING-MEMORY.md'
       - '!.arc/user/**/USER-INBOX.md'
+      - '!.arc/user/**/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
   lint:md:underwrap:selection:
@@ -114,6 +116,7 @@ checks:
       - '!.arc/completed/**'
       - '!.arc/user/*/WORKING-MEMORY.md'
       - '!.arc/user/*/USER-INBOX.md'
+      - '!.arc/user/*/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
       - '!packages/arc-framework/__tests__/fixtures/**'
@@ -146,6 +149,7 @@ checks:
       - '!**/venv/**'
       - '!.arc/user/*/WORKING-MEMORY.md'
       - '!.arc/user/*/USER-INBOX.md'
+      - '!.arc/user/*/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
     reads_index: true
@@ -169,6 +173,7 @@ checks:
       - '!.arc/completed/**'
       - '!.arc/user/*/WORKING-MEMORY.md'
       - '!.arc/user/*/USER-INBOX.md'
+      - '!.arc/user/*/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
       - '!packages/arc-framework/__tests__/fixtures/**'
@@ -192,6 +197,7 @@ checks:
       - '!**/venv/**'
       - '!.arc/user/*/WORKING-MEMORY.md'
       - '!.arc/user/*/USER-INBOX.md'
+      - '!.arc/user/*/INBOX.USER.md'
       - '!.arc/**/temp-*.md'
       - '!arc/**'
     reads_index: true
@@ -236,7 +242,7 @@ checks:
     inputs:
       - .arc/system/workflows/**
       - .arc/system/methods/**
-      - .arc/reference/briefs/**
+      - .arc/reference/agent-briefs/**
       - .arc/system/rules/**
       - .arc/reference/strategies/STRATEGY-INDEX.md
       - packages/arc-framework/read-budget.json

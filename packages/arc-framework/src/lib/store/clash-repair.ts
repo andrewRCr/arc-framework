@@ -31,7 +31,8 @@ function workUnitBranchMove(candidate: BranchLinkRepairCandidate, input: Extract
     return `\`arc rename ${uid} <new-slug>\` only with \`${branch}\` checked out in that holder's UID-bound checkout`;
   }
   if (!candidate.aliases.includes(suffix)) return unavailable;
-  return `\`arc rename ${uid} ${reference.owner.name}\` only after a prior work-unit rename and with \`${branch}\` checked out in that holder's UID-bound checkout`;
+  return `\`arc rename ${uid} ${reference.owner.name}\` only after a prior design-unit rename `
+    + `and with \`${branch}\` checked out in that holder's UID-bound checkout`;
 }
 /** Build a human repair and one executable next observation or action. */
 export function clashRepair(candidates: readonly RecordReference[], tie: ClashTie): Remedy {
@@ -55,7 +56,7 @@ export function clashRepair(candidates: readonly RecordReference[], tie: ClashTi
     return { text: `Close the Errand holder with \`arc errand close ${uid ?? "<uid>"}\`.`,
       argv: uid === undefined ? observe : ["arc", "errand", "close", uid] };
   }
-  return { text: `Rename either work-unit holder: ${candidates.map(reference =>
+  return { text: `Rename either design-unit holder: ${candidates.map(reference =>
     `\`arc rename ${holderUid(reference) ?? "<uid>"} <new-slug>\``).join(" or ")}.`, argv: observe };
 }
 function holderUid(reference: RecordReference): string | undefined {

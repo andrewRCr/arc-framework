@@ -36,7 +36,8 @@ export async function openPublicationReviewContext(input: PublicationReviewInput
   const currentHead = async () => (await input.exec("git", ["rev-parse", "HEAD"], { cwd: input.cwd })).stdout.trim();
   return { repositoryId, currentHead,
     readReadinessBinding: async (): Promise<ReviewReadinessBinding> => input.invocation.workItem === undefined
-      ? { status: "incomplete", condition: "Publication has no selected work-item owner. Re-enter through the named work unit." }
+      ? { status: "incomplete",
+        condition: "Publication has no selected design-unit owner. Re-enter through the named design unit." }
       : readReviewReadinessBinding({ store: input.invocation.store, workItem: input.invocation.workItem,
         inFlight: family.ports.inFlight, repositoryId, candidateId: input.candidateId, headSha: await currentHead() }),
     readStandardLaneOwnerVersion: async () => (await readLaneProgressOwnerVersioned(family.ports.inFlight, {
@@ -65,7 +66,8 @@ export function createPublicationBoundaryAccess(input: PublicationBoundaryInput)
   const { boundary, version } = input.snapshot;
   const prepareNative = async (next: IntegrationBoundaryLocusV2) => {
     if (input.invocation.workItem === undefined || input.readReadinessBinding === undefined) {
-      throw new Error("Publication requires its selected work-item owner and live readiness reader. Re-enter through the named work unit.");
+      throw new Error("Publication requires its selected design-unit owner and live readiness reader. "
+        + "Re-enter through the named design unit.");
     }
     return prepareNativePublicationClaim({ store: input.invocation.store, cwd: input.cwd, owner: input.invocation.workItem,
       boundary: next, expectedVersion: version, readReadinessBinding: input.readReadinessBinding });

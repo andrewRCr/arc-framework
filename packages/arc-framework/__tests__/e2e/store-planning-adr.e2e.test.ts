@@ -38,7 +38,7 @@ it.each(["new", "renamed"])("resumes activation on a %s branch by committing its
   const finalize = (await readFile(join(checkout, ".arc/system/workflows/arc/create-spec.md"), "utf8"))
     .split(/^## Finalize\b/mu)[1]?.split(/^## Next Step/mu)[0] ?? "";
   const activation = await readFile(join(checkout,
-    ".arc/system/workflows/arc/work-unit-lifecycle/activate-work-unit.md"), "utf8");
+    ".arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md"), "utf8");
   const commitAdr = async (): Promise<void> => {
     await git(checkout, ["add", "--", adr]);
     await git(checkout, ["commit", "-m", "docs(adr): record search model", "-m", `Context: spec-${slug}.md (planning)`]);
@@ -52,7 +52,7 @@ it.each(["new", "renamed"])("resumes activation on a %s branch by committing its
   const oldBranch = `plan/${slug}`;
   const oldTip = branchKind === "renamed" ? await linkOldBranch(h, checkout, slug, oldBranch) : undefined;
   const beforeActivate = activation.split("arc activate {name}")[0] ?? "";
-  const pointer = beforeActivate.match(/`(activate-work-unit Step \d+ — [^`]+<paths>)`/u)?.[1];
+  const pointer = beforeActivate.match(/`(activate-design-unit Step \d+ — [^`]+<paths>)`/u)?.[1];
   const metaPath = (await run("view", "meta", "--path")).trim();
   if (pointer !== undefined && /`\*\*Next Action:\*\*`[\s\S]*`arc save`/u.test(beforeActivate)) {
     const action = pointer.replace("<paths>", adr);
@@ -71,7 +71,7 @@ it.each(["new", "renamed"])("resumes activation on a %s branch by committing its
   if (!resumed.active.ok || resumed.active.value.path === null) throw new Error("Expected a work unit to resume");
   const resumedAction = parseMetaRecord(await readFile(join(checkout, resumed.active.value.path), "utf8")).nextAction;
   expect(resumedAction, "A fresh session sees the pending commit before starting the current task")
-    .toMatch(/^activate-work-unit Step \d+ — Commit the accepted ADR or research/u);
+    .toMatch(/^activate-design-unit Step \d+ — Commit the accepted ADR or research/u);
   expect(resumedAction).toContain(adr);
 
   const afterActivate = activation.slice(activation.indexOf("arc activate {name}"), activation.indexOf("### 4)"));
@@ -101,8 +101,8 @@ it("publishes the checked-out branch from the saved action when activation reuse
   await git(checkout, ["switch", "-c", planning]);
   await storeBranchLinks(checkout, slug, [target, retained, planning]);
 
-  const activation = await readFile(join(checkout, ".arc/system/workflows/arc/work-unit-lifecycle/activate-work-unit.md"), "utf8");
-  const action = "activate-work-unit Step 4 — Publish the work branch";
+  const activation = await readFile(join(checkout, ".arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md"), "utf8");
+  const action = "activate-design-unit Step 4 — Publish the work branch";
   const activated = await h.run(["activate", slug, "--type", "feat", "--action", action], checkout);
   expect(activated.exitCode, activated.output).toBe(0);
   expect(activated.output).toMatch(/Branch:\s+feat\/example/u);

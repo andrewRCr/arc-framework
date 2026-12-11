@@ -18,7 +18,7 @@ it("refuses a member whose work unit is not stored as invalid input, and binds i
   const options = { cwd: "/unavailable", exec: scriptGitExec([]).exec, store: h.store, projectId: h.projectId };
 
   await expect(resolveHostedRequestInvocation(options, request, null)).rejects.toMatchObject({ code: "invalid-input",
-    message: expect.stringContaining("Name the member's stored work unit, then retry arc review hosted request -.") });
+    message: expect.stringContaining("Name the member's stored design unit, then retry arc review hosted request -.") });
   const primary = await h.seedMeta("example");
   expect(await resolveHostedRequestInvocation(options, request, null)).toMatchObject({ workItem: primary.reference.owner });
 });

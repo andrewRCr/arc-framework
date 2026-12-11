@@ -26,7 +26,7 @@ describe("contextless current husk", () => {
   it("explains that an unused next flag cannot proceed from a husk", async () => {
     const { agenda } = await compile({}, { next: true });
     expect(agenda.steps).toContainEqual({ type: "note", surface: "unconsumed-signal",
-      text: "--next auto-proceeds only a work-unit resume." });
+      text: "--next auto-proceeds only a design-unit resume." });
     expect(agenda.steps.at(-1)).toEqual({ type: "gate", kind: "stop", autoProceed: false });
   });
 

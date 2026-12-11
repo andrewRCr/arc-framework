@@ -50,7 +50,7 @@ describe.each(["default", "separate"] as const)("incoming archive evidence in %s
       return result;
     } });
     const other = RecordReferenceSchema.parse({ kind: "project-inbox/inbox", owner: { type: "project", name: "project" } });
-    const otherContent = "# Atomic Inbox\n\n## Inbox\n\nIndependent local work.\n";
+    const otherContent = "# Project Inbox\n\n## Inbox\n\nIndependent local work.\n";
     success(await local.write({ action: "put", reference: other, expected: null, content: otherContent, provenance }));
     const kept = (await h.b.git(["rev-parse", live])).stdout.trim();
     const result = success(await local.push());

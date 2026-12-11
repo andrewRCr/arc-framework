@@ -67,7 +67,7 @@ describe("session agenda stops", () => {
     const locus = agenda.steps[0];
     if (locus?.type !== "render") throw new Error("Expected locus rendering");
     expect(locus.text).toContain(envelope.locusGuidance.entering);
-    expect(locus.text).toContain("No work-unit context resolves for checkout /repo.");
+    expect(locus.text).toContain("No design-unit context resolves for checkout /repo.");
     expect(agenda.steps.at(-1)).toEqual(stopGate);
     expect(agenda.steps).toHaveLength(husk === "failed" ? 3 : 2);
   });

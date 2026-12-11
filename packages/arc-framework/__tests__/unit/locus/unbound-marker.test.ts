@@ -112,5 +112,5 @@ it.each(["bound", "husk"] as const)("does not classify a %s marker as unbound", 
   const observed: WorktreeMarker = kind === "bound" ? { ...marker(), createdFor: { kind: "work-unit", name: "example", uid: primary.reference.owner.uid } }
     : { ...marker(), husk: makeHuskStamp({ sha: "a".repeat(40), at: "2026-10-24T00:00:00Z", branch: "feat/example", subject: { kind: "work-unit", name: "example" } }) };
   expect(await classifyUnboundMarker({ store: h.store, cwd: "/checkout", marker: observed, identity: "test-user" }))
-    .toMatchObject({ kind: "unreadable", reason: expect.stringContaining("Expected an unbound work-unit marker") });
+    .toMatchObject({ kind: "unreadable", reason: expect.stringContaining("Expected an unbound design-unit marker") });
 });

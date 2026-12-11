@@ -23,7 +23,7 @@ describe.each(["default", "separate"] as const)("sync tip object loss in %s", la
     const tree = (await h.a.git(["rev-parse", `${home.ref}^{tree}`])).stdout.trim();
     expect(tree).not.toBe((await h.b.git(["rev-parse", `${home.ref}^{tree}`])).stdout.trim());
     const independent = RecordReferenceSchema.parse({ kind: "project-inbox/inbox", owner: { type: "project", name: "project" } });
-    const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent publication.\n";
+    const content = "# Project Inbox\n\n## Inbox\n\nIndependent publication.\n";
     success(await h.a.store.write({ action: "put", reference: independent, expected: null, content, provenance }));
     success(await h.a.store.push());
     await h.b.git(["config", "fetch.unpackLimit", "100000"]);

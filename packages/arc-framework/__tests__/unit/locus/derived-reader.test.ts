@@ -324,7 +324,7 @@ describe("dormant derived roster reader", () => {
       },
     });
     expect(result.active?.context.loadSet.entries).toContainEqual({
-      path: ".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      path: ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
       readMode: { kind: "full" },
     });
     expect(deriveRecoveryLocusContext({

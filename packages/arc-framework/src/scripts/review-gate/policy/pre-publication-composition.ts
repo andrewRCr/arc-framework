@@ -356,7 +356,7 @@ export function projectBlockedPrePublicationCandidateRead(
   if (effective.state === "changed" || effective.state === "staged-change") {
     return {
       status: "blocked",
-      reason: "Run full work-unit verification to establish a new Candidate lineage root.",
+      reason: "Run full design-unit verification to establish a new Candidate lineage root.",
       continuation: {
         kind: "establish-new-root",
         candidateId: effective.candidateId,
@@ -403,7 +403,7 @@ async function readAssuranceMeta(input: ReviewInvocationInput, workUnit: string)
       throw new StoreRefusalError(read.refusal, true);
     }
     if (read.result.conflicts.length > 0) return { status: "refused", reason:
-      `The work-unit metadata has unresolved conflicts.${describeRecordConflicts(read.result.conflicts)}` };
+      `The design-unit metadata has unresolved conflicts.${describeRecordConflicts(read.result.conflicts)}` };
     const fields = readLifecycleMetaFields(read.result);
     if (fields.status === "refused") return { status: "refused", reason: `${fields.refusal.condition} ${fields.refusal.remedy.text}` };
     meta = toMetaRecord(fields.result);
@@ -539,7 +539,7 @@ export function selectPrePublicationReservationTarget(input: {
   if (input.delivery.status !== "absent" && input.delivery.workUnitId !== workUnit) {
     return {
       status: "refused",
-      reason: "The resolved delivery plan does not belong to the requested work unit.",
+      reason: "The resolved delivery plan does not belong to the requested design unit.",
     };
   }
   if (input.delivery.status !== "absent") {
@@ -793,7 +793,7 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
       if (composed.status === "refused") {
         return {
           status: "refused",
-          reason: `The work unit's review rubric could not be bound: ${composed.diagnostics.join("; ")}`,
+          reason: `The design unit's review rubric could not be bound: ${composed.diagnostics.join("; ")}`,
         };
       }
       return {

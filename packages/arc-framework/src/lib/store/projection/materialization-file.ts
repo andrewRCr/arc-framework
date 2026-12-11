@@ -163,7 +163,7 @@ export function settleHeldMarks(index: ProjectionIndex, laid: ReadonlyMap<string
 export function withheldProjectionMark(path: string, newFileCheckout?: string): RefusedMark {
   const start = "Copy out anything wanted, then delete the withheld file";
   const edit = `arc edit ${renderRemedyArgument(path)}`;
-  const remedy = !isArchivedPath(path) ? `${start} and reapply the edit after it is projected again.`
+  const remedy = !isArchivedPath(path) ? `${start}. If it held an edit to a record, reapply the edit in that record's file once it is projected.`
     : newFileCheckout === undefined ? `${start}. Once it is projected again, run ${edit} from the checkout's root before reapplying the edit.`
       : `${start}. Run any arc command from ${newFileCheckout} to clear the withheld mark. From that checkout's root, recreate the file, then run ${edit} and arc save.`;
   return { reason: "withheld: The projection has no trustworthy basis for this file.", remedy: { text: remedy } };

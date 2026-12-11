@@ -159,7 +159,7 @@ approved fixes' merits, even when a complete pass follows. Converge the rounds b
 `full-final` stays open after a converged fix check, while incremental closure requires the policy's proved chain.
 Disposition approval and each next activity's authorization remain distinct, even when one reply grants both. A decline
 leaves the approved set unchanged; the governing caller honors the Owner's stop at the new head (an Errand's
-Owner-directed review stop or a work unit's Owner-accepted terminus), confirmed there once before any pass is
+Owner-directed review stop or a design unit's Owner-accepted terminus), confirmed there once before any pass is
 dispatched. Follow `approval-required / obtain-ceiling-override` for a complete pass beyond the ceiling. Fix and delta
 checks spend no complete-pass allowance and neither consume nor inherit a conditional complete-pass authorization.
 

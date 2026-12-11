@@ -13,7 +13,7 @@ it("refuses in-repo removal with or without operands and preserves the inbox", a
   try {
     const init = await runArc(["init", "--yes", "--name", "test-project"], cwd);
     expect(init.exitCode, init.stdout + init.stderr).toBe(0);
-    const inboxPath = join(cwd, ".arc", "user", "test-user", "USER-INBOX.md");
+    const inboxPath = join(cwd, ".arc", "user", "test-user", "INBOX.USER.md");
     const inbox = "# User Inbox\n\n## Errand\n\n### `[ ]` **Keep me**\n\n- _Observation:_ preserve the capture.\n";
     await mkdir(dirname(inboxPath), { recursive: true });
     await writeFile(inboxPath, inbox, "utf8");

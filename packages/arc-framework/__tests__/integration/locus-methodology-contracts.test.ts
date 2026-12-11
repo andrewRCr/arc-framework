@@ -123,7 +123,7 @@ describe("locus methodology contracts", () => {
       const handoff = await readFile(resolve(base, "system/workflows/arc/session-lifecycle", file), "utf8");
       const errand = handoff.split("## Errand-Session Handoff Path")[1]?.split("\n## ")[0];
       expect(errand).toMatch(/arc status --session-handoff --json[\s\S]*complete probe[\s\S]*new baseline/u);
-      expect(errand).toMatch(/new baseline[\s\S]*`release-work-unit`[\s\S]*matching WU or between-WUs path/u);
+      expect(errand).toMatch(/new baseline[\s\S]*`release-work-unit`[\s\S]*matching path for an active design\s+unit or between design units/u);
       expect(handoff).toMatch(softWrappedProse("if the `active` artifact slot disagrees, stop"));
       expect(handoff).toContain("arc handoff write -");
     }
@@ -173,7 +173,7 @@ describe("locus methodology contracts", () => {
     for (const base of [packageArc, projectArc]) {
       const file = base === packageArc ? "session-handoff.template.md" : "session-handoff.md";
       const handoff = await readFile(resolve(base, "system/workflows/arc/session-lifecycle", file), "utf8");
-      const arm = handoff.split("**work-unit candidate**")[1]?.split("**errand candidate")[0] ?? "";
+      const arm = handoff.split("**design-unit candidate**")[1]?.split("**errand candidate")[0] ?? "";
       const firstAction = arm.match(/arc teardown|arc delivery closeout|merged-PR tail/iu)?.[0];
       expect(firstAction, "An archived terminal work unit may still have pending closeout").toBe("merged-PR tail");
       expect(arm).toMatch(/`targetRef\.repository`[\s\S]*`closed-out`[\s\S]*`blocked`[\s\S]*preserve the checkout/u);
@@ -223,11 +223,11 @@ describe("locus methodology contracts", () => {
   it("hands spawned starts to the reconciliation path for their work unit", async () => {
     for (const base of [packageArc, projectArc]) {
       const workflow = await readFile(
-        resolve(base, "system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md"), "utf8",
+        resolve(base, "system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md"), "utf8",
       );
       const freshStart = workflow.match(/^### 2\).*?(?=^### 3\))/msu)?.[0] ?? "";
       const spawnedHandoff = workflow.match(/^#### Spawned handoff.*?(?=^### 4\))/msu)?.[0] ?? "";
-      const freshReconciliation = workflow.split("**Path B — Fresh WU**")[1]?.split("### 5)")[0] ?? "";
+      const freshReconciliation = workflow.split("**Path B — Fresh design unit**")[1]?.split("### 5)")[0] ?? "";
 
       expect.soft(freshStart).toMatch(/spawned start[^.]*spawned handoff/iu);
       expect.soft(spawnedHandoff).toMatch(/worktree path[^.]*`arc start`/u);
@@ -243,7 +243,7 @@ describe("locus methodology contracts", () => {
         "utf8",
       );
       const initWorkUnit = await readFile(
-        resolve(base, "system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md"),
+        resolve(base, "system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md"),
         "utf8",
       );
 
@@ -267,7 +267,7 @@ describe("locus methodology contracts", () => {
   it("defines locus authority from the marker and the store", async () => {
     for (const base of [packageArc, projectArc]) {
       const briefing = await readFile(
-        resolve(base, "reference/briefs/AGENT-BRIEF.ARC.md"),
+        resolve(base, "reference/agent-briefs/AGENT-BRIEF.ARC.md"),
         "utf8",
       );
 
@@ -298,7 +298,7 @@ describe("locus methodology contracts", () => {
         readFile(resolve(base, "reference/strategies/arc/strategy-concurrent-work.md"), "utf8"),
         readFile(resolve(base, "reference/strategies/arc/strategy-work-organization.md"), "utf8"),
       ]);
-      const resume = await readFile(resolve(base, "system/workflows/arc/work-unit-lifecycle/resume-work-unit.md"), "utf8");
+      const resume = await readFile(resolve(base, "system/workflows/arc/design-unit-lifecycle/resume-design-unit.md"), "utf8");
 
       for (const surface of surfaces) {
         assertLifecycleSpecificExits(surface);

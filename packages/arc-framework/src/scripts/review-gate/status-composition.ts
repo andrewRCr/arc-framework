@@ -356,10 +356,10 @@ export async function readRoutedObligation(
     memberLookup,
   });
   if (subject.status === "unavailable") {
-    return { state: "blocked", detail: "The delivery member's owning work unit is unavailable." };
+    return { state: "blocked", detail: "The delivery member's owning design unit is unavailable." };
   }
   if (subject.status === "unbound") {
-    return { state: "blocked", detail: "The target branch does not identify a work unit." };
+    return { state: "blocked", detail: "The target branch does not identify a design unit." };
   }
   const workUnit = subject.workUnitId;
   const selected = await resolveNamedReviewWorkUnitInvocation({ ...invocation, cwd, exec,
@@ -514,7 +514,7 @@ export async function readRoutedObligation(
     }
     if (effective.state !== "current") return await readReviewStatusCandidateRefusal(candidateRefusalInput, effective, target.headSha);
     if (correctiveContinuation === undefined && effective.recognizedTarget.revision !== candidateHead) {
-      return { state: "blocked", detail: "The owning work-unit Candidate recognized a different review head." };
+      return { state: "blocked", detail: "The owning design-unit Candidate recognized a different review head." };
     }
     const candidateSubjectDigest = effective.recognizedTarget.subject.subjectDigest;
     const publicationRefusal = projectReviewStatusPublicationRefusal(boundary, effective, invocation);
@@ -897,7 +897,7 @@ export { selectDeliveryReviewStatusTarget } from "./status-delivery-target.js";
 /** A work-unit cursor was used where no delivery status action exists. */
 export class ReviewStatusWrongRouteError extends Error {
   constructor(workUnitId: string) {
-    super(`Work unit '${workUnitId}' has no delivery status action. Use --target for singleton review.`);
+    super(`Design unit '${workUnitId}' has no delivery status action. Use --target for singleton review.`);
     this.name = "ReviewStatusWrongRouteError";
   }
 }
@@ -924,14 +924,14 @@ export async function resolveReviewStatusForWorkUnit(options: ReviewInvocationIn
     || boundary.reservation.target.workUnitId !== workUnitId
     || boundary.candidateSubjectDigest === null
     || version === null) {
-    throw new Error("The work unit's delivery status action does not match its current boundary.");
+    throw new Error("The design unit's delivery status action does not match its current boundary.");
   }
   const memberLookup = new RepositoryDeliveryMemberLookup(input);
   const delivery = await memberLookup.resolveTerminalRecords(workUnitId);
   if (delivery.status !== "resolved"
     || delivery.plan.planId !== boundary.reservation.target.planId
     || delivery.state.planId !== delivery.plan.planId) {
-    throw new Error("The work unit's current delivery plan and state are unavailable.");
+    throw new Error("The design unit's current delivery plan and state are unavailable.");
   }
   const terminalPlanMember = delivery.plan.members.at(-1);
   const terminalStateMember = delivery.state.members.at(-1);

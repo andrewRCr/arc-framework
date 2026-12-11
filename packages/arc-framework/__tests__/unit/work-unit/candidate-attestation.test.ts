@@ -1029,7 +1029,7 @@ describe("Candidate lineage currentness", () => {
         removed: [],
         changed: ["packages/arc-framework/src/example.ts"],
       },
-      nextAction: "Run full work-unit verification to establish a new Candidate lineage root.",
+      nextAction: "Run full design-unit verification to establish a new Candidate lineage root.",
     });
   });
 });

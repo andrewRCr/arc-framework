@@ -43,7 +43,7 @@ describe("registered full session slots", () => {
   it("accepts the producer's quiet result when remote authority is deliberately not required", () => {
     const result = projectUserReferenceSessionResult({
       status: "unavailable", ref: "main", reason: "remote-not-required", remoteEvidence: "not-applicable",
-    }, { userInbox: { path: "/tmp/USER-INBOX.md", content: "" } });
+    }, { userInbox: { path: "/tmp/INBOX.USER.md", content: "" } });
     expect(assertSchemaAccepts(UserReferenceReconcileSessionResultSchema, result)).toEqual(result);
   });
 

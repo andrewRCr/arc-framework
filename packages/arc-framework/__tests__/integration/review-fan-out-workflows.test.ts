@@ -15,8 +15,8 @@ const paths = {
     ".arc/system/workflows/arc/supplemental/deliver-stack.md",
   ],
   integration: [
-    "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
-    ".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+    "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
+    ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
   ],
 } as const;
 

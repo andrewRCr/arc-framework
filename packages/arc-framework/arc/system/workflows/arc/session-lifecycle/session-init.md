@@ -94,7 +94,7 @@ ran elsewhere. Start the fresh agenda at its first step. The compiler carries an
 followed methods; never manufacture `--answered` or `--done` flags. Elicitation above is the only argv insertion.
 
 Carry reads already completed for the same checkout and path only when no intervening sync could have written them.
-A store pull and the projection it refreshes can rewrite projected records, the work unit's meta and personal records
+A store pull and the projection it refreshes can rewrite projected records, the design unit's meta and personal records
 among them. Worktree pulls and resets in the session's checkout can change tracked files. Re-read affected documents
 according to the fresh agenda. Carry followed methods' reports and questions.
 
@@ -110,13 +110,13 @@ followed method's report and question, and report unoffered `exec` actions that 
 `orientation.shape`:
 
 - **`work-state`:** Compose **Last completed** (one line: task ID, title, commit state), **Current task** (one line:
-  task ID and title, or `none` between work units), **Blockers** (`none` or the relevant detail), and **Next action**
+  task ID and title, or `none` between design units), **Blockers** (`none` or the relevant detail), and **Next action**
   (one line on the task list, unbounded when off-task work has no tracked source). Use the loaded meta, its session
   context included, and the task cursor within the authority rules below. Include unresolved blockers from Session
   Context in the composed Blockers line. Include a cohort-coordination line only when the loaded cohort document
   bears on the current task.
 - **`subject`:** Frame the summary around `orientation.subject` and its kind/key, goal, and relevant working context,
-  instead of composing work-unit state.
+  instead of composing design-unit state.
 - **`checkout`:** Emit the compiled header and checkout surfaces, with no thought-state lines or subject.
 - **`none`:** Emit the render and note steps alone, without thought-state lines or a synthesized header.
 

@@ -45,7 +45,7 @@ export const CandidateConvergenceBoundaryV2Schema = z.strictObject({ ...common, 
   nextAction: RunConvergenceVerificationActionV2Schema, reservation: StandardReviewReservationV1Schema.nullable(),
 }).superRefine((boundary, context) => {
   if (boundary.nextAction.attestArgv[2] !== boundary.workUnit) context.addIssue({ code: "custom", path: ["nextAction", "attestArgv", 2],
-    message: "must match the enclosing Candidate boundary work unit" });
+    message: "must match the enclosing Candidate boundary design unit" });
 });
 export const CandidatePublishReadyBoundaryV2Schema = z.strictObject({ ...common, locus: z.literal("candidate-publish-ready"),
   nextAction: PublishCandidateActionSchema, reservation: StandardReviewReservationV1Schema.nullable(), readinessBinding: CanonicalDigestSchema.nullable() });
@@ -64,7 +64,7 @@ const DeliveryStatusRequiredBoundaryV2Schema = z.strictObject({ ...common, mode:
   if (boundary.reservation.target.kind !== "delivery") context.addIssue({ code: "custom", path: ["reservation", "target", "kind"],
     message: "delivery status requires a delivery reservation" });
   if (boundary.nextAction.workUnitId !== boundary.workUnit) context.addIssue({ code: "custom", path: ["nextAction", "workUnitId"],
-    message: "the delivery-status action must identify the boundary work unit" });
+    message: "the delivery-status action must identify the boundary design unit" });
   if (boundary.deliveryContinuation !== undefined && (boundary.reservation.target.kind !== "delivery"
     || boundary.deliveryContinuation.planId !== boundary.reservation.target.planId)) context.addIssue({ code: "custom", path: ["deliveryContinuation"],
     message: "the delivery continuation must match the carried delivery reservation" });

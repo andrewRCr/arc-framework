@@ -209,12 +209,12 @@ it.each(["fetch-and-push", "pushurl", "backing-off"] as const)("designates a for
   if (mode === "pushurl") await h.a.exec("git", ["remote", "set-url", "--push", "upstream", target]);
   const made = success(await upstream.a.store.write({ action: "put", reference: RecordReferenceSchema.parse({
     kind: "project-inbox/inbox", owner: { type: "project", name: "project" },
-  }), expected: null, content: "# Atomic Inbox\n", provenance }));
+  }), expected: null, content: "# Project Inbox\n", provenance }));
   success(await upstream.a.store.push());
   const set = await runStoreRemote(h.a.ports, { remote: "upstream", role: "push" });
   expect(set).toMatchObject({ status: "ok", result: { layout: "separate" } });
   expect(success(await h.a.store.pull()).pulls).toContainEqual(expect.objectContaining({ remote: "upstream", role: "state", status: "pulled" }));
-  expect(success(await h.a.store.read({ reference: made.reference })).content).toBe("# Atomic Inbox\n");
+  expect(success(await h.a.store.read({ reference: made.reference })).content).toBe("# Project Inbox\n");
   const pushed = success(await h.a.store.push({ carry: { ref: carriedBranch } }));
   expect(pushed.carry).toMatchObject({ status: "pushed" });
   expect(pushed.publishes).toContainEqual(expect.objectContaining({ status: "pushed", families: ["personal"] }));

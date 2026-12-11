@@ -358,7 +358,7 @@ function guardWorkUnitLocusCollisions(rows: readonly DerivedCheckoutRow[]): Deri
       context: null,
       diagnostics: [...row.diagnostics, {
         code: "work-unit-locus-conflict",
-        message: `Work unit '${row.subject.key}' remains owned by a marker checkout; restore its branch to ${origin} `
+        message: `Design unit '${row.subject.key}' remains owned by a marker checkout; restore its branch to ${origin} `
           + `instead of treating ${carrier} as a successor.`,
       }],
     };
@@ -439,7 +439,8 @@ function guardDuplicateMarkerClaims(rows: readonly DerivedCheckoutRow[], stateOf
     const key = markerClaimKey(row, stateOffBranch), paths = key === undefined ? undefined : holders.get(key);
     return paths === undefined || paths.length < 2 ? row : { ...row, kind: "unresolved-checkout", context: null, actions: undefined,
       diagnostics: [...row.diagnostics, { code: "work-unit-locus-conflict",
-        message: `Work unit '${row.subject?.key ?? "unknown"}' has multiple marker holders: ${paths.join(", ")}. Inspect and release the stray checkout's claim.` }] };
+        message: `Design unit '${row.subject?.key ?? "unknown"}' has multiple marker holders: ${paths.join(", ")}.`
+          + " Inspect and release the stray checkout's claim." }] };
   });
 }
 

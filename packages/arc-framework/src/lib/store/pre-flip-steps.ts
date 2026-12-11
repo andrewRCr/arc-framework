@@ -42,7 +42,8 @@ export function projectionSaveStep(): string {
  */
 export function handoffWriteStep(): string {
   return "Write the handoff by hand: update the active meta's Last Completed, Next Task, and Next Action and commit it,"
-    + ` then write ${sessionNotes()} in the work unit's personal workspace, with that commit as its Commit at Handoff and`
+    + ` then write ${sessionNotes()} in the design unit's personal workspace, with that commit as its`
+    + " Commit at Handoff and"
     + " the session's context.";
 }
 
@@ -57,7 +58,8 @@ export function inboxListStep(list: string, target?: string): string {
     + ` for the captures whose WU_Target names ${target}.`;
   if (list === "project") return `Read the project inbox, ${projectInbox()}.`;
   return `Read the personal inbox, ${personalInbox()} in your personal workspace, for the captures whose WU_Target names ${list};`
-    + " a backlog or Planning work unit holds its routed entries in its draft's Inbound Buffer — Pending Integration section.";
+    + " a backlog or Planning design unit holds its routed entries "
+    + "in its draft's Inbound Buffer — Pending Integration section.";
 }
 
 /** Name where each routed entry is written by hand.
@@ -65,7 +67,8 @@ export function inboxListStep(list: string, target?: string): string {
  */
 export function routeStep(): string {
   return `Route by hand: a capture goes in ${personalInbox()} in your personal workspace with a WU_Target line naming its`
-    + " work unit and a _Shapes:_ line; an entry for a backlog or Planning work unit goes in its draft's Inbound Buffer —"
+    + " design unit and a _Shapes:_ line; an entry for a backlog or Planning design unit goes in its draft's"
+    + " Inbound Buffer —"
     + ` Pending Integration section; a project capture goes in ${projectInbox()}.`;
 }
 
@@ -101,9 +104,9 @@ export function cohortRemoveStep(): string {
  */
 export function adversarialRecordStep(activity: z.infer<typeof ReviewAdversarialActivitySchema>, workUnit: string): string {
   return activity === "verification" || activity === "criteria"
-    ? `Keep this approved pass by hand with work unit \`${workUnit}\`'s criteria report, in its verification task's`
+    ? `Keep this approved pass by hand with design unit \`${workUnit}\`'s criteria report, in its verification task's`
       + ` verification record: ${PASS_ENTRY}.`
-    : `Append this approved pass by hand to ADVERSARIAL-PASSES.md in work unit \`${workUnit}\`'s personal workspace,`
+    : `Append this approved pass by hand to ADVERSARIAL-PASSES.md in design unit \`${workUnit}\`'s personal workspace,`
       + ` beside SESSION-NOTES: ${PASS_ENTRY}.`;
 }
 
@@ -112,14 +115,14 @@ export function adversarialRecordStep(activity: z.infer<typeof ReviewAdversarial
  * @returns The pre-flip step.
  */
 export function resumeParkedStep(name: string): string {
-  return `Resume the parked work unit with arc resume ${name}, which restores its preserved branch.`;
+  return `Resume the parked design unit with arc resume ${name}, which restores its preserved branch.`;
 }
 
 /** Name the meta edit and commit that hand a work unit over.
  * @returns The pre-flip step.
  */
 export function handoverStep(): string {
-  return "Edit Owner in the work unit's meta and commit the edit.";
+  return "Edit Owner in the design unit's meta and commit the edit.";
 }
 
 /** Explain the in-repo backend's inbox removal limitation.

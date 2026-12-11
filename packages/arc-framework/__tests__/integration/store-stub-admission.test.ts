@@ -68,7 +68,7 @@ it("prints the in-flight dependent edge's write-rule remedy", async () => {
   const before = lifecycleSuccess(await h.store.version()), result = await repairCli(h, argv, { store: h.store });
   expect(result.exitCode).toBe(1);
   expect(result.stdout + result.stderr).toContain("Depends On edges in `dependent`");
-  expect(result.stdout + result.stderr).toContain("arc wu reconcile --apply");
+  expect(result.stdout + result.stderr).toContain("arc design-unit reconcile --apply");
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toEqual(dependent);

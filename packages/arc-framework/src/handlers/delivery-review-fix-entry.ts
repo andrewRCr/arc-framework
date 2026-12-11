@@ -48,7 +48,7 @@ async function resolveBindingOwner(cwd: string, exec: GitExec, invocation: Revie
   } catch (error) {
     if (!(error instanceof UserFacingError) || error.code !== "IDENTITY_MISSING") throw error;
     throw new ReviewOwnerSelectionError("invalid-input",
-      "No ARC identity is configured, so the checkout's owning work unit cannot be resolved.",
+      "No ARC identity is configured, so the checkout's owning design unit cannot be resolved.",
       { text: "Set git config --local arc.identity <identity>, then retry this operation.",
         argv: ["git", "config", "--local", "arc.identity", "<identity>"] });
   }
@@ -90,7 +90,7 @@ export function createDeliveryReviewFixEntry(cwd: string, exec: GitExec, invocat
     resolveLocus: readLocus,
     inspect: async entryMode => {
       const locus = await readLocus();
-      if (locus === null) throw new Error("Delivery review-fix work unit unavailable");
+      if (locus === null) throw new Error("Delivery review-fix design unit unavailable");
       const path = await taskListPath(cwd, locus, invocation);
       if (path === null) throw new Error("Delivery review-fix task list unavailable");
       return inspectRepositoryDeliveryEntry({ ...invocation, cwd, taskListPath: path,

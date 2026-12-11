@@ -52,7 +52,9 @@ export function selectReviewRecordOwner(store: Store, name: string, owner: Owner
 }
 
 /** The repair for a native invocation that holds no exact work item: rerun where one is selected. */
-const SELECT_WORK_ITEM = { text: "Run the command from the work unit's checkout, or continue it from the reference its producer emitted." };
+const SELECT_WORK_ITEM = {
+  text: "Run the command from the work item's checkout, or continue it from the reference its producer emitted.",
+};
 
 /**
  * Require a native invocation's exact work item before `subject` uses it, since a slug alone can name a live namesake
@@ -93,8 +95,8 @@ export async function requireReviewRecordOwner(store: Pick<Store, "capabilities"
 
 function reviewRecordOwnerRefusal(owner: OwnerIdentity, name: string): ReviewOwnerSelectionError {
   return new ReviewOwnerSelectionError("invalid-input",
-    `The selected work item \`${owner.name}\` cannot hold work unit \`${name}\`'s review record.`,
-    { text: `Name work unit \`${owner.name}\`, or run the command from \`${name}\`'s checkout.` });
+    `The selected work item \`${owner.name}\` cannot hold design unit \`${name}\`'s review record.`,
+    { text: `Name design unit \`${owner.name}\`, or run the command from \`${name}\`'s checkout.` });
 }
 
 /**
@@ -105,8 +107,8 @@ export function storedWorkUnitMismatch(store: Pick<Store, "capabilities">, recor
   inRepoMessage: string): Error {
   if (!store.capabilities.stateOffBranch) return new Error(inRepoMessage);
   return new ReviewOwnerSelectionError("invalid-input",
-    `The bound work item's ${record} belongs to work unit \`${stored}\`, not \`${requested}\`.`,
-    { text: `Name work unit \`${stored}\`, or run the command from \`${requested}\`'s checkout.` });
+    `The bound work item's ${record} belongs to design unit \`${stored}\`, not \`${requested}\`.`,
+    { text: `Name design unit \`${stored}\`, or run the command from \`${requested}\`'s checkout.` });
 }
 
 /** Carry every non-absence refusal whole, its message the store's condition and retry remedy. */

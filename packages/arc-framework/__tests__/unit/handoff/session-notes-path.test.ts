@@ -40,7 +40,7 @@ describe("resolveSessionNotesPath", () => {
   it("returns the subdir path when a single <wu-name>/SESSION-NOTES.md entry exists", async () => {
     const io = makeIO([
       { name: "feature-x/SESSION-NOTES.md", size: 100 },
-      { name: "USER-INBOX.md", size: 50 },
+      { name: "INBOX.USER.md", size: 50 },
       { name: "WORKING-MEMORY.md", size: 30 },
     ]);
 
@@ -62,7 +62,7 @@ describe("resolveSessionNotesPath", () => {
 
   it("returns null when no SESSION-NOTES is present under the user dir", async () => {
     const io = makeIO([
-      { name: "USER-INBOX.md", size: 50 },
+      { name: "INBOX.USER.md", size: 50 },
       { name: "WORKING-MEMORY.md", size: 30 },
     ]);
 

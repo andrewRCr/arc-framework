@@ -140,7 +140,7 @@ export function projectActiveMetaEvidence(options: {
     if (exactOtherOwner !== undefined) {
       return {
         kind: "conflicting",
-        reason: "The marker-named work unit is owned by another identity",
+        reason: "The marker-named design unit is owned by another identity",
         paths: [normalizedRelative(options.cwd, exactOtherOwner.evidence.path)],
       };
     }
@@ -158,7 +158,7 @@ export function projectActiveMetaEvidence(options: {
     }
     return {
       kind: "conflicting",
-      reason: "Active-meta evidence selects different work-unit subjects or branches",
+      reason: "Active-meta evidence selects different design-unit subjects or branches",
       paths,
     };
   }
@@ -221,8 +221,8 @@ export function projectArchivedMetaEvidence(options: {
     return {
       kind: "conflicting",
       reason: owner !== options.identity
-        ? "The archived work unit is owned by another identity"
-        : "The archived work-unit meta is not Shipped",
+        ? "The archived design unit is owned by another identity"
+        : "The archived design-unit meta is not Shipped",
       paths,
     };
   }

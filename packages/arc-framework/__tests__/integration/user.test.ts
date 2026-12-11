@@ -154,7 +154,7 @@ describe("user add", () => {
     await cleanupTempDir(tempDir);
   });
 
-  it("creates user directory with WORKING-MEMORY.md and USER-INBOX.md", async () => {
+  it("seeds the personal inbox and working memory for a new identity", async () => {
     const io = makeUserIO(tempDir);
 
     await runUserAdd({
@@ -171,7 +171,7 @@ describe("user add", () => {
     expect(await seeded("personal/inbox")).toContain("User Inbox");
   });
 
-  it("seeds the per-user file set cross-PM-mode (no ATOMIC-INBOX.md at user root)", async () => {
+  it("does not seed a project inbox for a new identity", async () => {
     const io = makeUserIO(tempDir);
 
     await runUserAdd({
@@ -181,11 +181,9 @@ describe("user add", () => {
       internalTemplateDir: getInternalTemplatePath(),
     });
 
-    // Per R65b the user-directory seed set is the same regardless of pm.mode;
-    // the legacy user/ATOMIC-INBOX seed path retired here.
     await expect(
-      readFile(join(tempDir, ".arc", "user", "new-dev", "ATOMIC-INBOX.md"), "utf-8"),
-    ).rejects.toThrow();
+      readFile(join(tempDir, ".arc", "user", "new-dev", "INBOX.PROJECT.md"), "utf-8"),
+    ).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("relies on wildcard gitignore from init (no per-identity entry)", async () => {

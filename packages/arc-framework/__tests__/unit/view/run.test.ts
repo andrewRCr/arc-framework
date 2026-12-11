@@ -79,7 +79,7 @@ describe("runView", () => {
       cwd: "/repo", kind: "meta", project: false, identity: "andrew", forSlug: "../bad",
     }, { resolveArtifact, readFile: vi.fn() })).resolves.toMatchObject({
       exitCode: 1,
-      stderr: expect.stringContaining("Invalid work-unit slug"),
+      stderr: expect.stringContaining("Invalid design-unit slug"),
     });
     await expect(runView({
       cwd: "/repo", kind: "working-memory", project: false, identity: "andrew", forSlug: "feature",

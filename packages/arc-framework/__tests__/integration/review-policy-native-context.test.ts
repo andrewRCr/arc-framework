@@ -135,7 +135,7 @@ it.each(["runnable-standard", "terminal-standard", "terminal-frontline"] as cons
     const refused = await h.run(produced.request);
     expect(refused).toMatchObject({ exits: [1], value: { error: { code: "invalid-input",
       message: expect.stringContaining("established work item") }, remedy: {
-      text: expect.stringContaining("owning work-unit or Errand checkout"), argv: ["arc", "review", "resolve", "-"],
+      text: expect.stringContaining("owning work-item checkout"), argv: ["arc", "review", "resolve", "-"],
       stdin: produced.request } } });
     expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
     await h.git("switch", "-c", "topic/owner");

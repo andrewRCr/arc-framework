@@ -23,7 +23,7 @@ export function destinationSection(destination: ResolvedEntryList, requested?: s
 export function acceptsEntries(list: ResolvedEntryList): InboxOutcome<true> {
   if (list.primary?.placement?.kind === "completed" || (list.state === "Integrating" || list.state === "Shipped")) {
     const remedy = list.kind === "work-item/description" ? "Route the entry to an inbox; the Errand has ended."
-      : `Choose a follow-on work unit or run arc reopen ${list.primary?.reference.owner.name ?? list.selector}.`;
+      : `Choose a follow-on design unit or run arc reopen ${list.primary?.reference.owner.name ?? list.selector}.`;
     return failure("destination-refused", `${list.selector} takes no entries in its ended or Integrating state.`, remedy);
   }
   return { status: "ok", result: true };

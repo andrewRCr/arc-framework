@@ -146,7 +146,7 @@ it("creates and deletes the transient-discovery temporary refs while preserving 
   await git(repository, ["remote", "add", "origin", origin]);
   await git(repository, ["push", "-u", "origin", "main"]);
   await seedRemoteErrand(repository);
-  await writeFile(join(repository, ".arc/user/test-user/USER-INBOX.md"),
+  await writeFile(join(repository, ".arc/user/test-user/INBOX.USER.md"),
     "# User Inbox\n\n## Errand\n\n### `[ ]` **Queued passive concern**\n\n- _Disposition:_ `execute-bound`\n\n- Inspect a sample.\n\n---\n");
   const before = await snapshot(repository);
   const tracePath = join(traceDirectory, "git.jsonl");

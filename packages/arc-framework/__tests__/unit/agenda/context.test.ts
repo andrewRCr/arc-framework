@@ -74,7 +74,7 @@ describe("agenda session-notes fields", () => {
   it("re-derives execution closeout when the task list has no open task", async () => {
     const { input } = await fixture({ planning: true, closed: true, notes: "**Session Type:** execution\n\n**Commit at Handoff:** aaaaaaa\n" });
     const steps = (await compileResumeContext(input)).steps;
-    expect(steps).toEqual(expect.arrayContaining([expect.objectContaining({ type: "read", path: ".arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md" })]));
+    expect(steps).toEqual(expect.arrayContaining([expect.objectContaining({ type: "read", path: ".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md" })]));
     expect(steps).not.toEqual(expect.arrayContaining([expect.objectContaining({ type: "read", path: ".arc/system/workflows/arc/process-task-loop.md" })]));
   });
 

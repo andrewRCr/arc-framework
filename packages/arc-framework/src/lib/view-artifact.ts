@@ -88,7 +88,7 @@ async function resolveViewArtifactUnchecked(
         options.cwd,
         resolveArcPath({ kind: "arc-root" }),
         "backlog",
-        "ATOMIC-INBOX.md",
+        "INBOX.PROJECT.md",
       ),
       null,
       dependencies,
@@ -105,13 +105,13 @@ async function resolveViewArtifactUnchecked(
     });
     const path = kind === "working-memory"
       ? surfaces.workingMemoryPath
-      : surfaces.identityGlobalPath("USER-INBOX.md");
+      : surfaces.identityGlobalPath("INBOX.USER.md");
     return presentOrAbsent(kind, path, null, dependencies);
   }
 
   const target = await resolveTarget(options, dependencies);
   if (target.status === "completed") {
-    return error(kind ?? "view", `Work unit "${target.slug}" is completed; completed viewing is unsupported.`);
+    return error(kind ?? "view", `Design unit "${target.slug}" is completed; completed viewing is unsupported.`);
   }
   if (target.status === "unavailable") {
     return unavailableTarget(options, target);
@@ -131,7 +131,8 @@ async function resolveStoreArtifactRequest(options: ResolveViewArtifactOptions, 
   if (!global) {
     const selected = await resolveTarget(options, dependencies);
     if (selected.status === "unavailable") return unavailableTarget(options, selected);
-    if (selected.status === "completed") return error(requested ?? "view", `Work unit "${selected.slug}" is completed; completed viewing is unsupported.`);
+    if (selected.status === "completed") return error(requested ?? "view",
+      `Design unit "${selected.slug}" is completed; completed viewing is unsupported.`);
     target = selected;
   }
   const kinds = storeViewKinds(requested, target);
@@ -141,7 +142,8 @@ async function resolveStoreArtifactRequest(options: ResolveViewArtifactOptions, 
     if (record.status === "error") return error(kind, record.message);
     return presentStoreArtifact(kind, record, target, options, dependencies);
   }
-  return requested === undefined ? error("view", `Work unit "${target?.slug}" has no readable meta artifact.`) : { status: "absent", kind: requested };
+  return requested === undefined ? error("view", `Design unit "${target?.slug}" has no readable meta artifact.`)
+    : { status: "absent", kind: requested };
 }
 
 function storeViewKinds(requested: ViewKind | undefined, target?: ResolvedViewTarget): readonly ViewKind[] {
@@ -190,7 +192,7 @@ async function resolveFurthestPresent(
     }, kind, target, dependencies);
     if (result.status === "resolved") return result;
   }
-  return error("view", `Work unit "${target.slug}" has no readable meta artifact.`);
+  return error("view", `Design unit "${target.slug}" has no readable meta artifact.`);
 }
 
 async function resolveExactKind(
@@ -207,7 +209,7 @@ async function resolveExactKind(
       return resolveSessionContextArtifact(options, target.slug, dependencies);
     case "working-memory":
     case "inbox":
-      return error(kind, `The ${kind} artifact is identity-global and has no work-unit target.`);
+      return error(kind, `The ${kind} artifact is identity-global and has no design-unit target.`);
   }
 }
 
@@ -310,8 +312,8 @@ function unavailableTarget(
   target: Extract<ViewTargetResult, { status: "unavailable" }>,
 ): ViewArtifactResult {
   return error(options.kind ?? "view", target.message ?? (options.forSlug === undefined
-    ? "No active work unit matches the current branch."
-    : `Work unit "${options.forSlug}" is unavailable in this checkout.`));
+    ? "No active design unit matches the current branch."
+    : `Design unit "${options.forSlug}" is unavailable in this checkout.`));
 }
 
 function error(kind: string, message: string): ViewArtifactResult {

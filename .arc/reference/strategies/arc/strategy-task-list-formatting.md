@@ -25,7 +25,7 @@ checklist, see [generate-tasks.md § Finalize the task list][generate-tasks].
 
 ## Task List Headers
 
-**Implementation scope.** Cross-work-unit coordination routing — seam captures, messages to live sessions, and
+**Implementation scope.** Routing coordination across design units — seam captures, messages to live sessions, and
 routing into sibling planning artifacts — is planning work. Keep it out of specs and implementation task lists,
 including their tasks, phases and success criteria. Route each concern when it arises; its evidence lives outside
 the implementation record.
@@ -35,9 +35,9 @@ See [`template-tasks.md`][template-tasks] for skeletons.
 **Task List** (`# Task List: {Name}`) — work with an upstream spec artifact (PRD by default):
 
 - Title uses `Task List:` prefix
-- `**Design:**` names the upstream spec artifact (filename only) — single header field per the
-  chain-of-authority model. See [strategy-work-organization.md § WU Artifact
-  Headers][work-org-wu-headers] for the full chain rationale and Spec field generalizability
+- `**Design:**` names the upstream spec artifact (filename only) — single header field per the chain-of-authority
+  model. See [strategy-work-organization.md § Design Unit Artifact Headers][work-org-headers] for the full chain
+  rationale and Spec field generalizability
 - Horizontal rule (`---`) separates header from tasks
 
 An optional top-level `## Delivery Plan` may appear after that rule and before Phase 1. An unmarked section is
@@ -88,7 +88,7 @@ a phase use dotted notation (`Task 1.4`, `Task 1.4.a`). When referencing specifi
 remains valid when referring to the entire phase as a unit (e.g., "Phase 4 hasn't started").
 
 **Phase count.** One or more substantive phases plus a single, always-present verification phase (the final
-phase — see [§ Verification Phase](#verification-phase)). Count tracks the work's structure, not the WU's
+phase — see [§ Verification Phase](#verification-phase)). Count tracks the work's structure, not the design unit's
 `Class`; every task list ends in the verification phase.
 
 ### Phase Preamble
@@ -242,7 +242,7 @@ or `_Amended in:_ X.R (An)` detail bullet, which stays verbatim. The parent's ro
 the unit-level result.
 
 **Verification-task exception preserved.** The verification phase's single task (per
-[verify-work-unit.md][verify-work-unit]) carries two required completion-note categories
+[verify-design-unit.md][verify-design-unit]) carries two required completion-note categories
 at root — `_Quality gates:_`, `_Success criteria:_` — and a third, `_Captures:_`, when verification rejected or
 dismissed a capture, peers to Goal in lieu of `_Outcome:_`. Goal and every category present are protected
 post-completion.
@@ -315,7 +315,7 @@ Blank lines required:
 - Loose-list rendering for any list of distinct items containing multi-line items — when at
   least one item spans 2+ lines, every item in that list separates from its neighbors with a
   blank line. Lists where every item is single-line stay tight. Applies to lists of
-  independently-trackable items — subtasks, atomic-file items, ATOMIC-INBOX entries,
+  independently-trackable items — subtasks, atomic-file items, INBOX.PROJECT entries,
   success-criteria items. Root descriptor clusters follow their own semantic spacing rule below.
 
 - Before and after multi-paragraph descriptor blocks within a phase preamble
@@ -327,7 +327,7 @@ Blank lines required:
   rule already covers this when either is multi-line; this makes the separation explicit
   even when both are short
 
-**File-header metadata blocks follow a different rule** from content lists. In the projected work-unit files
+**File-header metadata blocks follow a different rule** from content lists. In the projected design-unit files
 such as `meta-*`, `draft-*`, and `spec-*`, key/value and enum fields describe the record. Purpose and Context
 describe the work. ARC saves these records in the store. A tracked spec review copy is an export of the stored
 spec. The two field shapes get different visual treatment.
@@ -361,7 +361,7 @@ checklist.
 ## Instruction Audience
 
 Task instructions inherit the audience of the file they target — not the audience of the task
-list itself. The task list is internal-dev content and references movable WU artifacts freely
+list itself. The task list is internal-dev content and references movable design-unit artifacts freely
 (per [DEV-RULES.ARC][dev-rules-arc] § `.arc/` artifact references), but an instruction modifying
 a shipped or published file must be written in the shipped-content register — don't pre-load
 `draft-*` / `spec-*` / `tasks-*` references the executing agent would have to strip on the way in.
@@ -373,7 +373,7 @@ the target file.
 ## Segments and Verification Boundaries
 
 A segmented task plan is an ordered sequence of contiguous segments. Each segment spans one or more phases and
-closes on one stated kind of progress. Modes attach to segments rather than work units, so mixed-mode plans are
+closes on one stated kind of progress. Modes attach to segments rather than design units, so mixed-mode plans are
 ordinary and a single-mode plan is the simplest case. Segments carry no identifiers: their opening and closing
 phases define them.
 
@@ -405,11 +405,11 @@ plan records both structural lines like any other segmented plan.
 
 ### Verification family
 
-| Boundary      | Marker                                            | Position                         |
-| ------------- | ------------------------------------------------- | -------------------------------- |
-| **segment**   | `— validate exit criterion at segment scope`      | segment's closing phase          |
-| **member**    | `— validate criteria at member scope`             | final assigned task in its range |
-| **work unit** | terminal `Verification` phase and its single task | final phase                      |
+| Boundary        | Marker                                            | Position                         |
+| --------------- | ------------------------------------------------- | -------------------------------- |
+| **segment**     | `— validate exit criterion at segment scope`      | segment's closing phase          |
+| **member**      | `— validate criteria at member scope`             | final assigned task in its range |
+| **design unit** | terminal `Verification` phase and its single task | final phase                      |
 
 The segment and member markers are exact trailing role suffixes outside the bold actionable title:
 
@@ -424,13 +424,13 @@ last parent in its closing phase that does not carry the member suffix. When the
 segment verifier immediately precedes the member verifier so member close-out can consume its evidence.
 
 The terminal `Verification` phase carries neither `_Mode:_` nor `_Exit criterion:_` and contains the sole terminal
-work-unit verification task. On a single-segment plan, that terminal task subsumes the segment verifier. No segment
+design-unit verification task. On a single-segment plan, that terminal task subsumes the segment verifier. No segment
 verifier appears in the terminal phase.
 
 A segment verifier is an evidence sink. Its completion records the scenario executed and its result as the ordinary
 `_Outcome:_`; it is not a criteria report and never hosts corrective work. Segment exit criteria therefore remain
 phase-preamble and closing-task evidence rather than Success Criteria entries. Mandatory lifecycle outcomes remain
-Success Criteria and consume that evidence at their assigned member or work-unit boundary. Because the verifier
+Success Criteria and consume that evidence at their assigned member or design-unit boundary. Because the verifier
 never hosts the correction, a failed exit criterion's corrective work lands in a revision parent of its own — see
 [`amend-design` § Placement of revision work][amend-design-placement].
 
@@ -438,9 +438,9 @@ never hosts the correction, a failed exit criterion's corrective work lands in a
 
 ## Test-First Task Structure
 
-**Applies when** the [test-first method][arc-methods-tf] assessment selects test-first for this
-work. If your team has overridden test-first to test-after, this section's patterns don't apply
-— structure tasks however suits your workflow.
+**Applies when** the [test-sequencing method][arc-methods-tf] assessment selects test-first for this work. If your team
+has overridden test-sequencing to test-after, this section's patterns don't apply — structure tasks however suits your
+workflow.
 
 **Core rule:** Group test and implementation together by the segment's mode: behavior path for `slice`, module or
 concern for `layer`, repeatable transformation batch for `replication` — never by testing-versus-implementation
@@ -468,16 +468,16 @@ boundaries determine where that validation closes.
 
 ## Verification Phase
 
-Segment, member, and work-unit verifier roles, markers, and ordering are defined together in
+Segment, member, and design-unit verifier roles, markers, and ordering are defined together in
 [§ Segments and Verification Boundaries](#segments-and-verification-boundaries).
 
 The required final phase of every task list contains that single terminal task pointing to
-[`verify-work-unit.md`][verify-work-unit]:
+[`verify-design-unit.md`][verify-design-unit]:
 
 ```markdown
 ## **Phase N:** Verification
 
-### `[ ]` **N.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[ ]` **N.1 Complete verification** — load and follow `verify-design-unit.md`
 ```
 
 The pointer is a backticked filename only — task lists are relocatable, so they carry no
@@ -500,7 +500,7 @@ each criterion to the earliest member boundary whose validator can see its evide
 can see belong to the seam group. A criterion an [amendment][amend-design] appends follows the same rule: it joins the
 group of the member carrying the corrective parent, or the seam group when the correction lands at the terminal. One
 appended to a closed member's group never resolves, because terminal verification dispositions member groups from their
-recorded boundary evidence and never re-derives one. A single-deliverable work unit omits the subgroup headings and
+recorded boundary evidence and never re-derives one. A single-deliverable design unit omits the subgroup headings and
 retains the flat form.
 
 Headings group; indentation must not. Criterion checkboxes stay at root indent. Two or three leading spaces make a
@@ -533,10 +533,10 @@ All items must be `[x]` or `[~]` (with annotations) before running archive. Any 
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
 [generate-tasks]: ../../../system/workflows/arc/generate-tasks.md
 [process-task-loop]: ../../../system/workflows/arc/process-task-loop.md
-[verify-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/verify-work-unit.md
+[verify-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [validate-criteria]: ../../../system/methods/validate-criteria.md
 [amend-design]: ../../../system/workflows/arc/supplemental/amend-design.md
 [amend-design-placement]: ../../../system/workflows/arc/supplemental/amend-design.md#placement-of-revision-work
-[arc-methods-tf]: ../../../system/methods/test-first.md
-[template-tasks]: ../../templates/arc/work-unit/template-tasks.md
-[work-org-wu-headers]: strategy-work-organization.md#wu-artifact-headers
+[arc-methods-tf]: ../../../system/methods/test-sequencing.md
+[template-tasks]: ../../templates/arc/design-unit/template-tasks.md
+[work-org-headers]: strategy-work-organization.md#design-unit-artifact-headers

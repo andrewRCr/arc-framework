@@ -103,11 +103,11 @@ export function composeUserView(
   const inFlightBody =
     inFlight.length > 0
       ? renderStatusTable(inFlight, STATUS_USER_COLUMNS)
-      : `No in-flight work units for \`${identity}\`.`;
+      : `No in-flight design units for \`${identity}\`.`;
   const readyBody =
     ready.length > 0
       ? renderStatusTable(ready, STATUS_USER_READY_COLUMNS)
-      : `No ready work units for \`${identity}\`.`;
+      : `No ready design units for \`${identity}\`.`;
   return `## In Flight\n\n${inFlightBody}\n\n## Ready\n\n${readyBody}`;
 }
 

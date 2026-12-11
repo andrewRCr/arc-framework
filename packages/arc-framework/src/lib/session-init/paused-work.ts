@@ -131,7 +131,10 @@ async function waitingWorkDisposition(store: Store, slug: string): Promise<"ship
   const resolved = await store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) });
   if (resolved.status === "ok") {
     const record = unwrap(await store.read({ reference: resolved.result.reference }));
-    if (record.reference.kind !== "work-item/meta" || record.conflicts.length > 0) throw new Error(`Pause prerequisite '${slug}' has no resolved work-unit record. Inspect and repair it before reviewing this pause.${describeRecordConflicts(record.conflicts)}`);
+    if (record.reference.kind !== "work-item/meta" || record.conflicts.length > 0) throw new Error(
+      `Pause prerequisite '${slug}' has no resolved design-unit record.`
+      + " Inspect and repair it before reviewing this pause."
+      + describeRecordConflicts(record.conflicts));
     return ParsedMetaRecordSchema.parse(record.fields).state === "Shipped" ? "shipped" : "live";
   }
   if (resolved.refusal.code !== "not-found") {

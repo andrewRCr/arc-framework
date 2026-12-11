@@ -147,7 +147,7 @@ const rawGitCommandPaths = [
   "task defer",
   "teardown",
   "user reconcile-references",
-  "wu reconcile",
+  "design-unit reconcile",
 ] as const;
 
 /**

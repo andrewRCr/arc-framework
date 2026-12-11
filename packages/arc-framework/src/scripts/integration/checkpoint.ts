@@ -856,7 +856,7 @@ export function checkpointInputRefusal(detail: string): IntegrationCheckpointRes
     detail: stableDetail,
     coordinates: { observedBaseOid: null, observedHeadOid: null },
     remedy: spineRemedy(
-      "The checkpoint requires a valid work-unit slug.",
+      "The checkpoint requires a valid design-unit slug.",
       "Review command usage",
       ["arc", "integrate", "checkpoint", "--help"],
     ),
@@ -1391,7 +1391,7 @@ export async function checkpointIntegration(
       state: "blocked",
       nextAction: "stop",
       reason: "lifecycle-incomplete",
-      detail: lifecycle.artifactFacts[0]?.message ?? "The work-unit lifecycle is incomplete.",
+      detail: lifecycle.artifactFacts[0]?.message ?? "The design-unit lifecycle is incomplete.",
       coordinates,
       remedy: checkpointRemedy("lifecycle-incomplete", request.workUnit),
       payload: { lifecycle },

@@ -38,7 +38,7 @@ it("refuses an unbound current name with exits and finds no current claim after 
     expect(await removeWorktreeMarkerGeneration(cwd, marker.bytes)).toEqual({ kind: "removed" });
     stdout = "";
     await handleStoreReconcile(h.store, cwd, { apply: true, json: true });
-    expect(JSON.parse(stdout)).toMatchObject({ status: "conflict", reason: expect.stringContaining("does not hold exactly one matching work unit") });
+    expect(JSON.parse(stdout)).toMatchObject({ status: "conflict", reason: expect.stringContaining("does not hold exactly one matching design unit") });
     expect(lifecycleSuccess(await h.store.version())).toBe(before);
   } finally { output.mockRestore(); process.exitCode = oldExit; }
 });

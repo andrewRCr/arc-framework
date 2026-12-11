@@ -80,7 +80,7 @@ describe("composeProjectReadinessView", () => {
     expect(view).toContain("**Generated from meta files — re-render at ceremony boundaries.**");
     expect(view).toContain("| `Active` | active-alpha | P1");
     expect(view).toContain("## Ready");
-    expect(view).toContain("| ready-beta | P2");
+    expect(view).toContain("| ready-beta  | P2");
     expect(view).toContain("## Blocked");
     expect(view).toContain("### Depth 1");
     const depth1Section = view.slice(view.indexOf("### Depth 1"), view.indexOf("### Depth 2"));
@@ -194,7 +194,7 @@ describe("composeProjectReadinessView", () => {
 
     expect(view).toContain("# Roadmap: Injected");
     expect(view).toContain("| `Active` | active-alpha | P1");
-    expect(view).toContain("| ready-beta | P2");
+    expect(view).toContain("| ready-beta  | P2");
     expect(view).toContain("| blocked-gamma | P3");
   });
 
@@ -259,7 +259,7 @@ describe("composeProjectReadinessView", () => {
       renderedRef: "abc1234",
     });
 
-    expect(view).toContain("| `Active` | local-live | P1");
+    expect(view).toContain("| `Active` | local-live  | P1");
     expect(sectionBetween(view, "## Ready", "## Blocked")).not.toContain("local-live");
   });
 
@@ -528,7 +528,7 @@ describe("composeProjectReadinessView", () => {
     const view = composeProjectReadinessView({ ...input, renderedRef: "abc1234" });
 
     expect(view).toContain("## Parked");
-    expect(view).toContain("| shelved   | P1");
+    expect(view).toContain("| shelved     | P1");
     expect(view).not.toContain("| `Active` | shelved");
   });
 
@@ -706,7 +706,7 @@ describe("composeProjectReadinessView", () => {
     }));
     expect(result.markdown).not.toContain("Remote unreachable; rendering project view from local refs only.");
     expect(result.markdown).toContain("| `Active` | ref-only");
-    expect(result.markdown).toContain("| ref-only  | P1");
+    expect(result.markdown).toContain("| ref-only    | P1");
   });
 
   it("renders the source scope and live-view pointer in the header", () => {
@@ -888,7 +888,7 @@ describe("mergeProjectReadinessRecords", () => {
       }),
     ]);
     expect(view).toContain("## Parked");
-    expect(view).toContain("| shelved   | P1       | active-owner");
+    expect(view).toContain("| shelved     | P1       | active-owner");
     expect(view).not.toContain("| `Active` | shelved");
   });
 
@@ -948,7 +948,7 @@ describe("project-readiness dependency classification", () => {
       }),
     ]);
     expect(result.markdown).not.toContain("## Warnings");
-    expect(result.markdown).not.toContain("depends on missing work unit");
+    expect(result.markdown).not.toContain("depends on missing design unit");
     expect(result.markdown).toContain("ghost-dep");
     const readySection = sectionBetween(result.markdown, "## Ready", "## Blocked");
     expect(readySection).toContain("ready-control");

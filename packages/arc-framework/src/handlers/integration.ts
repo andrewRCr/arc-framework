@@ -104,7 +104,7 @@ async function resolveIntegrationReviewInvocation(options: ReviewInvocationInput
   await input.projectId();
   const selected = await resolveNamedReviewWorkUnitInvocation(input, workUnit);
   if (selected.workItem === undefined) {
-    throw new Error(`No stored work unit is named \`${workUnit}\`. Name the work unit to integrate, then retry.`);
+    throw new Error(`No stored design unit is named \`${workUnit}\`. Name the design unit to integrate, then retry.`);
   }
   return selected;
 }

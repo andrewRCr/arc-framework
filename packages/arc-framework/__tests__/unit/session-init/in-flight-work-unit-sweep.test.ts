@@ -100,7 +100,7 @@ describe("classifyInFlightWorkUnits", () => {
 
     expect(result.workUnits[0]).toMatchObject({
       state: "mergeability-unavailable",
-      mergeabilityGuidance: "Fetch remote evidence before deciding whether this work unit is mergeable.",
+      mergeabilityGuidance: "Fetch remote evidence before deciding whether this design unit is mergeable.",
     });
   });
 
@@ -111,11 +111,11 @@ describe("classifyInFlightWorkUnits", () => {
     ],
     [
       { status: "unavailable", remoteEvidence: "exact", reason: "remote-base-absent" } as const,
-      "Restore the configured remote base before deciding whether this work unit is mergeable.",
+      "Restore the configured remote base before deciding whether this design unit is mergeable.",
     ],
     [
       { status: "not-applicable", remoteEvidence: "not-applicable" } as const,
-      "Enable remote comparison before deciding whether this work unit is mergeable.",
+      "Enable remote comparison before deciding whether this design unit is mergeable.",
     ],
   ])("precomputes mergeability guidance for %s evidence", (behindBase, guidance) => {
     const result = classifyInFlightWorkUnits({

@@ -86,7 +86,7 @@ async function policy(root: string, head: string, mode: "policy" | "frontline" =
 }
 
 it.each([
-  { kind: "ambiguous-meta", condition: /multiple active work units/u, repair: /Branch fields/u },
+  { kind: "ambiguous-meta", condition: /multiple active design units/u, repair: /Branch fields/u },
   { kind: "incomplete-meta", condition: /metadata is incomplete/u, repair: /Complete the required fields/u },
   { kind: "incomplete-identity", condition: /Transient identity dropped/u, repair: /transient identity ref for andrew/u },
 ] as const)(

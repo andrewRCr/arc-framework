@@ -27,7 +27,7 @@ async function markdownFiles(directory: string): Promise<string[]> {
 describe("PR lifecycle and review contracts", () => {
   it("settles a pending PR withdrawal before resuming reopened work", async () => {
     const workflow = await readFile(
-      resolve(packageArc, "system/workflows/arc/work-unit-lifecycle/reopen-work-unit.md"), "utf8",
+      resolve(packageArc, "system/workflows/arc/design-unit-lifecycle/reopen-design-unit.md"), "utf8",
     );
     const step = workflow.slice(workflow.indexOf("### 2)"), workflow.indexOf("### 3)")).replace(/\s+/gu, " ");
     const retry = step.search(/\b(?:run|execute|follow)\b[^.]*?\b(?:continuation|(?:printed|emitted|reported|retry) command)\b/iu);
@@ -39,7 +39,7 @@ describe("PR lifecycle and review contracts", () => {
 
   it("omits retired dispatch from PR workflows while retaining resolver binding", async () => {
     for (const base of [packageArc, projectArc]) {
-      for (const path of ["work-unit-lifecycle/integrate-work-unit.md", "supplemental/run-errand.md"]) {
+      for (const path of ["design-unit-lifecycle/integrate-design-unit.md", "supplemental/run-errand.md"]) {
         const workflow = await readFile(resolve(base, "system/workflows/arc", path), "utf8");
         expect(workflow).not.toContain("proposedChangeRequest");
         expect(workflow).not.toMatch(/#(?:pre-pr-open|post-pr-open|pre-push-review)/u);
@@ -104,10 +104,10 @@ describe("PR lifecycle and review contracts", () => {
 
   it("orders work-unit creation, review binding, and the ready checkpoint", async () => {
     const workflow = await readFile(
-      resolve(packageArc, "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      resolve(packageArc, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
       "utf8",
     );
-    const push = workflow.indexOf("Push the WU branch upstream");
+    const push = workflow.indexOf("Push the design-unit branch upstream");
     const preOpen = workflow.indexOf("--require-remote");
     const create = workflow.indexOf("gh pr create");
     const postOpen = workflow.indexOf("Bind the open PR");
@@ -129,18 +129,18 @@ describe("PR lifecycle and review contracts", () => {
   it("schedules publication in preparation before the integration push", async () => {
     for (const base of [packageArc, projectArc]) {
       const prepare = await readFile(
-        resolve(base, "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"),
+        resolve(base, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"),
         "utf8",
       );
       const integrate = await readFile(
-        resolve(base, "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+        resolve(base, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
         "utf8",
       );
       const publicationStep = prepare.indexOf("## 3) Schedule publication");
       const submit = prepare.indexOf("\narc publish {name}", publicationStep);
-      const handoff = prepare.indexOf("Then load [`integrate-work-unit.md`]", submit);
+      const handoff = prepare.indexOf("Then load [`integrate-design-unit.md`]", submit);
       const pushInterlock = integrate.indexOf("`push-interlock`");
-      const push = integrate.indexOf("Push the WU branch upstream", pushInterlock);
+      const push = integrate.indexOf("Push the design-unit branch upstream", pushInterlock);
 
       expect([publicationStep, submit, handoff, pushInterlock, push]
         .every((index) => index >= 0)).toBe(true);
@@ -164,14 +164,14 @@ describe("PR lifecycle and review contracts", () => {
 
   it("settles routed pre-publication lanes before submit and the final WU push", async () => {
     const [prepare, integrate] = await Promise.all([
-      readFile(resolve(packageArc, "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md"), "utf8"),
-      readFile(resolve(packageArc, "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8"),
+      readFile(resolve(packageArc, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"), "utf8"),
+      readFile(resolve(packageArc, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
     ]);
     const prePublication = prepare.indexOf("## 2) Settle pre-publication review");
     const resolveFrontline = prepare.indexOf("`nextAction.command`", prePublication);
     const resumeFrontline = prepare.indexOf("`nextAction.resumeCommand`", resolveFrontline);
     const submit = prepare.indexOf("arc publish {name}", resolveFrontline);
-    const push = integrate.indexOf("Push the WU branch upstream");
+    const push = integrate.indexOf("Push the design-unit branch upstream");
     const preOpen = integrate.indexOf("Immediately before creation");
     const create = integrate.indexOf("gh pr create", preOpen);
 
@@ -200,7 +200,7 @@ describe("PR lifecycle and review contracts", () => {
 
   it("resumes post-PR hosted review directly through public status", async () => {
     const workflow = await readFile(
-      resolve(packageArc, "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      resolve(packageArc, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
       "utf8",
     );
     const openedChangeRequest = workflow.indexOf("Bind the open PR");
@@ -221,7 +221,7 @@ describe("PR lifecycle and review contracts", () => {
     expect(workflow.slice(openedChangeRequest, hostedRequest)).not.toContain("arc review changeset resolve -");
     const publicDeliveryResume = workflow.slice(deliveryResume, singletonResume);
     expect(publicDeliveryResume).toContain("integrationBoundary.nextAction.command");
-    expect(publicDeliveryResume).toContain("WU-scoped public status reducer");
+    expect(publicDeliveryResume).toContain("public status reducer for the design unit");
     expect(publicDeliveryResume).not.toContain("arc review pre-publication");
     expect(publicDeliveryResume).not.toContain("policy.payload");
   });
@@ -401,7 +401,7 @@ describe("PR lifecycle and review contracts", () => {
 
   it("states the agent-ergonomics and host-enforcement boundary", async () => {
     for (const base of [packageArc, projectArc]) {
-      const brief = await readFile(resolve(base, "reference/briefs/AGENT-BRIEF.ARC.md"), "utf8");
+      const brief = await readFile(resolve(base, "reference/agent-briefs/AGENT-BRIEF.ARC.md"), "utf8");
       const strategy = await readFile(
         resolve(base, "reference/strategies/arc/strategy-session-operations.md"),
         "utf8",
@@ -474,7 +474,7 @@ describe("PR lifecycle and review contracts", () => {
       for (const activity of ReviewAdversarialActivitySchema.options) {
         expect(recordingRule).toContain(`\`${activity}\``);
       }
-      expect(scratch?.replace(/\s+/gu, " ")).toMatch(/(?:for|on) (?:the|these) work-unit activities[^.]*scratch folder/iu);
+      expect(scratch?.replace(/\s+/gu, " ")).toMatch(/(?:for|on) (?:the|these) design-unit activities[^.]*scratch folder/iu);
       expect(recordingRule).toMatch(/stub groomed before (?:it starts|its start)/iu);
       expect(passRecord).toMatch(
         /frontline and local standard code review[^.]*producer results[^.]*lane progress[^.]*\[review-model\]/iu,

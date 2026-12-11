@@ -385,7 +385,7 @@ describe("pre-publication delta coverage", () => {
 
     const blocked = await fixture.status(reviewedHead);
     expect(blocked).toMatchObject({ state: "blocked", nextAction: "stop", reason: "status-unavailable",
-      detail: expect.stringMatching(/push.*re-run.*status.*new exact target.*work unit.s checkout.*reviewed head/iu) });
+      detail: expect.stringMatching(/push.*re-run.*status.*new exact target.*design unit.s checkout.*reviewed head/iu) });
     if (blocked.state !== "blocked") throw new Error("expected blocked review status");
     expect(blocked.detail).toContain(checkoutHead);
     expect(blocked.detail).toContain(reviewedHead);

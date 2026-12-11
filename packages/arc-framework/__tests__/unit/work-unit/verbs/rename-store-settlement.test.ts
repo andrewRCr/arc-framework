@@ -27,7 +27,7 @@ async function archivedFixture(kind: "both" | "in-flight" | "parked") {
 it.each(["in-flight", "parked"] as const)("leaves the %s dependent's target edge to its owner, then retries after repair", async kind => {
   const h = await archivedFixture(kind), before = lifecycleSuccess(await h.store.version());
   expect(await h.rename()).toMatchObject({ status: "rejected", refusal: { rule: "work-item.slug-edges",
-    remedy: { text: expect.stringContaining("arc wu reconcile --apply") } } });
+    remedy: { text: expect.stringContaining("arc design-unit reconcile --apply") } } });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   for (const record of [h.source, h.target, h.waiting]) expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
   lifecycleSuccess(await h.store.write({ ...recordPut(h.waiting, { content: writeMetaDependsOn(h.waiting.content, []) }),

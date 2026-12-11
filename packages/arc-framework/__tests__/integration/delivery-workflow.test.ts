@@ -135,7 +135,7 @@ describe("packaged delivery workflow", () => {
     );
     expect(nativeSection).not.toMatch(softWrappedProse("only the plan, request, and remote locators"));
     expect(packaged).toMatch(softWrappedProse("never enters the delivery plan or state"));
-    expect(packaged).toContain("integrate-work-unit.md");
+    expect(packaged).toContain("integrate-design-unit.md");
     const prepare = packaged.indexOf("arc delivery land prepare");
     const interlock = packaged.indexOf("`integration-interlock`", prepare);
     const apply = packaged.indexOf("arc delivery land apply", interlock);
@@ -242,7 +242,7 @@ describe("packaged delivery workflow", () => {
     expect(reviewStart).toBeGreaterThanOrEqual(0);
     expect(teardownInDocument).toBeGreaterThan(reviewStart);
     expect(terminalStart).toBeGreaterThan(teardownInDocument);
-    expect(terminalTail).toMatch(/terminal-checkpoint[\s\S]*integrate-work-unit\.md/iu);
+    expect(terminalTail).toMatch(/terminal-checkpoint[\s\S]*integrate-design-unit\.md/iu);
     expect(terminalTail).toMatch(/retarget[\s\S]*reopen-and-retarget/iu);
     expect(terminalTail).toMatch(/explicit[\s\S]*arc delivery top-remedy[\s\S]*terminal-checkpoint/iu);
     expect(recoverySection).toMatch(

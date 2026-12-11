@@ -194,7 +194,7 @@ export function refuse(reason: string, refusal?: StoreRefusal, remedy?: Remedy):
 }
 
 const holderLabels: Partial<Record<RecordReference["kind"], string>> = {
-  "work-item/meta": "work unit", "work-item/record": "Errand", "cohort/document": "cohort",
+  "work-item/meta": "design unit", "work-item/record": "Errand", "cohort/document": "cohort",
 };
 /** Render a selected holder's lifecycle type, current name, and generation. */
 export function renderRefusalCandidate(reference: RecordReference): string {

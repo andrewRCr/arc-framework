@@ -18,11 +18,11 @@ describe("decomposition v3 authority boundary", () => {
       "utf8",
     );
     const packagePark = readFileSync(
-      join(PACKAGE_ROOT, "arc/system/workflows/arc/work-unit-lifecycle/park-work-unit.md"),
+      join(PACKAGE_ROOT, "arc/system/workflows/arc/design-unit-lifecycle/park-design-unit.md"),
       "utf8",
     );
     const projectPark = readFileSync(
-      join(PROJECT_ROOT, ".arc/system/workflows/arc/work-unit-lifecycle/park-work-unit.md"),
+      join(PROJECT_ROOT, ".arc/system/workflows/arc/design-unit-lifecycle/park-design-unit.md"),
       "utf8",
     );
 

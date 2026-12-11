@@ -66,7 +66,7 @@ describe("session authority documentation", () => {
 
   it("carries a blocker found only in the outgoing context into the second handoff", async () => {
     for (const base of arcRoots) {
-      const content = section(await readHandoff(base), "Active-WU Handoff Format");
+      const content = section(await readHandoff(base), "Active Design Unit Handoff Format");
       expect(content).toMatch(/carry forward[\s\S]*still-applicable[\s\S]*outgoing Session Context/iu);
       const init = await readFile(resolve(ROOT, base, "system/workflows/arc/session-lifecycle/session-init.md"), "utf8");
       expect(init).toMatch(softWrappedProse("Include unresolved blockers from Session Context in the composed Blockers line"));
@@ -143,7 +143,7 @@ describe("session authority documentation", () => {
   it("points a just-closed Active unit to attestation when its first Candidate is pending", async () => {
     for (const base of arcRoots) {
       const transition = section(await readHandoff(base), "Task List Completion & Transition");
-      expect(transition).toMatch(/\b(?:verify-work-unit\s+Step\s+3|arc\s+attest)\b/u);
+      expect(transition).toMatch(/\b(?:verify-design-unit\s+Step\s+3|arc\s+attest)\b/u);
       expect(transition).toMatch(/Archive Step 1[\s\S]*prerequisites/u);
     }
   });

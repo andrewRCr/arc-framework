@@ -549,7 +549,7 @@ describe("runPublish — the set-phase-only move", () => {
 
     expect(result).toMatchObject({
       status: "rejected",
-      reason: "Cannot publish `foo`: no completed task is readable from the work unit's task list.",
+      reason: "Cannot publish `foo`: no completed task is readable from the design unit's task list.",
       remedy: { argv: ["arc", "publish", "foo", "--last-completed", "<work>"] },
     });
     expect(calls).not.toContain("reconcile:prepare");

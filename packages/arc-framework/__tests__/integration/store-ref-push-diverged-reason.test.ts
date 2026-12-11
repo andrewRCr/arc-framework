@@ -39,7 +39,7 @@ describe.each(["default", "separate"] as const)("diverged pending publication in
       `${archive}:refs/arc-remotes/${h.remoteName}/archive/${quarter}`, `${archive}:refs/arc/tmp/seen/${h.remoteName}/archive/${quarter}`]);
     await h.remote("git", ["update-ref", history, original, retained]);
     const inbox = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
-    const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent of the diverged history.\n";
+    const content = "# Project Inbox\n\n## Inbox\n\nIndependent of the diverged history.\n";
     success(await h.b.store.write({ action: "put", reference: inbox, expected: null, content, provenance }));
     const result = PushResultSchema.parse(success(await h.b.store.push()));
     const notices = result.pulls.flatMap(({ notices }) => notices);

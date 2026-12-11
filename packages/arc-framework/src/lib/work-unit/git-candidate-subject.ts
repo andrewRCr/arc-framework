@@ -269,7 +269,7 @@ export async function collectGitCandidateSubject(
       // reviewable subject byte-identical; an edit made along the way still lands as a changed entry.
       if (entry !== null) {
         if (relocated.has(classification.key)) {
-          throw new Error(`Multiple work-unit artifacts resolve to Candidate key \`${classification.key}\``);
+          throw new Error(`Multiple design-unit artifacts resolve to Candidate key \`${classification.key}\``);
         }
         relocated.set(classification.key, { digest, mode, treatment: classification.treatment });
       }
@@ -282,7 +282,7 @@ export async function collectGitCandidateSubject(
   }
   for (const [path, relocatedEntry] of relocated) {
     if (entries.has(path) && !absentPaths.has(path)) {
-      throw new Error(`A relocated work-unit artifact collides with Candidate key \`${path}\``);
+      throw new Error(`A relocated design-unit artifact collides with Candidate key \`${path}\``);
     }
     entries.set(path, {
       path,

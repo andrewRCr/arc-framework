@@ -40,7 +40,7 @@ import {
 const LOAD_SET = {
   manifestVersion: 1,
   entries: [
-    { path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" } },
+    { path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" } },
     { path: ".arc/active/tasks-demo.md", readMode: { kind: "partial-strategic" } },
     { path: ".arc/system/workflows/arc/process-task-loop.md", readMode: { kind: "full" } },
   ],
@@ -51,7 +51,7 @@ const CLOSEOUT_LOAD_SET = {
   entries: [
     LOAD_SET.entries[0]!,
     {
-      path: ".arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md",
+      path: ".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md",
       readMode: { kind: "full" },
     },
   ],
@@ -62,7 +62,7 @@ const INTEGRATION_LOAD_SET = {
   entries: [
     LOAD_SET.entries[0]!,
     {
-      path: ".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      path: ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
       readMode: { kind: "full" },
     },
   ],
@@ -279,10 +279,10 @@ function archivedIntegrationOptions(options: {
   const baseline = {
     manifestVersion: 1 as const,
     entries: [
-      { path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" as const } },
+      { path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" as const } },
       { path: activeMetaPath, readMode: { kind: "full" as const } },
       {
-        path: ".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+        path: ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
         readMode: { kind: "full" as const },
       },
     ],
@@ -976,7 +976,7 @@ describe("auditRecoveryState", () => {
       entries: [
         LOAD_SET.entries[0]!,
         {
-          path: ".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+          path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
           readMode: { kind: "full" as const },
         },
       ],
@@ -1081,7 +1081,7 @@ describe("auditRecoveryState", () => {
     {
       name: "additional path drift",
       options: {
-        archivedWorkflowPath: ".arc/system/workflows/arc/work-unit-lifecycle/other.md",
+        archivedWorkflowPath: ".arc/system/workflows/arc/design-unit-lifecycle/other.md",
       },
     },
     {

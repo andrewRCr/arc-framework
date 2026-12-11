@@ -29,7 +29,7 @@ export async function expectPersonalFileSet(root: string, identity: string): Pro
   await git(root, ["config", "arc.identity", identity]);
   const projected = await runArc(["status", "--json"], root);
   expect(projected.exitCode, projected.stdout + projected.stderr).toBe(0);
-  for (const file of ["WORKING-MEMORY.md", "USER-INBOX.md"]) {
+  for (const file of ["WORKING-MEMORY.md", "INBOX.USER.md"]) {
     await expect(access(join(root, ".arc", "user", identity, file)), file).resolves.toBeUndefined();
   }
 }

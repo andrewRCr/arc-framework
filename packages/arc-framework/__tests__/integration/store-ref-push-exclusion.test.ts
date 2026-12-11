@@ -58,7 +58,7 @@ describe.each(["default", "separate"] as const)("publication exclusion in the %s
     await plantRef(h.a.root, home.ref, entries, { parents: [parent], gitDir: h.a.gitDir });
     const kept = await Promise.all(refs.map(async (ref) => (await h.a.git(["rev-parse", ref])).stdout.trim()));
     const inbox = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
-    const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent inbox edit.\n";
+    const content = "# Project Inbox\n\n## Inbox\n\nIndependent inbox edit.\n";
     success(await h.a.store.write({ action: "put", reference: inbox, expected: null, content, provenance }));
     const result = PushResultSchema.parse(success(await h.a.store.push()));
     expect(await Promise.all(refs.map(async (ref) => (await h.remote("git", ["rev-parse", ref])).stdout.trim()))).toEqual(published);
@@ -96,7 +96,7 @@ describe.each(["default", "separate"] as const)("publication exclusion in the %s
     const retained = (await h.a.git(["rev-parse", history])).stdout.trim();
     await h.remote("git", ["update-ref", "-d", history]);
     const inbox = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
-    const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent of the pending end.\n";
+    const content = "# Project Inbox\n\n## Inbox\n\nIndependent of the pending end.\n";
     success(await h.b.store.write({ action: "put", reference: inbox, expected: null, content, provenance }));
     const personalRef = expandStoredPath(personal).ref, kept = (await h.b.git(["rev-parse", personalRef])).stdout.trim();
     const result = PushResultSchema.parse(success(await h.b.store.push()));
@@ -128,7 +128,7 @@ describe.each(["default", "separate"] as const)("publication exclusion in the %s
     await h.remote("git", ["update-ref", "-d", history]);
     const inbox = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
     success(await h.b.store.write({ action: "put", reference: inbox, expected: null,
-      content: "# Atomic Inbox\n\n## Inbox\n\nPublished beside the pending end.\n", provenance }));
+      content: "# Project Inbox\n\n## Inbox\n\nPublished beside the pending end.\n", provenance }));
     const result = PushResultSchema.parse(success(await h.b.store.push()));
     expect(result.publishes.every(({ status }) => status !== "failed"), JSON.stringify(result.publishes)).toBe(true);
     expect(result.publishes.find(({ families }) => families.includes("project-inbox"))?.status).toBe("pushed");
@@ -180,7 +180,7 @@ it("publishes independent refs beside a stranded tracking lock", async context =
   success(await h.a.store.write({ action: "put", reference: personal, expected: before.version, content: "Incoming.\n", provenance }));
   success(await h.a.store.push());
   success(await h.b.store.write({ action: "put", reference: local, expected: null, content: "Local.\n", provenance }));
-  const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent publication.\n";
+  const content = "# Project Inbox\n\n## Inbox\n\nIndependent publication.\n";
   success(await h.b.store.write({ action: "put", reference: inbox, expected: null, content, provenance }));
   const ref = expandStoredPath(personal).ref, remote = (await h.remote("git", ["rev-parse", ref])).stdout.trim();
   const blocked = lockedTrackingStore(h, ref);
@@ -226,7 +226,7 @@ it("reports a valid excluded publish when a tracking failure replaces a pending-
   const retained = (await h.a.git(["rev-parse", history])).stdout.trim();
   await h.remote("git", ["update-ref", "-d", history]);
   const inbox = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
-  const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent of the locked end.\n";
+  const content = "# Project Inbox\n\n## Inbox\n\nIndependent of the locked end.\n";
   success(await h.b.store.write({ action: "put", reference: inbox, expected: null, content, provenance }));
   const kept = (await h.b.git(["rev-parse", live])).stdout.trim(), blocked = lockedTrackingStore(h, live);
   try {

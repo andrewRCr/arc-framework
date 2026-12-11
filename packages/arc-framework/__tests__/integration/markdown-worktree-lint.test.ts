@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
+import { execa } from "execa";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeGitExec } from "../helpers/integration.js";
@@ -17,6 +18,7 @@ import {
 } from "../../src/scripts/lint-markdown.js";
 
 const execFileAsync = promisify(execFile);
+const repository = resolve(import.meta.dirname, "../../../..");
 
 let root: string;
 
@@ -50,9 +52,23 @@ describe("worktree Markdown lint", () => {
     const included = [".arc/active/current/.venv-probe.md", ".arc/Completed/page.md",
       ".arc/user/andrew/nested/working-memory.md", ".arc/active/current/NODE_MODULES/page.md"];
     const excluded = [".arc/.hidden/temp-probe.md", ".arc/user/andrew/.hidden/WORKING-MEMORY.md",
-      ".arc/active/.venv-test/page.md"];
+      ".arc/active/.venv-test/page.md", ".arc/user/andrew/USER-INBOX.md", ".arc/user/andrew/INBOX.USER.md",
+      ".arc/user/andrew/nested/USER-INBOX.md", ".arc/user/andrew/nested/INBOX.USER.md"];
     const paths = await selectMarkdownlintPaths(root, [...included, ...excluded], createRawGitExec(root));
     expect([...paths].sort()).toEqual(included.sort());
+  });
+
+  it("uses the root markdownlint configuration to ignore both personal inbox spellings", async () => {
+    await write(".markdownlint-cli2.jsonc", await readFile(join(repository, ".markdownlint-cli2.jsonc"), "utf8"));
+    const inboxes = [".arc/user/alice/USER-INBOX.md", ".arc/user/alice/INBOX.USER.md"];
+    const notes = ".arc/user/alice/design/SESSION-NOTES.md";
+    for (const path of [...inboxes, notes]) await write(path, "# Probe\n\nTrailing whitespace. \n");
+    const result = await execa(process.execPath, [join(repository, "node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs")], {
+      cwd: root, reject: false, env: { FORCE_COLOR: "0" },
+    });
+    expect(result.exitCode, result.stdout + result.stderr).toBe(1);
+    expect(result.stderr).toContain(`${notes}:3:21 error MD009`);
+    for (const path of inboxes) expect(result.stderr).not.toContain(path);
   });
 
   it("validates configs and passes shared-selector paths explicitly", async () => {

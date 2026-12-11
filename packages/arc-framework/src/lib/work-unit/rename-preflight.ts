@@ -64,11 +64,11 @@ export function resolveRenameSubject(
   const oldEntry = index.get(oldSlug);
   const newEntry = index.get(newSlug);
   if (oldEntry !== undefined && newEntry !== undefined) {
-    throw new Error(`cannot rename because both work-unit slugs resolve: ${oldSlug}, ${newSlug}`);
+    throw new Error(`cannot rename because both design-unit slugs resolve: ${oldSlug}, ${newSlug}`);
   }
   if (oldEntry !== undefined) return { entry: oldEntry, resolvedSlug: oldSlug, resuming: false };
   if (newEntry !== undefined) return { entry: newEntry, resolvedSlug: newSlug, resuming: true };
-  throw new Error(`cannot rename because neither work-unit slug resolves: ${oldSlug}, ${newSlug}`);
+  throw new Error(`cannot rename because neither design-unit slug resolves: ${oldSlug}, ${newSlug}`);
 }
 
 /**
@@ -82,7 +82,7 @@ export async function assertRenameExecutionLocus(paths: {
 }): Promise<void> {
   if (await localPathContains(paths.holdingWorktreePath, paths.currentLocus)) return;
   throw new Error(
-    `rename must run from the checkout holding the work unit: ${paths.holdingWorktreePath}`,
+    `rename must run from the checkout holding the design unit: ${paths.holdingWorktreePath}`,
   );
 }
 
@@ -98,15 +98,15 @@ export function assertRenameSubjectPreconditions(input: {
   prUrl: string | undefined;
 }): void {
   if (input.subject.kind !== "work-unit") {
-    throw new Error("rename accepts work-unit subjects only");
+    throw new Error("rename accepts design-unit subjects only");
   }
   if (input.entry.location === "completed") {
-    throw new Error(`cannot rename an archived completed work unit: ${input.entry.slug}`);
+    throw new Error(`cannot rename an archived completed design unit: ${input.entry.slug}`);
   }
   if (input.dirty) throw new Error("cannot rename from a dirty checkout");
   const prUrl = input.prUrl?.trim();
   if (prUrl !== undefined && prUrl !== "" && prUrl !== "[none]") {
-    throw new Error(`cannot rename a work unit with an open PR: ${prUrl}`);
+    throw new Error(`cannot rename a design unit with an open PR: ${prUrl}`);
   }
 }
 
@@ -126,6 +126,6 @@ export function assertRenameCollisionFree(
   }
   const target = composed.index.get(names.targetSlug);
   if (target !== undefined && target.slug !== names.resolvedSlug) {
-    throw new Error(`target slug ${names.targetSlug} belongs to a different work unit`);
+    throw new Error(`target slug ${names.targetSlug} belongs to a different design unit`);
   }
 }

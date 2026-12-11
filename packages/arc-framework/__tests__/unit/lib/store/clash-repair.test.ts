@@ -22,7 +22,7 @@ it("qualifies a captured former branch by prior work-unit rename and checkout", 
   const candidate = branchHolder("work-item/meta", "renamed", uidA, ["feat/shared", "feat/renamed"], ["shared"]);
   const repair = branchLinkRepair([candidate], { liveness: "live" }, branchInput("refs/heads/feat/shared"));
   expect(repair.text).toContain(`arc rename ${uidA} renamed`);
-  expect(repair.text).toContain("only after a prior work-unit rename");
+  expect(repair.text).toContain("only after a prior design-unit rename");
   expect(repair.text).toContain("`feat/shared` checked out in that holder's UID-bound checkout");
 });
 it("withholds ordinary rename for a retained current-name link", () => {

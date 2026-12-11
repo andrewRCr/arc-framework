@@ -10,8 +10,8 @@ const root = resolve(import.meta.dirname, "../../../..");
 const packageArc = resolve(root, "packages/arc-framework/arc");
 const projectArc = resolve(root, ".arc");
 
-const integrateWorkflow = "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md";
-const prepareWorkflow = "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md";
+const integrateWorkflow = "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md";
+const prepareWorkflow = "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md";
 const errandWorkflow = "system/workflows/arc/supplemental/run-errand.md";
 const workflows = [integrateWorkflow, errandWorkflow];
 
@@ -120,7 +120,7 @@ describe("lifecycle review driver", () => {
       expect(chunkGate).toContain(pair);
       expect(errand).not.toContain(pair);
     }
-    expect(chunkGate).toContain("semantically unchanged");
+    expect(chunkGate).toMatch(softWrappedProse("semantically unchanged"));
     expect(chunkGate).toMatch(softWrappedProse("render `recommendedActionText` verbatim"));
     expect(chunkGate).toContain("uses the bound plan without also offering chunks");
     expect(errand).toMatch(/chunk selection is not an\s+Errand review action/u);

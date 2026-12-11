@@ -101,7 +101,7 @@ describe("runJoin", () => {
       ...templateSkillFiles,
       // Internal templates for user directory setup
       "/internal-templates/user/WORKING-MEMORY.md": "# Working Memory\n",
-      "/internal-templates/user/USER-INBOX.md": "# User Inbox\n",
+      "/internal-templates/user/INBOX.USER.md": "# User Inbox\n",
     });
     opts = baseOptions(io);
   });

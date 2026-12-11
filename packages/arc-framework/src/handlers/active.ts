@@ -141,7 +141,7 @@ export async function handleActiveRoster(
 
   p.intro("arc active roster");
   if (result.entries.length === 0) {
-    p.note("No other work units in flight.", "In-flight");
+    p.note("No other design units in flight.", "In-flight");
   } else {
     const lines = result.entries.map(formatActiveRosterLine);
     p.note(lines.join("\n"), "In-flight");
@@ -202,7 +202,7 @@ export async function handleActiveInFlight(
       ? `\n[expansion failed — remote ${result.failureReason}]`
       : "";
   if (result.entries.length === 0) {
-    p.note(`No work units or errands in flight.${expansionNotice}`, "In-flight");
+    p.note(`No work items in flight.${expansionNotice}`, "In-flight");
   } else {
     const lines = result.entries.map(formatActiveInFlightLine);
     p.note(`${lines.join("\n")}${expansionNotice}`, "In-flight");

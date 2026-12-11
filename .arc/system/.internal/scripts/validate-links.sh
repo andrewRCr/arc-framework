@@ -111,7 +111,7 @@ sanitize() {
     ' "$@"
 }
 
-# Determine if a file is a movable artifact: a work unit's or cohort's record
+# Determine if a file is a movable artifact: a work item's or cohort's record
 # inside a lifecycle directory, which moves by rename with no content edit.
 is_movable() {
     case "/$1" in

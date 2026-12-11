@@ -47,7 +47,7 @@ it.each([false, true])("closes a published partial Errand at the observed captur
 
 it("retains a stale ID removal, removes only its refreshed version, and replays as absent", async () => {
   const repo = await errandRepository();
-  const personalPath = join(repo.root, ".arc", "user", "test-user", "USER-INBOX.md");
+  const personalPath = join(repo.root, ".arc", "user", "test-user", "INBOX.USER.md");
   const empty = await repo.read(personalInbox);
   const keeper = capture("Keep this", "abcdef12");
   await repo.put(personalInbox, `# User Inbox\n\n## Errand\n\n${capture("Remove this")}\n${keeper}`, empty.version);
@@ -107,7 +107,7 @@ it("refreshes surviving projections after an isolated close removes the writer's
   const slug = "close-writer";
   const { checkout: writer } = await openErrand(repo, slug, "--isolate", "--intent", "Close this checkout");
   const gitDir = await repo.git(["rev-parse", "--absolute-git-dir"], writer);
-  const inboxPaths = [repo.root, sibling].map(root => join(root, ".arc", "user", "test-user", "USER-INBOX.md"));
+  const inboxPaths = [repo.root, sibling].map(root => join(root, ".arc", "user", "test-user", "INBOX.USER.md"));
   const inbox = await repo.read(personalInbox);
   const updated = inbox.content.trimEnd() + "\n\n" + capture("Refresh surviving checkouts");
   for (const path of inboxPaths) expect(parseStampedFile(await readFile(path, "utf8")).content).toBe(inbox.content);

@@ -35,7 +35,7 @@ export async function selectStoreWorktreeCleanup(input: SelectionInput): Promise
 }
 function incompleteInventoryMessage(listing: Awaited<ReturnType<typeof listLifecycleIndex>>): string {
   const diagnostics = listing.status === "ok" && listing.result.status === "complete" ? listing.result.diagnostics : [];
-  return ["Work-unit inventory is incomplete; repair the store and retry checkout cleanup.",
+  return ["Design-unit inventory is incomplete; repair the store and retry checkout cleanup.",
     ...diagnostics.map(item => `${item.condition} ${item.remedy.text}`)].join(" ");
 }
 async function selectCheckout(input: SelectionInput, checkout: RegisteredWorktree): Promise<Selected> {
@@ -56,7 +56,9 @@ async function selectCheckout(input: SelectionInput, checkout: RegisteredWorktre
   const read = await input.store.read({ reference: found.result.reference });
   if (read.status === "refused") throw new Error(`${read.refusal.condition} ${read.refusal.remedy.text}`);
   if (read.result.conflicts.length > 0) throw new Error(
-    `The work-unit primary has unresolved conflicts: ${read.result.conflicts.map(reference => JSON.stringify(reference)).join(", ")}. Resolve the named conflict records, then retry checkout cleanup.`);
+    "The design-unit primary has unresolved conflicts: "
+    + `${read.result.conflicts.map(reference => JSON.stringify(reference)).join(", ")}.`
+    + " Resolve the named conflict records, then retry checkout cleanup.");
   const fields = ParsedMetaRecordSchema.parse(read.result.fields);
   if ((input.identity != null && fields.owner !== input.identity) || read.result.placement?.kind === "backlog") return { kind: "release", name };
   return read.result.placement?.kind === "completed" ? { kind: "ended", owner: read.result.reference.owner } : null;
@@ -95,7 +97,9 @@ async function releaseMissingClaim(store: Store, origin: string, branch: string 
     const read = await store.read({ reference: lineage.result.reference });
     if (read.status === "refused") throw new Error(`${read.refusal.condition} ${read.refusal.remedy.text}`);
     if (read.result.conflicts.length > 0) throw new Error(
-      `The work-unit lineage has unresolved conflicts: ${read.result.conflicts.map(reference => JSON.stringify(reference)).join(", ")}. Resolve the named conflict records, then retry checkout cleanup.`);
+      "The design-unit lineage has unresolved conflicts: "
+      + `${read.result.conflicts.map(reference => JSON.stringify(reference)).join(", ")}.`
+      + " Resolve the named conflict records, then retry checkout cleanup.");
     return branch === null || LineageRecordSchema.parse(read.result.fields).kind !== "abandon";
   }
   if (lineage.refusal.code !== "not-found") throw new Error(`${lineage.refusal.condition} ${lineage.refusal.remedy.text}`);
