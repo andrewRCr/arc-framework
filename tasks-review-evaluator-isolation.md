@@ -267,7 +267,7 @@ that text names a work unit, a planned change or "until". The ADR has no package
 
 ## **Phase 5:** Verification
 
-### `[ ]` **5.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[ ]` **5.1 Complete verification** — load and follow `verify-design-unit.md`
 
 ---
 
