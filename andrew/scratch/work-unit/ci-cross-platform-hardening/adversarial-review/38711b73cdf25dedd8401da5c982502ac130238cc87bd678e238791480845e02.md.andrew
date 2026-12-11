@@ -1,0 +1,58 @@
+findings:
+  - title: D3 leaves the workflow conclusion and the evidence for the counted attempt unbound
+    severity: major
+    locus: 'review-input/spec-after.md § 4 lines 179–192 and 218–230, § 5 lines 267–277, and § 8 lines 492–511'
+    evidence: >-
+      Section 4 gives the list verdict to the run’s check job and calls a result from a different commit a replay.
+      Its rule still describes when the run stays green based on the shard records. Section 5 also requires both
+      timing jobs to pass. The draft’s D3 expressly disqualifies a timing miss
+      (review-input/draft-ci-cross-platform-hardening.md:291–308). Section 8 asks for a green run on a list but
+      specifies only the nightly IDs, lists and Linux runs as proof. The shard action excludes the timing files
+      (.github/actions/full-portability-shard/action.yml:52–63), which run separately
+      (.github/workflows/full-portability.yml:85–98,127–141). The shipped PortabilityPort exposes run status,
+      conclusion and attempt, and reads jobs by attempt
+      (packages/arc-framework/src/scripts/portability-verdict.ts:17–25,216–225).
+    rationale: >-
+      The cause is leaving the workflow authority out of D3’s proof rule. A green list verdict can coexist with a
+      failed Windows timing job. A rerun can also keep both verdicts green while adding a prepared-copy removal
+      error after a timeout, which D3 must read before counting the night. Section 4’s attempt re-read protects the
+      list check’s own reads. The Errand can still mix the workflow conclusion, timing results and summary across
+      attempts. D3 needs the completed workflow and its effective check and timing results, with the observed attempt
+      recorded and a fresh read if it changes while gathering proof. This costs a repeat evidence read per overlapping
+      rerun and a wait if it is still running. All supplied nightly artifacts are from first attempts.
+    fails: 'Closure and propagation of round 2 finding 1 into the D3 proof, including the fail-closed rule for an observable rerun.'
+
+  - title: The shared hang entry can conceal a replacement hang indefinitely
+    severity: major
+    locus: 'review-input/spec-after.md § 3 lines 161–175, § 9 lines 522–535, and Stated limits lines 637–641'
+    evidence: >-
+      The record keeps error names, messages and causes. The limit says a second timer can reuse the first timer’s
+      entry and that reading the current failure after the first fix exposes the second. The timer in startRefWriter
+      already has the parsed job in scope (packages/arc-framework/__tests__/helpers/store/ref-process.ts:8–28).
+      The four-writer cases supply a writer index. The lifecycle cases supply distinct write and lifecycle modes
+      (packages/arc-framework/__tests__/integration/store-ref-processes.test.ts:25–31,54–73). Windows shard 13 in
+      each of the full reports for 48028489830 and 48270535003 records the same empty-stderr
+      `Writer exceeded 60000ms` message in four separate four-writer cases. Each case reports one error and
+      identifies no writer.
+    rationale: >-
+      The cause is dropping observable timer origin before matching. If writer 0 is fixed and writer 1 still times
+      out, reading the case again yields the same match data and the case can stay covered indefinitely. The eight
+      ambiguous timeout records establish exposure. The frequency of two distinct diagnosed hangs sharing an entry
+      is unknown from those records. The counting change can retain stable helper roles in both the record and entry.
+      Any remaining ambiguity needs a route that can identify the failing timer, such as an instrumented rerun,
+      before an entry covers it.
+    fails: 'Closure of round 2 finding 2, grounding of the stated limit’s frequency and route, and propagation of the same-timer rule to the record.'
+
+withstood:
+  - >-
+    The spec removes the mandatory split and capture assignment for markdown-selection-recipes. All three preserved
+    Windows reports reproduce the old lint:md:selection spawn EINVAL. Git shows f978b7165d, merged in #1513, precedes
+    a66eed069b. executeLinter now launches the JavaScript linter through process.execPath, and the combined test
+    copies and exercises that live declaration for all three checks. The historical row still qualifies under § 7
+    if those nights are used. Windows execution of the combined case after #1513 remains unverified.
+  - >-
+    The shard and timing inputs are separate in both workflows. All six preserved timing reports pass, and
+    reportArtifact recognizes timing artifacts separately from numbered shards. The new § 4 distinction between
+    the hosted list verdict and a replay at another commit fits those inputs.
+
+verdict: 'Andrew, the independent fold-scope round 3 check found the stale launcher split removed and material gaps in D3 proof and counted hang matching. Both kept specs were compared. No session files were loaded. The supplied notes omit the review-history update.'
