@@ -1088,3 +1088,232 @@ The draft holds each decision, by subject. Settled so far:
   CT; stop reason `owner-accepted`; 11 fix, 5 defer (moved to `partial-errand-review`), 29 reject (T3 accepted; 28 IDs,
   26 distinct, left to the build with unreviewed answers). Pass 3 had 40 distinct findings after five overlaps (T6/T39
   too), not the 41 noted above.
+
+#### Gates and finalize (2026-12-11)
+
+- **The Owner, 11:59 am CT:** "ask the PM about sequencing - host policy evidence isn't something it knowsa bout I don't
+  think or we'd have started it already, and we laready have a lot active". project-manager.ARC's read (12:01 pm CT):
+  option (b), failing closed; `host-policy-evidence` goes into the next batch's admission order rather than this unit's
+  Depends On, since it has only a direction and six units are active, and taking only its required-check distinction
+  would split one host-read design. The Owner placed it second in that order (12:01 pm CT, in project-manager.ARC, "ok,
+  agreed").
+- **Gate 1, the Owner, 12:03 pm CT:** "yes, approved - and yes. let's go through gate 2, then handoff for task gen".
+  Option (b) applied: until `host-policy-evidence` lands, an empty required-check rollup with no run at the head gets
+  one more read, then the ask says the head's checks have not reported, never none required; the limit names that unit
+  as its route to closing (D1.2, Prerequisites, D2.12, a stop row and a named case). Saved as stored spec version
+  `ec5c9a8e8e74feefc1b04e4cd737a28dc2163e0f`; lint clean; `arc check increment` 3 passed, 22 not selected; projection
+  ready with no files or copies. The post-settle reread ran before Gate 1 over the round's edits (one dropped table line
+  restored) and again over (b)'s footprint.
+- **`naming-conventions` landed at 12:03 pm CT** (#1511, `a66eed069b`): visible text says "design unit" for "work unit",
+  and the lifecycle workflows are under `design-unit-lifecycle/` (`integrate-design-unit.md` and the rest). The spec
+  still holds 22 "work unit" mentions and 23 old workflow file names. The Owner agreed (12:27 pm CT) to finalize the
+  spec as approved and rename at `generate-tasks`, after the checkout is updated to current `main`, where the new names
+  can be grounded; stored values and code identifiers keep their spelling.
+- **Gate 2, the Owner, 12:27 pm CT:** "yes, agreed". The draft audit found no binding content outside the spec: the ten
+  items the draft carried to the spec are each in it, and its design, boundary, delivery boundary and non-goals are
+  crystallized there. Its Evidence, Inbound Sort and Provenance are migrated below as supplemental context; its review
+  history was already in these notes and its coordination is the cohort record's. No supplemental files fed the draft.
+
+## From the draft
+
+Supplemental context migrated from `draft-review-orchestration-right-sizing.md` at `create-spec`'s finalize
+(2026-12-11). The spec is the binding design; these sections are kept for task generation and execution, as written
+then.
+
+### Evidence
+
+- **Owner stops.** A clean singleton landing has three marked always-stops: the verification report
+  (`verify-work-unit.md` Step 3), publication (`prepare-work-unit.md` § 3) and merge (`integrate-work-unit.md`
+  Step 10). The timed landings had about 33 asks (`cutover-documentation`) and about 17 from prepare to merge
+  (`cutover-tracked-state-removal`). Sorted by kind, most were finding dispositions, applicability after the head or
+  base moved, the choice of the next look, scale and chunking choices, and machinery defects. None of the three timed
+  landings is representative: a window day, a review source since dropped, and a 47,650-line chunked change.
+- **Text.** The guidance audit's review slice (inbound `d5bc5ad7`, measured at `3803f2b580`) classes 258 KB across 16
+  files: 65 KB can be cut now because a command or another passage already says it, 82 KB needs CLI work first, and
+  78 KB stays as judgment prose.
+- **Results name an action, not a command.** `arc review status` returns an action name and a payload, and only the
+  workflow says which command takes it; the checkpoint's and merge's remedies do carry a runnable continuation, as do
+  the refusals of `arc review status` that offer a retry (`reviewStatusRetryRemedy`) and the continuations it forwards
+  from a pending boundary (`readUnreservedObligation`). The gap is the other ordinary next actions.
+- **Sessions do not read results.** 98% of 5,450 command runs were filtered or redirected.
+- **A replay of one landing's disposition sets** (`cutover-tracked-state-removal`, 2026-12-07, from its recorded
+  proposals and approvals). Of the complete pass's 62 findings, 37 were fixes that agreed with the reviewer's grade
+  and were tagged local corrections; 25 were of kinds that stay the Owner's (11 deferrals, 3 rejections, 10 new-design
+  fixes, 1 regrade). The two fix checks had 3 of 8 and 1 of 5 in the first class. No disposition or verified severity
+  differs between proposal and approval in any of the three sets. Every look held at least one deferral, so approval
+  by exception would have shortened each ask and let fixes start sooner, and removed none. One landing, large and
+  chunked; the tags are the session's own reading.
+- **The lane after minor-only fixes.** `projectFixConsequence` returns `decided-at-fixed-head` for a singleton whose
+  approved fixes are all minor, so a pass that meets `review-model`'s bar does not by itself close the lane; what
+  decides at the fixed head is not yet traced (`85478006`).
+- **The review copy moves the head.** On a clean singleton the only commit after review is the review copy's removal
+  (`integrate-work-unit.md` Steps 7 and 9); completion notes and the archive go to the store.
+
+### Inbound Sort (confirmed by the Owner, 2026-12-08)
+
+All 68 entries, read in full and sorted against the throughline. `fold` means this design answers the entry. No entry
+is dismissed: none is fully resolved in the current tree, and the two expected to be moot after the storage flip are
+not, because review operation, outcome and evidence records still live in the Git common directory. A folded entry
+stays in the inbound list until the draft carries its substance; the list empties at the pass that makes the draft
+ready. Groups are the seams the boundary decision will weigh. The last column of each folded row names the section that
+now holds the entry's substance; it was rewritten after shaping on 2026-12-08, and the sort itself stands as confirmed.
+
+**The throughline and its measures**
+
+| Entry      | Outcome | Where its substance sits                                                                   |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `1cfca760` | fold    | Throughline; What the CLI carries                                                          |
+| `dc028077` | fold    | Throughline; Measures                                                                      |
+| `565d2303` | fold    | Measures                                                                                   |
+| `160d770a` | fold    | Non-goals; The sequence up to publication                                                  |
+
+**One head-bound model, applicability and records**
+
+| Entry      | Outcome | Where its substance sits                                                                   |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `62d67220` | fold    | After the head moves                                                                       |
+| `b838cc68` | fold    | The head-bound model                                                                       |
+| `0ec3c87a` | fold    | After the head moves                                                                       |
+| `ac017017` | fold    | After the head moves                                                                       |
+| `cb00f1db` | fold    | After the head moves                                                                       |
+| `2d185d57` | fold    | After the head moves                                                                       |
+| `32793de1` | fold    | The head-bound model                                                                       |
+| `b6355673` | fold    | The Owner-accepted stop                                                                    |
+| `df71b130` | fold    | The Owner-accepted stop                                                                    |
+| `30d46b61` | fold    | The head-bound model                                                                       |
+| `3f6e71a0` | fold    | The head-bound model                                                                       |
+| `44d27cc6` | fold    | The head-bound model                                                                       |
+| `f56a55af` | fold    | The head-bound model                                                                       |
+| `2093f48b` | fold    | The head-bound model                                                                       |
+| `30b7936f` | fold    | The head-bound model                                                                       |
+| `cd677b05` | fold    | The head-bound model                                                                       |
+| `7facc33a` | fold    | Non-goals                                                                                  |
+| `7d37c13d` | fold    | Non-goals                                                                                  |
+| `0151bc32` | fold    | The head-bound model                                                                       |
+| `914da12d` | fold    | The head-bound model                                                                       |
+| `0811a49e` | fold    | Stale responses retire by rule; the frontline lane it names is removed.                    |
+
+**Looks, findings and the ask**
+
+| Entry      | Outcome | Where its substance sits                                                                   |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `0c9a1d94` | fold    | Looks, findings and the ask                                                                |
+| `85478006` | fold    | Looks, findings and the ask                                                                |
+| `16043aec` | fold    | Looks, findings and the ask                                                                |
+| `0f143119` | fold    | Looks, findings and the ask                                                                |
+| `8a307cd4` | fold    | Looks, findings and the ask                                                                |
+| `1b34b29e` | fold    | Looks, findings and the ask                                                                |
+| `9d4c9076` | fold    | Looks, findings and the ask                                                                |
+| `76e6fd86` | fold    | Looks, findings and the ask                                                                |
+| `56906d2a` | fold    | Looks, findings and the ask                                                                |
+| `b572603d` | fold    | Looks, findings and the ask                                                                |
+| `a86947b2` | fold    | Looks, findings and the ask                                                                |
+| `767b88d8` | fold    | Looks, findings and the ask                                                                |
+| `bda801cf` | fold    | Looks, findings and the ask                                                                |
+| `cac81d52` | fold    | Looks, findings and the ask                                                                |
+| `a06df87c` | fold    | Looks, findings and the ask                                                                |
+
+**What the CLI carries**
+
+| Entry      | Outcome | Where its substance sits                                                                   |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `b4c2a732` | fold    | What the CLI carries, and the text that remains                                            |
+| `6b83a3b1` | fold    | What the CLI carries, and the text that remains                                            |
+| `d6c611ab` | fold    | What the CLI carries, and the text that remains                                            |
+| `5e92a50b` | fold    | What the CLI carries, and the text that remains                                            |
+| `46bbfc5a` | fold    | What the CLI carries, and the text that remains                                            |
+| `5d1d57d6` | fold    | What the CLI carries, and the text that remains                                            |
+| `35e0a2b8` | fold    | What the CLI carries, and the text that remains                                            |
+| `d5bc5ad7` | fold    | What the CLI carries, and the text that remains                                            |
+| `2ee5a63e` | fold    | What the CLI carries, and the text that remains                                            |
+| `cb1a25b2` | fold    | What the CLI carries, and the text that remains                                            |
+| `995cf79a` | fold    | What the CLI carries, and the text that remains                                            |
+| `70ed5312` | fold    | The frontline run it names is removed with the lane.                                       |
+| `982cfcf5` | fold    | What the CLI carries, and the text that remains                                            |
+
+**Pass records and the doctrine's home**
+
+| Entry      | Outcome | Where its substance sits                                                                   |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `86a2b659` | fold    | Pass records                                                                               |
+| `d9aee54d` | fold    | Pass records                                                                               |
+| `438f2bfe` | fold    | Pass records                                                                               |
+| `11aa9224` | fold    | Pass records                                                                               |
+| `bdcccc8f` | fold    | Pass records                                                                               |
+| `bb743704` | fold    | Boundary                                                                                   |
+| `b91d0368` | fold    | Corrects `bb743704`: the pass model is in `review-model`; a strategy carries rationale.    |
+
+**Routed out, or waiting to be**
+
+| Entry      | Outcome                    | Reason                                                                |
+| ---------- | -------------------------- | --------------------------------------------------------------------- |
+| `1d2e3836` | moved to its new home      | `host-policy-evidence`, Direction: the required-check read.           |
+| `e7486ae8` | moved, deferred Errand     | A directory rename, after the cuts shrink the module.                 |
+| `b082df4c` | moved to the stack's unit  | Stack member admission; its review rule (size every read) folds here. |
+| `fc876e9d` | moved to the stack's unit  | Stack review-fix admission; a fix's range is read, not path-matched.  |
+| `efacf5ba` | moved to the stack's unit  | The stack's correction loop; the singleton form is `6b83a3b1`.        |
+| `34b2d81e` | moved to the stack's unit  | The delivery continuation's stops.                                    |
+| `1042abaa` | moved to the stack's unit  | Its bound-delivery ordering; the singleton half is answered.          |
+| `5796e031` | moved to the doctrine      | When a Delivery Plan is warranted is `decomposition-doctrine`'s.      |
+| `3338762c` | moved to source authority  | A provider's stale review blocks only where a hosted reviewer runs.   |
+
+**Taken from `review-source-authority`**
+
+| Entry      | Outcome | Where its substance sits                                                                   |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `923cc4e6` | fold    | The Owner-accepted stop                                                                    |
+| `885a69d7` | fold    | The Owner-accepted stop                                                                    |
+| `20148486` | fold    | The Owner-accepted stop                                                                    |
+| `f0e57a7a` | fold    | The Owner-accepted stop                                                                    |
+| `230c2f0b` | fold    | Non-goals                                                                                  |
+
+The five stack entries went to `delivery-rebuild-continuity` with this draft's delivery boundary, and a pointer entry
+there (`ffb58c84`) starts its re-scope from it; its present scope text excludes two of them, which the re-scope must
+admit. `5796e031` went to `decomposition-doctrine`. Both units are paused. `3338762c` went to
+`review-source-authority`, beside its two host-blocker entries (`a1ad620a`, `6b2e3859`): a provider's
+`CHANGES_REQUESTED` review arises only where a hosted reviewer is used, which that unit owns. `cd677b05` arrived
+after the sort was confirmed and is folded beside `30b7936f`.
+
+Five entries came from `review-source-authority`'s inbound list and are folded: the accepted stop this unit absorbs
+(`923cc4e6`, `885a69d7`, `20148486`, `f0e57a7a`) and a merge approval carried to a later head (`230c2f0b`), which is
+now a non-goal. The inbound list is empty; Design holds each entry's substance, by subject. `c968060e` arrived after
+the sort (2026-12-08, from `local-review-default`) and is folded under The head-bound model. `86c2932a` arrived the
+same day from `store-cross-call-sharing` and is folded there too. `dc02b5e4` arrived at 2:29 pm CT from
+`local-review-default` and is `frontline-lane-removal`'s (Non-goals). `9021e687` (3:58 pm CT) and `5d49a058` (4:13 pm
+CT) arrived from `review-evaluator-isolation` and are folded under After the head moves; the second's stack-member part
+went to `delivery-rebuild-continuity` as `c0af2980`. `28907845` and `be708447` (4:48 and 4:54 pm CT, from the project
+manager) and `8a9f78da` (4:49 pm CT, from `review-evaluator-isolation`) are folded under Looks, findings and the ask.
+`2b684c4c` arrived the same day from that unit (the Owner, 1:43 pm CT there, confirmed here at 2:06 pm CT) and is
+folded under The Owner-accepted stop.
+
+The owner-review class in `160d770a` is left out as a non-goal (the Owner, 2:34 pm CT).
+
+#### At `create-spec`'s entry (confirmed by the Owner, 2026-12-08, 7:09 pm CT)
+
+The inbound entry and the three personal captures that named this unit when the spec stage opened, and two entries
+routed here during it. `83f64a26` and `86f00399` were routed after the spec's first review and folded at the
+split. The last six were routed on 2026-12-10 and settled with the second review's findings. No entry stays held.
+
+| Entry      | Outcome                 | Where its substance sits, or the reason                                |
+| ---------- | ----------------------- | ---------------------------------------------------------------------- |
+| `26a42428` | fold                    | Carried to the spec, What a pass record cannot hold when it is written |
+| `bfd12b39` | fold                    | Carried to the spec, What identifies a look                            |
+| `600cd5ae` | fold, own-work coverage | After the head moves: both stored selections go                        |
+| `34a93ee9` | deferred Errand capture | Errand-shaped on all four record questions; personal inbox             |
+| `037c7786` | fold (8:51 pm CT)       | The sequence up to publication: an open review holds on an empty list  |
+| `9fb29599` | fold (9:03 pm CT)       | The sequence up to publication: the landing asks read the line         |
+| `83f64a26` | fold (12-09 7:31 am CT) | The spec, Testing: suites this unit rewrites re-derive time limits     |
+| `86f00399` | fold (12-09 7:39 am CT) | The spec, D2.5: findings shown by stable identity, looks qualified     |
+| `921a3d52` | fold (12-10 1:36 pm CT) | The spec, D1.19 and SC16: teardown also clears closed owners' records  |
+| `32ad6597` | fold (12-10 1:36 pm CT) | The spec, Prerequisites and D1.17; D1.20 is cut to a Non-Goal          |
+| `b4362619` | fold (12-10 1:36 pm CT) | The spec, D1.17: older looks, stops and approvals are history          |
+| `f030a74a` | fold (12-10 1:36 pm CT) | The spec, D2.5: the Findings rule; accepted findings under `reject`    |
+| `6583b79a` | fold (12-10 1:36 pm CT) | The spec, D1.3 and Alternatives; this draft retires at finalize        |
+| `664c2c44` | fold (12-10 1:36 pm CT) | The spec, D1.15; a stack member's goes with the record at its rebuild  |
+
+### Provenance
+
+The July capture's "do not start concurrent with the live review-protocol stack" non-goal is dropped: the design half
+was moved ahead of that chain on 2026-11-25 (`1cfca760`). Its scale note, that the concern is plausibly larger than
+one work unit, is carried in Grooming Status as the boundary question. Its reference to a provisional
+`retrospective-right-sizing` wrapper is dropped as no longer bearing on this unit's start.
