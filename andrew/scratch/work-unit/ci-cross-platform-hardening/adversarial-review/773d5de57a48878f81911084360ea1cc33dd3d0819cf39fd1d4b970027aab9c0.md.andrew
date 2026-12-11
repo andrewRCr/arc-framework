@@ -1,0 +1,85 @@
+findings:
+  - title: The check job's verdict is conflated with the workflow result
+    severity: major
+    locus: "review-input/spec-after.md § 4, lines 179–184, and § 8, lines 495–514"
+    evidence: >-
+      Section 4 now says the run's result is its own check job's. The check reads shard
+      records, and the shard action excludes both timing files
+      (.github/actions/full-portability-shard/action.yml:52–63).
+      Those files run in a separate matrix (.github/workflows/full-portability.yml:85–98,
+      127–141 and .github/workflows/ci.yml:1085–1101, 1185–1201).
+      Section 5 requires those jobs to pass as well. Section 8 requires a green nightly,
+      while its proof list names the nightly IDs, their lists and the Linux runs.
+    rationale: >-
+      The cause is using one term for the list verdict and the workflow conclusion.
+      With covered shard failures and a failed Windows timing test, the check job is
+      green and the workflow is red. A reader using § 4's definition could count that
+      night toward D3. Name the check job's output as the list verdict and have § 8
+      read the workflow conclusion and timing jobs. A manual replay may apply a different
+      rule and should identify its result as a replay.
+    fails: "Propagation of finding 3's authority rule and new failure in D3's proof."
+
+  - title: The counted-mode record cannot distinguish different timers from the same helper
+    severity: major
+    locus: "review-input/spec-after.md § 9, lines 525–532, and § 3, lines 161–175"
+    evidence: >-
+      Section 9 requires the same timer but leaves only the entry's encoding to the
+      counting change. Section 3 records error names, messages and causes. Section 4
+      adds TestTimeLimitError and keeps helper messages.
+      packages/arc-framework/__tests__/integration/store-ref-processes.test.ts:66–73
+      starts a paused write and a separate lifecycle process in one case.
+      Each gets its own 60-second timer in
+      packages/arc-framework/__tests__/helpers/store/ref-process.ts:8–28.
+      These timers emit identical text when stderr is empty. Windows shard 13 of
+      48270535003 shows that exact message with empty stderr in the same file's
+      four-writer cases.
+    rationale: >-
+      The cause is missing timer identity on the evidence side of the match. Matching
+      a helper's diagnostic prefix would keep stderr from supplying the identity but
+      could let a listed hang in one writer excuse a hang in another. The stated
+      identity limit covers hooks. Give the counting change responsibility for
+      identifying the timer in the record as well as the entry, and keep ambiguous
+      helper limits red unless their loss, frequency and route are stated.
+    fails: "Closure of finding 2 and propagation of the same-timer rule to the shard record."
+
+  - title: The first list still requires a case split for a launcher failure already fixed on main
+    severity: major
+    locus: "review-input/spec-after.md § 6, lines 442–444, and § 7, lines 453–464"
+    evidence: >-
+      All three supplied nightly extracts show spawn EINVAL in the lint:md:selection
+      check in markdown-selection-recipes. Git history places f978b7165d, merged
+      through #1513, before the refreshed review head a66eed069b.
+      packages/arc-framework/src/scripts/lint-markdown-worktree.ts:13–18 now has
+      executeLinter resolve the Markdown linter's module and spawn process.execPath.
+      .arc/system/arc-checks.yml:94–96 still routes lint:md:selection through
+      lint:md:file, whose entry point calls that implementation. The test copies
+      the live scripts and runs all three declared checks
+      (packages/arc-framework/__tests__/integration/markdown-selection-recipes.test.ts:25–42,72–96).
+    rationale: >-
+      The cause is carrying a historical diagnosis into the refreshed build baseline.
+      Section 6 still directs the build to split the test and list the Markdown part
+      under 0b1516d6. The receiving Errand has already removed that launch path. Check
+      the existing combined case at a head containing #1513 and classify any
+      remaining failure by its current cause before deciding whether a split is needed.
+    fails: "Behavioral grounding and completeness of the refreshed first-list routing."
+
+withstood:
+  - >-
+    The legacy decoder repair recognizes the actual file-level hook limit on all three
+    nights. The full reports reproduce 1,080 Windows test keys in 200 files and five
+    macOS keys, with three non-timeout errors outside a test. The prototype logs
+    reproduce 279 passes, 58 limits and 136 remaining failures among those keys in 82 files.
+  - >-
+    The revised summary offers list entries only for listable errors. The existing
+    rules keep unhandled errors, empty suite errors and listed-name collisions red
+    and give the summary a way to direct the reader to a fix.
+  - >-
+    The skip limit now distinguishes collection from execution. Both hosted inventories
+    for 48270535003 contain the Linux-only runIf and skipIf examples that were removed.
+    A case absent from both inventories has no row to compare with the other platform.
+  - >-
+    Git records #1511 at the requested head. Its changes leave the failing duplicate
+    titles named in § 2 in place, and the project rule's Test execution passage
+    remains where § 11 directs this unit to edit it.
+
+verdict: "Andrew, the independent fold-scope fix check found material gaps in round 2. Both kept specs were compared. No session files were loaded. The notes review-history update was absent from the supplied copy."
