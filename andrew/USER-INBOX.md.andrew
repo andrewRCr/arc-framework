@@ -5089,6 +5089,25 @@
   a root's release there, left unshown by `review-evaluator-isolation`'s Task 3.5.
 - _Captured during:_ `review-evaluator-isolation`, Phase 1's portability dispatch (Owner-approved capture, 2026-12-11).
 
+### `[ ]` **Move the passing tests' own fakes to the shared fake writer, so each fake runs on Windows**
+- _Hold:_ `true`
+- _Created:_ `2026-12-11`
+- _Id:_ `bd0ccfc3`
+
+- _Hold rationale:_ waits on `ci-cross-platform-hardening`, which adds the shared fake writer in `__tests__/helpers/`;
+  it runs once that unit lands (Owner, 2026-12-11, 8:22 am CT).
+- _Observation:_ about 44 test files that pass on Windows write their own fake programs: an extensionless script made
+  executable with `chmod` and found through a `PATH` joined with `:`. Windows cannot launch such a script and does not
+  read `:` as a separator, so the fake never runs there and the real program answers; each such test proves less on
+  Windows than it says. `ci-cross-platform-hardening`'s shared writer adds a `.cmd` launcher beside each fake and joins
+  `PATH` with `path.delimiter`, but moves only the failing files and the shared helpers to it.
+- _Approach:_ sweep for test files that still write an executable script outside the shared writer, move their fakes to
+  it and their `PATH` joins to `path.delimiter`, and run the moved files on Windows through the phase-close dispatch. A
+  test that then fails on Windows is read as any new failure: fixed, or listed with a capture. A faked `git` that the
+  product writes its store through may meet execa's refusal of a line break to a `.cmd` (that unit's spec,
+  `fake-program`).
+- _Captured during:_ `ci-cross-platform-hardening`'s spec review, pass 1 (F14).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
