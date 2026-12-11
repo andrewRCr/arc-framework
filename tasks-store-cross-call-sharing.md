@@ -153,7 +153,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 - _Goal:_ The timing file measures what a person waits for each bound command on the small store, and a median over a
   set bound fails the file instead of only being recorded.
 
-    - `[ ]` **1.5.a Fail the ten-file fan-out over its bound**
+    - `[x]` **1.5.a Fail the ten-file fan-out over its bound**
         - `projectionTimingFailure` (`helpers/store/projection/timing-bound.ts`) names the case, the median and the bound
           when a median exceeds a set bound, and passes a median at its bound or a case with none. The timing file
           applies it to the ten-file fan-out after writing `projection-timing.json`.
