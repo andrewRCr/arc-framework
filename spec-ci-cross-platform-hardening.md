@@ -177,10 +177,10 @@ wraps a rejection in an `AssertionError` whose `cause` is the original.
 
 `npm run -s portability:check -- <run-id>`, a new script beside `portability-verdict` (`src/scripts/`), reading runs
 through the same GitHub API port (`PortabilityPort`, `src/scripts/portability-verdict.ts`). It reads the list at the
-run's head commit. A run's result is its own check job's, which runs at that commit, so it uses that commit's list and
-rule. Run by hand from another commit, the check applies that commit's rule to the list at the run's head, and its
-summary names both commits. It reads whole-suite runs only, `full-portability.yml` or `ci.yml` with
-`run_full_portability_pair`, and refuses any other run.
+run's head commit. A run's verdict on the list is its own check job's, which runs at that commit, so it uses that
+commit's list and rule; whether the run is green is § 5's. Run by hand from another commit, the check applies that
+commit's rule to the list at the run's head, and its summary names both commits and calls its result a replay. It reads
+whole-suite runs only, `full-portability.yml` or `ci.yml` with `run_full_portability_pair`, and refuses any other run.
 
 **Inputs.** For every attempt of the run, the shard jobs and their artifacts (`reportArtifact`'s naming,
 `src/lib/portability-verdict/reports.ts`). For each of Windows and macOS, the records of the shards' last attempts must
@@ -438,9 +438,6 @@ are ordinary fixes, not skips.
   literally on Windows. Eight cases: four in `hook-manager-commit.e2e`, two in `hook-manager-push.e2e`, one each in
   `hook-manager-fixers.e2e` and `hook-manager-partial-staging.e2e`. The two repaired-push cases in
   `hook-manager-push.e2e` do not record that text and stay `per-file`.
-- `0b1516d6`: `executeLinter` (`src/scripts/lint-markdown-worktree.ts`) starts `markdownlint-cli2.cmd` without a
-  shell, which Node refuses. `markdown-selection-recipes` runs the repository's real check declaration, and its one
-  case covers three checks. It is split by check in this unit, and the Markdown-lint part is listed under the capture.
 
 **Product questions before a fix.** `parseArcConfig`'s reading of a hand-written double-quoted Windows path is Errand
 capture `574bc228`; the fixtures' cases are this unit's (`path-spelling`). Two cases are read first by the Errand that
@@ -636,10 +633,11 @@ request.
   failed for either and records no error for the hook. Loss: the hook's failure waits until the test is fixed, when
   the suite still fails with no failing test and turns red. Frequency: none seen; it needs a hook that throws an empty
   `AggregateError`. Route: the test's fix exposes it.
-- **A second hook that hangs in a suite whose hang is listed** is excused once time limits count, since the record
-  does not say which hook an error came from. Loss: the second hang stays hidden while the first is listed. Frequency:
-  none seen. Route: whoever removes the entry after the first hang's fix reads the case's current failure, which shows
-  the second.
+- **Two time limits the record cannot tell apart in one case**, two hooks of one suite or two processes one helper
+  starts, share a `hang` entry once time limits count, since the record does not say which timer an error came from.
+  Loss: a second hang stays hidden while the first is listed. Frequency: none seen; one `store-ref-processes` case
+  starts two writers. Route: whoever removes the entry after the first hang's fix reads the case's current failure,
+  which shows the second.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
