@@ -3888,7 +3888,7 @@ describe("handleReviewPrePublication", () => {
       compose: vi.fn(async () => ({
         status: "refused",
         code: "candidate-unexplained-delta",
-        reason: "Run full work-unit verification to establish a new Candidate lineage root.",
+        reason: "Run full design-unit verification to establish a new Candidate lineage root.",
         candidateContinuation: { kind: "establish-new-root", candidateId, subjectDigest },
       })),
     });

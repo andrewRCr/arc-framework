@@ -33,6 +33,13 @@ describe("command-input schema adapter and registry", () => {
       .toMatchObject({ kind: "invalid", issues: [{ path: ["name"] }] });
   });
 
+  it("registers reconcile input under the design-unit schema ID", () => {
+    const registry = createCommandInputRegistry(commandInputRegistrations);
+    const id = "command-design-unit-reconcile-input";
+    expect(registry.meta(id)?.id).toBe(id);
+    expect(registry.get(id)).toBe(registry.getCommand("design-unit reconcile"));
+  });
+
   it("starts with only kernel identities and adds isolated canonical command schemas", () => {
     const empty = createCommandInputRegistry();
     expect(empty.ids()).toEqual([

@@ -307,7 +307,7 @@ describe("arc attest on the store", () => {
 
     expect(result.exitCode, JSON.stringify(result)).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ status: "rejected",
-      reason: "The task-list record for work unit `example` is missing." });
+      reason: "The task-list record for design unit `example` is missing." });
     expect(await f.read()).toEqual(before);
     await expect(f.read(f.candidate)).rejects.toThrow(/not-found/u);
     await expect(f.read(f.boundary)).rejects.toThrow(/not-found/u);

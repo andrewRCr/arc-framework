@@ -75,7 +75,9 @@ export async function readStoreRenameSubject(store: RenamePlanView, request: { p
     const dependent = await store.read({ reference: entry.reference }); if (dependent.status === "refused") return dependent;
     evidence.push(...observeRecords([dependent.result]));
   }
-  const advisories = dependents.map((entry) => `Work unit \`${entry.reference.owner.name}\` is Integrating with a live \`Depends On\` edge to \`${origin.result}\`. Coordinate before transforming the origin; this transform will not mutate that dependent.`);
+  const advisories = dependents.map((entry) => `Design unit \`${entry.reference.owner.name}\` is Integrating `
+    + `with a live \`Depends On\` edge to \`${origin.result}\`. Coordinate before transforming the origin; `
+    + "this transform will not mutate that dependent.");
   return { status: "ok", result: { primary, operand: request.operand, resuming, originName: origin.result, advisories, evidence } };
 }
 
@@ -83,10 +85,13 @@ async function checkRenamePublication(store: Pick<Store, "read" | "capabilities"
   legacyCandidateId: string | null): Promise<StoreResult<RecordObservation[]>> {
   if (resuming) return { status: "ok", result: [] };
   if (!store.capabilities.stateOffBranch) return primary.placement?.kind !== "completed" && legacyCandidateId !== null
-    ? malformed(primary, "A work unit with Candidate publication state cannot be renamed.") : { status: "ok", result: [] };
+    ? malformed(primary, "A design unit with Candidate publication state cannot be renamed.")
+    : { status: "ok", result: [] };
   const reference = recordReferences["review/candidate"](primary.reference.owner);
   const candidate = await store.read({ reference });
-  if (candidate.status === "ok") return malformed(primary, "A work unit with Candidate publication state cannot be renamed.");
+  if (candidate.status === "ok") return malformed(
+    primary, "A design unit with Candidate publication state cannot be renamed.",
+  );
   return candidate.refusal.code === "not-found" ? { status: "ok", result: [{ reference, expected: null }] } : candidate;
 }
 async function renameOrigin(store: Pick<Store, "history">, primary: StoreRecord, fallback: string): Promise<StoreResult<string>> {
@@ -300,7 +305,8 @@ function renameMeta(content: string, original: string, source: string, target: s
   return result;
 }
 function malformed(primary: StoreRecord, condition: string,
-  remedy: Remedy = { text: "Repair the reported rename condition or choose an unused work-unit name, then retry." }): StoreResult<never> {
+  remedy: Remedy = { text: "Repair the reported rename condition or choose an unused design-unit name, then retry." },
+): StoreResult<never> {
   return { status: "refused", refusal: { code: "record-malformed", class: "recoverable", reference: primary.reference, rule: "lifecycle.rename",
     condition, remedy } };
 }

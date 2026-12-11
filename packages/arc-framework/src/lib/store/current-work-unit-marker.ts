@@ -40,7 +40,9 @@ export async function readClaimedCurrentWorkUnit(input: CurrentWorkUnitMarkerInp
     if (input.store.capabilities.stateOffBranch && ownership.subject.uid === undefined) return await readUnboundClaim(input, marker.marker, warnings);
     return await readActiveClaim({ store: input.store, source: input.source, name: ownership.subject.name, uid: ownership.subject.uid }, warnings);
   } catch (error) {
-    warnings.push(`Unable to resolve the checkout's work-unit claim: ${error instanceof Error ? error.message : String(error)}`);
+    warnings.push(
+      `Unable to resolve the checkout's design-unit claim: ${error instanceof Error ? error.message : String(error)}`,
+    );
     return absent(error);
   }
 }

@@ -7,7 +7,7 @@ own codebase, architecture, or methodology. These are stable reference documents
 ## Purpose
 
 Analysis documents capture structured findings about your project that have lasting reference
-value beyond the work unit that produced them. They describe _what exists_ and _how it connects_
+value beyond the design unit that produced them. They describe _what exists_ and _how it connects_
 rather than _what to do_.
 
 **Examples of analysis documents:**
@@ -22,14 +22,14 @@ rather than _what to do_.
 
 Create an analysis document when:
 
-- Investigation produces reference material that future work units will consult
+- Investigation produces reference material that future design units will consult
 - The findings describe project structure or relationships, not external systems
 - The material is stable enough to maintain (not session-specific or rapidly changing)
 - A strategy document would be wrong — the content maps rather than prescribes
 
 **Don't create one when:**
 
-- Findings are session-specific → the meta's session context or the work unit's notes file
+- Findings are session-specific → the meta's session context or the design unit's notes file
 - Findings inform a single decision → ADR (captures context + decision)
 - Findings are about external systems → `reference/research/`
 - Findings prescribe patterns to follow → `reference/strategies/`

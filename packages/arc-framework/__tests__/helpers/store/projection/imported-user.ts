@@ -12,7 +12,7 @@ export async function seedImportedUserProjection(checkout: string, store: Store,
   const owner = OwnerIdentitySchema.parse({ type: "person", name: identity });
   const files: SeededFile[] = [];
   for (const [filename, reference] of [
-    ["USER-INBOX.md", recordReferences["personal/inbox"](owner)],
+    ["INBOX.USER.md", recordReferences["personal/inbox"](owner)],
     ["WORKING-MEMORY.md", recordReferences["personal/working-memory"](owner)],
   ] as const) {
     const path = `.arc/user/${identity}/${filename}`, target = join(checkout, path);

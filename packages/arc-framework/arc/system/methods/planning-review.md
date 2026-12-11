@@ -103,7 +103,7 @@ When accepted, select the independent rubric by artifact:
 - task list: [task-audit][task-audit], grounding and executability at full depth, over the spec and finished suite;
 - amendment: the original finalization rubric, minus nothing, over the footprint: proportionality, design-audit,
   spec-review's coherence and grounding slices, and task-audit's grounding floor over affected tasks. Supply the
-  work unit's recorded prior findings as context and keep untouched elements outside the review footprint.
+  design unit's recorded prior findings as context and keep untouched elements outside the review footprint.
 
 Invoke [adversarial-review][adversarial-review] with the selected inputs:
 

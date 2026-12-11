@@ -63,14 +63,15 @@ export async function readLocalReviewLiveContext(input: ReviewInvocationInput): 
   const active = await readActiveMetaCandidates(input.cwd);
   const matching = active.candidates.filter((candidate) => candidate.branch === branch);
   if (matching.length > 1) throw new ReviewOwnerSelectionError("corrupt-state",
-    `multiple active work units match the current branch (${branch}).`,
-    { text: "Correct the competing work-unit Branch fields so exactly one work unit owns this branch, then retry." });
+    `multiple active design units match the current branch (${branch}).`,
+    { text: "Correct the competing design-unit Branch fields"
+      + " so exactly one design unit owns this branch, then retry." });
   if (matching.length === 1) {
     const candidate = matching[0];
-    if (candidate === undefined) throw new Error("active work unit disappeared");
+    if (candidate === undefined) throw new Error("active design unit disappeared");
     const meta = toMetaRecord(parseMetaRecord(await readFile(join(input.cwd, candidate.path), "utf8")));
     if (meta === null) throw new ReviewOwnerSelectionError("corrupt-state",
-      `active work-unit metadata is incomplete (${candidate.path}).`,
+      `active design-unit metadata is incomplete (${candidate.path}).`,
       { text: "Complete the required fields in that meta file, then retry from its owning checkout." });
     const identity = candidate.filename.replace(/^meta-/u, "").replace(/\.md$/u, "");
     return {

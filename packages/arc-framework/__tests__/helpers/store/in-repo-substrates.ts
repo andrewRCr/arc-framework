@@ -31,7 +31,7 @@ export function transientContent(reference: RecordReference, variant = "valid"):
  * @returns Absolute path of the fixture's stored personal file.
  */
 export function personalPath(root: string, reference: RecordReference): string {
-  const path = reference.kind === "personal/inbox" ? "USER-INBOX.md" : reference.kind === "personal/working-memory" ? "WORKING-MEMORY.md"
+  const path = reference.kind === "personal/inbox" ? "INBOX.USER.md" : reference.kind === "personal/working-memory" ? "WORKING-MEMORY.md"
     : reference.kind === "personal/session-context" ? `${String(reference.key)}/SESSION-NOTES.md` : String(reference.key);
   return join(root, ".arc/user", reference.owner.name, path);
 }

@@ -74,7 +74,7 @@ export async function runSetStage(
 ): Promise<SetStageResult> {
   const name = params.name.trim();
   if (name === "") {
-    return { status: "rejected", reason: "A work-unit name is required to set the planning stage." };
+    return { status: "rejected", reason: "A design-unit name is required to set the planning stage." };
   }
   // `name` flows straight into the meta path below, so reject anything but a slug
   // before it can escape `.arc/active/` via separators or dot-segments.

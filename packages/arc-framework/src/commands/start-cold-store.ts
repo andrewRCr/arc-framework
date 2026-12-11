@@ -29,7 +29,9 @@ async function prepareStoreColdStart(ctx: SpawnWorktreeContext, params: ColdStar
   let owner: OwnerIdentity | undefined;
   try {
     const current = await resolveCurrentWorkUnit({ cwd: params.worktreePath, store });
-    if (current.status === "ambiguous" || current.warnings.length > 0) return { ok: false, reason: `Work-unit occupancy is unresolved. ${current.warnings.join(" ")}` };
+    if (current.status === "ambiguous" || current.warnings.length > 0) {
+      return { ok: false, reason: `Design-unit occupancy is unresolved. ${current.warnings.join(" ")}` };
+    }
     const occupancy = await inspectCheckoutMarker({ cwd: params.worktreePath, store, identity: params.identity });
     if (occupancy.kind === "unreadable") return { ok: false, reason: occupancy.reason };
     if (occupancy.kind === "occupied" || (occupancy.kind === "unbound" && occupancy.unbound.exit.kind !== "rerun")) return { ok: false, reason: occupancy.reason };
@@ -61,7 +63,8 @@ async function coldStartNameRefusal(store: Store, name: string, named: boolean):
   const holder = !admission.ambiguous && admission.holders.length === 1 ? admission.holders[0] : undefined;
   const pointer = admission.kind === "held" && holder?.reference.kind === "work-item/meta"
     ? ` For '${holder.reference.owner.name}', follow the lifecycle step shown by arc status ${holder.reference.owner.name}.` : "";
-  return `${rendered.condition} ${rendered.remedy.text} For a new work unit, run arc start <name> --new --here under another name.${pointer}`;
+  return `${rendered.condition} ${rendered.remedy.text} `
+    + `For a new design unit, run arc start <name> --new --here under another name.${pointer}`;
 }
 
 async function recoverColdStartFailure(params: ColdStartParams,

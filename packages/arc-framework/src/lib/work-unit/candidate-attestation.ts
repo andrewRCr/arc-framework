@@ -744,7 +744,7 @@ export type CandidateCurrentnessProjection =
       recognizedRevision: string;
       currentRevision: string;
       delta: { added: string[]; removed: string[]; changed: string[] };
-      nextAction: "Run full work-unit verification to establish a new Candidate lineage root.";
+      nextAction: "Run full design-unit verification to establish a new Candidate lineage root.";
     };
 
 export type CandidateDurableBaselineProjection = {
@@ -893,7 +893,7 @@ function blockedProjection(
     recognizedRevision,
     currentRevision: current.revision,
     delta: diffCandidateSubjectSnapshots(recognized, current.subject),
-    nextAction: "Run full work-unit verification to establish a new Candidate lineage root.",
+    nextAction: "Run full design-unit verification to establish a new Candidate lineage root.",
   };
 }
 

@@ -37,7 +37,7 @@ it.each(["new", "existing", "refused"] as const)("keeps opened state on a %s arc
   await endProjection({ store: h.f.store, checkout: h.f.root });
 });
 
-it("moves an opened archived metadata file with no changed mark to its renamed path", async () => {
+for (const rebuild of [false, true]) it(`moves an opened archived metadata file with no changed mark to its renamed path${rebuild ? " on a requested rebuild" : ""}`, async () => {
   const h = await createAdoptionFixture({ placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } });
   directories.push(h.f.root);
   const path = Object.keys(h.projected.index.entries)[0]!;
@@ -49,7 +49,7 @@ it("moves an opened archived metadata file with no changed mark to its renamed p
   const renamed = RecordReferenceSchema.parse({ ...h.primary.reference, owner: { ...h.primary.reference.owner, name: "beta" } });
   success(await h.f.store.write({ ...update(h.f, h.primary, h.primary.content.replaceAll("alpha", "beta")), reference: renamed,
     provenance: fixtureRenameProvenance }));
-  await startProjection({ store: h.f.store, checkout: h.f.root });
+  await startProjection({ store: h.f.store, checkout: h.f.root, ...(rebuild ? { rebuildProjection: true } : {}) });
   await endProjection({ store: h.f.store, checkout: h.f.root });
   const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
   if (disk.kind !== "index") throw new Error("Missing renamed index");

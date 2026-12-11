@@ -71,7 +71,7 @@ _Exit criterion:_ The extension is exercised end to end alongside the capability
 
 ## **Phase 3:** Verification
 
-### \`[ ]\` **3.1 Complete verification** — load and follow \`verify-work-unit.md\`
+### \`[ ]\` **3.1 Complete verification** — load and follow \`verify-design-unit.md\`
 `;
 
 /** Repository-relative path the segmentation scan reports diagnostics against. */

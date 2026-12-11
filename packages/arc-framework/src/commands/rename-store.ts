@@ -34,7 +34,7 @@ export async function settleStoreRenameMove(command: RenameCheckoutCommand, name
     const { createdFor, renameMovePending: pending } = observed.marker;
     if (pending === undefined || createdFor?.kind !== "work-unit" || createdFor.name !== names.targetSlug
       || (createdFor.uid ?? pending.oldSlug) !== names.sourceSlug || pending.newSlug !== names.targetSlug) {
-      return settlementRefused("the checkout marker does not record that work unit's pending move");
+      return settlementRefused("the checkout marker does not record that design unit's pending move");
     }
     if (resolve(pending.to) !== resolve(command.cwd)) return settlementRefused(`the move has not landed at ${pending.to}`);
     const exec: GitExec = (commandName, args, options) => command.io.exec(commandName, args, { cwd: command.cwd, ...options });

@@ -118,7 +118,7 @@ it("marks a journaled arrival the verb wrote, not the leaving record, so its con
 
 it("marks the live identity's own file while a pending reprojection keeps the old identity in the header", async () => {
   let refused = false;
-  const { h, store } = await createFanOutFixture(directories, { kind: "personal/inbox", path: ".arc/user/andrew/USER-INBOX.md",
+  const { h, store } = await createFanOutFixture(directories, { kind: "personal/inbox", path: ".arc/user/andrew/INBOX.USER.md",
     content: "# User Inbox\n\n## Errand\n\n## Work Unit\n\n---\n",
     store: source => overrideEngineStore(source, {
       changes: request => refused ? Promise.resolve({ status: "refused", refusal }) : source.changes(request) }) });

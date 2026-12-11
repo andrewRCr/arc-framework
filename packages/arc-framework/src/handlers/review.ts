@@ -1025,7 +1025,7 @@ export async function stageDeliveryReviewTerminusBoundary(input: {
       nextAction: "rerun-status",
       reason: "record-conflict",
       detail,
-      recommendedActionText: "Re-run work-unit review status and act only on its current exact offer.",
+      recommendedActionText: "Re-run design-unit review status and act only on its current exact offer.",
     })
   );
   let headBoundary: IntegrationBoundaryLocus;
@@ -1043,7 +1043,7 @@ export async function stageDeliveryReviewTerminusBoundary(input: {
     return refuseReplay("The exact boundary transition could not be reconstructed from HEAD and the worktree.");
   }
   if (headBoundary.workUnit !== input.workUnitId || workingBoundary.workUnit !== input.workUnitId) {
-    return refuseReplay("The recovered boundary does not belong to the offered work unit.");
+    return refuseReplay("The recovered boundary does not belong to the offered design unit.");
   }
   const existing = headBoundary.deliveryReviewTermini.find(({ vehicle }) => (
     sameDeliveryReviewMemberVehicle(vehicle, replay.record.vehicle)
@@ -1068,7 +1068,7 @@ export async function stageDeliveryReviewTerminusBoundary(input: {
     nextAction: "commit-boundary",
     boundaryPath,
     recommendedActionText:
-      "Commit and push the recovered Owner terminus boundary, then re-enter work-unit review status.",
+      "Commit and push the recovered Owner terminus boundary, then re-enter design-unit review status.",
   });
 }
 
@@ -1089,12 +1089,12 @@ async function acceptDeliveryReviewTerminus(
       const completed = await readCompletedReviewTerminusOwner(root, workUnitId, exec, bound);
       if (completed === null) return direct;
       if (completed.owner === null) {
-        return { status: "refused" as const, reason: "The completed Work Unit has no Owner." };
+        return { status: "refused" as const, reason: "The completed Design Unit has no Owner." };
       }
       if (completed.owner !== completed.identity) {
         return {
           status: "refused" as const,
-          reason: "The active identity does not match the completed Work Unit Owner.",
+          reason: "The active identity does not match the completed Design Unit Owner.",
         };
       }
       return { status: "authorized" as const, ownerIdentity: completed.owner };
@@ -2358,7 +2358,7 @@ async function resolveDeliveryMemberFrontlineLineage(input: ReviewInvocationOpti
   if (input.activeWorkUnit !== vehicle.workUnitId) {
     throw new PlannedFrontlineMemberRefreshError(
       vehicle.workUnitId,
-      "The owning work unit is no longer active in this checkout.",
+      "The owning design unit is no longer active in this checkout.",
     );
   }
   const lookup = new RepositoryDeliveryMemberLookup({ ...input, exec, cwd: root });
@@ -2457,7 +2457,7 @@ async function resolveCandidateFrontlineLineage(input: ReviewInvocationOptions &
   return lineage;
 }
 
-const FRONTLINE_VEHICLE_UNRESOLVED = "Frontline review needs one work unit or Errand active at this checkout.";
+const FRONTLINE_VEHICLE_UNRESOLVED = "Frontline review needs one work item active at this checkout.";
 
 function defaultFrontlineResolveDependencies(context: InteractionContext, invocation: ReviewHandlerInvocationOptions = {}): ReviewFrontlineResolveHandlerDependencies {
   const exec = invocation.exec ?? createGitExec(context.subprocess);
@@ -2473,7 +2473,7 @@ function defaultFrontlineResolveDependencies(context: InteractionContext, invoca
         const selectedOwner = selectedLive === null ? initial.workItem : corroborateLocalReviewOwner(initial.workItem, selectedLive);
         if (selectedLive !== null && selectedOwner === undefined) {
           if (request.vehicle !== undefined) throw new PlannedFrontlineMemberRefreshError(request.vehicle.workUnitId,
-            "The owning work unit is no longer active in this checkout.");
+            "The owning design unit is no longer active in this checkout.");
           throw new ReviewVehicleUnresolvedError(FRONTLINE_VEHICLE_UNRESOLVED);
         }
         const bound = selectedLive === null ? initial : { ...initial, workItem: selectedOwner };

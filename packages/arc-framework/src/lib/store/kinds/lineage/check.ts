@@ -25,7 +25,8 @@ export async function checkLineageRecord(input: WriteCheckInput, grammar?: Entry
   const owner = OwnerIdentitySchema.parse({ type: "work-item", ...lineage.origin });
   const held = await observeInboundHeld(input.after, owner, grammar);
   const condition = held.status === "unavailable" ? held.condition
-    : held.status === "known" && held.value ? "The retiring work item's inbound list still holds an entry." : undefined;
+    : held.status === "known" && held.value ? "The retiring design unit's inbound list still holds an entry."
+      : undefined;
   return condition === undefined ? [] : [brokenRule("lineage.inbound-held", condition,
     "Integrate or route the origin's held inbound entries, repair unavailable observations, and retry retirement.")];
 }
@@ -62,6 +63,6 @@ async function checkCutInFlight(input: WriteCheckInput, lineage: NonNullable<Ret
   const origin = input.reference.owner.name;
   const continuation = `Finish the cut with arc decompose ${origin} --finish or discard it with arc decompose ${origin} --discard before abandoning the origin.`;
   return [brokenRule("lineage.cut-in-flight", observed.status === "unavailable" ? observed.condition
-    : "The retiring work item holds an in-flight decomposition.", observed.status === "unavailable"
+    : "The retiring design unit holds an in-flight decomposition.", observed.status === "unavailable"
       ? `Restore readable cut-map evidence for ${origin} and retry abandonment. ${continuation}` : continuation)];
 }

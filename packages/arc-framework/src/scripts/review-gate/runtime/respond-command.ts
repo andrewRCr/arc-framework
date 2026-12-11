@@ -1122,7 +1122,7 @@ async function persistCandidateResponse(
   if (lineage === null) {
     throw new RespondCommandError(
       "invalid-input",
-      "a verified fix requires a work unit carrying the reviewed managed Candidate record",
+      "a verified fix requires a design unit carrying the reviewed managed Candidate record",
     );
   }
   const current = await assertCandidateResponseAuthority(source, dispositions, lineage, dependencies);
@@ -2203,7 +2203,7 @@ async function resolveCandidateMemberAuthoring(
   if (requiresCandidateMemberAuthoring && lineage === null) {
     throw new RespondCommandError(
       "corrupt-state",
-      "Candidate-bound delivery-member fix authoring requires the active work-unit checkout.",
+      "Candidate-bound delivery-member fix authoring requires the active design-unit checkout.",
     );
   }
   if (requiresCandidateMemberAuthoring && lineage !== null) {
@@ -2242,7 +2242,7 @@ async function resolveCandidateMemberAuthoring(
   if (requiresCandidateMemberAuthoring && candidateMemberAuthoring === null) {
     throw new RespondCommandError(
       "corrupt-state",
-      "Candidate-bound delivery-member fix authoring requires the active work-unit checkout.",
+      "Candidate-bound delivery-member fix authoring requires the active design-unit checkout.",
     );
   }
   return { kind: "ready", authoring: candidateMemberAuthoring };

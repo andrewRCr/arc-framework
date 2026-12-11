@@ -1,6 +1,6 @@
 ---
 name: commit-footer
-description: Context footer naming the deepest spec-shaped artifact in the WU chain, or the `standalone` / `integration` off-WU anchors
+description: Context footer naming the deepest spec-shaped artifact in the design-unit chain, or the `standalone` / `integration` anchors outside a design unit
 related:
   - commit-format
 override-active: false
@@ -12,7 +12,7 @@ override-active: false
 > - **When:** Agent writes a commit message
 >
 > - **Contract:** Every commit includes a context footer naming the deepest spec-shaped artifact
->   the commit's work serves along the work-unit chain, or the `standalone` anchor when no active WU exists.
+>   the commit's work serves along the design-unit chain, or the `standalone` anchor when no active design unit exists.
 >   Format must be grep-searchable across commit history.
 > - **Related:** [commit-format](commit-format.md) — both govern the commit message structure
 
@@ -25,16 +25,16 @@ override-active: false
 `Context:` footer naming the artifact this commit's work serves. Place it in the message's final Git trailer block; if that
 block contains more than one `Context:` trailer, the last occurrence governs.
 
-**Chain naming.** The footer names the deepest spec-shaped artifact along the WU chain that the commit's work
+**Chain naming.** The footer names the deepest spec-shaped artifact along the design-unit chain that the commit's work
 serves. The artifacts themselves are ARC state, saved rather than committed:
 
 `meta-{name}` (lifecycle) → `draft-{name}` / `spec-{name}` (Spec) → `tasks-{name}` (execution spec)
 
 Walk down from `meta-*` to the most specific artifact this commit's work serves. Ceremony commits name the meta
-file; planning commits name the plan/PRD; task-execution commits name the task list. When no active WU exists, the
-chain collapses to the `standalone` anchor (see § Standalone anchor).
+file; planning commits name the plan/PRD; task-execution commits name the task list. When no active design unit exists,
+the chain collapses to the `standalone` anchor (see § Standalone anchor).
 
-**Discreteness test (incidental in-WU vs. standalone off-WU).** Active WU? Yes → in-chain
+**Discreteness test (incidental within a design unit vs. standalone outside it).** Active design unit? Yes → in-chain
 file-pointer with `(incidental during X)`. No → `standalone (...)`. Single binary check.
 
 ### Task-list references — `tasks-[name].md`
@@ -62,8 +62,8 @@ Both take the same parentheticals.
 
 ### Meta-file references — `meta-[name].md`
 
-Used for a WU lifecycle ceremony's commit, which carries only the tracked files the ceremony
-changes; the meta and the WU's other records are saved, not committed.
+Used for a design-unit lifecycle ceremony's commit, which carries only the tracked files the ceremony
+changes; the meta and the design unit's other records are saved, not committed.
 
 - `Context: meta-[name].md (prepublication)` — Candidate preparation before the first public push, such as the
   review copy's commit (not finding-driven fixes — see `(code review)` on `tasks-`/`draft-`/`spec-`)
@@ -74,17 +74,17 @@ changes; the meta and the WU's other records are saved, not committed.
 
 ### Standalone anchor — `standalone`
 
-Used when no active WU exists. The anchor itself declares the off-WU semantic; the parenthetical
+Used when no active design unit exists. The anchor itself identifies work outside a design unit; the parenthetical
 describes the kind of work.
 
 - `Context: standalone (maintenance)` — emergent maintenance
 - `Context: standalone (documentation)` — emergent documentation
 - `Context: standalone (refactor)` — emergent refactor
-- `Context: standalone (code review)` — review-driven changes to off-WU work
+- `Context: standalone (code review)` — review-driven changes to work outside a design unit
 
 ### Integration anchor — `integration`
 
-Used for a **single-parent integration-ceremony commit with no active WU chain to name** — a squash-merge
+Used for a **single-parent integration-ceremony commit with no active design-unit chain to name** — a squash-merge
 result or a post-merge cleanup performed outside an attended ceremony, where the two-parent merge provenance
 (the `MERGE_HEAD` exemption) doesn't apply. The anchor marks the commit as integration-ceremony
 work; the parenthetical describes the action.
@@ -93,14 +93,14 @@ work; the parenthetical describes the action.
 
 The parenthetical is freeform — describe the integration-ceremony action.
 
-**Distinct from both neighbours.** `meta-[name].md (integration)` names integration prep **within** an active WU
-chain (the WU is still active); the generic `standalone (...)` anchor covers off-WU work that is **not**
-an integration ceremony. Reach for `integration (...)` only when the commit finalizes a merge with no WU chain to
-point at.
+**Distinct from both neighbours.** `meta-[name].md (integration)` names integration prep **within** an active
+design-unit chain (the design unit is still active); the generic `standalone (...)` anchor covers work outside a design
+unit that is **not** an integration ceremony. Reach for `integration (...)` only when the commit finalizes a merge with
+no design-unit chain to point at.
 
 **Emission.** A completion path that lands a merge no attended ceremony owns — finalizing it from base context —
-emits this anchor on the single-parent commits it produces (cleanup, branch reap). When an active WU chain still
-applies, the in-chain marker (`meta-[name].md (integration)`) is named instead.
+emits this anchor on the single-parent commits it produces (cleanup, branch reap). When an active design-unit chain
+still applies, the in-chain marker (`meta-[name].md (integration)`) is named instead.
 
 ### Contributor
 

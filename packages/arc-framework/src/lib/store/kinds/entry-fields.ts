@@ -13,7 +13,7 @@ export const ENTRY_FIELD_GRAMMAR: Readonly<Record<EntryField, string>> = {
   Created: "a date as YYYY-MM-DD, which arc route stamps",
   Remind: "`true`, or leave the field out",
   Hold: "`true`, or leave the field out",
-  WU_Target: "a work-unit slug, the slug followed by (planned) or (provisional), or TBD",
+  WU_Target: "a design-unit slug, the slug followed by (planned) or (provisional), or TBD",
   Shapes: "one line naming the decision or section the entry shapes",
   Cites: "the cited entry's Id: eight lowercase hexadecimal digits",
   Disposition: "a non-empty value",

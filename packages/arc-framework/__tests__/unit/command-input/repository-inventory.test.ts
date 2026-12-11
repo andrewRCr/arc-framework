@@ -348,6 +348,7 @@ describe("repository command-input inventory", () => {
       "delivery teardown",
       "delivery top-remedy",
       "demote",
+      "design-unit reconcile",
       "finalize",
       "handover",
       "integrate checkpoint",
@@ -379,7 +380,6 @@ describe("repository command-input inventory", () => {
       "task defer",
       "teardown",
       "user reconcile-references",
-      "wu reconcile",
     ]);
   });
 

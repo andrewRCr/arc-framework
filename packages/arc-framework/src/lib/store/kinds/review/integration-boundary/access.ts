@@ -28,7 +28,7 @@ export async function readSubmissionBoundaryVersioned(cwd: string, name: string,
   if ("fs" in access) return readFileBoundaryVersioned(cwd, workUnit, access.fs);
   const stored = await readReviewRecord(access.store,
     recordReferences["review/integration-boundary"](selectReviewRecordOwner(access.store, workUnit, access.owner))).catch((error: unknown) => {
-    if (isInRepoKeyMismatch(error)) throw new Error("Submission boundary work unit does not match its path");
+    if (isInRepoKeyMismatch(error)) throw new Error("Submission boundary design unit does not match its path");
     throw error;
   });
   if (stored === null) return { boundary: null, version: null };
@@ -40,7 +40,7 @@ export async function readSubmissionBoundaryVersioned(cwd: string, name: string,
   });
   if (boundary.workUnit !== workUnit) {
     throw storedWorkUnitMismatch(access.store, "submission boundary", workUnit, boundary.workUnit,
-      "Submission boundary work unit does not match its path");
+      "Submission boundary design unit does not match its path");
   }
   return { boundary, version: stored.version };
 }

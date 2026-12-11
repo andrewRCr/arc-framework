@@ -29,7 +29,7 @@ function rewrittenFixture(layout: "default" | "separate", divergent = false) {
     success(await h.a.store.push()); success(await h.b.store.pull());
     const second = (await h.remote("git", ["rev-parse", ref])).stdout.trim();
     const other = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
-    const otherContent = "# Atomic Inbox\n\n## Inbox\n\nIndependent published update.\n";
+    const otherContent = "# Project Inbox\n\n## Inbox\n\nIndependent published update.\n";
     success(await h.a.store.write({ action: "put", reference: other, expected: null, content: otherContent, provenance }));
     success(await h.a.store.push());
     if (divergent) {
@@ -285,7 +285,7 @@ describe.each(["default", "separate"] as const)("rewrite refusal in the %s layou
         provenance: { verb: "start", lifecycleAction: "start" } }));
       success(await h.a.store.write({ action: "put", expected: null, content: "# Group\n\n**Purpose:** Keep refs.\n", provenance,
         reference: RecordReferenceSchema.parse({ owner: { type: "cohort", name: "group" }, kind: "cohort/document" }) }));
-      success(await h.a.store.write({ action: "put", expected: null, content: "# Atomic Inbox\n\n## Inbox\n\nKept.\n", provenance,
+      success(await h.a.store.write({ action: "put", expected: null, content: "# Project Inbox\n\n## Inbox\n\nKept.\n", provenance,
         reference: RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" }) }));
       success(await h.a.store.push()); success(await h.b.store.pull());
       const tracked = (await h.b.git(["for-each-ref", "--format=%(refname)", `refs/arc-remotes/${h.remoteName}/`])).stdout.trim().split("\n");

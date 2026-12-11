@@ -130,7 +130,7 @@ it("rechecks the live reservation on native completed replay and succeeds after 
   const { state, dependencies, request } = await completedReview();
   dependencies.readReservedWorkUnitObligation = async () => ({ ...state.requirement, rubricDigest: `sha256:${"e".repeat(64)}` });
   await expect(prepareLocalReview(request, dependencies))
-    .rejects.toMatchObject({ code: "corrupt-state", message: "local review routing does not match the reserved work-unit obligation" });
+    .rejects.toMatchObject({ code: "corrupt-state", message: "local review routing does not match the reserved design-unit obligation" });
   dependencies.readReservedWorkUnitObligation = async () => state.requirement;
   expect(await prepareLocalReview(request, dependencies)).toMatchObject({ state: "review-complete",
     payload: { operationId: state.operationId } });

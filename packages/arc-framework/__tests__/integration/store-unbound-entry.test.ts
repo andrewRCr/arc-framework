@@ -170,14 +170,14 @@ it.each([
 
 it("wu reconcile refuses unbound ownership and finds no current unit after unnamed release", async () => {
   const h = await fixture(), invocation = { ...h, cwd: h.path }, before = lifecycleSuccess(await h.store.version());
-  const refused = await repairCli(invocation, ["wu", "reconcile", "--apply", "--json"], { store: h.store });
+  const refused = await repairCli(invocation, ["design-unit", "reconcile", "--apply", "--json"], { store: h.store });
   expect(refused.exitCode).toBe(1);
   expect(refused.result).toMatchObject({ status: "conflict", reason: expect.stringContaining("arc materialize example --here") });
   expect(refused.stdout + refused.stderr).toContain("arc locus release");
   const released = await repairCli(invocation, ["locus", "release"], { store: h.store });
   expect(released.exitCode ?? 0, released.stdout + released.stderr).toBe(0);
-  const empty = await repairCli(invocation, ["wu", "reconcile", "--apply", "--json"], { store: h.store });
-  expect(empty.result).toMatchObject({ status: "conflict", reason: expect.stringContaining("does not hold exactly one matching work unit") });
+  const empty = await repairCli(invocation, ["design-unit", "reconcile", "--apply", "--json"], { store: h.store });
+  expect(empty.result).toMatchObject({ status: "conflict", reason: expect.stringContaining("does not hold exactly one matching design unit") });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(await readWorktreeMarker(h.path)).toEqual({ kind: "absent" });
 }, 30_000);

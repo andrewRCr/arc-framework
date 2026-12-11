@@ -1,6 +1,6 @@
 ---
 name: arc-session
-description: Initialize an ARC session — resume or start a work unit, or use --errand [<slug|description>] [--next] [--isolate], --housekeep, --plan <stub>, --start <slug>, or --context.
+description: Initialize an ARC session — resume or start a design unit, or use --errand [<slug|description>] [--next] [--isolate], --housekeep, --plan <stub>, --start <slug>, or --context.
 disable-model-invocation: false
 ---
 

@@ -625,6 +625,57 @@ describe("Codex CLI compaction recovery hook recipe", () => {
     });
   });
 
+  it.each(["seed command", "stale-build repair"])(
+    "kills descendants when the %s times out and leaves the last seed intact",
+    async (label) => {
+      const root = mkdtempSync(join(tmpdir(), "arc-codex-hook-timeout-"));
+      try {
+        const seedDir = join(root, ".arc", "user", "andrew", ".internal");
+        mkdirSync(seedDir, { recursive: true });
+        const seedPath = join(seedDir, "compaction-seed.json");
+        const started = join(root, "writer-started");
+        const writer = join(root, "late-writer.mjs");
+        const command = join(root, "spawn-late-writer.mjs");
+        const staleCommand = join(root, "stale-seed.mjs");
+
+        writeFileSync(seedPath, "{}\n");
+        writeFileSync(writer, [
+          "import { writeFileSync } from 'node:fs';",
+          `writeFileSync(${JSON.stringify(started)}, 'started');`,
+          "await new Promise((resolveDelay) => setTimeout(resolveDelay, 3_000));",
+          `writeFileSync(${JSON.stringify(seedPath)}, '{"late":true}\\n');`,
+        ].join("\n"));
+        writeFileSync(command, [
+          "import { spawn } from 'node:child_process';",
+          `const writer = spawn(process.execPath, [${JSON.stringify(writer)}], { stdio: 'ignore' });`,
+          "await new Promise((resolveExit) => writer.once('exit', resolveExit));",
+        ].join("\n"));
+        writeFileSync(staleCommand, "console.error('arc dev build is stale'); process.exit(1);\n");
+
+        const testingBuild = label === "stale-build repair";
+        const startedAt = Date.now();
+        runHookScriptRaw(seedScriptPath, root, {
+          env: {
+            ARC_HOOK_ARC_COMMAND: nodeScriptCommand(testingBuild ? staleCommand : command),
+            ARC_HOOK_STALE_BUILD_COMMAND: testingBuild ? nodeScriptCommand(command) : "",
+            ARC_HOOK_HARNESS: "codex-cli",
+            ARC_HOOK_PRECOMPACT_TIMEOUT_MS: "1500",
+          },
+        });
+
+        expect(existsSync(started)).toBe(true);
+        const marker = readJson<PendingMarker>(fallbackMarkerPath(root));
+        expect(marker).toMatchObject({ fallback: true, seedPath: null });
+        expect(marker.reason).toMatch(new RegExp(`^${label} exited unknown.*command timed out`));
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, Math.max(0, 5_000 - (Date.now() - startedAt))));
+        expect(readFileSync(seedPath, "utf8")).toBe("{}\n");
+      } finally {
+        rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      }
+    },
+    15_000,
+  );
+
   it("repairs and retries when a stale seed command exits successfully", () => {
     withTempArcProject((root) => {
       const statePath = join(root, "build-state.json");

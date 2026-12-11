@@ -254,7 +254,7 @@ units. The alignment edits below are the propagation set.
 - **`partial-push-marker`** — notes-synced members depend on its transport hardening.
 - **`arc-backend` / `strategy-storage-evolution`** — the record layer must be forward-compatible with the
   backend tier; self-check against the storage-evolution principles.
-- **`doc-naming-convention`** — owns the file renames (`WORKING-MEMORY → MEMORY.USER`, etc.); this ADR
+- **`naming-conventions`** — owns the file renames (`WORKING-MEMORY → MEMORY.USER`, etc.); this ADR
   classifies by role and is rename-agnostic. The class concept is a natural motivation for that rename, but
   timing stays that work unit's call.
 - **Strategies to align** — `strategy-file-classification` (add the structural-ownership axis),
@@ -304,8 +304,14 @@ Decision §8 cites `strategy-storage-evolution.md` as it stood at this ADR's com
 kept "git-tracked" assumptions out of workflow logic. The strategy later stated the rule for records, as Principle 2 at
 commit `c2d3569eb3`. The store now enforces that rule, and the strategy no longer states it.
 
+**Amendment (2026-12-10):** `WORKING-MEMORY.md` keeps its name; the rename to `MEMORY.USER` that § Coordination assigns
+to `naming-conventions` was weighed and declined. [ADR-044][adr-044] records the naming convention and why the file sits
+outside it. The same decision names the inboxes `INBOX.USER.md` and `INBOX.PROJECT.md`. This record classifies documents
+by role, so its model does not change.
+
 ---
 
 [adr-019]: adr-019-work-unit-lifecycle-reform.md
 [adr-020]: adr-020-adopt-principle-anchored-scalable-core.md
 [adr-035]: adr-035-keep-operational-state-in-repository-refs.md
+[adr-044]: adr-044-name-file-families-by-type-and-qualifier.md

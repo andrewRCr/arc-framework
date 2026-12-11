@@ -32,7 +32,8 @@ export async function readWorkUnitLineage(store: Store, name: string): Promise<S
     || !sameReference(record.reference, lookup.result.reference) || (uid.success && owner.uid !== name)
     || lineage === null || lineage.origin.name !== owner.name
     || (lineage.origin.uid !== undefined && lineage.origin.uid !== owner.uid)) {
-    throw new Error(`Terminal lineage for '${name}' does not corroborate its work-unit identity. Repair the named lineage record, then retry.`);
+    throw new Error(`Terminal lineage for '${name}' does not corroborate its design-unit identity.`
+      + " Repair the named lineage record, then retry.");
   }
   return record;
 }

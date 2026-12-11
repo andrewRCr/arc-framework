@@ -24,7 +24,8 @@ export async function checkDecomposeHomes(ctx: DecomposeContext, map: CutMap): P
     if (destination.kind !== "existing-home") continue;
     const locus = `authoring.destinations.${index}.target`;
     if (destination.target.kind === "document") return { status: "refused", reason: "document-home", class: "recoverable",
-      locus, remedy: { text: "Allocate this content to a work item or member instead of a document home, then retry." } };
+      locus,
+        remedy: { text: "Allocate this content to a design unit or member instead of a document home, then retry." } };
     const home = await resolveHome(ctx, destination.destinationId, destination.target.slug, locus);
     if (home.status === "refused") return home;
     const rights = checkAllocationRights(map, home.result, destination.target.slug);
@@ -56,9 +57,10 @@ async function resolveHome(ctx: DecomposeContext, destinationId: string, slug: s
   const store = ctx.executor.store;
   const lookup = await store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) });
   if (lookup.status === "refused") return lookup.refusal.code === "not-found"
-    ? invalidHome(slug, locus, "does not resolve to a work unit") : decomposeStoreRefusal(lookup.refusal);
+    ? invalidHome(slug, locus, "does not resolve to a design unit") : decomposeStoreRefusal(lookup.refusal);
   if (lookup.result.reference.kind !== "work-item/meta") return invalidHome(slug, locus,
-    lookup.result.reference.kind === "cohort/document" ? "resolves to a cohort rather than a work unit" : "resolves to an Errand");
+    lookup.result.reference.kind === "cohort/document" ? "resolves to a cohort rather than a design unit"
+      : "resolves to an Errand");
   const primary = await store.read({ reference: lookup.result.reference });
   if (primary.status === "refused") return primary.refusal.code === "not-found"
     ? invalidHome(slug, locus, "has no primary record") : decomposeStoreRefusal(primary.refusal);
@@ -73,5 +75,6 @@ async function resolveHome(ctx: DecomposeContext, destinationId: string, slug: s
 
 function invalidHome(slug: string, locus: string, condition: string): DecomposeRefusal {
   return { status: "refused", reason: "existing-home", class: "recoverable", locus,
-    message: `${JSON.stringify(slug)} ${condition}.`, remedy: { text: "Choose another destination that resolves to an open work unit, then retry." } };
+    message: `${JSON.stringify(slug)} ${condition}.`,
+      remedy: { text: "Choose another destination that resolves to an open design unit, then retry." } };
 }

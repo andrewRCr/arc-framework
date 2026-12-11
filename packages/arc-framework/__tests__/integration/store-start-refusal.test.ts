@@ -14,7 +14,7 @@ it.each(["start", "materialize", "graduation"] as const)("%s reports both clashe
   const result = await repairCli(f, [path === "materialize" ? path : "start", "example", "--here"], { store });
   expect(result.exitCode).toBe(1);
   const text = result.stdout + result.stderr;
-  expect(text).toContain("ambiguous-match"); expect(text).toContain("work unit `example`");
+  expect(text).toContain("ambiguous-match"); expect(text).toContain("design unit `example`");
   if (primary.reference.owner.type === "person" || other.reference.owner.type === "person") throw new Error("Expected work-item identities");
   expect(text).toContain(primary.reference.owner.uid); expect(text).toContain(other.reference.owner.uid);
   expect(text).toContain(`arc rename ${primary.reference.owner.uid} <new-slug>`);

@@ -229,8 +229,9 @@ async function fanOutMedians(fixture: Templates, observer: ProjectionTimingObser
       }
       await endProjection(input);
     }
-    // Six control starts, one changes reader, two readers per owner, and two Git calls per sibling's HEAD tree.
-    expect(retained.map(sample => sample.gitCalls)).toEqual(retained.map(() => 7 + 2 * count + 2 * destinations.length));
+    // Six control starts, one changes reader, one commit count, two readers per owner, and two Git calls per sibling's
+    // HEAD tree.
+    expect(retained.map(sample => sample.gitCalls)).toEqual(retained.map(() => 8 + 2 * count + 2 * destinations.length));
     return medianTiming(retained);
   };
   return { linkedWorktrees: destinations.length, oneFile: await measure(1), tenFiles: await measure(10) };

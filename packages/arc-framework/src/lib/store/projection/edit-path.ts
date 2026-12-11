@@ -78,7 +78,7 @@ async function editTarget(root: ProjectionRootState, index: ProjectionIndex, pat
   const target = await resolveProjectionAdoptionIntent(root, index, path);
   if (target.kind === "refused") return refuse(target.mark);
   if (target.kind !== "reference") return refuse({ reason: `${path} has no established archive owner.`,
-    remedy: { text: "Place the file in its existing archived work unit or Errand's folder, then retry arc edit." } });
+    remedy: { text: "Place the file in its existing archived design unit or Errand's folder, then retry arc edit." } });
   const denied = await readProjectionProtection(protection, target.reference);
   return denied === null ? { ...target, entry } : refuse(denied);
 }

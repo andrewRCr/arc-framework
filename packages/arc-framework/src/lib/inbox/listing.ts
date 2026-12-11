@@ -18,8 +18,12 @@ import { inboxListStep } from "../store/pre-flip-steps.js";
 export async function listInbox(input: { list: string; target?: string }, context: InboxContext): Promise<InboxResult> {
   if (!context.store.capabilities.stateOffBranch) return refused(input.list, failure("unsupported", "arc inbox requires stateOffBranch capability.", inboxListStep(input.list, input.target)).refusal);
   if (!SlugSchema.safeParse(context.identity).success) return refused(input.list, failure("identity-missing", "A valid ARC identity is required to read inbox receipts.", "Configure your ARC identity, then retry.").refusal);
-  if (input.target !== undefined && !SlugSchema.safeParse(input.target).success) return refused(input.list, failure("invalid-input", "The target must be a work-unit slug.", "Use arc inbox personal --target <slug>.").refusal);
-  if (input.target !== undefined && input.list !== "personal") return refused(input.list, failure("invalid-input", "Only the personal inbox carries work-unit capture targets.", "Use arc inbox personal --target <slug>.").refusal);
+  if (input.target !== undefined && !SlugSchema.safeParse(input.target).success) return refused(input.list,
+    failure("invalid-input", "The target must be a design-unit slug.",
+      "Use arc inbox personal --target <slug>.").refusal);
+  if (input.target !== undefined && input.list !== "personal") return refused(input.list,
+    failure("invalid-input", "Only the personal inbox carries design-unit capture targets.",
+      "Use arc inbox personal --target <slug>.").refusal);
   const resolved = await resolveEntryList(input.list, context);
   if (resolved.status === "refused") return refused(input.list, resolved.refusal);
   const rows = rowsInList(resolved.result);

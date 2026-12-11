@@ -46,16 +46,16 @@ it("keeps a withheld ownership transition out of both selections", () => {
 it("selects only the current identity's personal files as the identity changes", () => {
   const entries: Record<string, SelectionEntry> = {
     ".arc/active/current/meta-alpha.md": editable,
-    ".arc/user/alice/USER-INBOX.md": editable,
-    ".arc/user/bob/USER-INBOX.md": { ...editable, changed: true },
-    ".arc/user/bob-extra/USER-INBOX.md": editable,
+    ".arc/user/alice/INBOX.USER.md": editable,
+    ".arc/user/bob/INBOX.USER.md": { ...editable, changed: true },
+    ".arc/user/bob-extra/INBOX.USER.md": editable,
   };
   expect(selectProjectedMarkdown(entries, SlugSchema.parse("bob"))).toEqual([
-    ".arc/active/current/meta-alpha.md", ".arc/user/bob/USER-INBOX.md",
+    ".arc/active/current/meta-alpha.md", ".arc/user/bob/INBOX.USER.md",
   ]);
-  expect(selectProjectedMarkdown(entries, SlugSchema.parse("bob"), { changed: true })).toEqual([".arc/user/bob/USER-INBOX.md"]);
+  expect(selectProjectedMarkdown(entries, SlugSchema.parse("bob"), { changed: true })).toEqual([".arc/user/bob/INBOX.USER.md"]);
   expect(selectProjectedMarkdown(entries, SlugSchema.parse("alice"), { changed: true })).toEqual([]);
   expect(selectProjectedMarkdown(entries, SlugSchema.parse("alice"))).toEqual([
-    ".arc/active/current/meta-alpha.md", ".arc/user/alice/USER-INBOX.md",
+    ".arc/active/current/meta-alpha.md", ".arc/user/alice/INBOX.USER.md",
   ]);
 });

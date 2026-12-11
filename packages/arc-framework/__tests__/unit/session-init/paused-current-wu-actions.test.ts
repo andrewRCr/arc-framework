@@ -26,10 +26,10 @@ it("a paused work unit replaces only its typed apply action, preserving the reco
   const context = { pause: parseMetaRecord(pausedContent).pause };
   const paused = withPausedCurrentWuActions(prepared, h.store, context);
   expect(paused.actions).toEqual([
-    { text: "arc wu reconcile dependent --json", argv: ["arc", "wu", "reconcile", "dependent", "--json"] },
-    { text: "Run arc resume dependent, then arc wu reconcile dependent --apply --json once resumed.", argv: ["arc", "resume", "dependent"], checkout: checkoutPath },
+    { text: "arc design-unit reconcile dependent --json", argv: ["arc", "design-unit", "reconcile", "dependent", "--json"] },
+    { text: "Run arc resume dependent, then arc design-unit reconcile dependent --apply --json once resumed.", argv: ["arc", "resume", "dependent"], checkout: checkoutPath },
   ]);
   expect(withPausedCurrentWuActions(prepared, h.store, null)).toEqual(prepared);
-  expect(paused.recommendedCommand).toEqual(["arc", "wu", "reconcile", "dependent", "--apply", "--json"]);
+  expect(paused.recommendedCommand).toEqual(["arc", "design-unit", "reconcile", "dependent", "--apply", "--json"]);
   expect(paused.recommendedPromptText).toBe(prepared.recommendedPromptText);
 });

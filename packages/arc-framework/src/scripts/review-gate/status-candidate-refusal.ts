@@ -47,7 +47,7 @@ async function readStatusApplicabilityDecision(
   return { state: "blocked", reason: "candidate-applicability-required", detail, remedy: spineRemedy(
     "Review status requires an explicit selection for the Candidate's applicability decision.",
     "Add selectedBy and choice (plus targetedEvidenceRef for targeted-check) to the carried applicability's "
-      + "resolutionSelector, then submit that request from the work unit's own checkout to",
+      + "resolutionSelector, then submit that request from the design unit's own checkout to",
     remedy.argv,
   ), applicability: continuation.applicability };
 }
@@ -76,7 +76,7 @@ export async function readReviewStatusCandidateRefusal(
       state: "blocked",
       detail: `The projected Candidate head ${projectedHead} and the checkout head ${revision} must both match the reviewed head ${reviewedHead}. `
         + "Push the commit and re-run `arc review status` with the new exact target, "
-        + "or run status from the work unit's checkout at the reviewed head.",
+        + "or run status from the design unit's checkout at the reviewed head.",
     };
   }
   if (effective.state === "staged-change") {

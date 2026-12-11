@@ -70,7 +70,7 @@ export const nameCollisionGuard: GuardValidator = ({ index, slug }) =>
   hasNameCollision(index, slug)
     ? {
         ok: false,
-        message: `\`${slug}\` already exists — \`start\` graduates an existing work unit, never scaffolds over it.`,
+        message: `\`${slug}\` already exists — \`start\` graduates an existing design unit, never scaffolds over it.`,
       }
     : { ok: true };
 
@@ -174,8 +174,8 @@ export function makeWorktreeOccupancyGuard(deps: WorktreeOccupancyDeps): GuardVa
       return {
         ok: false,
         message:
-          `worktree already holds an active work unit \`${name}\` (${state}) on branch ` +
-          `\`${candidate.branch ?? "?"}\` — one active work unit per worktree.`,
+          `worktree already holds an active design unit \`${name}\` (${state}) on branch ` +
+          `\`${candidate.branch ?? "?"}\` — one active design unit per worktree.`,
       };
     }
     return { ok: true };
@@ -228,12 +228,15 @@ async function readStoreOccupancy(input: StoreOccupancyInput): Promise<GuardResu
     ? admitted : { ok: false, message: current.unbound.reason };
   if (current.status === "none" && current.warnings.length === 0) return admitted;
   if (current.status !== "resolved" || current.candidate.record === undefined) return {
-    ok: false, message: `Unable to resolve this checkout's work-unit occupancy. ${current.warnings.join(" ")}`,
+    ok: false, message: `Unable to resolve this checkout's design-unit occupancy. ${current.warnings.join(" ")}`,
   };
   const name = current.candidate.reference.owner.name;
   const own = offBranch ? input.primary !== undefined && sameReference(input.primary.reference, current.candidate.reference) : name === input.slug;
   if (own || (!offBranch && !OCCUPYING.has(current.candidate.record.state?.toLowerCase() ?? ""))) return admitted;
-  return { ok: false, message: `worktree already holds an active work unit \`${name}\` — one active work unit per worktree.` };
+  return {
+    ok: false,
+    message: `worktree already holds an active design unit \`${name}\` — one active design unit per worktree.`,
+  };
 }
 function admitMarkerOccupancy(input: StoreOccupancyInput, occupancy: MarkerOccupancy): GuardResult {
   if (occupancy.kind === "clear") return { ok: true };

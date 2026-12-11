@@ -69,7 +69,7 @@ it("routes an authorless retained member decision back to status without rewriti
     readOwnerAuthority: async () => ({ status: "authorized", ownerIdentity: "andrew" }),
     readCurrentOffer: async () => offer, writeBoundary: async () => { throw new Error("A retained decision must not be written"); },
   })).toMatchObject({ state: "refused", reason: "stale-offer", nextAction: "rerun-status",
-    detail: expect.stringContaining("Re-run work-unit review status to continue from its stored decision.") });
+    detail: expect.stringContaining("Re-run design-unit review status to continue from its stored decision.") });
   expect(await h.store.version()).toEqual(before);
 });
 

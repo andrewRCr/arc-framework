@@ -160,7 +160,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     expect(result.exitCode).toBe(1);
     expect(result.result).toMatchObject({ status: "rejected", refusal: { remedy: { text: "Choose another slug." } } });
     if (retained.reference.owner.type !== "work-item") throw new Error("Expected work item holder");
-    expect(result.stdout).toContain(`work unit '${retained.reference.owner.name}' (UID ${retained.reference.owner.uid}; ${completed ? "current" : "former"} name)`);
+    expect(result.stdout).toContain(`design unit '${retained.reference.owner.name}' (UID ${retained.reference.owner.uid}; ${completed ? "current" : "former"} name)`);
     expect(success(await f.store.read({ reference: cohort.reference }))).toEqual(cohort);
     expect(success(await f.store.read({ reference: holder.reference }))).toEqual(retained);
     const retry = await f.invoke(["rename", cohortRef.owner.name, "free", "--json"]);
@@ -809,7 +809,7 @@ it("names every tied target holder and retains the lookup's identity evidence", 
   expect(result.result).toMatchObject({ remedy: { text: "Choose another slug." }, refusal: { ...lookup.refusal,
     condition: expect.any(String), remedy: { text: "Choose another slug." } } });
   for (const holder of holders) {
-    expect(result.stdout).toContain(holder.kind === "cohort/document" ? "cohort 'taken'" : "work unit 'taken'");
+    expect(result.stdout).toContain(holder.kind === "cohort/document" ? "cohort 'taken'" : "design unit 'taken'");
     if (holder.owner.type === "person") throw new Error("Expected named holder");
     expect(result.stdout).toContain(holder.owner.uid);
   }
@@ -1150,7 +1150,7 @@ describe("cohort rename over a closed subcohort's open member", () => {
     expect(refused.result).toMatchObject({ status: "rejected", refusal: { code: "record-malformed", rule: "lifecycle.rename", reference: child.reference } });
     expect(success(await f.store.version())).toBe(version);
     const remedy = z.object({ refusal: z.object({ remedy: z.object({ text: z.string() }) }) }).parse(refused.result).refusal.remedy.text;
-    expect(remedy).toContain(`work unit ${member.reference.owner.name} (UID ${uidOf(member.reference)})`);
+    expect(remedy).toContain(`design unit ${member.reference.owner.name} (UID ${uidOf(member.reference)})`);
     expect(remedy).toContain("clear its Cohort");
     if (variant === "first segment" && tie !== undefined) {
       expect(remedy).toContain(`\`arc rename ${uidOf(tie)} <new-slug>\``);

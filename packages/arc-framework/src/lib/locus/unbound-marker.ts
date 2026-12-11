@@ -32,7 +32,8 @@ export async function classifyUnboundMarker(input: UnboundMarkerInput): Promise<
   try {
     const ownership = decodeWorktreeMarkerOwnership(input.marker);
     if (input.marker.husk !== undefined || ownership.kind !== "current" || ownership.subject.kind !== "work-unit" || ownership.subject.uid !== undefined)
-      return { kind: "unreadable", reason: "Expected an unbound work-unit marker. Inspect its ownership before retrying." };
+      return { kind: "unreadable",
+        reason: "Expected an unbound design-unit marker. Inspect its ownership before retrying." };
     const slug = SlugSchema.parse(ownership.subject.name);
     const inventory = await workUnitInventory(input);
     if (!inventory.ok) return { kind: "unreadable", reason: inventory.reason };
@@ -43,7 +44,7 @@ export async function classifyUnboundMarker(input: UnboundMarkerInput): Promise<
     }
     const exits = exitActions(input, slug, selected.exit);
     const described = holders.map(reference => describeHolder(reference, inventory.records));
-    const reason = `Checkout ${input.cwd} has an unbound work-unit marker naming '${slug}'. ${described.length === 0
+    const reason = `Checkout ${input.cwd} has an unbound design-unit marker naming '${slug}'. ${described.length === 0
       ? "No current name holder was found." : `Holders: ${described.join("; ")}.`} ${selected.detail ?? ""} ${exitGuidance(exits, input.cwd)}`;
     return { kind: "unbound", slug, holders, exit: selected.exit, exits, reason };
   } catch (error) {
@@ -53,12 +54,15 @@ export async function classifyUnboundMarker(input: UnboundMarkerInput): Promise<
 
 async function workUnitInventory(input: UnboundMarkerInput): Promise<{ ok: true; records: readonly StoreRecord[] } | { ok: false; reason: string }> {
   const listed = input.listing ?? await input.store.list({ family: "work-item", kind: "work-item/meta" });
-  if (listed.status === "refused") return { ok: false, reason: `Work-unit inventory is unavailable. ${listed.refusal.condition} ${listed.refusal.remedy.text}` };
+  if (listed.status === "refused") return { ok: false, reason: "Design-unit inventory is unavailable. "
+    + `${listed.refusal.condition} ${listed.refusal.remedy.text}` };
   const result = listed.result;
-  if (result.status === "unreadable") return { ok: false, reason: `Work-unit inventory is unreadable. ${result.condition} ${result.remedy.text}` };
+  if (result.status === "unreadable") return { ok: false,
+    reason: `Design-unit inventory is unreadable. ${result.condition} ${result.remedy.text}` };
   if (result.status === "absent") return { ok: true, records: [] };
-  if (result.missed || result.diagnostics.length > 0) return { ok: false, reason: `Work-unit inventory is incomplete. ${result.diagnostics.map(item =>
-    `${item.condition} ${item.remedy.text}`).join(" ") || "Repair the missed work-unit entries, then retry."}` };
+  if (result.missed || result.diagnostics.length > 0) return { ok: false,
+    reason: `Design-unit inventory is incomplete. ${result.diagnostics.map(item =>
+    `${item.condition} ${item.remedy.text}`).join(" ") || "Repair the missed design-unit entries, then retry."}` };
   return { ok: true, records: result.records };
 }
 interface SelectedExit { exit: UnboundMarkerExit; references: readonly RecordReference[]; detail?: string }
@@ -104,7 +108,7 @@ function exitGuidance(exits: readonly SessionAction[], cwd: string): string {
 
 function describeHolder(reference: RecordReference, records: readonly StoreRecord[]): string {
   const record = records.find(record => sameReference(record.reference, reference));
-  const type = reference.kind === "work-item/meta" ? "work unit" : reference.kind === "work-item/record" ? "Errand"
+  const type = reference.kind === "work-item/meta" ? "design unit" : reference.kind === "work-item/record" ? "Errand"
     : reference.kind === "cohort/document" ? "cohort" : reference.kind;
   const state = record === undefined ? "" : record.placement?.kind === "completed" ? "completed " : "live ";
   return `${state}${type} '${reference.owner.name}' (UID ${reference.owner.type === "person" ? "unavailable" : reference.owner.uid ?? "unavailable"})`;

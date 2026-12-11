@@ -58,14 +58,14 @@ describe("runCurrentWuReconcileSessionProbe", () => {
       slug: "dependent",
       dependency: { before: ["retired"], after: ["successor"] },
       recommendedAction: "surface",
-      recommendedCommand: ["arc", "wu", "reconcile", "dependent", "--apply", "--json"],
+      recommendedCommand: ["arc", "design-unit", "reconcile", "dependent", "--apply", "--json"],
     });
     expect(result).toMatchObject({ actions: [
-      { text: "arc wu reconcile dependent --json", argv: ["arc", "wu", "reconcile", "dependent", "--json"] },
-      { text: "arc wu reconcile dependent --apply --json",
-        argv: ["arc", "wu", "reconcile", "dependent", "--apply", "--json"], checkout: "/repo" },
+      { text: "arc design-unit reconcile dependent --json", argv: ["arc", "design-unit", "reconcile", "dependent", "--json"] },
+      { text: "arc design-unit reconcile dependent --apply --json",
+        argv: ["arc", "design-unit", "reconcile", "dependent", "--apply", "--json"], checkout: "/repo" },
     ] });
-    expect(result.recommendedPromptText).toContain("arc wu reconcile dependent --apply --json");
+    expect(result.recommendedPromptText).toContain("arc design-unit reconcile dependent --apply --json");
     expect(reads).toBe(1);
   });
 
@@ -80,10 +80,10 @@ describe("runCurrentWuReconcileSessionProbe", () => {
       status: "conflict",
       reason: "ambiguous-evidence",
       recommendedAction: "surface",
-      recommendedCommand: ["arc", "wu", "reconcile", "dependent", "--json"],
+      recommendedCommand: ["arc", "design-unit", "reconcile", "dependent", "--json"],
     });
     expect(result).toMatchObject({ actions: [
-      { text: "arc wu reconcile dependent --json", argv: ["arc", "wu", "reconcile", "dependent", "--json"] },
+      { text: "arc design-unit reconcile dependent --json", argv: ["arc", "design-unit", "reconcile", "dependent", "--json"] },
     ] });
     expect(result.recommendedPromptText).toMatch(/blocked.*ambiguous-evidence/iu);
   });
@@ -104,7 +104,7 @@ describe("runCurrentWuReconcileSessionProbe", () => {
       readFile: async (path) => path === META_PATH ? content : "The retired remains relevant context.\n",
     }, { slug: "dependent", metaPath: META_PATH, checkoutPath: "/repo" });
     expect(result).toMatchObject({ status: "pending", actions: [
-      { text: "arc wu reconcile dependent --json", argv: ["arc", "wu", "reconcile", "dependent", "--json"] },
+      { text: "arc design-unit reconcile dependent --json", argv: ["arc", "design-unit", "reconcile", "dependent", "--json"] },
     ] });
   });
 

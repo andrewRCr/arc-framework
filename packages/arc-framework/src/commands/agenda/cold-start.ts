@@ -15,12 +15,12 @@ export async function compileColdStart(input: AgendaCompileInput): Promise<Sessi
   if (input.answers.answered[SCAFFOLD_ID] !== undefined) return compileOrient(input);
   const orient = await compileOrient(input);
   const scaffold: AgendaStep = { type: "offer", id: SCAFFOLD_ID, ask: "now",
-    text: `This checkout has no ARC work unit. ${seedDisposition(input.signals.seed)}Scaffold one here?`, choices: [
+    text: `This checkout has no ARC design unit. ${seedDisposition(input.signals.seed)}Scaffold one here?`, choices: [
       { kind: "actions", label: "Scaffold here", accepts: [SCAFFOLD_ID], actions: [scaffoldAction(input.signals.seed)], then: { kind: "recompile", argv: buildAgendaArgv(input.signals, input.answers, { dropSeed: true }) } },
       { kind: "bare", label: "Orient without scaffolding", decline: true },
     ] };
   return createSessionInitAgenda(input, { shape: "work-state" }, carryAgendaAnswers(input, [
-    { type: "fragment", target: { kind: "workflow", path: ".arc/system/workflows/arc/work-unit-lifecycle/in-flight-scope-check.md" }, args: {} },
+    { type: "fragment", target: { kind: "workflow", path: ".arc/system/workflows/arc/design-unit-lifecycle/in-flight-scope-check.md" }, args: {} },
     scaffold, ...orient.steps,
   ]));
 }

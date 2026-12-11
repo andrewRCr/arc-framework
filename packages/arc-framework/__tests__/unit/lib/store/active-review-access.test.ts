@@ -19,7 +19,7 @@ const candidate: MetaFileCandidate = { path: ".arc/active/meta-example.md", file
   state: "Integrating", nextTask: null, taskList: null, nextAction: null, currentWorkflow: "integrate-work-unit" };
 
 it.each([
-  ["no link", [], "The work unit has no work-branch link."],
+  ["no link", [], "The design unit has no work-branch link."],
   ["duplicate links", [link, { ...link, ref: "refs/heads/feat/example" }], expect.stringMatching(/duplicate canonical/u)],
 ] as const)("refuses an Integrating work unit with %s as a typed selection, and reads its branch after repair",
   async (_case, branches, condition) => {
@@ -38,7 +38,7 @@ it.each([
     const refused = access.readSubject(candidate);
     await expect(refused).rejects.toBeInstanceOf(ReviewOwnerSelectionError);
     await expect(refused).rejects.toMatchObject({ code: "corrupt-state", condition,
-      remedy: { text: "Repair the work unit's branch links, then retry." } });
+      remedy: { text: "Repair the design unit's branch links, then retry." } });
     broken = false;
     expect((await access.readSubject(candidate)).candidate).toMatchObject({ branch: "feat/example" });
   });

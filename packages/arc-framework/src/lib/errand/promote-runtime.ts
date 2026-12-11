@@ -171,10 +171,11 @@ async function replaceLocalFrame(
     return refused("promotion-source-invalid", "Promotion checkout facts changed after authority derivation.");
   }
   if (source.branch === record.branch && source.metaPresent) {
-    return refused("work-unit-name-taken", `Work-unit meta '${metaPath}' already exists.`);
+    return refused("work-unit-name-taken", `Design-unit meta '${metaPath}' already exists.`);
   }
   if (source.branch === branch && !source.metaMatches) {
-    return refused("promotion-source-invalid", "Promoted work-unit evidence does not match the exact Errand generation.");
+    return refused("promotion-source-invalid",
+      "Promoted design-unit evidence does not match the exact Errand generation.");
   }
   let localKind: "applied" | "idempotent" = "idempotent";
   if (source.branch !== branch || !source.metaPresent) {
@@ -223,7 +224,7 @@ async function normalizePromotionWindow(
     if (meta !== null && meta !== expectedMeta) {
       return refused(
         "promotion-source-invalid",
-        "Promoted work-unit evidence does not match the exact Errand generation.",
+        "Promoted design-unit evidence does not match the exact Errand generation.",
       );
     }
   } catch (error) {
@@ -273,11 +274,12 @@ async function applyLocalEvidence(
         if (!isAlreadyExists(error)) throw error;
         const raced = await readFile(absoluteMeta, "utf8");
         if (raced !== expectedMeta) {
-          return refused("work-unit-name-taken", `Work-unit meta '${metaPath}' already exists with different content.`);
+          return refused("work-unit-name-taken",
+            `Design-unit meta '${metaPath}' already exists with different content.`);
         }
       }
     } else if (existing !== expectedMeta) {
-      return refused("work-unit-name-taken", `Work-unit meta '${metaPath}' already exists with different content.`);
+      return refused("work-unit-name-taken", `Design-unit meta '${metaPath}' already exists with different content.`);
     }
     return { kind: changed ? "applied" : "idempotent" };
   } catch (error) {
@@ -322,22 +324,22 @@ async function recoverPromotedFrame(
   const branch = promotionBranch(options);
   const matches = frame.roster.filter((row) => row.checkout.branch === branch);
   if (matches.length === 0) return null;
-  if (matches.length !== 1) return refused("duplicate-locus", "Promoted work-unit session locus is ambiguous.");
+  if (matches.length !== 1) return refused("duplicate-locus", "Promoted design-unit session locus is ambiguous.");
   const row = matches[0];
-  if (row === undefined) return refused("checkout-missing", "Promoted work-unit checkout is unavailable.");
+  if (row === undefined) return refused("checkout-missing", "Promoted design-unit checkout is unavailable.");
   const metaPath = promotionMetaPath(options.name);
   const meta = await readOptionalFile(join(row.checkout.path, metaPath));
-  if (meta === null) return refused("promotion-source-invalid", "Promoted work-unit meta is missing.");
+  if (meta === null) return refused("promotion-source-invalid", "Promoted design-unit meta is missing.");
   const promotionReceipt = parseMetaRecord(meta).promotionReceipt;
   const parsedReceipt = MetaPromotionReceiptSchema.safeParse(promotionReceipt);
   if (!parsedReceipt.success) {
-    return refused("promotion-source-invalid", "Promoted work-unit receipt is missing or malformed.");
+    return refused("promotion-source-invalid", "Promoted design-unit receipt is missing or malformed.");
   }
   const [, receiptSlug, claimId] = parsedReceipt.data.split("/");
   if (receiptSlug !== options.slug || claimId === undefined) {
     return refused(
       "promotion-source-invalid",
-      "Promoted work-unit recovery does not match the originating Errand generation.",
+      "Promoted design-unit recovery does not match the originating Errand generation.",
     );
   }
   const promotionSource = { slug: receiptSlug, claimId };
@@ -345,7 +347,7 @@ async function recoverPromotedFrame(
   const inspected = await inspectCheckout(options.exec, row.checkout.path, branch, branch, metaPath, expectedMeta);
   if (inspected.kind !== "ready") return inspected;
   if (!carriesPromotedEvidence(inspected, branch) || !inspected.metaCommitted) {
-    return refused("promotion-source-invalid", "Promoted work-unit evidence is incomplete.");
+    return refused("promotion-source-invalid", "Promoted design-unit evidence is incomplete.");
   }
   return {
     kind: "idempotent",

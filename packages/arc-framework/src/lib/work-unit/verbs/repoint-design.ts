@@ -82,7 +82,7 @@ export async function runRepointDesign(
 ): Promise<RepointDesignResult> {
   const name = ("owner" in params ? params.owner.name : params.name).trim();
   if (name === "") {
-    return { status: "rejected", reason: "A work-unit name is required to repoint `Design`." };
+    return { status: "rejected", reason: "A design-unit name is required to repoint `Design`." };
   }
   // `name` flows straight into the meta path and the draft/spec refs below, so
   // reject anything but a slug before it can escape `.arc/active/`.
@@ -94,7 +94,7 @@ export async function runRepointDesign(
   }
 
   if (ctx.store !== undefined && usesOffBranchState(ctx.store)) {
-    if (!("owner" in params)) throw new Error("A store repoint requires a selected work-unit owner");
+    if (!("owner" in params)) throw new Error("A store repoint requires a selected design-unit owner");
     return repointThroughStore(ctx.cwd, ctx.store, params.owner, params.event);
   }
   const placement = { kind: "active", scope: { kind: "project" } } as const;
@@ -124,7 +124,7 @@ async function repointThroughStore(cwd: string, store: Store, owner: OwnerIdenti
   // A draft names the design only while the unit plans; activation retires it.
   if (event === "draft-created" && fields.state !== "Planning") {
     return { status: "rejected", reason: `\`${owner.name}\` is not in Planning (state: ${fields.state}), so a draft can no `
-      + "longer become its design; `arc repoint-design draft-created` runs only while a work unit plans." };
+      + "longer become its design; `arc repoint-design draft-created` runs only while a design unit plans." };
   }
   const name = record.reference.owner.name;
   const draft = workUnitArtifactName(name, "draft"), spec = workUnitArtifactName(name, "spec");
@@ -159,7 +159,8 @@ async function readRepointSubject(store: Store, owner: OwnerIdentity): Promise<S
     return { status: "refused", refusal: { code: "identity-mismatch", class: "recoverable",
       expected: recordReferences["work-item/meta"](owner), actual,
       condition: `The name \`${owner.name}\` now resolves to a different owner than this checkout selected.`,
-      remedy: { argv: ["arc", "locus"], text: "Verify the checkout binding and retry from the intended work unit's checkout." },
+      remedy: { argv: ["arc", "locus"],
+        text: "Verify the checkout binding and retry from the intended design unit's checkout." },
     } };
   }
   return readWorkUnit(store, owner.name, owner);
@@ -236,7 +237,7 @@ async function readStoredSpec(store: Store, meta: StoreRecord, { filename, key }
   const read = await store.read({ reference });
   if (read.status === "refused" && read.refusal.code === "not-found") {
     return { status: "refused", refusal: { ...read.refusal,
-      condition: `No stored spec \`${filename}\` exists for this work unit.`,
+      condition: `No stored spec \`${filename}\` exists for this design unit.`,
       remedy: { argv: ["arc", "save"], text: "Save the spec from this checkout, then rerun `arc repoint-design spec-finalized`." },
     } };
   }
@@ -246,7 +247,9 @@ async function readStoredSpec(store: Store, meta: StoreRecord, { filename, key }
 function repointWriteRefusal(refusal: StoreRefusal, event: RepointDesignEvent): StoreRefusal {
   if (event !== "spec-finalized" || refusal.code !== "version-conflict") return refusal;
   return { ...refusal, remedy: { argv: ["arc", "status", "--json"],
-    text: "Inspect the current work unit, review its stored design again, then rerun `arc repoint-design spec-finalized`." } };
+    text: "Inspect the current design unit, review its stored design again, "
+      + "then rerun `arc repoint-design spec-finalized`.",
+  } };
 }
 
 function rejected(refusal: StoreRefusal): RepointDesignResult {

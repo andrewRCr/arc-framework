@@ -48,7 +48,7 @@ to project records from the store into ignored, untracked files. The directory c
   decision records), `research/` (technical research with lasting reference value), and `templates/` (artifact
   skeletons).
 - **System layer** (`system/`) — `workflows/` (numbered lifecycle workflows plus supplemental ones), `methods/`
-  (overridable defaults), `briefs/` (session-init orientation by role), `githooks/`
+  (overridable defaults), `agent-briefs/` (session-init orientation by role), `githooks/`
   (commit message validation), `arc-config.yml` (flat key-value project settings), `skills/`
   (canonical skill sources rendered to harness-specific subdirectories).
 - **Work surfaces** — The default nested layout projects this checkout's work under `active/current/` and selected

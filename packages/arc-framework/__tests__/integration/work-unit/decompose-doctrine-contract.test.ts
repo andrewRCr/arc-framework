@@ -15,7 +15,7 @@ const SHARED_BOUNDARY = "Extraction is the supported source-preserving arm for a
 
 const relativePaths = [
   "system/methods/assess-boundary-fit.md",
-  "system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md",
+  "system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md",
   "reference/strategies/arc/strategy-work-organization.md",
 ] as const;
 

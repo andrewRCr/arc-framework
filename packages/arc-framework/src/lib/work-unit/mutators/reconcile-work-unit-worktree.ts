@@ -655,10 +655,14 @@ async function stampInPlaceMarker(ctx: ReconcileWorkUnitWorktreeContext, worktre
     spawningIdentity: op.spawningIdentity ?? "", createdAt: new Date(op.now ?? Date.now()).toISOString() };
   if (op.bind !== undefined) {
     const current = await readBindingMarker(worktreePath, op.bind.expected);
-    if (subject.uid === undefined) throw new Error("Binding requires its work-unit owner UID; inspect the claim, then retry materialize.");
+    if (subject.uid === undefined) throw new Error(
+      "Binding requires its design-unit owner UID; inspect the claim, then retry materialize.",
+    );
     marker = { ...current.marker, createdFor: { ...current.subject, uid: subject.uid } };
   }
-  if (!isWorktreeMarker(marker)) throw new Error("The work-unit marker cannot be bound; inspect its ownership, then retry materialize.");
+  if (!isWorktreeMarker(marker)) throw new Error(
+    "The design-unit marker cannot be bound; inspect its ownership, then retry materialize.",
+  );
   const written = await (ctx.locusPorts ?? createDefaultLocusPorts()).writeAnchoredMarker(worktreePath, marker,
     op.bind === undefined ? {} : { expected: op.bind.expected });
   if (written.kind === "exists" || written.kind === "generation-mismatch") throw new Error(
@@ -672,7 +676,9 @@ async function readBindingMarker(worktreePath: string, expected: Buffer): Promis
   if (current.kind !== "present" || !current.bytes.equals(expected)) throw new Error(`Checkout ${worktreePath}'s marker generation changed; inspect its marker, then retry materialize.`);
   const ownership = decodeWorktreeMarkerOwnership(current.marker);
   if (current.marker.husk !== undefined || ownership.kind !== "current" || ownership.subject.kind !== "work-unit"
-    || ownership.subject.uid !== undefined) throw new Error("The observed marker is not an unbound work-unit claim; inspect it, then retry materialize.");
+    || ownership.subject.uid !== undefined) throw new Error(
+    "The observed marker is not an unbound design-unit claim; inspect it, then retry materialize.",
+  );
   return { marker: current.marker, subject: ownership.subject };
 }
 

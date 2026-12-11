@@ -257,7 +257,7 @@ function resolveCandidateSemantics(
     }
     const slug = SlugSchema.safeParse(match[1]);
     if (!slug.success) {
-      warnings.push(`Ignoring active meta with invalid work-unit slug: ${candidate.filename}.`);
+      warnings.push(`Ignoring active meta with invalid design-unit slug: ${candidate.filename}.`);
       continue;
     }
     let placement: WorkUnitPlacement;

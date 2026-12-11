@@ -42,7 +42,7 @@ it("reads a retired origin's former-name lineage even when a cohort now holds th
   await h.seedCohort("former");
   expect(await buildStoreCurrentWuReconcile("/project", h.store).prepare({ slug: "dependent", metaPath: await workUnitMetaPath("/project", dependent) }))
     .toMatchObject({ status: "pending", prepared: { plan: { dependency: { after: [], conflicts: [],
-      drops: [{ retiredSubject: "former", reason: "retired work unit was abandoned" }],
+      drops: [{ retiredSubject: "former", reason: "retired design unit was abandoned" }],
     } } } });
 });
 

@@ -25,34 +25,34 @@ describe("pre-flip steps", () => {
   it("handoff write names the meta commit and the session notes it writes", () => {
     const step = handoffWriteStep();
     expect(step).toContain("Last Completed, Next Task, and Next Action and commit it");
-    expect(step).toContain("SESSION-NOTES.md in the work unit's personal workspace");
+    expect(step).toContain("SESSION-NOTES.md in the design unit's personal workspace");
     expect(step).toContain("Commit at Handoff");
     expect(step).not.toContain("arc user save");
     expect(step).not.toMatch(/existing|workflow/u);
   });
 
   it.each([
-    { list: "personal", target: undefined, step: /^Read the personal inbox, USER-INBOX\.md in your personal workspace\.$/u },
+    { list: "personal", target: undefined, step: /^Read the personal inbox, INBOX\.USER\.md in your personal workspace\.$/u },
     { list: "personal", target: "example",
-      step: /^Read the personal inbox, USER-INBOX\.md in your personal workspace, for the captures whose WU_Target names example\.$/u },
-    { list: "project", target: undefined, step: /^Read the project inbox, \.arc\/backlog\/ATOMIC-INBOX\.md\.$/u },
+      step: /^Read the personal inbox, INBOX\.USER\.md in your personal workspace, for the captures whose WU_Target names example\.$/u },
+    { list: "project", target: undefined, step: /^Read the project inbox, \.arc\/backlog\/INBOX\.PROJECT\.md\.$/u },
     { list: "example", target: undefined,
-      step: /^Read the personal inbox, USER-INBOX\.md in your personal workspace, for the captures whose WU_Target names example; .*Inbound Buffer — Pending Integration/u },
+      step: /^Read the personal inbox, INBOX\.USER\.md in your personal workspace, for the captures whose WU_Target names example; .*Inbound Buffer — Pending Integration/u },
   ])("inbox $list (target $target) names the file that lists it", ({ list, target, step }) => {
     expect(inboxListStep(list, target)).toMatch(step);
   });
 
   it("route names each hand-written destination", () => {
     const step = routeStep();
-    expect(step).toContain("USER-INBOX.md in your personal workspace with a WU_Target line");
+    expect(step).toContain("INBOX.USER.md in your personal workspace with a WU_Target line");
     expect(step).toContain("_Shapes:_");
     expect(step).toContain("Inbound Buffer — Pending Integration");
-    expect(step).toContain(".arc/backlog/ATOMIC-INBOX.md");
+    expect(step).toContain(".arc/backlog/INBOX.PROJECT.md");
     expect(step).not.toMatch(/route-discovered-work|Binding/u);
   });
 
   it("errand queue names its read separately from its write", () => {
-    expect(errandQueueStep("read")).toMatch(/execute-bound entries in the Errand section of USER-INBOX\.md.*arc errand next/u);
+    expect(errandQueueStep("read")).toMatch(/execute-bound entries in the Errand section of INBOX\.USER\.md.*arc errand next/u);
     expect(errandQueueStep("set")).toBe("Mark and order the queue with arc user inbox-mark-execute-bound.");
   });
 
@@ -62,10 +62,10 @@ describe("pre-flip steps", () => {
   });
 
   it.each([
-    { activity: "draft-readiness", place: "Append this approved pass by hand to ADVERSARIAL-PASSES.md in work unit `example`'s personal workspace" },
-    { activity: "task-generation", place: "Append this approved pass by hand to ADVERSARIAL-PASSES.md in work unit `example`'s personal workspace" },
-    { activity: "verification", place: "Keep this approved pass by hand with work unit `example`'s criteria report" },
-    { activity: "criteria", place: "Keep this approved pass by hand with work unit `example`'s criteria report" },
+    { activity: "draft-readiness", place: "Append this approved pass by hand to ADVERSARIAL-PASSES.md in design unit `example`'s personal workspace" },
+    { activity: "task-generation", place: "Append this approved pass by hand to ADVERSARIAL-PASSES.md in design unit `example`'s personal workspace" },
+    { activity: "verification", place: "Keep this approved pass by hand with design unit `example`'s criteria report" },
+    { activity: "criteria", place: "Keep this approved pass by hand with design unit `example`'s criteria report" },
   ] as const)("adversarial record names the $activity record's place and the entry it holds", ({ activity, place }) => {
     const step = adversarialRecordStep(activity, "example");
     expect(step.startsWith(place)).toBe(true);
@@ -74,9 +74,9 @@ describe("pre-flip steps", () => {
   });
 
   it("names the in-repo steps for resume and handover and refuses inbox removal", () => {
-    expect(resumeParkedStep("example")).toBe("Resume the parked work unit with arc resume example, which restores its"
+    expect(resumeParkedStep("example")).toBe("Resume the parked design unit with arc resume example, which restores its"
       + " preserved branch.");
-    expect(handoverStep()).toBe("Edit Owner in the work unit's meta and commit the edit.");
+    expect(handoverStep()).toBe("Edit Owner in the design unit's meta and commit the edit.");
     expect(inboxRemoveByIdStep()).toBe("Inbox removal is unsupported on the in-repo storage backend.");
   });
 });

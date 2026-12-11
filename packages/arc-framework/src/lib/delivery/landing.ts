@@ -981,7 +981,7 @@ export async function reconcileDeliveryExecution(input: {
       status: "blocked",
       reason: "closeout-residue-owned-by-closeout",
       recommendedActionText:
-        "Rerun `arc delivery closeout` with the exact work-unit, repository, and remote inputs.",
+        "Rerun `arc delivery closeout` with the exact design-unit, repository, and remote inputs.",
     };
   }
   const observed = await input.observation.observe();

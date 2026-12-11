@@ -325,7 +325,7 @@ async function readLocalBranchCommitterDates(exec: GitExec): Promise<BranchCommi
     ]));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return { dates: new Map(), warnings: [`Work-unit branch committer-date read failed: ${message}`] };
+    return { dates: new Map(), warnings: [`Design-unit branch committer-date read failed: ${message}`] };
   }
 
   const dates = new Map<string, number>();
@@ -352,7 +352,7 @@ function withWorkUnitActions(
     case "awaiting-review": return report;
     case "merged-needs-archival": {
       const checkout = options.roster.find((entry) => entry.branch === report.branch)?.worktreePath;
-      return { ...report, actions: [{ text: `Archive work unit \`${report.name}\` after its merged pull request.`,
+      return { ...report, actions: [{ text: `Archive design unit \`${report.name}\` after its merged pull request.`,
         ...(checkout === undefined ? {} : { checkout }) }] };
     }
     case "mergeable": {

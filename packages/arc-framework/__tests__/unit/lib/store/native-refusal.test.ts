@@ -24,7 +24,7 @@ it("reports each native typed refusal under the code a command reports it with",
 });
 
 it("reports a missing review vehicle as a work-item selection refusal naming the ways to get one", () => {
-  const error = new ReviewVehicleUnresolvedError("Frontline review needs one work unit or Errand active at this checkout.");
+  const error = new ReviewVehicleUnresolvedError("Frontline review needs one work item active at this checkout.");
   expect(error).toBeInstanceOf(ReviewOwnerSelectionError);
   expect(error.reason).toBe("vehicle-unresolved");
   expect(nativeRefusalReport(error)).toMatchObject({ code: "invalid-input", condition: error.condition,

@@ -31,8 +31,8 @@ it.each([false, true])("abandons while an Integrating edge is held, coordinating
   const result = await repairCli(f, ["abandon", "retiring", "--yes"], { store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   const text = result.stdout + result.stderr;
-  if (related) expect(text).toContain("Integrating work unit dependent depends on retiring");
-  else expect(text).not.toContain("Coordination: Integrating work unit dependent");
+  if (related) expect(text).toContain("Integrating design unit dependent depends on retiring");
+  else expect(text).not.toContain("Coordination: Integrating design unit dependent");
   expect(await h.store.read({ reference: retiring.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toEqual(beforeDependent);
   expect(lifecycleSuccess(await h.store.read({ reference: other.reference }))).toEqual(beforeOther);

@@ -376,7 +376,7 @@ function coordinates(
 function checkpointTerminalContinuation() {
   return {
     kind: "terminal-explanation" as const,
-    terminalExplanation: "This command has no work-unit identity; recompose the owning checkpoint before retrying.",
+    terminalExplanation: "This command has no design-unit identity; recompose the owning checkpoint before retrying.",
   };
 }
 

@@ -962,7 +962,7 @@ describe("arc errand open over the in-repo store", () => {
       expect(status.exitCode).toBe(0);
       const payload = JSON.parse(status.stdout.trim()) as { warnings?: string[] };
       const residueWarnings = (payload.warnings ?? []).filter((line) =>
-        /no errand record or active work-unit meta/i.test(line),
+        /no errand record or active design-unit meta/i.test(line),
       );
       expect(residueWarnings).toEqual([]);
     } finally {
@@ -1009,7 +1009,7 @@ describe("tracked ROADMAP regen with errand records", () => {
         tmpDir,
       );
       expect(stub.exitCode).toBe(0);
-      expect(stub.stdout + stub.stderr).not.toMatch(/no errand record or active work-unit meta/i);
+      expect(stub.stdout + stub.stderr).not.toMatch(/no errand record or active design-unit meta/i);
     } finally {
       await cleanupTempDir(remoteDir);
     }
@@ -1023,7 +1023,7 @@ describe("tracked ROADMAP regen with errand records", () => {
       tmpDir,
     );
     expect(stub.exitCode).toBe(0);
-    expect(stub.stdout + stub.stderr).toMatch(/no errand record or active work-unit meta/i);
+    expect(stub.stdout + stub.stderr).toMatch(/no errand record or active design-unit meta/i);
   });
 });
 

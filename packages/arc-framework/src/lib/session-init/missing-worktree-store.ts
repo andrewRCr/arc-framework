@@ -33,7 +33,8 @@ export async function readStoreMissingFolderActions(input: { store: Store; proje
   if (read.result.reference.kind !== "work-item/meta" || read.result.placement?.kind !== "completed") return plain();
   const links = read.result.links?.branches?.filter((item) => item.repository === project.id && workBranchName(item.ref) === branch) ?? [];
   if (links.length !== 1 || links[0] === undefined) {
-    input.warnings?.push(`Work item ${read.result.reference.owner.name} has missing or ambiguous linked authority for ${branch}; repair its branch links, then retry.`);
+    input.warnings?.push(`Design unit ${read.result.reference.owner.name} has missing or ambiguous linked authority`
+      + ` for ${branch}; repair its branch links, then retry.`);
     return null;
   }
   const link = links[0];

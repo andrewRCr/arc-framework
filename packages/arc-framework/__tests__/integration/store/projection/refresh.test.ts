@@ -491,7 +491,7 @@ it("refreshes a meta that gains a stored conflict without planning its owner's o
 });
 
 
-it("re-lays every renamed owner file and carries its changed mark to the new path", async () => {
+for (const rebuild of [false, true]) it(`re-lays every renamed owner file and carries its changed mark to the new path${rebuild ? " on a requested rebuild" : ""}`, async () => {
   const h = await fixture();
   const anchor = success(await h.f.store.version());
   const edited = "Opening.\nAn edit at the former name.\nClosing.\n";
@@ -503,7 +503,8 @@ it("re-lays every renamed owner file and carries its changed mark to the new pat
   expect(success(await h.f.store.read({ reference: renamed, asOf: anchor }))).toMatchObject({ reference: h.primary.reference, placement: { kind: "active" } });
   await writeWorktreeMarker(h.f.root, { spawnedByArc: false, createdFor: boundWorkUnitSubject(current),
     spawningIdentity: "andrew", createdAt: new Date(0).toISOString() });
-  expect(await startProjection({ checkout: h.f.root, store: h.f.store })).toMatchObject({ kind: "ready" });
+  expect(await startProjection({ checkout: h.f.root, store: h.f.store, ...(rebuild ? { rebuildProjection: true } : {}) }))
+    .toMatchObject({ kind: "ready" });
   expect(parseStampedFile(await readFile(join(h.f.root, ".arc/active/current/notes-beta.md"), "utf8")).content).toBe(edited);
   expect(parseStampedFile(await readFile(join(h.f.root, ".arc/active/current/meta-beta.md"), "utf8")).content).toContain("beta");
   await expect(readFile(join(h.f.root, h.path))).rejects.toMatchObject({ code: "ENOENT" });
@@ -542,15 +543,33 @@ it("keeps a renamed file's changed mark at its former path while a link blocks t
   expect(repaired.kind === "index" && repaired.index.entries[h.path]).toBeUndefined();
 });
 
-it("removes a deleted record's file and drops its settled entry", async () => {
+for (const rebuild of [false, true]) it(`removes a deleted record's file and drops its settled entry${rebuild ? " on a requested rebuild" : ""}`, async () => {
   const h = await fixture();
   success(await h.f.store.write({ action: "remove", reference: h.notes.reference, expected: h.notes.version,
     provenance: { verb: "fixture", lifecycleAction: "remove" } }));
-  expect(await startProjection({ checkout: h.f.root, store: h.f.store })).toMatchObject({ kind: "ready" });
-  await endProjection({ checkout: h.f.root, store: h.f.store });
+  const command = { checkout: h.f.root, store: h.f.store, ...(rebuild ? { rebuildProjection: true } : {}) };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await endProjection(command);
   await expect(readFile(join(h.f.root, h.path))).rejects.toMatchObject({ code: "ENOENT" });
   const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
   expect(disk.kind === "index" && disk.index.entries[h.path]).toBeUndefined();
+});
+
+for (const rebuild of [false, true]) it(`keeps an edited file whose record was removed, names it, and reaches current state${rebuild ? " on a requested rebuild" : ""}`, async () => {
+  const h = await fixture();
+  const edited = "Opening.\nAn unsaved edit.\nClosing.\n";
+  await writeFile(join(h.f.root, h.path), renderStampedFile({ content: edited, stamp: gitBlobId(h.notes.content, "sha1") }));
+  success(await h.f.store.write({ action: "remove", reference: h.notes.reference, expected: h.notes.version,
+    provenance: { verb: "fixture", lifecycleAction: "remove" } }));
+  const command = { checkout: h.f.root, store: h.f.store, ...(rebuild ? { rebuildProjection: true } : {}) };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  expect(projectionProcessState().diagnostics).toContainEqual(expect.objectContaining({ path: h.path,
+    mark: expect.objectContaining({ reason: expect.stringContaining("its edit has been preserved") }) }));
+  await endProjection(command);
+  expect(parseStampedFile(await readFile(join(h.f.root, h.path), "utf8")).content).toBe(edited);
+  const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+  expect(disk).toMatchObject({ kind: "index", index: { state: success(await h.f.store.version()),
+    entries: { [h.path]: { pending: true, refused: expect.any(Object) } } } });
 });
 
 /** Record a genuinely old file stat so early-stat reuse never depends on filesystem timestamp resolution. */

@@ -110,7 +110,7 @@ it("selects the completed generation of a shared slug holding the named Candidat
     const firstCandidate = await hold(first.reference.owner, "2026-10-30T12:00:00Z");
     const secondCandidate = await hold(second.reference.owner, "2026-10-30T13:00:00Z");
     await expect(resolveCandidateMutationGeneration(h.store, "example", "unowned", named)).rejects.toMatchObject({
-      code: "invalid-input", condition: `No completed \`example\` work unit holds Candidate \`${named.candidateId}\`.` });
+      code: "invalid-input", condition: `No completed \`example\` design unit holds Candidate \`${named.candidateId}\`.` });
     expect(await resolveCandidateMutationGeneration(h.store, "example", "unowned", firstCandidate))
       .toEqual(first.reference.owner);
     expect(await resolveCandidateMutationGeneration(h.store, "example", "unowned", secondCandidate))
@@ -172,7 +172,7 @@ it("refuses a missed live namesake before granting completed continuation by nam
       ? { status: "ok", result: { ...result.result, records: [], missed: true } } : result;
   };
   await expect(resolveCompletedCandidateWorkUnits("/memory", h.store)).rejects.toMatchObject({ code: "corrupt-state",
-    message: expect.stringContaining("live work-unit inventory is incomplete"), remedy: { text: expect.stringMatching(/repair/iu) } });
+    message: expect.stringContaining("live design-unit inventory is incomplete"), remedy: { text: expect.stringMatching(/repair/iu) } });
   missed = false;
   expect(await resolveCompletedCandidateWorkUnits("/memory", h.store)).toEqual([]);
 });

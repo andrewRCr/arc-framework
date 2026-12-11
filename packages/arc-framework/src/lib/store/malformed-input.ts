@@ -1,5 +1,6 @@
 /** Schema-valid input refusals preserve the failing operand without inventing a record identity. */
 import type { ZodError } from "zod";
+import { ChangesInputSchema } from "./contract.js";
 import { RecordReferenceSchema } from "./identity.js";
 import type { StoreRefusal } from "./refusal.js";
 
@@ -16,6 +17,14 @@ export function malformedStoreInput(input: unknown, error: ZodError, operation: 
     rule: projection ? "projection.admission" : missingPlacement ? "store.primary-placement" : "store.mutation",
     condition: `${operation}${suffix}: ${missingPlacement ? "Primary records require placement" : error.message}`,
     remedy: { text: "Correct the named input operand, including any required primary placement, then retry the same operation." } };
+}
+
+/** Refuse a changes limit that is not a positive whole number; null where it is one or is left out. */
+export function malformedChangesLimit(limit: unknown): StoreRefusal | null {
+  const parsed = ChangesInputSchema.shape.limit.safeParse(limit);
+  return parsed.success ? null : { code: "record-malformed", class: "recoverable", rule: "store.changes",
+    condition: `changes.limit: ${parsed.error.issues[0]?.message ?? parsed.error.message}`,
+    remedy: { text: "Pass a positive whole number of commits as the limit, or leave it out, then retry the comparison." } };
 }
 
 function batchOperand(input: unknown, path: readonly PropertyKey[]): unknown {

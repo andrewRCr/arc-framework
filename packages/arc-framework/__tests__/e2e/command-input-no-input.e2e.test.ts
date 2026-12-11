@@ -217,7 +217,7 @@ describe("command-input no-input matrix", () => {
       if (entry.upstreamRefusalFor === "safety.indeterminate-lifecycle") {
         expect(spawned).toEqual([]);
         expect(`${result.stdout}\n${result.stderr}`).toContain(
-          "could not completely expand remote work-unit candidates; retry `arc start`.",
+          "could not completely expand remote design-unit candidates; retry `arc start`.",
         );
       }
       if (refsBefore !== undefined) expect(await stateRefs(cwd, ignoredRef)).toBe(refsBefore);

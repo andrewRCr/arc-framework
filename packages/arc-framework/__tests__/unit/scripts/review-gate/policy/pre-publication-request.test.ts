@@ -1295,14 +1295,14 @@ describe("composePrePublicationReviewRequest", () => {
       dependencies({
         readOwnerTerminusAuthority: async () => ({
           status: "refused",
-          reason: "The active identity does not match the Work Unit Owner.",
+          reason: "The active identity does not match the Design Unit Owner.",
         }),
       }),
     );
 
     expect(composition).toEqual({
       status: "refused",
-      reason: "The active identity does not match the Work Unit Owner.",
+      reason: "The active identity does not match the Design Unit Owner.",
     });
   });
 

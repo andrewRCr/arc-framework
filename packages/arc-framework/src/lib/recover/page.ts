@@ -16,6 +16,13 @@ import type { RecoverAuditReport } from "./report.js";
 const DETAIL_LIMIT = 300;
 const DIRTY_PATH_LIMIT = 10;
 
+/** The documents that recorded lifecycle workflow values name; every other value is its document's own name. */
+const LIFECYCLE_DOCUMENTS: Readonly<Record<string, string>> = {
+  "verify-work-unit": "verify-design-unit",
+  "prepare-work-unit": "prepare-design-unit",
+  "integrate-work-unit": "integrate-design-unit",
+};
+
 type LoadSetEntry = LoadSetManifest["entries"][number];
 type Recover = NonNullable<RecoverAuditReport["recover"]>;
 
@@ -100,10 +107,10 @@ function verifiedTaskAnchor(report: RecoverAuditReport): TaskListCursor | null {
 }
 
 function missingWorkflowLines(frame: RecoveryLocusFrame, entries: readonly LoadSetEntry[]): string[] {
-  if (frame.kind !== "resolved" || entries.some((entry) => posix.basename(entry.path) === `${frame.workflow}.md`)) {
-    return [];
-  }
-  return [`The list omits the ${frame.workflow} workflow, a projection defect: read ${frame.workflow}.md from`
+  if (frame.kind !== "resolved") return [];
+  const document = `${LIFECYCLE_DOCUMENTS[frame.workflow] ?? frame.workflow}.md`;
+  if (entries.some((entry) => posix.basename(entry.path) === document)) return [];
+  return [`The list omits the ${frame.workflow} workflow, a projection defect: read ${document} from`
     + ` ${procedurePath("workflows")} too, and report the omission.`];
 }
 
@@ -126,13 +133,13 @@ function guidanceNotes(recover: Recover): string[] {
 }
 
 function resumeTarget(frame: RecoveryLocusFrame): string {
-  if (frame.kind === "none") return "no work is open in this checkout (between work units)";
+  if (frame.kind === "none") return "no work is open in this checkout (between work items)";
   if (frame.subject.kind === "work-unit") {
-    return `${frame.workflow} for work unit ${frame.subject.key}`
+    return `${frame.workflow} for design unit ${frame.subject.key}`
       + (frame.sessionType === null ? "" : ` (${frame.sessionType})`);
   }
   return `${frame.workflow} for ${frame.subject.kind} ${frame.subject.key}`
-    + (frame.parentCheckoutPath === null ? "" : `, before its parent work unit at ${frame.parentCheckoutPath}`);
+    + (frame.parentCheckoutPath === null ? "" : `, before its parent design unit at ${frame.parentCheckoutPath}`);
 }
 
 function frameLines(frame: RecoveryLocusFrame): string[] {

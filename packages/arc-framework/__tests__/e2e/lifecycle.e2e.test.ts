@@ -42,7 +42,7 @@ describe("lifecycle", () => {
     expect(configContent).toContain("branch.base: main");
 
     const draftTemplate = await readFile(
-      join(tmpDir, ".arc", "reference", "templates", "arc", "work-unit", "template-draft.md"),
+      join(tmpDir, ".arc", "reference", "templates", "arc", "design-unit", "template-draft.md"),
       "utf-8",
     );
     expect(draftTemplate).toContain("# Draft: {work-name}");

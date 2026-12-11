@@ -60,7 +60,7 @@ export async function readSubmissionBoundaryVersioned(
     const value = JSON.parse(content) as unknown;
     const boundary = parseIntegrationBoundaryLocus(value);
     if (boundary.workUnit !== workUnit) {
-      throw new Error("Submission boundary work unit does not match its path");
+      throw new Error("Submission boundary design unit does not match its path");
     }
     return { boundary, version: digestBytes(Buffer.from(content, "utf8")) };
   } catch (error) {

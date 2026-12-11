@@ -39,7 +39,7 @@ export const CandidateResponseConfirmationActionSchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["deliveryMember", "workUnitId"],
-      message: "must match the Candidate work unit",
+      message: "must match the Candidate design unit",
     });
   }
 });

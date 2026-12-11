@@ -62,11 +62,11 @@ describe("recovery-audit page", () => {
     expect(lines(renderRecoverAuditPage(report("ready")))).toEqual([
       "recover-audit: ready",
       "Checkout: /redacted/worktree. Run every read and resumed command there.",
-      "Resume: process-task-loop for work unit active-widget (execution), after the reads below.",
+      "Resume: process-task-loop for design unit active-widget (execution), after the reads below.",
       "Read these files in order, whole unless a part is named. They are the complete recovery read: read no harness"
         + " instruction file, method or design file beyond them.",
-      "1. .arc/reference/briefs/AGENT-BRIEF.ARC.md",
-      "2. .arc/reference/briefs/AGENT-BRIEF.PROJECT.md",
+      "1. .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
+      "2. .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md",
       "3. .arc/system/rules/DEV-RULES.ARC.md",
       "4. .arc/system/rules/DEV-RULES.PROJECT.md",
       "5. .arc/reference/strategies/STRATEGY-INDEX.md",
@@ -135,14 +135,14 @@ describe("recovery-audit page", () => {
       kind: "none", subject: null, checkoutPath: frame.checkoutPath, parentCheckoutPath: null, workflow: null,
       sessionType: null,
     } }));
-    expect(none).toContain("Resume: no work is open in this checkout (between work units), after the reads below.");
+    expect(none).toContain("Resume: no work is open in this checkout (between work items), after the reads below.");
     expect(none).toContain("If the compacted summary claims open Errand or other transient work, stop for direction");
 
     const errand = renderRecoverAuditPage(withFrame(value, { ok: true, value: {
       ...frame, subject: { kind: "errand", key: "fix-it", claimId: "c".repeat(32) }, workflow: "process-task-loop",
       parentCheckoutPath: "/redacted/parent",
     } }));
-    expect(errand).toContain("Resume: process-task-loop for errand fix-it, before its parent work unit at"
+    expect(errand).toContain("Resume: process-task-loop for errand fix-it, before its parent design unit at"
       + " /redacted/parent, after the reads below.");
     expect(errand).toContain("When process-task-loop leaves or closes, derive the fresh frame with arc status --recover"
       + " --json and continue from it, never by auditing this seed again.");
@@ -155,10 +155,24 @@ describe("recovery-audit page", () => {
       { path: ".arc/system/workflows/arc/draft-design.md", readMode: { kind: "full" } },
     ] } } }, verdict: { ...value.verdict, taskCursor: null } });
     expect(planning).toMatch(/^recover-audit: ready\n/u);
-    expect(planning).toContain("Resume: draft-design for work unit active-widget (planning), after the reads below.");
+    expect(planning).toContain("Resume: draft-design for design unit active-widget (planning), after the reads below.");
     expect(planning).toContain("The planning stage comes from the meta and may lag: confirm draft-design against the"
       + " compacted summary, and if they disagree or it is unclear, stop for direction.");
     expect(planning).not.toContain("projection defect");
+  });
+
+  it.each([
+    ["verify-work-unit", "execution", "verify-design-unit.md"],
+    ["prepare-work-unit", "prepublication", "prepare-design-unit.md"],
+    ["integrate-work-unit", "integration", "integrate-design-unit.md"],
+  ] as const)("finds the document the recorded workflow %s names among the reads", (workflow, sessionType, document) => {
+    const value = report("ready");
+    const entries = [{ path: `.arc/system/workflows/arc/design-unit-lifecycle/${document}`, readMode: { kind: "full" as const } }];
+    const page = renderRecoverAuditPage({ ...value, recover: { ...recoverOf(value),
+      recoveryFrame: { ok: true, value: { ...readyFrame(value), workflow, sessionType } },
+      loadSet: { ok: true, value: { manifestVersion: 1, entries } } } });
+    expect(page).toContain(document);
+    expect(page).not.toContain("projection defect");
   });
 
   it("reports a lifecycle workflow missing from the reads as a projection defect", () => {
@@ -167,7 +181,7 @@ describe("recovery-audit page", () => {
       ok: true, value: { ...readyFrame(value), workflow: "verify-work-unit" },
     }));
     expect(page).toContain("The list omits the verify-work-unit workflow, a projection defect: read"
-      + " verify-work-unit.md from .arc/system/workflows too, and report the omission.");
+      + " verify-design-unit.md from .arc/system/workflows too, and report the omission.");
   });
 
   it("carries the locus notes a ready recovery acts on", () => {

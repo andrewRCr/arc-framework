@@ -89,7 +89,7 @@ it("lists the inserted ID and version, refuses a stale move, and commits the ref
   expect(fresh.version).not.toBe(original.version);
   const edited = await readStoreRecord(root, identity, projectInbox);
   const personal = await readStoreRecord(root, identity, personalInbox);
-  const personalPath = join(root, ".arc", "user", identity, "USER-INBOX.md");
+  const personalPath = join(root, ".arc", "user", identity, "INBOX.USER.md");
   const beforeBytes = await readFile(personalPath);
   const refs = await refSnapshot(root);
   const refused = await invoke(root, routeArgs(id, original.version, "project", "personal", "Errand"), 1);

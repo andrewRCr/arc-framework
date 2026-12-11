@@ -184,7 +184,7 @@ section covers author-side declaration shape.
 Ad-hoc commits, recovery operations, and push paths that should always run raw remain
 unannotated; they route as `raw` regardless of opt-in state.
 
-Call state verbs at their workflow fire sites. `arc handoff write` records handoff context in the work unit's meta
+Call state verbs at their workflow fire sites. `arc handoff write` records handoff context in the design unit's meta
 and `arc archive` writes the completed placement. Commit and push routing tags apply to Git operations.
 
 **Admonition pattern.** Class-tagged fire sites use a `[!CAUTION]` admonition mirroring the
@@ -233,5 +233,5 @@ on the audit umbrella but do not re-route through `arc release push`. Workflows 
 
 [template-workflow]: ../../templates/arc/template-workflow.md
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
-[agent-brief-arc]: ../../../reference/briefs/AGENT-BRIEF.ARC.md
+[agent-brief-arc]: ../../../reference/agent-briefs/AGENT-BRIEF.ARC.md
 [commit-format]: ../../../system/methods/commit-format.md

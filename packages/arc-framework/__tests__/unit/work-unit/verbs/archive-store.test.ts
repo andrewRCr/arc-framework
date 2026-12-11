@@ -202,7 +202,7 @@ describe("store archive finalize fields", () => {
       { name: "example", prUrl });
     expect(replay.status).toBe("archived");
     const saved = lifecycleSuccess(await h.store.read({ reference: meta.reference }));
-    const workflow = await readFile(new URL("../../../../arc/system/workflows/arc/work-unit-lifecycle/archive-work-unit.md", import.meta.url), "utf8");
+    const workflow = await readFile(new URL("../../../../arc/system/workflows/arc/design-unit-lifecycle/archive-design-unit.md", import.meta.url), "utf8");
     expect(ParsedMetaRecordSchema.parse(saved.fields).prUrl).toBeNull();
     const backfill = workflow.slice(workflow.indexOf("Omit it when"), workflow.indexOf("`--completed` defaults"));
     expect(backfill).toMatch(/Owner[\s\S]*`arc view meta --for \{name\} --path`[\s\S]*`arc edit <path>`[\s\S]*`PR URL`[\s\S]*`arc save`[\s\S]*`arc view meta --for \{name\}`/u);

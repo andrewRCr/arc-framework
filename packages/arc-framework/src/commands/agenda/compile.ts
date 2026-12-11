@@ -22,12 +22,6 @@ export type AgendaCompileResult = { ok: true; agenda: SessionInitAgenda } | { ok
 
 /** Compile the next session boundary from the current probe and recorded decisions. */
 export async function compileSessionInitAgenda(input: AgendaCompileInput): Promise<AgendaCompileResult> {
-  const locus = input.envelope.derivedLocusState;
-  const entering = locus.ok ? locus.value.entering : null;
-  const warning = entering?.kind === "selected" ? entering.row.context?.integrationBoundaryWarning : undefined;
-  if (warning !== undefined) {
-    return { ok: true, agenda: compileStop(input, { type: "render", surface: "locus", text: warning }) };
-  }
   const row = resolveAgendaRow(input.envelope, input.signals);
   switch (row) {
     case "stop": return { ok: true, agenda: compileStop(input) };
@@ -40,7 +34,15 @@ export async function compileSessionInitAgenda(input: AgendaCompileInput): Promi
     case "orient": return { ok: true, agenda: await compileOrient(input) };
     case "current-husk": return { ok: true, agenda: await compileCurrentHusk(input) };
     case "transient": return { ok: true, agenda: await compileTransientResume(input) };
-    case "work-unit": return { ok: true, agenda: await compileWorkUnitResume(input) };
+    case "work-unit": {
+      const locus = input.envelope.derivedLocusState;
+      const entering = locus.ok ? locus.value.entering : null;
+      const warning = entering?.kind === "selected" ? entering.row.context?.integrationBoundaryWarning : undefined;
+      if (warning !== undefined) {
+        return { ok: true, agenda: compileStop(input, { type: "render", surface: "locus", text: warning }) };
+      }
+      return { ok: true, agenda: await compileWorkUnitResume(input) };
+    }
     case "start": return compileStartEntry(input);
     default: {
       const unreachable: never = row;

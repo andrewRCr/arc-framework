@@ -271,6 +271,39 @@ are removed, together with `arc review planning-lane`, which the recipe's CI cla
 attestation workflow. Host-side merge configuration remains host-specific, and `arc merge lock` still provides the
 draft-state hold.
 
+**Amendment (2026-12-10):** The wrapper is renamed. The Decision deferred a rename of "Work Unit" until a clearly
+superior term without collisions emerged; **design unit** is that term. It names what separates the two classes after
+[ADR-027][adr-027] and [ADR-037][adr-037]: a design worth writing down, or a plan a correct execution must follow.
+Either class is a **work item**, the family name [ADR-042][adr-042] already uses in the store. "Errand" stays, defined
+as a standalone task: one self-evident concern that needs no written design. The classes and the boundary between them
+do not change, and in this record "Work Unit" and `WU` mean the design unit.
+
+Four other ways to name the pair were weighed:
+
+- **"Atomic" as the lighter noun.** It names indivisibility, not the absence of design, so it would mislead in both
+  mixed cases: a small change with real tradeoffs is a design unit, and a large determinate sweep is an extended errand.
+  The rejection above stands, and "atomic" stays the name of the character.
+- **"Task" as the lighter noun.** It collides where routing decides, since a concern either joins the task list as a new
+  task or leaves it. It is also the ordinary word for anything an agent is asked to do, and the task interlock, the task
+  commit and the task cursor already use it. It serves in the definition instead.
+- **"Work unit" widened to the family, with a type field.** Nearly every existing use, about 1,200 in shipped text and
+  4,200 in source, means the heavier class, and no search could tell a migrated use from an old one. Most prose is about
+  one class, so each needs a noun of its own.
+- **A more neutral word for "errand".** Each candidate collides or misleads. "Chore" is a commit and branch type for
+  maintenance, while errands also land features; "change" is a change request; "patch" and "fix" suggest repairs;
+  "increment" is a review increment; "standalone task" shortens to "task"; "action item" collides with the next-action
+  field and GitHub Actions. The lighter register is deliberate: it signals weight against "design unit".
+
+The rename reaches the CLI's help, output and command names, the workflow, method and template files, and shipped prose.
+`DU`, like `WU`, is shorthand for internal use only. Three other extents were rejected:
+
+- **Prose only.** `arc --help` would still print "work unit" beside documents that say "design unit".
+- **A top-level `arc reconcile` in place of `arc wu reconcile`.** Beside `arc delivery reconcile`, it would not say what
+  it reconciles, so the command is `arc design-unit reconcile`.
+- **Stored and machine-read names now.** Open records would need a rewrite that no command performs, and a checkout on
+  an older build would file captures where the renamed parsers could not list them. Those names, and the code
+  identifiers behind them, keep their spelling until they are renamed together.
+
 ---
 
 [adr-019]: adr-019-work-unit-lifecycle-reform.md

@@ -110,7 +110,7 @@ describe("findIntegratingDependentAdvisories", () => {
         dependent: "alpha",
         origin: "origin",
         text:
-          "Work unit `alpha` is Integrating with a live `Depends On` edge to `origin`. "
+          "Design unit `alpha` is Integrating with a live `Depends On` edge to `origin`. "
           + "Coordinate before transforming the origin; this transform will not mutate that dependent.",
       },
       {
@@ -118,7 +118,7 @@ describe("findIntegratingDependentAdvisories", () => {
         origin: "origin",
         writablePath: ".arc/active/meta-zeta.md",
         text:
-          "Work unit `zeta` is Integrating with a live `Depends On` edge to `origin`. "
+          "Design unit `zeta` is Integrating with a live `Depends On` edge to `origin`. "
           + "Coordinate before transforming the origin; this transform will not mutate that dependent.",
       },
     ]);

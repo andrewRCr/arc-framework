@@ -252,7 +252,7 @@ export function projectEffectiveCandidateCurrentness(
         input.durableBaselineTarget.subject,
         input.currentTarget.subject,
       ),
-      nextAction: "Run full work-unit verification to establish a new Candidate lineage root.",
+      nextAction: "Run full design-unit verification to establish a new Candidate lineage root.",
     };
   }
   return input;

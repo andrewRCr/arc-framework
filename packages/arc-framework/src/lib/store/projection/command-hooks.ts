@@ -43,6 +43,7 @@ export function registerProjectionHooks(program: Command, options: ProjectionHoo
     const saving = action.parent === program && action.name() === "save";
     input = { ...bound, mint: bound.mint ?? options.mint, mode: saving ? "save" : "write-back", resolve: saving ? action.opts<{ resolve?: string }>().resolve : undefined,
       skipProjection: program.opts<{ skipProjection?: boolean }>().skipProjection === true,
+      rebuildProjection: program.opts<{ rebuildProjection?: boolean }>().rebuildProjection === true,
       ...(trackedState === null ? {} : { trackedState }) };
     await startProjection(input);
     bindSpawnMaterialization(input);

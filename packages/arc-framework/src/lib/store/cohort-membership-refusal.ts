@@ -8,6 +8,7 @@ export function memberCohortReadRefusal(member: StoreRecord, refusal: StoreRefus
   if (refusal.code !== "not-found") return refusal;
   const owner = member.reference.owner, cohort = ParsedMetaRecordSchema.parse(member.fields).cohort;
   const identity = `${owner.name}${owner.type !== "person" && owner.uid !== undefined ? ` (UID ${owner.uid})` : ""}`;
-  return { ...refusal, condition: `Work unit ${identity} has Cohort ${JSON.stringify(cohort)}, naming a missing cohort document.`,
+  return { ...refusal,
+    condition: `Design unit ${identity} has Cohort ${JSON.stringify(cohort)}, naming a missing cohort document.`,
     remedy: { text: "Have its owner clear Cohort or re-point it to an existing cohort's current path, then retry the command." } };
 }

@@ -7,7 +7,7 @@ import { assertSchemaAccepts, assertSchemaRefuses } from "../../helpers/schema-a
 const action = { text: "git pull --ff-only", argv: ["git", "pull", "--ff-only"] };
 const then = { kind: "recompile", argv: ["arc", "agenda", "session-init", "--json"] };
 const steps = [
-  { type: "read", path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" }, bytes: 7_401, group: 0 },
+  { type: "read", path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" }, bytes: 7_401, group: 0 },
   { type: "exec", id: "worktree:pull", actions: [action], then },
   { type: "offer", id: "worktree:pull", ask: "orientation", text: "Pull the worktree?", choices: [{ kind: "bare", label: "Skip" }] },
   { type: "fragment", target: { kind: "method", name: "read-load-set" }, args: { identity: null } },

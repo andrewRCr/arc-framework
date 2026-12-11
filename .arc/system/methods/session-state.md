@@ -1,6 +1,6 @@
 ---
 name: session-state
-description: Read and write session state across handoffs through the work unit's stored meta and personal records
+description: Read and write session state across handoffs through the design unit's stored meta and personal records
 override-active: false
 ---
 
@@ -19,8 +19,8 @@ override-active: false
 
 Read/write session state at session boundaries:
 
-- **The work unit's meta** — its stored record, projected into the work unit's checkout. The `**State:**` field is the
-  load-bearing lifecycle marker; see the meta file template for the full field set. Its handoff — `Next Action`, an
+- **The design unit's meta** — its stored record, projected into the design unit's checkout. The `**State:**` field is
+  the load-bearing lifecycle marker; see the meta file template for the full field set. Its handoff — `Next Action`, an
   optional `Session Type`, and the `## Session Context` section of personal working context — is written whole at
   handoff by `arc handoff write`, which records `State at Handoff` and `Commit at Handoff` itself.
 - **Personal records** (`user/{identity}/`) — `WORKING-MEMORY.md` and the personal inbox, stored under the person's

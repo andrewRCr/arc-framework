@@ -162,7 +162,7 @@ export function formatVerbCandidates(verb: Verb, candidates: readonly VerbCandid
   const usage = `usage \`arc ${verb} <slug>\``;
   if (candidates.length === 0) {
     const states = validFromStates(verb).map(stateLabel).join(" / ");
-    return `No ${states} work unit to ${verb} · ${usage}`;
+    return `No ${states} design unit to ${verb} · ${usage}`;
   }
   const bySlug = (a: VerbCandidate, b: VerbCandidate): number => a.slug.localeCompare(b.slug);
   const groups: string[] = [];

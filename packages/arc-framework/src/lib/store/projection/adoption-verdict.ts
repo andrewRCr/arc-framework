@@ -54,7 +54,7 @@ export async function inspectProjectionAdoption(root: AdoptionObservationRoot, p
       ...(existing.refusal.code === "not-found" ? {} : { readFailure: true as const }) };
   }
   if (reference.kind === "work-item/meta") return { kind: "refused", stat, mark: {
-    reason: "New work-unit metadata must be created through arc stub.",
+    reason: "New design-unit metadata must be created through arc stub.",
     remedy: { text: `Create the stub in its backlog folder with arc stub, then run arc save from ${root.checkout}.` },
   } };
   const text = bytes.toString("utf8"), markdown = path.endsWith(".md");

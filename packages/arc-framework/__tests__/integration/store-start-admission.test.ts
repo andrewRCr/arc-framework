@@ -119,7 +119,7 @@ it.each(["spawn", "here", "derived"] as const)("%s failure preserves the in-flig
   const result = await repairCli(h, ["start", ...(mode === "derived" ? [] : ["occupied"]), "--new", ...(mode === "spawn" ? [] : ["--here"])], { store: h.store });
   expect(result.exitCode).toBe(1);
   expect(result.stdout + result.stderr).toContain("Depends On edges in `dependent`");
-  expect(result.stdout + result.stderr).toContain("arc wu reconcile --apply");
+  expect(result.stdout + result.stderr).toContain("arc design-unit reconcile --apply");
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(await readWorktreeMarker(h.cwd)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);

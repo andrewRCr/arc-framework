@@ -25,6 +25,8 @@ export interface HeldProjectionRefresh {
   readonly configuration: ProjectionConfiguration;
   readonly evidence?: ProjectionProtectionEvidence;
   readonly refused: (reason: string, remedy: string) => void;
+  /** Lay current state without replaying the saved window. */
+  readonly rebuild?: true;
 }
 
 /** Check the root's ignore rules, then reproject and refresh its held index to the version for the caller to commit. */
@@ -39,5 +41,5 @@ export async function refreshHeldProjectionRoot(input: HeldProjectionRefresh): P
   if (ignores.kind === "refused") input.refused(ignores.reason, ignores.remedy);
   loadProjectionGroups(index, "walked");
   if (needsProjectionReprojection(root, index)) index = await root.reproject?.({ source, version, index, evidence }) ?? index;
-  return await root.refresh?.({ source, version, index, evidence, publication: "caller" }) ?? index;
+  return await root.refresh?.({ source, version, index, evidence, publication: "caller", ...input.rebuild && { rebuild: true } }) ?? index;
 }

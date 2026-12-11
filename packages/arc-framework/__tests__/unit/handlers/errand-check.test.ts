@@ -146,7 +146,7 @@ describe("handleErrandCheck", () => {
     expect(JSON.parse(output)).toMatchObject({
       state: "refused",
       nextAction: "stop",
-      reason: expect.stringContaining("Malformed USER-INBOX entry heading"),
+      reason: expect.stringContaining("Malformed INBOX.USER entry heading"),
       retryCommand: "arc errand next --json",
     });
   });

@@ -42,7 +42,7 @@ it("renders a native owner-selection refusal and reports the boundary after repa
   };
   expect(JSON.parse(await h.run(true))).toMatchObject({ status: "refused", refusal: {
     code: "invalid-input", condition: expect.stringContaining("another"),
-    remedy: { text: "Name work unit `another`, or run the command from `example`'s checkout." } } });
+    remedy: { text: "Name design unit `another`, or run the command from `example`'s checkout." } } });
   h.store.read = read;
   process.exitCode = undefined;
   expect(JSON.parse(await h.run(true))).toMatchObject({ state: "integrating", integrationBoundary: h.boundary });

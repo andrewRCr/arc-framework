@@ -95,7 +95,7 @@ it("interprets a leading exclamation mark as an exclusion", async () => {
   expect(result.paths.map(entry => entry.path).sort()).toEqual(["root.ts", "other/c.ts", "CAPS.ts", "name\n.ts"].sort());
 });
 
-const explicitPaths = [...files, ".arc/active/current/meta-unit.md", ".arc/user/alice/USER-INBOX.md",
+const explicitPaths = [...files, ".arc/active/current/meta-unit.md", ".arc/user/alice/INBOX.USER.md",
   ".arc/completed/meta-old.md", "space name.md", "[literal].md", ":(glob)*.md"];
 const raw = createExecaRawGitExec();
 

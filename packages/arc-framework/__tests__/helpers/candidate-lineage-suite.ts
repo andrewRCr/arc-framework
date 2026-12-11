@@ -1279,7 +1279,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     expect(JSON.parse(mislocated.stdout)).toMatchObject({
       error: {
         code: "corrupt-state",
-        message: expect.stringContaining("active work-unit checkout"),
+        message: expect.stringContaining("active design-unit checkout"),
       },
     });
 
@@ -2181,7 +2181,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     const response = await runArcWithStdin(["review", "respond", "-"], root, responseStdin);
     expect(response.exitCode).not.toBe(0);
     expect(JSON.parse(response.stdout)).toMatchObject({
-      error: { message: "a verified fix requires a work unit carrying the reviewed managed Candidate record" },
+      error: { message: "a verified fix requires a design unit carrying the reviewed managed Candidate record" },
     });
     expect(await readCandidateVersioned(root)).toEqual(recordBefore);
     expect(await git(root, ["diff", "--cached", "--name-only"])).toBe("");
@@ -2227,7 +2227,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     const cleanResponse = await runArcWithStdin(["review", "respond", "-"], root, responseStdin);
     expect(cleanResponse.exitCode).not.toBe(0);
     expect(JSON.parse(cleanResponse.stdout)).toMatchObject({
-      error: { message: "a verified fix requires a work unit carrying the reviewed managed Candidate record" },
+      error: { message: "a verified fix requires a design unit carrying the reviewed managed Candidate record" },
     });
     expect(await readFile(candidateFile, "utf8")).toBe(candidateBefore);
     expect(await git(root, ["status", "--short", "--", candidatePath])).toBe("");
@@ -2300,7 +2300,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       );
       expect(refused.exitCode).not.toBe(0);
       expect(JSON.parse(refused.stdout)).toMatchObject({
-        error: { message: "a verified fix requires a work unit carrying the reviewed managed Candidate record" },
+        error: { message: "a verified fix requires a design unit carrying the reviewed managed Candidate record" },
       });
       expect(await readHeld()).toEqual(candidateBefore);
       expect(await git(carrier, ["diff", "--cached", "--name-only", "--", candidatePath])).toBe("");

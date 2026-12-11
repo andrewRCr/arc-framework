@@ -51,7 +51,7 @@ it("refuses a missing stored task list and reads it after restoration", async ()
     offBranch: true,
     refusal: {
       ...missing.refusal,
-      condition: "The task-list record for work unit `example` is missing.",
+      condition: "The task-list record for design unit `example` is missing.",
       remedy: { text: "Restore or recreate the task list for `example`, then retry." },
     },
   });

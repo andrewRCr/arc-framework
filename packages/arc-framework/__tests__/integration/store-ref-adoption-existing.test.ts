@@ -278,7 +278,7 @@ it.each([
 
 it("holds a project inbox until its unique project identity is established, then adopts the same bytes into that namespace", async () => {
   const { f, projected } = await createAdoptionFixture();
-  const path = ".arc/backlog/ATOMIC-INBOX.md", content = `## Inbox\n\n${entry("12345678", "Concern", "Project authored prose")}\n`;
+  const path = ".arc/backlog/INBOX.PROJECT.md", content = `## Inbox\n\n${entry("12345678", "Concern", "Project authored prose")}\n`;
   await writeFile(join(f.root, path), content);
   const before = success(await f.store.version());
   await startProjection({ store: f.store, checkout: f.root });

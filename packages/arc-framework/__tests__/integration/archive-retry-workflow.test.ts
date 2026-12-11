@@ -27,14 +27,14 @@ it("routes a Shipped final member back to archive when publication still needs a
   remote.condition = "available";
   expect(await archive()).toMatchObject({ status: "archived", cohortSwept: expect.stringContaining("cohort-group") });
 
-  const workflow = await readFile(resolve(import.meta.dirname, "../../arc/system/workflows/arc/work-unit-lifecycle/archive-work-unit.md"), "utf8");
+  const workflow = await readFile(resolve(import.meta.dirname, "../../arc/system/workflows/arc/design-unit-lifecycle/archive-design-unit.md"), "utf8");
   const gate = workflow.split(/^### 1\).*$/mu)[1]?.split(/^### /mu)[0];
   expect(gate, "The archive entry gate must admit a Shipped work unit with a pending archive retry").toMatch(/\bshipped\b/iu);
   expect(gate).toMatch(/completed/iu);
   expect(workflow).toMatch(/(?:skip|already)[^.]*`## Closeout`/iu);
 
   const integration = await readFile(resolve(import.meta.dirname,
-    "../../arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8");
+    "../../arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8");
   const resume = integration.split("\n").find(line => line.includes("`shipped` in `completed`; `open`"));
   const dispatch = resume?.split("|")[3]?.trim();
   expect(dispatch).toMatch(/^(?:Step 8|archive recovery).*\bthen Step 10\b/iu);

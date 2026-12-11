@@ -125,7 +125,7 @@ async function decomposedProvider(ctx: DecomposeContext, slug: string): Promise<
 
 function originEdgeRepair(origin: StoreRecord): string {
   const name = origin.reference.owner.name;
-  const settle = origin.placement?.kind === "active" ? `Run ${renderV3DecomposeArgv(["arc", "wu", "reconcile", "--apply"])} from ${name}'s checkout`
+  const settle = origin.placement?.kind === "active" ? `Run ${renderV3DecomposeArgv(["arc", "design-unit", "reconcile", "--apply"])} from ${name}'s checkout`
     : "Edit the origin's Depends On through write-back";
   return `${settle} to settle its original provider edge first. Then generate a fresh starter with ${renderV3DecomposeArgv(["arc", "decompose", name, "--preflight"])}, or revise a stored cut with ${renderV3DecomposeArgv(decomposeReviseArgv(name, { cutMapPath: "<cut-map>" }))}.`;
 }

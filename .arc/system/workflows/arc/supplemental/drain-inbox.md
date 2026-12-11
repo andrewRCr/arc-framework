@@ -9,7 +9,7 @@ arc:
 
 # Workflow: Drain Inbox
 
-Routing body for the `arc-housekeep` skill, and the shared logic the `session-handoff` between-WUs path
+Routing body for the `arc-housekeep` skill, and the shared logic the `session-handoff` path between design units
 dispatches — one workflow, two doors. It reads the personal inbox and, in a **gated, phased** pass, classifies each
 entry, **confirms the routing plan before any write**, routes every entry to its authoritative home, and hands any
 committed atomic execution to `run-errand` — leaving the personal inbox with **no un-triaged entries**.
@@ -25,10 +25,10 @@ Every routing write is a store write from the checkout the drain runs in, carrie
 
 ## When This Workflow Applies
 
-- **Between work units** (the primary sweep) — the natural moment to clear captures.
-- **Mid-WU on demand** — invoked deliberately, from the checkout in hand, to clear accumulated captures without
-  waiting for the next between-WUs boundary. Let captures stack before a mid-WU sweep rather than thrashing the
-  drain per item.
+- **Between design units** (the primary sweep) — the natural moment to clear captures.
+- **During a design unit, on demand** — invoked deliberately, from the checkout in hand, to clear accumulated captures
+  without waiting for the next gap between design units. Let captures stack before sweeping during the design unit
+  rather than thrashing the drain per item.
 
 ## Drain steps
 
@@ -91,7 +91,7 @@ route-discovered-work:
   the record floor regardless of capture-time character, and validate coupling and scope boundaries. `WU_Target`
   is the first candidate to check, never a destination decided by existence. Retain any unclear Errand pair with
   all four record answers for the Owner at § 3.
-- **Started targets.** A gate-confirmed `hold` into a started work unit moves into its inbound list like any other
+- **Started targets.** A gate-confirmed `hold` into a started design unit moves into its inbound list like any other
   `hold`, and its owner takes it up there. For a live target, draft the message that points its session at the
   routed entry for the plan. A failed or ambiguous status lookup stops with its diagnostic, never with a
   checkout-local path guess.
@@ -99,7 +99,7 @@ route-discovered-work:
   in this drain. Route the entry according to the answer in § 4 of the same drain.
 - **Group by concern.** Consolidate `new-stub` outcomes sharing one logical concern into one stub, and propose the
   grouping with its rationale. Entry count alone never establishes concern identity.
-- **Commitment (new stubs).** Propose `provisional` unless the Owner commits to sequencing the work unit at § 3,
+- **Commitment (new stubs).** Propose `provisional` unless the Owner commits to sequencing the design unit at § 3,
   which warrants `planned`. Commitment is distinct from maturity; the Owner decides.
 - **Execute-now bias.** For an `errand` outcome, prefer execute-now when it is a quick win cheaper than routing
   plus a later session. If this session cannot carry it, defer or propose fresh-session execution through § 5.
@@ -169,14 +169,14 @@ Resume from the remaining listed parts after the remedy completes the move or ma
   additive, on-topic note into the stub's draft, saved with `arc save`; otherwise it moves the entry into the stub's
   inbound list with its `_Shapes:_`. The owner folds or dispositions every inbound entry before the draft is ready,
   at drafting's readiness exit and spec entry; the drain never performs that owner's pass.
-- **Started-target home** — a gate-confirmed `hold` into a started work unit moves into its inbound list the same
+- **Started-target home** — a gate-confirmed `hold` into a started design unit moves into its inbound list the same
   way. Once the writes are done, send each confirmed message to a live target, or hand it to the Owner to relay as
   the turn's last act.
 - **New stub** — carry out a `new-stub` outcome, or one grouped set sharing a concern, through `arc stub` at the
   confirmed commitment level, with the minted design the binding names. A provisional stub carries no design
   authority.
 - **Homeless atomic — defer** — every deferred `errand` outcome takes this route; an Errand-shaped concern has no
-  work-unit home. Move it to the project inbox (`--to project`) under `pm.mode: arc-in-git`, which is atomic-only;
+  design-unit home. Move it to the project inbox (`--to project`) under `pm.mode: arc-in-git`, which is atomic-only;
   follow the project's convention otherwise.
 - **Retain (escape-hatch)** — the user can explicitly keep an atomic in the personal inbox to defer routing or
   execute it soon. **Never the default, never agent-suggested.** ARC accepts personal inbox writes only from the
@@ -190,7 +190,7 @@ Resume from the remaining listed parts after the remedy completes the move or ma
 **Picked-stub re-triage.** Carry out the confirmed outcomes over the stub's inbound list:
 
 - `dismiss` removes the held entry.
-- `hold <other>` moves it to another work unit's inbound list with its `_Shapes:_`.
+- `hold <other>` moves it to another design unit's inbound list with its `_Shapes:_`.
 - `new-stub` takes the new-stub route above and removes the old entry.
 - `errand` takes the homeless-atomic route, moving the old entry.
 - `hold <host>` keeps the entry or leaves the saved split residual in place. For a split in another person's stub,

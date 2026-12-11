@@ -5,7 +5,7 @@ import type { LanePolicyConfig } from "../policy/lane-policy-config.js";
 /** Missing subject context for a policy request that needs native producer or lane-history evidence. */
 export class ReviewPolicyContextError extends Error {
   readonly code = "invalid-input" as const;
-  readonly correction = "Use the owning work-unit or Errand checkout, restore its branch link or claim if missing, "
+  readonly correction = "Use the owning work-item checkout, restore its branch link or claim if missing, "
     + "and retry the same request.";
 
   /** Preserve a repairable command refusal without selecting a different work item. */

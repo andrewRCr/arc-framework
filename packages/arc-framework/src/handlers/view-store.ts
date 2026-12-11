@@ -52,8 +52,9 @@ export async function resolveStoreAmbientViewTarget(input: { cwd: string; store:
   }
   const candidates = current.status === "ambiguous"
     ? [`Candidates: ${current.candidates.map(candidate => JSON.stringify(candidate.reference)).join(", ")}.`] : [];
-  return { status: "unavailable", message: ["No work-unit claim resolved for this checkout.", ...current.warnings, ...candidates,
-    "Use arc view <kind> --for <slug> to open a work unit's artifacts."].join(" ") };
+  return { status: "unavailable", message: ["No design-unit claim resolved for this checkout.",
+    ...current.warnings, ...candidates,
+    "Use arc view <kind> --for <slug> to open a design unit's artifacts."].join(" ") };
 }
 
 
@@ -97,7 +98,7 @@ function ownRecord(kind: KindId, artifact: WorkUnitArtifactKind): StoreViewSelec
 }
 async function readPrimary(input: StoreViewSelectionInput): Promise<StoreRecord | null> {
   const source = input.request.target?.artifactSource;
-  if (source?.kind !== "store") throw new Error("A store-backed work-unit target is required.");
+  if (source?.kind !== "store") throw new Error("A store-backed design-unit target is required.");
   return readRecord(input.store, source.reference);
 }
 function metaFields(record: StoreRecord) {

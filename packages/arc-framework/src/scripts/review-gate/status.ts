@@ -786,7 +786,7 @@ export function composeDeliveryReviewObligation(input: {
     return {
       ...discharge,
       discharged: true,
-      detail: "The Work Unit Owner accepted the standard-review terminus for this exact delivery-member head.",
+      detail: "The Design Unit Owner accepted the standard-review terminus for this exact delivery-member head.",
       nextSource: null,
     };
   });
@@ -1463,7 +1463,7 @@ export async function resolveReviewStatus(
         nextAction: "rerun-checkpoint",
         ...(workUnit === undefined
           ? {
-              terminalExplanation: "The target-only status request cannot identify a work unit for checkpoint rerun.",
+              terminalExplanation: "The target-only status request cannot identify a design unit for checkpoint rerun.",
             }
           : { checkpointAction: { command: "rerun-checkpoint", workUnit } }),
       };

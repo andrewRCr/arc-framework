@@ -51,7 +51,7 @@ async function resolveTarget(store: Store, entries: readonly LifecycleEntry[], d
   const reference = lookup.result.reference;
   if (reference.kind !== "work-item/meta") return { kind: "holder", reference };
   const entry = entries.find(candidate => sameReference(candidate.reference, reference));
-  if (entry === undefined) throw new Error("Resolved work unit is absent from the complete lifecycle inventory");
+  if (entry === undefined) throw new Error("Resolved design unit is absent from the complete lifecycle inventory");
   return classifyEntry(entry, dependent);
 }
 

@@ -81,7 +81,7 @@ const RAW_STATE_MODULES = [
  * Presentation names and path fragments of ARC surfaces, which only the layout resolver spells. The meta filename
  * prefix leaves aside a whole kebab-case code such as `meta-read-failed`, which names no file.
  */
-const SURFACE_NAME = /USER-INBOX|ATOMIC-INBOX|ROADMAP|STATUS\.USER|\.arc\/active\/|(?:^|[/^])meta-(?![a-z0-9]+(?:-[a-z0-9]+)*$)/u;
+const SURFACE_NAME = /USER-INBOX|ATOMIC-INBOX|INBOX\.USER|INBOX\.PROJECT|ROADMAP|STATUS\.USER|\.arc\/active\/|(?:^|[/^])meta-(?![a-z0-9]+(?:-[a-z0-9]+)*$)/u;
 
 /**
  * Layout address kinds naming work-unit state: the records a work item or cohort owns, and the containers and placement

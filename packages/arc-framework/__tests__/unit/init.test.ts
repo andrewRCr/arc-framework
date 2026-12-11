@@ -194,7 +194,7 @@ describe("shipped install claims", () => {
   it("ships every planning method required by the installed authoring workflows", async () => {
     const { installed } = await resolvePackagedInstall();
     const files = installed.map(({ templatePath }) => templatePath);
-    expect(files).toContain("system/methods/classify-work-unit.md");
+    expect(files).toContain("system/methods/classify-design-unit.md");
     expect(files).toContain("system/methods/route-discovered-work.md");
     expect(files).toContain("system/methods/assess-boundary-fit.md");
     expect(files).not.toContain("system/methods/assess-cohort-fit.md");
@@ -222,7 +222,7 @@ describe("shipped install claims", () => {
             templatePath: `system/methods/${name}.md`, classification: "Configurable",
           }));
           expect(installed).not.toContainEqual(expect.objectContaining({
-            templatePath: "reference/templates/arc/work-unit/template-pull-request.md",
+            templatePath: "reference/templates/arc/design-unit/template-pull-request.md",
           }));
         }
       }
@@ -252,7 +252,7 @@ describe("resolved package ownership", () => {
     expect(classifications.has("system/methods/assess-cohort-fit.md")).toBe(false);
     expect(classifications.get("system/methods/assess-draft-readiness.md")).toBe("Configurable");
     expect(classifications.get("system/methods/adversarial-review.md")).toBe("Configurable");
-    expect(classifications.get("system/methods/classify-work-unit.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/classify-design-unit.md")).toBe("Configurable");
     expect(classifications.get("system/methods/route-discovered-work.md")).toBe("Configurable");
     expect(classifications.get("system/methods/commit-format.md")).toBe("Configurable");
     expect(classifications.get("system/methods/design-audit.md")).toBe("Configurable");
@@ -262,7 +262,7 @@ describe("resolved package ownership", () => {
     expect(classifications.get("system/methods/spec-review.md")).toBe("Configurable");
     expect(classifications.get("system/methods/task-audit.md")).toBe("Configurable");
     expect(classifications.get("system/rules/DEV-RULES.PROJECT.md")).toBe("Configurable");
-    expect(classifications.get("reference/briefs/AGENT-BRIEF.PROJECT.template.md")).toBe("Configurable");
+    expect(classifications.get("reference/agent-briefs/AGENT-BRIEF.PROJECT.template.md")).toBe("Configurable");
     expect(classifications.get("reference/QUICK-REFERENCE.template.md")).toBe("Configurable");
   });
 
@@ -270,7 +270,7 @@ describe("resolved package ownership", () => {
     const { classifications } = await resolvePackagedInstall();
     expect(classifications.get("README.md")).toBe("Framework");
     expect(classifications.get("system/rules/DEV-RULES.ARC.md")).toBe("Framework");
-    expect(classifications.get("reference/briefs/AGENT-BRIEF.ARC.md")).toBe("Framework");
+    expect(classifications.get("reference/agent-briefs/AGENT-BRIEF.ARC.md")).toBe("Framework");
     expect(classifications.get("system/workflows/arc/process-task-loop.template.md")).toBe("Framework");
     expect(classifications.get("system/methods/README.md")).toBe("Framework");
   });
@@ -325,7 +325,7 @@ function userTemplateFiles(internalDir: string): Record<string, string> {
   return {
     [`${internalDir}/user/SESSION-NOTES.md`]: "# Session Notes\n",
     [`${internalDir}/user/WORKING-MEMORY.md`]: "# Working Memory\n",
-    [`${internalDir}/user/USER-INBOX.md`]: "# User Inbox\n",
+    [`${internalDir}/user/INBOX.USER.md`]: "# User Inbox\n",
   };
 }
 

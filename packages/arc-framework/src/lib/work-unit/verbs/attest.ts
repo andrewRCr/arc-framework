@@ -365,7 +365,7 @@ export async function runAttest(
           candidateId: currentness.candidateId,
           delta: currentness.delta,
           nextAction: "establish-new-root",
-          recommendedActionText: "Run full work-unit verification, then establish a new Candidate lineage root.",
+          recommendedActionText: "Run full design-unit verification, then establish a new Candidate lineage root.",
           continuation: projectCandidateReRootContinuation({
             name,
             candidateId: currentness.candidateId,
@@ -602,7 +602,7 @@ function scopedRefusal(input: ScopedRefusalInput): AttestResult {
         ? `Run ${input.requiredScope} convergence verification and supply a new evidence reference.`
       : input.reason === "verification-scope-insufficient"
         ? `Run full convergence verification; focused evidence cannot satisfy this Candidate subject.`
-        : "Run full work-unit verification before attesting a Candidate root or re-root.",
+        : "Run full design-unit verification before attesting a Candidate root or re-root.",
   });
 }
 

@@ -216,7 +216,7 @@ describe("handleStart — dispatch orchestration", () => {
   it("refuses the default path without a name — never dispatches", async () => {
     await handleStart(undefined, {}, makeTestContext());
 
-    expect(mockLog.error).toHaveBeenCalledWith(expect.stringMatching(/requires a work-unit name/i));
+    expect(mockLog.error).toHaveBeenCalledWith(expect.stringMatching(/requires a design-unit name/i));
     expect(process.exitCode).toBe(1);
     expect(mockResolveStartDispatch).not.toHaveBeenCalled();
   });
@@ -306,7 +306,7 @@ describe("handleStart — dispatch orchestration", () => {
     await handleStart("widget", { new: true }, makeTestContext());
 
     expect(mockLog.error)
-      .toHaveBeenCalledWith("could not completely expand remote work-unit candidates; retry `arc start`.");
+      .toHaveBeenCalledWith("could not completely expand remote design-unit candidates; retry `arc start`.");
     expect(process.exitCode).toBe(1);
     expect(mockResolveComposedLifecycleIndex).not.toHaveBeenCalled();
     expect(mockResolveStartDispatch).not.toHaveBeenCalled();

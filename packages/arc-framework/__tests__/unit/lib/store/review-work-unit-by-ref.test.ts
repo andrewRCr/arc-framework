@@ -36,14 +36,14 @@ async function linked(broken: { lookupAbsent?: true; ownerless?: true; branches?
 }
 
 it.each([
-  ["its metadata is missing", { lookupAbsent: true } as const, /linked work-unit metadata is missing/u,
-    "Restore the work unit's metadata, or repair its branch link, then retry."],
-  ["its metadata is incomplete", { ownerless: true } as const, /linked work-unit metadata is incomplete/u,
-    "Repair the work unit's metadata, then retry."],
+  ["its metadata is missing", { lookupAbsent: true } as const, /linked design-unit metadata is missing/u,
+    "Restore the design unit's metadata, or repair its branch link, then retry."],
+  ["its metadata is incomplete", { ownerless: true } as const, /linked design-unit metadata is incomplete/u,
+    "Repair the design unit's metadata, then retry."],
   ["two links name its branch", { branches: [link, { ...link, ref: "refs/heads/feat/example" }] },
-    /duplicate canonical local refs/u, "Repair the work unit's branch links, then retry."],
+    /duplicate canonical local refs/u, "Repair the design unit's branch links, then retry."],
   ["it links no branch here", { branches: [] }, /no branch link for feat\/example/u,
-    "Repair the work unit's branch links, then retry."],
+    "Repair the design unit's branch links, then retry."],
 ] as const)("refuses a linked work unit when %s as a typed selection, and resolves it after repair",
   async (_case, broken, condition, remedy) => {
     const { store, repair } = await linked(broken);

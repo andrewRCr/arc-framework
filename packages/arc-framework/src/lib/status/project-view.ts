@@ -844,7 +844,7 @@ interface DependencyEdgeClassification {
 /** Report an unsatisfied edge whose current target is no work unit. */
 export function missingDependencyWarning(dependent: string, dependency: string): ProjectReadinessWarning {
   return { code: "dangling-dependency", workUnit: dependent, dependency,
-    rendered: `\`${dependent}\` depends on missing work unit \`${dependency}\`; treating the edge as blocked.` };
+    rendered: `\`${dependent}\` depends on missing design unit \`${dependency}\`; treating the edge as blocked.` };
 }
 
 function classifyDependencyEdge(dependent: string, dependency: string, index: LifecycleIndex,
@@ -906,7 +906,7 @@ function elevatedDerivationWarnings(
       {
         code: "stale-location-unshipped",
         workUnit: warning.workUnit,
-        rendered: `${warning.rendered} Work unit \`${warning.workUnit}\` has not shipped; treating the view as degraded.`,
+        rendered: `${warning.rendered} Design unit \`${warning.workUnit}\` has not shipped; treating the view as degraded.`,
       },
     ];
   });
@@ -1118,18 +1118,18 @@ export function composeProjectReadinessViewResult(
     "",
     "## In Flight",
     "",
-    renderTier(active, PROJECT_IN_FLIGHT_COLUMNS, "_No work units in flight._"),
+    renderTier(active, PROJECT_IN_FLIGHT_COLUMNS, "_No design units in flight._"),
     "",
     "## Ready",
     "",
-    renderTier(ready, PROJECT_READINESS_COLUMNS, "_No ready work units._"),
+    renderTier(ready, PROJECT_READINESS_COLUMNS, "_No ready design units._"),
     "",
     "## Blocked",
     "",
   ];
 
   if (blockedGroups.size === 0) {
-    lines.push("_No blocked work units._", "");
+    lines.push("_No blocked design units._", "");
   } else {
     for (const depth of [...blockedGroups.keys()].sort((a, b) => a - b)) {
       lines.push(`### Depth ${depth}`, "", renderStatusTable(blockedGroups.get(depth) ?? [], PROJECT_READINESS_COLUMNS), "");

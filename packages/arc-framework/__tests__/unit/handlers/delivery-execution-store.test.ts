@@ -112,10 +112,10 @@ it("refuses an archived owner with no task kind and continues after restoration"
   if (missing.status !== "refused") throw new Error("Expected the missing task list to refuse.");
   expect(await h.run()).toMatchObject({
     status: "rejected",
-    reason: "The task-list record for work unit `example` is missing.",
+    reason: "The task-list record for design unit `example` is missing.",
     refusal: {
       ...missing.refusal,
-      condition: "The task-list record for work unit `example` is missing.",
+      condition: "The task-list record for design unit `example` is missing.",
       remedy: { text: "Restore or recreate the task list for `example`, then retry." },
     },
   });

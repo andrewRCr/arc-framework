@@ -285,7 +285,7 @@ describe("resolveViewArtifact", () => {
     });
     await expect(resolve("inbox", dependencies)).resolves.toMatchObject({
       status: "resolved",
-      path: "/primary/.arc/user/andrew/USER-INBOX.md",
+      path: "/primary/.arc/user/andrew/INBOX.USER.md",
     });
     expect(ambient).not.toHaveBeenCalled();
   });
@@ -294,14 +294,14 @@ describe("resolveViewArtifact", () => {
     await expect(resolve("inbox", deps(), { identity: null, project: true })).resolves.toEqual({
       status: "resolved",
       kind: "inbox",
-      path: "/repo/.arc/backlog/ATOMIC-INBOX.md",
+      path: "/repo/.arc/backlog/INBOX.PROJECT.md",
       workUnit: null,
     });
   });
 
   it.each([true, false])("resolves a decomposed native inbox root with existence %s", async (exists) => {
     const cwd = "/repo/cafe\u0301";
-    const path = join(cwd, ".arc", "backlog", "ATOMIC-INBOX.md");
+    const path = join(cwd, ".arc", "backlog", "INBOX.PROJECT.md");
     const dependencies = deps({ pathExists: async (candidate) => exists && candidate === path });
 
     await expect(resolveViewArtifact({ cwd, kind: "inbox", project: true, identity: null }, dependencies))

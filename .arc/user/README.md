@@ -8,7 +8,7 @@ the same whether you're working solo or on a team — each developer gets a `use
 **What belongs here:** working memory, personal task capture, freeform scratch notes, personal reference material —
 per-developer content that isn't the shared project's.
 
-Work-unit task lists, PRDs, and meta files are project-level records. ARC projects active work-unit records into
+Design-unit task lists, PRDs, and meta files are project-level records. ARC projects active design-unit records into
 `.arc/active/` and shares them with the team.
 
 ## How It Works
@@ -20,8 +20,8 @@ initial setup). ARC projects only the current identity's personal records into `
 user/
 ├── README.md                    # This file (tracked)
 └── andrew/                      # Your personal workspace
-    ├── WORKING-MEMORY.md        # Cross-work-unit context, reviewed at each handoff
-    ├── USER-INBOX.md            # Personal task capture, read with `arc inbox personal`
+    ├── WORKING-MEMORY.md        # Context that spans design units, reviewed at each handoff
+    ├── INBOX.USER.md            # Personal task capture, read with `arc inbox personal`
     └── scratch/                 # Your own files
 ```
 
@@ -31,29 +31,29 @@ The checkout layout is the same for solo and team projects. Add team members wit
 
 | Location           | Contains                                            | Ownership                         |
 | ------------------ | --------------------------------------------------- | --------------------------------- |
-| `active/`          | Task lists, PRDs, meta files, work unit artifacts   | Project-level — shared, projected |
+| `active/`          | Task lists, PRDs, meta files, design-unit artifacts | Project-level — shared, projected |
 | `backlog/`         | Backlog stubs and drafts                            | Project-level — shared, projected |
 | `user/{identity}/` | Working memory, personal captures, `scratch/` files | Personal — one developer          |
 
 **Why the separation:** each developer writes only their own personal records, so personal content never conflicts
 between developers. Project-level planning records stay in their shared locations where the whole team can see them.
 
-**Common point of confusion:** task lists and work unit files are _project-level_. They live in
+**Common point of confusion:** task lists and other design-unit files are _project-level_. They live in
 `.arc/active/`, not in `user/{identity}/`.
 
 ## Framework Read Contract
 
 ARC manages these personal records during session lifecycle operations; everything you put in `scratch/` is freeform.
 
-| Record              | Read at                     | Purpose                                                    |
-| ------------------- | --------------------------- | ---------------------------------------------------------- |
-| `WORKING-MEMORY.md` | session-init                | Cross-work-unit constraints, each with its removal trigger |
-| Personal inbox      | `arc inbox personal`, drain | Deferred personal captures, drained by `arc-housekeep`     |
+| Record              | Read at                     | Purpose                                                           |
+| ------------------- | --------------------------- | ----------------------------------------------------------------- |
+| `WORKING-MEMORY.md` | session-init                | Constraints that span design units, each with its removal trigger |
+| Personal inbox      | `arc inbox personal`, drain | Deferred personal captures, drained by `arc-housekeep`            |
 
-Contributor session entry can also read a local `user/{identity}/active/meta-{name}.md`. Work-unit handoff
+Contributor session entry can also read a local `user/{identity}/active/meta-{name}.md`. Design-unit handoff
 requires a held store record, so a contributor with only local planning files follows the
-[between-work-units handoff][between-work-units]. Use the personal inbox for deferred work, working memory for
-approved cross-work-unit context, and `scratch/` for portable freeform planning notes.
+[handoff between design units][between-design-units]. Use the personal inbox for deferred work, working memory for
+approved context that spans design units, and `scratch/` for portable freeform planning notes.
 
 ## Personal Content
 
@@ -79,4 +79,4 @@ exist yet, so it never overwrites anyone's content.
 
 ---
 
-[between-work-units]: ../system/workflows/arc/session-lifecycle/session-handoff.md#between-wus-handoff-path
+[between-design-units]: ../system/workflows/arc/session-lifecycle/session-handoff.md#handoff-path-between-design-units

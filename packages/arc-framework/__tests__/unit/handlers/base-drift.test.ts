@@ -131,7 +131,7 @@ describe("base drift handler", () => {
     try {
       expect(await emitted()).toMatchObject({ verdict: "unavailable", unavailableReason: "locus-unavailable",
         detail: expect.stringContaining(refusal.message), continuation: { kind: "terminal-explanation",
-          terminalExplanation: "Repair the reported work-unit state, then rerun arc base drift." } });
+          terminalExplanation: "Repair the reported work-item state, then rerun arc base drift." } });
       expect(process.exitCode).toBe(1);
     } finally {
       process.exitCode = undefined;

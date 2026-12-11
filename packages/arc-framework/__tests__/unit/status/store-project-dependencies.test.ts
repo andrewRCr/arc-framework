@@ -118,7 +118,7 @@ it("reports why a decomposed edge drops while leaving it unsatisfied until recon
     dependencySatisfaction: "unsatisfied", unsatisfiedDependencies: ["origin"] });
   expect(result.warnings[0]).toMatchObject({ code: "dependency-retired", dependency: "origin" });
   expect(result.warnings[0]?.rendered).toMatch(/drop.*No longer needed/iu);
-  expect(result.warnings[0]?.rendered).toContain("arc wu reconcile --apply");
+  expect(result.warnings[0]?.rendered).toContain("arc design-unit reconcile --apply");
 });
 
 it("reports a decomposed origin's replacements and the dependent's reconciliation route", async () => {
@@ -129,7 +129,7 @@ it("reports a decomposed origin's replacements and the dependent's reconciliatio
   expect(result.warnings).toHaveLength(1);
   expect(result.warnings[0]).toMatchObject({ code: "dependency-retired", workUnit: "dependent", dependency: "origin" });
   expect(result.warnings[0]?.rendered).toMatch(/decompos.*origin.*member/iu);
-  expect(result.warnings[0]?.rendered).toContain("arc wu reconcile --apply");
+  expect(result.warnings[0]?.rendered).toContain("arc design-unit reconcile --apply");
   expect(result.warnings[0]?.rendered).toMatch(/checkout.*activat/iu);
 });
 
@@ -192,7 +192,7 @@ it("keeps a stub blocked on an abandoned origin and names its reconciliation", a
     dependencySatisfaction: "unsatisfied", unsatisfiedDependencies: ["origin"] });
   expect(result.warnings[0]).toMatchObject({ code: "dependency-retired", workUnit: "dependent", dependency: "origin" });
   expect(result.warnings[0]?.rendered).toMatch(/abandon.*origin/iu);
-  expect(result.warnings[0]?.rendered).toContain("arc wu reconcile --apply");
+  expect(result.warnings[0]?.rendered).toContain("arc design-unit reconcile --apply");
 });
 
 it("authenticates a retired origin's former slug through its primary history", async () => {

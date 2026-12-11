@@ -8,7 +8,7 @@ its designated remote. Code and project documentation follow the repository's br
 
 ## What the Store Holds
 
-The store is the authority for work-item state. It keeps work units and, under full protection, Errands, including
+The store is the authority for work-item state. It keeps design units and, under full protection, Errands, including
 their lifecycle placement, metas, task lists, drafts, specs, notes, companion documents, and inbound entries. Under
 partial protection an Errand has no stored record; its checkout's marker holds it. It also keeps cohorts and the
 project inbox, review records and evidence, the project registry and lineage, and personal records and claims.
@@ -68,33 +68,33 @@ ARC lays out ignored, untracked files in each checkout that holds a projection. 
 copies in several worktrees of a clone. ARC remembers the version each file came from so that saving a copy can
 account for edits made elsewhere. Leave the generated base stamp and notices in place when editing Markdown.
 
-- **Current work.** `.arc/active/current/` contains the in-flight item claimed by this checkout and, for a work unit,
+- **Current work.** `.arc/active/current/` contains the in-flight item claimed by this checkout and, for a design unit,
   copies of its live cohort documents. The project setting `layout.active` defaults to `nested`. `flat` puts
   the checkout's own item and its cohort copies directly in `.arc/active/`.
 - **Other in-flight work.** `.arc/active/in-flight/<slug>/` contains selected views of other active items.
   The Git setting `arc.inflightView` defaults to `mine`, which selects other items owned by the current identity.
-  `cohort` selects items in the current work unit's exact cohort, and `all` selects every other active item.
+  `cohort` selects items in the current design unit's exact cohort, and `all` selects every other active item.
   Add individual slugs with one `arc.inflightPin` entry per item.
-- **Backlog.** A work unit's folder is under `.arc/backlog/planned/` or `.arc/backlog/provisional/`, following any
+- **Backlog.** A design unit's folder is under `.arc/backlog/planned/` or `.arc/backlog/provisional/`, following any
   cohort path in its placement. Live cohort documents are under the planned backlog, and the project inbox is
-  `.arc/backlog/ATOMIC-INBOX.md`.
-- **Archive.** Completed work units are under `.arc/completed/<quarter>/<sequence>_<slug>/`. Cohort closeouts and
+  `.arc/backlog/INBOX.PROJECT.md`.
+- **Archive.** Completed design units are under `.arc/completed/<quarter>/<sequence>_<slug>/`. Cohort closeouts and
   archived Errand descriptions also appear under their quarter.
 - **Personal files.** The current identity's projected personal documents, including its inbox and working memory,
   live under `.arc/user/<identity>/`.
 
-The work item, identity, and checkout determine edit rights. For active work units, the owner edits the meta and task
+The work item, identity, and checkout determine edit rights. For active design units, the owner edits the meta and task
 list from the checkout that claims the unit. The owner can edit the unit's prose from another checkout that projects
 it. Planning work in the backlog can be edited by other identities. Inbound entries remain owner-editable. The
 project inbox and cohort documents are shared editing surfaces. Personal files are editable by their identity, and
 an Errand's description and inbound entries are editable by its owner wherever those files project. Managed fields
 and lifecycle transitions still follow their owning verbs. ARC rechecks rights when accepting a file's edits.
 
-Archive files are read-only when laid. A work-unit owner can correct its archived records. Use `arc edit <path>`
+Archive files are read-only when laid. A design-unit owner can correct its archived records. Use `arc edit <path>`
 to open one authorized file for correction in place. `arc save` returns the file to read-only once ARC has accepted
 its edit or verified that it is unchanged. If ARC cannot accept an opened file's edit, the edit can remain pending
 and the file can stay open. A full projection rebuild can clear the opening, so check the file's status if a rebuild
-interrupted a correction. For archive corrections, see [Archive Work Unit][archive-work-unit].
+interrupted a correction. For archive corrections, see [Archive Design Unit][archive-design-unit].
 
 Use `arc view --path` to find the selected artifact's file in this checkout. A record with no projected file can
 still be rendered by `arc view` when the artifact is available in the local store. `arc status` reports projection
@@ -122,7 +122,7 @@ publication is blocked. [Session Handoff][session-handoff] governs when the work
 
 ARC also pulls state during `arc init` and `arc join` as part of state remote setup, at session initialization when
 remote sync is enabled, and when a status view explicitly requests a fetch. `arc archive` attempts publication as
-part of recording a completed work unit and its cohort closeout. A local-only store continues to accept saves and
+part of recording a completed design unit and its cohort closeout. A local-only store continues to accept saves and
 skips state publication. A configured read source can still be fetched. An unanswered designation is reported as a
 choice to settle before publication proceeds.
 
@@ -155,14 +155,14 @@ performs no ARC save. Any edit that exists only in a deleted file can be lost. R
 store survive, and `arc sync` can lay their files out again in an eligible checkout.
 
 ARC normally locks worktrees it spawns, so a plain `git worktree remove` refuses while that lock is held. Use
-`arc teardown` for a work unit or the applicable Errand exit, `arc errand close`, `arc errand abandon`, or
+`arc teardown` for a design unit or the applicable Errand exit, `arc errand close`, `arc errand abandon`, or
 `arc errand leave`, so ARC can check and persist the projection before removal. Plain Git removal of an unlocked
 worktree, including one claimed in place, can discard ignored edits without taking them into the store. Forcing
 removal past the lock has the same risk. See [Concurrent Work][concurrent-work] for checkout ownership and exits.
 
 ---
 
-[archive-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/archive-work-unit.md
+[archive-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/archive-design-unit.md
 [concurrent-work]: strategy-concurrent-work.md
 [prepare-commits]: ../../../system/workflows/arc/supplemental/prepare-commits.md
 [project-config]: ../../../system/arc-config.yml

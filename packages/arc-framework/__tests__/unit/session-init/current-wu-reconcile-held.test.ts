@@ -22,7 +22,7 @@ it("accepts a held edge with its typed candidates and actionable repair", async 
     candidates: [target.reference], repair: { text: "Edit the edge to name the intended holder." } };
   expect(CurrentWuReconcileSessionResultSchema.safeParse({ ...result,
     dependency: { ...result.dependency, held: [held] }, status: "pending", recommendedAction: "surface",
-    recommendedCommand: ["arc", "wu", "reconcile", "dependent", "--json"], recommendedPromptText: "Inspect the held edge.",
+    recommendedCommand: ["arc", "design-unit", "reconcile", "dependent", "--json"], recommendedPromptText: "Inspect the held edge.",
   }).success).toBe(true);
 });
 
@@ -36,8 +36,8 @@ it("names held edges in the pending session prompt and offers inspection", async
     slug: "dependent", metaPath: "unused", checkoutPath,
   });
   expect(result).toMatchObject({ status: "pending", recommendedAction: "surface",
-    actions: [{ argv: ["arc", "wu", "reconcile", "dependent", "--json"] }],
-    recommendedCommand: ["arc", "wu", "reconcile", "dependent", "--json"],
+    actions: [{ argv: ["arc", "design-unit", "reconcile", "dependent", "--json"] }],
+    recommendedCommand: ["arc", "design-unit", "reconcile", "dependent", "--json"],
     dependency: { held: [{ edge: "target", cause: "tie" }] },
   });
   expect(result.recommendedPromptText).toContain("held dependency");

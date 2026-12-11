@@ -127,8 +127,8 @@ async function readIndexedOwners(input: BacklogOwnershipInput, container: WorkIt
     if (read.status === "refused") return { kind: "refused", mark: markStoreRefusal(read.refusal),
       ...(read.refusal.code === "not-found" ? {} : { readFailure: true as const }) };
     if (read.result.reference.kind !== "work-item/meta") return { kind: "refused", mark: {
-      reason: `Indexed metadata ${path} now names ${read.result.reference.kind}; its work-unit folder cannot be established.`,
-      remedy: { text: "Reproject the work item's current role, or move the new file into an established work-unit folder, then retry." },
+      reason: `Indexed metadata ${path} now names ${read.result.reference.kind}; its design-unit folder cannot be established.`,
+      remedy: { text: "Reproject the design unit's current role, or move the new file into an established design-unit folder, then retry." },
     } };
     owners.push({ kind: "owned", container, record: read.result });
   }

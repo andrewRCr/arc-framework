@@ -176,11 +176,13 @@ async function retainedInput(extension: "md" | "txt") {
   return { target, recorded: refreshed, current, kept, content };
 }
 
-it("keeps a claimed checkout with a missing index unobservable until a command rebuilds it", async () => {
+it.each(["missing", "other-format"] as const)("keeps a claimed checkout unobservable while its index is %s, until a command rebuilds it", async cause => {
   const target = await targetCheckout();
-  await rm(join(target.location.stateDir, PROJECTION_INDEX_FILE));
+  const path = join(target.location.stateDir, PROJECTION_INDEX_FILE);
+  if (cause === "missing") await rm(path);
+  else await writeFile(path, JSON.stringify({ ...JSON.parse(await readFile(path, "utf8")) as object, format: 3 }));
   const refused = await checkProjectionRemoval(target.checkout, target.context);
-  expect(refused).toMatchObject({ kind: "unobservable", detail: expect.stringContaining(target.checkout) });
+  expect(refused).toMatchObject({ kind: "unobservable", detail: expect.stringContaining(`${target.checkout} is ${cause}`) });
   const command = { checkout: target.checkout, store: target.h.store, ports: target.h.ports };
   expect(await startProjection(command)).toMatchObject({ kind: "ready" });
   await endProjection(command);

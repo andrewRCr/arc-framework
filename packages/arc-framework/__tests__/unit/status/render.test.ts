@@ -15,7 +15,7 @@ import type { StatusViewRow } from "../../../src/lib/status/render.js";
  * `.arc/user/{identity}/STATUS.USER.md` is rendered to this same shape.
  */
 const GOLDEN_IN_FLIGHT_MINE = [
-  "| Work unit           | State  | Class | Depends on | Cohort            |",
+  "| Design unit         | State  | Class | Depends on | Cohort            |",
   "| ------------------- | ------ | ----- | ---------- | ----------------- |",
   "| in-flight-awareness | Active | Heavy | —          | agile-parallelism |",
 ].join("\n");
@@ -51,12 +51,12 @@ describe("renderStatusTable", () => {
     ];
 
     const expected = [
-      "| Work unit | State    | Class | Priority | Depends on | Cohort |",
-      "| --------- | -------- | ----- | -------- | ---------- | ------ |",
-      "| alpha     | Active   | —     | P1       | dep-x      | ranger |",
-      "| bravo     | Planning | —     | P1       | —          | ranger |",
-      "| zulu      | Active   | —     | P3       | —          | ranger |",
-      "| yankee    | Active   | —     | P3       | —          | scout  |",
+      "| Design unit | State    | Class | Priority | Depends on | Cohort |",
+      "| ----------- | -------- | ----- | -------- | ---------- | ------ |",
+      "| alpha       | Active   | —     | P1       | dep-x      | ranger |",
+      "| bravo       | Planning | —     | P1       | —          | ranger |",
+      "| zulu        | Active   | —     | P3       | —          | ranger |",
+      "| yankee      | Active   | —     | P3       | —          | scout  |",
     ].join("\n");
 
     expect(renderStatusTable(slice, STATUS_USER_COLUMNS)).toBe(expected);
@@ -71,12 +71,12 @@ describe("renderStatusTable", () => {
     ];
 
     const expected = [
-      "| Work unit | State  | Class | Depends on | Cohort |",
-      "| --------- | ------ | ----- | ---------- | ------ |",
-      "| alpha     | Active | Heavy | —          | ranger |",
-      "| bravo     | Active | [TBD] | —          | ranger |",
-      "| charlie   | Active | Novel | —          | ranger |",
-      "| delta     | Active | —     | —          | ranger |",
+      "| Design unit | State  | Class | Depends on | Cohort |",
+      "| ----------- | ------ | ----- | ---------- | ------ |",
+      "| alpha       | Active | Heavy | —          | ranger |",
+      "| bravo       | Active | [TBD] | —          | ranger |",
+      "| charlie     | Active | Novel | —          | ranger |",
+      "| delta       | Active | —     | —          | ranger |",
     ].join("\n");
 
     // Priority is dropped (no row carries one), but Class renders regardless.
@@ -114,10 +114,10 @@ describe("renderStatusTable — ready column set", () => {
     ];
 
     const expected = [
-      "| Work unit | Class | Cohort |",
-      "| --------- | ----- | ------ |",
-      "| alpha     | Heavy | ranger |",
-      "| bravo     | [TBD] | —      |",
+      "| Design unit | Class | Cohort |",
+      "| ----------- | ----- | ------ |",
+      "| alpha       | Heavy | ranger |",
+      "| bravo       | [TBD] | —      |",
     ].join("\n");
 
     const table = renderStatusTable(slice, STATUS_USER_READY_COLUMNS);

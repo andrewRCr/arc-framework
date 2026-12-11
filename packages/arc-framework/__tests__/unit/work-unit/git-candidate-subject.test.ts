@@ -106,7 +106,7 @@ describe("Candidate subject classification", () => {
     const refs: Array<string | null> = [];
     const { exec, calls } = scriptGitExec([
       { match: ["merge-base", "--all", revision, BASE], responses: [{ stdout: `${BASE}\n` }] },
-      { match: ["diff", "--name-only", "-z", BASE, revision, "--"], responses: [{ stdout: "reviewed.txt\0" }] },
+      { match: ["diff", "--name-only", "--no-renames", "-z", BASE, revision, "--"], responses: [{ stdout: "reviewed.txt\0" }] },
     ]);
 
     const target = await collectSubject({
@@ -125,7 +125,7 @@ describe("Candidate subject classification", () => {
     expect(target.revision).toBe(revision);
     expect(calls.map((call) => call.args)).toEqual([
       ["merge-base", "--all", revision, BASE],
-      ["diff", "--name-only", "-z", BASE, revision, "--"],
+      ["diff", "--name-only", "--no-renames", "-z", BASE, revision, "--"],
     ]);
     expect(refs).toEqual([revision]);
   });
@@ -133,7 +133,7 @@ describe("Candidate subject classification", () => {
   it("collects the subject against an exact authoritative base revision", async () => {
     const { exec, calls } = scriptGitExec([
       { match: ["merge-base", "--all", HEAD, CURRENT_BASE], responses: [{ stdout: `${BASE}\n` }] },
-      { match: ["diff", "--name-only", "-z", BASE, HEAD, "--"], responses: [{ stdout: "reviewed.txt\0" }] },
+      { match: ["diff", "--name-only", "--no-renames", "-z", BASE, HEAD, "--"], responses: [{ stdout: "reviewed.txt\0" }] },
     ]);
 
     await collectSubject({

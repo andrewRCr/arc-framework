@@ -22,7 +22,8 @@ export async function retiredDestination(slug: string, absent: InboxRefusal, con
   if (z.uuid().safeParse(slug).success && lineage.kind === "rename") return failure("observation-incomplete", `Generation ${slug} has rename lineage but no current primary.`, "Restore its current work-item record, then retry the entry command.");
   const successors = lineage.successors.map((successor) => successor.name).join(", ");
   const remedy = lineage.kind === "decompose" ? `Route to an inbox or one of the cut's successors: ${successors}.`
-    : lineage.kind === "rename" ? `Use the current name ${successors}.` : "Route the entry to an inbox; this work item was abandoned.";
+    : lineage.kind === "rename" ? `Use the current name ${successors}.`
+      : "Route the entry to an inbox; this design unit was abandoned.";
   return failure("destination-refused", `${slug} was retired by ${lineage.kind === "decompose" ? "a cut" : lineage.kind}.`, remedy);
 }
 

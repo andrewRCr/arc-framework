@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
@@ -27,7 +27,7 @@ const cwd = isCodexHarness() ? resolveCodexExecutionCheckout(raw) ?? hookCwd : h
 
 try {
   reapExpiredRecoveryArtifacts();
-  const seedAttempt = runWithStaleBuildRepair("seed command", runSeedCommand);
+  const seedAttempt = await runWithStaleBuildRepair("seed command", runSeedCommand);
   if (isCodexHarness()) {
     if (seedAttempt.failure === null) {
       writeMarkerFromResult(seedAttempt.result);
@@ -56,42 +56,104 @@ function isCodexHarness() {
 // Skip projection: compaction must never take an agent's in-progress record edits into the store. They stay pending,
 // and the seed records them as dirty for recovery to compare.
 function runSeedCommand() {
-  return spawnSync(`${arcCommand} status --session-init --write-compaction-seed --json --skip-projection`, {
-    cwd,
-    env,
-    encoding: "utf8",
-    shell: true,
+  return runCommand(`${arcCommand} status --session-init --write-compaction-seed --json --skip-projection`, {
     stdio: ["ignore", "pipe", "pipe"],
     timeout: remainingTimeout(),
-    killSignal: "SIGKILL",
   });
 }
 
-function runWithStaleBuildRepair(label, run) {
-  let result = run();
+async function runWithStaleBuildRepair(label, run) {
+  let result = await run();
   if (!shouldRetryAfterBuild(result)) return { result, failure: null };
 
-  const build = spawnSync(staleBuildCommand, {
-    cwd,
-    env,
-    encoding: "utf8",
-    shell: true,
-    stdio: "ignore",
-    timeout: remainingTimeout(20_000),
-    killSignal: "SIGKILL",
-  });
+  const build = await runCommand(staleBuildCommand, { timeout: remainingTimeout(20_000) });
   if (build.status !== 0) {
     return { result, failure: commandFailureMessage("stale-build repair", build) };
   }
 
-  result = run();
+  result = await run();
   return hasStaleBuildWarning(result)
     ? { result, failure: `${label} remained stale after repair` }
     : { result, failure: null };
 }
 
+function runCommand(command, { stdio = "ignore", timeout }) {
+  const child = spawn(command, {
+    cwd,
+    env,
+    shell: true,
+    stdio,
+    windowsHide: true,
+    detached: process.platform !== "win32",
+  });
+
+  return new Promise((resolveResult) => {
+    let stdout = "";
+    let stderr = "";
+    let failure;
+    let closeTimer;
+    const timer = setTimeout(() => terminate(new Error("command timed out")), timeout);
+
+    // Close includes drained stdout/stderr. A descendant retaining a pipe still counts against the deadline.
+    child.once("close", finish);
+    child.once("error", (error) => {
+      failure ??= error;
+      finish(null, null);
+    });
+    child.stdout?.setEncoding("utf8").on("data", (chunk) => {
+      stdout = captureOutput(stdout, chunk);
+    });
+    child.stderr?.setEncoding("utf8").on("data", (chunk) => {
+      stderr = captureOutput(stderr, chunk);
+    });
+
+    function captureOutput(output, chunk) {
+      if (failure) return output;
+      const combined = output + chunk;
+      // Preserve spawnSync's 1 MiB per-stream output bound.
+      if (Buffer.byteLength(combined) <= 1024 * 1024) return combined;
+      terminate(new Error("command output exceeded 1 MiB"));
+      return output;
+    }
+
+    function terminate(error) {
+      failure = error;
+      clearTimeout(timer);
+      killProcessTree(child.pid);
+      closeTimer = setTimeout(() => finish(null, null), Math.max(0, Math.min(1_000, hookDeadline - Date.now())));
+    }
+
+    function finish(status, signal) {
+      clearTimeout(timer);
+      clearTimeout(closeTimer);
+      resolveResult({ status: failure ? null : status, signal, stdout, stderr, error: failure });
+    }
+  });
+}
+
+// Match SessionStart(compact): kill the POSIX process group or the Windows tree rooted at the shell.
+function killProcessTree(pid) {
+  if (pid === undefined) return;
+  try {
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], {
+        stdio: "ignore",
+        windowsHide: true,
+        timeout: 1_000,
+      });
+    } else {
+      process.kill(-pid, "SIGKILL");
+    }
+  } catch {
+    // Already gone.
+  }
+}
+
 function remainingTimeout(maximum = Number.POSITIVE_INFINITY) {
-  return Math.max(1, Math.min(maximum, hookDeadline - Date.now() - 250));
+  // A caller may shorten the PreCompact command budget without raising either default limit.
+  const requested = Number(process.env.ARC_HOOK_PRECOMPACT_TIMEOUT_MS);
+  const limit = Number.isInteger(requested) && requested > 0 ? Math.min(requested, maximum) : maximum;
+  return Math.max(1, Math.min(limit, hookDeadline - Date.now() - 250));
 }
 
 function shouldRetryAfterBuild(result) {

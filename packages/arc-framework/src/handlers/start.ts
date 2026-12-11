@@ -199,7 +199,7 @@ export async function handleStart(
   // A name is required for every other path — the dispatcher resolves against it
   // (and create-new has no current branch to derive one from).
   if (!wuName) {
-    p.log.error("`arc start <name>` requires a work-unit name (or `--here` to cold-start in place).");
+    p.log.error("`arc start <name>` requires a design-unit name (or `--here` to cold-start in place).");
     process.exitCode = 1;
     return;
   }
@@ -237,7 +237,7 @@ export async function handleStart(
     baseBranch: settings["branch.base"],
   });
   if (expandedInFlight.candidateExpansion.status !== "complete") {
-    p.log.error("could not completely expand remote work-unit candidates; retry `arc start`.");
+    p.log.error("could not completely expand remote design-unit candidates; retry `arc start`.");
     process.exitCode = 1;
     return;
   }
@@ -253,13 +253,13 @@ export async function handleStart(
   });
   const dispatch = resolveStartDispatch(composed.index, wuName, { create: input.new === true });
   if (input.from !== undefined && dispatch.arm !== "create-new") {
-    p.log.error("--from is only valid when starting a new work unit.");
+    p.log.error("--from is only valid when starting a new design unit.");
     process.exitCode = 1;
     return;
   }
   if (input.from !== undefined && dispatch.arm === "create-new" && input.here !== true) {
     p.log.error("--from requires an in-place start: run `arc start --here --from <seed>` "
-      + "from the checkout intended for the new work unit.");
+      + "from the checkout intended for the new design unit.");
     process.exitCode = 1;
     return;
   }
@@ -421,7 +421,7 @@ async function createNew(
   provenance: StartBaseProvenance,
 ): Promise<void> {
   const confirmation = await confirmStep(createNewPromptSite, ctx.interaction,
-    `Spawn a new worktree for work unit "${wuName}" on plan/${wuName}, then commit and push the start ceremony?`);
+    `Spawn a new worktree for design unit "${wuName}" on plan/${wuName}, then commit and push the start ceremony?`);
   if (confirmation.kind !== "answered" || !confirmation.value) {
     p.log.info("Create-new cancelled.");
     return;
@@ -449,10 +449,10 @@ async function createNew(
   const branch = r.branch;
   p.note(
     [
-      `Work unit: ${r.wuName}`,
-      `Branch:    ${branch}`,
-      `Worktree:  ${r.worktreePath}`,
-      `Meta:      ${materializeArcPath(r.worktreePath, projectActiveMetaPath(r.wuName))}`,
+      `Design unit: ${r.wuName}`,
+      `Branch:      ${branch}`,
+      `Worktree:    ${r.worktreePath}`,
+      `Meta:        ${materializeArcPath(r.worktreePath, projectActiveMetaPath(r.wuName))}`,
     ].join("\n"),
     "Spawned",
   );
@@ -676,7 +676,7 @@ async function graduate(
       return;
     }
     p.note(
-      [`Work unit: ${wuName}`, `Branch:    ${result.branch}`, `Meta:      ${result.metaPath}`].join("\n"),
+      [`Design unit: ${wuName}`, `Branch:      ${result.branch}`, `Meta:        ${result.metaPath}`].join("\n"),
       "Graduated (in place)",
     );
     reportAdvisories(result.outcome);
@@ -760,10 +760,10 @@ async function graduate(
 
   p.note(
     [
-      `Work unit: ${wuName}`,
-      `Branch:    ${result.branch}`,
-      ...(result.worktreePath === undefined ? [] : [`Worktree:  ${result.worktreePath}`]),
-      `Meta:      ${result.metaPath}`,
+      `Design unit: ${wuName}`,
+      `Branch:      ${result.branch}`,
+      ...(result.worktreePath === undefined ? [] : [`Worktree:    ${result.worktreePath}`]),
+      `Meta:        ${result.metaPath}`,
     ].join("\n"),
     "Graduated",
   );
@@ -829,13 +829,13 @@ async function resume(wuName: string, opts: StartOptions, ctx: ArmContext): Prom
   if (opts.here) {
     const { settings } = await readConfigSettings(ctx.cwd);
     const confirmation = await confirmStep(resumeHerePromptSite, ctx.interaction,
-      `Resume parked work unit "${wuName}" — re-attach its branch in this worktree (no spawn)?`);
+      `Resume parked design unit "${wuName}" — re-attach its branch in this worktree (no spawn)?`);
     if (confirmation.kind !== "answered" || !confirmation.value) {
       p.log.info("Resume cancelled.");
       return;
     }
     const result = await runWithInteractionProgress(ctx.interaction,
-      "Resuming parked work unit...",
+      "Resuming parked design unit...",
       "Resume complete.",
       () => runResume(
         {
@@ -859,11 +859,11 @@ async function resume(wuName: string, opts: StartOptions, ctx: ArmContext): Prom
       return;
     }
     p.note([
-      `Work unit: ${wuName}`,
-      `Meta:      ${result.metaPath}`,
+      `Design unit: ${wuName}`,
+      `Meta:        ${result.metaPath}`,
       "",
       `After the pointer removal lands, continue: git checkout ${result.branch} && `
-        + `arc wu reconcile ${wuName} --apply --json`,
+        + `arc design-unit reconcile ${wuName} --apply --json`,
     ].join("\n"), "Resumed (in place)");
     reportAdvisories(result.outcome);
     p.outro("Done.");
@@ -874,7 +874,7 @@ async function resume(wuName: string, opts: StartOptions, ctx: ArmContext): Prom
   if (config === null) return;
 
   const confirmation = await confirmStep(resumeWorktreePromptSite, ctx.interaction,
-    `Resume parked work unit "${wuName}" — re-attach its branch in a fresh worktree?`);
+    `Resume parked design unit "${wuName}" — re-attach its branch in a fresh worktree?`);
   if (confirmation.kind !== "answered" || !confirmation.value) {
     p.log.info("Resume cancelled.");
     return;
@@ -914,7 +914,7 @@ async function resume(wuName: string, opts: StartOptions, ctx: ArmContext): Prom
     return;
   }
 
-  p.note([`Work unit: ${wuName}`, `Meta:      ${result.metaPath}`].join("\n"), "Resumed");
+  p.note([`Design unit: ${wuName}`, `Meta:        ${result.metaPath}`].join("\n"), "Resumed");
   reportAdvisories(result.outcome);
   p.outro("Done.");
 }

@@ -27,12 +27,14 @@ export async function handleStoreAbandon(base: VerbBase, executor: ExecuteTransi
     const coordination = await integratingDependents(store, view.result.entries, read.result.reference.owner);
     p.note(["Remove the primary and retain its exact terminal branch links in one batch.",
       "Release or remove its checkout, then reap created refs; adopted refs are kept.",
-      ...coordination.map((dependent) => `Coordination: Integrating work unit ${dependent.reference.owner.name} depends on ${canonical}; coordinate its in-flight PR.`)].join("\n"), `Abandon ${canonical} — impact plan`);
+      ...coordination.map((dependent) => `Coordination: Integrating design unit ${dependent.reference.owner.name} `
+        + `depends on ${canonical}; coordinate its in-flight PR.`),
+    ].join("\n"), `Abandon ${canonical} — impact plan`);
     if (!confirmed) { refuse(`Refusing to abandon ${canonical} without --yes. Re-run with --yes to proceed.`); return; }
     const result = await runStoreAbandon({ executor, baseBranch, storeTeardown: createStoreTeardownContext(base, executor), removal: { exec: base.io.exec } }, { name: canonical, confirmed: true });
     if (result.status === "rejected") { refuse(result.reason, result.refusal, result.remedy); return; }
     for (const notice of result.notices ?? []) p.log.info(notice);
-    reportOutcome("Abandoned", [`Work unit: ${canonical}`], result.outcome);
+    reportOutcome("Abandoned", [`Design unit: ${canonical}`], result.outcome);
   } catch (error) { refuse(error instanceof Error ? error.message : String(error)); }
 }
 

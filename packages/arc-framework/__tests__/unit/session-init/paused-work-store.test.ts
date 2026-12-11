@@ -38,7 +38,7 @@ it.each(["current", "former"] as const)("names the repair for a %s-name tied pau
   if (tier === "former") await expect(result).rejects.toThrow("Name the intended holder by its current name: `first-current`, `second-current`.");
   else {
     const firstUid = boundWorkUnitSubject(first).uid, secondUid = boundWorkUnitSubject(second).uid;
-    await expect(result).rejects.toThrow(`Rename either work-unit holder: \`arc rename ${firstUid} <new-slug>\` or \`arc rename ${secondUid} <new-slug>\`.`);
+    await expect(result).rejects.toThrow(`Rename either design-unit holder: \`arc rename ${firstUid} <new-slug>\` or \`arc rename ${secondUid} <new-slug>\`.`);
   }
 });
 

@@ -1,12 +1,20 @@
 /** Plan a complete refresh after the saved source window becomes unavailable, preserving incomplete inventories. */
 import { sameReference } from "../identity.js";
+import type { StoreRecord } from "../read.js";
 import { retainUncertainProjectionPaths } from "./placement-evidence.js";
 import { desiredProjectionPaths } from "./desired-paths.js";
 import { loadProjectionGroups } from "./index-memory.js";
+import type { ProjectionIndex, RecordEntry } from "./index-schema.js";
 import { readProjectionInventory } from "./inventory.js";
+import { isArchivedPath } from "./paths.js";
 import type { ProjectionRefreshPlan, ProjectionRefreshPlanInput } from "./refresh-plan.js";
 
-/** Visit every persisted partition and remove an old path only under complete current listing evidence. */
+/**
+ * Visit every persisted partition and remove an old path only under complete current listing evidence. An archived file
+ * `arc edit` has not opened is visited only once its own record or open conflicts changed since it was laid, or an earlier
+ * command left it pending: any visit can take in an edit made without `arc edit`, then or at a later retry. `arc sync`
+ * restores such a file when it is missing.
+ */
 export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInput, "changes">): Promise<ProjectionRefreshPlan> {
   const { root, index } = input;
   loadProjectionGroups(index, "all");
@@ -22,5 +30,21 @@ export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInp
     removals.add(path);
   }
   retainUncertainProjectionPaths(index, desired, { paths, removals });
+  for (const [path, record] of desired.files) {
+    if (isArchivedPath(path) && isCurrent(index.entries[path], record)) paths.delete(path);
+  }
   return { paths, removals, unresolved: inventory.diagnostics.length > 0 || desired.unresolved, rebuild: true };
+}
+
+/** Whether an unopened entry holds this version of its record and these open conflicts, with nothing left to retry. */
+function isCurrent(entry: ProjectionIndex["entries"][string] | undefined, record: StoreRecord): boolean {
+  return entry?.kind === "record" && entry.opened !== true && !entry.pending && sameReference(entry.reference, record.reference)
+    && entry.base.version === record.version && holdsOpenConflicts(entry, record);
+}
+
+/** Whether the conflicts an entry records, drawn in its file or not, are exactly the record's open ones. */
+function holdsOpenConflicts(entry: RecordEntry, record: StoreRecord): boolean {
+  const held = [...entry.notices, ...entry.unshown, ...(entry.markers?.sets.flatMap(set => set.shows === "stored" ? [set.conflict] : []) ?? [])];
+  return held.every(reference => record.conflicts.some(open => sameReference(open, reference)))
+    && record.conflicts.every(open => held.some(reference => sameReference(open, reference)));
 }

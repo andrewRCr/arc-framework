@@ -721,7 +721,7 @@ export async function inspectDeliveryEntry(
     return {
       status: "not-applicable",
       nextAction: "continue-work-unit",
-      recommendedActionText: "Continue ordinary work-unit execution; no delivery candidate was selected.",
+      recommendedActionText: "Continue ordinary design-unit execution; no delivery candidate was selected.",
     };
   }
 
@@ -931,8 +931,8 @@ export async function inspectDeliveryEntry(
               },
             ],
             recommendedActionText:
-              `The work-unit branch carries ${candidate.terminalDelta.nonLifecyclePaths.length} path(s) outside `
-              + `this work unit's lifecycle artifacts while delivery member ${outstanding.deliverableId} is still `
+              `The design-unit branch carries ${candidate.terminalDelta.nonLifecyclePaths.length} path(s) outside `
+              + `this design unit's lifecycle artifacts while delivery member ${outstanding.deliverableId} is still `
               + "under review. Delivery entry attributes no content to a member, so both routes remain open: "
               + "complete Candidate verification closeout when the carried content belongs to the terminal member, "
               + `or resume the member correction with \`${MEMBER_CORRECTION_COMMAND}\` when it is that member's fix.`,

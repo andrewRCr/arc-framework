@@ -2887,7 +2887,7 @@ async function executeDeliveryCommand(
               affectedDeliverableIds: [authoringEntry.selectedDeliverableId],
               nextAction: "author-terminal" as const,
               recommendedActionText:
-                "Verify and commit the approved correction on the exact terminal work-unit branch, push that "
+                "Verify and commit the approved correction on the exact terminal design-unit branch, push that "
                 + "branch, then resume; no delivery member rewrite is required.",
             },
             authoring: {
@@ -4608,7 +4608,7 @@ async function executeDeliveryCommand(
       return {
         status: "refused",
         reason: "terminal-authoring-only",
-        recommendedActionText: "Author terminal corrections on the work-unit branch; do not publish a member ref.",
+        recommendedActionText: "Author terminal corrections on the design-unit branch; do not publish a member ref.",
       };
     }
     const [gitCommonDir, active] = await Promise.all([

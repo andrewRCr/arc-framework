@@ -2,7 +2,7 @@
 name: testing-standards
 description: Execution-time testing discipline applied when a task writes or modifies tests
 related:
-  - test-first
+  - test-sequencing
 override-active: false
 ---
 
@@ -13,7 +13,7 @@ override-active: false
 >
 > - **Contract:** Tests verify observable behavior through faithful boundaries, fail before they pass, and
 >   cover error and boundary paths.
-> - **Related:** [test-first](test-first.md) — the two methods partition the testing apparatus along the
+> - **Related:** [test-sequencing](test-sequencing.md) — the two methods partition the testing apparatus along the
 >   planning / execution seam, so overriding one should prompt review of the other.
 
 ## testing-standards.override

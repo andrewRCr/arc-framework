@@ -1,13 +1,13 @@
 ---
 purpose: >-
-  Shape the design draft — the first authoring stage — resolving planning depth and the work unit's Class before
+  Shape the design draft — the first authoring stage — resolving planning depth and the design unit's Class before
   spec creation.
 audience: collaborative (human and agent)
 arc:
   methods:
     - route-discovered-work
     - resolve-planning-depth
-    - classify-work-unit
+    - classify-design-unit
     - assess-boundary-fit
     - assess-draft-readiness
     - planning-review
@@ -38,15 +38,16 @@ as a backlog stub.
 
 **Session-init planning entry:** `stub` identifies the selected backlog stub.
 
-A draft belongs to a work unit and can only be saved as part of that unit's records. For a named idea, use
-`arc status <slug>` to check whether the work unit exists. If it does, continue to **Resolve depth & Class**.
-For an idea with no work unit yet, choose a route by WU-worthiness and **confirm with the developer** before acting:
+A draft belongs to a design unit and can only be saved as part of that unit's records. For a named idea, use
+`arc status <slug>` to check whether the design unit exists. If it does, continue to **Resolve depth & Class**.
+For an idea with no design unit yet, choose a route based on whether the idea warrants a design unit and **confirm with
+the developer** before acting:
 
-- **start now** — WU-worthy → `arc start <name> --new`, then draft in its checkout.
+- **start now** — warrants a design unit → `arc start <name> --new`, then draft in its checkout.
 - **stub** — defer → `arc stub <name>` with `--commitment provisional|planned` and `--priority`. For a planned
-  stub, resolve Class with [`classify-work-unit`][classify-work-unit] first and pass `--class <Class>`. Choose
+  stub, resolve Class with [`classify-design-unit`][classify-design-unit] first and pass `--class <Class>`. Choose
   `provisional` when Class is unresolved.
-- **errand** — atomic, off-work-unit → run it through the errand path, not a draft.
+- **errand** — atomic, outside any design unit → run it through the errand path, not a draft.
 
 **Stage pointer** — no entry write: the init scaffold seeds `Current Workflow = draft-design`, the stage this
 workflow opens.
@@ -54,19 +55,19 @@ workflow opens.
 ## Resolve depth & Class
 
 Make **one derivation-axis read** — the problem framing / origin plus a quick compose-vs-invent scan — then run
-[`resolve-planning-depth`][resolve-planning-depth] and [`classify-work-unit`][classify-work-unit] off it: one
+[`resolve-planning-depth`][resolve-planning-depth] and [`classify-design-unit`][classify-design-unit] off it: one
 read drives both, yielding this stage's **level** (`low` / `medium` / `high`) and confirming-or-ratcheting
 **`Class`**, born here at its first touchpoint. The methods own how the read maps to a level, and the mid-stage
 re-entry valve.
 
 Off the same read, run [`assess-boundary-fit`][assess-boundary-fit] — the cheap boundary confirm paired with
-`classify-work-unit`'s lower-bound read. Dispatch its one selected outcome:
+`classify-design-unit`'s lower-bound read. Dispatch its one selected outcome:
 
-| Outcome                                  | Owner                   | Action                                                                                                                                         |
-| ---------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stays one WU`                           | Current authoring stage | Record outcome and evidence basis in existing draft decision prose; continue whole and stay silent while evidence is materially unchanged.     |
-| `cut-map`                                | `decompose-work-unit`   | Route the complete cut-map to that workflow; it alone owns the transform.                                                                      |
-| `stays one WU + delivery-plan candidate` | Current authoring stage | Record outcome and evidence basis in existing draft decision prose; author the draft slice-aware without publishing or binding delivery state. |
+| Outcome                                           | Owner                   | Action                                                                                                                                         |
+| ------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stays one design unit`                           | Current authoring stage | Record outcome and evidence basis in existing draft decision prose; continue whole and stay silent while evidence is materially unchanged.     |
+| `cut-map`                                         | `decompose-design-unit` | Route the complete cut-map to that workflow; it alone owns the transform.                                                                      |
+| `stays one design unit + delivery-plan candidate` | Current authoring stage | Record outcome and evidence basis in existing draft decision prose; author the draft slice-aware without publishing or binding delivery state. |
 
 The selected result is sticky planning judgment. At later fire-points, compare the evidence semantically and
 re-raise only for a material new-evidence delta, never for mere invocation, elapsed time, or restatement. No CLI
@@ -94,7 +95,7 @@ surfaces heavier derivation than the read assumed, step up.
 Whatever the path produces, the scope boundary it records is what the spec inherits — author it as a handoff
 surface, not a private note.
 
-On a draft-producing path, run `arc view meta --for {name} --path` for the selected work unit and write
+On a draft-producing path, run `arc view meta --for {name} --path` for the selected design unit and write
 `draft-{name}.md` beside that meta file, including when drafting for a backlog stub.
 
 ### `low` — quick determinacy-confirm (no draft artifact)
@@ -129,7 +130,7 @@ usual.
    not rediscover from scratch. Otherwise start from the problem framing.
 2. **Gather context** as the design needs it; note relevance and skip what doesn't apply: project direction
    (where this fits in the live project status view and backlog source artifacts); related prior work (active
-   and archived work units touching this area — decisions made, what was deferred); captured ideas (backlog or
+   and archived design units touching this area — decisions made, what was deferred); captured ideas (backlog or
    inbox entries, other drafts); design context (ADRs and project strategies that constrain the approach);
    codebase state (modules and patterns the work would touch).
 3. **Facilitate.** Surface ambiguity, assumptions, alternatives, risks, and scope boundaries — and follow the
@@ -155,15 +156,15 @@ formalization-ready gate:
 
 At loop-exit, assess the draft's formalization-readiness with the [assess-draft-readiness][assess-draft-readiness]
 method. On **ready**, the draft crosses into create-spec; on **not-ready**, re-synthesize against the returned gaps and
-keep iterating. For a gap of entries in the work unit's inbound list (a nonzero pending count from `arc inbox <slug>`,
-with the work unit's UID in place of the slug when it is `personal` or `project`), run
+keep iterating. For a gap of entries in the design unit's inbound list (a nonzero pending count from `arc inbox <slug>`,
+with the design unit's UID in place of the slug when it is `personal` or `project`), run
 [route-discovered-work][route-discovered-work] at this owner's-pass fire-point:
 
 ```yaml
 route-discovered-work:
   entry: each inbound entry
   door: owner's planning pass
-  host: the work unit whose inbound list holds the entries
+  host: the design unit whose inbound list holds the entries
 ```
 
 At the Owner's pass, show each outcome and its `_Shapes:_`, any Owner-decided pair, and the coupled target's horizon
@@ -237,7 +238,7 @@ it drove this stage's depth immediately — but its write lands here, at the cap
 **Groom-and-stop.** End a pre-start stub session here after the named Class write and any draft save. Resume by
 re-invoking `--plan <stub>`.
 
-For a started work unit in `Planning`, verify that `arc locus` shows this checkout holds the selected unit. If this
+For a started design unit in `Planning`, verify that `arc locus` shows this checkout holds the selected unit. If this
 path produced a draft, run `arc repoint-design draft-created` to point Design at it. When the design is ready for
 create-spec, run `arc set-stage create-spec --advance` to advance with the `[begin current workflow]` sentinel.
 
@@ -253,10 +254,10 @@ planning-depth level is never recorded.
 
 [resolve-planning-depth]: ../../methods/resolve-planning-depth.md
 [assess-design-proportionality]: ../../methods/assess-design-proportionality.md
-[classify-work-unit]: ../../methods/classify-work-unit.md
+[classify-design-unit]: ../../methods/classify-design-unit.md
 [assess-boundary-fit]: ../../methods/assess-boundary-fit.md
 [assess-draft-readiness]: ../../methods/assess-draft-readiness.md
-[template-draft]: ../../../reference/templates/arc/work-unit/template-draft.md
+[template-draft]: ../../../reference/templates/arc/design-unit/template-draft.md
 [source-grounding]: ../../methods/source-grounding.md
 [route-discovered-work]: ../../methods/route-discovered-work.md
 

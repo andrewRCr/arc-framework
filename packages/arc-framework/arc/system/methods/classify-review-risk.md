@@ -7,7 +7,7 @@ override-mode: extend
 
 # Method: classify-review-risk
 
-> - **Workflow:** [run-errand.md][run-errand], [prepare-work-unit.md][prepare-work-unit]
+> - **Workflow:** [run-errand.md][run-errand], [prepare-design-unit.md][prepare-design-unit]
 > - **When:** ALWAYS apply when composing review routing facts for an exact change set — wherever a review request
 >   carries the risk fact; do not default it to `routine`.
 >
@@ -75,4 +75,4 @@ the developer is already reading, so the lowered obligation stays visible.
 ---
 
 [run-errand]: ../workflows/arc/supplemental/run-errand.md
-[prepare-work-unit]: ../workflows/arc/work-unit-lifecycle/prepare-work-unit.md
+[prepare-design-unit]: ../workflows/arc/design-unit-lifecycle/prepare-design-unit.md

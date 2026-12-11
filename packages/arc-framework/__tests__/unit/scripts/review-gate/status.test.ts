@@ -303,7 +303,7 @@ describe("review status", () => {
           regenerablePaths: [],
         },
       },
-      terminalExplanation: "The target-only status request cannot identify a work unit for checkpoint rerun.",
+      terminalExplanation: "The target-only status request cannot identify a design unit for checkpoint rerun.",
     });
   });
 
@@ -376,7 +376,7 @@ describe("review status", () => {
         overlap: { status: "unavailable", reason: "merge-base-failed" },
       },
       baseMovementDetail: detail,
-      terminalExplanation: "The target-only status request cannot identify a work unit for checkpoint rerun.",
+      terminalExplanation: "The target-only status request cannot identify a design unit for checkpoint rerun.",
     });
   });
 

@@ -1,5 +1,6 @@
 /** Advisory fan-out refuses unavailable destinations and leaves each command's recovery path intact. */
 import { PROJECTION_INDEX_FORMAT } from "../../../../src/lib/store/projection/index-schema.js";
+import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -14,6 +15,8 @@ import { startProjection, endProjection } from "../../../../src/lib/store/projec
 import { createProjectionEnginePorts } from "../../../../src/lib/store/projection/engine-ports.js";
 import { resolveWorktreeMarkerPath } from "../../../../src/lib/git/worktree-marker.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
+import type { ChangesInput } from "../../../../src/lib/store/contract.js";
+import { PROJECTION_REPLAY_LIMIT } from "../../../../src/lib/store/projection/refresh.js";
 
 const directories: string[] = [];
 beforeEach(() => { beginProjectionCommand(); });
@@ -68,17 +71,37 @@ it("skips an older index format and leaves its next command to rebuild it", asyn
   expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({ format: PROJECTION_INDEX_FORMAT });
 });
 
-it("skips an unresolvable anchor without inventory reads, then rebuilds it at the next command", async () => {
-  let source: ReturnType<typeof createRefusingStore> | undefined;
-  const h = await createFanOutFixture(directories, { store: store => { source = createRefusingStore(store); return source.store; } });
+const unreplayable = {
+  "an unresolvable anchor": { applies: () => true, ownLaidInPlace: false, refusal: { code: "state-unresolvable", class: "recoverable", historyRefs: [],
+    condition: "The saved source anchor no longer resolves.", remedy: { text: "Rebuild from current state." } } },
+  "a window too long to replay": { applies: (input: ChangesInput) => input.limit === PROJECTION_REPLAY_LIMIT, ownLaidInPlace: true, refusal: {
+    code: "window-too-long", class: "recoverable", commits: 501, limit: 500,
+    condition: "The compared state is 501 commits behind.", remedy: { text: "Lay current state instead." } } },
+} as const;
+
+for (const [kind, { applies, ownLaidInPlace, refusal }] of Object.entries(unreplayable)) it(`skips a sibling's ${kind} without a report, ${ownLaidInPlace ? "lays the writer's own in place" : "leaves the writer's own"}, then rebuilds at the next command`, async () => {
+  let source: ReturnType<typeof createRefusingStore> | undefined, active = false;
+  const h = await createFanOutFixture(directories, { store: store => {
+    source = createRefusingStore(overrideEngineStore(store, { changes: input => active && applies(input)
+      ? Promise.resolve({ status: "refused" as const, refusal: StoreRefusalSchema.parse(refusal) }) : store.changes(input) }));
+    return source.store;
+  } });
   if (source === undefined) throw new Error("Missing controlled source");
-  source.refuse("changes", StoreRefusalSchema.parse({ code: "state-unresolvable", class: "recoverable", historyRefs: [],
-    condition: "The saved source anchor no longer resolves.", remedy: { text: "Rebuild from current state." } }));
+  active = true;
   const before = await h.file(), lists = source.calls("list");
   expect(await write(h, "Stored beyond an expired anchor.\n")).toMatchObject({ status: "ok" });
   expect(await h.file()).toBe(before);
-  expect(source.calls("list")).toBe(lists);
+  expect(source.calls("list") > lists).toBe(ownLaidInPlace);
+  expect(projectionProcessState().diagnostics.some(({ path }) => path === h.sibling.checkout)).toBe(false);
+  expect((await h.h.file()).includes("Stored beyond an expired anchor.")).toBe(ownLaidInPlace);
   await endProjection(h.input);
+  const sibling = { store: source.store, checkout: h.sibling.checkout, location: h.sibling.location,
+    ports: () => createProjectionEnginePorts(h.sibling.checkout) };
+  expect(await startProjection(sibling)).toMatchObject({ kind: "ready" });
+  await endProjection(sibling);
+  expect(await h.file()).toContain("Stored beyond an expired anchor.");
+  expect(await readProjectionIndex(h.sibling.location, true)).toMatchObject({ kind: "index",
+    index: { state: success(await h.store.version()) } });
   expect(await startProjection({ ...h.input, store: source.store })).toMatchObject({ kind: "ready" });
   expect(await h.h.file()).toContain("Stored beyond an expired anchor.");
   expect(source.calls("list")).toBeGreaterThan(lists);

@@ -45,7 +45,7 @@ it.each([false, true])("reports checkout-scoped exits before mutation and rebind
   const second = success(await f.store.read({ reference: f.second })), marker = await readWorktreeMarker(path);
   const refused = await f.invoke(["rename", f.firstUid, "renamed", ...(json ? ["--json"] : [])]);
   expect(refused.exitCode).toBe(1);
-  if (json) expect(refused.result).toMatchObject({ status: "rejected", reason: expect.stringContaining("unbound work-unit marker"),
+  if (json) expect(refused.result).toMatchObject({ status: "rejected", reason: expect.stringContaining("unbound design-unit marker"),
     remedy: [{ text: "arc locus release", argv: ["arc", "locus", "release"], checkout: path }] });
   for (const text of [f.firstUid, f.secondUid, "arc locus release", json ? jsonText(path) : path]) expect(refused.stdout + refused.stderr).toContain(text);
   expect(success(await f.store.version())).toBe(before);

@@ -19,7 +19,7 @@ function transient(id: "unreachable" | "refused" | "retries-exhausted" | "versio
     repair: "Apply the named write refusal's remedy, then repeat the write successfully." };
 }
 
-/** Compile-time complete table; a new refusal code requires an explicit executable fixture case. */
+/** Compile-time complete table of refusal codes and their backend fixture cases. */
 export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> = {
   "not-found": [
     { id: "not-found:name", class: "recoverable", produce: "Lookup a name with no primary record.", repair: "Create its valid primary record, then repeat lookup." },
@@ -27,6 +27,8 @@ export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> 
   ],
   "version-conflict": [{ id: "version-conflict", class: "recoverable", produce: "Update a single-writer record from a stale version.", repair: "Re-read the record version and re-apply the intended content." }, transient("version-conflict")],
   "record-malformed": [{ id: "record-malformed", class: "recoverable", produce: "Write bytes rejected by the record's pure parser.", repair: "Repair the content to the parser's documented shape." }, transient("record-malformed")],
+  // The cohort lifecycle CLI suite exercises this command-level refusal and its remedy over both backends.
+  "confirmation-required": [],
   "identity-mismatch": [{ id: "identity-mismatch", class: "recoverable", produce: "Read an entry whose stored key disagrees with its record.", repair: "Restore the record under the correct identity and repeat the read." }],
   "ambiguous-match": [{ id: "ambiguous-match", class: "recoverable", produce: "Lookup a logical handle that resolves to two work items.", repair: "Remove the erroneous competing resolution and repeat lookup." }],
   "lock-held": [{ id: "lock-held", class: "recoverable", produce: "Hold the injected surface write lock while a write waits.", repair: "Release that lock and repeat the original write." }],
@@ -38,6 +40,8 @@ export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> 
     repair: "Delete the tracked state, commit the deletion, and compose the store again." }],
   "state-unresolvable": [{ id: "state-unresolvable", class: "recoverable", produce: "Read a saved state the backend holds no snapshot for.",
     repair: "Read the current version and rebuild the query from that saved state." }],
+  "window-too-long": [{ id: "window-too-long", class: "recoverable", produce: "Compare two saved states with a commit limit below the window between them.",
+    repair: "Compare them again without the limit, or lay current state instead." }],
   unsupported: (Object.keys(UNSUPPORTED_CASES) as (keyof typeof UNSUPPORTED_CASES)[]).map((value) => ({
     id: `unsupported:${value}`, class: UNSUPPORTED_CASES[value],
     produce: {

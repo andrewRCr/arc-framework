@@ -18,7 +18,7 @@ import { startProjectionWriter } from "./projection-process.js";
 
 export const PROJECTION_BURST_WRITERS = 20;
 export const PROJECTION_BURST_TIMEOUT_MS = 900_000;
-export const BURST_PATH = ".arc/user/andrew/USER-INBOX.md";
+export const BURST_PATH = ".arc/user/andrew/INBOX.USER.md";
 export const BURST_REFERENCE = RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "andrew" } });
 export const BURST_PROVENANCE = { verb: "save", lifecycleAction: "save" };
 export const burstEntry = (id: number, content: string): string =>

@@ -398,7 +398,7 @@ describe("delivery execution handler", () => {
   it("preserves explicit delivery-closeout identity and continuation text", async () => {
     const write = vi.fn();
     const recommendedActionText =
-      "Delivery closeout is complete for `delivery-plan-record`. Continue with ordinary work-unit teardown.";
+      "Delivery closeout is complete for `delivery-plan-record`. Continue with ordinary design-unit teardown.";
     await handleDeliveryExecution("closeout", { input: "-" }, undefined, {
       readText: vi.fn().mockResolvedValue(JSON.stringify({
         workUnitId: "delivery-plan-record",

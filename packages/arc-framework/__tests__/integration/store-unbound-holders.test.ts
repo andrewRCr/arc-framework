@@ -81,7 +81,7 @@ it("materialize's candidate report names an unbound held checkout and its exits"
   const h = await fixture(), before = lifecycleSuccess(await h.store.version());
   const result = await repairCli(h, ["materialize"], { store: h.store });
   expect(result.exitCode).toBe(1);
-  expect(result.stdout + result.stderr).toContain("Available owned work units: [none]");
+  expect(result.stdout + result.stderr).toContain("Available owned design units: [none]");
   expect(result.stdout + result.stderr).toContain(h.path);
   expect(result.stdout + result.stderr).toContain("arc materialize example --here");
   expect(result.stdout + result.stderr).toContain("arc locus release");

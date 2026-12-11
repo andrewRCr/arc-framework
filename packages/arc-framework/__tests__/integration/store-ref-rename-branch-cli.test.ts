@@ -259,7 +259,7 @@ it("explains both readings of unpreserved commits and completes its retry with t
   const partial = await f.invoke(["rename", f.uid, "renamed", "--json"]);
   expect(partial.exitCode).toBe(1);
   expect(partial.result).toMatchObject({ status: "partial", remedy: { argv: ["arc", "rename", f.uid, "renamed"] } });
-  for (const text of ["If these commits belong to this work unit", "If the branch belongs to another holder, leave it in place"])
+  for (const text of ["If these commits belong to this design unit", "If the branch belongs to another holder, leave it in place"])
     expect(partial.stdout).toContain(text);
   const landed = success(await f.store.read({ reference: f.source })), history = success(await f.store.history({ reference: f.source }));
   const marker = await readWorktreeMarker(f.cli.cwd);

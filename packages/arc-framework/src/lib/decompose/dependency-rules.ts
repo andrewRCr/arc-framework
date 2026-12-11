@@ -78,12 +78,12 @@ function checkExternalEdges(map: CutMap, facts: DecomposeDependencyFacts, origin
   for (const [index, edge] of map.authoring.externalEdges.entries()) {
     const locus = `authoring.externalEdges.${index}.to`;
     if (destinations.has(edge.to)) return decomposeMapRuleRefusal("redundant-external-edge", locus,
-      "Express an edge between destination work units as an internal edge instead, then retry.");
+      "Express an edge between destination design units as an internal edge instead, then retry.");
     if (map.authoring.shape !== "extraction" && originNames.has(edge.to)) return decomposeMapRuleRefusal("retiring-origin-target", locus,
       "Remove the edge to the retiring origin or choose a surviving provider, then retry.");
     if (phase === "additive" && !facts.externalTargets.has(edge.to) && !(map.authoring.shape === "extraction" && originNames.has(edge.to))) {
       return decomposeMapRuleRefusal("unknown-external-target", locus,
-        "Drop the external edge or choose a provider that resolves to a live or completed work unit, then retry.");
+        "Drop the external edge or choose a provider that resolves to a live or completed design unit, then retry.");
     }
   }
   return undefined;

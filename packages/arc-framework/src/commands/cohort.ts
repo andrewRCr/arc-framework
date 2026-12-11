@@ -75,7 +75,7 @@ async function removeSelectedCohort(store: Store, primary: StoreRecord, input: {
 /** The remedy reruns by the previewed cohort's UID, so a slug rebound before --yes cannot redirect the confirmation. */
 function confirmationRequired(plan: CohortClosePlan | CohortRemovePlan): Extract<CohortCommandResult, { status: "refused" }> {
   const owner = plan.reference.owner, operand = owner.type === "person" ? owner.name : owner.uid ?? owner.name;
-  return { status: "refused", plan, refusal: { code: "record-malformed", class: "recoverable", reference: plan.reference,
+  return { status: "refused", plan, refusal: { code: "confirmation-required", class: "recoverable", reference: plan.reference,
     rule: `cohort.${plan.operation}-confirmation`, condition: `Refusing to ${plan.operation} ${plan.reference.owner.name} without --yes.`,
     remedy: { text: `Review the ${plan.operation} plan, then repeat with --yes.`, argv: ["arc", "cohort", plan.operation, operand, "--yes"] } } };
 }

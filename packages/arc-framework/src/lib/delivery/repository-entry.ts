@@ -65,7 +65,8 @@ export interface RepositoryDeliveryInspectionInput extends ReviewInvocationOptio
 export async function readInspectionTaskList(input: Pick<RepositoryDeliveryInspectionInput, "cwd" | "taskListPath" | "workItem">,
   store: Store): Promise<string> {
   if (!store.capabilities.stateOffBranch) return readFile(join(input.cwd, input.taskListPath), "utf8");
-  if (input.workItem === undefined) throw new Error("Resolve the selected work item before inspecting its task list.");
+  if (input.workItem === undefined)
+    throw new Error("Resolve the selected design unit before inspecting its task list.");
   const read = await readWorkUnitTaskList(store, input.workItem);
   if (read.status === "refused") throw new StoreRefusalError(read.refusal, true);
   if (read.result.conflicts.length > 0) throw new StoreRefusalError(

@@ -25,7 +25,7 @@ export const FrontlineResponseBindingSchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["deliveryMember", "workUnitId"],
-      message: "must match the bound Candidate work unit",
+      message: "must match the bound Candidate design unit",
     });
   }
 });
@@ -40,7 +40,7 @@ export const BoundFrontlineResponseBindingSchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["deliveryMember", "workUnitId"],
-      message: "must match the bound Candidate work unit",
+      message: "must match the bound Candidate design unit",
     });
   }
   if (binding.candidate.target.kind !== "change-set") {

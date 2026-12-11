@@ -46,11 +46,12 @@ export function viewArtifactDisplayLabel(artifact: ResolvedViewArtifact): string
  */
 export function viewArtifactFileRefusal(artifact: ResolvedViewArtifact): string | null {
   if ("source" in artifact) {
-    const subject = artifact.workUnit === null ? `The ${artifact.kind} artifact` : `The ${artifact.kind} artifact for work unit "${artifact.workUnit}"`;
+    const subject = artifact.workUnit === null ? `The ${artifact.kind} artifact`
+      : `The ${artifact.kind} artifact for design unit "${artifact.workUnit}"`;
     return `${subject} has no file in this checkout. Read it by rendering: ${artifact.renderCommand}.`;
   }
   return "ref" in artifact
-    ? `Work unit "${artifact.workUnit}" is at "${artifact.ref}" without a registered checkout. `
+    ? `Design unit "${artifact.workUnit}" is at "${artifact.ref}" without a registered checkout. `
       + `Read it by rendering: arc view ${artifact.kind} --for ${artifact.workUnit}.`
     : null;
 }

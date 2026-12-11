@@ -64,13 +64,13 @@ function sessionInitResult(
 describe("buildActiveStatusSummary — counts + layout", () => {
   it("renders the zero-count headline with the full layout marker", () => {
     const summary = buildActiveStatusSummary(fullResult());
-    expect(summary.split("\n")[0]).toBe("0 active work units (layout: full):");
+    expect(summary.split("\n")[0]).toBe("0 active design units (layout: full):");
     expect(summary).toContain("No active status files found.");
   });
 
   it("pluralizes correctly for a single candidate", () => {
     const summary = buildActiveStatusSummary(fullResult({ candidates: [candidate()] }));
-    expect(summary.split("\n")[0]).toBe("1 active work unit (layout: full):");
+    expect(summary.split("\n")[0]).toBe("1 active design unit (layout: full):");
   });
 
   it("pluralizes correctly for multiple candidates", () => {
@@ -82,7 +82,7 @@ describe("buildActiveStatusSummary — counts + layout", () => {
         ],
       }),
     );
-    expect(summary.split("\n")[0]).toBe("2 active work units (layout: full):");
+    expect(summary.split("\n")[0]).toBe("2 active design units (layout: full):");
   });
 });
 
@@ -111,7 +111,7 @@ describe("buildActiveStatusSummary — per-candidate fields", () => {
 
   it("appends a Warnings section when warnings are present", () => {
     const summary = buildActiveStatusSummary(
-      fullResult({ warnings: [".arc/active/ not found — no active work units to enumerate."] }),
+      fullResult({ warnings: [".arc/active/ not found — no active design units to enumerate."] }),
     );
     expect(summary).toContain("Warnings:");
     expect(summary).toContain("- .arc/active/ not found");
@@ -126,7 +126,7 @@ describe("buildActiveStatusSummary — per-candidate fields", () => {
 describe("buildActiveSessionInitSummary — resolution states", () => {
   it("renders the 'no active work unit' message for resolution=none", () => {
     const summary = buildActiveSessionInitSummary(sessionInitResult());
-    expect(summary).toContain("No active work unit.");
+    expect(summary).toContain("No active design unit.");
   });
 
   it("renders the resolved path for resolution=single", () => {

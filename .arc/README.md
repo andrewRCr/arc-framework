@@ -14,17 +14,17 @@ full installation and setup walkthrough.
 
 ```text
 .arc/
-├── active/                    # Active WUs' stored records, projected into this checkout
-│   ├── current/               # This checkout's WU: meta-*.md, draft-*.md, spec-*.md, tasks-*.md, companions
+├── active/                    # Active work items' stored records, projected into this checkout
+│   ├── current/               # This checkout's work item: meta-*.md, draft-*.md, spec-*.md, tasks-*.md, companions
 │   │                          # (directly under active/ when layout.active is flat)
-│   └── in-flight/<wu>/        # Other active WUs selected by this checkout's in-flight view or pins
+│   └── in-flight/<slug>/      # Other active work items selected by this checkout's in-flight view or pins
 ├── backlog/                   # Future work pipeline (arc-in-git pm.mode only)
-│   ├── provisional/<wu>/      # Captured WU stubs, not yet committed-to
-│   └── planned/[<cohort>/]<wu>/   # Committed-to WUs, optionally grouped by cohort
+│   ├── provisional/<slug>/    # Captured design-unit stubs, not yet committed-to
+│   └── planned/[<cohort>/]<slug>/ # Committed-to design units, optionally grouped by cohort
 ├── completed/                 # Completed work (arc-in-git pm.mode only)
 ├── reference/                 # Stable, long-lived documentation
 │   ├── QUICK-REFERENCE.md     # Environment context and command patterns
-│   ├── briefs/                # Agent briefings loaded at session-init (ARC, PROJECT, CONTRIBUTOR variants)
+│   ├── agent-briefs/          # Agent briefings loaded at session-init (ARC, PROJECT, CONTRIBUTOR variants)
 │   ├── strategies/            # Codified implementation patterns
 │   │   ├── arc/               # Framework methodology (ships with ARC)
 │   │   └── project/           # Your project-specific patterns

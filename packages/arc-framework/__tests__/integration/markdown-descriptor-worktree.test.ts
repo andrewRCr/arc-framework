@@ -70,7 +70,7 @@ beforeEach(async () => {
   await write("planning/tasks-a.md", invalidTask("1.1"));
   await write(".arc/completed/2026/tasks-old.md", invalidTask("9.1"));
   await write(
-    "packages/arc-framework/arc/reference/templates/arc/work-unit/template-tasks.md",
+    "packages/arc-framework/arc/reference/templates/arc/design-unit/template-tasks.md",
     "```markdown\n### `[ ]` **3.1 Fenced example**\n```\n",
   );
   await write("README.md", "# Fixture\n");
@@ -87,12 +87,12 @@ describe("worktree task descriptor lint", () => {
       ".arc/active/tasks-b.md",
       "planning/tasks-a.md",
       ".arc/completed/2026/tasks-old.md",
-      "packages/arc-framework/arc/reference/templates/arc/work-unit/template-tasks.md",
+      "packages/arc-framework/arc/reference/templates/arc/design-unit/template-tasks.md",
       "README.md",
     ])).toEqual([
       ".arc/active/tasks-b.md",
       "planning/tasks-a.md",
-      "packages/arc-framework/arc/reference/templates/arc/work-unit/template-tasks.md",
+      "packages/arc-framework/arc/reference/templates/arc/design-unit/template-tasks.md",
     ]);
   });
 
@@ -105,7 +105,7 @@ describe("worktree task descriptor lint", () => {
 
     expect(result.paths).toEqual([
       ".arc/active/tasks-b.md",
-      "packages/arc-framework/arc/reference/templates/arc/work-unit/template-tasks.md",
+      "packages/arc-framework/arc/reference/templates/arc/design-unit/template-tasks.md",
       "planning/tasks-a.md",
     ]);
     expect(result.diagnostics.map(({ path, line }) => `${path}:${line}`)).toEqual([

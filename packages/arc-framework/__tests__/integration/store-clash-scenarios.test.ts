@@ -37,7 +37,7 @@ it.each(readers)("$verb preserves both typed holders at its first clash", async 
   const refusal = { code: "ambiguous-match", candidates: expect.arrayContaining(candidates), tie: { liveness: "live", name: "current" } };
   if (format === "text") {
     const text = result.stdout + result.stderr;
-    expect(text).toContain("ambiguous-match"); expect(text).toContain("work unit `example`");
+    expect(text).toContain("ambiguous-match"); expect(text).toContain("design unit `example`");
     for (const candidate of candidates) {
       if (candidate.owner.type === "person") throw new Error("Expected a lifecycle holder");
       expect(text).toContain(candidate.owner.uid);

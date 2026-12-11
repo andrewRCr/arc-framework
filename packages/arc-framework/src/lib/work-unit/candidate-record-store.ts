@@ -63,7 +63,7 @@ export async function readCandidateRecordVersioned(
   const record = parseCandidateManagedRecord(content);
   if (record === null) throw new Error(`Candidate record is malformed: ${relativePath}`);
   if (record.attestation.workUnit !== workUnit) {
-    throw new Error(`Candidate record work unit does not match its path: ${relativePath}`);
+    throw new Error(`Candidate record design unit does not match its path: ${relativePath}`);
   }
   return { record, version: digestBytes(Buffer.from(content, "utf8")) };
 }

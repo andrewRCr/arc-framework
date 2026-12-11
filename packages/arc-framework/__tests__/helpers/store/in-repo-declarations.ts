@@ -134,5 +134,6 @@ export const inRepoDeclarations: FixtureDeclarations = {
     "namespace-corrupt": "Tracked and personal files have no shared namespace index; unreadable transient ref structure throws an operation error instead of this typed refusal.",
     "unsupported:held-here": "Tracked listing supports checkout held-here selection.",
     "tracked-state": "The in-repo implementation keeps its state in the tracked tree; only a ref store refuses over it.",
+    "window-too-long": "The interim backend cannot count a comparison's commits, so it answers a limited comparison in full.",
   },
 };

@@ -58,7 +58,7 @@ export async function configureGitIntegration(
  */
 export const CROSS_WU_INSTANCE_FILES = [
   "WORKING-MEMORY.md",
-  "USER-INBOX.md",
+  "INBOX.USER.md",
 ] as const;
 
 /** Options for post-init user setup. */

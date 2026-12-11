@@ -73,7 +73,7 @@ function projectBacklogDestination(
   commitment: "provisional" | "planned",
 ): { toDir: string; metaPath: string } | { reason: string } {
   const slug = SlugSchema.safeParse(entry.slug);
-  if (!slug.success) return { reason: `Lifecycle record carries an invalid work-unit slug \`${entry.slug}\`.` };
+  if (!slug.success) return { reason: `Lifecycle record carries an invalid design-unit slug \`${entry.slug}\`.` };
   const rawCohort = entry.cohort?.trim();
   const cohortSegments = rawCohort === undefined || rawCohort === "" || rawCohort === "[none]"
     ? []

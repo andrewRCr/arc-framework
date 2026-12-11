@@ -69,7 +69,7 @@ it("names a cohort when start requires a work unit", async () => {
     cwd: h.root, identity: "starter", executor: h.executor, io: h.io, interaction: h.interaction,
   });
   expect(process.exitCode).toBe(1);
-  expect(errors.join("\n")).toContain("`group` resolves to a cohort rather than a work unit");
+  expect(errors.join("\n")).toContain("`group` resolves to a cohort rather than a design unit");
   expect(errors.join("\n")).toContain("cohort's own commands");
   expect(await stat(h.path).catch(() => null)).toBeNull();
 }, 30_000);

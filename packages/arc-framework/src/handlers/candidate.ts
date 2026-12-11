@@ -218,7 +218,7 @@ async function executeCandidateApplicabilityResolution(
   let stageBoundary = false;
   if ("kind" in input) {
     if (input.offer.workUnitId !== name) {
-      throw new Error("Review applicability offer belongs to a different work unit.");
+      throw new Error("Review applicability offer belongs to a different design unit.");
     }
     const requests = reviewApplicabilityResolutionInputsFromCommand(input);
     const memberLookup = new RepositoryDeliveryMemberLookup({ cwd: root, exec: git });

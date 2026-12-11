@@ -42,5 +42,5 @@ it.each([
     expect(status.exitCode, status.stdout + status.stderr).toBe(0);
   }
   expect(await readFile(join(workspace, "WORKING-MEMORY.md"), "utf8")).toContain("**Post-install setup:**");
-  expect(await readFile(join(workspace, "USER-INBOX.md"), "utf8")).toContain("# User Inbox");
+  expect(await readFile(join(workspace, "INBOX.USER.md"), "utf8")).toContain("# User Inbox");
 });

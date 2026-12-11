@@ -90,9 +90,9 @@ describe("personal batches", () => {
 
   it("refuses a batch alias before an earlier valid mutation can replace the same file", async () => {
     const h = await personalFixture();
-    const writes = [personalReference("personal/inbox"), personalReference("personal/document", "USER-INBOX.md")]
+    const writes = [personalReference("personal/inbox"), personalReference("personal/document", "INBOX.USER.md")]
       .map((reference) => ({ action: "put" as const, reference, expected: null, content: "new bytes" }));
     expect(await h.store.batch({ writes, provenance: personalProvenance })).toMatchObject({ status: "refused", refusal: { code: "unsupported", case: "unhomed-kind" } });
-    await expect(readFile(h.path("USER-INBOX.md"))).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(h.path("INBOX.USER.md"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 });

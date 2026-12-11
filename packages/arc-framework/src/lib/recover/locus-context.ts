@@ -256,7 +256,7 @@ function requireWorkUnitContext(
   label: string,
 ): NonNullable<DerivedCheckoutRow["context"]> & { workflow: string } {
   if (row.context === null || row.context.workflow === null) {
-    throw new RecoveryLocusContextError(`Selected ${label} work-unit projection is incomplete`);
+    throw new RecoveryLocusContextError(`Selected ${label} design-unit projection is incomplete`);
   }
   return { ...row.context, workflow: row.context.workflow };
 }
@@ -266,7 +266,7 @@ function recoveryWorkflowForWorkUnit(
 ): string {
   if (context.sessionType !== "planning") return context.workflow;
   if (context.stage === null) {
-    throw new RecoveryLocusContextError("Selected planning work-unit projection has no stage");
+    throw new RecoveryLocusContextError("Selected planning design-unit projection has no stage");
   }
   return context.stage;
 }

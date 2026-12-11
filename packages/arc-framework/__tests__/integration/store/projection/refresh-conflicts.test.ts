@@ -58,14 +58,14 @@ it("refreshes a settled subject when its stored conflict is removed", async () =
   } });
 });
 
-for (const held of ["resolution in progress", "malformed markers"] as const) {
-  it(`preserves ${held}, tracks a newer conflict, and refreshes after repair`, async () => {
+for (const held of ["resolution in progress", "malformed markers"] as const) for (const rebuild of [false, true]) {
+  it(`preserves ${held}, tracks a newer conflict, and refreshes after repair${rebuild ? " on requested rebuilds" : ""}`, async () => {
     const base = "opening\nbase first\nseparation one\nseparation two\nbase tail\nclosing\n";
     const h = await createMarkerFixture({ path: ".arc/user/andrew/scratch/document.md", base,
       current: base.replace("base first", "stored first"), incoming: base.replace("base first", "incoming first") });
     directories.push(h.checkout);
     await initializeEngineCheckout(h.checkout);
-    const command = { store: h.store, checkout: h.checkout };
+    const command = { store: h.store, checkout: h.checkout, ...(rebuild ? { rebuildProjection: true } : {}) };
     await startProjection(command);
     await endProjection(command);
     success(await h.store.write({ action: "put", reference: h.entry.reference, expected: h.record.version,
@@ -80,6 +80,8 @@ for (const held of ["resolution in progress", "malformed markers"] as const) {
     await startProjection(command);
     await endProjection(command);
     expect(await h.file()).toBe(bytes);
+    expect(await readProjectionIndex(h.location, true)).toMatchObject({ kind: "index",
+      index: { state: success(await h.store.version()) } });
     const status = await readProjectionStatus(command);
     expect(status.kind === "ready" && status.files.some(file => file.path === h.path && file.pending
       && file.unshown.some(reference => sameReference(reference, second)))).toBe(true);

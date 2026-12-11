@@ -6,7 +6,7 @@ import { OwnerIdentitySchema, recordReferences, RecordReferenceSchema } from "..
 import { writeMetaSessionContext } from "../../src/lib/store/kinds/meta/writers.js";
 import { acquireStoreUserReferenceAuthority } from "../../src/lib/store/user-reference-authority.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
-const inboxPath = ".arc/user/andrew/USER-INBOX.md", memoryPath = ".arc/user/andrew/WORKING-MEMORY.md", metaPath = ".arc/active/meta-dependent.md";
+const inboxPath = ".arc/user/andrew/INBOX.USER.md", memoryPath = ".arc/user/andrew/WORKING-MEMORY.md", metaPath = ".arc/active/meta-dependent.md";
 async function fixture() {
   const h = createLifecycleHarness();
   const former = await h.seedMeta("former");

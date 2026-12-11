@@ -219,7 +219,7 @@ describe("runColdStart — use-existing scaffolding", () => {
 
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
-    expect(outcome.reason).toMatch(/could not scaffold the work unit/i);
+    expect(outcome.reason).toMatch(/could not scaffold the design unit/i);
     expect(outcome.reason).toMatch(/permission denied/);
   });
 
@@ -473,7 +473,7 @@ describe("runColdStart — guards", () => {
 
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
-    expect(outcome.reason).toMatch(/already.*active work unit/i);
+    expect(outcome.reason).toMatch(/already.*active design unit/i);
     // Nothing scaffolded for the would-be new WU.
     expect(await pathExists(join(activeDir, "meta-widget.md"))).toBe(false);
   });

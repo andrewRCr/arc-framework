@@ -12,7 +12,7 @@ const CLAIM = "c".repeat(32);
 const LOAD_SET = {
   manifestVersion: 1 as const,
   entries: [
-    { path: ".arc/reference/briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" as const } },
+    { path: ".arc/reference/agent-briefs/AGENT-BRIEF.ARC.md", readMode: { kind: "full" as const } },
     { path: ".arc/active/tasks-demo.md", readMode: { kind: "partial-strategic" as const } },
     { path: ".arc/system/workflows/arc/process-task-loop.md", readMode: { kind: "full" as const } },
   ],
@@ -201,7 +201,7 @@ describe("checkout-derived recovery transitions", () => {
           entries: [
             LOAD_SET.entries[0]!,
             {
-              path: ".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+              path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
               readMode: { kind: "full" },
             },
           ],
@@ -224,7 +224,7 @@ describe("checkout-derived recovery transitions", () => {
     expect(result.loadSet).toMatchObject({
       ok: true,
       value: { entries: [expect.objectContaining({ path: expect.stringContaining("AGENT-BRIEF") }), {
-        path: ".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+        path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
         readMode: { kind: "full" },
       }] },
     });

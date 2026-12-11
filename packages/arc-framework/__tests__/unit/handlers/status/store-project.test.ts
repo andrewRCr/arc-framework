@@ -137,7 +137,7 @@ it.each([false, true])("refuses an unreadable lifecycle listing with its repair 
   const repaired = await f.run({ json });
   expect(repaired.exitCode).toBe(0);
   expect(repaired.stderr).toBe("");
-  expect(repaired.stdout).toContain("No ready work units");
+  expect(repaired.stdout).toContain("No ready design units");
 });
 
 it("writes readiness warnings to stderr without contaminating stdout", async () => {
@@ -154,6 +154,6 @@ it("writes readiness warnings to stderr without contaminating stdout", async () 
   const output = await (await fixture(h.store)).run();
   expect(output.exitCode).toBe(0);
   expect(output.stdout).not.toContain("## Warnings");
-  expect(output.stdout).not.toContain("depends on missing work unit");
-  expect(output.stderr).toContain("warning: `warning-source` depends on missing work unit `fix-it`");
+  expect(output.stdout).not.toContain("depends on missing design unit");
+  expect(output.stderr).toContain("warning: `warning-source` depends on missing design unit `fix-it`");
 });

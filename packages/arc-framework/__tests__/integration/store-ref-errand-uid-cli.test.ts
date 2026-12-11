@@ -433,7 +433,7 @@ it("qualifies a promotion-only alias by the missing prior work-unit rename", asy
   const other = success(await f.store.read({ reference: holder }));
   success(await f.store.write({ ...recordPut(other, { links: { branches: [retained] } }), provenance: { verb: "fixture", lifecycleAction: "link" } }));
   const tie = await f.store.lookup({ kind: "ref", repository: f.repository, ref: retained.ref });
-  expect(tie).toMatchObject({ status: "refused", refusal: { remedy: { text: expect.stringContaining("only after a prior work-unit rename") } } });
+  expect(tie).toMatchObject({ status: "refused", refusal: { remedy: { text: expect.stringContaining("only after a prior design-unit rename") } } });
   await f.exec("git", ["switch", retained.ref], { cwd: selected.holder });
   const before = success(await f.store.version());
   const refused = await invoke(f, selected.holder, ["rename", uidA, "grown", "--json"]);

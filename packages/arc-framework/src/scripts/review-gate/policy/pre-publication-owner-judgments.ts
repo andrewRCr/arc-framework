@@ -24,16 +24,18 @@ export function createPrePublicationOwnerJudgments(input: ReviewInvocationInput,
     try { live = await readLocalReviewLiveContext(input); }
     catch (error) {
       rethrowNativeRefusal(error);
-      return { status: "refused", reason: `The Work Unit Owner could not be resolved: ${error instanceof Error ? error.message : String(error)}` };
+      return { status: "refused",
+        reason: `The Design Unit Owner could not be resolved:`
+        + ` ${error instanceof Error ? error.message : String(error)}` };
     }
     if (live.context.workUnit?.identity !== name) {
-      return { status: "refused", reason: "The current checkout does not resolve the requested work unit." };
+      return { status: "refused", reason: "The current checkout does not resolve the requested design unit." };
     }
     if (live.context.activeIdentity === null) {
       return { status: "refused", reason: "No active ARC identity is configured for Owner authorization." };
     }
     if (live.context.activeIdentity !== live.context.workUnit.owner) {
-      return { status: "refused", reason: "The active identity does not match the Work Unit Owner." };
+      return { status: "refused", reason: "The active identity does not match the Design Unit Owner." };
     }
     return { status: "authorized", ownerIdentity: live.context.workUnit.owner };
   }, ...(input.store?.capabilities.stateOffBranch !== true ? {} : {

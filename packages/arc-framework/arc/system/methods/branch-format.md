@@ -8,14 +8,14 @@ override-active: false
 
 # Method: branch-format
 
-> - **Workflow:** [activate-work-unit.md][activate-work-unit]
+> - **Workflow:** [activate-design-unit.md][activate-design-unit]
 > - **When:** Agent creates a new branch (planning life-phase or execution-phase)
 >
 > - **Contract:** Branches follow a consistent type-prefixed naming convention enabling visual
 >   scannability across many branches in a project.
 > - **Related:** [commit-format](commit-format.md) — branch typing and commit typing compose
 >   independently; the branch's type prefix doesn't constrain which commit types appear within
->   the WU.
+>   the design unit.
 
 ## branch-format.override
 
@@ -38,23 +38,23 @@ override-active: false
 - `chore/<name>` — non-functional housekeeping (dependency bumps, build config, documentation
   maintenance — bundles `docs/`, `perf/`, `style/` per Conventional Branch convention)
 - `refactor/<name>` — internal restructuring with no behavior change (kept separate from
-  `chore/`: planned refactors are typically multi-commit WUs with their own design space,
+  `chore/`: planned refactors are typically multi-commit design units with their own design space,
   distinct from one-off maintenance)
 - `hotfix/<name>` — urgent production-bypass fix; typically atomic in character, light-ceremony
 
-**A WU plans with no branch.** Activation gives it a branch under one of the type prefixes above.
+**A design unit plans with no branch.** Activation gives it a branch under one of the type prefixes above.
 
-**The `delivery/` prefix is a reserved presentation namespace, not a work-unit type** · `[invariant]`.
-Delivery member refs use `delivery/{wu-slug}/{chunk-key}` for human legibility, but ARC excludes them from
-work-unit branch parsing and resolves member identity only from exact delivery-state ref/head bindings.
+**The `delivery/` prefix is a reserved presentation namespace, not a design-unit type** · `[invariant]`.
+Delivery member refs use `delivery/{design-unit-slug}/{chunk-key}` for human legibility, but ARC excludes them from
+design-unit branch parsing and resolves member identity only from exact delivery-state ref/head bindings.
 
 **Branch name conventions:**
 
 - Lowercase, hyphen-separated (kebab-case)
-- Short and descriptive — name the WU, not the task
+- Short and descriptive — name the design unit, not the task
 - No trailing slashes; no characters beyond `[a-z0-9-]`
 
-**Worktree branch posture:** A work unit's branch is the same branch regardless of which worktree checks it
+**Worktree branch posture:** A design unit's branch is the same branch regardless of which worktree checks it
 out, so worktrees introduce no new naming surface — the type set and the override mechanism below govern
 ARC-created branches in linked worktrees exactly as in the primary checkout. A branch
 that arrives in a worktree ARC did not create is advisory only: ARC warns when its name does not match this
@@ -93,4 +93,4 @@ naming conventions.
 ---
 
 [cb-spec]: https://conventional-branch.github.io/
-[activate-work-unit]: ../workflows/arc/work-unit-lifecycle/activate-work-unit.md
+[activate-design-unit]: ../workflows/arc/design-unit-lifecycle/activate-design-unit.md

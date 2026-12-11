@@ -122,7 +122,7 @@ describe("agenda retirement cleanup", () => {
   it("renders a blocked retirement and its reason with no offer", async () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ retirements: [{ status: "blocked", worktreePath: "/repo/old",
       subject: { slug: "old", branch: "feat/old" }, reason: "uncommitted" }] })));
-    expect(steps).toEqual([{ type: "render", surface: "retirements", text: "**Landed retirement cleanup:** 1 work unit(s) have authoritative cleanup residue:\n- `old` (`feat/old`) — uncommitted; surfaced without an action" }]);
+    expect(steps).toEqual([{ type: "render", surface: "retirements", text: "**Landed retirement cleanup:** 1 design unit(s) have authoritative cleanup residue:\n- `old` (`feat/old`) — uncommitted; surfaced without an action" }]);
   });
 });
 

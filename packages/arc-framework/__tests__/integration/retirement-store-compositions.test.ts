@@ -191,7 +191,7 @@ it.each([false, true])("retains a Store decomposition's origin and refused edit,
 
 async function divergentInboxes(h: Awaited<ReturnType<typeof fixture>>) {
   await rm(h.held);
-  const path = ".arc/user/test-user/USER-INBOX.md";
+  const path = ".arc/user/test-user/INBOX.USER.md";
   const base = "# User Inbox\n\n## Errand\n\n## Work Unit\n\n---\n";
   const record = await h.seed(RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "test-user" } }), base);
   const primary = await seedProjection({ checkout: h.root, store: h.store, identity: SlugSchema.parse("test-user"),

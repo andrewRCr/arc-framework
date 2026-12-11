@@ -21,7 +21,7 @@
 branch.base: main
 
 # Branch protection for code. ARC writes state to its store, with no branch or PR review, in either mode.
-#   partial - Work-unit code uses a work branch; Errand code may commit directly to base. (default)
+#   partial - Design-unit code uses a work branch; Errand code may commit directly to base. (default)
 #   full    - All code uses a branch and PR review; an Errand ships through a short-lived branch.
 # See strategy-work-organization.md § Branch Protection Modes.
 branch.protection: partial
@@ -30,7 +30,7 @@ branch.protection: partial
 
 # Filesystem location template for ARC-created linked worktrees.
 # Resolved at worktree-creation time: {repo} is the repository name, {name} is
-# the work-unit name, and {branch} is the branch with slashes slugged to `-`
+# the design-unit name, and {branch} is the branch with slashes slugged to `-`
 # (feat/foo -> feat-foo).
 #   default: ../{repo}.{name}     - flat sibling of the primary checkout
 # Override examples:
@@ -163,7 +163,7 @@ hooks.strict_meta_ref_patterns: 'PRD R[0-9]+|(^|[^._a-zA-Z0-9])[RB][0-9]+\b|§ '
 # consume task / phase / artifact-name strings as fixture input. The artifact-name
 # alternation requires a non-identifier, non-dot character to its left, so a
 # filename that merely embeds an artifact prefix (resolve-plan-segmentation.md)
-# is not read as a work-unit artifact.
+# is not read as a design-unit artifact.
 # The pre-commit hook strips each complete commit Context footer ("Context:
 # tasks-foo.md (Task 4.2)") per line before re-check, so footer examples and
 # diagnostics pass while a planning reference elsewhere on the line still flags.
@@ -293,7 +293,7 @@ sync.auto_pull: false
 
 # --- Archival ---
 
-# Work-unit archival cadence.
+# Design-unit archival cadence.
 #   with-integration - Archive as part of integration, before the merge: a store
 #                      write where operational state is kept off the branch,
 #                      otherwise a separate commit in the integration PR. (default)
@@ -326,7 +326,7 @@ inbox.remind_after_days: 1
 
 # --- Inbound ---
 
-# Session-init recommends that owners re-triage their current work unit when its
+# Session-init recommends that owners re-triage their current design unit when its
 # inbound list has more than this many pending entries or the age of its oldest
 # pending entry exceeds inbound.retriage_after_days. The inbox drain offers re-triage for a
 # backlog stub it routes into when that stub already holds inbound entries.
@@ -339,7 +339,7 @@ inbound.retriage_after_days: 30
 
 # --- Pause ---
 
-# A paused work unit that waits on no other work unit is due for review when
+# A paused design unit that waits on no other design unit is due for review when
 # more than this many days have elapsed since the pause began. Session-init
 # asks its owner to resume it, hand it over, open it to takers, or abandon it,
 # and the status views flag it. Applies only where operational state is kept
@@ -348,10 +348,10 @@ pause.review_after_days: 14
 
 # --- Integration ---
 
-# Staleness threshold, in whole days, for an owned work unit sitting in
-# `Integrating` (awaiting review). Once a WU's branch tip is this many days old
+# Staleness threshold, in whole days, for an owned design unit sitting in
+# `Integrating` (awaiting review). Once a design unit's branch tip is this many days old
 # it surfaces as a batched session-init `stale` nudge (once per calendar day).
-# The actionable events — a mergeable or merged-needs-archival WU — bypass this
+# The actionable events — a mergeable or merged-needs-archival design unit — bypass this
 # threshold and surface immediately. Conceptually a per-user preference; lives
 # here today, migrating to a per-user config substrate later.
 integration.stale_after_days: 2

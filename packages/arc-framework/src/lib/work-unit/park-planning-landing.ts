@@ -110,7 +110,7 @@ export async function validateCommittedParkPlanningTransitionStrict(
     return { status: "rejected", reason: "The transition does not contain a complete planning artifact group." };
   }
   if (plannedTree.length !== plannedEntries.length) {
-    return { status: "rejected", reason: "The planned result contains a path outside the work-unit artifact group." };
+    return { status: "rejected", reason: "The planned result contains a path outside the design-unit artifact group." };
   }
   assertMatchingRelocation(sourceEntries, plannedEntries);
   await assertAllowedTransitionPatch(
