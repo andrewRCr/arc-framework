@@ -1,0 +1,176 @@
+findings:
+  - title: A shard can publish a clean record and then fail
+    severity: critical
+    locus: "Spec §§3–5, lines 143–146 and 226–228"
+    evidence: "executeVitestSelection calls afterClose inside withTestArtifactOwnership. withRenewableLease then awaits releaseLock in its finally. releaseAdvisoryLockConfirmed can throw “Unable to confirm release of lock”. The proposed test step continues on error."
+    rationale: "Publication is too early. Passing tests followed by failed lease release leave the checker the same record as a successful run. Capture under the lease, but qualify the final record after the outer operation settles. Exercise a passing fixture whose release alone fails."
+    fails: "Goal 2, D9 and design efficacy. A runner error required to turn the nightly red can produce green."
+
+  - title: Nested controllers can publish evidence in the outer shard's place
+    severity: critical
+    locus: "Spec §3, ARC_PORTABILITY_RECORD"
+    evidence: "helpers/vitest-controller-fixture.ts spreads process.env into nested run-local-test-tier.ts processes. helpers/native-build-fixture.ts copies that runner and its dependencies. integration/local-vitest-related.test.ts launches these fixtures, including an intentionally failing inner suite."
+    rationale: "The environment path alone authorizes a writer. With an absolute path, a child can leave a readable record if the parent terminates before publishing its own. Scope the destination to the outer invocation. A completed inner controller followed by an interrupted outer controller must yield missing or failed shard evidence."
+    fails: "D9, Goal 2 and source-grounding propagation across callers of executeVitestSelection."
+
+  - title: A failed test with no error payload can pass the check
+    severity: major
+    locus: "Spec §§3–4, recorded test state and the all-errors rule"
+    evidence: "In the locked @vitest/runner 4.1.12, failTask marks a test failed before flattening AggregateError.errors. An empty AggregateError therefore yields a failed state and an empty errors array. checkVitestCompletion sees a non-OK module, sets exitCode and returns without a diagnostic."
+    rationale: "The record carries the failed state, but the rule evaluates only errors. Every error in that record can be covered while this unlisted test has failed. Require a red diagnostic for an unexplained failed state, distinguishing it from a parent suite that merely reflects a child's covered failure."
+    fails: "Goal 2, mechanism validity and missing verification cases."
+
+  - title: The timeout classifier misses a process timer used by the likely first hang
+    severity: major
+    locus: "Spec §§4 and 9, helper enumeration and timer attribution"
+    evidence: "helpers/vitest-controller-fixture.ts:74 gives execFile NESTED_CALL_LIMIT and converts its rejection into a result code. helpers/call-limit.ts and integration/local-vitest-related.test.ts give the child and several enclosing tests the same 90-second Windows limit. e2e/release-commit.e2e.test.ts:91 also kills a child on a plain runShell timeout."
+    rationale: "If the child timer wins, an outer assertion can fail without a TestTimeLimitError in its cause, or an expected exit code of 1 can match. The check then misclassifies or misses the timeout. Inventory process timers across return-value adapters as well as throwing helpers, and test both orders of coincident timers."
+    fails: "D2, binding completeness and the notes' requirement to identify which timer ended the case."
+
+  - title: The ref writer can report different first errors to its two callers
+    severity: major
+    locus: "Spec §4 lines 181–186 and notes on startRefWriter"
+    evidence: "In helpers/store/ref-process.ts, a malformed stdout line sets parseFailure while the process remains alive. The timer rejects result and kills the child. The close handler later rejects ready with a new Writer exited error. integration/store-ref-bursts.test.ts waits on ready before it awaits result."
+    rationale: "Changing the type thrown by the timer does not preserve a protocol error observed before it, or deliver the timer to a caller waiting for readiness. Define the first observed terminal reason across both promises. Prove malformed output followed by timeout, and timeout before READY, through the caller that actually waits."
+    fails: "D2 and the explicit first-error obligation left to the spec by the unit notes."
+
+  - title: The later check cannot distinguish a diagnosed hang from another listed failure
+    severity: major
+    locus: "Spec §2 entry schema and §9 lines 449–457"
+    evidence: "After landing, the allowed causes are per-file and an eight-hex capture ID. The cause field does not identify a diagnosed hang. The copied inbound-entry-to-tsch.md and §9 both require a timeout to become red unless its case is listed as a hang."
+    rationale: "Capture ownership and hang diagnosis are different facts. Accepting any listed timeout would hide a new timeout on a case captured for another defect. Define what the handoff records and how the checker recognizes that specific hang, including a hook without a test name."
+    fails: "D2 and detailed binding completeness. The post-handoff predicate cannot be implemented from the specified entry."
+
+  - title: One suite key cannot distinguish independent hook failures
+    severity: major
+    locus: "Spec §§2–4, suite and file entries"
+    evidence: "One key permits one message substring for an entire describe block or file. In Vitest 4.1.12, runSuite records a beforeAll error and still runs afterAll, appending its error to the same suite result. integration/markdown-file-lint.test.ts has both hooks at file scope. The unit notes explicitly raise identical messages from two hooks."
+    rationale: "Different texts at that key cannot be listed separately under distinct causes. Identical texts let a new hook failure inherit an old entry. A first hook timeout also excuses a second hook's independent error. Specify the observable matching boundary and account for the loss, frequency and closure where the hooks cannot be distinguished."
+    fails: "Goal 2, binding completeness and the grading rule for unwitnessable distinctions."
+
+  - title: The first-list selection rule omits a membership test that changes 69 entries
+    severity: major
+    locus: "Spec §7 and the Introduction's 1,080 Windows tests"
+    evidence: "Across the three supplied full reports, selecting each name's latest pass or non-timeout failure yields 1,149 distinct failing Windows names. prototype/scripts/ledger.py also intersects with the last run's collected names to get 1,080. For example, 16 earlier failures belonged to the subsequently deleted decompose-v3-repository-plan.test.ts."
+    rationale: "The written rule and the measured rule generate different files. Absence alone also cannot distinguish deletion from filtering. State the exclusion for confirmed deletions or renames and require a source reread for an unexplained disappearance. The cost is confined to changed names during bootstrap."
+    fails: "Reader independence, binding completeness and measurement grounding."
+
+  - title: The historical reports cannot establish the promised complete hook baseline
+    severity: major
+    locus: "Spec §7 lines 386–390, §3 and Alternatives & Rationale"
+    evidence: "Vitest 4.1.12 JsonReporter.onTestRunEnd emits file.result.errors[0].message and per-test failureMessages. It emits no named describe-hook errors, further file errors or unhandled-error list. The retained shard reports use that format."
+    rationale: "A nested hook failure alongside a failing test cannot be reconstructed from these reports. Reading the landing run catches it only if it recurs. Seed what the historical format witnesses and identify the first record-producing run that can complete the inventory. The claim that two measured nights had no unhandled errors also needs evidence beyond this JSON."
+    fails: "D9, reader independence and artifact-scope grounding. The specified input cannot produce every promised entry."
+
+  - title: Relabelling can satisfy landing while the same shared cause remains
+    severity: major
+    locus: "Spec §§1, 6 and Success Criteria 1 and 3"
+    evidence: "Lines 93–94 and 245–246 move an uncleared entry to per-file after a read. The landing check requires zero shared slugs. Run 48270535003 contains 94 Windows first-error stacks naming validateRoot across 18 files, including health.test.ts, init.test.ts and reconfigure.test.ts."
+    rationale: "The rule permits the same root defect to remain in multiple adopters after one is fixed. Both a completed migration and a partial migration with changed labels meet the criterion. Reapply the trace rule to residuals and require evidence of a different cause before moving them to the queue."
+    fails: "Goal 3, D1 and coherence between the proposed design and its acceptance criteria."
+
+  - title: The cleanup scope conflates prepared copies with other failed removals
+    severity: major
+    locus: "Spec §6 linked-git-file, §8 verification and draft S8"
+    evidence: "Following first-error Windows timeouts, the three full reports contain 113, 100 and 87 ten-attempt removal errors. Only 67, 63 and 48 name arc-prepared-copy-. The draft separately includes two first-error removals. Run 48270535003 identifies check-runner-request-control.test.ts under arc-check-source and check-runner-execution.test.ts under arc-increment-declared."
+    rationale: "The spec assigns the approximate total to prepared copies and defines the build diagnosis around a post-timeout prepared-copy case. That diagnosis and landing proof can omit both first-error removals the draft assigned to S8. Keep the populations separate and give the two cases their shared-fix trace or an explicit change of ownership. Preserve the directory type when grouping evidence. A single store-ref-rename-uid-cli test in run 48028489830 recorded both kinds, so its name alone cannot distinguish them."
+    fails: "D1/S8 fidelity, measurement grounding and scope completeness."
+
+  - title: A representable unreadable-file case remains skipped on Windows
+    severity: major
+    locus: "Spec §§6, 8 and 10, unreadable-acl adopters"
+    evidence: "integration/update-raised-claims.test.ts:168 skips Windows before chmod(0), expects EACCES, then restores access and verifies update recovery. Its row in run 48270535003 passed on macOS and was skipped on Windows. windows-logs/acl.log shows a Windows read-data denial returning EPERM."
+    rationale: "The adopter list misses this product path, and the historical skip comparison accepts its existing skip. Exercise denial and recovery with the new helper and native errno. Apply the hosted-denial exception only if the hosted denial actually fails."
+    fails: "D4, Goal 3 and source-grounding propagation."
+
+  - title: Name-only skip comparisons can miss a newly filtered occurrence
+    severity: major
+    locus: "Spec §8 lines 434–437"
+    evidence: "In run 48270535003 each platform has 166 repeated (file, fullName) keys, with 367 occurrences beyond the first. Section 2 disambiguates just the three groups with listed failures. The JSON assertionResults arrays preserve the other repetitions. Even the 1,080 Windows bootstrap keys represent 1,087 failing test occurrences once the three listed groups receive distinct names."
+    rationale: "If Windows filters one of two same-named occurrences before collection, that name still appears on both platforms and in the baseline. A set comparison passes. Compare multiplicity and states per file and name, and reread affected test definitions when occurrences cannot be paired. Only ambiguous changes need that read."
+    fails: "D3 skip proof and verification quality. The loss extends to a test filtered on just one platform."
+
+  - title: The check lacks a completeness condition for the shard matrix
+    severity: major
+    locus: "Spec §4 inputs and green rule, lines 171–174 and 188–190"
+    evidence: "Both workflow matrices require 14 Windows and nine macOS shards. PortabilityPort.run exposes workflow, status and attempt. PortabilityPort.jobs returns the jobs visible for the requested attempts. The new command takes a run ID and must also work inside its own still-running workflow."
+    rationale: "Checking the last attempt that ran each observed shard does not establish that every expected shard ran. A queued shard or an empty selection can leave only readable records and zero uncovered errors. Require the expected matrix and terminal shard evidence, allowing the check job itself to remain active. Reread on an incomplete or changing attempt. This costs another metadata read during transitions."
+    fails: "D9, Goal 2 and fail-closed treatment of an in-flight observation."
+
+  - title: A surviving shard record is insufficient to explain a missing earlier attempt
+    severity: major
+    locus: "Spec §4 inputs and §Stated limits lines 565–566"
+    evidence: "The shard action uploads an artifact named by OS, shard and attempt. Under §5 a failing test step can still produce a successful shard job. PortabilityPort exposes job conclusions and artifact names/expiry. Section 4 requires a record only for the last attempt that ran a shard."
+    rationale: "An earlier completed shard whose artifact was lost can look like the accepted crash-before-record case, including when it contained an unlisted failure. At review time bind the expected shard jobs and attempts, reread unsettled jobs or uploads, and distinguish evidenced earlier crashes from lost evidence. If history cannot distinguish them, state that larger loss, its frequency and the cost of a fresh measurement."
+    fails: "D9 and the grading rule for incomplete histories. A passing rerun can conceal more than the stated exception."
+
+  - title: The deferred fake migration has no verifiable receiving capture
+    severity: major
+    locus: "Spec §Stated limits lines 560–562"
+    evidence: "The spec identifies about 44 passing files with private fakes and schedules creation of a personal capture at landing. review-input/captures.md contains the specific errand.e2e fake-gh capture 7c4b7dde. It contains no capture for this broader migration."
+    rationale: "The coverage loss already exists, and the only named future action is to create a holder. Under the requested route-out rule, identify a receiving record that carries this population and its return trigger, or make delivery of that identifiable capture part of landing evidence."
+    fails: "Route-out ownership and reader-independent delivery. This receiver could not be verified."
+
+  - title: The approved residual blind spots lack their operating limits
+    severity: minor
+    locus: "Spec §Stated limits lines 549–566"
+    evidence: "The notes accept a crash followed by a pass, a timing job that passes on rerun, and a new test filtered on both hosts. Line 566 repeats the outcomes without frequency or a route to detecting the loss. Line 556 predicts a red failure for a renamed test, although §4 stays green if its new name passes or times out. Eleven formerly failing names timed out and six passed on 12-10."
+    rationale: "Preserve the accepted tradeoffs and describe the actual observations. A rename can yield only a gone-entry notice. For each accepted blind spot state what evidence is lost, how often it was seen or that frequency is unknown, and what would close it."
+    fails: "Stated-limit accounting and artifact grounding. This is a correction for the spec and build."
+
+  - title: The launcher rationale overlooks multiline Git arguments
+    severity: minor
+    locus: "Spec §Alternatives, lines 511–516"
+    evidence: "src/lib/store/commit-provenance.ts constructs a subject, blank line and trailers. src/lib/store/ref/write-commits.ts passes that string as a git commit-tree -m argument. windows-logs/probe1.log confirms that execa refuses a line break when invoking the .cmd fake."
+    rationale: "The product's multiline arguments extend beyond the two gh calls named. Trace the affected fake-git callers as well. This is a correction for the spec and build. The product path alone does not establish that a currently listed test requires a compiled launcher."
+    fails: "Source-grounding reach for the stated launcher alternative."
+
+  - title: The Git-tree fixture still needs real worktree files
+    severity: minor
+    locus: "Spec §6 check-matching and §10"
+    evidence: "integration/check-matching.test.ts uses the returned tree for matcher assertions. Other callers of the same fixture run git add root.ts, modify other/c.ts or remove src/a.ts. helpers/store/ref-plant.ts can construct Git objects without materializing those paths."
+    rationale: "Building the newline entry directly is sound. Scope that change to the object-only need and preserve the representable worktree files for the other callers. This is a correction for the spec and build."
+    fails: "Source-grounding reach across the shared fixture's callers."
+
+  - title: The prototype's 50 passes cover a subset of the helper's callers
+    severity: minor
+    locus: "Spec §6 repository-file-parent, lines 314–316"
+    evidence: "The Windows prototype passed all 11 listed cases in integration/base-advance, eight in history-shape-ambiguity and 31 in review-status-errand-base-movement. arrangeBranchSide also reaches writeRepositoryFile from e2e/base-advance and e2e/integrate-base-movement. Those files had mixed prototype outcomes."
+    rationale: "Attribute the 50 passes to the measured integration files. The dirname change still addresses the identified missing-parent call. This is a correction for the spec and build."
+    fails: "Source-grounding propagation and measurement attribution."
+
+  - title: The supplied desktop probes do not establish the cleanup experiment's result
+    severity: minor
+    locus: "Spec §6 linked-git-file, lines 352–356"
+    evidence: "prototype/windows-logs/probe1.log records ACL, hidden-file, restricted-path and launcher probes. acl.log records ACL variants. The supplied prototype patch and probe scripts do not show the described parent-kill/grandchild cleanup experiment."
+    rationale: "The build already owns the diagnosis. Identify the missing experiment evidence or leave this hypothesis open. This is a correction for the spec and build."
+    fails: "Behavior-grade grounding of the prototype claim."
+
+  - title: The D6 handoff omits two settled boundary facts
+    severity: minor
+    locus: "Spec Non-Goals lines 76–79 and §12's D6 row"
+    evidence: "Draft D6 records action pinning as delivered and makes a count of existing cycles decide whether the module-graph work stays an Errand. The external action references in .github/workflows/ are SHA-pinned, and capture 6d032d12 records the count-first decision. The spec gives the two receivers and their losses but omits these dispositions."
+    rationale: "Preserve the completed pinning scope and the receiver's sizing trigger. The receiving capture was verified. This is a correction for the spec and build plan."
+    fails: "Binding completeness against D6."
+
+  - title: The formal boundary drops the draft's Heavy classification
+    severity: minor
+    locus: "Spec §12, D7"
+    evidence: "Draft D7 settles both one work unit and Class Heavy. The spec retains the one-unit decision and its size forecast, but never states Heavy. AGENT-BRIEF.ARC.md defines Class as the planning and review weight, distinct from a change-size ceiling."
+    rationale: "Retain the settled classification alongside the boundary decision so readers do not have to infer it from the forecast. This is a correction for the spec and build plan."
+    fails: "Binding completeness against D7."
+
+  - title: The rule-file change omits infrastructure and evidence failures
+    severity: minor
+    locus: "Spec §11 lines 476–479 and Success Criterion 7"
+    evidence: "Section 11 says the workflow conclusion records an unlisted non-timeout failure or a failing timing suite. Section 4 also makes missing or unreadable evidence red. full-portability.yml and the shard action can fail during checkout, setup, build or upload before a test records an error."
+    rationale: "A contributor following the new rule could read an infrastructure failure as an unlisted test failure. Include inability to obtain a verdict in the documented meaning. This is a correction for the spec and build."
+    fails: "D9, repository-contract coherence and grounding of workflow conclusions."
+
+withstood:
+  - "The measured Windows case splits reproduce as 1,064 non-timeouts plus 213 timeouts on 12-09 and 1,064 plus 223 on 12-10. The macOS splits, the 1,040 recurring distinct Windows failures, and the 279 passes, 58 timeouts and 136 remaining failures among 473 prototype cases also reproduce. The combined experiment supports no per-fix attribution by itself."
+  - "A separate all-errors record is proportionate. Vitest's JSON reporter loses suite errors and later file errors. The existing report can remain beside the new record because portability-verdict downloads its named JSON member. The separate timing jobs retain a meaningful failure signal."
+  - "The desktop probes demonstrate inherited directory denial, file read denial with deletion still possible under RD, directory restoration, and an r+ rewrite that preserves the hidden attribute. Keeping the hosted confirmation is justified."
+  - "The copied receivers cover contention and deadline handoff, both timing jobs' Linux legs, relevance-gated pre-merge signal, the dependency-review question, the module-cycle capture and the named product captures. The TSCH inbound entry supplies the middle hang destination. The review-area specs support proceeding with the per-file queue. The future passing-fake migration capture, conditional timeout-counting capture and post-merge Errand queue have no current records to verify."
+
+verdict: "Andrew, the spec is not yet correct and complete to build from. The nightly can turn green without authoritative outer-run evidence, and the baseline, timeout handoff and shared-fix boundary can produce materially different implementations. Independent artifact-scope runner, one bounded advisor consultation on lease release, supplied notes and capture extract read, no session-context or working-memory files loaded."
