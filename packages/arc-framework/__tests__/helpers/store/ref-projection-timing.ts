@@ -12,6 +12,7 @@ import { success } from "./suite-tools.js";
 import { configureEngineCheckout } from "./projection/engine-fixture.js";
 import { createPrototype, projectReference, prototypeQuarter, provenance, readNativeTree, registryMetadataPath, registryRef,
   renamePrototype, retirePrototype, timingRegistryMetadataSchema, type BaseRole, type Prototype, type PrototypeCommit, type TreeFile } from "./ref-projection-timing-prototypes.js";
+import { produceTimingWorkload, type TimingWorkloadCommit } from "./ref-projection-timing-workload.js";
 
 type Role = BaseRole | "renamed-backlog" | "abandoned" | "renamed-abandoned" | "decomposed" | "renamed-decomposed";
 type WorkItemReference = RecordReference & { owner: { type: "work-item"; name: Slug; uid: string } };
@@ -40,6 +41,7 @@ export interface ProjectionTimingCounts {
   quarters: number;
   archiveExtra: number;
   lifecycle?: { renamedBacklog: number; small: EndedCounts; large: EndedCounts };
+  workload?: { slugWords: number };
 }
 
 /** The pair used for latency measurements. Renamed backlog units are included in the backlog total. */
@@ -50,6 +52,7 @@ export const projectionLatencyCounts: ProjectionTimingCounts = {
     small: { abandoned: 25, decomposed: 25, renamedDecomposed: 1 },
     large: { abandoned: 175, decomposed: 175, renamedAbandoned: 60, renamedDecomposed: 1 },
   },
+  workload: { slugWords: 800 },
 };
 
 class ImportStream {
@@ -64,8 +67,10 @@ class ImportStream {
     this.blobs.set(content, mark);
     return mark;
   }
-  commit(ref: string, files: readonly { path: string; mark: number }[], message: string): void {
-    this.chunks.push(`commit ${ref}\ncommitter Projection Fixture <projection@example.test> 1767225600 +0000\ndata ${Buffer.byteLength(message)}\n${message}\ndeleteall\n`);
+  commit(ref: string, files: readonly { path: string; mark: number }[], message: string, parent?: string): void {
+    this.chunks.push(`commit ${ref}\ncommitter Projection Fixture <projection@example.test> 1767225600 +0000\ndata ${Buffer.byteLength(message)}\n${message}\n`);
+    if (parent !== undefined) this.chunks.push(`from ${parent}\n`);
+    this.chunks.push("deleteall\n");
     for (const file of files) this.chunks.push(`M 100644 :${file.mark} ${file.path}\n`);
     this.chunks.push("\n");
   }
@@ -219,6 +224,26 @@ function importGroup(stream: ImportStream, registry: RegistryTree, members: read
   }
 }
 
+function workloadStream(commits: readonly TimingWorkloadCommit[]): Buffer {
+  const stream = new ImportStream();
+  for (const { ref, files, message, parent } of commits) {
+    stream.commit(ref, files.map(file => ({ path: file.path, mark: stream.blob(file.content) })), message, parent);
+  }
+  return stream.finish();
+}
+
+async function prepareTimingWorkload(input: Buffer, small: readonly ProjectionTimingOwner[], slugWords: number): Promise<Buffer> {
+  const staging = await createRefTestRepository("files", "sha1");
+  try {
+    await staging.exec("git", ["config", "arc.identity", "andrew"]);
+    const ports = createDefaultRefStorePorts({ checkoutRoot: staging.root, backingRepository: async () => null });
+    await ports.rawExec(["fast-import", "--quiet"], { input });
+    return workloadStream(await produceTimingWorkload(ports, small, slugWords, timingId));
+  } finally {
+    await staging.cleanup();
+  }
+}
+
 /** Build paired templates from native state. With lifecycle counts, owners describes the larger store. */
 export async function createProjectionTimingTemplates(overrides: Partial<ProjectionTimingCounts> = {}): Promise<{
   baseline: PreparedRepositoryTemplate; archive: PreparedRepositoryTemplate; owners: ProjectionTimingOwner[];
@@ -244,6 +269,11 @@ export async function createProjectionTimingTemplates(overrides: Partial<Project
     const registryMessage = deterministic ? sourceMessage.replaceAll(created.batchId, timingId("batch", "registry:init")) : sourceMessage;
     const { prototypes, expanded } = await createPrototypes(store, ports, counts);
     const owners = coordinates(counts, true);
+    const small = deterministic ? coordinates(counts, false) : owners;
+    const live = small.filter(member => member.role === "backlog" || member.role === "renamed-backlog" || member.role === "active");
+    const workload = counts.workload === undefined ? undefined : await prepareTimingWorkload(
+      importStream(live, prototypes, registry, registryMessage, deterministic), small, counts.workload.slugWords,
+    );
     const build = async (large: boolean): Promise<PreparedRepositoryTemplate> => {
       const key = `projection-${large ? "large" : "baseline"}-${JSON.stringify(counts)}`;
       return prepareRepositoryTemplate({ kind: "plain", key }, async () => {
@@ -253,8 +283,9 @@ export async function createProjectionTimingTemplates(overrides: Partial<Project
         await repository.exec("git", ["commit", "-m", "Seed projection policy"]);
         const target = createDefaultRefStorePorts({ checkoutRoot: repository.root, backingRepository: async () => null });
         const roles = large ? new Map(prototypes).set("archive", expanded) : prototypes;
-        const members = deterministic && !large ? coordinates(counts, false) : owners;
+        const members = large ? owners : small;
         await target.rawExec(["fast-import", "--quiet"], { input: importStream(members, roles, registry, registryMessage, deterministic) });
+        if (workload !== undefined) await target.rawExec(["fast-import", "--quiet"], { input: workload });
         return repository.root;
       });
     };
