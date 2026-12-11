@@ -31,7 +31,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           excluded-record validation publishes once Phase 3 builds it.
         - Tests: `store-ref-read-events.test.ts` (integration) and `diagnostics.test.ts` (each decode-key input).
 
-    - `[ ]` **1.1.b Publish how the projection start ended**
+    - `[x]` **1.1.b Publish how the projection start ended**
         - `refreshProjectionRoot` reports `replayed`, `rebuilt` or `none` through an `onApplied` callback, and `null` for
           a window refused for any reason but `state-unresolvable`; `startUnderLease`'s own rebuild of an unusable index
           reports `rebuilt`. A ready `startProjection` result carries the answer as `applied`, and
