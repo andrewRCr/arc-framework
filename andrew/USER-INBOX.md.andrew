@@ -5062,6 +5062,14 @@
   rebuild after updating.
 - _Captured during:_ `naming-conventions` landing step, 2026-12-11.
 
+### `[ ]` **Register the review launch record kind in the store before any build writes one**
+- _Created:_ `2026-12-11`
+- _Id:_ `11c13ddb`
+
+- _Observation:_ `review-orchestration-right-sizing` adds one new stored record kind, the launch, which binds a look to its head (its spec, D1.2 and D1.16). A stored path that no registered kind admits keeps an older checkout's projected files at their old state for every unit until its CLI admits the path, so the kind has to be registered in `main` as a change of its own before any build writes a launch. Then a CLI that registers it is always the way back, also if that unit is abandoned. The unit's Phase 2 starts from a `main` that holds this registration (Owner-agreed, 2026-12-11, 12:59 pm CT, at that unit's task-list skeleton).
+- _Approach:_ Add one create-only machine kind beside the other `review/*` kinds in `lib/store/registry.ts` (for example `review/launch` at `review/launch-<key>-<uid>.json`, as `review/decision` is registered), with the registry test that covers it. No writer and no content schema: the unit builds both. The name chosen here is the one the unit uses.
+- _Captured during:_ `review-orchestration-right-sizing`'s `generate-tasks`, Pass 1
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
