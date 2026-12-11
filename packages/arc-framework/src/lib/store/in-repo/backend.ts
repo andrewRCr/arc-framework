@@ -12,7 +12,7 @@ import { listTracked } from "./list.js";
 import type { ListInput, ListingOutcome } from "../read.js";
 import { writeTracked, batchTracked } from "./write.js";
 import { WriteInputSchema, BatchInputSchema, type WriteInput, type WriteResult, type BatchInput, type BatchResult } from "../write.js";
-import { malformedStoreInput } from "../malformed-input.js";
+import { malformedChangesLimit, malformedStoreInput } from "../malformed-input.js";
 import { storeImported, storeImportedRefusal } from "../store-imported.js";
 import type { InRepoContext } from "./context.js";
 import type { ReadInput, StoreRecord } from "../read.js";
@@ -34,7 +34,10 @@ export function createInRepoBackend(ports: StorePorts): Store {
     batch: (input) => runOperation(async () => { await refuseIfImported(context); return dispatchedBatch(context, input); }),
     version: () => runOperation(() => stateVersion(context)),
     history: (input) => runOperation(() => dispatchedHistory(context, input)),
-    changes: (input) => runOperation(() => trackedChanges(context, input)),
+    changes: (input) => runOperation(async () => {
+      const malformed = malformedChangesLimit(input.limit);
+      return malformed ? refuse(malformed) : trackedChanges(context, input);
+    }),
     lookup: (input) => runOperation(() => dispatchedLookup(context, input)),
     push: () => runOperation(async () => { await refuseIfImported(context); return (await import("./sync.js")).pushInRepo(context); }),
     pull: () => runOperation(async () => { await refuseIfImported(context); return (await import("./pull.js")).pullInRepo(context); }),

@@ -120,6 +120,8 @@ program
   .description("CLI for installing, updating, and managing ARC framework files")
   .option("--no-input", "Forbid prompts, presenters, editors, and ambient child-process input")
   .option("--skip-projection", "Skip automatic projection work for this command, leaving edits pending")
+  .addOption(new Option("--rebuild-projection", "Rebuild this checkout's projection from current state instead of replaying the changes since it was last laid")
+    .conflicts("skipProjection"))
   .version(getFrameworkVersion());
 
 // --- Checks ---

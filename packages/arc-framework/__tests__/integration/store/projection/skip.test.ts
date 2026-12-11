@@ -10,6 +10,7 @@ import { createEngineFixture } from "../../../helpers/store/projection/engine-fi
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 import { registerProjectionHooks } from "../../../../src/lib/store/projection/command-hooks.js";
+import { dispatchRegisteredCli } from "../../../helpers/registered-cli.js";
 
 const directories: string[] = [];
 afterEach(async () => { beginProjectionCommand(); await removeGitBackedDirs(directories.splice(0)); });
@@ -33,6 +34,11 @@ it("leaves a pending edit and retained payload untouched under the switch, then 
   await startProjection(input);
   expect((await h.stored()).content).toBe("pending edit\n");
   await endProjection(input);
+});
+
+it("refuses a projection rebuild requested beside the skip before the command runs", async () => {
+  await expect(dispatchRegisteredCli(["--no-input", "--rebuild-projection", "--skip-projection", "status"]))
+    .rejects.toMatchObject({ code: "commander.conflictingOption" });
 });
 
 it.each([{ args: ["--skip-projection", "probe"] }, { args: ["probe", "--skip-projection"] }])("bypasses only the command carrying $args through Commander", async ({ args }) => {

@@ -14,7 +14,13 @@ import type { BatchInput, BatchResult, WriteInput, WriteResult } from "./write.j
 /** Record history input. */
 export const HistoryInputSchema = z.strictObject({ reference: RecordReferenceSchema });
 /** Changes between saved states, optionally bound to named records. */
-export const ChangesInputSchema = z.strictObject({ from: StateVersionSchema, to: StateVersionSchema, references: z.array(RecordReferenceSchema).optional() });
+export const ChangesInputSchema = z.strictObject({ from: StateVersionSchema, to: StateVersionSchema, references: z.array(RecordReferenceSchema).optional(),
+  /**
+   * Lets the backend refuse as `window-too-long`, before reading any change, when it estimates that the compared state
+   * is more than this many commits behind. The estimate may be low or high: it decides only whether to refuse, never
+   * what a full answer contains. A backend that cannot estimate a comparison's commits answers it in full.
+   */
+  limit: z.number().int().positive().optional() });
 /** Exact landed record content and provenance; removals pair null version and content. */
 export const HistoryEntrySchema = z.strictObject({ reference: RecordReferenceSchema, version: RecordVersionSchema.nullable(), content:z.string().nullable(), provenance: StoredProvenanceSchema,
   creationReceipt: BatchCreationReceiptSchema.optional() })

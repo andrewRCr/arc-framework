@@ -1,7 +1,7 @@
 /** atomic batches, record-bound freshness, saved states and provenance history. */
 
 import { expect } from "vitest";
-import { KIND_REGISTRY, RecordReferenceSchema, sameReference, type KindId, type Mutation, type RecordReference } from "../../../src/lib/store/index.js";
+import { KIND_REGISTRY, RecordReferenceSchema, sameReference, type KindId, type Mutation, type RecordReference, StoreRefusalSchema } from "../../../src/lib/store/index.js";
 import type { ConformanceFixture } from "./fixture-contract.js";
 import { assertion, everyKind, seed, success, testProvenance, update, mutationOf, type SuiteContext } from "./suite-tools.js";
 import { registerObservationAssertions } from "./suite-observations.js";
@@ -121,6 +121,17 @@ function unrelatedReference(context: SuiteContext, fixture: ConformanceFixture, 
  * @param context - item 7 context.
  */
 export function registerStateAssertions(context: SuiteContext): void {
+  assertion(context, "work-item", "malformed-changes-limit-refusal", async (fixture) => {
+    const from = await fixture.settle();
+    await seed(fixture, fixture.reference("work-item/meta"));
+    const to = await fixture.settle();
+    for (const limit of [0, -1, 1.5]) {
+      const result = await fixture.store.changes({ from, to, limit });
+      expect(result).toMatchObject({ status: "refused", refusal: { code: "record-malformed", rule: "store.changes" } });
+      if (result.status === "refused") expect(StoreRefusalSchema.safeParse(result.refusal).success).toBe(true);
+    }
+    expect(success(await fixture.store.changes({ from, to, limit: 500 }))).toEqual(success(await fixture.store.changes({ from, to })));
+  });
   everyKind(context, "saved-state-reads-and-changes", async (fixture, reference) => {
     const before = await fixture.settle();
     const record = await seed(fixture, reference);

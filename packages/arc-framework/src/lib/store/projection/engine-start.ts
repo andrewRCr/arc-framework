@@ -84,7 +84,8 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
       const observations = reusableStartStats({ original: disk.index, beforeSweep, index, swept, walks: [sharedWalk, personalWalk] });
       index = await writeBackProjectionFiles(root, index, [...new Set([...files, ...recovered])].sort(), observations);
     }
-    index = await resolveNewlyProjectedSubject(root, await updateProjection(root, { source: input.source, version: saved.result, index }));
+    index = await resolveNewlyProjectedSubject(root, await updateProjection(root, { source: input.source, version: saved.result, index,
+      ...(input.rebuildProjection === true ? { rebuild: true as const } : {}) }));
     index = await commitProjectionIndex({ location, checkout: input.checkout,
       index: recordProjectionTiming(index, "start", projectionTimingNow(ports) - startedAt), checkpoint: root.context.checkpoint });
     await session.step();
