@@ -20,7 +20,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 - _Goal:_ A subscriber in the CLI's process sees every decode and parse the ref store makes, how the projection start
   ended and what a pull handed its merge. A run with no subscriber does none of that work.
 
-    - `[ ]` **1.1.a Publish decodes and parses**
+    - `[x]` **1.1.a Publish decodes and parses**
         - `lib/store/diagnostics.ts` owns the five channels (`arc:store:decode`, `:metadata-parse`, `:content-parse`,
           `:projection-start`, `:pull`), their payload types and `decodeKey`. Each payload and key is built behind its
           own channel's `hasSubscribers`; sessions read `null` and content parses `kept: false`.
