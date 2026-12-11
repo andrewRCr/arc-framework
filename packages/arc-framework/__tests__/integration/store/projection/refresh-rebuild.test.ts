@@ -13,6 +13,10 @@ import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js"
 import { recordReferences } from "../../../../src/lib/store/identity.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
+import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
+import { registerProjectionHooks } from "../../../../src/lib/store/projection/command-hooks.js";
+import { PROJECTION_REPLAY_LIMIT } from "../../../../src/lib/store/projection/refresh.js";
+import { Command } from "commander";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -43,6 +47,72 @@ for (const mode of ["write-back", "save"] as const) for (const namedHistory of [
     expect(source.calls("pull")).toBe(0);
   });
 }
+
+/** A neighbour stored after the last projection and an edit made since, with the window's lower anchor. */
+async function behindWithEdit() {
+  const other = ".arc/user/andrew/scratch/neighbour.md";
+  const h = await createEngineFixture(directories, { extraPaths: [other] });
+  await startProjection({ checkout: h.checkout, store: h.store });
+  await endProjection({ checkout: h.checkout, store: h.store });
+  const anchor = (await h.disk()).state;
+  const neighbour = h.extra[0]?.record;
+  if (anchor === null || neighbour === undefined) throw new Error("No fixture anchor or neighbour");
+  const refreshed = "An unrelated stored change.\n";
+  success(await h.store.write({ action: "put", reference: neighbour.reference, content: refreshed, expected: neighbour.version,
+    provenance: { verb: "save", lifecycleAction: "save" } }));
+  await h.edit("opening\nauthored before rebuild\nclosing\n");
+  const froms: string[] = [], refusals = { count: 0 };
+  const recording = (refuse: boolean) => overrideEngineStore(h.store, { changes: input => {
+    froms.push(input.from);
+    if (refuse && input.from === anchor && input.limit === PROJECTION_REPLAY_LIMIT) refusals.count++;
+    return refuse && input.from === anchor && input.limit === PROJECTION_REPLAY_LIMIT ? Promise.resolve({ status: "refused" as const, refusal: StoreRefusalSchema.parse({
+      code: "window-too-long", class: "recoverable", commits: 501, limit: 500,
+      condition: "The compared state is 501 commits behind.", remedy: { text: "Lay current state instead." } }) })
+      : h.store.changes(input);
+  } });
+  return { h, other, refreshed, anchor, froms, refusals, recording };
+}
+
+/** The neighbour's change is laid, the edit is kept and stored, and the index reaches the store's current state. */
+async function expectCaughtUp(state: Awaited<ReturnType<typeof behindWithEdit>>) {
+  const { h, other, refreshed } = state;
+  expect(parseStampedFile(await readFile(join(h.checkout, other), "utf8")).content).toBe(refreshed);
+  expect((await h.stored()).content).toBe("opening\nauthored before rebuild\nclosing\n");
+  expect(parseStampedFile(await h.file()).content).toBe("opening\nauthored before rebuild\nclosing\n");
+  expect((await h.disk()).state).toBe(success(await h.store.version()));
+}
+
+for (const mode of ["write-back", "save"] as const) {
+  it(`rebuilds on request in ${mode} mode without reading the saved window, keeps an edit, and advances its state`, async () => {
+    const state = await behindWithEdit();
+    const command = { checkout: state.h.checkout, store: state.recording(false), mode, rebuildProjection: true };
+    expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+    await endProjection(command);
+    expect(state.froms).not.toContain(state.anchor);
+    await expectCaughtUp(state);
+  });
+
+  it(`lays current state for a window too long to replay in ${mode} mode, keeps an edit, and reports nothing`, async () => {
+    const state = await behindWithEdit();
+    const command = { checkout: state.h.checkout, store: state.recording(true), mode };
+    expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+    expect(projectionProcessState().diagnostics).toEqual([]);
+    await endProjection(command);
+    expect(state.refusals.count).toBe(1);
+    expect(state.froms.filter(from => from === state.anchor)).toHaveLength(1);
+    await expectCaughtUp(state);
+  });
+}
+
+it("carries --rebuild-projection through the command hooks to the start", async () => {
+  const state = await behindWithEdit();
+  const program = new Command("arc").exitOverride().option("--skip-projection").option("--rebuild-projection");
+  program.command("probe").action(() => undefined);
+  registerProjectionHooks(program, { input: () => ({ store: state.recording(false), checkout: state.h.checkout }), writeError: () => undefined });
+  await program.parseAsync(["--rebuild-projection", "probe"], { from: "user" });
+  expect(state.froms).not.toContain(state.anchor);
+  await expectCaughtUp(state);
+});
 
 async function endedQuarter() {
   const h = await createAdoptionFixture({ placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2025-q1") } });

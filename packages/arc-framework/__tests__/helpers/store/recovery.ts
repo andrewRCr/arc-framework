@@ -38,6 +38,8 @@ export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> 
     repair: "Delete the tracked state, commit the deletion, and compose the store again." }],
   "state-unresolvable": [{ id: "state-unresolvable", class: "recoverable", produce: "Read a saved state the backend holds no snapshot for.",
     repair: "Read the current version and rebuild the query from that saved state." }],
+  "window-too-long": [{ id: "window-too-long", class: "recoverable", produce: "Compare two saved states with a commit limit below the window between them.",
+    repair: "Compare them again without the limit, or lay current state instead." }],
   unsupported: (Object.keys(UNSUPPORTED_CASES) as (keyof typeof UNSUPPORTED_CASES)[]).map((value) => ({
     id: `unsupported:${value}`, class: UNSUPPORTED_CASES[value],
     produce: {
