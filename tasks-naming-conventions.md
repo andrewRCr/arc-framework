@@ -414,7 +414,7 @@ and its coverage search comes back empty. The convention and the three ADR chang
 
 ## **Phase 6:** Verification
 
-### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[x]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - _Quality gates:_ The forced merge gate at `209215215e` passed 24 checks, leaving 4 to CI. CI run `48644235871` at that
   head, dispatched with no diagnostic inputs: passed on its second attempt, which reran only E2E shard 3 after three 30
