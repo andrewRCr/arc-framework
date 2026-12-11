@@ -257,9 +257,10 @@ that text names a work unit, a planned change or "until". The ADR has no package
 - _Goal:_ A later reader can learn from one ADR why a local review's evaluator is kept a non-author by placement,
   disclosure and refusal, and not by sealing it.
 
-    - In `.arc/reference/adr/` only, since an ADR in the package would ship
-    - The next free ADR number when it is written; another branch already holds ADR-044
-    - It covers each point D12 lists and cites ADR-036 and ADR-029
+    - `adr-045-keep-local-evaluators-non-authors-by-disclosure.md`, `Proposed`, in `.arc/reference/adr/` only;
+      ADR-044 is held by `naming-conventions`
+    - Covers each point D12 lists, with the rejected alternatives in its Context, and cites ADR-036's tenth point with
+      its 2026-12-01 amendment and ADR-029's division of review authority
 
 ## **Phase 5:** Verification
 
