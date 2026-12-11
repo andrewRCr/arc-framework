@@ -39,12 +39,10 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - Tests: `store/projection/start-diagnostics.test.ts` (integration).
 
     - `[ ]` **1.1.c Publish what a pull merged**
-        - `pullRemote` publishes where it calls `onMerged`: the remote, the name of each incoming ref handed to the
-          merge, and every notice the fetch and the merge raised.
-        - Build `test-first` (one behavior at a time):
-            - a pull whose tips are all equal names every incoming ref and carries no notice
-            - a ref the merge holds back (`captureLifecycleHolds`) is named, and its notice is carried
-            - a fetch that fails publishes nothing
+        - `pullRemote` publishes right after `onMerged`: the remote, every name in the incoming map handed to
+          `mergePulledRefState` (held-back and equal-tip refs included), and the fetch's and merge's notices, each once.
+          Both fetch-failure paths return before it.
+        - Tests: `store-ref-pull-diagnostics.test.ts` (integration), including a fetch rewrite's notice.
 
 ### `[ ]` **1.2 Build the two fixture stores and their checkouts — § 1.2**
 
