@@ -79,3 +79,14 @@ it("keeps a conflicted Errand's refusal behind the shipped work unit a lookup se
   return result.status==="ok"&&sameReference(result.result.reference,ended.reference)?{...result,result:{...result.result,conflicts:[conflict]}}:result;});
  expect(await prepareErrandAdoption({slug:"work-item-held",intent:"Fresh intent"},h.context)).toMatchObject({status:"refused",refusal:{code:"record-conflicted"}});
 });
+it("names the live generation each plan expects to resume, and none for a fresh Errand",async()=>{
+ const h=createInboxHarness();await h.inbox("project");const target=await h.errand(),slug=target.reference.owner.name;
+ const uid=target.reference.owner.type==="work-item"?target.reference.owner.uid:undefined;
+ expect(await prepareErrandAdoption({slug,intent:"Fresh intent"},h.context)).toMatchObject({status:"ok",result:{origin:null,writes:[],resumes:uid}});
+ const moved=await prepareErrandAdoption({slug,from:"project:12345678"},h.context);if(moved.status!=="ok")throw new Error(moved.refusal.condition);
+ expect(moved.result.resumes).toBe(uid);
+ await h.context.store.batch({writes:moved.result.writes,provenance:{verb:"errand-open",lifecycleAction:"open"}});
+ expect(await prepareErrandAdoption({slug,from:"project:12345678"},h.context)).toMatchObject({status:"ok",result:{writes:[],resumes:uid}});
+ const fresh=await prepareErrandAdoption({slug:"fresh-text",intent:"Fresh intent"},h.context);if(fresh.status!=="ok")throw new Error(fresh.refusal.condition);
+ expect(fresh.result.resumes).toBeUndefined();
+});

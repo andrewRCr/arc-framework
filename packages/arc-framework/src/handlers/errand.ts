@@ -586,7 +586,7 @@ async function runErrandOpenHandler(
     adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, intent: opts.intent, partial: protection === "partial" }, inboxContext,
       () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
   } catch (error) { emitErrandOpenFailure("locus.errand-open.inbox", error instanceof Error ? error.message : String(error), opts.json === true); return; }
-  const { origin: inbox, writes: entryWrites } = adoption;
+  const { origin: inbox, writes: entryWrites, resumes: plannedResume } = adoption;
 
   const primaryPath = await resolvePrimaryWorktreePath(io.exec);
   if (primaryPath === null) {
@@ -605,6 +605,7 @@ async function runErrandOpenHandler(
     const execution = await openOrdinaryErrandAtRuntimeWithDisposition({
       store,
       companionWrites: entryWrites,
+      ...(plannedResume === undefined ? {} : { plannedResume }),
       provenanceVerb: "errand-open",
       rollbackCompanionWrites: async () => {
         const returned = await prepareErrandReturn(slug, inboxContext);

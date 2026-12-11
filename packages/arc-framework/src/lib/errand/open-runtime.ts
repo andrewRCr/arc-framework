@@ -55,6 +55,9 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
     readonly claimId: string;
     readonly expectedHead: string;
   };
+  /** Owner UID of the live Errand the open's description plan expects to resume. The plan wrote no description for a
+   * new generation, so reaching a fresh claim instead refuses. */
+  readonly plannedResume?: string;
   readonly postCreateScript: string;
   readonly registeredHarnessDirs: string;
   readonly identityGlobalUserDir: string;
@@ -127,6 +130,9 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
       ),
       recoverOpen: (record) => recoverOpenIdentityBranch(options.exec, options.base, record),
       claim: async (record) => {
+        if (options.plannedResume !== undefined) return { kind: "refused", reason: `Errand ${record.slug} was planned to resume its `
+          + `open generation (UID ${options.plannedResume}), which is no longer open, so no description was planned for a new `
+          + "Errand. No writes were applied; run arc errand open again." };
         const claimed = await transitionRuntimeErrand(options, options, { kind: "create", record, ownerUid }, `arc: open errand ${record.slug}`);
         if (claimed.kind === "applied" || claimed.kind === "idempotent") {
           if (claimed.value === null) return { kind: "error", message: "Identity claim returned no record" };

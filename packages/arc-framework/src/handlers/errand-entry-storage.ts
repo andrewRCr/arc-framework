@@ -16,7 +16,7 @@ import type { InboxContext } from "../lib/inbox/types.js";
 import type { Mutation } from "../lib/store/write.js";
 
 /** Invocation's capture basis and atomic companions. */
-export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; writes: Mutation[]; closed?: string }
+export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; writes: Mutation[]; closed?: string; resumes?: string }
 /** Select the legacy title adoption or qualified store plan before any lifecycle mutation.
  * @param input - Entry selector or free text concern.
  * @param context - Selected backend and identity.
