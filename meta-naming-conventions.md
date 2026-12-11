@@ -1,8 +1,8 @@
 # Metadata: Naming Conventions
 
-| **State** | **Owner** | **Branch**                    | **Class** | **Priority** |
-| --------- | --------- | ----------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `refactor/naming-conventions` | `Heavy`   | `P1`         |
+| **State**     | **Owner** | **Branch**                    | **Class** | **Priority** |
+| ------------- | --------- | ----------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `refactor/naming-conventions` | `Heavy`   | `P1`         |
 
 - **Cohort:** `doc-conventions`
 - **Depends On:** [none]
@@ -11,14 +11,14 @@
 - **Design:** `spec-naming-conventions.md`
 - **Task List:** `tasks-naming-conventions.md`
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** Provisional stub captured from Worktree Foundation planning (2026-05-24): the
   `TYPE.QUALIFIER` convention + scope ladder, inbox collapse, and the `STATUS` / `MEMORY` / `NOTES`
   renames.
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Run or resume the typed pre-publication review procedure.
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `61a1273fb7e2d39cc1d1a63c290f0c57cedcc304`
 - **Commit at Handoff:** `4679129d4f9711ed35e335ce403f4c041a67d152`
