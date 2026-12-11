@@ -507,7 +507,8 @@ and their failures are on the first list.
       count of occurrences and their states, since names repeat in a file; where a count changes, the test definitions
       are read. Every test skipped since is one § 10 names, or is read again before the night counts. That run's
       reports are kept with the measurement evidence.
-    - **Proof:** the nightly run IDs, the list at their heads, and the Linux runs, timing suites included.
+    - **Proof:** the nightly run IDs and each one's conclusion at its latest attempt, read again if a new attempt starts
+      before the night counts; the list at their heads; and the Linux runs, timing suites included.
 - **Keeping it green** (D5): the nightly and its check stay after this unit. A new non-timeout failure in a case the
   list does not hold turns the nightly red the night it lands, unless it follows a time limit, when the summary shows
   it. The phase-close dispatch and its attribution (`DEV-RULES.PROJECT` § Platform feedback at phase close) keep their
@@ -635,9 +636,10 @@ request.
   `AggregateError`. Route: the test's fix exposes it.
 - **Two time limits the record cannot tell apart in one case**, two hooks of one suite or two processes one helper
   starts, share a `hang` entry once time limits count, since the record does not say which timer an error came from.
-  Loss: a second hang stays hidden while the first is listed. Frequency: none seen; one `store-ref-processes` case
-  starts two writers. Route: whoever removes the entry after the first hang's fix reads the case's current failure,
-  which shows the second.
+  Loss: a second hang stays hidden while the first is listed. Frequency: none seen as a hang; four `store-ref-processes`
+  cases already fail each night on Windows, as time limits, with a writer's limit that names no writer. Route: the first
+  hang's fix is proven only by its case passing (§ 2), so a second hang fails that proof and whoever made the fix reads
+  the case again.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
