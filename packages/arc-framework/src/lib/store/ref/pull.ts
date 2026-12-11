@@ -6,6 +6,7 @@ import type { RemoteFailureReason } from "../../kernel/index.js";
 import { AdvisoryLockTimeoutError } from "../../advisory-lock.js";
 import { isGitProcessError } from "../../git/process-error.js";
 import { FAMILY_IDS, type FamilyId } from "../catalog.js";
+import { pullChannel, type PullEvent } from "../diagnostics.js";
 import { FAMILY_REGISTRY } from "../registry.js";
 import type { PullInput, PullResult, PullOutcome, PullNotice, SyncState } from "../sync.js";
 import type { StoreResult } from "../refusal.js";
@@ -118,6 +119,12 @@ async function pullRemote(context: RefBackendContext, input: PullInput, designat
       const applied = new Map([...incoming].filter(([ref]) => !isWithheld(ref, incoming, withheld)));
       await releaseEndedRefKeepers(context, remote.name, applied, releasable);
       onMerged?.(remote.name, applied);
+      if (pullChannel.hasSubscribers) {
+        // Merge callbacks and the completed result can report the same notice.
+        const reported = new Set([...notices, ...merged.notices]);
+        pullChannel.publish({ remote: remote.name, incomingRefs: [...incoming.keys()],
+          notices: structuredClone([...reported]), session: null } satisfies PullEvent);
+      }
     } else await releaseEndedRefKeepers(context, remote.name, incoming, releasable, true);
     return { ...common, notices: uniqueNotices([...notices, ...merged?.notices ?? []]),
       status: observed.changed || merged?.changed ? "pulled" : "noop" };
