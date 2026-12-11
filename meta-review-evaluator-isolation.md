@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Change Task 5.1's pointer to `verify-design-unit.md` and re-read Phase 4's renamed-method lines (Remaining Work), then Start Task 5.1 — Complete verification
+- **Next Action:** Finish Remaining Work (5.1's pointer, Phase 4 re-read), then Start Task 5.1 — Complete verification
 
-- **State at Handoff:** `2218f6e616a810eecfb7b59d2ec6e3a994f9a045`
+- **State at Handoff:** `876e18bd6237c006c56b34429237a2674186985f`
 - **Commit at Handoff:** `703ca286ab73ba210854e8badc997b77692832e6`
 
 - **PR URL:** [none]
@@ -56,6 +56,5 @@
   `Accepted`. Setting it is the Owner's acceptance: ask at verification.
 - A named-file portability dispatch of the whole Phase 2–3 selection ran one shard per platform and hit the 60-minute
   limit (48798968079); split a large selection by hand until `da75a6b7` lands.
-
 
 ---
