@@ -44,7 +44,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           Both fetch-failure paths return before it.
         - Tests: `store-ref-pull-diagnostics.test.ts` (integration), including a fetch rewrite's notice.
 
-### `[ ]` **1.2 Build the two fixture stores and their checkouts — § 1.2**
+### `[x]` **1.2 Build the two fixture stores and their checkouts — § 1.2**
 
 - _Goal:_ Two stores that differ only in their ended units stand in for a project early and late in its life, and
   between them hold every case the measured commands have to reach.
@@ -80,7 +80,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           place, since holder files name absolute paths: about 7 s a small copy and 67 s a large one.
         - Tests: `store-ref-projection-checkouts-fixture.test.ts` (integration).
 
-    - `[ ]` **1.2.d Seed the two windows**
+    - `[x]` **1.2.d Seed the two windows**
         - `ref-projection-timing-windows.ts` writes the handoff through the handoff writer at the unit branch's first
           commit, then 250 writes: a task close, a notes save, a cohort-document save and 246 other units' notes saves.
         - `copyProjectionTimingRepository(template, { longIdle: true })` lays out the current unit's checkout at the
