@@ -1048,3 +1048,43 @@ The draft holds each decision, by subject. Settled so far:
 - **Fix check launched 8:53 am CT:** one fresh reader, Codex on a disposable clone at `5e2698accd`, scoped to the
   change and the whole of D1.2, with the carried list outside it. Kept copies, prompt and change account in the run
   folder under `spec-fix-check-2` (spec sha256 `c4bee653aaa425d3a1b090ecdaf7897cad3cef980224fbf00b407730a4b3b1fb`).
+- **Fix check returned 9:12 am CT:** 16 findings (2 critical, 11 major, 3 minor), F1 to F16 in the report's order, all
+  held at source at `5e2698accd`; the reviewer's Git probe and its `arc check` probe both reproduced. Both criticals
+  share one root: `executeNativeSelectedCheck` runs a native check in the live checkout and reads its declaration there,
+  and the result's `tree` names what was selected, not what the check read. F1 hit the partial landing's push checks (a
+  deleted working declaration gives "none declared", exit 0); F2 the merge gate (an edit during the gate, or one
+  `assume-unchanged` hides, passes with the head's tree). F3 and F10 hit the extended read (a base merge's own
+  resolution still credited unread; the rebase arm forced an uncounted complete pass), the fourth look on credit for
+  unread content. Proposal in the run folder under `spec-fix-check-2`, `dispositions-proposed.md`.
+- **The Owner, 10:38 am CT:** "get the PM's read first, but provisionally: yes (about the cuts/stop rule)".
+  project-manager.ARC's read (10:42 am CT): the split passes the route-out and split lines, with the loss stated for
+  every new install, since the shipped default is `branch.protection: partial`; the new unit should own commit-bound
+  checks in general, which gives the merge gate's limit its route to closing; the guard line names that without required
+  pull-request checks base's run is the only guard; the masked case may stand as Accept only with its weighing written
+  out, including whether it is worse than today; F11's and F12's shapes go in the stored-shapes table. The Owner settled
+  the default in project-manager.ARC at 11:23 am CT ("agreed as recommended, yes"): the prerelease keeps `partial`, so
+  `partial-errand-review` stays P2.
+- **The Owner, 11:23 am CT:** "yes, agreed". Approved: the partial Errand's review moves to a new planned unit,
+  `partial-errand-review` (P2, Heavy, cohort `review-right-sizing`, Depends On this unit, its Purpose widened to
+  commit-bound checks the merge gate adopts), with the cohort record's posture line re-pointed; the merge gate's
+  remaining window stated as a limit that unit closes; the masked-change read cut back and the case accepted with its
+  weighing (worse than today, near never); ten one-line fixes (F4, F5, F6, F7, F9, F11, F12, F13, F15, F16), F11's and
+  F12's shapes in the stored-shapes table; F8 moot with the split; pass 3 recorded; then the post-settle reread before
+  Gate 1. F7's cost as asked ("a failed run read as cancelled") is the reverse of the probe: the older attester writes
+  its own outcome over a marked cancel, so a cancelled look can end as that build's failure; the spec states it that
+  way.
+- **Applied and saved 11:31 am CT:** 68 edits across the spec's sections, D1.16 removed and D1.17 to D1.19 renumbered
+  D1.16 to D1.18, success criterion 12 removed and 13 to 26 renumbered, criterion 2 now holding a partial Errand's
+  landing unchanged; lint clean; projection ready with no files or copies; stored spec version
+  `881c731a9106756c3faf73419c268df4276b6958`. The split is recorded in Non-Goals, the masked case in D1.9's first limit,
+  and the extended read in Alternatives.
+- **`partial-errand-review` minted** as planned, P2, Heavy, cohort `review-right-sizing`, Depends On this unit, with a
+  seeded draft holding D1.16 as it stood, the partial push's window, the four alternatives, and the refusals, rows,
+  named test, success criteria and unreviewed answers that moved (T16, T21); the cohort record's posture line names it,
+  with the 11:23 decision beside the 2026-12-08 "not intended", and a member line was added. Saved as store version
+  `f600f22239070a263450e23cd23fdee7f425e974`. project-manager.ARC told, to rank it.
+- **Pass record:** pass 3 recorded as `review/adversarial-pass`, activity `spec-finalization`, stored number 4, version
+  `sha256:b43d74ca61285804145143874210d361174914992369a3dbe99e836ff54cbecf`; over-cap approval of 2026-12-10, 3:05 pm
+  CT; stop reason `owner-accepted`; 11 fix, 5 defer (moved to `partial-errand-review`), 29 reject (T3 accepted; 28 IDs,
+  26 distinct, left to the build with unreviewed answers). Pass 3 had 40 distinct findings after five overlaps (T6/T39
+  too), not the 41 noted above.
