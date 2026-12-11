@@ -306,66 +306,15 @@ async function fanOutMedians(fixture: Templates, observer: ProjectionTimingObser
   return { linkedWorktrees: destinations.length, oneFile: await measure(1), tenFiles: await measure(10) };
 }
 
+async function writeTimingReport(report: object): Promise<void> {
+  const directory = resolve(import.meta.dirname, "../../.test-cost-runs");
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, "projection-timing.json"), JSON.stringify(report, null, 2) + "\n");
+  console.info(JSON.stringify(report));
+}
+
 describe.skipIf(process.env.ARC_STORE_BURSTS !== "1")("native projection timing", () => {
-  let commandFixture: CommandTemplate;
-  // Each command's samples are kept as they finish, so the report below records every command that was timed.
-  const commands: Record<string, { medianMs: number; samplesMs: number[] }> = {};
-  beforeAll(async () => {
-    commandFixture = await createSmallProjectionTimingTemplate(projectionLatencyCounts);
-  }, TIMING_TIMEOUT_MS);
-  afterAll(async () => { await commandFixture?.cleanup(); });
-
-  it("fails a timed sample whose projection start is skipped", async () => {
-    await withCommandCopy(commandFixture, async copy => {
-      const invocation = caughtUpInvocation("status --json");
-      const location = await locateProjection(copy.cwd, createProjectionEnginePorts(copy.cwd));
-      const locked = await withProjectionLock(location, async () => {
-        await expect(measureCommandSample(invocation, copy, 2)).rejects.toThrow(/projection start.*skipped/u);
-      });
-      expect(locked.status).toBe("done");
-    });
-  }, EVIDENCE_TIMEOUT_MS);
-
-  it("fails a timed session start with remote sync disabled", async () => {
-    await withCommandCopy(commandFixture, async copy => {
-      await writeFile(join(copy.cwd, ".arc", "system", "arc-config.yml"), "session.remote_sync: disabled\n");
-      const invocation = caughtUpInvocation("status --session-init --json");
-      await expect(measureCommandSample(invocation, copy, 1)).rejects.toThrow(/state pull.*no event/u);
-    });
-  }, EVIDENCE_TIMEOUT_MS);
-
-  it("fails a timed agenda sample whose freshness note reports itself unavailable", async () => {
-    await withCommandCopy(commandFixture, async copy => {
-      const unit = commandFixture.owners.find(owner => owner.reference.owner.name === TIMING_CURRENT_UNIT);
-      if (!unit) throw new Error("Missing fixture current unit");
-      const git = makeGitExec(copy.root);
-      const ports = createDefaultRefStorePorts({ checkoutRoot: copy.root, backingRepository: async () => null });
-      const { ref, path } = expandStoredPath(unit.reference);
-      const [entries, meta, parent] = await Promise.all([
-        capturedEntries({ root: copy.root, ports }, ref),
-        git("git", ["show", `${ref}:${path}`]),
-        git("git", ["rev-parse", ref]),
-      ]);
-      // Keep the seeded records readable while the handoff's historical state is unavailable.
-      const content = setMetaBulletFields(meta.stdout, { "State at Handoff": `\`${"f".repeat(40)}\`` });
-      await plantRef(copy.root, ref, entries.map(entry => entry.path === path ? { path, content } : entry),
-        { parents: [parent.stdout.trim()] });
-
-      const invocation = caughtUpInvocation("agenda session-init --json");
-      await expect(measureCommandSample(invocation, copy, 1)).rejects.toThrow(/agenda freshness note.*Freshness cannot be compared/u);
-    });
-  }, EVIDENCE_TIMEOUT_MS);
-
-  for (const invocation of caughtUpInvocations) {
-    const name = `arc ${invocation.args.join(" ")}`;
-    it(`times ${name} on the small store`, async () => {
-      const timing = await commandTiming(commandFixture, invocation);
-      commands[name] = timing;
-      expect(Number.isFinite(timing.medianMs), name).toBe(true);
-      const failure = projectionTimingFailure(timing.medianMs, undefined, name);
-      if (failure !== undefined) throw new Error(failure);
-    }, TIMING_TIMEOUT_MS);
-  }
+  let report: object | undefined;
 
   it("reports paired starts, archive saves, opened-start increments, fan-outs, and full materialization", async () => {
     const fixture = await createProjectionTimingTemplates(), directories: string[] = [];
@@ -393,15 +342,81 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1")("native projection timing"
         materialization: "every sample after the first reuses the process-wide lookup capture the first one built",
       };
       const result = { platform: process.platform, node: process.version, samples: SAMPLES, bounds, measured,
-        baseline, archive, archivePairs, archiveSave, openedStart, fanOut, materialization, commands, rawMediansMs,
+        baseline, archive, archivePairs, archiveSave, openedStart, fanOut, materialization, rawMediansMs,
         gitAdjustment, qualifiedMediansMs: rawMediansMs };
-      const directory = resolve(import.meta.dirname, "../../.test-cost-runs");
-      await mkdir(directory, { recursive: true });
-      await writeFile(join(directory, "projection-timing.json"), JSON.stringify(result, null, 2) + "\n");
-      console.info(JSON.stringify(result));
+      report = result;
+      await writeTimingReport(result);
       for (const value of Object.values(rawMediansMs)) { expect(Number.isFinite(value)).toBe(true); expect(value).toBeGreaterThanOrEqual(0); }
       const fanOutFailure = projectionTimingFailure(fanOut.tenFiles.medianMs, bounds.tenFileFanOut, "ten-file fan-out");
       if (fanOutFailure !== undefined) throw new Error(fanOutFailure);
     } finally { await removeGitBackedDirs(directories.reverse()); await fixture.cleanup(); }
   }, TIMING_TIMEOUT_MS);
+
+  // The commands run after the native measurements, which keep the settled machine their bounds were set on.
+  describe("built CLI commands", () => {
+    let commandFixture: CommandTemplate;
+    // Each command's samples are kept as they finish, so the report records every command that was timed.
+    const commands: Record<string, { medianMs: number; samplesMs: number[] }> = {};
+    beforeAll(async () => {
+      commandFixture = await createSmallProjectionTimingTemplate(projectionLatencyCounts);
+    }, TIMING_TIMEOUT_MS);
+    afterAll(async () => {
+      await commandFixture?.cleanup();
+      if (Object.keys(commands).length > 0) {
+        await writeTimingReport({ ...report ?? { platform: process.platform, node: process.version, samples: SAMPLES }, commands });
+      }
+    });
+
+    it("fails a timed sample whose projection start is skipped", async () => {
+      await withCommandCopy(commandFixture, async copy => {
+        const invocation = caughtUpInvocation("status --json");
+        const location = await locateProjection(copy.cwd, createProjectionEnginePorts(copy.cwd));
+        const locked = await withProjectionLock(location, async () => {
+          await expect(measureCommandSample(invocation, copy, 2)).rejects.toThrow(/projection start.*skipped/u);
+        });
+        expect(locked.status).toBe("done");
+      });
+    }, EVIDENCE_TIMEOUT_MS);
+
+    it("fails a timed session start with remote sync disabled", async () => {
+      await withCommandCopy(commandFixture, async copy => {
+        await writeFile(join(copy.cwd, ".arc", "system", "arc-config.yml"), "session.remote_sync: disabled\n");
+        const invocation = caughtUpInvocation("status --session-init --json");
+        await expect(measureCommandSample(invocation, copy, 1)).rejects.toThrow(/state pull.*no event/u);
+      });
+    }, EVIDENCE_TIMEOUT_MS);
+
+    it("fails a timed agenda sample whose freshness note reports itself unavailable", async () => {
+      await withCommandCopy(commandFixture, async copy => {
+        const unit = commandFixture.owners.find(owner => owner.reference.owner.name === TIMING_CURRENT_UNIT);
+        if (!unit) throw new Error("Missing fixture current unit");
+        const git = makeGitExec(copy.root);
+        const ports = createDefaultRefStorePorts({ checkoutRoot: copy.root, backingRepository: async () => null });
+        const { ref, path } = expandStoredPath(unit.reference);
+        const [entries, meta, parent] = await Promise.all([
+          capturedEntries({ root: copy.root, ports }, ref),
+          git("git", ["show", `${ref}:${path}`]),
+          git("git", ["rev-parse", ref]),
+        ]);
+        // Keep the seeded records readable while the handoff's historical state is unavailable.
+        const content = setMetaBulletFields(meta.stdout, { "State at Handoff": `\`${"f".repeat(40)}\`` });
+        await plantRef(copy.root, ref, entries.map(entry => entry.path === path ? { path, content } : entry),
+          { parents: [parent.stdout.trim()] });
+
+        const invocation = caughtUpInvocation("agenda session-init --json");
+        await expect(measureCommandSample(invocation, copy, 1)).rejects.toThrow(/agenda freshness note.*Freshness cannot be compared/u);
+      });
+    }, EVIDENCE_TIMEOUT_MS);
+
+    for (const invocation of caughtUpInvocations) {
+      const name = `arc ${invocation.args.join(" ")}`;
+      it(`times ${name} on the small store`, async () => {
+        const timing = await commandTiming(commandFixture, invocation);
+        commands[name] = timing;
+        expect(Number.isFinite(timing.medianMs), name).toBe(true);
+        const failure = projectionTimingFailure(timing.medianMs, undefined, name);
+        if (failure !== undefined) throw new Error(failure);
+      }, TIMING_TIMEOUT_MS);
+    }
+  });
 });
