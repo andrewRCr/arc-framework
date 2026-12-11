@@ -50,6 +50,7 @@ every finding's account and its rounds' complete sets.
 | Fix check 1 |                         9 | 11 fixed, one rejected, 8:41 am                                         |
 | Fix check 2 |                         4 | 7 fixed, three rejected, no round 3, 8:56 am                            |
 | Pass 2 of 2 |                         7 | 11 fixed, one of them new design, 10:34 am                              |
+| Fix check 1 |                         2 | 5 fixed, one cut back, 12:16 pm                                         |
 
 Fix check 2 found three causes at their third look: a failure recorded with no error, matching a time limit to a hang's
 entry, and when one of several entries leaves. The Owner chose to state what the record cannot tell apart as limits and
@@ -58,6 +59,10 @@ cut the retirement clause back to "report it, and read before removing", not to 
 Pass 2 found four material causes that would hide a failure rather than show it red, two of them in text earlier looks
 had read. At 12:00 pm the Owner approved a third pass beyond the cap: the review stops after its fixes, unless it finds
 a hidden defect that lets a whole class of failures pass, which goes back to the Owner first.
+
+Its fix check drew a fifth look at matching a time limit to its entry; the Owner cut § 9 back to the requirement and
+left the mechanism to the change that counts time limits. `naming-conventions` landed at 12:03 pm (`a66eed069b`), so its
+passages left the spec, and later looks read that commit.
 
 ### Left to the spec and build
 
