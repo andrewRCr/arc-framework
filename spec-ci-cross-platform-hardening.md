@@ -673,8 +673,7 @@ its sweep is unlanded.
 This unit lands when:
 
 1. A `run_full_portability_pair` dispatch at the pull request's head is green under § 4, and both timing jobs pass on
-   it (§ 1). In that run, no entry names a
-   shared fix, and no failed removal of a prepared copy follows a time limit.
+   it (§ 1). In that run, no entry names a shared fix, and no failed removal of a prepared copy follows a time limit.
 2. The tests of § 4 pass: each kind of error appears in the record, and each turns the check red beside a listed
    failure, as do a missing shard and a passing run whose lease release fails; a nested run leaves no record; each kind
    of helper hands back `TestTimeLimitError` at its limit, or the result a caller asked for. Time-limit cases, listed
