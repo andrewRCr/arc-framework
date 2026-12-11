@@ -54,11 +54,12 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
   fixtures is derived, not random, so two builds hold the same records in the same order.
 
     - `[x]` **1.2.a Seed ended and renamed units**
-        - `createProjectionTimingTemplates(projectionLatencyCounts)` builds the pair (`baseline` small, `archive`
-          large) from prototypes the store's own rename, abandon, decompose and archive writes produce
-          (`ref-projection-timing-prototypes.ts`), with UIDs and batch IDs derived from a fixed seed. Live: 20 active, 70
-          backlog, 60 renamed backlog. Ended, small: 25 abandoned, 25 decomposed (one renamed). Large: 175 abandoned (60
-          renamed), 175 decomposed (one renamed), 1,500 archived over 2024 Q1 to 2025 Q4. Full pair builds in about 4.5 s.
+        - `createProjectionTimingTemplates(projectionLatencyCounts)` builds the pair (`baseline` small, `archive` large)
+          from prototypes the store's own rename, abandon, decompose and archive writes produce
+          (`ref-projection-timing-prototypes.ts`), with UIDs and batch IDs derived from a fixed seed. Live: 20 active,
+          70 backlog, 60 renamed backlog. Ended, small: 25 abandoned, 25 decomposed (one renamed). Large: 175 abandoned
+          (60 renamed), 175 decomposed (one renamed), 1,500 archived over 2024 Q1 to 2025 Q4. The full pair builds in
+          about 4.5 s.
         - Tests: `store-ref-projection-lifecycle-fixture.test.ts` (integration, reduced counts).
 
     - `[ ]` **1.2.b Seed the live workload**
