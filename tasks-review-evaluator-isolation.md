@@ -233,13 +233,13 @@ that text names a work unit, a planned change or "until". The ADR has no package
 - _Goal:_ A caller running a chunked review hands on reports as written, reruns exactly what a discarded report reached,
   and gives the aggregate every contributor's disclosure.
 
-    - `code-review-standard.md` § Chunked local-carrier mode and `review-chunking.md` hold D4's caller rules between
-      them, each rule in one place: disclosure by every contributor, unedited reports, summary sections written by the
-      child, reports kept outside the root, and what happens when a contributor returns
-    - `adversarial-review.md`: the report's two optional parts, the disclosure and the summary section, and
-      `prior-findings` handed as reported. The evaluator writes its run's `reviewRunId` in both parts: a report with no
-      findings names its run nowhere else, and a seam is handed only the summary section
-    - `pr-lifecycle.test.ts` pins "fresh non-author aggregate context" in `code-review-standard.md`; keep the phrase
+    - `code-review-standard.md` § Chunked local-carrier mode holds every contributor's disclosure, reports kept as
+      `code-review` keeps any, and what the caller does when a contributor returns; `review-chunking.md` § Completeness
+      and the seam holds unedited reports, the child-written summary sections a seam reads, and which reports a
+      replaced report takes with it
+    - `adversarial-review.md` gives a code review's report its optional `disclosure` and `summary` parts, each naming
+      the run's `reviewRunId`, and hands `prior-findings` as their reviewers reported them
+    - "fresh non-author aggregate context" stays as `pr-lifecycle.test.ts` pins it
 
 ### `[ ]` **4.3 `review-triage.md` and `session-recover.md` — D6, D9, D11**
 
