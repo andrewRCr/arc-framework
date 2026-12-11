@@ -57,6 +57,8 @@ renamed to match it.
 - Scripts that run `arc wu reconcile` call `arc design-unit reconcile`; there is no alias.
 - Scripts and tools that open `USER-INBOX.md`, `ATOMIC-INBOX.md`, or a renamed workflow, method or brief by path use
   the new names.
+- `arc update` keeps a customized `AGENT-BRIEF.PROJECT.md`, `classify-work-unit.md` or `test-first.md` at its old path
+  for review and installs the default at the new path. Carry the content into the new file, then delete the old one.
 
 ## Completion Notes
 
