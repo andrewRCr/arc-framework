@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 5.1 — Complete verification (first read portability run 48817072338's rerun; see Remaining Work)
+- **Next Action:** Start Task 5.1 — Complete verification, after reading run 48817072338's rerun (Remaining Work)
 
-- **State at Handoff:** `42bbfe2a1e2c92ea3615c4684a15ebf19af8fcd8`
+- **State at Handoff:** `2228cfd243b26e416f8b531b14b47f0b22121aa6`
 - **Commit at Handoff:** `aa3223e11c32122d58f7a792822164ff735bf194`
 
 - **PR URL:** [none]
