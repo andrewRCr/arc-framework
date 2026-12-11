@@ -1,6 +1,21 @@
 # Notes: review-evaluator-isolation
 
-## For the task list
+## Contents
+
+- Build and design reference
+    - [Build context](#build-context)
+    - [Disclosure shape](#disclosure-shape)
+- [Planning review](#planning-review)
+    - [Design review](#design-review)
+    - [Shaping after the re-entry](#shaping-after-the-re-entry)
+    - [Shaping after the second re-entry](#shaping-after-the-second-re-entry)
+    - [Shaping after the third re-entry](#shaping-after-the-third-re-entry)
+    - [Fourth loop](#fourth-loop)
+    - [Spec review](#spec-review)
+    - [Task-list review](#task-list-review)
+    - [Inbound entry settled at the task-list stage](#inbound-entry-settled-at-the-task-list-stage)
+
+## Build context
 
 Supplemental context from the retired draft and from rules made after the spec settled. The spec holds the design.
 
