@@ -27,6 +27,7 @@ const validators: Readonly<Record<string, ValueValidator>> = {
   silent: (value) => typeof value === "boolean" || value === "passed-only",
   update: snapshotUpdate, u: snapshotUpdate,
   outputFile: nonemptyString,
+  shard: (value) => typeof value === "string" && /^[1-9]\d*\/[1-9]\d*$/u.test(value),
 };
 
 function workerCount(value: unknown): boolean {

@@ -76,7 +76,11 @@ export async function fixture(options: { adopted?: boolean; ended?: boolean; sec
   await exec("git", ["config", "arc.identity", "test-user"]);
   await seedProjection({ checkout: root, store: h.store, identity: SlugSchema.parse("test-user"), files: [] });
   let holder: string | null = root;
-  const marker: WorktreeMarker = { spawnedByArc: false, wuName: "demo", createdFor: boundWorkUnitSubject(h.meta), spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z" };
+  const ownership: { marker: Extract<WorktreeMarker, { wuName: string }> } = {
+    marker: { spawnedByArc: false, wuName: "demo", createdFor: boundWorkUnitSubject(h.meta),
+      spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z" },
+  };
+  const { marker } = ownership;
   const ports = { ...createDefaultLocusPorts(), findHoldingCheckout: boundHolderLookup(h.meta, () => holder) };
   const io = { ...createUserIOContext(), exec, execInput };
   const executor = buildExecutorContext({ cwd: root, io, store: h.store, locusPorts: ports, projectId: async () => options.repository ?? "repo", identity: "test-user", teamMode: false, internalTemplateDir: "/templates" });
@@ -90,7 +94,7 @@ export async function fixture(options: { adopted?: boolean; ended?: boolean; sec
     if (input.name === undefined) throw Error("Expected teardown operand");
     const result = await runTeardown(ctx, { subject: { kind: "slug", slug: input.name }, base: "main" });
     if (result.status === "rejected") throw Error(result.reason); return result; };
-  return { ...h, root, exec, ctx, executor, marker, baseOid, workOid, abandon, teardown, setHolder: (path: string) => { holder = path; },
+  return { ...h, ...ownership, root, exec, ctx, executor, baseOid, workOid, abandon, teardown, setHolder: (path: string) => { holder = path; },
     local: (ref: string) => localLifecycleTip(exec, root, ref), remote: () => exec("git", ["ls-remote", "origin", "refs/heads/feat/demo"]) };
 }
 

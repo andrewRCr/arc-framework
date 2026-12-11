@@ -2,11 +2,10 @@
 import { expect, it } from "vitest";
 import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { deriveRestateCandidates } from "../../src/lib/handoff/restate-candidates.js";
-import { recordReferences } from "../../src/lib/store/identity.js";
-import { writeMetaStateAtHandoff, writeMetaCommitAtHandoff, writeMetaOwner } from "../../src/lib/store/kinds/meta/writers.js";
+import { recordReferences, sameReference } from "../../src/lib/store/identity.js";
+import { writeMetaStateAtHandoff, writeMetaCommitAtHandoff } from "../../src/lib/store/kinds/meta/writers.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { createStoreSyncPort } from "../../src/lib/store/operational-sync.js";
-import { SlugSchema } from "../../src/lib/kernel/index.js";
 import type { StoreResult } from "../../src/lib/store/refusal.js";
 import type { Store } from "../../src/lib/store/contract.js";
 
@@ -31,64 +30,48 @@ async function fixture() {
 }
 it("takes meta anchors and record changes while keeping code commits a Git walk", async () => {
   const h = await fixture();
-  expect(await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store: h.store, workUnit: h.meta.reference, identity: "alice" }))
+  expect(await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store: h.store, workUnit: h.meta.reference }))
     .toEqual({ commitsSinceHandoff: [{ hash: "abc123", subject: "Code after handoff" }],
       tasksClosedSinceHandoff: ["1.1"], noteFileChangesSinceHandoff: [".arc/active/notes-subject.md"] });
 });
 it("keeps state candidates when the code anchor is unreachable", async () => {
   const h = await fixture();
   const broken: GitExec = () => Promise.reject(new Error("history rewritten"));
-  expect(await deriveRestateCandidates({ cwd: "/project", exec: broken, sessionNotes: null, store: h.store, workUnit: h.meta.reference, identity: "alice" }))
+  expect(await deriveRestateCandidates({ cwd: "/project", exec: broken, sessionNotes: null, store: h.store, workUnit: h.meta.reference }))
     .toEqual({ commitsSinceHandoff: [], tasksClosedSinceHandoff: ["1.1"],
       noteFileChangesSinceHandoff: [".arc/active/notes-subject.md"], baselineSignal: "baseline-unknown" });
 });
-it("uses the Owner when the anchor was written, despite later ownership changes", async () => {
+it("scans only the unit's task list and notes", async () => {
   const h = await fixture();
-  h.meta = await h.update(h.meta, writeMetaOwner(h.meta.content, SlugSchema.parse("bob")));
-  const store = Object.create(h.store) as typeof h.store;
-  store.changes = async (input) => {
-    if (input.references === undefined) throw new Error("foreign anchor exposed personal history");
+  const own = [recordReferences["work-item/task-list"](h.meta.reference.owner), recordReferences["work-item/notes"](h.meta.reference.owner)];
+  const store = Object.create(h.store) as Store;
+  store.changes = (input) => {
+    if (input.references?.every((reference) => own.some((record) => sameReference(record, reference))) !== true) throw new Error("The scan reached past the unit's task list and notes.");
     return h.store.changes(input);
   };
-  expect((await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference, identity: "bob" }))
-    .tasksClosedSinceHandoff).toEqual(["1.1"]);
+  expect(await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference }))
+    .toMatchObject({ tasksClosedSinceHandoff: ["1.1"], noteFileChangesSinceHandoff: [".arc/active/notes-subject.md"] });
 });
-it("retains the selected state's candidates when a newer handoff enters history", async () => {
+it("retains the selected state's candidates when a newer handoff lands during the read", async () => {
   const h = await fixture();
   const store = Object.create(h.store) as Store;
-  store.history = async (input) => {
-    const nextAnchor = lifecycleSuccess(await h.store.version());
+  store.version = async () => {
+    const selected = await h.store.version();
     h.meta = await h.update(h.meta, writeMetaCommitAtHandoff(
-      writeMetaStateAtHandoff(h.meta.content, nextAnchor), "new-baseline"));
-    return h.store.history(input);
+      writeMetaStateAtHandoff(h.meta.content, lifecycleSuccess(selected)), "new-baseline"));
+    return selected;
   };
-  expect(await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference, identity: "alice" }))
+  expect(await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference }))
     .toEqual({ commitsSinceHandoff: [{ hash: "abc123", subject: "Code after handoff" }],
       tasksClosedSinceHandoff: ["1.1"], noteFileChangesSinceHandoff: [".arc/active/notes-subject.md"] });
-  const fresh = await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store: h.store, workUnit: h.meta.reference, identity: "alice" });
+  const fresh = await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store: h.store, workUnit: h.meta.reference });
   expect(fresh.tasksClosedSinceHandoff).toEqual([]);
   expect(fresh.noteFileChangesSinceHandoff).toEqual([]);
-});
-it("names unavailable selected meta history and succeeds after its restoration", async () => {
-  const h = await fixture();
-  const store = Object.create(h.store) as Store;
-  let repaired = false;
-  store.history = async (input) => {
-    const result = await h.store.history(input);
-    return result.status === "ok" && !repaired
-      ? { status: "ok", result: result.result.filter((entry) => entry.version !== h.meta.version) }
-      : result;
-  };
-  await expect(deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference, identity: "alice" }))
-    .rejects.toThrow(`The selected meta version ${h.meta.version} is unavailable in history. Restore the meta history, then retry handoff.`);
-  repaired = true;
-  expect((await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference, identity: "alice" }))
-    .tasksClosedSinceHandoff).toEqual(["1.1"]);
 });
 it("has no state baseline before the first handoff", async () => {
   const h = createLifecycleHarness();
   const meta = await h.seedMeta("new-unit");
-  expect(await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: "**Commit at Handoff:** `legacy`", store: h.store, workUnit: meta.reference, identity: "alice" }))
+  expect(await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: "**Commit at Handoff:** `legacy`", store: h.store, workUnit: meta.reference }))
     .toEqual({ commitsSinceHandoff: [], tasksClosedSinceHandoff: [], noteFileChangesSinceHandoff: [], baselineSignal: "baseline-unknown" });
 });
 const missingHistory: StoreResult<never> = { status: "refused" as const, refusal: { code: "state-unresolvable" as const, class: "recoverable" as const,
@@ -102,7 +85,7 @@ it("pulls only named missing history and retries the exact saved-state query", a
     fetched = input?.history?.length === 1 && input.history[0] === "refs/arc/history/work/00000000-0000-4000-8000-000000000001";
     return { status: "ok", result: { states: [], pulls: [] } };
   };
-  expect((await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference, identity: "alice" }))
+  expect((await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference }))
     .tasksClosedSinceHandoff).toEqual(["1.1"]);
 });
 it("retains the history condition and the failed pull's repair", async () => {
@@ -111,7 +94,7 @@ it("retains the history condition and the failed pull's repair", async () => {
   store.changes = () => Promise.resolve(missingHistory);
   const sync = createStoreSyncPort({ pull: () => Promise.resolve({ status: "unreachable",
     condition: "Origin is offline.", remedy: { text: "Reconnect to origin and retry." } }) });
-  await expect(deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference, identity: "alice", sync }))
+  await expect(deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference, sync }))
     .rejects.toThrow("The saved project history is missing. Fetch the project history ref and retry. Origin is offline. Reconnect to origin and retry.");
 });
 it("stops after one pull when the requested history remains unavailable", async () => {
@@ -123,7 +106,7 @@ it("stops after one pull when the requested history remains unavailable", async 
     if (++attempts > 1) throw new Error("Repeated pull");
     return Promise.resolve({ status: "pulled" });
   } });
-  await expect(deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference, identity: "alice", sync }))
+  await expect(deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference, sync }))
     .rejects.toThrow("The saved project history is missing. Fetch the project history ref and retry.");
 });
 it("retries a transient missing-history refusal through the default selected-store port", async () => {
@@ -134,6 +117,6 @@ it("retries a transient missing-history refusal through the default selected-sto
     if (!refused) { refused = true; return Promise.resolve(missingHistory); }
     return h.store.changes(input);
   };
-  expect((await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference, identity: "alice" }))
+  expect((await deriveRestateCandidates({ cwd: "/project", exec, sessionNotes: null, store, workUnit: h.meta.reference }))
     .tasksClosedSinceHandoff).toEqual(["1.1"]);
 });

@@ -3,6 +3,7 @@
 import { Buffer } from "node:buffer";
 import { join, posix } from "node:path";
 
+import { createExecaRawGitExec } from "../git/process-executor.js";
 import { ArcError, validateManagedPath, type ManagedPath } from "../kernel/index.js";
 import type { ReadIndexedBlob, ReadIndexedBlobs } from "./indexed-snapshot.js";
 import { MARKDOWN_RUNTIME_IMPLEMENTATION_PATHS } from "./staged-gate.js";
@@ -102,6 +103,26 @@ export async function resolveIndexedMarkdownCheckerPaths(
   return queue;
 }
 
+/** Use Git's clean conversion for CRLF differences while preserving the executing source check. */
+async function checkerBytesMatch(
+  root: string, path: ManagedPath, indexed: Uint8Array, runtime: Uint8Array,
+): Promise<boolean> {
+  const indexedBytes = Buffer.from(indexed);
+  const runtimeBytes = Buffer.from(runtime);
+  if (indexedBytes.equals(runtimeBytes)) return true;
+
+  // A custom clean filter may discard real source edits. Only line endings may differ in the executing checker.
+  const withoutCrLf = (bytes: Buffer) => bytes.toString("latin1").replaceAll("\r\n", "\n");
+  if (withoutCrLf(indexedBytes) !== withoutCrLf(runtimeBytes)) return false;
+
+  const git = createExecaRawGitExec(root);
+  const [clean, staged] = await Promise.all([
+    git(["hash-object", "--stdin", `--path=${path}`], { input: runtime }),
+    git(["hash-object", "--stdin", "--no-filters"], { input: indexed }),
+  ]);
+  return clean.stdout.byteLength > 0 && Buffer.from(clean.stdout).equals(Buffer.from(staged.stdout));
+}
+
 /** Refuse partial staging when the checker executing from the worktree differs from its indexed source. */
 export async function assertIndexedMarkdownCheckerAlignment(
   options: AssertIndexedMarkdownCheckerAlignmentOptions,
@@ -121,7 +142,7 @@ export async function assertIndexedMarkdownCheckerAlignment(
         cause: error,
       });
     }
-    if (!Buffer.from(indexed).equals(Buffer.from(runtime))) {
+    if (!(await checkerBytesMatch(options.root, path, indexed, runtime))) {
       throw new ArcError(
         `Indexed Markdown checker differs from executing worktree bytes: ${path}; stage or revert the checker change`,
         "markdown.checker-misaligned",

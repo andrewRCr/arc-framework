@@ -238,6 +238,10 @@ jobs:
     needs: classify
     if: ${{ !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' }}
     runs-on: ubuntu-latest
+    outputs:
+      portability_files_windows: ${{ steps.named-shards.outputs.windows }}
+      portability_files_macos: ${{ steps.named-shards.outputs.macos }}
+      portability_files_exclude: ${{ steps.named-shards.outputs.exclude }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -298,6 +302,14 @@ jobs:
         restore-keys: arc-test-durations-macOS-
     - name: Prepare duration input
       run: node --import tsx packages/arc-framework/__tests__/helpers/prepare-duration-input.ts packages/arc-framework/.test-cost-runs/duration-input
+    # A named-file run takes as many of the targeted job's shards as its files' recorded time needs on each platform,
+    # and never more than it has files, so no shard is left empty.
+    - name: Plan named-file shards
+      id: named-shards
+      if: ${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}
+      run: node --import tsx packages/arc-framework/__tests__/helpers/portability-file-shards.ts packages/arc-framework/.test-cost-runs/duration-input
+      env:
+        PORTABILITY_FILES: ${{ inputs.portability_files }}
     - name: Upload duration input
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
@@ -943,8 +955,8 @@ jobs:
   # Linux node_modules cache unusable on Windows/macOS (Pass 1 is Linux-only).
   # Schedule and explicit dispatch opt-in retain native install/build per OS.
   # Setup supplies the shared invocation forecast. Each OS divides the tier across seven shards balanced by its own
-  # recorded durations once a full run has saved them, and by the integration durations until then; a named-files run
-  # needs one job per OS. The timing suites run in portability-timing instead.
+  # recorded durations once a full run has saved them, and by the integration durations until then; a named-file run
+  # takes the shards setup planned for its files the same way. The timing suites run in portability-timing instead.
   portability-cross-platform:
     name: Portability targeted (${{ matrix.os }}, ${{ matrix.shard }})
     permissions:
@@ -955,12 +967,15 @@ jobs:
     env:
       VITEST_MAX_WORKERS: ''
     if: ${{ needs.setup.result == 'success' && ((github.event_name == 'workflow_dispatch' && !inputs.portability_timing_only && (inputs.run_portability_pair || inputs.portability_files)) || github.event_name == 'schedule') }}
+    # About twice the slowest scheduled shard measured (27 minutes), so a named-file selection too large for its shards
+    # fails rather than holding a runner for hours.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
         shard: [1, 2, 3, 4, 5, 6, 7]
-        exclude: ${{ fromJSON(inputs.portability_files && '[{"shard":2},{"shard":3},{"shard":4},{"shard":5},{"shard":6},{"shard":7}]' || '[]') }}
+        exclude: ${{ fromJSON(inputs.portability_files && needs.setup.outputs.portability_files_exclude || '[]') }}
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -987,7 +1002,6 @@ jobs:
       env:
         ARC_E2E_SKIP_BUILD: ''
     - name: Download duration input
-      if: ${{ !inputs.portability_files }}
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
       with:
         name: test-duration-input
@@ -996,7 +1010,6 @@ jobs:
     # Linux integration durations until then.
     - name: Select duration input
       id: durations
-      if: ${{ !inputs.portability_files }}
       shell: bash
       run: |
         name=integration.json
@@ -1015,6 +1028,7 @@ jobs:
         # The weekly run and a dispatch of main, whose change is empty, take every store suite.
         ARC_STORE_CHECK: ${{ (github.event_name == 'schedule' || github.ref == 'refs/heads/main' || inputs.portability_store_full) && 'full' || '' }}
     - name: Run named files only
+      id: named
       if: ${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}
       shell: bash
       run: |
@@ -1029,11 +1043,25 @@ jobs:
           echo "::error::The portability file list exceeds 32,000 characters; dispatch fewer files"
           exit 1
         fi
-        node --import tsx packages/arc-framework/src/scripts/run-focused-tests.ts "${files[@]}"
+        export PATH="$PWD/node_modules/.bin:$PATH"
+        node --import tsx packages/arc-framework/src/scripts/run-focused-tests.ts "${files[@]}" --shard="$SHARD" \
+          --reporter=default --reporter=github-actions --reporter=json --outputFile=portability-files-report.json
       env:
         PORTABILITY_FILES: ${{ inputs.portability_files }}
+        SHARD: ${{ matrix.shard }}/${{ runner.os == 'Windows' && needs.setup.outputs.portability_files_windows || needs.setup.outputs.portability_files_macos }}
+        ARC_TEST_DURATION_FILE: ${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/${{ steps.durations.outputs.name }}
         ARC_E2E_SKIP_BUILD: '1'
         ARC_STORE_BURSTS: '1'
+    # Each case's outcome, which a red named-file run is read from beside main's nightly reports; the name keeps it out
+    # of their pattern.
+    - name: Upload named-file test report
+      if: ${{ always() && steps.named.outcome != 'skipped' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: portability-files-report-${{ runner.os }}-${{ matrix.shard }}-${{ github.run_attempt }}
+        path: packages/arc-framework/portability-files-report.json
+        if-no-files-found: error
+        retention-days: 90
     - name: Upload portability measurements
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -1091,6 +1119,51 @@ jobs:
       run: node --import tsx packages/arc-framework/src/scripts/run-build.ts prepare
       env:
         ARC_E2E_SKIP_BUILD: ''
+    - name: Wait for VM load to settle
+      shell: bash
+      run: |
+        node --input-type=module <<'JS'
+        import { availableParallelism, cpus, loadavg } from "node:os";
+        import { setTimeout as sleep } from "node:timers/promises";
+
+        const windows = process.platform === "win32";
+        const metric = windows ? "cpu-percent" : "loadavg-1m";
+        // Windows measures CPU activity between samples. On macOS, allow one runnable task per logical CPU.
+        const threshold = windows ? 25 : availableParallelism();
+        const pollMs = 5_000;
+        const startedAt = performance.now();
+        const deadline = startedAt + 120_000;
+
+        function cpuTotals() {
+          let idle = 0;
+          let total = 0;
+          for (const { times } of cpus()) {
+            idle += times.idle;
+            total += times.user + times.nice + times.sys + times.idle + times.irq;
+          }
+          return { idle, total };
+        }
+
+        let previous = windows ? cpuTotals() : undefined;
+        let load = windows ? NaN : loadavg()[0];
+        while (!(load <= threshold)) {
+          const remaining = deadline - performance.now();
+          if (remaining <= 0) break;
+          await sleep(Math.min(pollMs, remaining));
+          if (previous === undefined) {
+            load = loadavg()[0];
+          } else {
+            const current = cpuTotals();
+            const elapsed = current.total - previous.total;
+            load = elapsed > 0 ? 100 * (1 - (current.idle - previous.idle) / elapsed) : NaN;
+            previous = current;
+          }
+        }
+
+        const sample = Number.isFinite(load) ? load.toFixed(2) : "unavailable";
+        const waitedMs = Math.round(performance.now() - startedAt);
+        console.log(`Portability timing preflight: metric=${metric} load=${sample} threshold=${threshold} waitedMs=${waitedMs} timedOut=${!(load <= threshold)}`);
+        JS
     - name: Log VM load
       if: ${{ runner.os == 'Windows' }}
       shell: pwsh

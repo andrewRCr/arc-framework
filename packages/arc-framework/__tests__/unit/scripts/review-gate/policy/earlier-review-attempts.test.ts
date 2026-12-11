@@ -1115,7 +1115,6 @@ describe("earlier review attempt query", () => {
     const trees = new Map([[oid("1"), oid("2")], [oid("a"), oid("3")], [oid("c"), oid("4")]]);
     const bytes = (stdout: string) => ({ stdout: new TextEncoder().encode(stdout) });
     const exec = scriptRawGitExec([
-      { match: { prefix: ["merge-base", "--all"] }, responses: [bytes(oid("1"))] },
       { match: { predicate: args => args[0] === "rev-parse" && args[1] === "--verify" },
         responses: [({ args }) => bytes(args[2]!.split("^")[0]!)] },
       { match: { prefix: ["rev-parse"] }, responses: [({ args }) => bytes(trees.get(args[1]!.split("^")[0]!)!)] },
@@ -1180,11 +1179,6 @@ describe("earlier review attempt query", () => {
       [oid("7"), oid("8")], [oid("c"), oid("9")],
     ]);
     const bytes = (value: string) => ({ stdout: new TextEncoder().encode(value) });
-    const mergeBases = new Map([
-      [`${oid("a")} ${oid("2")}`, oid("1")],
-      [`${oid("a")} ${oid("7")}`, oid("1")],
-      [`${oid("b")} ${oid("7")}`, oid("2")],
-    ]);
     const mergedTrees = new Map([
       [`${oid("2")} ${oid("a")}`, oid("d")],
       [`${oid("7")} ${oid("a")}`, oid("e")],
@@ -1202,11 +1196,6 @@ describe("earlier review attempt query", () => {
           const match = /^([0-9a-f]+)\^\{(commit|tree)\}$/u.exec(args.at(-1) ?? "")!;
           return bytes(`${match[2] === "commit" ? match[1] : trees.get(match[1]!)}\n`);
         }],
-      },
-      {
-        match: { predicate: (args) => args[0] === "merge-base" && args[1] === "--all" &&
-          mergeBases.has(`${args[2]} ${args[3]}`) },
-        responses: [({ args }) => bytes(`${mergeBases.get(`${args[2]} ${args[3]}`)}\n`)],
       },
       {
         match: { predicate: (args) => args[0] === "merge-tree" && !args.includes("--name-only") },

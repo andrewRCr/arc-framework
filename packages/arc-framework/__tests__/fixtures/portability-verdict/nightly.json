@@ -1,0 +1,26 @@
+{
+  "testResults": [
+    {
+      "name": "C:/work/main/packages/arc-framework/__tests__/unit/sample.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "fullName": "__tests__/unit/sample.test.ts reads a new record",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "fullName": "__tests__/unit/sample.test.ts reads a missing file",
+          "status": "failed",
+          "failureMessages": ["Error: cannot open C:/work/main/packages/arc-framework/data.json\nCheck the filename.\n\tat locateFile (sample.test.ts:14:3)"]
+        },
+        {
+          "fullName": "__tests__/unit/sample.test.ts checks a record",
+          "status": "failed",
+          "failureMessages": ["Error: invalid record\n    at verifyRecord (sample.test.ts:38:3)"]
+        }
+      ]
+    }
+  ]
+}

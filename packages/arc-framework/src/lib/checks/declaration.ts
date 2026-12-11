@@ -26,6 +26,8 @@ const OrdinaryCheckSchema = z.strictObject({
   widen: z.boolean().default(true),
   fixes: z.boolean().default(false),
   ci_only: z.boolean().default(false),
+  increment: z.boolean().default(false)
+    .describe("An increment request also runs this check, which has no gate, as feedback."),
   cache: z.boolean().default(true),
   reads_index: z.boolean().default(false),
 }).refine(check => !check.runner || !(check.fixes || check.reads_index), {
@@ -48,19 +50,32 @@ const SelectionInputSchema = z.strictObject({
   reads_index: z.never({ error: "selection cannot declare reads_index: projected files are never indexed." }).optional(),
   fixes: z.never({ error: "selection cannot declare fixes: fixer rewrites are detected only through Git." }).optional(),
   select_deletions: z.never({ error: "selection cannot declare select_deletions: projected paths carry no Git deletions." }).optional(),
+  increment: z.never({ error: "selection cannot declare increment: an increment already runs every selection check." }).optional(),
 });
 // Validate authored presence before supplying the common execution fields.
 const SelectionCheckSchema = z.codec(SelectionInputSchema, z.strictObject({
   ...SelectionFields,
   shell: z.literal(false).default(false), ci_only: z.literal(false).default(false),
   reads_index: z.literal(false).default(false), fixes: z.literal(false).default(false),
-  select_deletions: z.literal(false).default(false),
+  select_deletions: z.literal(false).default(false), increment: z.literal(false).default(false),
 }), {
   decode: check => ({ ...check, shell: false as const, ci_only: false as const,
-    reads_index: false as const, fixes: false as const, select_deletions: false as const }),
-  encode: check => SelectionInputSchema.parse({ ...check,
-    shell: undefined, ci_only: undefined, reads_index: undefined, fixes: undefined, select_deletions: undefined }),
+    reads_index: false as const, fixes: false as const, select_deletions: false as const, increment: false as const }),
+  encode: check => SelectionInputSchema.parse({ ...check, shell: undefined, ci_only: undefined, reads_index: undefined,
+    fixes: undefined, select_deletions: undefined, increment: undefined }),
 });
+/** Refuse the fields only a check with no gate may declare. */
+function refineGatelessFields(check: { gate?: string; increment: boolean; no_evidence_exit?: number }, context: z.RefinementCtx): void {
+  if (check.gate === undefined) return;
+  if (check.increment) {
+    context.addIssue({ code: "custom", path: ["increment"],
+      message: "Only a check with no gate can join an increment as feedback; a gated check already runs at its deadline." });
+  }
+  if (check.no_evidence_exit !== undefined) {
+    context.addIssue({ code: "custom", path: ["no_evidence_exit"],
+      message: "A no-evidence exit status requires a check with no gate, since CI plays back gated checks and fails every non-zero status." });
+  }
+}
 const CheckSchema = z.discriminatedUnion("mode", [OrdinaryCheckSchema, SelectionCheckSchema]).superRefine((check, context) => {
   if (check.shell && check.mode === "files") {
     context.addIssue({ code: "custom", path: ["mode"], message: "Shell checks require project mode." });
@@ -82,10 +97,7 @@ const CheckSchema = z.discriminatedUnion("mode", [OrdinaryCheckSchema, Selection
   if (check.shards !== undefined && !check.shards.argument.includes("{index}")) {
     context.addIssue({ code: "custom", path: ["shards", "argument"], message: "A shard argument must contain {index}." });
   }
-  if (check.no_evidence_exit !== undefined && check.gate !== undefined) {
-    context.addIssue({ code: "custom", path: ["no_evidence_exit"],
-      message: "A no-evidence exit status requires a check with no gate, since CI plays back gated checks and fails every non-zero status." });
-  }
+  refineGatelessFields(check, context);
 });
 
 export const CheckDeclarationSchema = z.strictObject({
