@@ -1,0 +1,127 @@
+You are performing one fresh adversarial-review pass.
+
+Goal: a fix check, round 2 since pass 2, of the specification for the work unit `ci-cross-platform-hardening`.
+Question: did the changes made since fix check round 1 fix the findings they answer, are they grounded in source, did they
+propagate to every place the corrected rule or claim lives, and did they introduce a new defect?
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric (four axes):
+- closure — does each fix resolve its finding?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed: every claim the
+  change makes about shipped code, tests, workflows, other units or the measurement holds at source;
+- propagation and completeness — `source-grounding`'s sweep: each corrected rule, count or claim is corrected wherever
+  the spec states it, and nothing the account lists is missing from the diff;
+- new failure — did a fix introduce a defect, a contradiction between sections, or a decision two competent engineers
+  would now build differently? Did any fix drop, defer without an owner, or leave unproven an outcome that the spec's
+  Purpose, Goals or Success Criteria, or the draft's Purpose and success signal, name?
+Grading bar for this repository's design and spec reviews (binding):
+  (a) a wrong or incomplete claim about today's code is a material finding only where a decision in the spec would
+      change if it were corrected; otherwise report it as `minor` and say it is a correction for the spec and build;
+  (b) name each finding's cause, so distinct causes can be counted; do not split one cause into several findings;
+  (c) where a rule must hold across in-flight races or Git histories the tool cannot witness, the design should stop
+      and re-read (fail closed) rather than write an exact carry rule, stating each stop's frequency and cost; where no
+      observation can witness a window and a re-read would share it, the design states a limit with its loss, frequency
+      and route to closing, and you grade it as a stated limit, checking those three are true.
+Route-outs: each item the spec routes out names a receiving unit or capture that holds it in scope, what the project
+loses meanwhile, and when it returns.
+
+Artifacts (paths relative to this clone — read them directly before forming any finding; none of `review-input/` is
+tracked). This clone is at `a66eed069b`, `main` after `naming-conventions` (#1511) landed; the earlier looks read
+`5e2698accd`.
+- `review-input/spec-before.md` — the spec as fix check round 1 reviewed it (kept version).
+- `review-input/spec-after.md` — the settled spec after the change (kept version; the subject).
+- Upstream chain, unchanged by the change: `review-input/draft-ci-cross-platform-hardening.md` (the design draft,
+  decisions D1–D9) and `review-input/notes-ci-cross-platform-hardening.md` (the unit's notes, without their
+  review-history section).
+- Records the spec routes work to or cites: `review-input/design-test-suite-contention-hardening.md`,
+  `review-input/inbound-entry-to-tsch.md`, `review-input/design-ci-tiered-portability-gating.md`,
+  `review-input/design-store-cross-call-sharing.md`, `review-input/design-dependency-update-review-path.md`,
+  `review-input/design-naming-conventions.md`, `review-input/draft-frontline-lane-removal.md`,
+  `review-input/spec-frontline-lane-removal.md`, `review-input/draft-review-orchestration-right-sizing.md`,
+  `review-input/spec-review-orchestration-right-sizing.md` and `review-input/captures.md` (the personal-inbox captures
+  the spec names, as they stand now).
+- Measurement evidence: `review-input/48028489830.cases.json`, `review-input/48270535003.cases.json` and
+  `review-input/48514273673.cases.json` (every failing case of three nightly runs: platform, shard, file, name,
+  duration, first message only; and per-file status), `review-input/reports/<run>/` (the same three runs' full Vitest
+  JSON reports, one per shard, with every error each test recorded), and `review-input/prototype/` (the Windows
+  prototype: `prototype.diff` at `prototype-base.txt`, `windows-logs/`, `scripts/`, `cleanup-probe.log`; `README.md`
+  lists them).
+- Key files, not necessarily complete (paths under `packages/arc-framework/` unless rooted):
+  `src/scripts/run-local-test-tier.ts`, `src/lib/vitest-execution.ts`, `src/lib/build-ownership.ts`,
+  `src/lib/renewable-lease.ts`, `src/lib/vitest-closing.ts`, `src/lib/vitest-completion.ts`,
+  `src/scripts/portability-verdict.ts`, `src/lib/portability-verdict/`, `__tests__/e2e/anchored-sequence.e2e.test.ts`, `src/lib/store/ref/write-commits.ts`,
+  `src/lib/git/process-executor.ts`, `src/lib/git/executable.mjs`, `src/lib/change-facts.ts`, `src/lib/git/batch-reader.ts`,
+  `src/lib/test-cost/ref.ts`, `__tests__/integration/test-cost-ref.test.ts`, `__tests__/unit/test-cost-ref.test.ts`,
+  `__tests__/e2e/markdown-fix.e2e.test.ts`, `__tests__/unit/unit-process-guard.test.ts`, `__tests__/helpers/` (`run-cli.ts`, `run-script.ts`,
+  `store/ref-process.ts`, `store/projection-process.ts`, `vitest-controller-fixture.ts`, `call-limit.ts`,
+  `delivery-position-suite.ts`, `session-init-wrappers.ts`, `temp-repo.ts`, `store/in-repo-fixture.ts`,
+  `store/in-repo-substrates.ts`), `__tests__/e2e/helpers.ts`, `__tests__/e2e/release-commit.e2e.test.ts`,
+  `__tests__/integration/update-raised-claims.test.ts`, `__tests__/integration/check-matching.test.ts`;
+  `/.github/workflows/ci.yml`, `/.github/workflows/full-portability.yml`,
+  `/.github/actions/full-portability-shard/action.yml`; `/.arc/system/rules/DEV-RULES.PROJECT.md` § Test execution;
+  `/.arc/system/rules/DEV-RULES.ARC.md` § Quality gate failure.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+`review-input/p2-round1-report.yaml` (round 1's findings as reported) and `review-input/account.md` (their approved actions,
+the author's grounding corrections and other approved changes).
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: write only under `review-probes/` and the report file; change no tracked file. Checks: focused probes only
+(reading source, `git` history, small scripts over the evidence JSON and logs). Do not run test tiers or the full suite;
+a single test file through `arc-offload npm run -s test:file -- <file>` is allowed where a claim turns on it. Write the
+report early and keep it current, so a stopped run still leaves findings. Do the work yourself; do not delegate.
+Advisor: consult the advisor skill at most once, before writing the verdict.
+
+Return exactly this report shape, as YAML: the complete report, not a pointer to it, is your final message:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the cause
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner as independent and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
