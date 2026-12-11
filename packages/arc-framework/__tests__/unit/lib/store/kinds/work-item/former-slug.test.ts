@@ -3,16 +3,20 @@ import { describe, expect, it } from "vitest";
 import { ArchiveQuarterSchema, ArchiveSequenceSchema } from "../../../../../../src/lib/kernel/index.js";
 import { checkFormerSlug } from "../../../../../../src/lib/store/kinds/work-item/former-slug.js";
 import { recordReferences } from "../../../../../../src/lib/store/identity.js";
-import { ruleRecord, ruleView } from "../../../../../helpers/store/rule-view.js";
+import { ruleRecord, ruleView, type RuleLookups } from "../../../../../helpers/store/rule-view.js";
 import type { StoreRecord } from "../../../../../../src/lib/store/read.js";
 import type { WriteCheckInput } from "../../../../../../src/lib/store/write-check.js";
 const own = "00000000-0000-4000-8000-000000000001";
 const other = "00000000-0000-4000-8000-000000000002";
 function change(name: string, before = ruleView(), prior?: WriteCheckInput["prior"],
-  kind: "work-item/record" | "work-item/meta" = "work-item/record"): WriteCheckInput {
+  kind: "work-item/record" | "work-item/meta" = "work-item/record", after: readonly StoreRecord[] = []): WriteCheckInput {
   const next = ruleRecord(kind, name, own);
   return { reference: next.reference, ...(prior === undefined ? {} : { prior }), next: { content: "", fields: {} },
-    observations: [], writer: { kind: "verb", verb: "create" }, before, after: ruleView([next]) };
+    observations: [], writer: { kind: "verb", verb: "create" }, before, after: ruleView([...after, next]) };
+}
+/** A creation over stored records, which the batch's after view holds beside the new record unless it changes them. */
+function over(name: string, records: readonly StoreRecord[], lookups?: RuleLookups, after = records): WriteCheckInput {
+  return change(name, ruleView(records, lookups), undefined, "work-item/record", after);
 }
 describe("former slug rule", () => {
   it("admits a creation taking an unused slug", async () => {
@@ -44,7 +48,8 @@ describe("former slug acquisition", () => {
       code: "namespace-corrupt", class: "terminal", namespace: "work-item",
       condition: "Index unreadable.", remedy: { text: "Restore the index." },
     } }]]));
-    expect(await checkFormerSlug(change("unused", before))).toMatchObject([{ rule: "work-item.former-slug" }]);
+    expect(await checkFormerSlug(change("unused", before)))
+      .toMatchObject([{ rule: "work-item.former-slug", remedy: { text: "Restore the index." } }]);
     expect(await checkFormerSlug(change("unused"))).toEqual([]);
   });
   it("admits a removal without acquiring a name", async () => {
@@ -61,7 +66,7 @@ function generation(uid: string, completed: boolean) {
 const third = "00000000-0000-4000-8000-000000000003";
 describe("former slug over several generations of the name", () => {
   it("admits a new generation over several completed ones still holding the name", async () => {
-    expect(await checkFormerSlug(change("shared", ruleView([generation(other, true), generation(third, true)])))).toEqual([]);
+    expect(await checkFormerSlug(over("shared", [generation(other, true), generation(third, true)]))).toEqual([]);
   });
   it("refuses while several live generations hold the name", async () => {
     expect(await checkFormerSlug(change("shared", ruleView([generation(other, false), generation(third, false)]))))
@@ -93,26 +98,38 @@ const shipped = (uid: string) => ruleRecord("work-item/meta", "shared", uid, "",
 describe("former slug over completed history with open conflicts", () => {
   it("refuses a name whose one completed generation has open conflicts, and admits it once they are resolved", async () => {
     const ended = generation(other, true);
-    expect(await checkFormerSlug(change("shared", ruleView([conflicted(ended)]))))
+    expect(await checkFormerSlug(over("shared", [conflicted(ended)])))
       .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining("unresolved conflicts") }]);
-    expect(await checkFormerSlug(change("shared", ruleView([ended])))).toEqual([]);
+    expect(await checkFormerSlug(over("shared", [ended]))).toEqual([]);
+  });
+  it("reads the conflicts as the batch leaves them: one it records refuses, and one it resolves admits", async () => {
+    const ended = generation(other, true);
+    expect(await checkFormerSlug(over("shared", [ended], undefined, [conflicted(ended)])))
+      .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining("unresolved conflicts") }]);
+    expect(await checkFormerSlug(over("shared", [conflicted(ended)], undefined, [ended]))).toEqual([]);
   });
   it("refuses over a conflicted completed Errand the lookup did not select beside a shipped work unit", async () => {
     const unit = shipped(other), ended = conflicted(generation(third, true));
-    const before = ruleView([unit, ended], new Map([["slug:shared", { status: "ok" as const, result: { reference: unit.reference } }]]));
-    expect(await checkFormerSlug(change("shared", before)))
+    expect(await checkFormerSlug(over("shared", [unit, ended], new Map([["slug:shared", { status: "ok" as const, result: { reference: unit.reference } }]]))))
       .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining(third) }]);
   });
   it("refuses over a completed tie when one generation has open conflicts", async () => {
-    expect(await checkFormerSlug(change("shared", ruleView([generation(other, true), conflicted(generation(third, true))]))))
+    expect(await checkFormerSlug(over("shared", [generation(other, true), conflicted(generation(third, true))])))
       .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining(third) }]);
   });
-  it("retains an unreadable history as a refusal", async () => {
-    const before = ruleView([generation(other, true)]);
-    before.list = async () => ({ status: "ok", result: { status: "unreadable", condition: "Archive unreadable.",
+  it("retains an unreadable history as a refusal with the store's remedy", async () => {
+    const input = over("shared", [generation(other, true)]);
+    input.after.list = async () => ({ status: "ok", result: { status: "unreadable", condition: "Archive unreadable.",
       remedy: { text: "Restore the archive." } } });
-    expect(await checkFormerSlug(change("shared", before)))
-      .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining("Archive unreadable") }]);
+    expect(await checkFormerSlug(input)).toMatchObject([{ rule: "work-item.former-slug",
+      condition: expect.stringContaining("Archive unreadable"), remedy: { text: "Restore the archive." } }]);
+  });
+  it("retains an unreadable holder as a refusal with the store's remedy", async () => {
+    const input = over("shared", [generation(other, true)]);
+    input.before.read = async () => ({ status: "refused", refusal: { code: "record-malformed", class: "recoverable", rule: "fixture",
+      condition: "Holder unreadable.", remedy: { text: "Repair the holder." } } });
+    expect(await checkFormerSlug(input)).toMatchObject([{ rule: "work-item.former-slug",
+      condition: expect.stringContaining("Holder unreadable"), remedy: { text: "Repair the holder." } }]);
   });
 });
 describe("former slug over a lone completed cohort", () => {

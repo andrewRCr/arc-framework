@@ -5,6 +5,7 @@ import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
 import { prepareErrandAdoption } from "../../../../src/lib/inbox/errand-adoption.js";
 import { setErrandQueue, listErrandQueue } from "../../../../src/lib/inbox/queue.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
+import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
 
 it("prepares project adoption with description, removal, queue drop and receipt, and writes nothing before batch", async () => {
  const h=createInboxHarness(); await h.inbox("project"); const target=await h.errand();
@@ -89,4 +90,18 @@ it("names the live generation each plan expects to resume, and none for a fresh 
  expect(await prepareErrandAdoption({slug,from:"project:12345678"},h.context)).toMatchObject({status:"ok",result:{writes:[],resumes:uid}});
  const fresh=await prepareErrandAdoption({slug:"fresh-text",intent:"Fresh intent"},h.context);if(fresh.status!=="ok")throw new Error(fresh.refusal.condition);
  expect(fresh.result.resumes).toBeUndefined();
+});
+it("resumes the generation the entry's holder named when it closes before the slug's second read",async()=>{
+ const h=createInboxHarness();await h.inbox("project");const target=await h.errand(),slug=target.reference.owner.name;
+ const uid=target.reference.owner.type==="work-item"?target.reference.owner.uid:undefined;
+ const moved=await prepareErrandAdoption({slug,from:"project:12345678"},h.context);if(moved.status!=="ok")throw new Error(moved.refusal.condition);
+ await h.context.store.batch({writes:moved.result.writes,provenance:{verb:"errand-open",lifecycleAction:"open"}});
+ // The holder check finds the Errand live; from the slug's own read on, it has closed with the entry archived in its description.
+ const read=h.context.store.read.bind(h.context.store),lookup=h.context.store.lookup.bind(h.context.store);let closed=false;
+ vi.spyOn(h.context.store,"lookup").mockImplementation(async input=>{if(input.kind==="slug"&&input.slug===slug)closed=true;return lookup(input);});
+ vi.spyOn(h.context.store,"read").mockImplementation(async input=>{const result=await read(input);
+  return closed&&result.status==="ok"&&sameReference(result.result.reference,target.reference)
+   ?{...result,result:{...result.result,placement:{kind:"completed",quarter:ArchiveQuarterSchema.parse("2026-q1")}}}:result;});
+ expect(await prepareErrandAdoption({slug,from:"project:12345678"},h.context)).toMatchObject({status:"ok",result:{writes:[],resumes:uid}});
+ expect(closed).toBe(true);
 });

@@ -30,7 +30,7 @@ export async function prepareErrandAdoption(input: { slug: string; from?: string
   if (source.status === "refused") return source;
   const capture = await readAdoptedCapture(input.slug, input.from, id, source.result, context);
   if (capture.status === "refused") return capture;
-  if (capture.result.kind === "resume") return { status: "ok", result: { origin: capture.result.origin, writes: [], ...resuming(capture.result.primary) } };
+  if (capture.result.kind === "resume") return { status: "ok", result: { origin: capture.result.origin, writes: [], ...generation(capture.result.holder) } };
   const { entry, closed } = capture.result;
   const queue = await readQueueState(context);
   if (queue.status === "refused") return queue;
@@ -52,8 +52,12 @@ export async function prepareErrandAdoption(input: { slug: string; from?: string
 
 /** Name the live generation a plan was made against; a completed or absent primary plans a fresh Errand. */
 function resuming(primary: StoreRecord | null): { resumes?: string } {
-  const owner = primary?.placement?.kind === "completed" ? undefined : primary?.reference.owner;
-  return owner?.type === "work-item" && owner.uid !== undefined ? { resumes: owner.uid } : {};
+  return primary === null || primary.placement?.kind === "completed" ? {} : generation(primary.reference);
+}
+
+function generation(reference: RecordReference): { resumes?: string } {
+  const owner = reference.owner;
+  return owner.type === "work-item" && owner.uid !== undefined ? { resumes: owner.uid } : {};
 }
 
 async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry: InboxRow,
@@ -130,7 +134,9 @@ function textDescriptionEntry(slug: string, intent?: string): string {
   return `### **${slug}**\n\n<pre><code>${escaped}</code></pre>`;
 }
 
-type AdoptedCapture = { kind: "resume"; origin: NonNullable<ErrandAdoption["origin"]>; primary: StoreRecord | null }
+/** A resume names the generation the entry's holder was read live as, even if a later read finds it closed: the open
+ * then refuses rather than plan a fresh Errand from a capture its predecessor holds. */
+type AdoptedCapture = { kind: "resume"; origin: NonNullable<ErrandAdoption["origin"]>; holder: RecordReference }
   | { kind: "capture"; entry: import("./types.js").InboxRow; closed?: string };
 async function readAdoptedCapture(slug: string, from: string, id: string, source: ResolvedEntryList, context: InboxContext): Promise<InboxOutcome<AdoptedCapture>> {
   const conflict = await entryConflictRefusal(source, id, context);
@@ -146,7 +152,7 @@ async function readAdoptedCapture(slug: string, from: string, id: string, source
     if (held.status === "refused") return held;
     const row = held.result.find(value => value.id === id);
     if (row !== undefined) return { status: "ok", result: { kind: "resume", origin: { title: from, sourceDigest: null, executeBound: false, version: row.version },
-      primary: home.result.primary } };
+      holder: holder.result.held.reference } };
   }
   if (holder.result.held !== null) return failure("entry-held", `Entry ${from} is held by open Errand ${holder.result.held.slug}.`, `Resume ${holder.result.held.slug} in its own checkout.`);
   const rows = rowsInList(source);
