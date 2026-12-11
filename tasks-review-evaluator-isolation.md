@@ -247,8 +247,10 @@ that text names a work unit, a planned change or "until". The ADR has no package
 - _Goal:_ A standalone report says which kind of unrecorded run it came from, and a session that reads the recovery
   workflow in a review root is sent back to its review.
 
-    - `review-triage.md`: the four descriptions D11 gives, beside author self-review, which keeps its wording
-    - `session-recover.md`: the one line D11 gives, placed where a refused or failed audit command leads
+    - `review-triage.md` names a standalone report as author self-review or one of the four kinds of unrecorded run,
+      and any standalone report takes the author check's `(code review)` footer
+    - `session-recover.md` carries the line after "report that and stop the same way", where a refused or failed audit
+      leads; cleared through `naming-conventions`' session, which owns that file until its sweep lands
 
 ### `[ ]` **4.4 The decision record — D12**
 
