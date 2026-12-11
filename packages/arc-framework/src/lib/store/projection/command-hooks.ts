@@ -6,6 +6,7 @@ import type { ProjectionCommandInput } from "./engine.js";
 import { startProjection, endProjection } from "./engine.js";
 import { createStore } from "../create.js";
 import { createDefaultStorePorts } from "../default-store-ports.js";
+import { projectionStartChannel, type ProjectionStartEvent } from "../diagnostics.js";
 import { StoreRefusalError } from "../refusal-error.js";
 import { findTrackedStateRefusal, type TrackedStateRefusal } from "../selection.js";
 import { resolveArcRoot } from "../../paths.js";
@@ -44,7 +45,15 @@ export function registerProjectionHooks(program: Command, options: ProjectionHoo
     input = { ...bound, mint: bound.mint ?? options.mint, mode: saving ? "save" : "write-back", resolve: saving ? action.opts<{ resolve?: string }>().resolve : undefined,
       skipProjection: program.opts<{ skipProjection?: boolean }>().skipProjection === true,
       ...(trackedState === null ? {} : { trackedState }) };
-    await startProjection(input);
+    const started = await startProjection(input);
+    if (projectionStartChannel.hasSubscribers) {
+      if (started.kind === "ready") {
+        const { applied, ...outcome } = started;
+        projectionStartChannel.publish({ outcome, applied, session: null } satisfies ProjectionStartEvent);
+      } else {
+        projectionStartChannel.publish({ outcome: started, applied: null, session: null } satisfies ProjectionStartEvent);
+      }
+    }
     bindSpawnMaterialization(input);
     report = createProjectionReporter(input.store, options.writeError);
     report();

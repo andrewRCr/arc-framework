@@ -21,6 +21,7 @@ import { startUnderLease, startWithoutProjection, type ProjectionStartInput } fr
 import { finishProjectionRoot } from "./engine-end.js";
 import { reportRebuildMarksLeftBySave } from "./rebuild-notice.js";
 import { projectionTimingNow } from "./timings.js";
+import type { ProjectionRefreshApplied } from "./refresh.js";
 
 /** The command's store and checkout; disabled backends consult no other dependency. */
 export interface ProjectionCommandInput {
@@ -46,8 +47,12 @@ export type ProjectionStart =
   | { readonly kind: "skipped"; readonly skip: ProjectionSkip; readonly pending: readonly string[] }
   | { readonly kind: "refused"; readonly mark: RefusedMark };
 
+/** A ready start also records the refresh work performed under its lease. */
+export type ProjectionStartResult = Exclude<ProjectionStart, { kind: "ready" }>
+  | (Extract<ProjectionStart, { kind: "ready" }> & { readonly applied: ProjectionRefreshApplied });
+
 /** Take in pending edits before the command runs, preserving its ordinary execution when projection is unavailable. */
-export async function startProjection(command: ProjectionCommandInput): Promise<ProjectionStart> {
+export async function startProjection(command: ProjectionCommandInput): Promise<ProjectionStartResult> {
   // Synchronous, so the command's state exists before a concurrent reader can look for it.
   const input = { ...command, checkout: canonicalCheckoutSync(command.checkout) };
   const state = beginProjectionCommand();
@@ -61,8 +66,11 @@ export async function startProjection(command: ProjectionCommandInput): Promise<
     state.start = { kind: "skipped", skip, pending: [] };
     return state.start;
   }
-  try { state.start = await initializeProjection(input); }
-  catch (error) {
+  try {
+    const started = await initializeProjection(input);
+    state.start = started;
+    return started;
+  } catch (error) {
     if (!(error instanceof ArcError) || !["store.layout-marker-unreadable", "store.layout-marker-invalid", "store.layout-config-invalid"].includes(error.code)) throw error;
     // A marker or layout configuration fault is this checkout's alone, so the fan-out still reaches its siblings.
     state.faulted.add(input.checkout);
@@ -92,7 +100,7 @@ export function projectionCommandBinding(): ProjectionCommandBinding {
   return binding;
 }
 
-async function initializeProjection(input: ProjectionCommandInput): Promise<ProjectionStart> {
+async function initializeProjection(input: ProjectionCommandInput): Promise<ProjectionStartResult> {
   const state = projectionProcessState();
   if (!input.store.capabilities.stateOffBranch) return { kind: "disabled" };
   if (input.unprojected === true) return startWithoutProjection(input);

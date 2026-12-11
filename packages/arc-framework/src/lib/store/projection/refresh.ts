@@ -30,12 +30,16 @@ import { planProjectionRebuild } from "./refresh-rebuild.js";
 import { laidProjectionPaths } from "./discovery-exclusions.js";
 import { markArrivingRecord } from "./changed-mark.js";
 
+/** The refresh work performed, or null when the source refused the window and the checkout stayed behind. */
+export type ProjectionRefreshApplied = "replayed" | "rebuilt" | "none" | null;
+
 /** The saved source state and index held by the caller's lease. */
 export interface ProjectionRefreshRequest {
   readonly source: ProjectionSource;
   readonly version: StateVersion;
   readonly index: ProjectionIndex;
   readonly evidence?: ProjectionProtectionEvidence;
+  readonly onApplied?: (applied: ProjectionRefreshApplied) => void;
   /** The enclosing leased operation publishes the returned index with its own final metadata. */
   readonly publication?: "caller";
 }
@@ -54,12 +58,19 @@ export async function refreshProjectionRoot(input: ProjectionRefreshInput): Prom
     : await source.changes({ from: index.state, to: version });
   if (changes.status === "refused" && changes.refusal.code !== "state-unresolvable") {
     root.context.report?.({ path: root.checkout, copy: null, mark: markStoreRefusal(changes.refusal) });
+    input.onApplied?.(null);
     return index;
   }
   const planned = changes.status === "refused" ? await planProjectionRebuild({ ...input, source })
     : await planProjectionRefresh({ ...input, source, changes: changes.result });
-  if (planned.paths.size === 0 && planned.removals.size === 0 && index.state === version) { root.ready = true; return index; }
-  return (await applyProjectionRefresh({ ...input, source }, planned)).index;
+  if (planned.paths.size === 0 && planned.removals.size === 0 && index.state === version) {
+    root.ready = true;
+    input.onApplied?.("none");
+    return index;
+  }
+  const refreshed = await applyProjectionRefresh({ ...input, source }, planned);
+  input.onApplied?.(planned.rebuild === true ? "rebuilt" : index.state === version ? "none" : "replayed");
+  return refreshed.index;
 }
 
 /** Apply a complete path plan to the caller's held index without repeating its sweep or write-back. */

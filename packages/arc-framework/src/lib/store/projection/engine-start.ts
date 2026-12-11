@@ -8,7 +8,7 @@ import { sweepAsideFolder, writableUnder, type SweepResult } from "./sweep.js";
 import { launchProjectionStart, projectionStartEligible, type ProjectionWalkObservation } from "./start-observations.js";
 import { writeBackProjectionFiles } from "./engine-files.js";
 import { projectionProcessState, type ProjectionRootState } from "./process-state.js";
-import type { ProjectionCommandInput, ProjectionStart } from "./engine.js";
+import type { ProjectionCommandInput, ProjectionStartResult } from "./engine.js";
 import type { ProjectionEnginePorts } from "./engine-ports.js";
 import type { ProjectionLocation } from "./location.js";
 import type { ProjectionLockSession } from "./lock.js";
@@ -19,7 +19,7 @@ import { bindProjectionRoot } from "./engine-binding.js";
 import { resolveProjectionActor } from "./engine-actor.js";
 import { materializeProjectionRoot } from "./materialization.js";
 import { reconcileProjectionHandoffs } from "./ownership-handoff.js";
-import type { ProjectionRefreshRequest } from "./refresh.js";
+import type { ProjectionRefreshApplied, ProjectionRefreshRequest } from "./refresh.js";
 import type { FileStat, ProjectionIndex } from "./index-schema.js";
 import { recordProjectionSweep } from "./end-work.js";
 import { projectionTimingNow, recordProjectionTiming, reportProjectionTripwires } from "./timings.js";
@@ -29,7 +29,7 @@ export interface ProjectionStartInput extends ProjectionCommandInput { readonly 
 
 /** Start independent reads together, drain them all, then sweep and take in files under the lease. */
 export async function startUnderLease(input: ProjectionStartInput, ports: ProjectionEnginePorts,
-  location: ProjectionLocation, session: ProjectionLockSession, unsent: Set<string>, startedAt: number): Promise<ProjectionStart> {
+  location: ProjectionLocation, session: ProjectionLockSession, unsent: Set<string>, startedAt: number): Promise<ProjectionStartResult> {
   const state = projectionProcessState();
   let root: ProjectionRootState | undefined;
   try {
@@ -60,7 +60,7 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
       const rebuilt = await materializeProjectionRoot({ root, source: input.source, configuration: config, version: saved.result,
         index: null, recovered: disk.header, startTiming: startedAt, reportedLinks: [...sharedWalk.links, ...personalWalk.links] });
       return rebuilt.kind === "refused" ? { kind: "refused", mark: rebuilt.mark }
-        : { kind: "ready", version: saved.result, discovered: root.discovered };
+        : { kind: "ready", version: saved.result, discovered: root.discovered, applied: "rebuilt" };
     }
     let index = await reconcileProjectionLinks(root, disk.index);
     const beforeSweep = index;
@@ -84,13 +84,14 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
       const observations = reusableStartStats({ original: disk.index, beforeSweep, index, swept, walks: [sharedWalk, personalWalk] });
       index = await writeBackProjectionFiles(root, index, [...new Set([...files, ...recovered])].sort(), observations);
     }
-    index = await resolveNewlyProjectedSubject(root, await updateProjection(root, { source: input.source, version: saved.result, index }));
+    const updated = await updateProjection(root, { source: input.source, version: saved.result, index });
+    index = await resolveNewlyProjectedSubject(root, updated);
     index = await commitProjectionIndex({ location, checkout: input.checkout,
       index: recordProjectionTiming(index, "start", projectionTimingNow(ports) - startedAt), checkpoint: root.context.checkpoint });
     await session.step();
     reportProjectionTripwires(root, index);
     root.ready = true;
-    return { kind: "ready", version: saved.result, discovered: root.discovered };
+    return { kind: "ready", version: saved.result, discovered: root.discovered, applied: updated.applied };
   } finally {
     if (root !== undefined) root.checkpoint = null;
   }
@@ -103,10 +104,14 @@ function reusableStartStats(input: { original: ProjectionIndex; beforeSweep: Pro
   return new Map(input.walks.flatMap(walk => [...walk.stats]));
 }
 
-async function updateProjection(root: ProjectionRootState, input: ProjectionRefreshRequest): Promise<{ index: ProjectionIndex; viewReprojectionAttempted: boolean }> {
+async function updateProjection(root: ProjectionRootState, input: ProjectionRefreshRequest): Promise<
+  { index: ProjectionIndex; viewReprojectionAttempted: boolean; applied: ProjectionRefreshApplied }
+> {
   const viewReprojectionAttempted = root.reproject !== undefined && !isDeepStrictEqual(input.index.projectedUnder.view, root.view);
   const index = await root.reproject?.(input) ?? input.index;
-  return { index: await root.refresh?.({ ...input, index, publication: "caller" }) ?? index, viewReprojectionAttempted };
+  let applied: ProjectionRefreshApplied = "none";
+  const refreshed = await root.refresh?.({ ...input, index, publication: "caller", onApplied: value => { applied = value; } }) ?? index;
+  return { index: refreshed, viewReprojectionAttempted, applied };
 }
 
 async function resolveNewlyProjectedSubject(root: ProjectionRootState,
@@ -122,7 +127,7 @@ async function resolveNewlyProjectedSubject(root: ProjectionRootState,
 
 /** Start a command whose checkout holds no projection: nothing is taken in, and a save's resolution is selected with no
  * index to name its copy. */
-export async function startWithoutProjection(input: ProjectionCommandInput): Promise<ProjectionStart> {
+export async function startWithoutProjection(input: ProjectionCommandInput): Promise<{ readonly kind: "no-projection" }> {
   await bindResolution(input, null);
   return { kind: "no-projection" };
 }
