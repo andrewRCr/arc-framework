@@ -148,7 +148,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
   does; without them session start's `domainRules` slot failed and the agenda raised `degraded-slot`. The agenda's
   remaining `missing-file` notes name context files the fixture omits, which cost a file check and no store or Git work.
 
-### `[ ]` **1.5 Time each command beside the fan-out — § 1.6**
+### `[x]` **1.5 Time each command beside the fan-out — § 1.6**
 
 - _Goal:_ The timing file measures what a person waits for each bound command on the small store, and a median over a
   set bound fails the file instead of only being recorded.
@@ -160,7 +160,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - On four Linux runners of the local pool the case measured 766 to 1,163 ms against Linux's 750 ms, and each
           failed run kept its measurements.
 
-    - `[ ]` **1.5.b Time the nine commands**
+    - `[x]` **1.5.b Time the nine commands**
         - The timing file times each caught-up command in a test of its own: one warm-up, then 11 samples with no Git
           trace and a subscriber to the projection-start and pull channels only, each passing the counts file's checks
           (`helpers/store/cli-invocations.ts`) once its clock stops. Medians join `projection-timing.json` (`commands`).
