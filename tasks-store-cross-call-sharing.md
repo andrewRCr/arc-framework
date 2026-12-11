@@ -81,14 +81,12 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - Tests: `store-ref-projection-checkouts-fixture.test.ts` (integration).
 
     - `[ ]` **1.2.d Seed the two windows**
-        - The current unit's handoff anchors sit 250 store writes back, other units' writes among them. Inside that
-          window the unit closes a task and changes its notes, its cohort's document changes and another unit changes.
-          The handoff's commit is in the fixture's Git history.
-        - The long-idle case is a separate copy at each size, where one linked checkout's projection is 250 store
-          commits behind.
-        - Build `test-first` (one behavior at a time):
-            - `store.changes` from the handoff version returns the seeded changes and the other units' writes
-            - the long-idle checkout's index names a version 250 commits back, and its window resolves
+        - `ref-projection-timing-windows.ts` writes the handoff through the handoff writer at the unit branch's first
+          commit, then 250 writes: a task close, a notes save, a cohort-document save and 246 other units' notes saves.
+        - `copyProjectionTimingRepository(template, { longIdle: true })` lays out the current unit's checkout at the
+          handoff's saved state and the rest at the live version, so that checkout's start replays the 250-commit window.
+          A long-idle copy takes about 7 s small and 68 s large.
+        - Tests: `store-ref-projection-windows-fixture.test.ts` (integration).
 
 ### `[ ]` **1.3 Drive the built CLI and compare its counts — § 1.1, § 1.3, § 1.4, § 1.5**
 
