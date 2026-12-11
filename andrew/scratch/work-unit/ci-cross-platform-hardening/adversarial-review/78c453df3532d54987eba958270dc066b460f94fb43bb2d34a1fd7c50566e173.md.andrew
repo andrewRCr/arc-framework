@@ -1,0 +1,199 @@
+findings:
+  - title: An ordinary defect entry can excuse a new helper timeout after the handoff
+    severity: critical
+    locus: "§§2, 4 and 9, matching a counted time limit against a capture"
+    evidence: >-
+      Draft D2 requires a counted timeout to turn red unless the case is listed as a hang.
+      __tests__/helpers/store/ref-process.ts:28 and projection-process.ts:31 append child stderr to the
+      timer message. Section 4 preserves that message. Given an ordinary capture with text “marker”,
+      a single TestTimeLimitError saying “Writer exceeded 60000ms: last operation was marker” satisfies
+      §9. The case has one timer, one error and no diagnosed hang.
+    rationale: >-
+      The cause is using a substring match as evidence that an entry represents a diagnosed hang.
+      That distinction is knowable when the entry is created. Require a hang entry to match the timer
+      and exercise the counted mode with the ordinary capture and the diagnosed hang as separate controls.
+      The accepted limit for two indistinguishable hooks can still stand.
+    fails: "Design efficacy, D2's binding post-handoff rule and the obligation to keep new failures visible."
+
+  - title: The bootstrap does not say how to recognize time limits in the reports it must read
+    severity: major
+    locus: "§7 first list, §4 timeout predicates and the draft's Measurement"
+    evidence: >-
+      Vitest 4.1.12 JsonReporter writes error.stack in preference to error.message. The draft names the
+      resulting STACK_TRACE_ERROR signature. In run 48270535003, 196 of 213 Windows time limits start
+      with that signature. The remaining 17 start with older helper or assertion messages. These reports
+      predate TestTimeLimitError. Across the three supplied report sets, even recognizing the old
+      “timed out” messages while treating STACK_TRACE_ERROR and “Writer exceeded” as ordinary failures
+      produces 1,267 Windows keys instead of 1,080 under the same membership rule.
+    rationale: >-
+      The cause is applying one semantic definition to two different evidence formats while specifying a
+      decoder only for the new record. State the one-off legacy signatures and how to read ambiguous first
+      errors against the helper or runner source. Keep that decoding out of the permanent checker.
+      The supplied reports provide a regression fixture for the 187-key difference.
+    fails: "Reader independence, the draft's measurement contract and correct construction of the D9 baseline."
+
+  - title: The same nightly can receive opposite verdicts from two checkouts
+    severity: major
+    locus: "§4 command contract, §9 timeout transition and §11 rule-file wording"
+    evidence: >-
+      Section 4 takes the list from the run head and promises the same answer wherever the checker runs.
+      Section 9 changes the checker after the three verification nights. An otherwise clean record with
+      one unlisted timeout is green under the first rule and red under the second, with identical list and
+      artifact bytes. PortabilityPort.run in src/scripts/portability-verdict.ts exposes head_sha.
+      Section 11 describes only the initial non-timeout rule.
+    rationale: >-
+      The cause is binding the list to the run head while leaving the evaluation rule to the invoking
+      checkout. Bind the rule to that head too, or stop on a revision mismatch and identify the required
+      checkout. A replay of a pre-handoff night should preserve its result. The rule-file wording needs
+      to follow the same transition.
+    fails: "Reader independence, reproducibility of D3's evidence and propagation of D9."
+
+  - title: A later test can inherit an existing test's exception by taking its name
+    severity: major
+    locus: "§2 Distinct names, §3 collected tests and §4 matching"
+    evidence: >-
+      Run 48270535003 contains four occurrences of one view/artifact name and groups of four and two in
+      rename-reference-sweep. Section 2 renames those groups. Its list validator sees entry rows only.
+      If a later table row recreates a listed name, §3 sees both occurrences. Under §4 one entry can cover
+      both when they fail with the same text, or with any text for an entry that omits it.
+    rationale: >-
+      The cause is enforcing unique names at bootstrap without defining the result of an observable
+      collision in a later run. An engineer matching by key can report green for a newly failing test.
+      Stop on multiple collected occurrences of a listed test key within a platform and shard attempt.
+      Only a collision needs a source reread and distinct names. Passing duplicate groups with no entry
+      need no change.
+    fails: "Goal 2, the draft's distinct-name invariant and binding completeness of the check."
+
+  - title: The classifier misses Vitest's native around-hook deadlines
+    severity: major
+    locus: "§4 A time limit and Proof, and §9 hang matching"
+    evidence: >-
+      In the locked @vitest/runner 4.1.12, dist/chunk-artifact.js:2652 makeAroundHookTimeoutError emits
+      ‘The setup phase of "aroundAll" hook timed out after 10000ms.’ There are teardown and aroundEach
+      forms. None meets §4's two predicates. The repository exercises aroundAll in a nested fixture in
+      __tests__/integration/unit-process-guard.test.ts:104. The runner also uses AroundHookSetupError
+      for a callback that never invoked runSuite.
+    rationale: >-
+      The cause is treating makeTimeoutError as the sole source of native hook limits. A real harness
+      limit takes the ordinary-failure route before handoff and the specified hook-hang text misses it
+      afterward. Cover both phases and keep the callback-contract error as a negative control.
+    fails: "D2 ownership, the spec's definition of a time limit and artifact-scope propagation."
+
+  - title: The list schema assigns some hook errors to a different owner than the record
+    severity: major
+    locus: "§2 kind field and §3 TestCase, TestSuite and TestModule errors"
+    evidence: >-
+      Section 2 assigns a hook outside describe to file and a describe hook to suite. In locked
+      @vitest/runner 4.1.12, runTest catches an afterEach error with failTask(test.result, e).
+      The full Windows report in 48270535003 records the cleanup failure at
+      __tests__/e2e/markdown-fix.e2e.test.ts:15 as the named test's second error. Line 15 is a
+      top-level afterEach. The file has no corresponding direct error for that cleanup.
+    rationale: >-
+      The cause is keying by the hook's declaration scope in §2 and by the task that owns its error
+      in §3. The two rules produce different entries for the same event and can change its first-error
+      classification. Define kind from the reported owner and prove the difference between an afterEach
+      error on a test and an afterAll error on its enclosing suite or file.
+    fails: "Reader independence, schema coherence and source-grounded behavior for hook failures."
+
+  - title: An observable errorless hook has no safe list entry
+    severity: major
+    locus: "§2 mandatory message text, §3 record fields and §4 empty-message rule"
+    evidence: >-
+      In locked @vitest/runner 4.1.12, failTask sets the failed state and flattens AggregateError.errors.
+      An afterAll throwing AggregateError([]) after all its children pass therefore has a failed owner and
+      no error payload. Section 3 explicitly preserves state only for tests. Section 4 requires a synthetic
+      empty message and promises an entry line. Section 2 requires substring text for a suite or file.
+      No nonempty substring matches the synthetic message, and empty text matches every future message.
+    rationale: >-
+      The cause is losing the distinction between an absent payload and general message matching.
+      Preserve this observable failure at the writer and specify either an absence-only match or an
+      explicitly unlistable red error. The existing limit for an errorless hook beside a failing child
+      concerns a different observation.
+    fails: "Goals 2 and 4, failure behavior and binding completeness of the record-to-list contract."
+
+  - title: The landing criterion does not explicitly require both timing jobs on its dispatch
+    severity: major
+    locus: "§1 landing, §5 ci.yml and Success Criterion 1"
+    evidence: >-
+      The draft's known-failures rule requires the check and both timing jobs for a green whole-suite
+      run. Sections 1 and SC1 specify green under §4, which reads shard records. Section 5 explicitly
+      requires both timing results under full-portability.yml. Its ci.yml paragraph names the check after
+      measure-full-portability. In .github/workflows/ci.yml:1084 portability-timing runs separately,
+      and .github/actions/full-portability-shard/action.yml excludes both timing files.
+    rationale: >-
+      The cause is using the shard verdict as the landing predicate while stating the combined predicate
+      only under the nightly workflow. One reader can accept the dispatch as soon as its shard check
+      passes while another waits for both timing conclusions. Require success for both timing jobs on
+      that exact dispatch in SC1. The existing independent jobs already produce the evidence.
+    fails: "Binding completeness of D1 and D9 and coherence of the observable landing criteria."
+
+  - title: Normalizing the test-cost path still leaves its worktree-removal assertion vacuous
+    severity: major
+    locus: "§6 path-spelling, test-cost-ref, and Success Criterion 6"
+    evidence: >-
+      src/lib/test-cost/ref.ts:70–86 registers temporary/checkout with Git and passes
+      join(checkout, packagePath) to capture. In __tests__/integration/test-cost-ref.test.ts:65–86,
+      observed.checkout receives that package cwd, which ends in packages/arc-framework. Git's worktree
+      roster contains the checkout root. Neither toForwardSlash nor registersCheckout applied to the
+      observed package directory tests membership of the root.
+    rationale: >-
+      The cause is comparing different directories. An implementation can satisfy SC6's resolved-path
+      requirement while a stale Git registration survives on every OS. Identify the registered root
+      while capture is live, witness it in the roster, and check that the same root disappears.
+    fails: "D1 shared-fix efficacy and behavior grounding of the proposed repair."
+
+  - title: The launcher rationale overstates which Git calls execute a Windows command shim
+    severity: minor
+    locus: "§6 fake-program, Why .cmd resolves"
+    evidence: >-
+      src/lib/git/executable.mjs returns bare git when a shim comes first. src/lib/change-facts.ts:254
+      and src/lib/git/batch-reader.ts:75 pass that result to Node spawn. In prototype/windows-logs/probe1.log
+      execa runs the bare fake, while execFile of the same bare name reports ENOENT.
+      __tests__/integration/object-availability.test.ts explicitly skips its spawn-based Git-wrapper case on Windows.
+    rationale: >-
+      The cause is attributing execa's command resolution to every product Git launcher. The evidence
+      supports retaining the writer for execa callers. This is a correction for the spec and build.
+      Qualify the claim and trace a migrated fake to its actual launcher before crediting its coverage.
+    fails: "Artifact-scope behavior grounding. No measured shared-fix decision was shown to depend on the raw path."
+
+  - title: A Linux pass cannot reveal that both hosted platforms filtered out a test
+    severity: minor
+    locus: "Stated limits, a new test both hosted platforms filter out"
+    evidence: >-
+      Section 8 compares the two hosted inventories and their history. Neither contains a new test
+      excluded from both. Running it on Linux produces the same Linux result whether it was collected
+      elsewhere or excluded. Existing filters also act in both directions. At
+      __tests__/e2e/store-checkout-removal.e2e.test.ts:203 three held-checkout rows are created only on
+      Windows. Run 48270535003 records 11 cases for that file on Windows and eight on macOS.
+    rationale: >-
+      The cause is treating a Linux observation as evidence of cross-platform absence. The records do
+      not establish a frequency of zero for this blind spot. This is a correction for the spec and build.
+      State the frequency as unknown unless independently inventoried, and identify the actual route to
+      discovery, such as reading the platform predicate in the introducing change.
+    fails: "The required frequency and route to closure for an accepted observation limit."
+
+withstood:
+  - >-
+    The three hosted report sets reproduce 1,080 distinct Windows failure keys in 200 files and five
+    macOS keys. Windows time limits with a later error numbered 128, 117 and 109. The two desktop batches
+    reproduce 279 passes, 58 limits and 136 other failures among 473 listed keys in 82 files.
+    Only the desktop combination was measured. The two hosted job logs cited in §2 were unavailable to
+    check for errors outside files.
+  - >-
+    The extra shard record has a concrete purpose. Vitest's JSON reporter omits suite errors and keeps
+    the first module error. executeVitestSelection runs afterClose inside artifact ownership, and
+    closeVitestController can log an error. The outer writer, the lease-release proof and clearing the
+    record destination before starting Vitest address distinct ways to lose or misattribute evidence.
+  - >-
+    The Windows probes support the narrower ACL denial and the hidden .git rewrite with r+. The
+    cleanup experiment removed the copy under both termination methods. The spec correctly leaves
+    the hosted removal cause open and makes disappearance of prepared-copy failures a landing condition.
+  - >-
+    The supplied neighboring designs and capture records support the timing, pre-merge gating,
+    dependency-update, cycle-check and held-fixture routes. The contention design and inbound entry
+    50c6764f together cover the timeout handoff. Both review-area specs support keeping their failing
+    files in the queue until an actual rewrite or deletion. For 0b1516d6, captures.md supplies the
+    destination and branch but the open Errand record is absent. Future queue Errands and the
+    conditional post-handoff capture have no current records to check.
+
+verdict: "Andrew, the spec is not yet correct and complete to build from. The independent runner reviewed the full artifact at artifact scope and loaded no author session-context or working-memory files."
