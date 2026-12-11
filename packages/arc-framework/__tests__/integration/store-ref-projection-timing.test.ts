@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createProjectionTimingTemplates, copyProjectionTimingRepository } from "../helpers/store/ref-projection-timing.js";
 import { expandSettledTimingArchive } from "../helpers/store/projection/timing-archive.js";
+import { projectionTimingFailure } from "../helpers/store/projection/timing-bound.js";
 import { ProjectionTimingObserver, medianTiming, type TimingSample } from "../helpers/store/projection/timing-observer.js";
 import { configureEngineCheckout } from "../helpers/store/projection/engine-fixture.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
@@ -270,6 +271,8 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1")("native projection timing"
       await writeFile(join(directory, "projection-timing.json"), JSON.stringify(result, null, 2) + "\n");
       console.info(JSON.stringify(result));
       for (const value of Object.values(rawMediansMs)) { expect(Number.isFinite(value)).toBe(true); expect(value).toBeGreaterThanOrEqual(0); }
+      const fanOutFailure = projectionTimingFailure(fanOut.tenFiles.medianMs, bounds.tenFileFanOut, "ten-file fan-out");
+      if (fanOutFailure !== undefined) throw new Error(fanOutFailure);
     } finally { await removeGitBackedDirs(directories.reverse()); await fixture.cleanup(); }
   }, TIMING_TIMEOUT_MS);
 });
