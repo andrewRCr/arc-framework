@@ -15,7 +15,7 @@ _Exit criterion:_ On the small fixture, each measured command's run on today's c
 seeded failure fails its run. The first run's record holds each small case's starts, decodes and parses and whether they
 repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 
-### `[ ]` **1.1 Publish the five diagnostics events — § 1.3**
+### `[x]` **1.1 Publish the five diagnostics events — § 1.3**
 
 - _Goal:_ A subscriber in the CLI's process sees every decode and parse the ref store makes, how the projection start
   ended and what a pull handed its merge. A run with no subscriber does none of that work.
@@ -38,7 +38,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           `registerProjectionHooks` publishes it with the outcome; a start that is not ready publishes `applied: null`.
         - Tests: `store/projection/start-diagnostics.test.ts` (integration).
 
-    - `[ ]` **1.1.c Publish what a pull merged**
+    - `[x]` **1.1.c Publish what a pull merged**
         - `pullRemote` publishes right after `onMerged`: the remote, every name in the incoming map handed to
           `mergePulledRefState` (held-back and equal-tip refs included), and the fetch's and merge's notices, each once.
           Both fetch-failure paths return before it.
