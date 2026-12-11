@@ -124,6 +124,23 @@ describe("former slug over completed history with open conflicts", () => {
     expect(await checkFormerSlug(input)).toMatchObject([{ rule: "work-item.former-slug",
       condition: expect.stringContaining("Archive unreadable"), remedy: { text: "Restore the archive." } }]);
   });
+  it("drops a completed generation the batch removes, and still reads the rest", async () => {
+    expect(await checkFormerSlug(over("shared", [generation(other, true)], undefined, []))).toEqual([]);
+    const kept = conflicted(generation(third, true));
+    expect(await checkFormerSlug(over("shared", [generation(other, true), kept], undefined, [kept])))
+      .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining(third) }]);
+  });
+  it("retains a completed generation the batch leaves unreadable as a refusal with the store's remedy", async () => {
+    const input = over("shared", [generation(other, true)]);
+    input.after.read = async () => ({ status: "refused", refusal: { code: "record-malformed", class: "recoverable", rule: "fixture",
+      condition: "Generation unreadable.", remedy: { text: "Repair the generation." } } });
+    expect(await checkFormerSlug(input)).toMatchObject([{ rule: "work-item.former-slug",
+      condition: expect.stringContaining("Generation unreadable"), remedy: { text: "Repair the generation." } }]);
+  });
+  it("names a completed design unit with open conflicts as one", async () => {
+    expect(await checkFormerSlug(over("shared", [conflicted(shipped(other))])))
+      .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining("Completed design unit `shared`") }]);
+  });
   it("retains an unreadable holder as a refusal with the store's remedy", async () => {
     const input = over("shared", [generation(other, true)]);
     input.before.read = async () => ({ status: "refused", refusal: { code: "record-malformed", class: "recoverable", rule: "fixture",

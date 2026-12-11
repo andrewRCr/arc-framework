@@ -41,14 +41,21 @@ async function checkHolder(input: WriteCheckInput, holder: RecordReference): Pro
 }
 
 /** Every completed work item under the name is history a new generation may take, while none has open conflicts. A
- * lookup names only the latest completed work unit, so the rest are listed. The conflicts are read as the batch leaves
- * them: it may record one on a completed generation or resolve one. */
+ * lookup names only the latest completed work unit, so the rest are listed. The history is read as the batch leaves
+ * it: it may record a conflict on a completed generation, resolve one, or remove the generation. */
 async function checkCompletedHistory(input: WriteCheckInput, named: readonly RecordReference[]): Promise<readonly BrokenRule[]> {
   const name = input.reference.owner.name;
-  const history = await readSlugHistory(input.after, name, named);
+  const kept: RecordReference[] = [];
+  for (const reference of named) {
+    // The before view held each named generation, so one the after view lacks is one this batch removes.
+    const read = await input.after.read({ reference });
+    if (read.status === "ok") kept.push(reference);
+    else if (read.refusal.code !== "not-found") return [unavailable("Cannot read the slug's completed history", read.refusal)];
+  }
+  const history = await readSlugHistory(input.after, name, kept);
   if (history.status === "refused") return [unavailable("Cannot read the slug's completed history", history.refusal)];
   return history.result.filter(record => record.conflicts.length > 0).map(({ reference, conflicts }) => brokenRule(rule,
-    `Completed ${reference.kind === "work-item/meta" ? "work unit" : "Errand"} \`${name}\` (UID ${"uid" in reference.owner ? reference.owner.uid : "unavailable"}) has unresolved conflicts. ${listRecordConflicts(conflicts)}`,
+    `Completed ${reference.kind === "work-item/meta" ? "design unit" : "Errand"} \`${name}\` (UID ${"uid" in reference.owner ? reference.owner.uid : "unavailable"}) has unresolved conflicts. ${listRecordConflicts(conflicts)}`,
     "Resolve the named conflict records, then retry the write."));
 }
 
