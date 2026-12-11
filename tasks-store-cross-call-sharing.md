@@ -121,11 +121,11 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - Named limits: 6 min for the templates, 2 min a CLI run, and a per-case budget of copies and runs. The whole
           file took 25 to 32 minutes on Linux runners; every case's five runs agreed, with no repeated key.
 
-### `[ ]` **1.4 Require evidence that each measured part ran — § 1.3**
+### `[x]` **1.4 Require evidence that each measured part ran — § 1.3**
 
 - _Goal:_ A run that skipped, refused or never reached a part it claims to measure fails, whatever its counts are.
 
-    - `[ ]` **1.4.a Show the projection start and the pull**
+    - `[x]` **1.4.a Show the projection start and the pull**
         - `cli-run-evidence.ts` requires one projection start ended `ready` with nothing applied, or in the long-idle
           case `replayed` with the index moved across the seeded window; and at session start one pull from `origin`
           naming exactly the fixture's published state refs (`publishedTimingRefs`), history refs aside, with no notice.
@@ -133,11 +133,11 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           index after warm-up, an unresolvable long-idle window, remote sync off, a state ref the remote lacks, and a
           lifecycle-held ref.
 
-    - `[ ]` **1.4.b Show that the unit's branch was compared**
+    - `[x]` **1.4.b Show that the unit's branch was compared**
         - `requireBranchEvidence` checks both status envelopes' slots, `remoteEvidence`, `worktree` and `baseDistance`,
           and the agenda's advisories. Tests: no `origin`, and a detached checkout, each failing all three commands.
 
-    - `[ ]` **1.4.c Show each command's own output**
+    - `[x]` **1.4.c Show each command's own output**
         - `cli-output-evidence.ts` holds one check per command's § 1.3 output, from coordinates the workload exports
           (`timingDependencyEdges`, `timingInboxSeeds`, `timingTask`, `timingCohort`).
         - Tests: a dangling dependency, a freshness note that cannot compare, a project inbox never saved, and a sibling
