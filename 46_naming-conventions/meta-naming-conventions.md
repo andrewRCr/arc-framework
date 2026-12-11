@@ -87,8 +87,9 @@ failure to the unit; and the independent criteria pass, 1 of 2, found 1 major an
 rejected). Review on PR #1511 ran two complete whole-target passes and found no critical or major defect. The first,
 a delegated Codex reviewer at `cdcf9b024e`, found two minor defects, both fixed in `5bef695ec2`; the Owner selected
 `covered` for that fix. The integration checkpoint does not count that delegated source toward the hosted-first
-reservation (personal inbox `2b342927`), so a hosted Codex pass ran at `d48c250f89`, after `main` was merged again
-through `092150db0f` (new-head check 12 passed, leftover-term check clean). Its one minor finding, a migration for the
-moved configurable files, was rejected as the spec's recorded hand step, which the Release Notes now name.
+reservation (`review-source-authority`'s inbound `2b342927`), so a hosted Codex pass ran at `d48c250f89`, after `main`
+was merged again through `092150db0f` (new-head check 12 passed, leftover-term check clean). Its one minor finding, a
+migration for the moved configurable files, was rejected as the spec's recorded hand step, which the Release Notes now
+name.
 
 ---
