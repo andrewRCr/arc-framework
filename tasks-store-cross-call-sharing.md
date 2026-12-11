@@ -21,26 +21,15 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
   ended and what a pull handed its merge. A run with no subscriber does none of that work.
 
     - `[ ]` **1.1.a Publish decodes and parses**
-        - One module under `lib/store/` owns the channels' names and payload types. A payload is built only when its
-          channel has a subscriber, and its session field reads none until a session exists. Each of the five events has
-          a channel of its own, so a subscriber can take the projection start and the pull alone.
-        - The publishers are those in § 1.3's table. `readRefContent` and `checkProjectIdentity` take bytes and text
-          today, so their callers hand them the blob ID. A content parse includes putting a never-projected kind's JSON
-          in canonical form, which `readRefContent` does before any parser runs.
-        - One function builds the decode key of § 3.3, for the event now and for the session's kept decodes in Phase 3.
-        - § 1.3's rule governs over its table: search `lib/store/ref/` for anything else that decodes or parses a stored
-          blob on a measured path, and publish there too.
-        - Build `test-first` (one behavior at a time):
-            - a listing publishes one decode a record, and one parse event for each metadata parse and each content
-              parse
-            - a record of a never-projected kind publishes one content parse, whether or not its kind has a parser
-            - a lookup by an Errand's claim publishes the parse of the claim's ID
-            - a listing that returns the project identity publishes the identity check's parses apart from the record's
-            - a conflict beside a record publishes its target's parse, and an archived folder its decode
-            - `store.changes` over a window publishes its replay's content reads as decodes with no session
-            - a missing blob publishes no decode
-            - with no subscriber, no payload is built
-            - with a subscriber to the projection start and the pull alone, no decode or parse payload is built
+        - `lib/store/diagnostics.ts` owns the five channels (`arc:store:decode`, `:metadata-parse`, `:content-parse`,
+          `:projection-start`, `:pull`), their payload types and `decodeKey`. Each payload and key is built behind its
+          own channel's `hasSubscribers`; sessions read `null` and content parses `kept: false`.
+        - Decodes publish from `decodeRecord`, `decodeArchiveFolder` and `HistoricalReadMemo.content`; parses from
+          `parseRefMetadata`, `readRefContent` (one event a run, canonical form or parser), and the checks apart from it:
+          project identity, conflict target, claim ID and both terminal-lineage checks. The search added the forwarding
+          record's control blob and the pull's advisory parser checks (`sync-checks.ts`). Callers pass the blob ID; the
+          excluded-record validation publishes once Phase 3 builds it.
+        - Tests: `store-ref-read-events.test.ts` (integration) and `diagnostics.test.ts` (each decode-key input).
 
     - `[ ]` **1.1.b Publish how the projection start ended**
         - `refreshProjectionRoot` knows whether it replayed a window, rebuilt or had nothing to apply, and
