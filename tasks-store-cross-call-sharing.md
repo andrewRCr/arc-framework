@@ -100,7 +100,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           `sid` holds no `/`. A failed run throws with the command, its exit status, stdout and stderr.
         - Tests: `store-cli-measurement.e2e.test.ts`.
 
-    - `[ ]` **1.3.b Compare the counts with the bounds table**
+    - `[x]` **1.3.b Compare the counts with the bounds table**
         - `storeLatencyBounds` (`projection/latency-bounds.ts`) keys rows by command, case (`caught-up`, `long-idle`)
           and size, each row holding exact counts and per-platform median bounds, and lists `notKeptKinds`; both start
           empty. `compareStoreLatencyCounts` returns every failure as data: a count off its row, starts that differ
