@@ -172,19 +172,12 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 - _Goal:_ Hosted Linux runs both timing files wherever Windows and macOS do, so a time regression that moves no count
   shows the next night at `main`'s head.
 
-- **Additional Context:** `notes-store-cross-call-sharing.md` § For the build, on the other work that changes these two
-  jobs and the rule files.
-
-    - `ci.yml`'s `portability-timing` and `full-portability.yml`'s `full-portability-timing` each gain `ubuntu-latest`
-      and a Linux step that logs the machine's load beside the other two. `ci.yml`'s wait for load to settle already
-      reads `loadavg` off Windows, so only its comment changes.
-    - `review-gate-workflows.test.ts` pins both matrices and the steps before `measure`, and changes with them.
-    - `reportArtifact` (`lib/portability-verdict/reports.ts`) admits only Windows and macOS reports, so the verdict
-      script passes over a Linux timing report. A test pins that, since the script compares the Windows and macOS pair.
-    - `DEV-RULES.PROJECT.md` describes `portability_timing_only` as the Windows and macOS timing job, and names Linux
-      too.
-    - `ci.yml`'s `portability_timing_only` input describes its run as Windows/macOS operation timing, and names Linux
-      too.
+    - `ci.yml`'s `portability-timing` and `full-portability.yml`'s `full-portability-timing` run on `ubuntu-latest`
+      beside Windows and macOS, and log the Linux VM's load (`uptime`, its CPUs and memory, `vmstat`, the busiest
+      processes) before they measure. The load wait already took its `loadavg` path on Linux; only its comment changed.
+    - `review-gate-workflows.test.ts` pins the three-platform matrices and the three load steps, and a
+      `portability-verdict` test pins that the verdict passes over a Linux timing report.
+    - `DEV-RULES.PROJECT.md` and the `portability_timing_only` input name Linux beside Windows and macOS.
 
 ### `[ ]` **1.7 Record the first run — § 1.1, § 9** — validate exit criterion at segment scope
 
