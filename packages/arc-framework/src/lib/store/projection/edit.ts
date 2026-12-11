@@ -32,7 +32,7 @@ export async function projectionEditResult(store: Store, requested: string, oper
   const root = state.roots.get(checkout);
   if (root?.ready !== true) return refuse({
     reason: "This checkout holds no projection: it is neither the primary nor a checkout with an eligible ARC claim.",
-    remedy: { text: "Run arc edit in the checkout holding the file's projection, or materialize the work item first." },
+    remedy: { text: "Run arc edit in the primary checkout or another checkout holding the file's projection." },
   }, "projection-refused");
   const path = await checkoutRelativeOperand(checkout, resolve(process.cwd(), operand));
   if (path === null) return refuse({

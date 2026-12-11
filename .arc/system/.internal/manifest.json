@@ -42,11 +42,11 @@
     },
     "reference/agent-briefs/AGENT-BRIEF.PROJECT.md": {
       "classification": "Configurable",
-      "pristine_hash": "bbd732cb914514471000c65324145e67ef1e7d2afa9c0d5225af4c3e609e6484"
+      "pristine_hash": "15582df9157f20cbf7ae7087da97b45a4afb2a50a7754a7896299ea44e4db479"
     },
     "reference/agent-briefs/README.md": {
       "classification": "Framework",
-      "pristine_hash": "76edbe4414a580f6736a36eae18fc3cac70a243f3ff5a9c39755064d0fe55907"
+      "pristine_hash": "4b8f622ef214b48277a9c17e347ba211049666929d06e7f35f7d30b75f70e781"
     },
     "reference/strategies/README.md": {
       "classification": "Framework",
