@@ -79,8 +79,8 @@ an edit.
 ### Traced at source
 
 - **What stored records embed.** `ReviewEvidenceObjectSchema` stores the response's whole policy request under
-  `ReviewPolicyCommandRequestSchema`, a strict object whose keys include `lane` and `frontlineActive`. The outcome schema
-  embeds `FrontlineOutcomeBindingSchema`, and the operation state embeds `PortableFrontlineAdmissionSchema` and
+  `ReviewPolicyCommandRequestSchema`, a strict object whose keys include `lane` and `frontlineActive`. The outcome
+  schema embeds `FrontlineOutcomeBindingSchema`, and the operation state embeds `PortableFrontlineAdmissionSchema` and
   `BoundFrontlineResponseBindingSchema`. Schema imports from the stored review kinds and the in-flight record reach
   seven lane-named modules, 943 lines; the frontline resolve request's module is an eighth.
 - **Who reads them.** `readReviewReadinessBinding` lists every outcome, evidence record and decision of one owner, and
@@ -92,7 +92,8 @@ an edit.
   decision's key digests its subject, lane, choice, decider and basis (`reviewDecisionKey`).
 - **The routing reason.** `bindReviewMethodActivity` reads the `code-review-frontline` method's `active` flag, and
   `applyAssuranceAndActivity` adds `frontline-inactive` only when it is off. This repository's copy is on.
-- **What a merge checks.** `evaluateStoredErrandReadiness` and `evaluateStoredWorkUnitReadiness` read no review findings.
+- **What a merge checks.** `evaluateStoredErrandReadiness` and `evaluateStoredWorkUnitReadiness` read no review
+  findings.
 - **The unrecorded-lane advisory stays.** `unrecordedLaneAdvisory` in `pre-publication-request.ts` takes the lane as an
   argument and also reports missing standard-lane progress; only its frontline call goes.
 
