@@ -215,7 +215,7 @@ and the ADR covers everything D12 lists.
 _Design decisions:_ Each edit to a method or workflow is made in the package source and synced to `.arc/`, and none of
 that text names a work unit, a planned change or "until". The ADR has no package copy.
 
-### `[ ]` **4.1 `code-review.md` — D6, D7, D8, D11**
+### `[x]` **4.1 `code-review.md` — D6, D7, D8, D11**
 
 - _Goal:_ A session following `code-review.md` relays every result itself, never settles a separation failure alone, and
   shows the Owner the line.
