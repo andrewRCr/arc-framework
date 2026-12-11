@@ -5495,3 +5495,21 @@
   with `3e54ee3d`, which checks that each route-out lands.
 - _Captured during:_ project-manager.ARC, with the Owner, 2026-12-10; an interim in-force line carries the rule
 
+### `[ ]` **Give planning pass records a defined rubric identity**
+- _WU_Target:_ `planning-review-records (planned)`
+- _Shapes:_ `the planning pass record's request and what the verb derives`
+- _Created:_ `2026-12-11`
+- _Id:_ `b081d10b`
+
+- _Observation:_ `arc review adversarial record` requires a rubric `{version, digest}`, but nothing defines or derives
+  one, so sessions copy an older record's or invent their own. Stored `spec-finalization` records already carry at least
+  four versions (`spec-finalization/spec-review+source-grounding+proportionality+design-audit+carry-forward`,
+  `spec-finalization/spec-review-detailed+source-grounding+proportionality+design-audit`, `planning-review/spec`,
+  `spec-review/detailed+proportionality+design-audit+source-grounding`) with different digests, so records of the same
+  rubric can't be compared or checked against the methods that were in force.
+- _Approach:_ Derive the identity in the verb from the activity and, for a spec, its form: a fixed version string per
+  rubric and a digest over the method files that make it up. The second string above is sha256 of `spec-review`,
+  `source-grounding`, `assess-design-proportionality` and `design-audit` in that order. Or print the identity to use
+  through `--schema` or the help.
+- _Captured during:_ `frontline-lane-removal` create-spec, recording spec-finalization passes 1 and 2 (2026-12-11)
+
