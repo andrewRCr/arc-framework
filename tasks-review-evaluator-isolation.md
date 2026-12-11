@@ -242,7 +242,7 @@ that text names a work unit, a planned change or "until". The ADR has no package
       grow, so § Exit gate's restatement of when `prior-findings` starts, which § Context provisioning holds, made room
     - "fresh non-author aggregate context" stays as `pr-lifecycle.test.ts` pins it
 
-### `[ ]` **4.3 `review-triage.md` and `session-recover.md` — D6, D9, D11**
+### `[x]` **4.3 `review-triage.md` and `session-recover.md` — D6, D9, D11**
 
 - _Goal:_ A standalone report says which kind of unrecorded run it came from, and a session that reads the recovery
   workflow in a review root is sent back to its review.
