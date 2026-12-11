@@ -252,7 +252,7 @@ that text names a work unit, a planned change or "until". The ADR has no package
     - `session-recover.md` carries the line after "report that and stop the same way", where a refused or failed audit
       leads; cleared through `naming-conventions`' session, which owns that file until its sweep lands
 
-### `[ ]` **4.4 The decision record — D12**
+### `[x]` **4.4 The decision record — D12**
 
 - _Goal:_ A later reader can learn from one ADR why a local review's evaluator is kept a non-author by placement,
   disclosure and refusal, and not by sealing it.
