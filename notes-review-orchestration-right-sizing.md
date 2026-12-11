@@ -1020,3 +1020,31 @@ The draft holds each decision, by subject. Settled so far:
 - **Pass 3 (over limit), launched 3:19 pm CT:** four fresh readers, the pass 2 partition, Codex on a disposable clone at
   `5e2698accd`, given pass 2's findings and a change account. Kept copies and prompts in the run folder under
   `spec-review-loop-2-pass-3` (spec sha256 `02174ff4d41631df87c0c3f8f914452a29dfd38e2a194fbfee570b244a9baa6c`).
+
+#### Pass 3's dispositions and the loop's end (2026-12-11)
+
+- **Pass 3 returned 3:51 pm CT on 2026-12-10:** 45 entries (7 critical, 32 major, 6 minor), 41 distinct after four
+  overlaps (T13/T2, T8/T24, T17/T25, T27/T10). Checked at source by the author: all hold; the probes reproduced except
+  one whose scratch index path failed, whose claim another probe reproduces. Proposal in the run folder under
+  `spec-review-loop-2-pass-3`, `dispositions-proposed.md`.
+- **The Owner, 8:25 am CT:** approved the fixes but asked to pressure-test advancing with findings still arriving. The
+  author's reading, from the three passes' reports: criticals ran 9, 7, 7 and majors 47, 33, 32, so the fall in the
+  count was minors; five of pass 3's six distinct criticals sit on text written on 2026-12-10; three causes drew a
+  critical in every pass of this loop (the partial Errand's landing push check, credit for content no reader saw after
+  a move, the criteria reread after a fix), which working-memory `c61e28de` says to name, and which the 2:51 pm ask of
+  2026-12-10 did not. Recommended against a fourth pass and for aimed fixes instead. Fix 2 (the landing's push check)
+  was checked at source first: `hooks.pre_push: disabled` stops only the installed hook script, and
+  `classifyPushRef` selects a push line whose local ref is the checked-out branch, which a partial Errand's base-branch
+  checkout gives.
+- **The Owner, 8:45 am CT:** "ok - agreed". Approved: the seven fixes proposed for pass 3 (T1 cut to a refusal, T2/T13,
+  T24/T8, T25/T17, T38, T43, T42), plus four findings that fail silently moved from carried to fixed (T3, T7, T14, T15);
+  one fix check over those edits and the whole of D1.2; a critical the fix check finds in a fix cuts that mechanism to
+  a refusal rather than a second repair, which for the partial Errand's landing moves its review to a unit of its own;
+  the other findings carried in the spec with answers marked unreviewed; pass 3 recorded with those as the Owner's
+  accepted risk; no fourth pass. T11 (minor) was folded into the T24 rewrite of the same sentence, so 29 are carried.
+- **Applied and saved 8:51 am CT:** 35 edits across the spec's sections; lint clean; projection ready with no files and
+  no copy for this unit's records; every newly cited symbol present at `5e2698accd`. Stored spec version
+  `9ae56db14729ec5d08afabc0cf02b8efd9f3c722`. T1's cut is recorded in Non-Goals.
+- **Fix check launched 8:53 am CT:** one fresh reader, Codex on a disposable clone at `5e2698accd`, scoped to the
+  change and the whole of D1.2, with the carried list outside it. Kept copies, prompt and change account in the run
+  folder under `spec-fix-check-2` (spec sha256 `c4bee653aaa425d3a1b090ecdaf7897cad3cef980224fbf00b407730a4b3b1fb`).
