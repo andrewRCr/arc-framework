@@ -221,11 +221,13 @@ export async function collectGitCandidateSubject(
   // as a raised failure and still do; only the choice made silently is converted here.
   if (sole.status !== "resolved") throw new Error("Cannot resolve the Candidate base revision");
   const base = sole.mergeBase;
+  // Rename detection would report a deleted path whose content reappears elsewhere only under the new path,
+  // so the deletion would leave the subject whenever an evidence-neutral copy happened to resemble it.
   const changed = (await input.exec(
     "git",
     input.revision === undefined
-      ? ["diff", "--cached", "--name-only", "-z", base, "--"]
-      : ["diff", "--name-only", "-z", base, head, "--"],
+      ? ["diff", "--cached", "--name-only", "--no-renames", "-z", base, "--"]
+      : ["diff", "--name-only", "--no-renames", "-z", base, head, "--"],
     options,
   )).stdout.split("\0").filter((path) => path !== "");
   const paths = [...new Set(changed)].sort(compareUtf8);
