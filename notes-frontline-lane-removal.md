@@ -64,9 +64,67 @@ pinned by a success criterion (13, 8 and 3).
   merging `main`, have the four older checkouts merge it, and propose new text to the Owner for working memory
   `438cc21a` and `27687548`, whose recipes pass a frontline part the new build refuses.
 
-## For the spec
+## For task generation
 
-- State the exact request that replaces `lanes.frontline.invocation: { mode: "skip" }` beside an Owner-accepted stop,
-  which those two recipes need (`project-manager.ARC`, 2026-12-10, 12:55 pm CT).
+Supplemental context from the design draft, which the spec replaced. The spec is binding; this is not.
+
+### Where the edits sit
+
+Measured at `a6cb1bece0`: 37 source files named for the lane (4,539 lines) and 43 test files (8,607 lines), plus 249
+lines in the two provider files. 117 other source files name the lane (1,062 matching lines) and 188 other test, fixture
+and helper files (1,770). 36 of the 117 import a lane-named module, and 16 name the lane more than 15 times:
+`handlers/review.ts` 158, `review-command-envelope.ts` 62, `pre-publication-request.ts` 60. Matching lines under-count
+an edit.
+
+### Traced at source
+
+- **What stored records embed.** `ReviewEvidenceObjectSchema` stores the response's whole policy request under
+  `ReviewPolicyCommandRequestSchema`, a strict object whose keys include `lane` and `frontlineActive`. The outcome schema
+  embeds `FrontlineOutcomeBindingSchema`, and the operation state embeds `PortableFrontlineAdmissionSchema` and
+  `BoundFrontlineResponseBindingSchema`. Schema imports from the stored review kinds and the in-flight record reach
+  seven lane-named modules, 943 lines; the frontline resolve request's module is an eighth.
+- **Who reads them.** `readReviewReadinessBinding` lists every outcome, evidence record and decision of one owner, and
+  `deriveReviewReadinessBinding` parses them before it filters. `checkReviewIntegrationBoundary` lists the same three
+  when a unit is published. `checkReviewOutcome` lists and parses an owner's outcomes on each write of one.
+  `prepareLocalReview` runs a source sweep in which `createNativeLocalSourceSweepRecords` reads the in-flight record of
+  every pinned local review, whoever owns it.
+- **Keys.** An outcome's key is its attempt ID, or its hosted admission ID as one path segment (`reviewOutcomeKey`). A
+  decision's key digests its subject, lane, choice, decider and basis (`reviewDecisionKey`).
+- **The routing reason.** `bindReviewMethodActivity` reads the `code-review-frontline` method's `active` flag, and
+  `applyAssuranceAndActivity` adds `frontline-inactive` only when it is off. This repository's copy is on.
+- **What a merge checks.** `evaluateStoredErrandReadiness` and `evaluateStoredWorkUnitReadiness` read no review findings.
+- **The unrecorded-lane advisory stays.** `unrecordedLaneAdvisory` in `pre-publication-request.ts` takes the lane as an
+  argument and also reports missing standard-lane progress; only its frontline call goes.
+
+### Evidence from the design
+
+- A throwaway prototype on `b4ba075a72`, with the frontline bindings' schemas, the flag and the `coderabbit-cli` source
+  entry gone, read 490 of 490 stored records and 232 of 232 in-flight records to the same values as the build before
+  it, apart from the flag it dropped. All 166 stored policy requests parsed as command input, and the build before it
+  read all 448 standard-lane records as the prototype parsed them.
+- On `d7ba1f2d66`, with the flag left out of a new record, the checkpoint reader and `isReviewEvidenceAdvance` refused
+  it; written as `false`, both accepted it. An ordinary update that changes a stored `true` to `false` is refused.
+- After a CLI version change, a finished local review needs one more `arc review local prepare` before it attests, and
+  the refusal does not say so. The personal Errand capture `c1d31655` holds that.
+
+### Coordination
+
+- `review-orchestration-right-sizing` lands after this unit; its `Depends On` names it.
+- `review-source-authority` builds after this unit. Its inbound entry `f4cb47e7` names what goes (D2.1, D2.2) and the
+  entries that go moot (`c7d9455d`, `26b6845e`, `61ca6487`). `review-activity-contracts` (`3729600e`) and
+  `review-request-contracts` (`7c4cb291`) hold entries saying what goes moot for them; neither has an order with this
+  unit.
+- Whichever lands second re-reads the other: `review-evaluator-launch`, if it reuses the frontline process runner;
+  `review-guidance-cut`, which also changes `code-review-frontline` and `code-review-standard`; `naming-conventions`'
+  rename sweep, against the 63 moved exports; and `local-review-default`, which also changes `arc-config.yml` and the
+  setup workflow's review-sources text (its inbound `20954b7d` lists its passages that change).
+- Edits to `AGENT-BRIEF.ARC` and `DEV-RULES.PROJECT` go through `naming-conventions`' session until its sweep lands.
+- Defects that go moot with the lane: `70ed5312` and `0811a49e` (folded in `review-orchestration-right-sizing`'s draft),
+  and `review-source-authority`'s `c7d9455d` and `26b6845e`.
+- The units that had waited on the dropped version boundary were each routed their part on 2026-12-10:
+  `review-orchestration-right-sizing` (`32ad6597`, corrected by `b4362619`), `delivery-rebuild-continuity` (`d5a1e19f`,
+  corrected by `a194a0f5`), `planning-review-records` (`29865b12` and `e5511629`), `chunk-scope-binding` (`de9de66c`)
+  and `review-evaluator-isolation` (`5700445b`).
+- Inbound `d8f2bc80` was folded at the draft as the removal's ADR.
 
 ---
