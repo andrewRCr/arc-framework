@@ -52,6 +52,7 @@ every finding's account and its rounds' complete sets.
 | Pass 2 of 2 |                         7 | 11 fixed, one of them new design, 10:34 am                              |
 | Fix check 1 |                         2 | 5 fixed, one cut back, 12:16 pm                                         |
 | Fix check 2 |                         3 | 3 fixed, one as a wider stated limit, 12:28 pm                          |
+| Fix check 3 |                         1 | 2 fixed, 12:46 pm                                                       |
 
 Fix check 2 found three causes at their third look: a failure recorded with no error, matching a time limit to a hang's
 entry, and when one of several entries leaves. The Owner chose to state what the record cannot tell apart as limits and
