@@ -26,8 +26,8 @@ Supplemental context from the retired draft and from rules made after the spec s
   second chunked check" where it means the third in D4's list, the writer match. Nothing built depends on it.
 - **Platform evidence for Task 3.5,** approved on 2026-12-11 at 8:06 am CT, after the project manager's read:
     - Two `candidate-lineage-settlement.e2e` cases time out at 30 s on hosted macOS at `main` as well (nightly
-      48753718503) and pass natively in 11.2 and 8.5 s. They are hosted timing, homed with the capture `6bd28353`, limits
-      unchanged; a timeout of theirs in Phases 2 and 3's dispatch (48798968079) does not stop the work.
+      48753718503) and pass natively in 11.2 and 8.5 s. They are hosted timing, homed with the capture `6bd28353`,
+      limits unchanged; a timeout of theirs in Phases 2 and 3's dispatch (48798968079) does not stop the work.
     - On hosted Windows `arc review local prepare` fails with Git's "Filename too long" (on `main` too), so no test
       that prepares a review can show a root's release there. It belongs to the held Errand `8840001d`, ranked to run
       after this unit lands and before `local-review-default` changes the shipped default. Task 3.5 closes with
