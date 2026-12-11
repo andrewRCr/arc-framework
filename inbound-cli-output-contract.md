@@ -294,3 +294,16 @@
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file. Its review
   slice went to `review-orchestration-right-sizing` as entry `d5bc5ad7`.
 
+### `[ ]` **Leave ended units' scratch advisories out of `f3c07f1d`: an Errand takes them**
+- _Shapes:_ `` the session-start report (`f3c07f1d`) ``
+- _Created:_ `2026-12-11`
+- _Id:_ `abc5a1e3`
+
+- _Observation:_ `f3c07f1d`'s scratch-folder part (the user-reference advisories to remove ended units' scratch folders,
+  repeated at every session start) now runs as personal Errand `212efa8e`, right after `store-cross-call-sharing`
+  lands, whose Task 4.1 already limits that report to the primary checkout (Owner, 2026-12-11, 8:06 am CT, "ok,
+  agreed"). `f3c07f1d` keeps its change-feed part; its detached-HEAD warning has its own Errand capture.
+- _Approach:_ fold this into `f3c07f1d` at the planning pass: plan only the change feed and the one-line reason per
+  remaining item.
+- _Captured during:_ `project-manager.ARC`, placing `212efa8e`, 2026-12-11.
+
