@@ -2,11 +2,6 @@
 
 ## Queue
 
-### **Refuse at write admission a work-item create or rename over conflicted completed history or a completed cohort's name**
-- _Inbox:_ `personal`
-- _Rank:_ `a6`
-- _Id:_ `53043086`
-
 ### **Bind an Errand open's description plan to the generation it observed**
 - _Inbox:_ `personal`
 - _Rank:_ `a7`
