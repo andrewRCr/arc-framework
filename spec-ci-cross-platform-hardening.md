@@ -33,7 +33,7 @@ test or hook limit, or a test helper's limit on a process it started. Anything e
 - **Night to night:** 1,040 of 12-09's 1,057 distinct Windows non-timeout failures failed again on 12-10, eleven timed
   out and six passed. Only 138 of 12-09's 213 Windows time limits recurred. Non-timeout failures are stable enough to
   list; time limits are not.
-- **A list built today** under § 7's rule holds 1,080 Windows tests in 200 files, 5 macOS tests, and the three
+- **A list built today** under § 7's rule holds 1,080 Windows test names in 200 files, 5 macOS tests, and the three
   failures outside any test above.
 
 **Prototype (2026-12-10).** Throwaway fixes for `fake-program`, `path-spelling`, `repository-file-parent`,
@@ -134,9 +134,9 @@ An **entry** is one known failure on one platform:
 - **An entry joins, or changes cause,** only in a reviewed change that shows the failure. After this unit lands, a new
   entry needs a capture or a queued Errand behind it.
 - **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix, three
-  consecutive nightlies where it passed without one, a platform skip § 10 allows, or a deleted test. For an entry with
-  `text`, its case passing means that no error of the case contains that `text`, so one of several entries on a case
-  leaves when its own error is gone. Whoever removes or moves an entry first reads the case's current failure.
+  consecutive nightlies where it passed without one, a platform skip § 10 allows, or a deleted test. An entry with
+  `text` that no error of its still-failing case contains is reported as unmatched, and leaves only once whoever
+  removes it has read why its error is gone. Whoever removes or moves an entry first reads the case's current failure.
 - **A listed case that times out in the run meant to prove its fix** gets one more named-file run on that platform,
   from a throwaway branch that raises every limit on the case tenfold (two limits can be equal). A pass proves the fix
   and removes the entry. Reaching a raised limit is a hang: a defect, and the entry stays for the per-file queue. Any
@@ -319,8 +319,9 @@ order:
   break to a `.cmd`. A test whose fake `git` is on the product's `PATH` while the product writes the store may fail on
   Windows for that reason. Nothing has shown it yet: `session-init.e2e` already puts a `git.cmd` first on `PATH` on
   Windows, and its failures there are time limits. The build checks it first on `delivery-position-suite`, whose fake
-  `git` comes first on the CLI's `PATH`. A case that fails this way is the product's, since ARC cannot write its store
-  when `git` resolves to a `.cmd`: it is captured and listed under the capture, and the `.cmd` design stands.
+  `git` comes first on the CLI's `PATH`. A case that fails this way is the product's, since ARC cannot write a
+  structured store commit when `git` resolves to a `.cmd`: it is captured and listed under the capture, and the `.cmd`
+  design stands.
 - **Reach includes tests that pass today.** On Windows today the fake never runs and the real program answers. In the
   prototype, where the fakes ran, seven `delivery-position.test.ts` cases that pass on the nightly failed; their cause
   was not traced. The landing run covers them.
@@ -438,8 +439,8 @@ test the latest does not collect, in a file that still exists, is read first: it
 gone. Cases that straddle a time limit and a failure in either order are on it. Older nightlies have no record, so this
 one-off build reads their JSON reports; it is not kept. Those reports hold each test's errors and a file's first error,
 but no suite's, so a suite's errors and a file's later errors join from the landing run's record. One that does not
-recur there is not listed, and turns the nightly red if it returns. Each entry takes the cause § 6's rules select. The
-landing run then reads the list through the check, and any red error it shows is read and fixed or listed.
+recur there is not listed, and is read like any new failure if it returns. Each entry takes the cause § 6's rules
+select. The landing run then reads the list through the check, and any red error it shows is read and fixed or listed.
 
 Held Errand capture `ff895b95`, running the other anchored E2E files on Windows, is folded here: the nightly runs them,
 and their failures are on the first list.
@@ -611,6 +612,14 @@ its sweep is unlanded.
   moves the entry reads its current failure first.
 - **A second failure inside a message that an entry's `text` matches** is excused until the entry goes. How often is
   unknown.
+- **A hook that fails with no error beside a failing test** in the same suite is not seen: Vitest marks the suite
+  failed for either and records no error for the hook. Loss: the hook's failure waits until the test is fixed, when
+  the suite still fails with no failing test and turns red. Frequency: none seen; it needs a hook that throws an empty
+  `AggregateError`. Route: the test's fix exposes it.
+- **A second hook that hangs in a suite whose hang is listed** is excused once time limits count, since the record
+  does not say which hook an error came from. Loss: the second hang stays hidden while the first is listed. Frequency:
+  none seen. Route: whoever removes the entry after the first hang's fix reads the case's current failure, which shows
+  the second.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
@@ -642,8 +651,8 @@ This unit lands when:
    shared fix, and no failed removal of a prepared copy follows a time limit.
 2. The tests of § 4 pass: each kind of error appears in the record, and each turns the check red beside a listed
    failure, as do a missing shard and a passing run whose lease release fails; a nested run leaves no record; each kind
-   of helper hands back `TestTimeLimitError` at its limit. Time-limit cases, listed passes, unmatched entries and gone
-   entries stay green and are reported.
+   of helper hands back `TestTimeLimitError` at its limit, or the result a caller asked for. Time-limit cases, listed
+   passes, unmatched entries and gone entries stay green and are reported.
 3. The list's unit test passes on the committed list, and every entry's cause is `per-file` or a capture.
 4. `full-portability.yml` and the `ci.yml` measurement path run the check, the shard step continues on error, and the
    workflow contract tests pin both.
