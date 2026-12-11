@@ -17,3 +17,17 @@
   the pending response. The config and setup-text reread in both units' coordination stands.
 - _Captured during:_ `frontline-lane-removal`'s fifth design review (the Owner, 2026-12-10, 12:15 pm CT)
 
+### `[ ]` **Re-point the task list's verification pointer to `verify-design-unit.md`**
+- _Shapes:_ `the task list's verification task (line 401 at the sweep's landing)`
+- _Created:_ `2026-12-11`
+- _Id:_ `230bcee6`
+
+- _Observation:_ `naming-conventions` landed on 2026-12-11 (#1511, `a66eed069b`). The task list's executable pointer to
+  `verify-work-unit.md` names a workflow now at `design-unit-lifecycle/verify-design-unit.md`, and other current
+  references follow the renames ("design unit", `reference/agent-briefs/`, `test-sequencing`, `INBOX.USER.md`).
+  Stored values such as `Current Workflow` keep their spelling.
+- _Approach:_ update the pointer before this unit's verification; update other current references when the record is
+  next worked, leaving dated history as written. On resuming, update the checkout as the sweep's landing notice says
+  (`notes-naming-conventions.md` § Landing notice, in `.arc/completed/2026-q4/46_naming-conventions/`).
+- _Captured during:_ `project-manager.ARC`, forwarding the sweep's landing notice to parked units, 2026-12-11.
+
