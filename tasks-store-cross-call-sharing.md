@@ -53,7 +53,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
   gains the new roles, and the templates its current callers ask for stay as they are. Every UID and batch ID in the new
   fixtures is derived, not random, so two builds hold the same records in the same order.
 
-    - `[ ]` **1.2.a Seed ended and renamed units**
+    - `[x]` **1.2.a Seed ended and renamed units**
         - `createProjectionTimingTemplates(projectionLatencyCounts)` builds the pair (`baseline` small, `archive`
           large) from prototypes the store's own rename, abandon, decompose and archive writes produce
           (`ref-projection-timing-prototypes.ts`), with UIDs and batch IDs derived from a fixed seed. Live: 20 active, 70
