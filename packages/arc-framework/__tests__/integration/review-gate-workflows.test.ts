@@ -263,7 +263,7 @@ describe("trusted review-gate workflows", () => {
     expect(main).not.toHaveProperty("needs");
     for (const timing of [diagnostic, main]) {
       expect(timing["runs-on"]).toBe("${{ matrix.os }}");
-      expect(timing.strategy).toEqual({ "fail-fast": false, matrix: { os: ["windows-latest", "macos-latest"] } });
+      expect(timing.strategy).toEqual({ "fail-fast": false, matrix: { os: ["ubuntu-latest", "windows-latest", "macos-latest"] } });
       const steps = timing.steps as { id?: string; name?: string; if?: string; run?: string; env?: Record<string, string> }[];
       const measure = steps.findIndex((step) => step.id === "measure");
       expect(steps[measure]?.run?.split(" ").slice(0, 7)).toEqual([
@@ -274,9 +274,10 @@ describe("trusted review-gate workflows", () => {
       ]);
       expect(steps[measure]?.env).toMatchObject({ ARC_E2E_SKIP_BUILD: "1", ARC_STORE_BURSTS: "1" });
       expect(steps.findIndex((step) => step.run?.startsWith("npm run test:"))).toBe(measure);
-      expect(steps.slice(measure - 2, measure)).toMatchObject([
+      expect(steps.slice(measure - 3, measure)).toMatchObject([
         { name: "Log VM load", if: "${{ runner.os == 'Windows' }}", run: expect.stringContaining("Win32_Processor") },
         { name: "Log VM load", if: "${{ runner.os == 'macOS' }}", run: expect.stringContaining("vm_stat") },
+        { name: "Log VM load", if: "${{ runner.os == 'Linux' }}", run: expect.stringContaining("vmstat") },
       ]);
     }
     const sharded = JSON.stringify(jobValue(workflow, "portability-cross-platform"));

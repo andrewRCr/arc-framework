@@ -124,7 +124,7 @@ starts no CI. Once the merge gate passes, dispatch CI at the pushed verified hea
 (`gh workflow run ci.yml --ref <branch>`). Work-unit verification attests only on a passing run whose `headSha` is that
 head and that was dispatched with none of the diagnostic inputs set, recorded by run id in the verification record's
 `_Quality gates:_` entry, and in the verification commit body when verification makes one: `portability_timing_only`
-runs only the Windows and macOS timing job, `store_per_change` narrows the store run to its per-change form,
+runs only the Linux, Windows and macOS timing job, `store_per_change` narrows the store run to its per-change form,
 `portability_files` runs only the named files on the Windows/macOS pair, and `run_full_portability_pair` adds the
 whole-suite pair for measurement, so each such run passes for its own purpose and attests nothing. Dispatch again after
 any later code change; planning-only commits need no new run.
