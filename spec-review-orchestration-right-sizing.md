@@ -311,6 +311,7 @@ A case in neither table is not claimed by this design. "Here" is this spec. "Tod
 | A local review source              | the whole sequence                                  | here                     |
 | Hosted sources only, or one        | code pass on the pull request, with its own ask     | here (D2.2)              |
 | selected first                     |                                                     |                          |
+| A local source that cannot run     | a hosted complete pass, where a hosted source is    | here (D2.2)              |
 |                                    | configured, the vehicle has a pull request and D1.6 |                          |
 |                                    | admits it; otherwise an accepted stop               |                          |
 | Code review off                    | no code pass, and the ask says so                   | `local-review-default`   |
