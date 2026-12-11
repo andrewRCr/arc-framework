@@ -88,7 +88,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           A long-idle copy takes about 7 s small and 68 s large.
         - Tests: `store-ref-projection-windows-fixture.test.ts` (integration).
 
-### `[ ]` **1.3 Drive the built CLI and compare its counts — § 1.1, § 1.3, § 1.4, § 1.5**
+### `[x]` **1.3 Drive the built CLI and compare its counts — § 1.1, § 1.3, § 1.4, § 1.5**
 
 - _Goal:_ One file in the e2e tier reports, for each measured command at each store size, how many Git processes its run
   started and what it decoded and parsed, and fails on any difference from a set row.
@@ -108,7 +108,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           returns none.
         - Tests: `unit/lib/store/projection/latency-bounds.test.ts`.
 
-    - `[ ]` **1.3.c Measure every command at both sizes**
+    - `[x]` **1.3.c Measure every command at both sizes**
         - `store-cli-counts.e2e.test.ts` (Linux only) runs the nine cases in `timing-active-0000`'s checkout, each case
           and size in a fresh settled copy, after the long-idle `arc status --json`, which takes a fresh long-idle copy
           a sample with no warm-up. A case with a count row runs once through `compareStoreLatencyCounts`.
