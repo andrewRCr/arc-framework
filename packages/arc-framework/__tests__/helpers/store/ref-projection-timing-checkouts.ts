@@ -23,6 +23,13 @@ interface TimingCheckoutRepository {
   cleanup: () => Promise<void>;
 }
 
+export const TIMING_STATE_REMOTE = "origin";
+export const TIMING_CURRENT_UNIT = "timing-active-0000";
+
+export function timingLinkedUnits(owners: readonly ProjectionTimingOwner[], count: number): ProjectionTimingOwner[] {
+  return owners.filter(owner => owner.role === "active").slice(0, count);
+}
+
 /** Give both template sizes the same code history. */
 export async function createTimingCheckoutRepository(): Promise<TimingCheckoutRepository> {
   const root = await createTempRepoCore({ prefix: "arc-timing-checkout-", refFormat: "files", objectFormat: "sha1" });
@@ -36,9 +43,9 @@ export async function createTimingCheckoutRepository(): Promise<TimingCheckoutRe
 async function publishTimingRemote({ root, exec }: TimingCheckoutRepository, branch: string): Promise<void> {
   const remote = join(root, PREPARED_REMOTE_PATH);
   await exec("git", ["init", "--bare", "--initial-branch=main", "--object-format=sha1", remote]);
-  await exec("git", ["remote", "add", "origin", remote]);
-  await exec("git", ["config", "remote.origin.arc-state", "push"]);
-  await exec("git", ["push", "--set-upstream", "origin", "main", branch, "refs/arc/*:refs/arc/*", "^refs/arc/tmp/*"]);
+  await exec("git", ["remote", "add", TIMING_STATE_REMOTE, remote]);
+  await exec("git", ["config", `remote.${TIMING_STATE_REMOTE}.arc-state`, "push"]);
+  await exec("git", ["push", "--set-upstream", TIMING_STATE_REMOTE, "main", branch, "refs/arc/*:refs/arc/*", "^refs/arc/tmp/*"]);
 }
 
 async function settleProjection(checkout: string, store: Store): Promise<void> {
@@ -53,7 +60,7 @@ async function settleProjection(checkout: string, store: Store): Promise<void> {
 export async function prepareTimingCheckouts(repository: TimingCheckoutRepository, store: Store, owners: readonly ProjectionTimingOwner[],
   count: number, atHandoff?: (checkout: string) => Promise<void>): Promise<void> {
   const { root, exec } = repository;
-  const active = owners.filter(owner => owner.role === "active").slice(0, count);
+  const active = timingLinkedUnits(owners, count);
   const current = active[0];
   if (!current || active.length !== count) throw new Error("Each timing checkout needs an active unit to claim");
   const worktrees = join(root, ".arc-fixture", "worktrees");
@@ -94,12 +101,11 @@ export async function settleTimingCheckouts(root: string, longIdle = false): Pro
   const worktrees = stdout.split("\0\0").filter(record => record.startsWith("worktree ")).map(record => record.split("\0"));
   const ports = createDefaultRefStorePorts({ checkoutRoot: root, backingRepository: async () => null });
   const store = createRefStore(ports);
-  const current = SlugSchema.parse("timing-active-0000");
-  const idle = longIdle ? worktrees.find(fields => fields.includes(`branch refs/heads/feat/${current}`)) : undefined;
+  const idle = longIdle ? worktrees.find(fields => fields.includes(`branch refs/heads/feat/${TIMING_CURRENT_UNIT}`)) : undefined;
   if (longIdle) {
     const path = idle?.[0]?.slice("worktree ".length);
     if (!path) throw new Error("A long-idle copy needs the current unit's linked checkout");
-    const unit = success(await store.lookup({ kind: "slug", slug: current }));
+    const unit = success(await store.lookup({ kind: "slug", slug: SlugSchema.parse(TIMING_CURRENT_UNIT) }));
     const meta = success(await store.read({ reference: unit.reference }));
     const { stateAtHandoff } = ParsedMetaRecordSchema.parse(meta.fields);
     if (!stateAtHandoff) throw new Error("A long-idle copy needs a saved handoff state");

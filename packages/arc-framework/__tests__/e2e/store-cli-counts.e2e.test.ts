@@ -1,18 +1,28 @@
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   compareStoreLatencyCounts, storeLatencyBounds, type StoreLatencyRun,
 } from "../../src/lib/store/projection/latency-bounds.js";
 import type { PreparedRepositoryTemplate } from "../helpers/prepared-repository.js";
 import {
+  requireAgendaResume, requireCurrentReconcile, requireCurrentUnit, requireInboxEntries, requireLocusRoster,
+  requireProjectStatus, requireRestateCandidates,
+} from "../helpers/store/cli-output-evidence.js";
+import {
+  requireBranchEvidence, requireProjectionCatchUp, requireProjectionStart, requireStatePull,
+} from "../helpers/store/cli-run-evidence.js";
+import {
   measureStoreCli, type MeasuredStoreCli, type StoreDiagnosticEvent,
 } from "../helpers/store/measure-cli.js";
 import {
-  copyProjectionTimingRepository, createProjectionTimingTemplates, projectionLatencyCounts,
+  copyProjectionTimingRepository, createProjectionTimingTemplates, projectionLatencyCounts, timingId,
 } from "../helpers/store/ref-projection-timing.js";
+import { TIMING_CURRENT_UNIT, timingLinkedUnits } from "../helpers/store/ref-projection-timing-checkouts.js";
+import { timingInboxSeeds } from "../helpers/store/ref-projection-timing-workload.js";
+import {
+  projectionIndexVersion, publishedTimingRefs, seededProjectionWindow, timingUnitCheckout,
+} from "../helpers/store/timing-evidence-fixture.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
-const CURRENT_UNIT = "timing-active-0000";
 const UNBOUNDED_SAMPLES = 5;
 const TEMPLATE_BUILD_TIMEOUT_MS = 360_000;
 const FIXTURE_COPY_BUDGET_MS = 180_000;
@@ -21,32 +31,48 @@ const CAUGHT_UP_TEST_TIMEOUT_MS = 2 * (FIXTURE_COPY_BUDGET_MS + UNBOUNDED_SAMPLE
 const LONG_IDLE_TEST_TIMEOUT_MS = 2 * UNBOUNDED_SAMPLES * (FIXTURE_COPY_BUDGET_MS + CLI_RUN_TIMEOUT_MS);
 
 type Location = Pick<StoreLatencyRun, "command" | "case" | "size">;
+type TimingFixture = Awaited<ReturnType<typeof createProjectionTimingTemplates>>;
 
 interface Invocation {
   args: readonly string[];
   case: Location["case"];
   smallOnly?: boolean;
+  sessionStart?: boolean;
+  requireOutput: (run: MeasuredStoreCli, fixture: TimingFixture, root: string) => void;
 }
 
 const invocations: Invocation[] = [
-  { args: ["status", "--json"], case: "long-idle" },
-  { args: ["agenda", "session-init", "--json"], case: "caught-up", smallOnly: true },
-  { args: ["status", "--session-init", "--json"], case: "caught-up", smallOnly: true },
-  { args: ["status", "--session-handoff", "--json"], case: "caught-up" },
-  { args: ["status", "--json"], case: "caught-up" },
-  { args: ["status", "--project", "--json"], case: "caught-up" },
-  { args: ["locus"], case: "caught-up" },
-  { args: ["inbox", "personal"], case: "caught-up" },
-  { args: ["inbox", CURRENT_UNIT], case: "caught-up" },
-  { args: ["inbox", "project"], case: "caught-up" },
+  { args: ["status", "--json"], case: "long-idle", requireOutput: run => requireCurrentUnit(run, TIMING_CURRENT_UNIT) },
+  { args: ["agenda", "session-init", "--json"], case: "caught-up", smallOnly: true, sessionStart: true,
+    requireOutput: (run, fixture) => {
+      requireBranchEvidence(run, "agenda");
+      requireAgendaResume(run, TIMING_CURRENT_UNIT, fixture.owners);
+    } },
+  { args: ["status", "--session-init", "--json"], case: "caught-up", smallOnly: true, sessionStart: true,
+    requireOutput: (run, fixture) => {
+      requireBranchEvidence(run, "session-init");
+      requireCurrentReconcile(run, TIMING_CURRENT_UNIT, fixture.owners);
+    } },
+  { args: ["status", "--session-handoff", "--json"], case: "caught-up", requireOutput: run => {
+    requireBranchEvidence(run, "session-handoff");
+    requireRestateCandidates(run, TIMING_CURRENT_UNIT);
+  } },
+  { args: ["status", "--json"], case: "caught-up", requireOutput: run => requireCurrentUnit(run, TIMING_CURRENT_UNIT) },
+  { args: ["status", "--project", "--json"], case: "caught-up",
+    requireOutput: (run, fixture) => requireProjectStatus(run, fixture.owners) },
+  { args: ["locus"], case: "caught-up", requireOutput: (run, fixture, root) =>
+    requireLocusRoster(run, root, timingLinkedUnits(fixture.owners, fixture.counts.linkedCheckouts ?? 0)) },
+  ...timingInboxSeeds(TIMING_CURRENT_UNIT, timingId).map((entry): Invocation => ({
+    args: ["inbox", entry.list], case: "caught-up", requireOutput: run => requireInboxEntries(run, entry),
+  })),
 ];
 
 async function withFixtureCopy<T>(
-  template: PreparedRepositoryTemplate, longIdle: boolean, run: (cwd: string) => Promise<T>,
+  template: PreparedRepositoryTemplate, longIdle: boolean, run: (root: string, cwd: string) => Promise<T>,
 ): Promise<T> {
   const root = await copyProjectionTimingRepository(template, { longIdle });
   try {
-    return await run(join(root, ".arc-fixture", "worktrees", CURRENT_UNIT));
+    return await run(root, timingUnitCheckout(root, TIMING_CURRENT_UNIT));
   } finally {
     await removeGitBackedDir(root);
   }
@@ -100,23 +126,38 @@ function printSamples(location: Location, samples: ReturnType<typeof summarize>[
   console.log([...lines, ...repeats].join("\n"));
 }
 
-async function measureCase(template: PreparedRepositoryTemplate, invocation: Invocation, location: Location) {
+async function measureCase(fixture: TimingFixture, invocation: Invocation, location: Location) {
+  const template = location.size === "small" ? fixture.baseline : fixture.archive;
   const hasCounts = storeLatencyBounds.rows[location.command]?.[location.case]?.[location.size]?.counts !== undefined;
-  const measure = async (cwd: string): Promise<StoreLatencyRun> => {
-    const { gitStarts, events } = await runInvocation(invocation, cwd);
-    return { ...location, gitStarts: gitStarts.length, events };
+  const longIdle = invocation.case === "long-idle";
+  const current = fixture.owners.find(owner => owner.reference.owner.name === TIMING_CURRENT_UNIT);
+  if (!current) throw new Error("Missing fixture current unit");
+  const window = longIdle ? await seededProjectionWindow(template, current) : undefined;
+  const refs = invocation.sessionStart ? await publishedTimingRefs(template.root) : undefined;
+  const measure = async (root: string, cwd: string, sample = 1): Promise<StoreLatencyRun> => {
+    try {
+      const before = window ? await projectionIndexVersion(cwd) : null;
+      const run = await runInvocation(invocation, cwd);
+      if (window) requireProjectionCatchUp(run, { ...window, before, after: await projectionIndexVersion(cwd) });
+      else requireProjectionStart(run);
+      if (refs) requireStatePull(run, refs);
+      invocation.requireOutput(run, fixture, root);
+      return { ...location, gitStarts: run.gitStarts.length, events: run.events };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`${location.command} (${location.case}, ${location.size}) run ${sample}: ${detail}`, { cause: error });
+    }
   };
 
-  const longIdle = invocation.case === "long-idle";
   if (hasCounts) return await withFixtureCopy(template, longIdle, measure);
   const samples: ReturnType<typeof summarize>[] = [];
   if (longIdle) {
     for (let i = 0; i < UNBOUNDED_SAMPLES; i++) {
-      samples.push(summarize(await withFixtureCopy(template, true, measure)));
+      samples.push(summarize(await withFixtureCopy(template, true, (root, cwd) => measure(root, cwd, i + 1))));
     }
   } else {
-    await withFixtureCopy(template, false, async cwd => {
-      for (let i = 0; i < UNBOUNDED_SAMPLES; i++) samples.push(summarize(await measure(cwd)));
+    await withFixtureCopy(template, false, async (root, cwd) => {
+      for (let i = 0; i < UNBOUNDED_SAMPLES; i++) samples.push(summarize(await measure(root, cwd, i + 1)));
     });
   }
   printSamples(location, samples);
@@ -124,7 +165,7 @@ async function measureCase(template: PreparedRepositoryTemplate, invocation: Inv
 }
 
 describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () => {
-  let fixture: Awaited<ReturnType<typeof createProjectionTimingTemplates>> | undefined;
+  let fixture: TimingFixture | undefined;
   beforeAll(async () => {
     fixture = await createProjectionTimingTemplates(projectionLatencyCounts);
   }, TEMPLATE_BUILD_TIMEOUT_MS);
@@ -135,9 +176,9 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
     const location = { command, case: invocation.case };
     it(`${command} (${invocation.case})`, async () => {
       if (!fixture) throw new Error("Projection fixtures did not build");
-      const small = await measureCase(fixture.baseline, invocation, { ...location, size: "small" });
+      const small = await measureCase(fixture, invocation, { ...location, size: "small" });
       const large = invocation.smallOnly ? undefined
-        : await measureCase(fixture.archive, invocation, { ...location, size: "large" });
+        : await measureCase(fixture, invocation, { ...location, size: "large" });
 
       if (small) expect.soft(compareStoreLatencyCounts(small, storeLatencyBounds, large?.gitStarts),
         `${command} (${invocation.case}, small)`).toEqual([]);

@@ -1,5 +1,7 @@
 /** Prepared native projection datasets cloned from producer-created state trees and creation receipts. */
 import { createHash, randomUUID } from "node:crypto";
+import { copyFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { ArchiveQuarterSchema, SlugSchema, type Slug } from "../../../src/lib/kernel/index.js";
 import { canonicalize } from "../../../src/lib/kernel/canonical/canonical-json.js";
 import { createDefaultRefStorePorts, createRefStore, RecordReferenceSchema, CreatedOwnerSchema, BatchCreationReceiptSchema,
@@ -85,7 +87,7 @@ class ImportStream {
   finish(): Buffer { return Buffer.from(this.chunks.join("") + "done\n"); }
 }
 
-function timingId(kind: string, coordinate: string): string {
+export function timingId(kind: string, coordinate: string): string {
   const hex = createHash("sha256").update(`arc-projection-latency:${kind}:${coordinate}`).digest("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
@@ -252,6 +254,15 @@ async function prepareTimingWorkload(input: Buffer, small: readonly ProjectionTi
   }
 }
 
+async function installTimingDomainRules(root: string): Promise<string> {
+  const directory = ".arc/system/rules";
+  await mkdir(join(root, directory), { recursive: true });
+  for (const file of ["DEV-RULES.ARC.md", "DEV-RULES.PROJECT.md"]) {
+    await copyFile(new URL(`../../../arc/system/rules/${file}`, import.meta.url), join(root, directory, file));
+  }
+  return directory;
+}
+
 /** Build paired templates from native state. With lifecycle counts, owners describes the larger store. */
 export async function createProjectionTimingTemplates(overrides: Partial<ProjectionTimingCounts> = {}): Promise<{
   baseline: PreparedRepositoryTemplate; archive: PreparedRepositoryTemplate; owners: ProjectionTimingOwner[];
@@ -292,7 +303,9 @@ export async function createProjectionTimingTemplates(overrides: Partial<Project
           : await createTimingCheckoutRepository();
         repositories.push(repository);
         await configureEngineCheckout(repository.root);
-        await repository.exec("git", ["add", ".gitignore", ".arc/user/.npmignore"]);
+        const tracked = [".gitignore", ".arc/user/.npmignore"];
+        if (counts.linkedCheckouts !== undefined) tracked.push(await installTimingDomainRules(repository.root));
+        await repository.exec("git", ["add", ...tracked]);
         await repository.exec("git", ["commit", "-m", "Seed projection policy"]);
         const target = createDefaultRefStorePorts({ checkoutRoot: repository.root, backingRepository: async () => null });
         const roles = large ? new Map(prototypes).set("archive", expanded) : prototypes;

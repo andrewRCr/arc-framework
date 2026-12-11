@@ -42,6 +42,7 @@ const registryHome = expandStoredPath(projectReference);
 export const registryRef = registryHome.ref;
 export const registryMetadataPath = registryHome.metadataPath;
 export const prototypeQuarter = "2024-q1";
+export const TIMING_ACTIVE_STATE = "Active";
 
 export async function readNativeTree(ports: PrototypePorts, ref: string): Promise<TreeFile[]> {
   const listing = new TextDecoder().decode((await ports.rawExec(["ls-tree", "-r", "--format=%(objectname)%x09%(path)", ref])).stdout)
@@ -64,7 +65,7 @@ export async function createPrototype(store: ReturnType<typeof createRefStore>, 
   const reference = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name } });
   const placement: WritePlacement = role === "archive" ? { kind: "completed", quarter: ArchiveQuarterSchema.parse(prototypeQuarter) }
     : role === "backlog" ? { kind: "backlog", commitment: "planned" } : { kind: "active" };
-  const meta = makeMetaFixture(name, { state: role === "archive" ? "Shipped" : role === "backlog" ? "Planning" : "Active",
+  const meta = makeMetaFixture(name, { state: role === "archive" ? "Shipped" : role === "backlog" ? "Planning" : TIMING_ACTIVE_STATE,
     owner: "andrew", workClass: "Light", priority: "P1", currentWorkflow: role === "active" ? "process-task-loop" : null });
   const writes: Mutation[] = [{ action: "put", expected: null, reference,
     content: role === "active" ? setMetaBranch(meta, `feat/${name}`)

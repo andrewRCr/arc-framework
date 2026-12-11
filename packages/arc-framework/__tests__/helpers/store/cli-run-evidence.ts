@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import type { SessionInitAgenda } from "../../../src/commands/agenda/schema.js";
+import { measuredJson } from "./cli-output-evidence.js";
+import type { MeasuredStoreCli } from "./measure-cli.js";
+import { TIMING_STATE_REMOTE } from "./ref-projection-timing-checkouts.js";
+
+export function requireProjectionStart(run: MeasuredStoreCli, longIdle = false): void {
+  const starts = run.events.filter(event => event.channel === "projection-start");
+  const start = starts[0]?.payload;
+  if (starts.length !== 1 || start?.outcome.kind !== "ready") {
+    throw new Error(`projection start must end ready once; saw ${starts.map(event => event.payload.outcome.kind).join(", ") || "no event"}`);
+  }
+  const applied = longIdle ? "replayed" : "none";
+  if (start.applied !== applied) {
+    throw new Error(`projection start must report ${applied}; saw ${start.applied}`);
+  }
+}
+
+export function requireProjectionCatchUp(run: MeasuredStoreCli,
+  window: { before: string | null; after: string | null; from: string; to: string }): void {
+  requireProjectionStart(run, true);
+  if (window.before !== window.from || window.after !== window.to) {
+    throw new Error(`projection catch-up must advance the index from ${window.from} to ${window.to}; saw ${window.before} to ${window.after}`);
+  }
+}
+
+export function requireStatePull(run: MeasuredStoreCli, refs: readonly string[]): void {
+  const pulls = run.events.filter(event => event.channel === "pull");
+  const pull = pulls[0]?.payload;
+  if (pulls.length !== 1 || pull?.remote !== TIMING_STATE_REMOTE) {
+    throw new Error(`state pull must merge from ${TIMING_STATE_REMOTE} once; saw ${pulls.map(event => event.payload.remote).join(", ") || "no event"}`);
+  }
+  const incoming = pull.incomingRefs.filter(ref => !ref.startsWith("refs/arc/history/"));
+  const missing = refs.filter(ref => !incoming.includes(ref));
+  const unexpected = incoming.filter(ref => !refs.includes(ref));
+  const duplicates = incoming.filter((ref, i) => incoming.indexOf(ref) !== i);
+  if (missing.length || unexpected.length || duplicates.length) {
+    throw new Error(`state pull refs differ: missing [${missing}], unexpected [${unexpected}], duplicated [${duplicates}]`);
+  }
+  if (pull.notices.length) {
+    throw new Error(`state pull must complete without notices; saw ${JSON.stringify(pull.notices)}`);
+  }
+}
+
+export type BranchEvidenceCommand = "session-init" | "session-handoff" | "agenda";
+
+export function requireBranchEvidence(run: MeasuredStoreCli, command: BranchEvidenceCommand): void {
+  const part = `${command} branch comparison`;
+  if (command === "agenda") {
+    const agenda = measuredJson<SessionInitAgenda>(run, part);
+    assert(Array.isArray(agenda.steps), `${part} must publish agenda advisories`);
+    const surfaces = agenda.steps.flatMap(step => "surface" in step ? [step.surface] : []);
+    assert(surfaces.includes("base-drift") && !surfaces.includes("degraded-slot") && !surfaces.includes("no-upstream"),
+      `${part} must show base-drift with no degraded-slot or no-upstream advisory; saw ${surfaces.join(", ")}`);
+    return;
+  }
+
+  const envelope = measuredJson<Record<string, unknown>>(run, part);
+  assert(envelope.mode === command, `${part} must publish its status envelope`);
+  for (const [name, slot] of Object.entries(envelope)) {
+    if (!isRecord(slot) || !("ok" in slot)) continue;
+    assert(slot.ok === true, `${part} slot ${name} must be ok; saw ${JSON.stringify(slot)}`);
+    const value = slot.value;
+    if (isRecord(value) && "remoteEvidence" in value) {
+      assert.equal(value.remoteEvidence, "exact", `${part} slot ${name} must show exact remoteEvidence`);
+    }
+  }
+  requireBranchSlot(envelope.worktree, "worktree", "clean", part);
+  if (command === "session-init") requireBranchSlot(envelope.baseDistance, "baseDistance", "diverged", part);
+}
+
+function requireBranchSlot(slot: unknown, name: string, state: string, part: string): void {
+  assert(isRecord(slot) && slot.ok === true && isRecord(slot.value), `${part} must publish a successful ${name} slot`);
+  assert.equal(slot.value.state, state, `${part} ${name} must be ${state}`);
+  assert.equal(slot.value.remoteEvidence, "exact", `${part} ${name} must show exact remoteEvidence`);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

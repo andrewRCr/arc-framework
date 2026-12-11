@@ -1,10 +1,10 @@
 /** Author repeatable store history behind the timing fixture's handoff. */
 import type { GitExec } from "../../../src/lib/git/exec.js";
 import { runHandoffWrite } from "../../../src/lib/handoff/write.js";
-import { SlugSchema } from "../../../src/lib/kernel/index.js";
 import { createRefStore, recordReferences, type Mutation, type RecordReference, type RefStorePorts, type Store } from "../../../src/lib/store/index.js";
 import { prepareTaskTargets } from "../../../src/lib/work-unit/task-targets.js";
 import type { ProjectionTimingOwner } from "./ref-projection-timing.js";
+import { timingCohort } from "./ref-projection-timing-workload.js";
 import { success } from "./suite-tools.js";
 
 type Put = Extract<Mutation, { action: "put" }>;
@@ -57,7 +57,7 @@ export async function seedTimingHandoffWindow(ports: RefStorePorts, git: GitExec
   if (handoff.diagnostics.length) throw new Error(handoff.diagnostics.join("\n"));
 
   const owner = current.reference.owner;
-  const cohort = success(await store.lookup({ kind: "slug", slug: SlugSchema.parse("timing-cohort") }));
+  const cohort = success(await store.lookup({ kind: "slug", slug: timingCohort.name }));
   const otherNotes = others.map(member => recordReferences["work-item/notes"](member.reference.owner));
   const updateOtherUnit = async (i: number) => {
     const reference = otherNotes[i % otherNotes.length];
