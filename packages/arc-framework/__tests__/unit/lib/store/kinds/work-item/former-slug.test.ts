@@ -1,13 +1,16 @@
 /** Shared former-name protection over supplied state views. */
 import { describe, expect, it } from "vitest";
-import { ArchiveQuarterSchema } from "../../../../../../src/lib/kernel/index.js";
+import { ArchiveQuarterSchema, ArchiveSequenceSchema } from "../../../../../../src/lib/kernel/index.js";
 import { checkFormerSlug } from "../../../../../../src/lib/store/kinds/work-item/former-slug.js";
+import { recordReferences } from "../../../../../../src/lib/store/identity.js";
 import { ruleRecord, ruleView } from "../../../../../helpers/store/rule-view.js";
+import type { StoreRecord } from "../../../../../../src/lib/store/read.js";
 import type { WriteCheckInput } from "../../../../../../src/lib/store/write-check.js";
 const own = "00000000-0000-4000-8000-000000000001";
 const other = "00000000-0000-4000-8000-000000000002";
-function change(name: string, before = ruleView(), prior?: WriteCheckInput["prior"]): WriteCheckInput {
-  const next = ruleRecord("work-item/record", name, own);
+function change(name: string, before = ruleView(), prior?: WriteCheckInput["prior"],
+  kind: "work-item/record" | "work-item/meta" = "work-item/record"): WriteCheckInput {
+  const next = ruleRecord(kind, name, own);
   return { reference: next.reference, ...(prior === undefined ? {} : { prior }), next: { content: "", fields: {} },
     observations: [], writer: { kind: "verb", verb: "create" }, before, after: ruleView([next]) };
 }
@@ -79,5 +82,44 @@ describe("former slug over a completed tie holding a cohort", () => {
       class: "recoverable" as const, candidates: [holder.reference, cohort.reference], tie: { liveness: "completed" as const, name: "current" as const },
       condition: "The lookup matches more than one record generation.", remedy: { text: "Name the intended owner by UID, then repeat the lookup." } } }]]));
     expect(await checkFormerSlug(change("shared", before))).toMatchObject([{ rule: "work-item.former-slug" }]);
+  });
+});
+
+function conflicted(record: StoreRecord): StoreRecord {
+  return { ...record, conflicts: [recordReferences["work-item/conflict-record"](record.reference.owner, "review-conflict")] };
+}
+const shipped = (uid: string) => ruleRecord("work-item/meta", "shared", uid, "", {},
+  { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4"), sequence: ArchiveSequenceSchema.parse("01") });
+describe("former slug over completed history with open conflicts", () => {
+  it("refuses a name whose one completed generation has open conflicts, and admits it once they are resolved", async () => {
+    const ended = generation(other, true);
+    expect(await checkFormerSlug(change("shared", ruleView([conflicted(ended)]))))
+      .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining("unresolved conflicts") }]);
+    expect(await checkFormerSlug(change("shared", ruleView([ended])))).toEqual([]);
+  });
+  it("refuses over a conflicted completed Errand the lookup did not select beside a shipped work unit", async () => {
+    const unit = shipped(other), ended = conflicted(generation(third, true));
+    const before = ruleView([unit, ended], new Map([["slug:shared", { status: "ok" as const, result: { reference: unit.reference } }]]));
+    expect(await checkFormerSlug(change("shared", before)))
+      .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining(third) }]);
+  });
+  it("refuses over a completed tie when one generation has open conflicts", async () => {
+    expect(await checkFormerSlug(change("shared", ruleView([generation(other, true), conflicted(generation(third, true))]))))
+      .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining(third) }]);
+  });
+  it("retains an unreadable history as a refusal", async () => {
+    const before = ruleView([generation(other, true)]);
+    before.list = async () => ({ status: "ok", result: { status: "unreadable", condition: "Archive unreadable.",
+      remedy: { text: "Restore the archive." } } });
+    expect(await checkFormerSlug(change("shared", before)))
+      .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining("Archive unreadable") }]);
+  });
+});
+describe("former slug over a lone completed cohort", () => {
+  it.each(["work-item/record", "work-item/meta"] as const)("refuses a %s taking the cohort's name", async (kind) => {
+    const cohort = ruleRecord("cohort/document", "shared", third);
+    const before = ruleView([], new Map([["slug:shared", { status: "ok" as const, result: { reference: cohort.reference } }]]));
+    expect(await checkFormerSlug(change("shared", before, undefined, kind)))
+      .toMatchObject([{ rule: "work-item.former-slug", condition: expect.stringContaining("cohort") }]);
   });
 });

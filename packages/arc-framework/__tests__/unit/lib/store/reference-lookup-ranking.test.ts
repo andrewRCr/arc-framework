@@ -65,15 +65,16 @@ it.each([false, true])("ranks a work unit's current name above a cohort's former
 
 it("ranks a live work unit above a closed cohort under the same name", async () => {
   const h = createLifecycleHarness();
-  await cohort(h, "shared", true);
+  // A work item may not take a cohort's name, so the work unit is written first.
   const meta = await h.seedMeta("shared");
+  await cohort(h, "shared", true);
   expect(lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).reference).toEqual(meta.reference);
 });
 
 it("refuses a live cohort and work unit under one name with both references", async () => {
   const h = createLifecycleHarness();
-  const reference = await cohort(h, "shared");
   const meta = await h.seedMeta("shared");
+  const reference = await cohort(h, "shared");
   expect(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).toMatchObject({ status: "refused",
     refusal: { code: "ambiguous-match", tie: { liveness: "live", name: "current" }, candidates: expect.arrayContaining([reference, meta.reference]),
       remedy: clashRepair([reference, meta.reference], { liveness: "live", name: "current" }) } });

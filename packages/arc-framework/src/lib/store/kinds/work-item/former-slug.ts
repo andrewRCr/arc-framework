@@ -1,26 +1,51 @@
-/** Former-name protection for work-item creation and rename. */
-import { sameOwner } from "../../identity.js";
+/** Former-name and completed-history protection for work-item creation and rename. */
+import { listRecordConflicts } from "../../conflict-diagnostics.js";
+import { sameOwner, type RecordReference } from "../../identity.js";
 import type { BrokenRule, WriteCheckInput } from "../../write-check.js";
 import { brokenRule } from "../rule-support.js";
 import { acquiresSlug } from "./slug-acquisition.js";
-import { isCompletedWorkItemTie } from "../../slug-history.js";
+import { isCompletedWorkItemTie, readSlugHistory } from "../../slug-history.js";
 
-/** Check that a newly acquired name is not another generation's former name.
+const rule = "work-item.former-slug";
+const remedy = "Choose an unused slug or restore the identity lookup, then retry the write.";
+
+/** Check that a newly acquired name is not another generation's former name, a cohort's name, or completed history
+ * that still has open conflicts.
  * @param input - Proposed write and both read views.
  * @returns Every former-slug violation, including unavailable identity evidence.
  */
 export async function checkFormerSlug(input: WriteCheckInput): Promise<readonly BrokenRule[]> {
-  const rule = "work-item.former-slug";
-  const remedy = "Choose an unused slug or restore the identity lookup, then retry the write.";
   const acquired = await acquiresSlug(input);
   if (acquired.status !== "known") return [brokenRule(rule, acquired.status === "unavailable" ? acquired.condition : "Name acquisition is unavailable.", remedy)];
   if (!acquired.value) return [];
-  const result = await input.before.lookup({ kind: "slug", slug: input.reference.owner.name });
+  const name = input.reference.owner.name;
+  const result = await input.before.lookup({ kind: "slug", slug: name });
   // Completed work items still holding this as their current name are history, not a name another generation keeps.
-  if (result.status === "refused") return result.refusal.code === "not-found"
-    || isCompletedWorkItemTie(result.refusal) && result.refusal.tie?.name === "current" ? []
-    : [brokenRule(rule, `Cannot resolve the prior slug: ${result.refusal.condition}`, remedy)];
-  const holder = result.result.reference.owner;
-  return holder.name !== input.reference.owner.name && !sameOwner(holder, input.reference.owner)
-    ? [brokenRule(rule, `Slug \`${input.reference.owner.name}\` is a former slug of \`${holder.name}\`.`, remedy)] : [];
+  if (result.status === "refused") return result.refusal.code === "not-found" ? []
+    : isCompletedWorkItemTie(result.refusal) && result.refusal.tie?.name === "current" ? checkCompletedHistory(input, result.refusal.candidates)
+      : [brokenRule(rule, `Cannot resolve the prior slug: ${result.refusal.condition}`, remedy)];
+  return checkHolder(input, result.result.reference);
+}
+
+/** The one generation a lookup selected may keep the name as a former slug or a cohort, or be completed history. */
+async function checkHolder(input: WriteCheckInput, holder: RecordReference): Promise<readonly BrokenRule[]> {
+  const name = input.reference.owner.name;
+  if (sameOwner(holder.owner, input.reference.owner)) return [];
+  if (holder.owner.name !== name) return [brokenRule(rule, `Slug \`${name}\` is a former slug of \`${holder.owner.name}\`.`, remedy)];
+  // The live namespace refuses a live cohort's name; a completed cohort keeps its name from work items as well.
+  if (holder.kind === "cohort/document") return [brokenRule(rule, `Slug \`${name}\` is a cohort's name.`, "Choose another slug, then retry the write.")];
+  const read = await input.before.read({ reference: holder });
+  if (read.status === "refused") return [brokenRule(rule, `Cannot read the slug's holder: ${read.refusal.condition}`, remedy)];
+  return read.result.placement?.kind === "completed" ? checkCompletedHistory(input, [holder]) : [];
+}
+
+/** Every completed work item under the name is history a new generation may take, while none has open conflicts. A
+ * lookup names only the latest completed work unit, so the rest are listed. */
+async function checkCompletedHistory(input: WriteCheckInput, named: readonly RecordReference[]): Promise<readonly BrokenRule[]> {
+  const name = input.reference.owner.name;
+  const history = await readSlugHistory(input.before, name, named);
+  if (history.status === "refused") return [brokenRule(rule, `Cannot read the slug's completed history: ${history.refusal.condition}`, remedy)];
+  return history.result.filter(record => record.conflicts.length > 0).map(({ reference, conflicts }) => brokenRule(rule,
+    `Completed ${reference.kind === "work-item/meta" ? "work unit" : "Errand"} \`${name}\` (UID ${"uid" in reference.owner ? reference.owner.uid : "unavailable"}) has unresolved conflicts. ${listRecordConflicts(conflicts)}`,
+    "Resolve the named conflict records, then retry the write."));
 }
