@@ -116,9 +116,9 @@ every contributor, and once accepted returns the same line from attest, resume a
 
 - _Goal:_ A session that returns to a recorded local review can show the Owner the line without attesting again.
 
-- _Outcome:_ Resume's `review-complete` and `respond-to-findings` require `disclosureLine`; reduce's `findings`, `settled`
-  and `advisory-complete` take it as optional, since a frontline reduction shares those states and returns none, and
-  every local reduction sets it. Both commands render the receipt's member with the renderer attest uses.
+- _Outcome:_ Resume's `review-complete` and `respond-to-findings` require `disclosureLine`; reduce's `findings`,
+  `settled` and `advisory-complete` take it as optional, since a frontline reduction shares those states and returns
+  none, and every local reduction sets it. Both commands render the receipt's member with the renderer attest uses.
 
 ### `[x]` **2.3 A delivery member, a later pass and a retry — D4, D5, D6**
 
@@ -197,10 +197,13 @@ the author's checkout and its root removed.
 
 - _Goal:_ The exit criterion holds on Linux, and recognition and release hold on Windows and macOS.
 
-    - Run the hook cases from 3.4 with `npm run test:file`
-    - Request `arc check segment`
-    - Dispatch this phase's recognition, refusal, release and hook tests on Windows and macOS, a run of its own
-      (`DEV-RULES.PROJECT` § Platform feedback at phase close)
+    - The hook cases from 3.4 and the root tests pass at `c4447164b8`, so the exit criterion holds on Linux.
+    - `arc check segment` passed at `c4447164b8`.
+    - On hosted macOS every recognition, refusal, release and hook test passes (dispatches 48798968079 and 48810968976).
+      On hosted Windows recognition holds (the unit tests and the CLI's refusal in a root), and so does the release of a
+      plain root (both hook tests) and of a root holding a repository. A root holding a worktree failed in `arc review
+      local prepare` with Git's "Filename too long", the held Errand `8840001d`, also on `main`, so that release is not
+      shown on Windows. Closed so, as approved on 2026-12-11; that Errand's proof shows it.
 
 ## **Phase 4:** The method text and the decision record
 
