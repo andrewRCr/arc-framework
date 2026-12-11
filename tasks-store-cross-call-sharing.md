@@ -109,17 +109,17 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - Tests: `unit/lib/store/projection/latency-bounds.test.ts`.
 
     - `[ ]` **1.3.c Measure every command at both sizes**
-        - The nine cases of § 1.4 run in the current unit's checkout at each size, and the long-idle `arc status --json`
-          runs first in its own copy with no warm-up.
-        - Every count is Linux, so the fixtures and the measured cases run only there. The nightly whole-suite run takes
-          the e2e tier on Windows and macOS.
+        - `store-cli-counts.e2e.test.ts` (Linux only) runs the nine cases in `timing-active-0000`'s checkout, each case
+          and size in a fresh settled copy, after the long-idle `arc status --json`, which takes a fresh long-idle copy
+          a sample with no warm-up. A case with a count row runs once through `compareStoreLatencyCounts`.
         - A case with no row is measured five times. The file prints each run's counts, whether they agree and any key
           repeated in one session, and compares them with nothing. A long-idle repeat takes a fresh copy.
         - _Retired in:_ Phase 6
         - The two session-start commands are left out at the large size, where one run on today's code takes minutes and
           `arc check increment` runs a changed e2e file.
         - _Retired in:_ Phase 3
-        - The fixture builds and the measured runs each carry a named, explicit time limit.
+        - Named limits: 6 min for the templates, 2 min a CLI run, and a per-case budget of copies and runs. The whole
+          file took 25 to 32 minutes on Linux runners; every case's five runs agreed, with no repeated key.
 
 ### `[ ]` **1.4 Require evidence that each measured part ran — § 1.3**
 
