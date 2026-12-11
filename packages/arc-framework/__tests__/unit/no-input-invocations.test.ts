@@ -1,6 +1,7 @@
 /** Pure signal scheduling through the same transport decision used by the CLI helper. */
 import { describe, expect, it } from "vitest";
 import { NO_INPUT_MATRIX } from "../fixtures/command-input/no-input-matrix.js";
+import { usesPseudoTty } from "../helpers/cli-transport.js";
 import { selectNoInputInvocations } from "../helpers/no-input-invocations.js";
 
 function entry(commandPath: string) {
@@ -34,13 +35,23 @@ describe("distinct no-input invocations", () => {
       .toEqual(["--no-input", "CI", "non-TTY"]);
   });
 
-  it.each(["win32", "darwin"] as const)("folds all piped signals on %s", (platform) => {
-    expect(NO_INPUT_MATRIX.flatMap((item) => selectNoInputInvocations(item, platform))).toHaveLength(97);
+  it.each(["win32", "darwin"] as const)("uses the explicit pipe representative for each command on %s", (platform) => {
+    for (const item of NO_INPUT_MATRIX) {
+      expect(selectNoInputInvocations(item, platform).map(({ signal }) => signal), item.commandPath)
+        .toEqual(["--no-input"]);
+    }
   });
 
-  it("reconciles all Linux matrix entries into the distinct transport groups", () => {
-    const lengths = NO_INPUT_MATRIX.map((item) => selectNoInputInvocations(item, "linux").length);
-    expect([lengths.filter((n) => n === 1).length, lengths.filter((n) => n === 2).length,
-      lengths.filter((n) => n === 3).length, lengths.reduce((sum, n) => sum + n, 0)]).toEqual([58, 6, 33, 169]);
+  it("keeps each Linux command's distinct terminal signals and one pipe representative", () => {
+    for (const item of NO_INPUT_MATRIX) {
+      const explicitUsesTty = item.stdin === undefined && usesPseudoTty(["--no-input", ...item.args], "linux");
+      const ciUsesTty = item.stdin === undefined && usesPseudoTty(item.args, "linux");
+      const expected = ["--no-input"];
+      if (explicitUsesTty || ciUsesTty) expected.push("CI");
+      if (explicitUsesTty && ciUsesTty) expected.push("non-TTY");
+
+      expect(selectNoInputInvocations(item, "linux").map(({ signal }) => signal), item.commandPath)
+        .toEqual(expected);
+    }
   });
 });
