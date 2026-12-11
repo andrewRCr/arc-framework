@@ -60,6 +60,10 @@ pinned by a success criterion (13, 8 and 3).
   the identity root's `.internal/integration-checkpoints`. Take any to the Owner. On 2026-12-10 there were none. Search
   with a reason known to be there as a control. Read the local store refs as they are; a fetch onto a local `refs/arc/*`
   name can roll back another session's unpublished state.
+- Verification runs that check (task 7.2's script) and the whole-store comparison against the merge base (task 1.3's
+  tool) at the verified head, and the landing runs both again at the merge (the Owner, 2026-12-11, 12:29 pm CT). A
+  base merge after verification moves the merge base, so the comparison runs against the new one.
+- When the change lands, close the register's format-versions row in `cohort-state-storage.md`, which this unit owns.
 - Tell `project-manager.ARC` when the merge is close. They ask live sessions to finish or cancel a running review before
   merging `main`, have the four older checkouts merge it, and propose new text to the Owner for working memory
   `438cc21a` and `27687548`, whose recipes pass a frontline part the new build refuses.
