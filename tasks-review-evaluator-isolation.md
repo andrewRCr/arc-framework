@@ -238,7 +238,8 @@ that text names a work unit, a planned change or "until". The ADR has no package
       and the seam holds unedited reports, the child-written summary sections a seam reads, and which reports a
       replaced report takes with it
     - `adversarial-review.md` gives a code review's report its optional `disclosure` and `summary` parts, each naming
-      the run's `reviewRunId`, and hands `prior-findings` as their reviewers reported them
+      the run's `reviewRunId`, and hands `prior-findings` as reported. The file is over the read budget and may not
+      grow, so § Exit gate's restatement of when `prior-findings` starts, which § Context provisioning holds, made room
     - "fresh non-author aggregate context" stays as `pr-lifecycle.test.ts` pins it
 
 ### `[ ]` **4.3 `review-triage.md` and `session-recover.md` — D6, D9, D11**
