@@ -637,9 +637,9 @@ request.
 - **Two time limits the record cannot tell apart in one case**, two hooks of one suite or two processes one helper
   starts, share a `hang` entry once time limits count, since the record does not say which timer an error came from.
   Loss: a second hang stays hidden while the first is listed. Frequency: none seen as a hang; four `store-ref-processes`
-  cases already fail each night on Windows, as time limits, with a writer's limit that names no writer. Route: the first
-  hang's fix is proven only by its case passing (§ 2), so a second hang fails that proof and whoever made the fix reads
-  the case again.
+  cases failed on Windows on two of the three measured nights, as time limits, with a writer's limit that names no
+  writer. Route: the first hang's fix is proven only by its case passing (§ 2), so a second hang fails that proof and
+  whoever made the fix reads the case again.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
