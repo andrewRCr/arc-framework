@@ -8,16 +8,16 @@
 - **Depends On:** `frontline-lane-removal`
 
 - **Origin:** [internal]
-- **Design:** `draft-review-orchestration-right-sizing.md`
+- **Design:** `spec-review-orchestration-right-sizing.md`
 - **Task List:** [none]
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** create-spec — Resolve depth & Class; first decision: the draft's open question, with the Owner
+- **Next Action:** [begin current workflow]
 
 - **State at Handoff:** `30c40294407bddd672c9aeff0e80c20dc353971a`
 - **Commit at Handoff:** `3803f2b580a03591c4f0d8625e683643edfdc5d4`
