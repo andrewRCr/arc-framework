@@ -28,6 +28,9 @@ export interface ErrandStoreOptions {
   landingCommit?: NonNullable<Links["landingCommit"]>;
   /** Whether the read serves `arc errand open`, which may take a slug that only completed work items hold. */
   opening?: boolean;
+  /** Owner UID of the Errand generation the command's plan was made against; a transition that reads another
+   * generation under the slug refuses. */
+  plannedGeneration?: string;
 }
 /** Exact readable active record, or an actionable expected failure. */
 export type StoreErrandRead = { kind: "ready"; record: TransientIdentityRecord | null }
@@ -57,6 +60,11 @@ export async function transitionStoreErrand(options: ErrandStoreOptions, request
   const basis = await readBasis(options, slug, claimId, request.kind === "retire", request.kind === "create");
   if (basis.kind !== "ready") return transactionFailure(basis);
   if (request.kind === "retire" && basis.saved?.placement?.kind === "completed") return { kind: "idempotent", value: null, tip: null };
+  if (request.kind !== "create" && options.plannedGeneration !== undefined) {
+    const owner = basis.saved?.reference.owner;
+    if (owner === undefined || !("uid" in owner) || owner.uid !== options.plannedGeneration) return { kind: "refused", reason: `Errand ${slug} is `
+      + `no longer the generation (UID ${options.plannedGeneration}) this command was planned against. No writes were applied; run it again.` };
+  }
   const owned = request.kind === "create" ? { ...request, record: { ...request.record, owner: SlugSchema.parse(options.identity) } } : request;
   const transitionOptions = request.kind === "resume" ? { ...options, companionWrites: [] } : options;
   return applyTransform(transitionOptions, slug, basis, ordinaryErrandTransform(owned), request.kind === "retire" ? request.previous : undefined,

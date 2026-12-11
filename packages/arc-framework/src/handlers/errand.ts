@@ -771,6 +771,7 @@ export async function handleErrandLink(
   let entryWrites: import("../lib/store/write.js").Mutation[];
   let inbox: ErrandInboxOrigin;
   let closedHome: string | undefined;
+  let plannedGeneration: string | undefined;
   try {
     const adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox }, inboxContext,
       () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
@@ -778,6 +779,7 @@ export async function handleErrandLink(
     inbox = adoption.origin;
     entryWrites = adoption.writes;
     closedHome = adoption.closed;
+    plannedGeneration = adoption.resumes;
   } catch (err) {
     emitErrandLinkFailure(
       "locus.errand-link.inbox",
@@ -792,6 +794,7 @@ export async function handleErrandLink(
     result = await linkOrdinaryErrandAtRuntime({
       store,
       companionWrites: entryWrites,
+      ...(plannedGeneration === undefined ? {} : { plannedGeneration }),
       provenanceVerb: "errand-link",
       slug,
       inbox,

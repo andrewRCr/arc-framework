@@ -105,3 +105,10 @@ it("resumes the generation the entry's holder named when it closes before the sl
  expect(await prepareErrandAdoption({slug,from:"project:12345678"},h.context)).toMatchObject({status:"ok",result:{writes:[],resumes:uid}});
  expect(closed).toBe(true);
 });
+it("refuses a partial open of a capture a stored Errand holds, since a partial open cannot resume it",async()=>{
+ const h=createInboxHarness();await h.inbox("project");const target=await h.errand(),slug=target.reference.owner.name;
+ const moved=await prepareErrandAdoption({slug,from:"project:12345678"},h.context);if(moved.status!=="ok")throw new Error(moved.refusal.condition);
+ await h.context.store.batch({writes:moved.result.writes,provenance:{verb:"errand-open",lifecycleAction:"open"}});
+ expect(await prepareErrandAdoption({slug,from:"project:12345678",partial:true},h.context))
+  .toMatchObject({status:"refused",refusal:{code:"entry-held",remedy:{text:expect.stringContaining(slug)}}});
+});

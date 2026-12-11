@@ -30,7 +30,9 @@ export async function prepareErrandAdoption(input: { slug: string; from?: string
   if (source.status === "refused") return source;
   const capture = await readAdoptedCapture(input.slug, input.from, id, source.result, context);
   if (capture.status === "refused") return capture;
-  if (capture.result.kind === "resume") return { status: "ok", result: { origin: capture.result.origin, writes: [], ...generation(capture.result.holder) } };
+  // A partial open neither reads nor claims the stored Errand that holds the entry, so it cannot resume it.
+  if (capture.result.kind === "resume") return input.partial ? failure("entry-held", `Entry ${input.from} is held by open Errand ${input.slug}.`,
+    `Resume ${input.slug} in its own checkout.`) : { status: "ok", result: { origin: capture.result.origin, writes: [], ...generation(capture.result.holder) } };
   const { entry, closed } = capture.result;
   const queue = await readQueueState(context);
   if (queue.status === "refused") return queue;

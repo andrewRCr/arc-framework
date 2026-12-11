@@ -334,3 +334,19 @@ it("observes every completed generation under the slug in the create batch, so a
   expect(transition).toMatchObject({ kind: "refused" });
   expect(lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("fix-it") })).reference.kind).toBe("work-item/meta");
 });
+it("links only the Errand generation its plan named, and refuses another one with no writes", async () => {
+  const h = createLifecycleHarness(), options = { store: h.store, identity: "alice", projectId: async () => "repo" };
+  const opened = await transitionStoreErrand(options, { kind: "create", record: record() });
+  if (opened.kind !== "applied" || opened.value === null) throw new Error("Expected an ordinary Errand");
+  const live = lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("fix-it") })).reference;
+  if (!("uid" in live.owner) || live.owner.uid === undefined) throw new Error("Expected a stored generation");
+  const link = (plannedGeneration: string) => linkOrdinaryErrandAtRuntime({ ...options, plannedGeneration, slug: "fix-it",
+    inbox: { title: "personal:12345678", sourceDigest: `sha256:${"b".repeat(64)}`, executeBound: false }, updatedAt: "2026-10-15T00:00:00Z",
+    exec: async () => { throw new Error("Unexpected Git"); }, execInput: async () => { throw new Error("Unexpected input"); } });
+  const version = lifecycleSuccess(await h.store.version());
+  const refused = await link("00000000-0000-4000-8000-0000000000ff");
+  expect(refused).toMatchObject({ outcome: "refused" });
+  expect(JSON.stringify(refused)).toContain("00000000-0000-4000-8000-0000000000ff");
+  expect(lifecycleSuccess(await h.store.version())).toBe(version);
+  expect(await link(live.owner.uid)).toMatchObject({ outcome: "applied" });
+});

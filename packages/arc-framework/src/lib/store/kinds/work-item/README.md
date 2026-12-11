@@ -3,8 +3,11 @@
 `checkFormerSlug` protects a former name held by another generation during a creation or rename. It also keeps a
 cohort's name from work items, and admits a name only completed work items hold while none of them has open
 conflicts: it lists every completed generation under the name, since a lookup names only the latest completed work
-unit. Name acquisition reads the prior primary identity, so it works for both metas and Errand records independently
-of their field parsers.
+unit. It judges who holds the name as the store stood before the batch, and those holders' conflicts as the batch leaves
+them, dropping a completed generation the batch removes. A batch that itself changes who else holds the name, such as
+one that removes a live holder or adds a cohort under the name, is outside the rule: no command writes one, and each of
+its writes on its own is refused. Name acquisition reads the prior primary identity, so it works for both metas and
+Errand records independently of their field parsers.
 
 All observations use the supplied before and after views. Unavailable identity evidence remains a rule refusal with
 an actionable remedy; a proved missing slug is available for creation.

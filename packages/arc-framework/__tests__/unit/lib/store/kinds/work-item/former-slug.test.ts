@@ -52,6 +52,13 @@ describe("former slug acquisition", () => {
       .toMatchObject([{ rule: "work-item.former-slug", remedy: { text: "Restore the index." } }]);
     expect(await checkFormerSlug(change("unused"))).toEqual([]);
   });
+  it("keeps the store's remedy when a rename's prior primary cannot be read", async () => {
+    const before = ruleView();
+    before.read = async () => ({ status: "refused", refusal: { code: "record-malformed", class: "recoverable", rule: "fixture",
+      condition: "Prior unreadable.", remedy: { text: "Repair the prior primary." } } });
+    expect(await checkFormerSlug(change("renamed", before, { content: "" })))
+      .toMatchObject([{ rule: "work-item.former-slug", condition: "Prior unreadable.", remedy: { text: "Repair the prior primary." } }]);
+  });
   it("admits a removal without acquiring a name", async () => {
     const input = change("unused");
     delete input.next;

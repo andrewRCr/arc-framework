@@ -17,7 +17,8 @@ const remedy = "Choose an unused slug or restore the identity lookup, then retry
  */
 export async function checkFormerSlug(input: WriteCheckInput): Promise<readonly BrokenRule[]> {
   const acquired = await acquiresSlug(input);
-  if (acquired.status !== "known") return [brokenRule(rule, acquired.status === "unavailable" ? acquired.condition : "Name acquisition is unavailable.", remedy)];
+  if (acquired.status === "unavailable") return [{ rule, condition: acquired.condition, remedy: acquired.remedy ?? { text: remedy } }];
+  if (acquired.status !== "known") return [brokenRule(rule, "Name acquisition is unavailable.", remedy)];
   if (!acquired.value) return [];
   const name = input.reference.owner.name;
   const result = await input.before.lookup({ kind: "slug", slug: name });
