@@ -607,3 +607,27 @@
   `coderabbit-cli` shares with `coderabbit-pr`.
 - _Captured during:_ `frontline-lane-removal`'s readiness check by `project-manager.ARC`, 2026-12-10
 
+### `[ ]` **Let the integration checkpoint honor a standard pass the Owner moved to another source**
+- _Shapes:_ `§ Operator Selection Override, D1.3 (the effective source order and its consumers)`
+- _Created:_ `2026-12-11`
+- _Id:_ `2b342927`
+
+- _Observation:_ `naming-conventions`' pre-publication reserved a hosted-first standard review (sources `codex-pr`,
+  `delegated-agent`). On the Owner's direction its pass ran as a local delegated-agent pass through `arc review status
+  --source delegated-agent`; its two minor findings were fixed, and status with that source reads `settled`. `arc
+  integrate checkpoint` takes no source option and still refuses `blocked / stop / hosted-reservation-pending`: "The
+  reserved standard-review source order beginning at `codex-pr` has not produced a settled review across the Candidate
+  span." `projectHostedReservationDischarge` (`hosted-reservation-discharge.ts`) runs with no invocation, so it walks
+  the reservation from `codex-pr`; its only fallback, `retainedOwnerCleanAttempt` (`hosted-reservation-support.ts`),
+  needs outcome `clean` on a forced hosted handle. A pass the Owner sent to another source that settled with fixed
+  findings is invisible to the checkpoint, and status offers no terminus action. The way through today is a hosted pass
+  on the reserved source (`cutover-tracked-state-removal` cleared the same stop with a clean hosted Codex pass), which
+  spends a review the Owner chose not to run. `review-orchestration-right-sizing` keeps `hosted-reservation-pending` for
+  a project with a hosted source, so it does not close this.
+- _Approach:_ have the checkpoint's reservation discharge read the source the Owner selected for the pass (the same
+  selection `arc review status --source` takes), so a settled pass there discharges the reservation, or give status a
+  terminus action that records it. Read with `d07c3a95` (the Owner's choice reaching a settled pre-publication
+  boundary): the two are the same selection seen by two consumers.
+- _Captured during:_ `naming-conventions`' integration checkpoint at #1511 (head `d48c250f89`), reported by
+  `verification.NC`; the Owner, 11:26 am CT 2026-12-11, asked that it be captured if not already owned.
+
