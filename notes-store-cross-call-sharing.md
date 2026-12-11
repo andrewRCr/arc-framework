@@ -2095,4 +2095,35 @@ key repeated in one session, since no command opens a session yet.
 - Against the bar on hosted Linux: session start at 8.7 and 9.5 s and handoff at 1.9 s (bar 2 s); `arc status` at
   0.73 s, `arc status --project` at 3.7 s, `arc locus` at 1.7 s and each `arc inbox` at about 0.5 s (bar 1 s).
 - Windows' command cases never ran. Git hides a linked checkout's `.git` file there, and the fixture copy's rewrite of
-  it, which recreated the file, failed with `EPERM`. The copy now rewrites each file in place (`41b111b6c3`).
+  it, which recreated the file, failed with `EPERM`. The copy now rewrites each file in place (`41b111b6c3`); a local
+  Windows runner failed the case without that change and passed it with it.
+
+**Repeats.** Two more timing runs, each the free look at the failed bounds. Every timed command sample passed its checks
+on all three platforms in both.
+
+| Ten-file fan-out (ms)         | Linux (750) | macOS (2,800) | Windows (6,000) |
+| ----------------------------- | ----------: | ------------: | --------------: |
+| `48873919982` at `f1eebfb23e` |       1,571 |         1,809 |           5,362 |
+| `48880935360` at `41b111b6c3` |       1,557 |         1,294 |           6,563 |
+| `48892387081` at `fe58dcfe2a` |       1,431 |         2,303 |           6,820 |
+
+- Hosted Linux missed its bound in all three runs, at about twice it. Hosted Windows missed in the last two. macOS
+  passed each time.
+- `fe58dcfe2a` moved the native cases back ahead of the commands, as the file ran them before the command cases joined,
+  on the reading that timing the commands first had slowed Windows' native cases (start 98 ms in the first run, 123 ms
+  in the second). The third run, native cases first, measured 127 ms: the slow runs were the hosted machines, not the
+  order, and that commit's message states a cause the third run did not bear out. The order stays, since it is the one
+  the bounds were set under.
+- The commands on hosted Windows, about 45 minutes of the job's 57:
+
+| Windows, run `48892387081`            | Median (ms) |
+| ------------------------------------- | ----------: |
+| `arc agenda session-init --json`      |      49,206 |
+| `arc status --session-init --json`    |      47,889 |
+| `arc status --session-handoff --json` |       6,045 |
+| `arc status --json`                   |       1,708 |
+| `arc status --project --json`         |      19,343 |
+| `arc locus`                           |       5,561 |
+| `arc inbox personal`                  |       1,452 |
+| `arc inbox timing-active-0000`        |       1,344 |
+| `arc inbox project`                   |       1,415 |
