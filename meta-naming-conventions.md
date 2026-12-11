@@ -84,8 +84,11 @@ remedy's materialize command (`a8b0f01c`). Review later fixed the two moved brie
 run 48644235871 passed on its second attempt after three 30 s E2E time-limit failures; the leftover-term check reported
 nothing outside its allow-list (857 allowed in 20 senses); platform runs 48556066078 and 48610787740 attributed no
 failure to the unit; and the independent criteria pass, 1 of 2, found 1 major and 6 minor (4 fixed, 2 deferred, 1
-rejected). Pre-publication review ran on a delegated Codex reviewer: one complete whole-target pass at `cdcf9b024e`
-found two minor defects, both fixed in `5bef695ec2`. The Owner selected `covered` for that fix, and the standard lane
-settled.
+rejected). Review on PR #1511 ran two complete whole-target passes and found no critical or major defect. The first,
+a delegated Codex reviewer at `cdcf9b024e`, found two minor defects, both fixed in `5bef695ec2`; the Owner selected
+`covered` for that fix. The integration checkpoint does not count that delegated source toward the hosted-first
+reservation (personal inbox `2b342927`), so a hosted Codex pass ran at `d48c250f89`, after `main` was merged again
+through `092150db0f` (new-head check 12 passed, leftover-term check clean). Its one minor finding, a migration for the
+moved configurable files, was rejected as the spec's recorded hand step, which the Release Notes now name.
 
 ---
