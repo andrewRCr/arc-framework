@@ -175,8 +175,30 @@ Every cut from the purpose and success signal as approved, with what is lost and
   default. What is lost: Such a review may have to be finished on the old build. Where it goes: Nowhere, and it does not
   come back. Why: no review record a checkout still uses was made that way.
 
-The last three rest on nobody installing ARC before this unit lands. `project-manager.ARC` watches that, and returns
-them to the Owner if it changes. After the landing, only an old build can still make a frontline finding, such as a
+- **Repair of a frontline producer's competing approved roots on the new build (2026-12-10, 3:04 pm CT).** What is lost:
+  `arc store repair-review-roots` refuses a frontline producer on the new build. Where it goes: the older version does
+  the repair.
+- **What the new build promises about a frontline producer's selection (2026-12-11, 10:21 am CT).** This takes back the
+  return the cut above stated, that a selector the older version wrote still binds on the new build. What is lost: the
+  new build reads such a selector as stored and grants nothing from it, and a frontline producer with competing
+  approved roots and no selector stops its unit with the shared error below. Where it goes: Nowhere; the unit is
+  finished on the older build.
+- **Handling for each place where surviving code meets leftover frontline work (2026-12-11, 10:21 am CT).** What is
+  lost: a message and a test for each command. One shared error stops each, naming the older version. Where it goes:
+  Nowhere.
+- **The way back for a review started where the frontline method was off (2026-12-11, 10:21 am CT).** What is lost: a
+  refusal that names the older version. Such a review meets today's mismatch refusals and is finished on the older
+  version. Where it goes: Nowhere.
+- **Rewriting saved frontline steps in status output (2026-12-11, 10:21 am CT).** What is lost: a status read of a saved
+  frontline step shows it as stored, or fails where the result is validated. Where it goes: Nowhere; the check before
+  the merge decodes replay tokens and saved actions and takes anything found to the Owner.
+- **Reading store refs held only at `origin` (2026-12-11, 10:21 am CT).** What is lost: the check before the merge
+  names refs `origin` holds and this clone does not, without reading them. Where it goes: Nowhere.
+
+Every cut from the stop on unfinished frontline findings on rests on nobody installing ARC before this unit lands, and
+the six of 2026-12-11 also on there being no other clone (the Owner, 8:52 am CT: "there are no other clones of this
+repo, no other installations at all"). `project-manager.ARC` watches both, and returns these cuts to the Owner if either
+changes. After the landing, only an old build can still make a frontline finding, such as a
 restored checkout, and only another clone can sync one late.
 
 ### Stored records stay readable
