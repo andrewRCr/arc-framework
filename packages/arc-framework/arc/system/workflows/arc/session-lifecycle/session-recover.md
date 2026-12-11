@@ -32,7 +32,9 @@ the disclosed stop may authorize a fresh-session re-entry or another named conti
 unverified. Otherwise ask for direction.
 
 Report each stop reason the page prints. When the command fails or its output is malformed, recovery cannot establish
-live state: report that and stop the same way. Remedies by reason:
+live state: report that and stop the same way. In a local review's root, recovery does not apply and every ARC command
+is refused: whether the audit was refused or failed, clear a pending recovery marker with the command the recovery text
+printed, and continue the review whether or not that succeeds. Remedies by reason:
 
 - `seed-locus-unresolved` — the seed path and the registered checkout topology did not select one exact recovery
   checkout. Report its message; do not retry from another directory or treat it as `seed-missing`.

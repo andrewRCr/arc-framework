@@ -177,17 +177,19 @@ a decision. After the round, report the fix, its commit, the settled threads, an
 gate. The round returns to the approver when the performed fix exceeds the approved scope, a verification or gate
 failure is not a deterministic same-concern correction, host state is ambiguous, or a new finding arrives.
 
-Author self-review remains a non-producer path. Identify its standalone report as author self-review and compose it in
-the [disposition-report][disposition-report] shape as the command renders it. Omit rather than
-fabricate a provider grade, native label, producer ordinal, source receipt, or producer-bound identity. Preserve an
-initial/revised author grade distinction when one exists without implying a separate evaluator. Its governing caller
-obtains complete-set approval directly and does not invoke the response command.
+Author self-review and a run that was not recorded are non-producer paths. Identify the standalone report as what it is:
+author self-review, an author's run, a run whose runner was not established, a separation failure that was not accepted,
+or a replaced chunk or seam report. Compose it in the [disposition-report][disposition-report] shape as the command
+renders it. Omit rather than fabricate a provider grade, native label, producer ordinal, source receipt, or
+producer-bound identity. Preserve an initial/revised author grade distinction when one exists without implying a
+separate evaluator. Its governing caller obtains complete-set approval directly and does not invoke the response
+command.
 
 After approval, `review-response` performs the selected author leaf. Preserve every approved fate in the
 audience-visible record supplied by the caller. For a producer-backed fix commit, its body records
 `Review disposition set: <identity>` and summarizes each included finding as
 `<identity>: <verified severity or not-supported> / <disposition> — <rationale>`; the approved set remains the
-authority when a channel has a richer durable record. For author self-review, use the canonical `(code review)`
+authority when a channel has a richer durable record. For a standalone report, use the canonical `(code review)`
 context footer from [code-review's author check][code-author-check]; its report-local labels do not create a producer
 disposition-set identity.
 
