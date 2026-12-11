@@ -196,7 +196,7 @@ Every cut from the purpose and success signal as approved, with what is lost and
   names refs `origin` holds and this clone does not, without reading them. Where it goes: Nowhere.
 
 Every cut from the stop on unfinished frontline findings on rests on nobody installing ARC before this unit lands, and
-the six of 2026-12-11 also on there being no other clone (the Owner, 8:52 am CT: "there are no other clones of this
+the five of 2026-12-11 also on there being no other clone (the Owner, 8:52 am CT: "there are no other clones of this
 repo, no other installations at all"). `project-manager.ARC` watches both, and returns these cuts to the Owner if either
 changes. After the landing, only an old build can still make a frontline finding, such as a
 restored checkout, and only another clone can sync one late.
