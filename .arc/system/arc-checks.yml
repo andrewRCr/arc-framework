@@ -449,6 +449,8 @@ checks:
       - test:changed
       - --
     mode: files
+    increment: true
+    widen: false
     no_evidence_exit: 5
     root: packages/arc-framework
     inputs:
@@ -665,6 +667,8 @@ checks:
       - tsx
       - scripts/run-local-e2e.mjs
     mode: files
+    increment: true
+    widen: false
     select_deletions: true
     cache: false
     inputs:

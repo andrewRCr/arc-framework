@@ -16,6 +16,8 @@ import { refFormatKey } from "./format-key.js";
 import { refRecordVersion } from "./record-version.js";
 import { withCompletedPlacement } from "./archive-refresh.js";
 import type { ReadPlacement } from "../placement.js";
+import type { KindId } from "../catalog.js";
+import type { KindDefinition } from "../registry.js";
 import { captureHistoricalNamespaces, type HistoricalNamespaceEvidence } from "./historical-namespace.js";
 import { refObjectFault } from "./object-fault.js";
 import { missingHistoryRefs } from "./missing-history.js";
@@ -24,6 +26,44 @@ import { missingHistoryRefs } from "./missing-history.js";
 export type HistoricalState = Pick<HistoryEntry, "reference" | "version" | "content">;
 /** Captured record state and verbatim commit message. */
 export interface HistoricalSnapshot { state: HistoricalState; message: string; creationReceipt?: HistoryEntry["creationReceipt"] }
+
+/**
+ * What a replay over one set of captured objects would otherwise repeat for every record at every revision: each
+ * metadata blob is parsed once, each record blob decoded once for its kind, and each tree indexed by path once.
+ */
+export class HistoricalReadMemo {
+  private readonly metadata = new Map<string, RefMetadataRead>();
+  private readonly contents = new Map<string, ReturnType<typeof readRefContent>>();
+  private readonly paths = new WeakMap<readonly RefTreeEntry[], Map<string, RefTreeEntry>>();
+
+  /** The tree's entry at a path; the first entry at a path wins, as a search through the tree would find it. */
+  entry(tree: readonly RefTreeEntry[], path: string): RefTreeEntry | undefined {
+    let index = this.paths.get(tree);
+    if (!index) {
+      index = new Map();
+      for (const entry of tree) if (!index.has(entry.path)) index.set(entry.path, entry);
+      this.paths.set(tree, index);
+    }
+    return index.get(path);
+  }
+
+  /** A metadata entry read through the captured objects, parsed once for every record that shares its blob. */
+  metadataRead(namespace: string, entry: RefTreeEntry | undefined, objects: ReadonlyMap<string, BatchObject | null>): RefMetadataRead {
+    if (!entry) return readRefMetadata(namespace, entry, objects);
+    const key = `${namespace}\u0000${entry.oid}`;
+    let read = this.metadata.get(key);
+    if (!read) { read = readRefMetadata(namespace, entry, objects); this.metadata.set(key, read); }
+    return read;
+  }
+
+  /** A record blob's bytes decoded for its kind without today's semantic parser. */
+  content(kind: KindId, definition: KindDefinition, object: BatchObject): ReturnType<typeof readRefContent> {
+    const key = `${kind}\u0000${object.oid}`;
+    let content = this.contents.get(key);
+    if (!content) { content = readRefContent({ ...definition, parser: null }, object.bytes); this.contents.set(key, content); }
+    return content;
+  }
+}
 
 /** Read candidate and parent states without confusing an absent path with an unavailable blob. */
 export async function readHistorySnapshots(context: RefBackendContext, reference: RecordReference,
@@ -38,12 +78,13 @@ export async function readHistorySnapshots(context: RefBackendContext, reference
   if (captured.status === "refused") return captured;
   const namespaces = captured.result;
   const snapshots = new Map<string, HistoricalSnapshot>();
+  const memo = new HistoricalReadMemo();
   for (const revision of revisions) {
     const tree = trees.get(revision);
     const commit = objects.get(revision);
     if (!tree || commit?.type !== "commit") return { status: "refused", refusal: await unavailableHistory(context, reference, home, revision, current) };
     const state = await historicalState(context, reference, home, tree, objects, revision === tip ? ended : undefined,
-      namespaces.recordFree.has(revision), current);
+      namespaces.recordFree.has(revision), current, memo);
     if (state.status === "refused") return state;
     const creationReceipt = receipts.result.get(revision);
     snapshots.set(revision, { state: state.result, message: capturedCommitMessage(commit),
@@ -71,23 +112,23 @@ async function readSnapshotNamespaces(context: RefBackendContext, reference: Rec
  */
 export async function historicalState(context: RefBackendContext, requested: RecordReference, home: StoredRecordHome,
   tree: readonly RefTreeEntry[], objects: ReadonlyMap<string, BatchObject | null>, ended?: ReadPlacement,
-  recordFree = false, current?: ReadonlyMap<string, string>): Promise<StoreResult<HistoricalState>> {
-  const metadataEntry = tree.find((entry) => entry.path === home.metadataPath);
-  const read = stateMetadata(home.ref, metadataEntry, objects, ended);
+  recordFree = false, current?: ReadonlyMap<string, string>, memo = new HistoricalReadMemo()): Promise<StoreResult<HistoricalState>> {
+  const metadataEntry = memo.entry(tree, home.metadataPath);
+  const read = stateMetadata(memo.metadataRead(home.ref, metadataEntry, objects), ended);
   if (read.kind !== "parsed") {
     if (recordFree) return { status: "ok", result: { reference: requested, version: null, content: null } };
     if (read.kind === "missing") return { status: "refused", refusal: await unavailableHistory(context, requested, home, metadataEntry?.oid ?? home.ref, current) };
     return { status: "refused", refusal: refObjectFault(home.ref, read.kind === "absent" ? "no-metadata" : "unparseable", { saved: true }).refusal };
   }
-  return historicalRecordState(context, requested, home, tree, objects, read.metadata, current);
+  return historicalRecordState(context, requested, home, tree, objects, read.metadata, current, memo);
 }
 
 async function historicalRecordState(context: RefBackendContext, requested: RecordReference, home: StoredRecordHome,
   tree: readonly RefTreeEntry[], objects: ReadonlyMap<string, BatchObject | null>, metadata: RefMetadata,
-  current?: ReadonlyMap<string, string>): Promise<StoreResult<HistoricalState>> {
+  current: ReadonlyMap<string, string> | undefined, memo: HistoricalReadMemo): Promise<StoreResult<HistoricalState>> {
   requested = historicalReference(context, requested, home, metadata);
   const path = expandStoredPath(requested, { registry: context.registry }).path;
-  const entry = tree.find((entry) => entry.path === path);
+  const entry = memo.entry(tree, path);
   if (!entry || checkRefKey(requested, context.registry)) return { status: "ok", result: { reference: requested, version: null, content: null } };
   const object = objects.get(entry.oid);
   if (object?.type !== "blob") return { status: "refused", refusal: await unavailableHistory(context, requested, home, entry.oid, current) };
@@ -99,15 +140,13 @@ async function historicalRecordState(context: RefBackendContext, requested: Reco
   const formatVersion = metadata.formats[refFormatKey(reference)] ?? 1;
   if (formatVersion > definition.formatVersion) return { status: "refused", refusal: malformedHistory(reference, "Stored format version is newer than this build supports.") };
   // Historical bytes do not acquire today's semantic parser requirements.
-  const content = readRefContent({ ...definition, parser: null }, object.bytes);
+  const content = memo.content(reference.kind, definition, object);
   if ("condition" in content) return { status: "refused", refusal: malformedHistory(reference, content.condition) };
   return { status: "ok", result: { reference, content: content.content, version: refRecordVersion(reference, object.oid, metadata, formatVersion) } };
 }
 
-/** Parse a state's metadata, taking the placement of the folder that defined it at its version where one did. */
-function stateMetadata(namespace: string, entry: RefTreeEntry | undefined,
-  objects: ReadonlyMap<string, BatchObject | null>, ended?: ReadPlacement): RefMetadataRead {
-  const read = readRefMetadata(namespace, entry, objects);
+/** A state's metadata, taking the placement of the folder that defined it at its version where one did. */
+function stateMetadata(read: RefMetadataRead, ended?: ReadPlacement): RefMetadataRead {
   return read.kind === "parsed" && ended ? { kind: "parsed", metadata: withCompletedPlacement(read.metadata, ended) } : read;
 }
 

@@ -17,8 +17,6 @@ These gate behaviors prevent misleading results:
 
 - `lint:md:staged` certifies the **git index**, not the worktree — the false-green trap is index-versus-worktree
   bytes, not a second rule set; **re-stage after every fix**, or findings target already-corrected lines.
-- `lint:md` **fails closed** when a staged Markdown-gate path still differs in the worktree, so a green worktree
-  run cannot hide a dirty index.
 - Run **both** type checks before declaring types green. Vitest's esbuild transpile skips type-checking, so a
   test-only type error passes a source-only check and surfaces only at commit.
 - `test:changed` must select at least one affected unit test. An empty selection is its own non-passing outcome,
@@ -39,9 +37,9 @@ Four behaviors decide whether the gate tells the truth:
 - **Run it through the npm scripts.** Baseline keys are relative to the directory ESLint runs in, so a bare
   `npx eslint <path>` from the repository root finds no baseline and reports every recorded violation as new.
   `lint:ts` and `lint:ts:file` both run with the package as their working directory.
-- **Only a whole-project run can shrink the record.** Pruning examines just the files in the current run, so a
-  per-file run can never notice that a violation was fixed. After reducing one, run `lint:ts` — it exits 2 and
-  names the unused suppression — then re-run it with `--prune-suppressions` and commit the shrunk record.
+- **Shrink the record when you fix a recorded violation.** A run that lints the fixed file exits 2 and says to
+  re-run it with `--prune-suppressions`; do so and commit the smaller record. Entries for deleted files drop only in
+  a whole-project `lint:ts -- --prune-suppressions`.
 - **A new violation surfaces its whole bucket.** Suppressions count violations per file per rule, never per
   line, so exceeding a recorded count reports _every_ violation of that rule in the file. Attribute by diff:
   the violations on lines the branch changed are its own, and the rest are pre-existing. The count delta
@@ -68,13 +66,8 @@ frequent automated feedback during deferred human review.
 
 Report which checks passed for the current change and which broader tiers have not run.
 
-At each increment boundary, run `arc check increment`, then request related unit and local E2E feedback together:
-
-```bash
-arc check run test:changed test:e2e:local --changed
-```
-
-Source-only changes select no E2E test; when changing code an E2E test drives, run that test with
+At each increment boundary, run `arc check increment`, which also runs the related unit tests and local E2E tests as
+feedback. Source-only changes select no E2E test; when changing code an E2E test drives, run that test with
 `npm run test:file -- <repository-relative-e2e-test>`.
 
 `test:changed` never reaches integration tests, and CI runs that whole tier on every pull request that changes code or
@@ -102,34 +95,22 @@ its changed source. Do not wait for it: carry on with the next phase and report 
   instead the phase's changed test files, the tests of its changed modules and the tests that read its changed
   fixtures. Say so in the phase report and leave the whole suite to `main`'s nightly run; this needs no stop.
 - Push the phase and dispatch them on the hosted pair with `gh workflow run ci.yml --ref <branch> -f
-  portability_files="<files>"`, naming repository-relative paths in at most 32,000 characters, which the job runs in
-  one call. Each job takes a few minutes. A local Windows runner may stand in for Windows on files that pass there
-  on `main`, with the dispatch still covering macOS.
+  portability_files="<files>"`, naming repository-relative paths in at most 32,000 characters. Each platform takes as
+  many of the job's seven shards as the files' recorded time needs, and a shard stops at 60 minutes. A selection that
+  reaches most store suites can outgrow that, and the run's setup warns when it will: leave to `main`'s nightly run the
+  files already failing there, and dispatch the rest. A local Windows runner may stand in for Windows on files that
+  pass there on `main`, with the dispatch still covering macOS.
 - For quick native macOS feedback during the phase, run `arc-offload --runner m4-mini-macos npm run -s test:file --
   <file>` from the repository root for one test file. The hosted macOS dispatch supplies phase-close evidence.
 - When the phase changes test configuration or the lockfile, which no import graph bounds, say so in the report and
   leave the whole suite to `main`'s nightly run.
 
-Read a red dispatch against `main`'s recorded results. Each night the `Full portability` workflow runs the whole suite
-on both platforms at `main`'s head, and each shard keeps a per-case report for 90 days as the artifact
-`full-portability-report-<Windows|macOS>-<shard>-<attempt>`, the timing suites' report under `timing`. Take the newest
-completed run whose head is an ancestor of the branch (`gh run list --workflow full-portability.yml --branch main
---status completed`, then `git merge-base --is-ancestor`) and download the failing platform's reports with `gh run
-download <run> -p 'full-portability-report-<platform>-*'`. Matching each failing case by file and full test name, that
-run gives a verdict on it only when all of these hold:
-
-- The run was not cancelled and completed the case on the same platform, passing or failing.
-- The case had one outcome in every attempt, in that run and in the branch's.
-- The run's head is the branch's merge base, or `git diff <run head>..<merge base>` changes nothing on the path the
-  case runs.
-- The branch's result is not a timing-suite case from a `portability_files` dispatch, which runs those suites after
-  its other files.
-
-With a verdict, a case failing on both with the same failure text is pre-existing: cite `main`'s run ID in the phase
-report. One that passed on `main` is the unit's, and one failing on both with different text is compared before it is
-called pre-existing. A timeout counts only after one rerun of its job. Without a verdict, report the case as
-unattributed, with both run IDs, or the branch run's alone when no `main` run exists; a case in a test file the branch
-added is the unit's.
+Read a red dispatch with `npm run -s portability:verdict -- <run-id>` from the branch's checkout. It matches each
+failing case with `main`'s newest nightly `Full portability` run that the branch contains, and reports it as the
+branch's, pre-existing with `main`'s run ID, or unattributed with the reason; cite what it prints in the phase report.
+Two calls stay with the reader. When the nightly's head is not the branch's merge base, the script lists the files
+changed between them beside each case: the case keeps its verdict only if none of them lies on the path it runs. A
+case failing on both with different text is compared before it is called pre-existing.
 
 A `portability_files` dispatch attests nothing (§ Hosted CI before verification attests). `ci.yml` cancels a dispatch
 when another starts on the same ref, so never dispatch while a verification run is in progress on the branch, and when
@@ -215,14 +196,11 @@ scope says what the primary still does under it.
 **TypeScript standards:**
 
 - Strict mode with `noUncheckedIndexedAccess` — no `any` types except at validated system boundaries
-- ESM throughout (`type: "module"`, Node16 module resolution)
 - Prefer explicit return types on exported functions
 - Use `unknown` over `any` for external data; validate and narrow before use
 - Shared helpers return only what they establish; each caller applies its own failure policy
   (never bake one consumer's "safe default" into a shared resolver — e.g. identity helpers)
-- TSDoc on the exported surface: a doc block on every exported function and a file-level doc comment describing
-  the module's purpose, which lint enforces in `src/**`; add `@param` and `@returns` only where they say what the
-  name and type do not
+- In TSDoc, add `@param` and `@returns` only where they say what the name and type do not
 - Write inside the size gate rather than against it: in `src/**`, functions ≤100 lines and cognitive
   complexity ≤15, files ≤1000 lines, nesting depth and nested callbacks ≤4; in `__tests__/**`, files
   ≤1500 lines and nothing else — blank lines and comments do not count, and `eslint.config.js` is the
@@ -275,13 +253,9 @@ A mechanics-narrating line no verb covers is a **verb-gap signal** — surface i
 
 ## Commit Conventions (self-hosting)
 
-The universal format lives in the [commit-format][commit-format] and [commit-footer][commit-footer] methods. One
-project-specific adherence rule applies on top, because this repository is ARC:
-
-**`(arc)` is not the default scope here.** It marks edits to installed ARC artifacts, which is no signal in a repo
-where everything is ARC. Prefer the narrowest descriptive locus — `fix(brief)`, `fix(hook)`, `fix(strategy)`,
-`fix(method)`, `chore(backlog)`, `feat(session-init)` — and omit the scope for a genuinely cross-cutting change with
-no narrower home; lifecycle-ceremony commits (`chore(arc): verify/integrate/archive/handoff …`) keep `(arc)`.
+The universal format lives in the [commit-format][commit-format] and [commit-footer][commit-footer] methods. Here
+`(arc)` names no locus, since everything is ARC: the commit-message hook refuses it outside lifecycle-ceremony subjects
+and names the narrower scopes to use.
 
 ## Package-Project Sync
 
