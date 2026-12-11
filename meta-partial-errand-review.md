@@ -5,10 +5,10 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
 - **Cohort:** `review-right-sizing`
-- **Depends On:** [none]
+- **Depends On:** `review-orchestration-right-sizing`
 
 - **Origin:** [internal]
-- **Design:** [none]
+- **Design:** `draft-partial-errand-review.md`
 - **Task List:** [none]
 - **Review Rubric:** [none]
 
