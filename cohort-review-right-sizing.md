@@ -50,7 +50,10 @@ to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base 
   with no review step (`run-errand` § Ship — partial protection) and has no stored record for a review to bind to, so
   the default reaches work units and full-protection Errands only. That is not intended (the Owner, 2026-12-08, 12:37 pm
   CT, in `local-review-default`'s planning). `local-review-default` states the limit in its draft and in `arc init`'s
-  text; `review-orchestration-right-sizing` designs the partial Errand's review (`c968060e`, folded in its draft).
+  text. `partial-errand-review` designs the partial Errand's review (`c968060e`), split from
+  `review-orchestration-right-sizing` (the Owner, 2026-12-11, 11:23 am CT, in its `create-spec`). The prerelease keeps
+  `partial` as its default until it lands, so a new install's Errands reach base unreviewed from the prerelease until
+  then (the Owner, 2026-12-11, 11:23 am CT, in project-manager.ARC).
 
 ### Soft coordination
 
@@ -84,6 +87,10 @@ to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base 
   planned, `Heavy`, `P2`, depending on `review-evaluator-isolation` and `local-review-default`. It lets ARC launch a
   local review's evaluator itself; sandboxing is decided out. It meets `frontline-lane-removal` in code, not in order:
   if it reuses the frontline command runner, it moves what it reuses out of the lane-named files.
+- `partial-errand-review` is a new member (the Owner, 2026-12-11, 11:23 am CT, in `review-orchestration-right-sizing`'s
+  `create-spec`): planned, `Heavy`, `P2`, depending on `review-orchestration-right-sizing`. It reviews a partial
+  Errand's commit before it lands, and runs declared checks on a named commit's tree with that commit's own declaration,
+  which right-sizing's merge gate adopts to close the limit it states.
 
 ### Cross-cohort
 
