@@ -90,8 +90,10 @@ until it ships.
   run that counted is the held additional pass (D1.12).
 - **A setting that turns the independent criteria read off** (`review-activity-contracts`). Until then no such setting
   exists, and the read runs wherever a fresh reader can run.
-- **A host-read shape for required checks and host policy** (`host-policy-evidence`). It lands first, as the cohort's
-  order has it, and the checkpoint takes its required-check and host-policy reads in that shape (D1.2, D2.12).
+- **A host-read shape for required checks and host policy** (`host-policy-evidence`). Until it lands, the checkpoint
+  reads the required-check rollup as today and fails closed where it is empty (D1.2); once it lands, the checkpoint and
+  status take their required-check and host-policy reads in that shape (D1.2, D2.12), in this unit's build where it
+  lands first. It is second in the next batch's admission order (the Owner, 2026-12-11, 12:01 pm CT).
 - **A review request never requires a field its caller cannot produce** (`review-request-contracts`). Until then an
   Errand's entry request is composed as now, and every later step is carried by the CLI (D2.12).
 - **The driver that runs a chunk series** (`chunk-scope-binding`). A chunked change's ask is grouped by chunk here;
@@ -378,14 +380,20 @@ A singleton's review evidence takes a binding of its own, the work unit and the 
   an edit during the gate or an index flag someone set. `partial-errand-review` closes it: declared checks run on a
   named commit's tree, read with that commit's own declaration, and the merge gate adopts them.
 - **The host's checks at the published head**, where the vehicle has a pull request. The run that counts is the pull
-  request's own run for that head. Where the project requires checks, the required-check rollup is read in
-  `host-policy-evidence`'s shape, which tells checks not yet created from none configured (Prerequisites). Where it
-  requires none, the checkpoint reads the pull request's own run for that head itself. Where the project runs no CI on
-  pull requests, or no run exists for the head, as where CI starts only once a draft pull request is marked ready, the
-  merge ask says there is no hosted witness. A run dispatched with a diagnostic input is never the one that counts. A
-  base move that Git merges cleanly starts no other run and the earlier run still counts, as the checkpoint already
-  admits a host test merge that lags only the base (`testMergeLagsOnlyTheBase`). A project that wants a run on the
-  current base uses the host's rule requiring one.
+  request's own run for that head. Where the required-check rollup names checks, the checkpoint reads them; where it is
+  empty, the checkpoint reads the pull request's own run for that head itself. Until `host-policy-evidence` lands
+  (Prerequisites), an empty rollup cannot tell checks not yet created from none configured, and with the hand dispatch
+  gone (below) an empty rollup just after a push is the ordinary case at a first checkpoint. So where the rollup is
+  empty and no run exists for the head, the checkpoint reads once more under its wait policy (D2.12), and then its ask
+  says this head's checks have not reported. It never reads that as none required, or as a final absence of a hosted
+  witness. What the project goes without: a wait, and on a project that runs no CI on pull requests, or starts it only
+  once a draft pull request is marked ready, an ask saying the checks have not reported where none will. It happens at
+  every checkpoint taken before the head's checks exist, and the host's own required checks still hold the merge.
+  `host-policy-evidence`, second in the next batch's admission order, closes it: its shape tells the two apart, and the
+  checkpoint takes the rollup in that shape once it lands. A run dispatched with a diagnostic input is never the one
+  that counts. A base move that Git merges cleanly starts no other run and the earlier run still counts, as the
+  checkpoint already admits a host test merge that lags only the base (`testMergeLagsOnlyTheBase`). A project that wants
+  a run on the current base uses the host's rule requiring one.
 - **The closed verification task.**
 
 An approved fix is carried by its fresh read and the gates at its head (D2.6), and a base merge by `arc check new-head`,
@@ -1513,8 +1521,8 @@ rebuild.
   supplies judgments only.
 - A concluded hosted pass on an older head stays readable, and its findings are disposed against its own target.
 - The checkpoint runs the reconcile it plans and shows the host's review. Its result states the review facts that prose
-  remembers today: closure, the comparison's verdict and any held pass. Its host reads come in `host-policy-evidence`'s
-  shape (Prerequisites), shared with status and under one wait policy.
+  remembers today: closure, the comparison's verdict and any held pass. Its host reads are shared with status and under
+  one wait policy, and come in `host-policy-evidence`'s shape once that unit lands (Prerequisites, D1.2).
 - A status that says review is owed states the obligation level.
 - The merge calls closeout. Under `with-integration` the archive comes before the checkpoint, which requires it
   (`lifecycle-incomplete`), and the checkpoint's remedy runs it.
@@ -1760,6 +1768,7 @@ Each gets a test of the refusal and a test of the continuation after it.
 | Closure open on a held additional pass (D1.12)               | That pass concluding, or a stop naming it                |
 | A launch refused: the head moved after the walk (D1.2)       | Re-mark at the current head                              |
 | A hosted completion not observed (D1.6)                      | Observe the request's completion again                   |
+| The head's checks have not reported (D1.2)                   | Wait for them, then run the checkpoint again             |
 | A replacement ref in the clone, or `GIT_REPLACE_REF_BASE`    | Remove it, or unset the variable                         |
 | set (D1.3)                                                   |                                                          |
 | The merge gate's result names a tree other than the head's   | Commit or clean the checkout, then run the gate again    |
@@ -1822,7 +1831,8 @@ Each gets a test of the refusal and a test of the continuation after it.
   checkpoint refuse its result, with no hosted CI. A criteria fix that base already holds: the comparison carries it for
   the code lane and the criteria reader still reads it. A clone holding a replacement ref: the review and landing
   commands refuse, and run once it is removed. A conflicted path with no hunk in the difference is read, and a chunked
-  read's sizing and coverage count it.
+  read's sizing and coverage count it. An empty required-check rollup with no run at the head: one more read, then the
+  ask says the head's checks have not reported, never that none are required.
 - **Four named cases, each a test in its chunk.** A hosted pass during which base moves forward and removes content an
   earlier read covered is refused at completion (chunk 1A). A criteria fix approved before code review is turned off
   still gets the criteria reader's read (chunk 2). A clean criteria reread after publication has its record written at
