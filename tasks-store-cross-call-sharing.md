@@ -62,7 +62,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           about 4.5 s.
         - Tests: `store-ref-projection-lifecycle-fixture.test.ts` (integration, reduced counts).
 
-    - `[ ]` **1.2.b Seed the live workload**
+    - `[x]` **1.2.b Seed the live workload**
         - `ref-projection-timing-workload.ts` authors the workload with the store's own writes while targets are live,
           then clones it with derived IDs into both sizes: 120 edges over 62 distinct names (the 60 renamed units'
           former names and two ended units'). Each renamed target depends on an ended unit, so resolving its former name
