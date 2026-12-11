@@ -1,0 +1,116 @@
+findings:
+  - title: The legacy decoder omits the native timeout text in file records
+    severity: major
+    locus: "review-input/spec-after.md § 7, lines 455–464"
+    evidence: >-
+      Vitest 4.1.12 JsonReporter takes assertion failureMessages from error.stack or error.message,
+      but testResults[].message comes directly from the file's first error.message. The Windows
+      markdown-file-lint.test.ts file record begins "Hook timed out in 10000ms." and has 25
+      skipped assertions on all three nights (48028489830 Windows-6-1, 48270535003 Windows-10-1,
+      and 48514273673 Windows-8-1). The file's beforeAll is at
+      packages/arc-framework/__tests__/integration/markdown-file-lint.test.ts:20.
+    rationale: >-
+      The cause is specifying the legacy classifier from assertion formatting for both record shapes.
+      Section 7 names the STACK_TRACE_ERROR stack header and helper deadline wording, but gives no
+      native message form for file errors. Implementing those predicates admits this known TSCH
+      timeout to the non-timeout bootstrap, contrary to Measurement and D2. State both JSON fields
+      and the native predicates for each.
+    fails: "Closure of finding 2, behavioral grounding and completeness of the D2/D9 baseline."
+
+  - title: A listed hang can still excuse a different helper timeout through stderr
+    severity: major
+    locus: "review-input/spec-after.md § 9, lines 528–533"
+    evidence: >-
+      Section 9 adds hang but still matches its text anywhere in the limit message. The spec keeps
+      existing helper messages in § 4. startRefWriter in
+      packages/arc-framework/__tests__/helpers/store/ref-process.ts:20–28 appends child stderr to its
+      timeout message, and startProjectionWriter does likewise at projection-process.ts:31–32.
+      A hang entry with text "Test timed out in" for a previously diagnosed native test limit
+      matches a new TestTimeLimitError "Writer exceeded 60000ms: Test timed out in 5000ms."
+      on the same case under the specified substring rule.
+    rationale: >-
+      The cause is using a whole diagnostic as the timer identity. The flag fixes the ordinary
+      defect example from pass 2, but § 9's stronger guarantee about stderr still fails for an
+      existing hang entry. The timer must match independently of diagnostic payload.
+      Exercise counted mode with a matching hang, an ordinary capture, and a different timer
+      whose diagnostic contains the old hang's text.
+    fails: "Behavioral grounding and new failure in D2's post-handoff rule."
+
+  - title: The standalone checker still has no rule for a run from another revision
+    severity: major
+    locus: "review-input/spec-after.md § 4, lines 183–186, and § 8, lines 472–473 and 515"
+    evidence: >-
+      Section 4 still offers npm run -s portability:check -- <run-id> and binds the list to the
+      run head. The new sentence binds execution to the run head only for the run's own job.
+      PortabilityPort.run in packages/arc-framework/src/scripts/portability-verdict.ts:16–25
+      and 38–49 exposes head_sha, so the command can detect a mismatch. With a complete record
+      whose only failure is an unlisted first-error timeout, the initial rule returns green and
+      the § 9 counting rule returns red with the same head, record and list.
+    rationale: >-
+      The cause is leaving checkout-local rule selection unspecified at the standalone entry
+      point. One implementation can replay a nightly with the caller's rule, while another can
+      refuse until the run head is checked out. The run's own job is sound on this point.
+      Specify how an independent reread reproduces it or stops and names the run-head checkout.
+      The stop occurs on a revision mismatch and costs one switch to the run's revision.
+    fails: "Closure of finding 3, reproducibility of D3's evidence and reader independence."
+
+  - title: The summary still promises a list line for an unlistable failure
+    severity: major
+    locus: "review-input/spec-after.md § 4, lines 220–239, and § 7, line 465"
+    evidence: >-
+      Vitest 4.1.12 runSuite sends a thrown afterAll error to failTask, which marks the suite
+      failed but flattens AggregateError([]) to no errors. Section 3 now keeps the state.
+      Section 4 correctly makes that outcome red, and § 2 requires nonempty text for every
+      suite or file entry. Section 4 still requires a ready-to-paste entry line for each red
+      error. A repeated listed name also has no valid entry that resolves its new diagnostic.
+    rationale: >-
+      The cause is extending red results without propagating which ones the list can represent.
+      An implementer must either violate the list contract to print the line or supply a
+      different diagnostic. Restrict entry suggestions to listable errors and name the fix
+      required for the unlistable outcomes.
+    fails: "Propagation and completeness of findings 4 and 7, and coherence of the check's output."
+
+  - title: The skip blind spot is illustrated with skips that the reports do record
+    severity: minor
+    locus: "review-input/spec-after.md Stated limits, lines 667–670"
+    evidence: >-
+      packages/arc-framework/__tests__/integration/check-runner-local.test.ts:14 and
+      check-runner-key-material.test.ts:19,46 use it.runIf. dev-build-rerun.test.ts:146 uses
+      it.skipIf. In both hosted inventories for 48270535003 the corresponding six, two and
+      one Linux-only cases appear as skipped assertions. Section 8 compares occurrence
+      counts and states, which means a new case collected this way is observable.
+    rationale: >-
+      The cause is treating a collected skip as a pre-collection exclusion. The stated loss,
+      unknown incidence and route to discovery still apply to a case absent from both
+      inventories. Remove the examples or use an exclusion that the reports actually omit.
+      This is a correction for the spec and build.
+    fails: "Behavioral grounding of finding 11's stated limit."
+
+withstood:
+  - >-
+    The ordinary capture from pass 2 no longer covers a timeout in counted mode, and § 9
+    assigns the rule-file update to the same change.
+  - >-
+    Vitest 4.1.12 produces the specified setup and teardown timeout messages for aroundAll
+    and aroundEach. The callback-contract error has different text. The runner assigns
+    afterEach errors to the test and afterAll errors to the suite or module. The Windows
+    48270535003 shard 5 report records the top-level markdown-fix afterEach error on its test.
+  - >-
+    The collision check uses file and full name together. Run 48270535003 reproduces the
+    listed duplicate groups of four, four and two within their respective files.
+  - >-
+    The landing criterion now requires both timing legs on the same pair dispatch. The
+    portability-timing matrix in ci.yml runs independently of measure-full-portability,
+    and the shard action excludes both timing files. The free look follows the repository's
+    quality-gate rule.
+  - >-
+    The test-cost-ref repair requires a live registration of the same checkout root it
+    checks after removal. A disposable Git worktree reproduced the original root versus
+    package-directory mismatch. The Windows prototype and a gitExecutable probe support
+    the narrower launcher claim and the requirement to trace each migrated fake.
+  - >-
+    The three retained report sets reproduce 1,080 Windows test keys in 200 files and five
+    macOS keys. The Windows prototype reproduces 279 passes, 58 limits and 136 other failures
+    among those keys in its 82 files.
+
+verdict: "Andrew, the independent fold-scope fix check found build-relevant gaps in the repairs. It used both kept specs and loaded no author session files. The omitted notes review-history update could not be compared."
