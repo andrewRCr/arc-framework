@@ -1,0 +1,54 @@
+findings:
+  - title: The verification rule leaves partial-rerun evidence ambiguous
+    severity: major
+    locus: 'review-input/spec-after.md § 8, One attempt per night and Proof, read with § 4 Inputs and Stated limits'
+    evidence: >-
+      Section 8 binds the conclusion, summary and skip comparison to the latest completed attempt. Section 4
+      uses the last execution of each shard and also reads earlier records. The timing matrix runs independently
+      of the shards in .github/workflows/full-portability.yml:85–95,127–142, and Stated limits counts a passing
+      timing rerun. The shard action names artifacts by their producing attempt
+      (.github/actions/full-portability-shard/action.yml:64–71). A probe over the retained reports modeled
+      rerunning only Windows timing or only Windows shard 10. Attempt 2 produced zero of 23 shard reports in
+      the first model and one of 23 in the second. The existing indexReports preserves occurrences across
+      attempts (packages/arc-framework/src/lib/portability-verdict/reports.ts:93–114). Feeding both copies
+      from the modeled shard rerun adds 3,183 occurrences.
+    rationale: >-
+      The cause is treating the workflow attempt as the producer of every report without defining which job
+      results remain in force at that attempt. One reader could reject a passing timing rerun for lacking
+      attempt-2 shard reports. Another could carry all earlier reports forward and count superseded test
+      occurrences in the skip comparison. Bind the proof to a completed attempt, the check summary and the
+      reports from the last execution of each shard at that attempt. Record the attempt at the final stable
+      read. Each observed rerun costs another set of reads and a wait if it is still active. All retained reports
+      are from attempt 1.
+    fails: 'Closure of round 4 finding 1, propagation across the attempt rules, and completeness of the D3 proof.'
+
+  - title: An ordinary entry can excuse a new timeout after time limits count
+    severity: major
+    locus: 'review-input/spec-after.md § 9, lines 525–531, and § 2, lines 124–129'
+    evidence: >-
+      The diff removes the rule that only a diagnosed hang entry for the same timer can cover a time limit.
+      Section 9 now requires an entry like any other failure and limits what a diagnosed hang entry can cover.
+      Section 2 still says an ordinary test entry without text covers every recorded error. Draft D2 and
+      review-input/inbound-entry-to-tsch.md:13–16 require a timeout to turn the nightly red unless the case is
+      listed as a hang. The Windows shard 8 reports for runs 48270535003 and 48514273673 show the primary
+      Orient/materialization case at packages/arc-framework/__tests__/e2e/session-envelope-compat.e2e.test.ts:140–150
+      changing from an assertion error to a Vitest time limit.
+    rationale: >-
+      The cause is restricting what a hang entry can cover while leaving ordinary entries eligible to match
+      timeouts. Applying the ordinary matcher makes a newly timed-out case green under an existing entry
+      without text. Requiring a diagnosed hang on the same timer makes it red. The spec needs to preserve that
+      eligibility rule while leaving the field and matching mechanism to the change that counts time limits.
+    fails: 'New failure from the round 4 finding 2 repair and propagation of the settled D2 timeout rule.'
+
+withstood:
+  - >-
+    Section 8 now subjects the summary and skip comparison to the same reread as the conclusion when a full
+    rerun supersedes all jobs. The Windows shard 10 report from run 48514273673 shows why the summary matters.
+    Its Errand case records a prepared-copy removal failure after a time limit, which disqualifies the night.
+  - >-
+    Section 9 removes the permission for two timers to share a hang entry and assigns timer matching to the
+    verification Errand or its waiting capture. The writer example supports that boundary. startRefWriter has
+    the parsed writer index when its timer fires (packages/arc-framework/__tests__/helpers/store/ref-process.ts:8–28),
+    even though Windows shard 13 in runs 48028489830 and 48270535003 records identical writer-limit messages.
+
+verdict: 'Andrew, the independent fold-scope fix check, round 5 since pass 2, found two material gaps in partial-rerun evidence and timeout eligibility. Both kept specs were compared. Session-related inputs were review-input/notes-ci-cross-platform-hardening.md and review-input/captures.md. The supplied notes omit the review-history update.'
