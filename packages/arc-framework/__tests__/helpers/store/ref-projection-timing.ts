@@ -14,6 +14,7 @@ import { createPrototype, projectReference, prototypeQuarter, provenance, readNa
   renamePrototype, retirePrototype, timingRegistryMetadataSchema, type BaseRole, type Prototype, type PrototypeCommit, type TreeFile } from "./ref-projection-timing-prototypes.js";
 import { produceTimingWorkload, type TimingWorkloadCommit } from "./ref-projection-timing-workload.js";
 import { createTimingCheckoutRepository, prepareTimingCheckouts, settleTimingCheckouts } from "./ref-projection-timing-checkouts.js";
+import { seedTimingHandoffWindow } from "./ref-projection-timing-windows.js";
 import { removeGitBackedDir } from "../temp-repo.js";
 
 type Role = BaseRole | "renamed-backlog" | "abandoned" | "renamed-abandoned" | "decomposed" | "renamed-decomposed";
@@ -45,6 +46,8 @@ export interface ProjectionTimingCounts {
   lifecycle?: { renamedBacklog: number; small: EndedCounts; large: EndedCounts };
   workload?: { slugWords: number };
   linkedCheckouts?: number;
+  /** Number of writes after the saved state, including the handoff itself. */
+  windowWrites?: number;
 }
 
 /** The pair used for latency measurements. Renamed backlog units are included in the backlog total. */
@@ -57,6 +60,7 @@ export const projectionLatencyCounts: ProjectionTimingCounts = {
   },
   workload: { slugWords: 800 },
   linkedCheckouts: 20,
+  windowWrites: 250,
 };
 
 class ImportStream {
@@ -255,6 +259,9 @@ export async function createProjectionTimingTemplates(overrides: Partial<Project
 }> {
   const counts: ProjectionTimingCounts = { backlog: 140, active: 20, archived: 480, quarters: 4,
     archiveExtra: overrides.lifecycle ? 0 : 124, ...overrides };
+  if (counts.windowWrites !== undefined && (counts.workload === undefined || !counts.linkedCheckouts)) {
+    throw new Error("The timing windows need the live workload and linked checkouts");
+  }
   const producer = await createRefTestRepository("files", "sha1");
   const repositories: { cleanup: () => Promise<void> }[] = [];
   const cleanup = async () => { for (const repository of repositories.reverse()) await repository.cleanup(); };
@@ -293,7 +300,10 @@ export async function createProjectionTimingTemplates(overrides: Partial<Project
         await target.rawExec(["fast-import", "--quiet"], { input: importStream(members, roles, registry, registryMessage, deterministic) });
         if (workload !== undefined) await target.rawExec(["fast-import", "--quiet"], { input: workload });
         if (counts.linkedCheckouts !== undefined) {
-          await prepareTimingCheckouts(repository, createRefStore(target), members, counts.linkedCheckouts);
+          const windowWrites = counts.windowWrites;
+          await prepareTimingCheckouts(repository, createRefStore(target), members, counts.linkedCheckouts,
+            windowWrites === undefined ? undefined : checkout =>
+              seedTimingHandoffWindow(target, repository.exec, checkout, members, windowWrites, timingId));
         }
         return repository.root;
       });
@@ -303,14 +313,15 @@ export async function createProjectionTimingTemplates(overrides: Partial<Project
   finally { await producer.cleanup(); }
 }
 
-/** Copy a prepared timing repository and relocate its linked checkouts and remotes when present. */
-export async function copyProjectionTimingRepository(template: PreparedRepositoryTemplate): Promise<string> {
+/** Copy and relocate the fixture, optionally leaving the current unit's projection at its handoff state. */
+export async function copyProjectionTimingRepository(template: PreparedRepositoryTemplate, options: { longIdle?: boolean } = {}): Promise<string> {
   if (template.shape.kind !== "plain" && template.shape.kind !== "multi-clone") {
     throw new Error("Unexpected prepared projection timing repository shape");
   }
+  if (options.longIdle && template.shape.kind !== "multi-clone") throw new Error("A long-idle copy needs linked checkouts");
   const root = await copyPreparedRepository(template, template.shape);
   try {
-    if (template.shape.kind === "multi-clone") await settleTimingCheckouts(root);
+    if (template.shape.kind === "multi-clone") await settleTimingCheckouts(root, options.longIdle);
     return root;
   } catch (error) {
     await removeGitBackedDir(root);
