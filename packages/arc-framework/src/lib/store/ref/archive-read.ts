@@ -6,15 +6,16 @@ import type { FamilyId } from "../catalog.js";
 import type { ReadPlacement } from "../placement.js";
 import type { CapturedRefDiagnostic } from "./capture-diagnostic.js";
 import { rootFamily } from "./path-decode.js";
-import { readRefMetadata, historicalMetadataFailure, unparsedMetadata, type RefMetadata } from "./metadata.js";
+import { readRefMetadata, historicalMetadataFailure, unparsedMetadata, type RecordMetadata, type RefMetadata } from "./metadata.js";
 import type { RefTreeEntry, BatchObject } from "./batch-read.js";
 import { isOwnerMetadataName } from "./metadata-filename.js";
 import { projectRefTreeEntry } from "./entry-path.js";
+import { decodeChannel, decodeKey, type DecodeEvent } from "../diagnostics.js";
 import { refObjectFault } from "./object-fault.js";
 
 /** One archived owner with paths relative to its retained live tree layout. */
-export interface ArchivedFolder {
-  ref: string; root: string; owner: OwnerIdentity; metadata: RefMetadata; placement: ReadPlacement;
+export interface ArchivedFolder extends RecordMetadata {
+  ref: string; root: string; owner: OwnerIdentity; placement: ReadPlacement;
   entries: RefTreeEntry[]; liveRef: string;
 }
 
@@ -88,11 +89,16 @@ function decodeArchiveFolder({ family, ref, quarter, saved }: ArchiveFolderScope
   const candidates = members.filter(({ path }) => isArchiveMetadataName(path.slice(root.length)));
   if (candidates.length > 1) return ambiguousFolderMetadata(ref, root, candidates, saved);
   const entry = candidates[0];
+  if (decodeChannel.hasSubscribers && entry && objects.get(entry.oid)?.type === "blob") {
+    const key = decodeKey({ type: "archive-folder", family, ref, root, entries: members, source: saved ? "saved" : "live" });
+    decodeChannel.publish({ key, session: null } satisfies DecodeEvent);
+  }
   const read = readRefMetadata(ref, entry, objects);
   const metadata = read.kind === "parsed" ? read.metadata : null;
   const controls = decodeArchiveFolderControls({ family, ref, quarter, saved }, root, entry, metadata);
   if (controls && !("kind" in controls)) {
-    return { ref, root, ...controls, entries: members.map(member => projectRefTreeEntry(member, { fromPrefix: root, toPrefix: "" })) };
+    return { ref, root, ...controls, metadataObject: read.kind === "parsed" ? read.metadataObject : undefined,
+      entries: members.map(member => projectRefTreeEntry(member, { fromPrefix: root, toPrefix: "" })) };
   }
   if (!controls || controls.kind !== "unreadable") return controls;
   const fault = read.kind === "parsed" ? "unparseable" : read.kind === "absent" ? "no-metadata" : read.kind;

@@ -17,7 +17,7 @@ export function archivedViewRecords(context: RefBackendContext, state: RefViewSt
   const { folders, diagnostics } = selectEndedOwners(state, captureArchivedFolders(state, input.family, input.owner ? [input.owner] : undefined));
   for (const folder of folders) {
     const decoded = decodeCapturedRef(context, input, folder.liveRef, folder.entries,
-      state.objects, folder.metadata, undefined, folder.placement, { saved: state.saved });
+      state.objects, folder, undefined, folder.placement, { saved: state.saved });
     records.push(...decoded.records);
     diagnostics.push(...decoded.diagnostics.map(diagnostic => archivedRecordDiagnostic(folder.ref, folder.root, diagnostic)));
   }

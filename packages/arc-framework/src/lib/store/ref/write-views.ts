@@ -17,7 +17,7 @@ import { appendArchivedLookupTrees, type RefLookupCapture } from "./lookup-trees
 import { isArchiveRef } from "./archive-read.js";
 import { lookupCapturedRefTrees, type RefLookupTree } from "./lookup.js";
 import { expandStoredPath, holdsNoRecord, type StoredRecordHome } from "../stored-path.js";
-import { canonicalPrimaryKind, type RefMetadata, type RefMetadataRead } from "./metadata.js";
+import { canonicalPrimaryKind, type RecordMetadata, type RefMetadata, type RefMetadataRead } from "./metadata.js";
 import { projectOwnerFromEntries, admitProjectReference, projectListInput, projectListingBinding, registryTreeUnavailable,
   type CapturedRegistry } from "./project-identity.js";
 import { archivedViewRecords } from "./archive-view.js";
@@ -122,7 +122,7 @@ async function listView(context: RefBackendContext, state: RefViewState, input: 
     if (admitted.status === "refused") return admitted;
     input = admitted.result;
   }
-  const groups = refs.map(([ref, group]) => decodeCapturedRef(context, input, ref, group.entries, state.objects, group.metadata, project?.owner,
+  const groups = refs.map(([ref, group]) => decodeCapturedRef(context, input, ref, group.entries, state.objects, group.metadata && { metadata: group.metadata }, project?.owner,
     group.readPlacement, { saved: state.saved }));
   const diagnostics = [...groups.flatMap(({ diagnostics }) => diagnostics), ...archived.diagnostics];
   mergeProjectDiagnostic(diagnostics, project?.diagnostic, state.saved);
@@ -170,11 +170,11 @@ async function readView(context: RefBackendContext, state: RefViewState, input: 
   }
   const resolvedKeyProblem = checkRefKey(reference, context.registry);
   if (resolvedKeyProblem) return { status: "refused", refusal: resolvedKeyProblem };
-  return readViewRecord(context, state, reference, home, metadata, group);
+  return readViewRecord(context, state, reference, home, read, group);
 }
 
 async function readViewRecord(context: RefBackendContext, state: RefViewState, reference: RecordReference, home: StoredRecordHome,
-  metadata: RefMetadata, group: RefViewGroup): Promise<StoreResult<StoreRecord>> {
+  stored: RecordMetadata, group: RefViewGroup): Promise<StoreResult<StoreRecord>> {
   const entry = group.entries?.find(({ path }) => path === home.path);
   if (!entry) return missing(reference, state.saved);
   const object = state.objects.get(entry.oid);
@@ -183,12 +183,12 @@ async function readViewRecord(context: RefBackendContext, state: RefViewState, r
       ? "Restore or fetch the missing record objects, then retry this saved-state read."
       : "Restore or fetch the missing record objects, then retry the write." },
   }) };
-  const owner = resolveCapturedOwner(context, reference, home, metadata, object, state.saved);
+  const owner = resolveCapturedOwner(context, reference, home, stored.metadata, object, state.saved);
   if (owner.status === "refused") return owner;
   reference = RecordReferenceSchema.parse({ ...reference, owner: owner.result });
   const conflicts = await viewOpenConflicts(context, state, home, reference);
   if (conflicts.status === "refused") return conflicts;
-  const record = decodeRecord(context, reference, object, metadata, home.path, conflicts.result, group.readPlacement, { saved: state.saved, pointRead: true });
+  const record = decodeRecord(context, reference, object, stored, home.path, conflicts.result, group.readPlacement, { saved: state.saved, pointRead: true });
   return "reference" in record ? { status: "ok", result: record } : { status: "refused", refusal: { code: "record-malformed", class: "recoverable",
     reference, rule: record.condition, condition: record.condition, remedy: record.remedy } };
 }
@@ -235,7 +235,7 @@ async function viewOpenConflicts(context: RefBackendContext, state: RefViewState
   const group = state.refs.get(home.ref);
   if (!group) throw new Error("A checked record has no captured ref group");
   const family = context.registry[reference.kind].family;
-  const listed = decodeCapturedRef(context, { family }, home.ref, group.entries, state.objects, group.metadata,
+  const listed = decodeCapturedRef(context, { family }, home.ref, group.entries, state.objects, group.metadata && { metadata: group.metadata },
     reference.owner.type === "project" ? reference.owner : undefined, group.readPlacement, { saved: state.saved, pointRead: true });
   const refusal = listed.conflictRefusals?.get(home.path);
   const diagnostic = listed.diagnostics.find(({ key }) => key === home.path);

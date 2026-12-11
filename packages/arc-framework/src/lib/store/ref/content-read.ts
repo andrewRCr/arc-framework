@@ -9,22 +9,35 @@ import { PROJECTED_RECORD_MAX_BYTES } from "../limits.js";
 import type { ListingDiagnostic } from "../read.js";
 import { refObjectFault } from "./object-fault.js";
 import type { CapturedRefDiagnostic } from "./capture-diagnostic.js";
+import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
 
 /** A content defect whose diagnostic receives its stored path at the caller. */
 export interface ContentProblem { kind: ListingDiagnostic["kind"]; condition: string }
 /** Parsed content retains exact prose bytes and canonicalizes never-projected JSON. */
-export function readRefContent(kind: KindDefinition, bytes: Uint8Array, pointRead = false): { content: string; fields?: unknown } | ContentProblem {
+export function readRefContent(kind: KindDefinition, bytes: Uint8Array, blobId: string | undefined, pointRead = false): { content: string; fields?: unknown } | ContentProblem {
   if (kind.projection !== "never" && bytes.byteLength > PROJECTED_RECORD_MAX_BYTES) {
     return { kind: "oversized", condition: `Projected records cannot exceed ${PROJECTED_RECORD_MAX_BYTES} UTF-8 bytes` };
   }
+  const canonicalJson = kind.projection === "never";
   let content: string;
   try {
-    content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: kind.projection !== "never" }).decode(bytes);
-    if (kind.projection === "never") content = canonicalize(JSON.parse(content));
+    content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: !canonicalJson }).decode(bytes);
+    if (canonicalJson) {
+      publishKindParse(kind, blobId);
+      content = canonicalize(JSON.parse(content));
+    }
   } catch (error) { return { kind: "malformed", condition: `Stored content is invalid: ${String(error)}` }; }
-  const parsed = kind.parser?.(content);
+  const parser = kind.parser;
+  if (parser && !canonicalJson) publishKindParse(kind, blobId);
+  const parsed = parser?.call(kind, content);
   if (parsed && !parsed.success && !pointRead) return { kind: "malformed", condition: parsed.error };
   return { content, ...(parsed?.success ? { fields: parsed.data } : {}) };
+}
+
+function publishKindParse(kind: KindDefinition, blobId: string | undefined): void {
+  if (contentParseChannel.hasSubscribers && blobId !== undefined) {
+    contentParseChannel.publish({ blobId, kind: kind.id, kept: false, session: null } satisfies ContentParseEvent);
+  }
 }
 
 /** Describe a record defect without losing its exact stored entry path. */

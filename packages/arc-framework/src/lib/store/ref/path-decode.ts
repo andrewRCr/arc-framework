@@ -50,7 +50,7 @@ export function decodeStoredKindReference(kind: KindDefinition, owner: OwnerIden
 
 function lineageEntryOwner(kind: KindDefinition, path: string, metadata: RefMetadata,
   object?: BatchObject | null): OwnerIdentity | null {
-  const target = kind.id === "lineage/conflict-record" && object ? conflictTarget(object.bytes)?.owner : null;
+  const target = kind.id === "lineage/conflict-record" && object ? conflictTarget(object)?.owner : null;
   if (target?.type === "work-item") return target.uid && metadata.lineage?.[target.uid] ? lineageOwner(metadata, target.uid) : target;
   const uid = new RegExp(`^lineage/(${STORED_UID_SOURCE})\\.json$`, "u").exec(path)?.[1];
   return uid && metadata.lineage?.[uid] ? lineageOwner(metadata, uid) : null;

@@ -2,7 +2,7 @@
 import { LineageRecordSchema } from "../kinds/lineage/index.js";
 import type { PullNotice } from "../sync.js";
 import type { OwnerIdentity } from "../identity.js";
-import { readBatchObjects, readRefTrees } from "./batch-read.js";
+import { readBatchObjects, readRefTrees, type BatchObject } from "./batch-read.js";
 import type { RefBackendContext } from "./context.js";
 import { readLineageOwners } from "./lineage-resolution.js";
 import { lifecycleRefHeld } from "./sync-lifecycle-holds.js";
@@ -11,6 +11,7 @@ import { readItemEndCandidates, type ItemEndCandidate } from "./sync-lifecycle-l
 import type { RefEndPublished } from "./sync-lifecycle.js";
 import type { ArchivedFolder } from "./archive-read.js";
 import { refObjectFault } from "./object-fault.js";
+import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
 import { terminalEndRemedy } from "./terminal-end-remedy.js";
 
 /** Read complete terminal candidates, then require existing captured publication witnesses for their maximal ends. */
@@ -34,14 +35,21 @@ export async function observeTerminalEndedTwice(context: RefBackendContext, stat
       if (object || !entries || entries.some(entry => `${tip}:${entry.path}` === path)) notices.push(unavailableNotice(registry));
       continue;
     }
-    let value: unknown;
-    try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(object.bytes)); }
-    catch { continue; }
-    const record = LineageRecordSchema.safeParse(value);
-    if (!record.success || record.data.kind === "rename" || !("uid" in owner) || record.data.origin.uid !== owner.uid) continue;
+    const record = parseTerminalLineage(object);
+    if (!record?.success || record.data.kind === "rename" || !("uid" in owner) || record.data.origin.uid !== owner.uid) continue;
     notices.push(...await observeOwnerEnds(context, state, owner, published));
   }
   return notices;
+}
+
+function parseTerminalLineage(object: BatchObject): ReturnType<typeof LineageRecordSchema.safeParse> | undefined {
+  if (contentParseChannel.hasSubscribers) {
+    contentParseChannel.publish({ blobId: object.oid, check: "terminal-ended-twice", kept: false, session: null } satisfies ContentParseEvent);
+  }
+  let value: unknown;
+  try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(object.bytes)); }
+  catch { return undefined; }
+  return LineageRecordSchema.safeParse(value);
 }
 
 async function observeOwnerEnds(context: RefBackendContext, state: ReadonlyMap<string, string>, owner: OwnerIdentity,

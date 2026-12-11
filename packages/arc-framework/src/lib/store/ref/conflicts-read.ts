@@ -10,6 +10,7 @@ import { readBatchObjects, type BatchObject, type RefTreeEntry } from "./batch-r
 import { refObjectFault } from "./object-fault.js";
 import type { CapturedRefDiagnostic } from "./capture-diagnostic.js";
 import { missingHistoryRefs } from "./missing-history.js";
+import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
 
 const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -52,7 +53,7 @@ function establishConflicts(target: RecordReference, entries: readonly ConflictE
     if (!conflict.success) continue;
     const object = objects.get(entry.oid);
     if (object?.type !== "blob") return capturedConflictUnavailable(target, entry.path, object, saved);
-    const record = conflictTarget(object.bytes);
+    const record = conflictTarget(object);
     if (!record) return { status: "refused", refusal: { code: "record-malformed", class: "recoverable", reference: target,
       rule: "store.conflict-evidence", condition: `The sibling conflict at ${entry.path} cannot be decoded; its target and the record's conflict set cannot be established.`,
       remedy: { text: saved ? "Restore the original conflict objects or select a readable saved state after repair; do not infer historical conflict evidence."
@@ -134,9 +135,12 @@ function unavailableConflictEvidence(reference: RecordReference, path: string, c
 }
 
 /** Decode the target of a typed conflict independently of its containing path. */
-export function conflictTarget(bytes: Uint8Array): RecordReference | null {
+export function conflictTarget(object: BatchObject): RecordReference | null {
+  if (contentParseChannel.hasSubscribers && object.type === "blob") {
+    contentParseChannel.publish({ blobId: object.oid, check: "conflict-target", kept: false, session: null } satisfies ContentParseEvent);
+  }
   let content: unknown;
-  try { content = JSON.parse(new TextDecoder().decode(bytes)); } catch { return null; }
+  try { content = JSON.parse(new TextDecoder().decode(object.bytes)); } catch { return null; }
   const parsed = ConflictRecordSchema.safeParse(content);
   return parsed.success ? parsed.data.record : null;
 }

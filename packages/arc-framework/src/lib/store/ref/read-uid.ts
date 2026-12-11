@@ -5,7 +5,7 @@ import type { StoreRecord } from "../read.js";
 import type { StoreResult } from "../refusal.js";
 import type { RefBackendContext } from "./context.js";
 import { readBatchObjects, readRefTrees, type BatchObject } from "./batch-read.js";
-import { canonicalPrimaryKind, readRefMetadata, type RefMetadata } from "./metadata.js";
+import { canonicalPrimaryKind, readRefMetadata, type RecordMetadata, type RefMetadata } from "./metadata.js";
 import { decodeRecord, refOwner, rootFamily } from "./codec.js";
 import { conflictParentQuery, readOpenConflicts } from "./conflicts-read.js";
 import { checkRefKey } from "./path-admission.js";
@@ -45,14 +45,14 @@ async function readUidAttempt(context: RefBackendContext, requested: RecordRefer
   if (invalid) return { status: "refused", refusal: invalid };
   const object = objects.get(recordQuery);
   if (object?.type !== "blob") return refRecordAbsence(context, reference, home, tip.oid);
-  return readUidContent(context, reference, home, { object, metadata, conflicts: objects.get(conflictsQuery), parent: objects.get(parentQuery) });
+  return readUidContent(context, reference, home, { object, stored: read, conflicts: objects.get(conflictsQuery), parent: objects.get(parentQuery) });
 }
 
 async function readUidContent(context: RefBackendContext, reference: RecordReference, home: StoredRecordHome,
-  captured: { object: BatchObject; metadata: RefMetadata; conflicts: BatchObject | null | undefined; parent: BatchObject | null | undefined }): Promise<StoreResult<StoreRecord>> {
+  captured: { object: BatchObject; stored: RecordMetadata; conflicts: BatchObject | null | undefined; parent: BatchObject | null | undefined }): Promise<StoreResult<StoreRecord>> {
   const conflicts = await readOpenConflicts(context, reference, captured.conflicts, { ...home, parent: captured.parent });
   if (conflicts.status === "refused") return conflicts;
-  const record = decodeRecord(context, reference, captured.object, captured.metadata, home.path, conflicts.result, undefined, { pointRead: true });
+  const record = decodeRecord(context, reference, captured.object, captured.stored, home.path, conflicts.result, undefined, { pointRead: true });
   return "reference" in record ? { status: "ok", result: record } : { status: "refused", refusal: { code: "record-malformed", class: "recoverable",
     reference, rule: record.condition, condition: record.condition, remedy: record.remedy } };
 }

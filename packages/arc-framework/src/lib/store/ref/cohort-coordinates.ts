@@ -90,7 +90,7 @@ function collectParent(context: RefBackendContext, state: RefViewState, referenc
   if (!entry) return { status: "ok", result: null };
   const object = state.objects.get(entry.oid);
   if (object?.type !== "blob") return unavailableCohort(namespace);
-  const content = readRefContent(context.registry["cohort/document"], object.bytes);
+  const content = readRefContent(context.registry["cohort/document"], object.bytes, object.oid);
   if ("condition" in content) return { status: "refused", refusal: { code: "record-malformed", class: "recoverable", reference,
     rule: "store.cohort-parent", condition: content.condition, remedy: recordDiagnostic(path, content).remedy } };
   const parent = stringField(content.fields, "parent");

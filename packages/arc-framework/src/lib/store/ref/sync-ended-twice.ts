@@ -7,6 +7,7 @@ import type { RefBackendContext } from "./context.js";
 import { readBatchObjects } from "./batch-read.js";
 import { readLifecycleFolders, refEndPublished, type RefEndPublished } from "./sync-lifecycle.js";
 import { lifecycleRefHeld } from "./sync-lifecycle-holds.js";
+import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
 import { observeTerminalEndedTwice } from "./sync-terminal-ended-twice.js";
 
 /** Inspect the final merged records, retaining publication as a separate requirement. */
@@ -48,6 +49,9 @@ async function publishedTerminalLineage(context: RefBackendContext, state: Reado
   const path = `lineage/${owner.uid}.json`, a = `${local}:${path}`, b = `${remote}:${path}`;
   const objects = await readBatchObjects(context, [a, b]), content = objects.get(a);
   if (!content || content.oid !== objects.get(b)?.oid) return false;
+  if (contentParseChannel.hasSubscribers && content.type === "blob") {
+    contentParseChannel.publish({ blobId: content.oid, check: "published-terminal-lineage", kept: false, session: null } satisfies ContentParseEvent);
+  }
   try {
     const parsed = LineageRecordSchema.safeParse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(content.bytes)));
     return parsed.success && parsed.data.kind !== "rename";

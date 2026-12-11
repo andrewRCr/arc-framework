@@ -53,7 +53,7 @@ export function selectEndedOwners(state: RefViewState, captured: CapturedArchive
     }
     const owner = OwnerIdentitySchema.safeParse({ ...folder.owner, name: prepared.metadata.slug });
     if (!owner.success) { diagnostics.push(archiveDiagnostic(history, false, state.saved)); continue; }
-    folders.push({ ...folder, entries: [...prepared.entries], metadata: prepared.metadata, owner: owner.data,
+    folders.push({ ...folder, entries: [...prepared.entries], metadata: prepared.metadata, metadataObject: undefined, owner: owner.data,
       placement: prepared.readPlacement ?? folder.placement });
   }
   return { folders, diagnostics };

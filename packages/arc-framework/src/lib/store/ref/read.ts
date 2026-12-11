@@ -14,7 +14,7 @@ import type { FamilyId } from "../catalog.js";
 import { FAMILY_REGISTRY } from "../registry.js";
 import { readBatchObjects, readRefTips, readRefTrees, type BatchObject, type RefTreeEntry } from "./batch-read.js";
 import { decodeRecord, decodeReference, matchesFamilyRef, refOwner, rootFamily, type RefRecordDecodeOptions } from "./codec.js";
-import { canonicalPrimaryKind, parseRefMetadata, readRefMetadata, type RefMetadata } from "./metadata.js";
+import { canonicalPrimaryKind, parseRefMetadata, readRefMetadata, type RecordMetadata, type RefMetadata } from "./metadata.js";
 import type { RefBackendContext } from "./context.js";
 import { saveCapturedManifest } from "./manifest.js";
 import { recordDiagnostic, archivedRecordDiagnostic } from "./content-read.js";
@@ -99,16 +99,16 @@ async function readBoundRecord(context: RefBackendContext, reference: RecordRefe
   const object = objects.get(recordQuery);
   const acquired = await readPointMetadata(context, reference, home, tip, objects.get(metadataQuery));
   if (acquired.status === "refused") return acquired;
-  const metadata = acquired.result;
+  const { metadata } = acquired.result;
   if (object?.type !== "blob") return refRecordAbsence(context, reference, home, tip);
   const owner = resolveCapturedOwner(context, reference, home, metadata, object);
   if (owner.status === "refused") return owner;
   reference = RecordReferenceSchema.parse({ ...reference, owner: owner.result });
-  return readBoundContent(context, reference, home, { object, metadata, conflicts: objects.get(conflictsQuery), parent: objects.get(parentQuery) });
+  return readBoundContent(context, reference, home, { object, stored: acquired.result, conflicts: objects.get(conflictsQuery), parent: objects.get(parentQuery) });
 }
 
 async function readPointMetadata(context: RefBackendContext, reference: RecordReference,
-  home: StoredRecordHome, tip: string, object: BatchObject | null | undefined): Promise<StoreResult<RefMetadata>> {
+  home: StoredRecordHome, tip: string, object: BatchObject | null | undefined): Promise<StoreResult<RecordMetadata>> {
   const resolvedMetadata = await resolveRefPointObject(context, { ref: home.ref, tip, path: home.metadataPath }, object);
   if (resolvedMetadata.kind === "missing") return { status: "refused", refusal: refObjectFault(home.ref, "missing", { reference }).refusal };
   if (resolvedMetadata.kind === "absent") return holdsNoRecord(home, resolvedMetadata.entries.map(({ path }) => path))
@@ -120,14 +120,14 @@ async function readPointMetadata(context: RefBackendContext, reference: RecordRe
     if (holdsNoRecord(home, entries.map(({ path }) => path))) return missing(reference);
     return { status: "refused", refusal: refObjectFault(home.ref, "unparseable").refusal };
   }
-  return { status: "ok", result: read.metadata };
+  return { status: "ok", result: read };
 }
 
 async function readBoundContent(context: RefBackendContext, reference: RecordReference, home: StoredRecordHome,
-  captured: { object: BatchObject; metadata: RefMetadata; conflicts: BatchObject | null | undefined; parent: BatchObject | null | undefined }): Promise<StoreResult<StoreRecord>> {
+  captured: { object: BatchObject; stored: RecordMetadata; conflicts: BatchObject | null | undefined; parent: BatchObject | null | undefined }): Promise<StoreResult<StoreRecord>> {
   const conflicts = await readOpenConflicts(context, reference, captured.conflicts, { ...home, parent: captured.parent });
   if (conflicts.status === "refused") return conflicts;
-  const record = decodeRecord(context, reference, captured.object, captured.metadata, home.path, conflicts.result, undefined, { pointRead: true });
+  const record = decodeRecord(context, reference, captured.object, captured.stored, home.path, conflicts.result, undefined, { pointRead: true });
   return "reference" in record ? { status: "ok", result: record } : { status: "refused", refusal: {
     code: "record-malformed", class: "recoverable", reference, rule: record.condition,
     condition: record.condition, remedy: record.remedy } };
@@ -254,7 +254,7 @@ function selectLiveListingTips(captured: ReadonlyMap<string, string>, input: Lis
 function decodeArchivedListing(context: RefBackendContext, input: ListInput, state: RefViewState): DecodedRecords {
   const ended = selectEndedOwners(state, captureArchivedFolders(state, input.family, input.owner ? [input.owner] : undefined));
   const decoded = ended.folders.map(folder => {
-    const group = decodeCapturedRef(context, input, folder.liveRef, folder.entries, state.objects, folder.metadata, undefined, folder.placement);
+    const group = decodeCapturedRef(context, input, folder.liveRef, folder.entries, state.objects, folder, undefined, folder.placement);
     return { records: group.records, diagnostics: group.diagnostics.map(diagnostic => archivedRecordDiagnostic(folder.ref, folder.root, diagnostic)) };
   });
   return { records: decoded.flatMap(group => group.records), diagnostics: [...ended.diagnostics, ...decoded.flatMap(group => group.diagnostics)],
@@ -280,7 +280,7 @@ interface DecodedRecords { records: StoreRecord[]; diagnostics: CapturedRefDiagn
 
 /** Decode one ref without observing live tips, with optional prepared metadata. */
 export function decodeCapturedRef(context: RefBackendContext, input: ListInput, ref: string,
-  entries: readonly RefTreeEntry[] | undefined, objects: ReadonlyMap<string, BatchObject | null>, metadataOverride?: RefMetadata, projectOwner?: OwnerIdentity,
+  entries: readonly RefTreeEntry[] | undefined, objects: ReadonlyMap<string, BatchObject | null>, metadataOverride?: RecordMetadata, projectOwner?: OwnerIdentity,
   placement?: ReadPlacement, options: RefRecordDecodeOptions = {}): DecodedRecords {
   if (!entries) return unreadableRef(ref);
   const records: StoreRecord[] = [];
@@ -288,12 +288,13 @@ export function decodeCapturedRef(context: RefBackendContext, input: ListInput, 
   const prototype = refPrototype(context, ref, input.family);
   const home = expandStoredPath(prototype, { registry: context.registry });
   if (holdsNoRecord(home, entries.map(({ path }) => path))) return { records, diagnostics };
-  const metadata = metadataOverride ?? capturedMetadata(home, entries, objects, options.saved ?? false);
-  if (!("formats" in metadata)) return metadata;
+  const stored = metadataOverride ?? capturedMetadata(home, entries, objects, options.saved ?? false);
+  if (!("metadata" in stored)) return stored;
+  const { metadata } = stored;
   const owner = projectOwner ?? refOwner(ref, input.family, metadata);
   for (const entry of entries) {
     if (entry.path === home.metadataPath || isManifestPath(home, entry.path)) continue;
-    const record = decodeCapturedEntry(context, input, owner, entry, objects.get(entry.oid), metadata, placement, options);
+    const record = decodeCapturedEntry(context, input, owner, entry, objects.get(entry.oid), stored, placement, options);
     if (!record) continue;
     if ("reference" in record) records.push(record); else diagnostics.push(record);
   }
@@ -303,10 +304,10 @@ export function decodeCapturedRef(context: RefBackendContext, input: ListInput, 
 
 /** Decode one entry; one of a kind the listing did not ask for is left unread, so its content reports nothing here. */
 function decodeCapturedEntry(context: RefBackendContext, input: ListInput, owner: OwnerIdentity, entry: RefTreeEntry,
-  object: BatchObject | null | undefined, metadata: RefMetadata, placement: ReadPlacement | undefined, options: RefRecordDecodeOptions): StoreRecord | CapturedRefDiagnostic | null {
+  object: BatchObject | null | undefined, stored: RecordMetadata, placement: ReadPlacement | undefined, options: RefRecordDecodeOptions): StoreRecord | CapturedRefDiagnostic | null {
   const { family } = input;
   if (entry.invalidName) return recordDiagnostic(entry.path, { kind: "malformed", condition: "The stored path is not valid UTF-8" }, options.saved);
-  const reference = decodeReference(context, owner, family, entry.path, metadata, object);
+  const reference = decodeReference(context, owner, family, entry.path, stored.metadata, object);
   if (!reference) return recordDiagnostic(entry.path, object?.type === "blob"
     ? { kind: "malformed", condition: "The stored path does not name an admitted record" }
     : { kind: "unreadable", condition: "The stored blob is not available locally" }, options.saved);
@@ -316,19 +317,19 @@ function decodeCapturedEntry(context: RefBackendContext, input: ListInput, owner
   if (object?.type !== "blob") return recordDiagnostic(entry.path, {
     kind: "unreadable", condition: "The stored blob is not available locally",
   }, options.saved);
-  const record = decodeRecord(context, reference, object, metadata, entry.path, [], placement, options);
+  const record = decodeRecord(context, reference, object, stored, entry.path, [], placement, options);
   if ("reference" in record) {
-    const invalid = checkProjectIdentity(reference, new TextDecoder().decode(object.bytes));
+    const invalid = checkProjectIdentity(reference, new TextDecoder().decode(object.bytes), object.oid);
     if (invalid) return recordDiagnostic(entry.path, { kind: "malformed", condition: invalid.condition }, options.saved);
   }
   return record;
 }
 
 function capturedMetadata(home: StoredRecordHome, entries: readonly RefTreeEntry[],
-  objects: ReadonlyMap<string, BatchObject | null>, saved: boolean): RefMetadata | DecodedRecords {
+  objects: ReadonlyMap<string, BatchObject | null>, saved: boolean): RecordMetadata | DecodedRecords {
   const entry = entries.find((candidate) => candidate.path === home.metadataPath);
   const read = readRefMetadata(home.ref, entry, objects);
-  if (read.kind === "parsed") return read.metadata;
+  if (read.kind === "parsed") return read;
   if (read.kind === "missing") return unreadableRef(home.ref,
     `The metadata blob at ${home.metadataPath} on ${home.ref} is unavailable locally.`);
   const foreign = read.kind === "absent" && entries.find((candidate) => /^metadata-[0-9a-f-]+\.json$/u.test(candidate.path)
@@ -403,7 +404,7 @@ export function readArchivedFolder(context: RefBackendContext, folder: ArchivedF
   const invalidKey = checkRefKey(reference, context.registry);
   if (invalidKey) return { status: "refused", refusal: invalidKey };
   const decoded = decodeCapturedRef(context, { family, kind: reference.kind, owner: reference.owner }, folder.liveRef,
-    folder.entries, objects, folder.metadata, undefined, folder.placement, { saved, pointRead: true });
+    folder.entries, objects, folder, undefined, folder.placement, { saved, pointRead: true });
   const conflictRefusal = decoded.conflictRefusals?.get(expandStoredPath(reference, { registry: context.registry }).path);
   if (conflictRefusal) return { status: "refused", refusal: conflictRefusal };
   const record = decoded.records.find(record => sameReference(record.reference, reference));

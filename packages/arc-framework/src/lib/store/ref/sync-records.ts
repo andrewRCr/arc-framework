@@ -281,5 +281,5 @@ function checkRecords(ref: string, metadata: RefMetadata, prior: IndexedRecord |
   const subject = next ?? prior;
   if (!subject) return [];
   return [{ reference: canonicalRecordReference(ref, metadata, subject.value.reference),
-    ...prior ? { prior: prior.value } : {}, ...next ? { next: next.value } : {} }];
+    ...prior ? { prior } : {}, ...next ? { next } : {} }];
 }

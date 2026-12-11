@@ -20,6 +20,7 @@ import type { KindId } from "../catalog.js";
 import type { KindDefinition } from "../registry.js";
 import { captureHistoricalNamespaces, type HistoricalNamespaceEvidence } from "./historical-namespace.js";
 import { refObjectFault } from "./object-fault.js";
+import { decodeChannel, type DecodeEvent } from "../diagnostics.js";
 import { missingHistoryRefs } from "./missing-history.js";
 
 /** Exact state at a commit before attaching the commit's provenance. */
@@ -60,7 +61,11 @@ export class HistoricalReadMemo {
   content(kind: KindId, definition: KindDefinition, object: BatchObject): ReturnType<typeof readRefContent> {
     const key = `${kind}\u0000${object.oid}`;
     let content = this.contents.get(key);
-    if (!content) { content = readRefContent({ ...definition, parser: null }, object.bytes); this.contents.set(key, content); }
+    if (!content) {
+      if (decodeChannel.hasSubscribers) decodeChannel.publish({ blobId: object.oid, kind, session: null } satisfies DecodeEvent);
+      content = readRefContent({ ...definition, parser: null }, object.bytes, undefined);
+      this.contents.set(key, content);
+    }
     return content;
   }
 }
