@@ -1,0 +1,165 @@
+findings:
+  - title: Whole-suite identification still leaves shard completeness to the records
+    severity: major
+    locus: "review-input/spec-after.md §4 Inputs and Proof"
+    evidence: >-
+      .github/workflows/full-portability.yml:45–83 and .github/workflows/ci.yml:911–952 bind shard indices
+      and totals to the matrix. PortabilityPort in packages/arc-framework/src/scripts/portability-verdict.ts:17–43,216–223
+      exposes workflow path and attempt-scoped job names and conclusions. The revised spec checks workflow identity
+      and rereads run_attempt. The records still supply the expected shard totals.
+    rationale: >-
+      The cause is a self-declared roster. One record claiming shard 1/1 on each platform can satisfy record consensus
+      even when the workflow expects 14 Windows shards and nine macOS shards. The latest job for a shard can also lack
+      a record while an older upload remains. Bind the roster to the workflow at the run head and each record to the
+      expected terminal job and attempt. This costs one roster read and comparison per check, with a retry when the
+      run changes or evidence is incomplete.
+    fails: "Partial closure of the shard finding, D9 evidence completeness and fail-closed handling."
+
+  - title: A missing earlier archive can still be observable evidence loss
+    severity: major
+    locus: "review-input/spec-after.md §4 Inputs and Stated limits"
+    evidence: >-
+      .github/actions/full-portability-shard/action.yml:64–71 makes the attempt-named upload the final step, with
+      if-no-files-found set to error. PortabilityPort reads attempt-specific job conclusions separately from the
+      run-wide archive listing. Each supplied run has 14 Windows and nine macOS shard archives, all from attempt 1.
+    rationale: >-
+      The cause is treating any absent archive as unobservable. An earlier successful shard job supplies evidence
+      that upload succeeded. If its expected archive is absent, reread the listing and require evidence before
+      relying on a later pass. The extra read applies only to missing archives with positive upload evidence.
+      Where there is no evidence that an archive was ever written, the original result can be lost permanently.
+      A recurrence supplies evidence of a later failure. The supplied archives establish no frequency for that
+      loss on reruns.
+    fails: "Partial closure of the earlier-attempt finding and the loss, frequency and closure requirements."
+
+  - title: The empty-error rule still drops a hook failure beside a failed child
+    severity: major
+    locus: "review-input/spec-after.md §§3–4, failed state with no recorded error"
+    evidence: >-
+      In locked @vitest/runner 4.1.12, runSuite executes afterAll even after a child fails. A probe of failTask
+      and hasFailed produced the same failed suite state and empty public error list for a listed failed child
+      alone and for that child plus afterAll throwing AggregateError([]). Section 3 explicitly records states
+      only for tests.
+    rationale: >-
+      The cause is inferring that a child's failure explains an empty parent failure. The new rule adds no error
+      for the independent afterAll failure in the probe. Distinguish direct failures at the runner boundary or state
+      the observation limit with its loss, frequency and route to closure. Exercise the failed-child case in the
+      proof. The synthetic empty error also needs an explicit rule for listing, since §2 requires text for hook
+      entries and §4 promises an entry line.
+    fails: "Partial closure of the empty-payload finding, propagation into the record and Goal 2."
+
+  - title: The landing criterion omits the intentional timeout exception
+    severity: minor
+    locus: "review-input/spec-after.md §4 A time limit and Proof, Success Criterion 2"
+    evidence: >-
+      __tests__/e2e/anchored-sequence.e2e.test.ts:18–31 reads the returned timeout flag, captured output and
+      elapsed time. The case passed on both hosts in all three supplied runs. Section 4 preserves that result
+      on request. Success Criterion 2 still requires each kind of helper to hand back TestTimeLimitError at its limit.
+    rationale: >-
+      The cause is the unconditional acceptance wording left after the opt-in was added. Section 4 gives the build
+      an explicit exception and proof. This is a correction for the spec and build. Qualify the typed-error
+      requirement for default callers and carry the requested-result proof into the landing criterion.
+    fails: "Propagation of the deliberate-timeout exception and the draft's whole-suite success signal."
+
+  - title: Counted timeout entries still fail to identify the diagnosed timer
+    severity: major
+    locus: "review-input/spec-after.md §§2, 4 and 9, matching after the time-limit handoff"
+    evidence: >-
+      In locked @vitest/runner 4.1.12, makeTimeoutError identifies the broad Hook or Test kind and duration.
+      runSuite appends beforeAll and afterAll errors under the same suite. A probe of makeTimeoutError matched
+      both 10,000 ms and 20,000 ms hook timeouts with the proposed text. Section 3 retains names, messages and
+      causes without a hook or timer identity field.
+    rationale: >-
+      The cause is using a message substring as timer identity. A hang entry for one suite hook matches a newly
+      hanging hook in the same suite. An ordinary capture can also match if it shares the substring. Section 4
+      classifies wrapped helper timeouts through their causes, while §9 leaves that lookup implicit. Match the
+      diagnosed timer or state the loss, frequency and route to closure for indistinguishable hooks. Carry the
+      counted mode through the schema, proof and §11's conclusion wording.
+    fails: "Partial closure of the hang-identity finding, D2 and propagation."
+
+  - title: An unmatched entry can be treated as fixed without observing its failure site
+    severity: major
+    locus: "review-input/spec-after.md §§2, 4, 8 and 9, entry retirement"
+    evidence: >-
+      Section 2 equates absence of matching text with a case pass, while §9 says a timeout never clears the
+      entry. Vitest's JsonReporter.onTestRunEnd omits nested suite errors and every file error after the first.
+      The named-file job in .github/workflows/ci.yml:1030–1063 uploads that JSON as its only structured case evidence.
+    rationale: >-
+      The cause is treating a negative text search as evidence that the affected code ran and passed. A timeout,
+      earlier failure or omitted hook error can leave the old text absent while the original failure remains.
+      Retirement requires evidence that the run reached the affected behavior. Name the evidence a named-file
+      run must supply and keep unmatched as an observation until that proof exists.
+    fails: "Partial closure of entry retirement, propagation into per-file verification and D2."
+
+  - title: The bootstrap can still discard a moved failure
+    severity: major
+    locus: "review-input/spec-after.md §7 The first list"
+    evidence: >-
+      The hosted reports yield 1,149 Windows failure keys before intersecting with the latest run and 1,080
+      after. Git history accounts for the four excluded keys whose files survive at b4ba075a72 as removed
+      definitions. Commit 67c03c2fb0 demonstrates another case by moving an unchanged test file from
+      e2e/store-import-personal-batch.e2e.test.ts to integration/store-ref-import-personal-batch.test.ts.
+      The JSON report keys its observations to the file path.
+    rationale: >-
+      The cause is limiting the disappearance read to cases whose old file still exists. A renamed file can
+      contain the same failing test even when its first observation at the new path is a timeout. Require a source
+      and selection reread for unexplained missing keys, including removed paths. Hold ambiguous cases for evidence
+      at the changed head. The cost is confined to missing keys in the one-time bootstrap.
+    fails: "Partial closure of the membership finding and fail-closed handling of Git history."
+
+  - title: The historical baseline still claims evidence the supplied reports omit
+    severity: minor
+    locus: "review-input/spec-after.md §2 Errors outside any file and §7 The first list"
+    evidence: >-
+      Vitest 4.1.12 JsonReporter.onTestRunEnd serializes each test's failure messages and the first file-error
+      message. It has no suite-error or unhandled-error payload. The supplied nightly artifacts use that schema
+      and contain no nightly job logs. Section 7 also promises red on recurrence, although §4 reports an error
+      following a time limit without making it red.
+    rationale: >-
+      The cause is claiming more than the historical reports and future check can show. This is a correction for
+      the spec and build. Cite the nightly logs if used, state that omitted historical errors have unknown
+      incidence, and apply §4's existing rule to any that reappear in a landing or later record.
+    fails: "Partial closure of the historical baseline finding and behavioral grounding."
+
+  - title: The bootstrap count labels distinct keys as individual tests
+    severity: minor
+    locus: "review-input/spec-after.md Introduction, A list built today, and §2 Distinct names"
+    evidence: >-
+      The bootstrap probe over the three supplied reports reproduces 1,080 distinct Windows file-and-name keys
+      after the latest-report intersection. Three included keys represent four, four and two failing occurrences
+      respectively in every measured run. They are precisely the groups that §2 requires the build to rename.
+    rationale: >-
+      The cause is counting historical title keys before splitting them into distinct tests. The same sample
+      contains 1,087 test occurrences before other list adjustments. This is a correction for the spec and build.
+      The bootstrap and rename decisions still apply.
+    fails: "Behavioral grounding and propagation of the first-list count."
+
+  - title: One blanket store-write claim survives the multiline correction
+    severity: minor
+    locus: "review-input/spec-after.md §6 A faked git and the store, final sentence"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/write-commits.ts:58–62 passes the multiline structured message
+      to git commit-tree through createExecaGitExec. The Windows probe in
+      review-input/prototype/windows-logs/probe1.log demonstrates execa's newline refusal for .cmd.
+      src/lib/store/ref/forwarding-record.ts:55–58 passes the single-line message Record project state forwarding.
+    rationale: >-
+      The cause is extending the refusal of one argument form to every store write. This is a correction for
+      the spec and build. Keep the delivery-position-suite probe and describe the affected structured-write path.
+    fails: "Partial propagation of the multiline Git correction."
+
+withstood:
+  - >-
+    The kept-version diff changes a passage for each of the eleven approved fixes. It carries unmatched-entry
+    reporting to the summary, proof and landing criterion, and has no delta to the repeated-skip comparison.
+  - >-
+    The requested result preserves the anchored-sequence timeout flag, captured output and elapsed-time
+    assertions. The separate release-commit timeout test already expects a rejection with its existing message.
+  - >-
+    The review-case fallback now agrees with §§1 and 6. review-fan-out-lifecycle.test.ts:901–912 and
+    review-status-base-movement.test.ts:329–335 exercise the colon-joined PATH pattern that the shared migration
+    addresses.
+  - >-
+    Keeping the directory stem distinguishes the same case's arc-prepared-copy and arc-test EBUSY errors in
+    run 48028489830, Windows shard 8. removeGitBackedDir retains the directory path in its message, and
+    copyPreparedRepository creates the arc-prepared-copy stem that the landing gate needs.
+
+verdict: "Andrew, round 2 closes several findings and leaves material gaps in shard evidence, failure matching and bootstrap coverage. Independent runner at fold scope. Supplied unit notes, inbound entry and capture extract read. No session-context or working-memory files loaded."
