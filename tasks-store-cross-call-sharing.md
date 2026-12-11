@@ -101,17 +101,12 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - Tests: `store-cli-measurement.e2e.test.ts`.
 
     - `[ ]` **1.3.b Compare the counts with the bounds table**
-        - The table sits beside `projectionPerformanceBounds`, keyed by command, case, store size and, for time,
-          platform. It also names each kind whose results are not kept. It starts with no row and no kind named.
-        - The comparison is a pure function over the measured counts, so its rules are tested without a fixture.
-        - Build `test-first` (one behavior at a time):
-            - a count above its row fails, and so does one below it, naming the command, the store size, the count and
-              its row
-            - starts that differ between the two sizes fail even where each meets its own row
-            - one key decoded or parsed twice in one session fails; the same key in two sessions, or outside any, does
-              not
-            - a repeated decode or parse of a kind the table names as not kept passes, and a parse reported as not kept
-              of any other kind fails
+        - `storeLatencyBounds` (`projection/latency-bounds.ts`) keys rows by command, case (`caught-up`, `long-idle`)
+          and size, each row holding exact counts and per-platform median bounds, and lists `notKeptKinds`; both start
+          empty. `compareStoreLatencyCounts` returns every failure as data: a count off its row, starts that differ
+          from the other size's, a key repeated in one session, and a session parse not kept. A case with no count row
+          returns none.
+        - Tests: `unit/lib/store/projection/latency-bounds.test.ts`.
 
     - `[ ]` **1.3.c Measure every command at both sizes**
         - The nine cases of § 1.4 run in the current unit's checkout at each size, and the long-idle `arc status --json`
