@@ -99,10 +99,6 @@ A timing miss on that run holds the landing like any other red result: it gets t
 measurement run and attests nothing for verification. The per-file queue (§ 8) then runs, and its last Errand
 verifies Goal 1.
 
-`naming-conventions` renames lines in a dozen shared-cause test files. Neither unit waits: whichever lands second merges
-`main` in and resolves conflicts, listed tests it renames included. If this unit lands second, its landing run is at
-the merged head.
-
 ### 2. The known-failures list
 
 `packages/arc-framework/portability-known-failures.json`, beside `eslint-suppressions.json` and outside the published
@@ -181,8 +177,10 @@ wraps a rejection in an `AssertionError` whose `cause` is the original.
 
 `npm run -s portability:check -- <run-id>`, a new script beside `portability-verdict` (`src/scripts/`), reading runs
 through the same GitHub API port (`PortabilityPort`, `src/scripts/portability-verdict.ts`). It reads the list at the
-run's head commit, where the run's own check job runs, so a run's result uses that commit's list and rule. It reads
-whole-suite runs only, `full-portability.yml` or `ci.yml` with `run_full_portability_pair`, and refuses any other run.
+run's head commit. A run's result is its own check job's, which runs at that commit, so it uses that commit's list and
+rule. Run by hand from another commit, the check applies that commit's rule to the list at the run's head, and its
+summary names both commits. It reads whole-suite runs only, `full-portability.yml` or `ci.yml` with
+`run_full_portability_pair`, and refuses any other run.
 
 **Inputs.** For every attempt of the run, the shard jobs and their artifacts (`reportArtifact`'s naming,
 `src/lib/portability-verdict/reports.ts`). For each of Windows and macOS, the records of the shards' last attempts must
@@ -235,7 +233,7 @@ Cases flip between nights: six did on 12-10.
 **The summary** goes to standard output and, in a workflow, to the job summary. It gives:
 
 - totals of failures, time limits and entries, so a green run never reads as a suite with no failures;
-- each red error, with a ready-to-paste entry line;
+- each red error, with a ready-to-paste entry line where an entry can cover it, and otherwise what must be fixed;
 - listed cases that passed, unmatched entries, and gone entries;
 - every error recorded after a time limit, grouped by its message with paths and numbers masked, keeping a temporary
   directory's name stem such as `arc-prepared-copy-` or `arc-test-`, naming each test in a group (about fifteen groups
@@ -456,12 +454,13 @@ limit is a failure across the three nightlies before the list's commit, and that
 test the latest does not collect, in a file that still exists, is read first: it is listed unless its definition is
 gone. Cases that straddle a time limit and a failure in either order are on it. Older nightlies have no record, so this
 one-off build reads their JSON reports; it is not kept. In those reports a time limit is a first error that begins
-`Error: STACK_TRACE_ERROR`, as they print Vitest's limit, or that names a helper's limit (`Writer exceeded`,
-`timed out`); an ambiguous one, such as an assertion that mentions "timed out", is read against its source. The check
-never uses this reading. Those reports hold each test's errors and a file's first error,
-but no suite's, so a suite's errors and a file's later errors join from the landing run's record. One that does not
-recur there is not listed, and is read like any new failure if it returns. Each entry takes the cause § 6's rules
-select. The landing run then reads the list through the check, and any red error it shows is read and fixed or listed.
+`Error: STACK_TRACE_ERROR`, as a test's failure messages print Vitest's limit, or that begins one of Vitest's limit
+messages in § 4, as a file's message prints it, or that names a helper's limit (`Writer exceeded`, `timed out`); an
+ambiguous one, such as an assertion that mentions "timed out", is read against its source. The check never uses this
+reading. Those reports hold each test's errors and a file's first error, but no suite's, so a suite's errors and a
+file's later errors join from the landing run's record. One that does not recur there is not listed, and is read like
+any new failure if it returns. Each entry takes the cause § 6's rules select. The landing run then reads the list
+through the check, and any red error it shows is read and fixed or listed.
 
 Held Errand capture `ff895b95`, running the other anchored E2E files on Windows, is folded here: the nightly runs them,
 and their failures are on the first list.
@@ -525,13 +524,12 @@ never clears this unit's work.
 - **The check reports time limits** and does not count them, through Goal 1's three nights. Counting them is the
   verification Errand's last change, after those nights and once that unit's derived limits have landed. From then on a
   time-limit case's first error needs an entry, and the errors after it stay with the case and are reported as now. The
-  change adds an entry field, `hang`, which the list's unit test accepts only on a capture's entry with `text`, set for
-  a diagnosed hang. A time limit is covered only by a `hang` entry on its case whose `text` the limit's message
-  contains, and a `hang` entry covers nothing else. A hang's `text` is the part of its limit's message that does not
-  change with the limit's value (`Test timed out in`, `Hook timed out in`), so neither another capture's `text` nor a
-  child's stderr that a helper's limit message carries excuses a new limit. The same change updates the rule file's
-  sentence (§ 11) to say time limits count. If the derived limits have not landed, the Errand leaves the change as a
-  personal Errand capture that waits on them.
+  change adds an entry field, `hang`, which the list's unit test accepts only on a capture's entry, set for a diagnosed
+  hang. A time limit is covered only by a `hang` entry on its case for the same timer, and a `hang` entry covers nothing
+  else, so neither another capture nor text a limit's message carries from a process's output excuses a different limit.
+  The change sets how an entry names its timer. The same change updates the rule file's sentence (§ 11) to say time
+  limits count. If the derived limits have not landed, the Errand leaves the change as a personal Errand capture that
+  waits on them.
 - **Hangs come here.** That unit runs the nightly once with every limit lifted by a large factor. A case that still does
   not finish is a hang, a defect, with an entry on the list. While this unit is open it comes to this unit's inbound
   list; after landing, to the per-file queue; after the verification Errand closes, to a personal capture ranked by
@@ -558,8 +556,7 @@ A case takes a named skip only if the denial also fails on the hosted runner, wh
 `DEV-RULES.PROJECT` § Test execution says each completed `Full portability` run's conclusion records whether its
 commit passes. After this unit it records whether the commit has a non-timeout failure the known-failures list does not
 hold, or a failing timing suite, or that the run could not reach a verdict. That sentence changes in this unit's pull
-request. Under the Owner's rule, edits to the rule files go through `naming-conventions`' session before commit while
-its sweep is unlanded.
+request.
 
 ### 12. Boundary and ADRs
 
@@ -663,10 +660,10 @@ its sweep is unlanded.
   recurs, and the check reads it then.
 - **A timing job that passes on rerun** counts as passed. Loss: one noisy night. Frequency: none failed in the three
   nights. Route: its next failure shows.
-- **A test both hosted platforms filter out** runs on Linux only, and § 8's skip comparison does not show it. Loss: a
-  Windows or macOS failure in it goes unseen. Frequency: Linux-only tests exist today, such as `check-runner-local`,
-  `check-runner-key-material` and `dev-build-rerun`; how often a new one appears is unknown. Route: the review of the
-  change that adds one, which reads its platform condition.
+- **A test both hosted platforms leave out before collection** runs on Linux only, and § 8's skip comparison does not
+  show it, since neither platform's report names it; a test both platforms skip is collected, and shows. Loss: a Windows
+  or macOS failure in it goes unseen. Frequency: unknown. Route: the review of the change that adds one, which reads its
+  platform condition.
 
 ## Success Criteria
 
