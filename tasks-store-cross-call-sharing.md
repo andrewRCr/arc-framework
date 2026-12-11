@@ -63,17 +63,14 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - Tests: `store-ref-projection-lifecycle-fixture.test.ts` (integration, reduced counts).
 
     - `[ ]` **1.2.b Seed the live workload**
-        - Live units: at least 60 distinct dependency names, each a former name of a live unit or the name of an ended
-          unit. Each former name sits on an edge that changes its unit's depth or readiness.
-        - The current unit: a cohort, a task list, notes, and at least 800 distinct slug-shaped words across its
-          records, some of them former names and some names of ended units.
-        - The person: working memory whose prose names a renamed unit, for Phase 4's report. No inbox entry's
-          `WU_Target` names one: the agenda would stop at the repair it offers (`compileUserReferences`), before its
-          freshness note. Entries are seeded in the personal, current unit's and project lists, each list saved.
-        - Build `test-first` (one behavior at a time):
-            - no dependency name is a live unit's current name, and the distinct names and words reach their counts
-            - resolving a seeded former name changes the depth or readiness that `arc status --project` derives
-            - each of the three lists reads back with its entries
+        - `ref-projection-timing-workload.ts` authors the workload with the store's own writes while targets are live,
+          then clones it with derived IDs into both sizes: 120 edges over 62 distinct names (the 60 renamed units'
+          former names and two ended units'). Each renamed target depends on an ended unit, so resolving its former name
+          moves its dependent a band deeper, and each such edge carries `dependency-retired`.
+        - `timing-active-0000` is the current unit: a cohort, an open task, notes with 805 distinct slug-shaped words,
+          and a saved inbound capture. One personal and one project capture are saved, and working memory names a
+          renamed unit, which the reconcile reports as an advisory with no apply action.
+        - Tests: `store-ref-projection-workload-fixture.test.ts` (integration, reduced counts).
 
     - `[ ]` **1.2.c Link the checkouts and remotes**
         - One local repository serves as the state remote (role `push`, the same refs as the store) and as `origin`. It
