@@ -161,18 +161,11 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           failed run kept its measurements.
 
     - `[ ]` **1.5.b Time the nine commands**
-        - Each case runs the built CLI in the small fixture's unit checkout: one warm-up, then the file's 11 samples,
-          with no Git trace and a subscriber to the projection-start and pull channels only, so the decode and parse
-          channels have none and do no work. The medians join `projection-timing.json`.
-        - No command has a bound yet. The large store's cases join in 6.3, once session start no longer grows with the
-          store.
-        - Each sample shows its projection start and, in the two session-start commands, its pull, as 1.4.a requires,
-          and passes 1.4.b's and 1.4.c's checks of its output once its clock stops, so a sample that skipped a part
-          fails its case and sets no bound.
-        - Build `test-first` (one behavior at a time):
-            - a sample whose projection start is skipped fails its case
-            - a session-start sample with its remote sync turned off fails its case
-            - a sample whose freshness note reports itself unavailable fails its case
+        - The timing file times each caught-up command in a test of its own: one warm-up, then 11 samples with no Git
+          trace and a subscriber to the projection-start and pull channels only, each passing the counts file's checks
+          (`helpers/store/cli-invocations.ts`) once its clock stops. Medians join `projection-timing.json` (`commands`).
+        - `createSmallProjectionTimingTemplate` builds the smaller store alone, for this file and the evidence suite.
+        - Tests: a held projection lock, remote sync off, and a freshness note that cannot compare, each failing a sample.
 
 ### `[ ]` **1.6 Run the timing files on hosted Linux — § 1.6**
 
