@@ -132,8 +132,8 @@ An **entry** is one known failure on one platform:
   entries and can carry two causes.
 - **Distinct names.** A listed test has a name of its own in its file. The tests that share one are renamed in this
   unit: `rename-reference-sweep`'s "rewrites the registered spec basename-bound identity H1" (four) and "…tasks…" (two),
-  and `view/artifact`'s "bare view selects the furthest present artifact" (four). A later test that takes a listed
-  name turns the check red (§ 4).
+  and `view/artifact`'s "bare view selects the furthest present artifact" (four). A later test in the same file
+  that takes a listed name turns the check red (§ 4).
 - **Errors outside any file** — Vitest's unhandled errors and the runner's own (§ 3) — cannot be listed. Each is red
   until fixed. Loss: a product defect that shows only as an unhandled error holds the nightly red until it is fixed.
   The two measured nightlies' job logs show none.
@@ -220,9 +220,9 @@ unit changes only what they hand back.
 record belongs to an entry or to a time-limit case. A failed test, suite or file with no recorded error and no failed
 child counts as one error with an empty message; a suite or file whose only failure is a failing child adds none.
 Only a test's entry without `text` covers an empty message, so a suite or file failing this way is red until fixed.
-Anything else is red: an error no entry covers, an entry's error missing its `text`, a listed name that more than one
-collected test carries in one record, which the summary names, an error outside any file, a missing or unreadable
-record, a missing shard.
+Anything else is red: an error no entry covers, an entry's error missing its `text`, a listed test whose file and name
+more than one collected test in one record carries, which the summary names, an error outside any file, a missing or
+unreadable record, a missing shard.
 
 **It reports, and stays green, for:**
 
@@ -256,7 +256,7 @@ Cases flip between nights: six did on 12-10.
       after its tests pass;
     - a listed test whose error lacks the entry's `text`;
     - a suite or file error;
-    - a listed name that two collected tests share;
+    - a listed name that two collected tests in one file share;
     - an unhandled or runner error;
     - a missing last-attempt record, an unreadable one, a missing shard, and records that disagree on `n`;
     - an unlisted failure in an earlier attempt.
