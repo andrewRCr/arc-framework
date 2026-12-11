@@ -130,12 +130,13 @@ An **entry** is one known failure on one platform:
   and `view/artifact`'s "bare view selects the furthest present artifact" (four).
 - **Errors outside any file** — Vitest's unhandled errors and the runner's own (§ 3) — cannot be listed. Each is red
   until fixed. Loss: a product defect that shows only as an unhandled error holds the nightly red until it is fixed.
-  Two measured nightlies had none.
+  The two measured nightlies' job logs show none.
 - **An entry joins, or changes cause,** only in a reviewed change that shows the failure. After this unit lands, a new
   entry needs a capture or a queued Errand behind it.
 - **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix, three
-  consecutive nightlies where it passed without one, a platform skip § 10 allows, or a deleted test. Whoever removes or
-  moves an entry first reads the case's current failure.
+  consecutive nightlies where it passed without one, a platform skip § 10 allows, or a deleted test. For an entry with
+  `text`, its case passing means that no error of the case contains that `text`, so one of several entries on a case
+  leaves when its own error is gone. Whoever removes or moves an entry first reads the case's current failure.
 - **A listed case that times out in the run meant to prove its fix** gets one more named-file run on that platform,
   from a throwaway branch that raises every limit on the case tenfold (two limits can be equal). A pass proves the fix
   and removes the entry. Reaching a raised limit is a hang: a defect, and the entry stays for the per-file queue. Any
@@ -174,14 +175,16 @@ wraps a rejection in an `AssertionError` whose `cause` is the original.
 
 `npm run -s portability:check -- <run-id>`, a new script beside `portability-verdict` (`src/scripts/`), reading runs
 through the same GitHub API port (`PortabilityPort`, `src/scripts/portability-verdict.ts`). It reads the list at the
-run's head commit, so it gives the same answer wherever it runs.
+run's head commit, so it gives the same answer wherever it runs. It reads whole-suite runs only, `full-portability.yml`
+or `ci.yml` with `run_full_portability_pair`, and refuses any other run.
 
 **Inputs.** For every attempt of the run, the shard jobs and their artifacts (`reportArtifact`'s naming,
 `src/lib/portability-verdict/reports.ts`). For each of Windows and macOS, the records of the shards' last attempts must
 agree on `n` and cover every shard from 1 to `n`; a platform with no record is red. The check gives no result on a run
-whose shard jobs have not all finished; it is run again once they have. Earlier attempts' records are read too, so an
-unlisted failure stays red after a passing rerun until it is read, then fixed or listed. An earlier attempt without a
-record is not required (§ Stated limits).
+whose shard jobs have not all finished; it is run again once they have. It reads the run's attempt before and after its
+other reads, and reads again if the attempt changed. Earlier attempts' records are read too, so an unlisted failure
+stays red after a passing rerun until it is read, then fixed or listed. An earlier attempt whose archive holds no record
+is red; one with no archive at all is not required (§ Stated limits).
 
 **A time limit.** A test, suite or file is a time-limit case when its first recorded error is one of:
 
@@ -189,8 +192,10 @@ record is not required (§ Stated limits).
 - an error named `TestTimeLimitError`, at the top or anywhere along the `cause` chain.
 
 `TestTimeLimitError` is a new class in `__tests__/helpers/`. When a test helper's own limit ends a process, the helper
-throws or rejects with it, keeping its message. It never returns a result for a limit, since a returned result cannot
-carry the error into the record. Every promise a helper returns rejects with the same first terminal reason: a failure
+throws or rejects with it, keeping its message. It returns a time-limit result only to a caller that asks for one,
+because the limit is what that test checks, as `anchored-sequence.e2e` does with `runArcAnchoredSequence`'s `timedOut`.
+Otherwise it never returns a result for a limit, since a returned result cannot carry the error into the record. Every
+promise a helper returns rejects with the same first terminal reason: a failure
 the process showed before the limit, such as an exit or a malformed report, or else the limit. The sites include:
 
 - `runCli` (`helpers/run-cli.ts`) and `runScript` (`helpers/run-script.ts`);
@@ -205,15 +210,15 @@ only mentions "timed out" stays a failure. `test-suite-contention-hardening` cha
 unit changes only what they hand back.
 
 **The rule.** The run is green only when every record required above is present and readable, and every error in every
-record belongs to an entry or to a time-limit case. A failed test with no recorded error counts as one error with an
-empty message; a suite or file whose only failure is a failing child adds none. Anything else is red: an error no entry
-covers, an entry's error missing its `text`, an error outside any file, a missing or unreadable record, a missing
-shard.
+record belongs to an entry or to a time-limit case. A failed test, suite or file with no recorded error and no failed
+child counts as one error with an empty message; a suite or file whose only failure is a failing child adds none.
+Anything else is red: an error no entry covers, an entry's error missing its `text`, an error outside any file, a
+missing or unreadable record, a missing shard.
 
 **It reports, and stays green, for:**
 
 - time-limit cases (§ 9);
-- a listed case that passed;
+- a listed case that passed, or an entry with `text` that no error of its still-failing case contains;
 - an entry whose test is gone, i.e. no record of that platform names it.
 
 Cases flip between nights: six did on 12-10.
@@ -222,9 +227,10 @@ Cases flip between nights: six did on 12-10.
 
 - totals of failures, time limits and entries, so a green run never reads as a suite with no failures;
 - each red error, with a ready-to-paste entry line;
-- listed cases that passed, and gone entries;
-- every error recorded after a time limit, grouped by its message with paths and numbers masked, naming each test in a
-  group (about fifteen groups a night).
+- listed cases that passed, unmatched entries, and gone entries;
+- every error recorded after a time limit, grouped by its message with paths and numbers masked, keeping a temporary
+  directory's name stem such as `arc-prepared-copy-` or `arc-test-`, naming each test in a group (about fifteen groups
+  a night).
 
 **Proof.** Three layers of tests:
 
@@ -233,9 +239,10 @@ Cases flip between nights: six did on 12-10.
   runner diagnostic, a close error, a thrown run, and a passing run whose lease release fails. A nested run that a
   fixture test starts leaves no record.
 - **The helpers:** each kind of site hands back `TestTimeLimitError` at its limit, including the ref writer's limit
-  before `READY`; a malformed report followed by the limit gives the malformed report.
+  before `READY`; a malformed report followed by the limit gives the malformed report; `anchored-sequence.e2e`'s
+  assertions on a requested time-limit result still run.
 - **The rule:** unit tests over constructed records show each kind turning the check red beside a listed failure:
-    - an unlisted test error, and a failed test with no recorded error;
+    - an unlisted test error, and a failed test or hook with no recorded error;
     - a listed test whose error lacks the entry's `text`;
     - a suite or file error;
     - an unhandled or runner error;
@@ -243,7 +250,8 @@ Cases flip between nights: six did on 12-10.
     - an unlisted failure in an earlier attempt.
 
   The same tests show what stays green: a failure whose first error is a limit, including one nested in a `cause` or
-  wrapped by `.resolves` (its later errors appear in the summary), a listed case that passed, and a gone entry.
+  wrapped by `.resolves` (its later errors appear in the summary), a listed case that passed, an unmatched entry, and a
+  gone entry.
 
 ### 5. Workflow changes
 
@@ -306,14 +314,13 @@ order:
 - **Why `.cmd` resolves:** the product starts `gh` and `git` through execa, whose lookup reads `PATHEXT` and runs a
   `.cmd` safely (`gitExecutable`, `src/lib/git/executable.mjs`, follows the same lookup). On the desktop, a `.cmd` fake
   kept arguments with spaces, quotes, `%PATH%` and `&|^` intact.
-- **A faked `git` and the store:** every store write passes a multi-line message to `git commit-tree`
-  (`commitRefTreeOid`, `src/lib/store/ref/write-commits.ts`) through execa, which refuses a line break to a `.cmd`. A
-  test whose fake `git` is on the product's `PATH` while the product writes the store may fail on Windows for that
-  reason. Nothing has shown it yet: `session-init.e2e` already puts a `git.cmd` first on `PATH` on Windows, and its
-  failures there are time limits. The build checks it first on `delivery-position-suite`, whose fake `git` comes first
-  on the CLI's `PATH`. A case that
-  fails this way is the product's, since ARC cannot write its store when `git` resolves to a `.cmd`: it is captured
-  and listed under the capture, and the `.cmd` design stands.
+- **A faked `git` and the store:** a store write's structured commit message is multi-line and reaches
+  `git commit-tree` (`commitRefTreeOid`, `src/lib/store/ref/write-commits.ts`) through execa, which refuses a line
+  break to a `.cmd`. A test whose fake `git` is on the product's `PATH` while the product writes the store may fail on
+  Windows for that reason. Nothing has shown it yet: `session-init.e2e` already puts a `git.cmd` first on `PATH` on
+  Windows, and its failures there are time limits. The build checks it first on `delivery-position-suite`, whose fake
+  `git` comes first on the CLI's `PATH`. A case that fails this way is the product's, since ARC cannot write its store
+  when `git` resolves to a `.cmd`: it is captured and listed under the capture, and the `.cmd` design stands.
 - **Reach includes tests that pass today.** On Windows today the fake never runs and the real program answers. In the
   prototype, where the fakes ran, seven `delivery-position.test.ts` cases that pass on the nightly failed; their cause
   was not traced. The landing run covers them.
@@ -426,12 +433,13 @@ written as `..\..\.arc\…`, and `constitution.test.ts`'s `.arc\system\rules\…
 ### 7. The first list
 
 The first list takes every test, and every hook or file failing outside a test, whose latest result other than a time
-limit is a failure across the three nightlies before the list's commit, and that the latest of them still collects.
-Cases that straddle a time limit and a failure in either order are on it. Older nightlies have no record, so this
+limit is a failure across the three nightlies before the list's commit, and that the latest of them still collects. A
+test the latest does not collect, in a file that still exists, is read first: it is listed unless its definition is
+gone. Cases that straddle a time limit and a failure in either order are on it. Older nightlies have no record, so this
 one-off build reads their JSON reports; it is not kept. Those reports hold each test's errors and a file's first error,
-but no suite's, so a hook failing inside a `describe` block joins from the landing run's record. Each entry takes the
-cause § 6's rules select. The landing run then reads the list through the check, and any red error it shows is read and
-fixed or listed.
+but no suite's, so a suite's errors and a file's later errors join from the landing run's record. One that does not
+recur there is not listed, and turns the nightly red if it returns. Each entry takes the cause § 6's rules select. The
+landing run then reads the list through the check, and any red error it shows is read and fixed or listed.
 
 Held Errand capture `ff895b95`, running the other anchored E2E files on Windows, is folded here: the nightly runs them,
 and their failures are on the first list.
@@ -495,9 +503,11 @@ never clears this unit's work.
 - **The check reports time limits** and does not count them, through Goal 1's three nights. Counting them is the
   verification Errand's last change, after those nights and once that unit's derived limits have landed. From then on a
   time-limit case's first error needs an entry like any other error, and the errors after it stay with the case and
-  are reported as now. A hang's entry is a capture whose `text` is its limit's message, so a capture for another
-  defect does not excuse a new limit. If the derived limits have not landed, the Errand leaves the change as a personal
-  Errand capture that waits on them.
+  are reported as now. Only an entry whose `text` the limit's message contains covers a time limit; an entry without
+  `text` does not. A hang's entry is a capture whose `text` is the part of its limit's message that does not change
+  with the limit's value (`Test timed out in`, `Hook timed out in`), so a capture for another defect does not excuse a
+  new limit. If the derived limits have not landed, the Errand leaves the change as a personal Errand capture that
+  waits on them.
 - **Hangs come here.** That unit runs the nightly once with every limit lifted by a large factor. A case that still does
   not finish is a hang, a defect, with an entry on the list. While this unit is open it comes to this unit's inbound
   list; after landing, to the per-file queue; after the verification Errand closes, to a personal capture ranked by
@@ -561,9 +571,9 @@ its sweep is unlanded.
   containing a line break when it starts a `.cmd`. Set aside: no listed test's own call passes a line break to a faked
   program. The product's multi-line arguments are `pr create --body` (`openRequest`,
   `src/scripts/delivery/hosts/github.ts`), which no fake serves, a reply body (`postReply`,
-  `src/scripts/review-gate/hosted/gh-process.ts`), which the tests supply on one line, and each store commit's message
-  to `git commit-tree`, which can reach a faked `git` (§ 6, `fake-program`). A compiled launcher needs a build tool on
-  Windows that the repository does not carry. § Stated limits keeps the case.
+  `src/scripts/review-gate/hosted/gh-process.ts`), which the tests supply on one line, and a store commit's structured
+  message to `git commit-tree`, which can reach a faked `git` (§ 6, `fake-program`). A compiled launcher needs a build
+  tool on Windows that the repository does not carry. § Stated limits keeps the case.
 - **The JSON report alone** as the check's input. Set aside: it keeps only a file's first error and no suite's, so a
   second failure in a file and a hook failure in a `describe` would go unread.
 - **Matching time limits by message text** (`/timed out/`). Set aside: four tests assert on those words, and the
@@ -615,9 +625,10 @@ its sweep is unlanded.
   or is changed. Route: held Errand capture `bd0ccfc3`, which moves them to the shared writer once this unit lands.
 - **The runner images** are assumed to stay `windows-latest` and `macos-latest` as measured. An image change can add or
   clear failures; Goal 1's three nights read it as a new measurement.
-- **An earlier attempt without a record**, whether the shard crashed or its upload failed, is not required once the
-  shard's last attempt has one. Loss: an intermittent unlisted failure it held waits until it recurs. Frequency: none in
-  the three measured nights. Route: it recurs, and the check reads it then.
+- **An earlier attempt with no archive**, whether the shard crashed before writing anything or its upload failed, is
+  not required once the shard's last attempt has a record; one whose archive holds no record is red (§ 4). Loss: an
+  intermittent unlisted failure it held waits until it recurs. Frequency: none in the three measured nights. Route: it
+  recurs, and the check reads it then.
 - **A timing job that passes on rerun** counts as passed. Loss: one noisy night. Frequency: none failed in the three
   nights. Route: its next failure shows.
 - **A new test both hosted platforms filter out** runs on Linux only. Frequency: none today, since today's filters are
@@ -631,8 +642,8 @@ This unit lands when:
    shared fix, and no failed removal of a prepared copy follows a time limit.
 2. The tests of § 4 pass: each kind of error appears in the record, and each turns the check red beside a listed
    failure, as do a missing shard and a passing run whose lease release fails; a nested run leaves no record; each kind
-   of helper hands back `TestTimeLimitError` at its limit. Time-limit cases, listed passes and gone entries stay green
-   and are reported.
+   of helper hands back `TestTimeLimitError` at its limit. Time-limit cases, listed passes, unmatched entries and gone
+   entries stay green and are reported.
 3. The list's unit test passes on the committed list, and every entry's cause is `per-file` or a capture.
 4. `full-portability.yml` and the `ci.yml` measurement path run the check, the shard step continues on error, and the
    workflow contract tests pin both.
@@ -650,8 +661,8 @@ None blocks the build. Two diagnoses are the build's, each with its outcome fixe
 
 - **Removal after a time limit:** the cause of the prepared copies' failed removals (§ 6, `linked-git-file`). § 1 holds
   the landing until none remains.
-- **Review "unexpected-failure" cases:** whether they clear with `fake-program` (§ 6). Cases that do not clear move to
-  `per-file` before landing.
+- **Review "unexpected-failure" cases:** whether they clear with `fake-program` (§ 6). A case that does not clear
+  moves to `per-file` before landing only once its failure no longer matches `fake-program`'s trace.
 
 ## Amendments
 
