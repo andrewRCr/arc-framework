@@ -1,0 +1,207 @@
+findings:
+  - title: Shard evidence lacks a stable workflow roster
+    severity: major
+    locus: "review-input/spec-after.md §§3–5, shard identity and check inputs"
+    evidence: >-
+      .github/workflows/full-portability.yml:45–83 and .github/workflows/ci.yml:911–952 declare 14 Windows
+      and nine macOS jobs and put i/n in their names. Section 4 requires the records to agree on their own n.
+      PortabilityPort in src/scripts/portability-verdict.ts:17–31,216–223 reads run_attempt, attempt-specific
+      jobs and run-wide artifacts in separate requests.
+    rationale: >-
+      A smaller set can satisfy record consensus, and a reader can accept stale evidence if a rerun starts
+      after its initial metadata read. Bind the expected jobs and totals to the workflow at the run head,
+      match each last applicable terminal job to its own record, and reread before deciding. That costs a
+      further metadata read per check and a retry when the attempt changes or jobs are still running.
+    fails: "Closure of the matrix finding, D9 evidence completeness and fail-closed handling of in-flight observations."
+
+  - title: The earlier-attempt waiver includes observable evidence loss
+    severity: major
+    locus: "review-input/spec-after.md §4 Inputs and Stated limits, earlier attempts"
+    evidence: >-
+      .github/actions/full-portability-shard/action.yml:64–71 names uploads by platform, shard and attempt.
+      PortabilityPort exposes job conclusions and artifact expiry. Section 5 puts the JSON report and the
+      new record in the same archive, so the reader can observe an archive with a missing record member.
+    rationale: >-
+      A later pass can waive missing evidence from a positively identified earlier archive. Its sibling
+      JSON can even retain an unlisted test failure that the new rule does not read. Distinguish observable
+      evidence loss from an earlier attempt with no surviving upload evidence, and specify when a reread
+      or fresh measurement is needed. The supplied reports contain only attempt-one artifacts, so the
+      frequency of lost records on reruns remains unknown. An intermittent failure may never recur.
+    fails: "Closure of the earlier-attempt finding and the loss, frequency and closure requirements for stated limits."
+
+  - title: An empty error payload still hides an independent hook failure
+    severity: major
+    locus: "review-input/spec-after.md §§3–4 and Success Criterion 2, failed states with no error"
+    evidence: >-
+      In locked Vitest 4.1.12, @vitest/runner's failTask sets state to fail and flattens AggregateError.errors.
+      A focused probe returned a failed state and an empty error array for AggregateError([]). runSuite calls
+      the same function for beforeAll and skips its children on that path. The reported-task APIs expose
+      suite and module state separately. checkVitestCompletion in src/lib/vitest-completion.ts:58–69
+      can set a failing exit code without adding a diagnostic.
+    rationale: >-
+      Section 4 synthesizes an error only for a failed test. A file or describe hook that fails with an
+      empty error array and skipped children can therefore leave no red error once the shard step continues
+      on error. Record suite and file state and reject unexplained failures there too, preserving the
+      exception for states inherited solely from a failing child.
+    fails: "Closure of the empty-payload finding and Goal 2's error coverage."
+
+  - title: The timeout contract drops a passing test's deliberate timeout assertions
+    severity: major
+    locus: "review-input/spec-after.md §4, process-limit helper contract and proof"
+    evidence: >-
+      __tests__/e2e/helpers.ts:275–329 returns timedOut and captured output from runArcAnchoredSequence.
+      __tests__/e2e/anchored-sequence.e2e.test.ts:18–31 deliberately triggers the timer and asserts the flag,
+      output and elapsed time. It passed on both hosts in all three supplied runs.
+      __tests__/e2e/release-commit.e2e.test.ts:389–393 provides a deliberate timeout test that already asserts
+      a rejection.
+    rationale: >-
+      An unconditional rejection stops the sequence test at its await. The nightly then excuses the typed
+      timeout, leaving the existing assertions unexecuted. Carry intentional deadline-test callers through
+      the new contract and prove that their prompt-settlement and captured-output assertions still run.
+    fails: "New failure, propagation across helper callers and the draft's whole-suite success signal."
+
+  - title: Ordinary failure entries can still excuse a new timeout
+    severity: major
+    locus: "review-input/spec-after.md §2 text matching and §9 counting time limits"
+    evidence: >-
+      Section 2 permits substring matching along cause chains and allows a test entry without text to cover
+      any error. Section 9 sends a limit through ordinary entry matching without requiring the matching
+      entry to identify a diagnosed hang. A focused probe of Vitest 4.1.12 makeTimeoutError confirmed that
+      the normal-limit message cannot match the full lifted-limit message, while a substring such as
+      "timed out" matches either.
+    rationale: >-
+      An unrelated entry can accept a new timeout, while literal text copied from the lifted-limit diagnosis
+      can reject the hang it describes. Define a match for the diagnosed timer that survives derived limit
+      changes and excludes ordinary entries, including for file and suite hooks.
+    fails: "Closure of the hang-identity finding, D2 and propagation between the entry schema and the handoff."
+
+  - title: Multiple entries share a case without an entry-level retirement rule
+    severity: major
+    locus: "review-input/spec-after.md §2 Several entries and An entry leaves, §4 summary, and Stated limits"
+    evidence: >-
+      Vitest 4.1.12 runSuite appends beforeAll and afterAll failures to the same suite result. The new
+      five-field key permits separate entries for those errors. The retention rule still requires a case
+      pass, permitted skip or deletion, and the record carries messages and causes without hook identities.
+    rationale: >-
+      If one hook is fixed while another remains listed, their suite still fails. One implementer can
+      remove the entry for the fixed error while another keeps it under the written rule. Apply retirement
+      and reporting to what each entry covers and define how overlapping text is handled. For identical
+      messages the record cannot attribute an error to one hook. State that loss, its frequency and how
+      it will be resolved. A timeout in the first hook can also mask an independent error in the second.
+    fails: "Closure of the independent-hook finding and propagation from the changed key to matching and retirement."
+
+  - title: The bootstrap can drop a known failure on report absence alone
+    severity: major
+    locus: "review-input/spec-after.md §7 The first list, with §2 An entry leaves and §8 Skips"
+    evidence: >-
+      The full reports and review-input/prototype/scripts/ledger.py reproduce 1,149 Windows failure keys
+      before the latest-report intersection and 1,080 after it. A git ls-tree read at b4ba075a72 shows four
+      excluded keys belonged to files still present. Git history identifies removed definitions in one
+      such file, integration/store-pull.test.ts. The JSON reporter emits assertionResults only for tests
+      collected in the run.
+    rationale: >-
+      The count now reproduces, but the intersection treats a deleted definition and one filtered out
+      before collection alike. It can silently discard still-live work across later bootstrap heads.
+      Stop for a source and selection reread of unexplained disappearances. The cost is limited to changed
+      or missing names during the one-time bootstrap.
+    fails: "Partial closure of the membership finding, completeness and fail-closed treatment of Git history."
+
+  - title: The historical hook baseline still claims evidence the reports cannot supply
+    severity: minor
+    locus: "review-input/spec-after.md §2 Errors outside any file, §7 The first list, and the introduction"
+    evidence: >-
+      Vitest 4.1.12 JsonReporter.onTestRunEnd emits the first file error and per-test failureMessages.
+      It emits neither nested suite errors nor unhandled errors. The retained reports have that format.
+      The introduction still asserts that two nights had no unhandled errors, and §7 says every qualifying
+      hook or file is seeded.
+    rationale: >-
+      The landing record can enumerate omitted errors when they recur. Earlier omitted hook, later file
+      and unhandled errors remain unknown. This is a correction for the spec and build. State the
+      historical loss and unknown frequency, and identify what landing or a later record can observe.
+    fails: "Partial closure of the historical-hook finding and behavioral grounding of the baseline."
+
+  - title: The new shared-fix rule conflicts with the review-case fallback
+    severity: major
+    locus: "review-input/spec-after.md §§1 and 6, and Open Questions, review unexpected-failure cases"
+    evidence: >-
+      Sections 1 and 6 now allow a move to per-file only after the current failure no longer matches the
+      shared trace. Open Questions still sends any uncleared unexpected-failure case to per-file.
+      __tests__/helpers/delivery-position-suite.ts:937–958 places a fake git first on PATH, and §6
+      identifies two review files whose colon-joined PATH the prototype missed.
+    rationale: >-
+      Both rules apply if a review case retains a broken fake invocation after the shared writer lands.
+      One implementer can relabel it and satisfy the landing count. The other must complete the migration
+      first. Carry the trace test into this fallback.
+    fails: "Closure of the relabelling finding, propagation and Goal 3."
+
+  - title: The cleanup summary erases a distinction the landing gate requires
+    severity: major
+    locus: "review-input/spec-after.md §§1, 4, 6 and 8, failed prepared-copy removals"
+    evidence: >-
+      removeGitBackedDir in __tests__/helpers/temp-repo.ts:63–89 puts the directory identity in the path.
+      In run 48028489830, Windows shard 8, store-ref-rename-uid-cli.test.ts records both an arc-prepared-copy
+      removal and an arc-test removal with the same ten-attempt EBUSY message after one timeout. Section 4
+      groups by path-masked message and names tests. Sections 1 and 8 require different dispositions for
+      those directory classes.
+    rationale: >-
+      The summary can collapse both events into one group for one test, leaving verification unable to
+      tell which class remains. Keep the directory class in the grouping key or require a read of each
+      raw occurrence for landing and verification.
+    fails: "Partial closure of the cleanup finding and propagation of the split through the proof."
+
+  - title: The skip comparison can lose a repeated test's identity
+    severity: major
+    locus: "review-input/spec-after.md §8 Skips"
+    evidence: >-
+      The 48270535003 reports preserve repeated assertionResults. Each platform has 166 repeated
+      file-and-name keys with 367 extra occurrences. Section 2 renames only the three listed groups.
+      Section 8 requires a source read when a count changes.
+    rationale: >-
+      A passing occurrence can disappear while a same-named passing occurrence replaces it. Counts,
+      states and their order can stay the same. Read changed definitions when repeated occurrences
+      cannot be bound across heads, including when the tallies agree. If the history leaves a case
+      ambiguous, stop for evidence at that head. The added read is limited to ambiguous repeated keys
+      in changed definitions.
+    fails: "Partial closure of the skip finding, D3 coverage proof and fail-closed handling of ambiguity."
+
+  - title: The multiline Git claim overstates which store operations use that path
+    severity: minor
+    locus: "review-input/spec-after.md §6 A faked git and the store, and Alternatives, compiled launcher"
+    evidence: >-
+      commitRefTreeOid passes renderStoreCommitMessage through -m, and createExecaGitExec passes the
+      arguments to execa. Locked execa 10.0.0 rejects line breaks on the Windows command-file path.
+      prepareRefCommits can skip unchanged groups, and src/lib/store/ref/forwarding-record.ts:58 uses
+      the single-line message "Record project state forwarding".
+    rationale: >-
+      The multiline restriction applies to structured commits. This is a correction for the spec and
+      build. It leaves the decision to probe a store-writing fake-git adopter in place.
+    fails: "Behavioral grounding of the launcher correction."
+
+withstood:
+  - >-
+    The writer rule requires the test:full entry to publish after execution, admission and lease release
+    settle. That closes the early-publication path through executeVitestSelection and withRenewableLease.
+    Reading and deleting the environment variable before controller creation prevents ordinary inheritance
+    through runVitestControllerFixture.
+  - >-
+    The first-terminal-reason rule and both ref-writer proof cases address the READY/result divergence in
+    startRefWriter. Vitest's makeTimeoutError puts the timeout text in the error message even when the
+    historical JSON reporter selects a STACK_TRACE_ERROR stack.
+  - >-
+    The hosted reports support the cleanup count split and both first-error removals. The supplied
+    cleanup-probe.log records successful removal under both kill variants.
+  - >-
+    The four update-hook-upgrade failures originate in the deliberately long fixture path. The three
+    local-review worktree failures recur on all three hosted runs, and capture 8840001d covers that
+    product path. Capture 27bebf53 covers aside copies. The prototype logs reproduce the 56 long-path
+    failures and the 279 passes, 58 timeouts and 136 other failures among 473 listed cases.
+  - >-
+    The unreadable raised-copy case is skipped on Windows, and acl.log records EPERM from the proposed
+    read-data denial. The check-matching correction retains the files used by index, edit and deletion
+    callers. Held capture bd0ccfc3 names the passing fake population, the Windows coverage loss and the
+    trigger to resume migration.
+  - >-
+    Section 11 now includes inability to reach a verdict, consistent with the shard action's setup,
+    build and upload boundaries.
+
+verdict: "Andrew, round 1 closes several pass 1 findings. Material gaps remain in shard evidence, failure matching and coverage verification. Independent runner at fold scope. Supplied unit notes, inbound entry and capture extract read. No session-context or working-memory files loaded."
