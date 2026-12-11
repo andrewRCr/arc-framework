@@ -98,6 +98,54 @@ describe("Git Candidate subject modes", () => {
     expect(committed.subject.subjectDigest).toBe(before.subject.subjectDigest);
   }, 30_000);
 
+  it.each(["staged", "committed"] as const)("keeps a %s deletion reviewable when the review copy repeats its content", async (state) => {
+    const root = await initRepository("arc-candidate-deleted-design-");
+    const deleted = "docs/design.md";
+    const design = `# Design\n\n${"A line the review copy repeats.\n".repeat(8)}`;
+    await writeAt(root, deleted, design);
+    await git(root, "add", "-A");
+    await git(root, "commit", "-m", "base");
+    await git(root, "switch", "-c", "feat/example");
+    await rm(join(root, deleted));
+    await writeAt(root, ".arc/specs/example/spec-example.md", design);
+    await git(root, "add", "-A");
+    if (state === "committed") await git(root, "commit", "-m", "replace the design with its review copy");
+
+    const target = await collectSubject({
+      cwd: root,
+      name: "example",
+      baseBranch: "main",
+      ...(state === "committed" ? { revision: await git(root, "rev-parse", "HEAD") } : {}),
+      exec,
+    });
+
+    expect(target.subject.entries.find((entry) => entry.path === deleted))
+      .toMatchObject({ mode: "absent", treatment: "reviewable" });
+  }, 30_000);
+
+  it("keeps the subject unchanged when a re-export makes the review copy repeat a deleted file", async () => {
+    const root = await initRepository("arc-candidate-reexport-");
+    const deleted = "docs/design.md";
+    const design = `# Design\n\n${"A line the review copy repeats.\n".repeat(8)}`;
+    const copy = ".arc/specs/example/spec-example.md";
+    await writeAt(root, deleted, design);
+    await git(root, "add", "-A");
+    await git(root, "commit", "-m", "base");
+    await git(root, "switch", "-c", "feat/example");
+    await rm(join(root, deleted));
+    await writeAt(root, copy, "initial export\n");
+    await git(root, "add", "-A");
+    await git(root, "commit", "-m", "delete the design and export the spec");
+    const before = await collectSubject({ cwd: root, name: "example", baseBranch: "main", exec });
+
+    await writeAt(root, copy, design);
+    await git(root, "add", "-A");
+    const staged = await collectSubject({ cwd: root, name: "example", baseBranch: "main", exec });
+
+    expect(staged.subject.subjectDigest).toBe(before.subject.subjectDigest);
+    expect(subjectPaths(staged)).toContain(deleted);
+  }, 30_000);
+
   it("changes the reviewable subject when staged executable mode changes over identical bytes", async () => {
     const root = await mkdtemp(join(tmpdir(), "arc-candidate-mode-"));
     roots.push(root);
