@@ -125,38 +125,28 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 
 - _Goal:_ A run that skipped, refused or never reached a part it claims to measure fails, whatever its counts are.
 
-- _Context:_ § 1.3's list is the evidence known now, and its rule governs: a measured part that the list does not show
-  gets evidence of its own here.
-
     - `[ ]` **1.4.a Show the projection start and the pull**
-        - Every run's projection start ended `ready`, with nothing to apply outside the long-idle case. In the two
-          session-start commands the pull names exactly the state refs that `fetchRefRemote` fetches from the state
-          remote for this identity, history refs aside, with no notice; that list comes from the fixture, not from the
-          pull's event. The long-idle case shows its projection's state before and after, and a replayed window.
-        - Each case runs against a fixture copy changed to cause it.
-        - Build `test-first` (one behavior at a time):
-            - a ref the merge holds back fails the run
-            - a seeded state ref that the pull's event leaves out fails the run
-            - session start with its remote sync turned off, so that it never pulls, fails
-            - a skipped projection start fails
-            - a caught-up checkout whose index is made unusable after the warm-up rebuilds and fails its case
-            - a long-idle checkout whose window does not resolve rebuilds and fails its case
+        - `cli-run-evidence.ts` requires one projection start ended `ready` with nothing applied, or in the long-idle
+          case `replayed` with the index moved across the seeded window; and at session start one pull from `origin`
+          naming exactly the fixture's published state refs (`publishedTimingRefs`), history refs aside, with no notice.
+        - Tests: `store-cli-evidence.e2e.test.ts`, a fixture variant per failure: a held projection lock, an unreadable
+          index after warm-up, an unresolvable long-idle window, remote sync off, a state ref the remote lacks, and a
+          lifecycle-held ref.
 
     - `[ ]` **1.4.b Show that the unit's branch was compared**
-        - Both status envelopes: every slot `ok`, every `remoteEvidence` `exact`, `worktree` `clean` and, at session
-          start, `baseDistance` `diverged`. The agenda carries `base-drift`, and neither `degraded-slot` nor
-          `no-upstream`.
-        - Build `test-first` (one behavior at a time):
-            - with no `origin`, the two session-start runs and the handoff run each fail
-            - with no branch checked out in the unit's checkout, the same three fail
+        - `requireBranchEvidence` checks both status envelopes' slots, `remoteEvidence`, `worktree` and `baseDistance`,
+          and the agenda's advisories. Tests: no `origin`, and a detached checkout, each failing all three commands.
 
     - `[ ]` **1.4.c Show each command's own output**
-        - Each command's output carries what § 1.3 lists for it from the seeded records.
-        - Build `test-first` (one behavior at a time):
-            - a dependency edge to a target the store does not hold fails the `arc status --project` case
-            - a freshness note that reports itself unavailable fails the agenda's case
-            - a list that was never saved fails its `arc inbox` case
-            - a checkout missing from the roster fails the `arc locus` case
+        - `cli-output-evidence.ts` holds one check per command's § 1.3 output, from coordinates the workload exports
+          (`timingDependencyEdges`, `timingInboxSeeds`, `timingTask`, `timingCohort`).
+        - Tests: a dangling dependency, a freshness note that cannot compare, a project inbox never saved, and a sibling
+          checkout removed.
+
+- _Outcome:_ Every sample in `store-cli-counts.e2e.test.ts` passes these checks before its counts are kept. The
+  template's base commit now tracks both development rules files under `.arc/system/rules/`, as an installed checkout
+  does; without them session start's `domainRules` slot failed and the agenda raised `degraded-slot`. The agenda's
+  remaining `missing-file` notes name context files the fixture omits, which cost a file check and no store or Git work.
 
 ### `[ ]` **1.5 Time each command beside the fan-out — § 1.6**
 
@@ -964,7 +954,7 @@ pass their bounds on Linux, macOS and Windows.
 
 ## **Phase 7:** Verification
 
-### `[ ]` **7.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[ ]` **7.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - _Goal:_ Every success criterion below has evidence at the verified head, hosted Linux's run of the timing job among
   it, and the quality gates pass there.
