@@ -11,14 +11,14 @@
 - **Design:** `spec-naming-conventions.md`
 - **Task List:** `tasks-naming-conventions.md`
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Last Completed:** Provisional stub captured from Worktree Foundation planning (2026-05-24): the
   `TYPE.QUALIFIER` convention + scope ladder, inbox collapse, and the `STATUS` / `MEMORY` / `NOTES`
   renames.
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 3.1 — `reference/briefs/` becomes `reference/agent-briefs/`, resuming the deferred range
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `61a1273fb7e2d39cc1d1a63c290f0c57cedcc304`
 - **Commit at Handoff:** `4679129d4f9711ed35e335ce403f4c041a67d152`
