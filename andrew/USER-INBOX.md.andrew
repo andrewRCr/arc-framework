@@ -5075,6 +5075,25 @@
 - _Captured during:_ `review-evaluator-isolation`, Phases 2 and 3's portability dispatch (captured during an
   unattended batch, to be reported).
 
+### `[ ]` **Keep a newer build from laying renamed files into a checkout still on an older index format**
+- _Created:_ `2026-12-11`
+- _Id:_ `ff4dbfbd`
+
+- _Observation:_ At `naming-conventions`' landing (#1511, index format 3 to 4), the primary checkout was still on the
+  old build and format 3 when the integrating worktree, on the new build, ran `arc integrate merge`, `arc delivery
+  closeout` and `arc teardown` (12:03:08 to 12:03:29 CT, 2026-12-11). At 12:03:29 an `INBOX.USER.md` appeared in the
+  primary's `.arc/user/andrew/`, byte-identical to its laid `USER-INBOX.md`. The primary's old build then listed it
+  under `files` as ownerless and `arc save` exited 1 on it ("No record owns …; move the file …"), so the landing
+  step's settle-before-update check met a refusal it could not settle. Nothing was lost, and the primary's update
+  cleared it. The writer is not established: `reconcileUserSurfacesForRemoval` (`reconcile-work-unit-worktree.ts`)
+  returns early on a store checkout, so it is not teardown's user-surface step; projection fan-out from a new-build
+  write is the likeliest path. The design expected fan-out to keep checkouts with different index formats apart.
+- _Approach:_ Find which write laid the file (reproduce with two checkouts on different index formats and one write
+  from the newer). Have that writer leave a checkout whose index format it does not share untouched, as fan-out does,
+  so only that checkout's own update lays the new names. Cover both the refusal on the older checkout and its clean
+  rebuild after updating.
+- _Captured during:_ `naming-conventions` landing step, 2026-12-11.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
