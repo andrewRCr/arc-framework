@@ -1,0 +1,129 @@
+You are performing one fresh adversarial-review pass.
+
+Goal: attack the specification `review-input/spec-ci-cross-platform-hardening.md` (a `detailed` RFC-form spec for the
+work unit `ci-cross-platform-hardening`, written from the design draft beside it) and answer one gate question: is this
+spec correct and complete to build from — would two competent engineers handed it build materially the same thing, does
+it carry every binding decision of its draft and everything the draft's notes leave to the spec, is every mechanism it
+adds proportionate, does it fit the repository and its neighbors, and do its claims about the code, the workflows and
+the measurement hold at source?
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric (read each method file before forming findings; paths relative to this clone):
+- `.arc/system/methods/spec-review.md` at the `detailed` form — both common reader checks, coherence and grounding.
+- `.arc/system/methods/assess-design-proportionality.md` — every material mechanism the spec adds, including any the
+  draft does not have.
+- `.arc/system/methods/design-audit.md` — efficacy, fit and material proportionality.
+- `.arc/system/methods/source-grounding.md` at `artifact` scope — behavior-grade, propagation and reach for every claim
+  about shipped code, tests, workflows and the measurement.
+- The charter: the draft's Purpose and success signal, and the spec's Purpose, Goals and Success Criteria. Whether the
+  spec delivers them; whether anything it defers, excludes or leaves to the build leaves one undelivered; and whether
+  the spec drops or narrows anything the draft decided.
+- Grading bar for this repository's design and spec reviews (binding):
+  (a) a wrong or incomplete claim about today's code is a material finding only where a decision in the spec would
+      change if it were corrected; otherwise report it as `minor` and say it is a correction for the spec and build;
+  (b) name each finding's cause, so distinct causes can be counted; do not split one cause into several findings;
+  (c) where a rule must hold across in-flight races or Git histories the tool cannot witness, the design should stop
+      and re-read (fail closed) rather than write an exact carry rule, stating each stop's frequency and cost; where no
+      observation can witness a window and a re-read would share it, the design states a limit with its loss, frequency
+      and route to closing, and you grade it as a stated limit, checking those three are true.
+- Route-outs: each item the spec routes out must name a receiving unit or capture that holds it in scope, what the
+  project loses meanwhile, and when it returns. The ARC store is not in this clone, so `npx arc status` cannot see the
+  receivers; their records are copied under `review-input/` (listed below). Say which you could not check.
+
+Artifacts (paths — read them directly before forming any finding):
+- `review-input/spec-ci-cross-platform-hardening.md` — the artifact under audit. It is a stored record copied here; it
+  is not tracked in this clone.
+- Upstream chain (copied here; not tracked): `review-input/draft-ci-cross-platform-hardening.md`, the design draft the
+  spec is written from (decisions D1–D9), and `review-input/notes-ci-cross-platform-hardening.md`, the unit's notes.
+- Measurement evidence the spec relies on (neutral data, copied here; not tracked):
+  - `review-input/48028489830.cases.json`, `review-input/48270535003.cases.json` and
+    `review-input/48514273673.cases.json`: every failing case of three nightly `full-portability.yml` runs (`cases`:
+    platform, shard, file, full name, duration, first failure message; `files`: per-file status and counts), at
+    `3803f2b580`, `326ec46d5b` and `b4ba075a72`. These hold only each test's first error.
+  - `review-input/reports/<run>/`: the same three runs' full Vitest JSON reports, one per shard, with every error each
+    test recorded.
+  - `review-input/prototype/`: the Windows prototype the spec's Introduction describes. `prototype.diff` is the
+    throwaway patch at the commit in `prototype-base.txt`; `windows-logs/` holds its runs on a local Windows desktop
+    (`win-A.log`, `win-B.log`: JSON reports on stdout for the file batches in `A.txt` and `B.txt`; `probe1.log` and
+    `acl.log`: single-mechanism probes); `scripts/` holds the parsers and a Linux Vitest probe (`errs.test.mjs`,
+    `rep.mjs`). `README.md` lists them.
+- Records the spec routes work to or cites (copied here; not tracked): `review-input/design-test-suite-contention-hardening.md`,
+  `review-input/inbound-entry-to-tsch.md` (an entry this unit filed on that unit's inbound list),
+  `review-input/design-ci-tiered-portability-gating.md`, `review-input/design-store-cross-call-sharing.md`,
+  `review-input/design-dependency-update-review-path.md`, `review-input/design-naming-conventions.md`,
+  `review-input/draft-frontline-lane-removal.md` and `review-input/spec-frontline-lane-removal.md`,
+  `review-input/draft-review-orchestration-right-sizing.md` and `review-input/spec-review-orchestration-right-sizing.md`
+  (both units are writing their specs; these are their current texts), and `review-input/captures.md` (the
+  personal-inbox captures the spec names by ID).
+- Key files, not necessarily complete (paths under `packages/arc-framework/` unless rooted):
+  `src/lib/vitest-execution.ts`, `src/lib/vitest-closing.ts`, `src/lib/vitest-completion.ts`,
+  `src/scripts/portability-verdict.ts`, `src/lib/portability-verdict/`, `__tests__/helpers/` (`run-cli.ts`,
+  `run-script.ts`, `store/ref-process.ts`, `store/projection-process.ts`, `fixture-path.ts`, `restricted-git-path.ts`,
+  `base-advance.ts`, `prepared-repository.ts`, `temp-repo.ts`, `session-init-wrappers.ts`, `store/in-repo-fixture.ts`,
+  `store/in-repo-substrates.ts`, `store/projection-retirement.ts`), `__tests__/e2e/helpers.ts`,
+  `src/lib/config/index.ts`, `src/lib/config/status-reader.ts`, `src/lib/git/executable.mjs`, `src/lib/fs.ts`,
+  `src/lib/layout/materialization.ts`, `eslint-suppressions.json`,
+  `__tests__/integration/duration-layout-workflow.test.ts`, `__tests__/integration/review-gate-workflows.test.ts`;
+  `/.github/workflows/ci.yml`, `/.github/workflows/full-portability.yml`,
+  `/.github/actions/full-portability-shard/action.yml`; `/.arc/system/rules/DEV-RULES.PROJECT.md` § Test execution and
+  § Platform feedback at phase close; the remote branch `origin/refactor/naming-conventions` (that unit's work).
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: write only under `review-probes/` and the report file; change no tracked file. Checks: focused probes only
+(reading source, `git` history, small scripts over the evidence JSON and logs). Do not run test tiers or the full suite;
+a single test file through `arc-offload npm run -s test:file -- <file>` is allowed where a claim turns on it. Write the
+report early and keep it current, so a stopped run still leaves findings. Do the work yourself; do not delegate.
+Advisor: consult the advisor skill at most once, before writing the verdict.
+
+Return exactly this report shape, as YAML: the complete report, not a pointer to it, is your final message:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the cause
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner as independent and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
