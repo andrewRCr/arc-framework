@@ -78,6 +78,8 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           (`arc-state=push`) holds `main`, the current unit's branch with two commits of its own, and every state ref;
           the base then moves one commit. Copies take the `multi-clone` rewrites, then materialize all 21 projections in
           place, since holder files name absolute paths: about 7 s a small copy and 67 s a large one.
+        - A copy rewrites each file in place, since Windows refuses to recreate the hidden `.git` file Git leaves in a
+          linked checkout (`41b111b6c3`).
         - Tests: `store-ref-projection-checkouts-fixture.test.ts` (integration).
 
     - `[x]` **1.2.d Seed the two windows**
@@ -165,6 +167,8 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
           trace and a subscriber to the projection-start and pull channels only, each passing the counts file's checks
           (`helpers/store/cli-invocations.ts`) once its clock stops. Medians join `projection-timing.json` (`commands`).
         - `createSmallProjectionTimingTemplate` builds the smaller store alone, for this file and the evidence suite.
+        - The commands run after the native measurements, so those keep the settled machine their bounds were set on;
+          the report is rewritten with the commands once they finish.
         - Tests: a held projection lock, remote sync off, and a freshness note that cannot compare, each failing a sample.
 
 ### `[x]` **1.6 Run the timing files on hosted Linux — § 1.6**
