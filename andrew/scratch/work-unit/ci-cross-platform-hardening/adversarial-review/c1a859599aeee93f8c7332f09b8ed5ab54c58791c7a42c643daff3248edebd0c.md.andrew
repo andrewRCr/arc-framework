@@ -1,0 +1,51 @@
+findings:
+  - title: A green nightly conclusion still does not bind the evidence that counts it
+    severity: major
+    locus: 'review-input/spec-after.md § 8, lines 492–512, especially Errors after a time limit, Skips, and Proof'
+    evidence: >-
+      The revised Proof asks for the workflow conclusion at the latest attempt and a reread if a new attempt starts.
+      The preceding summary and skip requirements have no attempt-selection or reread rule. In
+      packages/arc-framework/src/scripts/portability-verdict.ts:17–25,216–225, PortabilityPort reads status,
+      conclusion, and run_attempt together, but reads jobs and artifacts separately.
+      .github/actions/full-portability-shard/action.yml:65–71 names reports by attempt. Section 4 checks for attempt
+      movement during the check's own reads and allows a green verdict with errors after a time limit.
+      Run 48514273673's Windows shard 10 report records a prepared-copy cleanup error after a Vitest time limit
+      in the Errand case beginning "persists and idempotently replays". Section 8 disqualifies that error.
+    rationale: >-
+      The cause is attaching the reread to the conclusion alone. The Errand can read a clean attempt-1 summary,
+      then reread the conclusion after attempt 2 completes and still use the earlier summary. Attempt 2 could add a
+      prepared-copy cleanup error after a time limit while both conclusions say success. The same gap affects skip
+      evidence. Bind the summary, reports, and effective job results to the recorded completed attempt. Each
+      observed overlapping rerun costs another set of evidence reads and a wait if it is still running. The three
+      supplied nights have only attempt-1 artifacts.
+    fails: 'Closure and propagation of round 3 finding 1 into the evidence that satisfies D3, including the fail-closed response to an observable rerun.'
+
+  - title: A failed hang proof still leaves an identifiable replacement timer under the old entry
+    severity: major
+    locus: 'review-input/spec-after.md § 2, lines 139–146, § 3, lines 161–171, § 9, lines 523–535, and Stated limits, lines 638–643'
+    evidence: >-
+      The stated limit still lets two timers share a hang entry, while § 9 requires the same timer. The revised route
+      requires a passing case to prove the first fix and sends the fixer back to read the case if it fails.
+      packages/arc-framework/__tests__/helpers/store/ref-process.ts:8–12,27–28 has the parsed job in the timer closure.
+      packages/arc-framework/__tests__/integration/store-ref-processes.test.ts:25–31 supplies an explicit writer index
+      that RefProcessJobSchema retains. Windows shard 13 of 48028489830 and 48270535003 each records four failures
+      whose full error lists contain only the same Writer exceeded 60000ms message with empty stderr.
+    rationale: >-
+      The cause is discarding observable timer origin before matching. If writer 0's listed hang is fixed and writer 1
+      still hangs, the pass requirement blocks proof of the fix. The reread yields the same matching data, so the
+      nightly can still excuse writer 1 under writer 0's entry. Carrying the writer index from the timer into the record
+      would distinguish these. The shared-entry limit needs to be confined to origins that remain unobservable, and
+      its route needs to say what happens when a reread yields the same error.
+    fails: 'Closure of round 3 finding 2, behavioral grounding of the stated limit, and propagation of the same-timer rule.'
+
+withstood:
+  - >-
+    Section 8 now requires the hosted workflow conclusion. A green list check alone can no longer satisfy D3
+    when a timing leg fails. The workflows run timing separately from the shards, and all six preserved timing
+    reports passed.
+  - >-
+    The revised frequency correctly counts four writer-limit cases on each of two nights. The third night recorded
+    three passes and one assertion failure across those four cases. The retained reports establish ambiguous
+    timeouts without diagnosing hangs.
+
+verdict: 'Andrew, the independent fold-scope fix check, round 4 since pass 2, found two remaining material gaps in attempt evidence and hang identity. Both kept specs were compared. Session-related input was limited to review-input/notes-ci-cross-platform-hardening.md and review-input/captures.md. The supplied notes omit the review-history update.'
