@@ -19,7 +19,7 @@
 
 - **Next Action:** [begin current workflow]
 
-- **State at Handoff:** `956fa9d2bb60385f7abeecd0fc7749909c842565`
+- **State at Handoff:** `aefbf3110910359496dca6b761d48129bc7fe698`
 - **Commit at Handoff:** `6ba21605e7cc2e2952509c14d545f2544f6cf7c3`
 
 - **PR URL:** [none]
@@ -41,14 +41,16 @@
 
 ### Additional Context
 
-- Read `notes-frontline-lane-removal.md` with the draft: § For the spec holds one request the spec has to state, beside
-  the draft's own list (Carried to the spec).
-- This checkout is detached at an older commit than the code the draft was checked against, which is `origin/main` as of
-  2026-12-10. Trace code for the spec on `origin/main`, not in this working tree.
-- Before disposing of the spec review's findings, read the project's `IN-FORCE.md`: it says which findings on a plan are
+- This checkout is detached at `6ba21605e7`, older than the code the spec was grounded on: `origin/main` at
+  `5e2698accd`, and `838003f5b1` for the spec's second review pass. Trace code for the task list on `origin/main`, not
+  in this working tree.
+- The Owner's bar for this unit, set at the spec's design reset (2026-12-11, 8:52 am CT): build nothing the project does
+  not need now, since there is no other clone of this repository and no other installation. The spec's "What these
+  choices cost" states the losses it accepted; dispose of task-list review findings against them.
+- Before disposing of a review's findings, read the project's `IN-FORCE.md`: it says which findings on a plan are
   settled now and which are left to the build, and that `project-manager.ARC` checks a proposed cut before it goes to
   the Owner.
-- When routing an entry to a unit whose session is live, message that session too (`project-manager.ARC`, 12:55 pm CT):
-  `review-evaluator-isolation` had not seen `5700445b`.
+- When routing an entry to a unit whose session is live, message that session too (`project-manager.ARC`, 2026-12-10).
+
 
 ---
