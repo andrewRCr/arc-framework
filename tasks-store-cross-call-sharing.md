@@ -183,7 +183,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
       `portability-verdict` test pins that the verdict passes over a Linux timing report.
     - `DEV-RULES.PROJECT.md` and the `portability_timing_only` input name Linux beside Windows and macOS.
 
-### `[ ]` **1.7 Record the first run — § 1.1, § 9** — validate exit criterion at segment scope
+### `[x]` **1.7 Record the first run — § 1.1, § 9** — validate exit criterion at segment scope
 
 - _Goal:_ The check is shown to measure what it claims on code that nothing has sped up, and each command's starting
   point is on record.
