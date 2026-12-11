@@ -54,15 +54,12 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
   fixtures is derived, not random, so two builds hold the same records in the same order.
 
     - `[ ]` **1.2.a Seed ended and renamed units**
-        - Clone each new role through `importStream` from a prototype that the store's own lifecycle writes produce, as
-          the builder does for its present roles.
-        - § 1.2's table gives the counts. Some live units are renamed, 60 of the large store's abandoned units are
-          renamed before they end, and each rename is in the registry's `lineageFormerSlugs`.
-        - The cases run in an integration test over reduced counts.
-        - Build `test-first` (one behavior at a time):
-            - each role's count reads back through `store.list`, and the two stores' live listings are equal
-            - an abandoned and a decomposed unit each resolve to their transition record by current name and by former
-              name
+        - `createProjectionTimingTemplates(projectionLatencyCounts)` builds the pair (`baseline` small, `archive`
+          large) from prototypes the store's own rename, abandon, decompose and archive writes produce
+          (`ref-projection-timing-prototypes.ts`), with UIDs and batch IDs derived from a fixed seed. Live: 20 active, 70
+          backlog, 60 renamed backlog. Ended, small: 25 abandoned, 25 decomposed (one renamed). Large: 175 abandoned (60
+          renamed), 175 decomposed (one renamed), 1,500 archived over 2024 Q1 to 2025 Q4. Full pair builds in about 4.5 s.
+        - Tests: `store-ref-projection-lifecycle-fixture.test.ts` (integration, reduced counts).
 
     - `[ ]` **1.2.b Seed the live workload**
         - Live units: at least 60 distinct dependency names, each a former name of a live unit or the name of an ended
