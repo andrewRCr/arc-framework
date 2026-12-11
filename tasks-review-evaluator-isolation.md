@@ -220,13 +220,13 @@ that text names a work unit, a planned change or "until". The ADR has no package
 - _Goal:_ A session following `code-review.md` relays every result itself, never settles a separation failure alone, and
   shows the Owner the line.
 
-    - § Local operation: where a separate session starts; the caller, not the evaluator, submits to attest, from its own
-      checkout, on every outcome; where a returned report is kept and how a finding refers to it; what the session does
-      on each of the three stops
-    - § Findings round, and wherever the method reports a clean result: show the line
-    - Findings of a run that was not recorded: the standalone-report route of § Author check, taken up once no review is
-      in flight and no further pass is prepared
-    - § Convergence: a void is the Owner-directed additional complete pass, asked because of the line
+    - § Local operation: the evaluator starts in the returned root and returns its result and disclosure to the caller,
+      which attests from its own checkout whatever the outcome; reports stay outside the root, found by `reviewRunId`;
+      each of the three stops has its action, and a separation failure goes to the Owner as accept or rerun
+    - The line is shown in the findings round, where `respond`'s report is emitted, and beside a clean result
+    - Findings of a run that was not recorded take § Author check's standalone-report route once no review is in flight
+      and no further pass is prepared
+    - § Convergence: the Owner voids a run that counted, for what its line shows, by the additional complete pass
 
 ### `[ ]` **4.2 The chunked pass and the report's shape — D4, D11**
 
