@@ -1,7 +1,7 @@
 /** Registered cohort lifecycle commands preview and retire exact owners on both backends. */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { createKindRegistry, RecordReferenceSchema, type StoreRecord, type Store } from "../../src/lib/store/index.js";
+import { createKindRegistry, RecordReferenceSchema, StoreRefusalSchema, type StoreRecord, type Store } from "../../src/lib/store/index.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
 import { createReferenceFixture } from "../helpers/store/reference-fixture.js";
@@ -161,13 +161,13 @@ describe.each(["reference", "ref"] as const)("cohort close over %s", backend => 
     const preview = await f.invoke(["cohort", "close", ref.owner.name, "--json"]);
     expect(preview).toMatchObject({ exitCode: 1, result: { status: "refused", plan: { operation: "close", reference: group.reference,
       placement: { kind: "completed", quarter: expect.stringMatching(/^\d{4}-q[1-4]$/u) } } } });
-    expect(preview.result).toMatchObject({ refusal: { remedy: { argv: ["arc", "cohort", "close", uidOf(group), "--yes"] } } });
+    const retry = confirmationRetry(preview.result, "close", group);
     expect(success(await f.store.version())).toBe(before);
     expect(success(await f.store.read({ reference: group.reference }))).toEqual(group);
     const textPlan = await f.invoke(["cohort", "close", ref.owner.name]);
     expect(textPlan).toMatchObject({ exitCode: 1, stdout: expect.stringContaining("Close plan:") });
     expect(success(await f.store.version())).toBe(before);
-    const closed = await f.invoke(["cohort", "close", ref.owner.name, "--yes", "--json"]);
+    const closed = await f.invoke(retry);
     expect(closed, JSON.stringify(closed)).toMatchObject({ result: { status: "closed", reference: group.reference,
       placement: { kind: "completed", sequence: "01", closeout: "a" } } });
     expect(closed.exitCode ?? 0).toBe(0);
@@ -361,21 +361,26 @@ function uidOf(record: StoreRecord): string {
   return owner.uid;
 }
 
+function confirmationRetry(result: unknown, operation: "close" | "remove", cohort: StoreRecord): string[] {
+  const { refusal } = z.object({ refusal: StoreRefusalSchema }).parse(result);
+  expect(refusal).toMatchObject({ code: "confirmation-required", class: "recoverable", reference: cohort.reference,
+    rule: `cohort.${operation}-confirmation`, remedy: { argv: ["arc", "cohort", operation, uidOf(cohort), "--yes"] } });
+  return [...(refusal.remedy.argv ?? []).slice(1), "--json"];
+}
+
 describe.each(["reference", "ref"] as const)("cohort remove over %s", backend => {
   it("previews without mutation and removes an unheld cohort only with explicit confirmation", async () => {
     const f = await fixture(backend), ref = f.reference("cohort/document", "unused");
     const group = await seed(f, ref, content(ref.owner.name)), before = success(await f.store.version());
     const plan = await f.invoke(["cohort", "remove", ref.owner.name, "--json"]);
     expect(plan).toMatchObject({ exitCode: 1, result: { status: "refused", plan: { operation: "remove", reference: group.reference } } });
-    expect(plan.result).toMatchObject({ refusal: { remedy: { argv: ["arc", "cohort", "remove", uidOf(group), "--yes"] } } });
+    const retry = confirmationRetry(plan.result, "remove", group);
     expect(success(await f.store.version())).toBe(before);
     expect(success(await f.store.read({ reference: group.reference }))).toEqual(group);
     const text = await f.invoke(["cohort", "remove", ref.owner.name]);
     expect(text).toMatchObject({ exitCode: 1, stdout: expect.stringContaining("Remove plan:") });
     expect(success(await f.store.version())).toBe(before);
-    const owner = group.reference.owner;
-    if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected cohort UID");
-    expect(await f.invoke(["cohort", "remove", owner.uid, "--yes", "--json"]))
+    expect(await f.invoke(retry))
       .toMatchObject({ result: { status: "removed", reference: group.reference, placement: null } });
     expect(await f.store.read({ reference: group.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     if (f.ref !== undefined) expect((await f.ref.ports.exec("git", ["ls-remote", "origin", "refs/arc/*"], { cwd: f.ref.root })).stdout).toBe("");
