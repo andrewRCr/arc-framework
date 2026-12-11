@@ -228,7 +228,7 @@ that text names a work unit, a planned change or "until". The ADR has no package
       and no further pass is prepared
     - § Convergence: the Owner voids a run that counted, for what its line shows, by the additional complete pass
 
-### `[ ]` **4.2 The chunked pass and the report's shape — D4, D11**
+### `[x]` **4.2 The chunked pass and the report's shape — D4, D11**
 
 - _Goal:_ A caller running a chunked review hands on reports as written, reruns exactly what a discarded report reached,
   and gives the aggregate every contributor's disclosure.
