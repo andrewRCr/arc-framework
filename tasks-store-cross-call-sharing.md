@@ -154,13 +154,11 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
   set bound fails the file instead of only being recorded.
 
     - `[ ]` **1.5.a Fail the ten-file fan-out over its bound**
-        - `store-ref-projection-timing.test.ts` checks only that its medians are finite. The ten-file fan-out's median
-          now has to meet `tenFileFanOut` on each platform, after the measurements are written, so a failed run still
-          records them.
-        - Build `test-first` (one behavior at a time):
-            - a median over its bound fails, naming the case, the median and the bound
-            - a median at its bound passes
-            - a case with no bound on this platform is recorded and passes
+        - `projectionTimingFailure` (`helpers/store/projection/timing-bound.ts`) names the case, the median and the bound
+          when a median exceeds a set bound, and passes a median at its bound or a case with none. The timing file
+          applies it to the ten-file fan-out after writing `projection-timing.json`.
+        - On four Linux runners of the local pool the case measured 766 to 1,163 ms against Linux's 750 ms, and each
+          failed run kept its measurements.
 
     - `[ ]` **1.5.b Time the nine commands**
         - Each case runs the built CLI in the small fixture's unit checkout: one warm-up, then the file's 11 samples,
