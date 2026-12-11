@@ -188,15 +188,13 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 - _Goal:_ The check is shown to measure what it claims on code that nothing has sped up, and each command's starting
   point is on record.
 
-    - Run the e2e file: every case at the small size, the long-idle case at both, and each command except the two
-      session-start ones at the large size.
-    - Dispatch the timing job at the pushed head (`gh workflow run ci.yml --ref <branch> -f
-      portability_timing_only=true`) for hosted Linux's medians.
-    - Record in `notes-store-cross-call-sharing.md`: each case's counts and whether five runs agree, the long-idle
-      case's starts at the two sizes, the medians and the CI run ID.
-    - A long-idle case whose starts differ between the sizes goes to `amend-design`, as § 1.2 says. A count that varies
-      is traced before Phase 6 sets its row.
-    - Request `arc check segment`.
+    - The counts file ran every case at the small size, the long-idle case at both and each command but the two
+      session-start ones at the large size: five agreeing runs a case, no key repeated in one session, and the long-idle
+      case at 105 starts at both sizes.
+    - Timing runs `48873919982`, `48880935360` and `48892387081` recorded hosted Linux's, macOS's and Windows' medians.
+      Every timed sample passed its checks; the ten-file fan-out missed its bound on hosted Linux in all three runs and
+      on Windows in the last two.
+    - Recorded in `notes-store-cross-call-sharing.md` § The first run (2026-12-11).
 
 ## **Phase 2:** The read session
 
