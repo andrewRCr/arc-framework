@@ -54,6 +54,7 @@ export const LocalRefusalSchema = z.discriminatedUnion("code", [
     historyRefs: z.array(HistoryRefSchema), reference: RecordReferenceSchema.optional(), field: z.string().min(1).optional() }),
   z.strictObject({ code: z.literal("window-too-long"), ...recoverable, commits: z.number().int().positive(), limit: z.number().int().positive() }),
   z.strictObject({ code: z.literal("record-malformed"), ...recoverable, reference: RecordReferenceSchema.optional(), rule: z.string().min(1) }),
+  z.strictObject({ code: z.literal("confirmation-required"), ...recoverable, reference: RecordReferenceSchema, rule: z.string().min(1) }),
   z.strictObject({ code: z.literal("identity-mismatch"), ...recoverable, expected: RecordReferenceSchema, actual: RecordReferenceSchema }),
   z.strictObject({ code: z.literal("ambiguous-match"), ...recoverable, candidates: z.array(RecordReferenceSchema).min(2),
     tie: z.strictObject({ liveness: z.enum(["live", "completed"]), name: z.enum(["current", "former"]).optional() }).optional() }),
