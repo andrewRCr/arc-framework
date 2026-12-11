@@ -32,16 +32,11 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
         - Tests: `store-ref-read-events.test.ts` (integration) and `diagnostics.test.ts` (each decode-key input).
 
     - `[ ]` **1.1.b Publish how the projection start ended**
-        - `refreshProjectionRoot` knows whether it replayed a window, rebuilt or had nothing to apply, and
-          `startUnderLease` rebuilds an unusable index itself. The answer travels out on `startProjection`'s result, and
-          `registerProjectionHooks` publishes it with the outcome it ignores today.
-        - A window refused for any reason but `state-unresolvable` leaves the checkout behind while the start still ends
-          `ready`. The event reports that as none of the three, and a measured run that carries it fails.
-        - Build `test-first` (one behavior at a time):
-            - a caught-up checkout reports nothing to apply, and one behind by a resolvable window reports a replay
-            - a window that does not resolve reports a rebuild, and so does an unusable index
-            - a window refused for another reason is not reported as nothing to apply
-            - a skipped and a refused start each publish their outcome
+        - `refreshProjectionRoot` reports `replayed`, `rebuilt` or `none` through an `onApplied` callback, and `null` for
+          a window refused for any reason but `state-unresolvable`; `startUnderLease`'s own rebuild of an unusable index
+          reports `rebuilt`. A ready `startProjection` result carries the answer as `applied`, and
+          `registerProjectionHooks` publishes it with the outcome; a start that is not ready publishes `applied: null`.
+        - Tests: `store/projection/start-diagnostics.test.ts` (integration).
 
     - `[ ]` **1.1.c Publish what a pull merged**
         - `pullRemote` publishes where it calls `onMerged`: the remote, the name of each incoming ref handed to the
