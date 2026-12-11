@@ -193,7 +193,7 @@ the author's checkout and its root removed.
   scripts in a root the built CLI prepared, sharing `helpers/prepared-local-review.ts`; every case ends by attesting
   from the author's checkout and finding the root removed. The read-only case skips on Windows and when run as root.
 
-### `[ ]` **3.5 The refusal, end to end** — validate exit criterion at segment scope
+### `[x]` **3.5 The refusal, end to end** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds on Linux, and recognition and release hold on Windows and macOS.
 
