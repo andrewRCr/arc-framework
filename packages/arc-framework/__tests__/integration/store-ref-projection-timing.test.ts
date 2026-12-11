@@ -1,19 +1,31 @@
-/** Isolated native projection medians with cold archive partitions and twenty real linked destinations. */
+/** Isolated native projection medians and wall-clock timings for the built CLI. */
 import { openArchivedProjectionFile } from "../helpers/store/projection/open-file.js";
 import { projectionSaveResult } from "../../src/lib/store/projection/save.js";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
-import { createProjectionTimingTemplates, copyProjectionTimingRepository } from "../helpers/store/ref-projection-timing.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  createProjectionTimingTemplates, createSmallProjectionTimingTemplate, copyProjectionTimingRepository, projectionLatencyCounts,
+} from "../helpers/store/ref-projection-timing.js";
+import { invocations, type Invocation } from "../helpers/store/cli-invocations.js";
+import { requireProjectionStart, requireStatePull } from "../helpers/store/cli-run-evidence.js";
+import { measureStoreCli } from "../helpers/store/measure-cli.js";
+import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
+import { plantRef } from "../helpers/store/ref-plant.js";
+import { TIMING_CURRENT_UNIT } from "../helpers/store/ref-projection-timing-checkouts.js";
+import { publishedTimingRefs, timingUnitCheckout } from "../helpers/store/timing-evidence-fixture.js";
 import { expandSettledTimingArchive } from "../helpers/store/projection/timing-archive.js";
 import { projectionTimingFailure } from "../helpers/store/projection/timing-bound.js";
 import { ProjectionTimingObserver, medianTiming, type TimingSample } from "../helpers/store/projection/timing-observer.js";
 import { configureEngineCheckout } from "../helpers/store/projection/engine-fixture.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
-import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { makeGitExec } from "../helpers/integration.js";
+import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { success } from "../helpers/store/suite-tools.js";
-import { recordReferences, type Mutation } from "../../src/lib/store/index.js";
+import { createDefaultRefStorePorts, recordReferences, type Mutation } from "../../src/lib/store/index.js";
+import { setMetaBulletFields } from "../../src/lib/active/meta-reader.js";
+import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { startProjection, endProjection } from "../../src/lib/store/projection/engine.js";
 import { locateProjection } from "../../src/lib/store/projection/location.js";
 import { readProjectionIndex } from "../../src/lib/store/projection/index-file.js";
@@ -28,11 +40,67 @@ import { withFanOut } from "../../src/lib/store/projection/with-fan-out.js";
 import { projectionProcessState } from "../../src/lib/store/projection/process-state.js";
 import { parseStampedFile } from "../../src/lib/store/projection/stamp.js";
 import { projectionPerformanceBounds } from "../../src/lib/store/projection/timings.js";
+import { withProjectionLock } from "../../src/lib/store/projection/lock.js";
+import { createProjectionEnginePorts } from "../../src/lib/store/projection/engine-ports.js";
 
 const TIMING_TIMEOUT_MS = 900_000;
 const SAMPLES = 11;
+const CLI_RUN_TIMEOUT_MS = 120_000;
+const EVIDENCE_TIMEOUT_MS = 300_000;
 type Templates = Awaited<ReturnType<typeof createProjectionTimingTemplates>>;
+type CommandTemplate = Awaited<ReturnType<typeof createSmallProjectionTimingTemplate>>;
 type Client = ReturnType<ProjectionTimingObserver["client"]>;
+
+const caughtUpInvocations = invocations.filter(invocation => invocation.case === "caught-up");
+
+interface CommandCopy {
+  fixture: CommandTemplate;
+  root: string;
+  cwd: string;
+  pullRefs: readonly string[];
+}
+
+async function withCommandCopy<T>(fixture: CommandTemplate, run: (copy: CommandCopy) => Promise<T>): Promise<T> {
+  const root = await copyProjectionTimingRepository(fixture.baseline);
+  try {
+    const pullRefs = await publishedTimingRefs(fixture.baseline.root);
+    return await run({ fixture, root, cwd: timingUnitCheckout(root, TIMING_CURRENT_UNIT), pullRefs });
+  } finally {
+    await removeGitBackedDir(root);
+  }
+}
+
+async function measureCommandSample(invocation: Invocation, copy: CommandCopy, sample: number): Promise<number> {
+  try {
+    const run = await measureStoreCli(invocation.args, {
+      cwd: copy.cwd, warmUp: sample === 1, traceGit: false, channels: ["projection-start", "pull"], timeout: CLI_RUN_TIMEOUT_MS,
+    });
+    requireProjectionStart(run);
+    if (invocation.sessionStart) requireStatePull(run, copy.pullRefs);
+    invocation.requireOutput(run, copy.fixture, copy.root);
+    return run.wallMs;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`arc ${invocation.args.join(" ")} (small) sample ${sample}: ${detail}`, { cause: error });
+  }
+}
+
+async function commandTiming(fixture: CommandTemplate, invocation: Invocation): Promise<{ medianMs: number; samplesMs: number[] }> {
+  return await withCommandCopy(fixture, async copy => {
+    const samplesMs: number[] = [];
+    for (let sample = 1; sample <= SAMPLES; sample++) {
+      samplesMs.push(await measureCommandSample(invocation, copy, sample));
+    }
+    const sorted = [...samplesMs].sort((left, right) => left - right);
+    return { medianMs: sorted[Math.floor(SAMPLES / 2)]!, samplesMs };
+  });
+}
+
+function caughtUpInvocation(args: string): Invocation {
+  const invocation = caughtUpInvocations.find(item => item.args.join(" ") === args);
+  if (!invocation) throw new Error(`Missing timed command arc ${args}`);
+  return invocation;
+}
 
 async function command(checkout: string, client: Client) {
   const input = { checkout, store: client.store, ports: () => client.enginePorts };
@@ -239,6 +307,66 @@ async function fanOutMedians(fixture: Templates, observer: ProjectionTimingObser
 }
 
 describe.skipIf(process.env.ARC_STORE_BURSTS !== "1")("native projection timing", () => {
+  let commandFixture: CommandTemplate;
+  // Each command's samples are kept as they finish, so the report below records every command that was timed.
+  const commands: Record<string, { medianMs: number; samplesMs: number[] }> = {};
+  beforeAll(async () => {
+    commandFixture = await createSmallProjectionTimingTemplate(projectionLatencyCounts);
+  }, TIMING_TIMEOUT_MS);
+  afterAll(async () => { await commandFixture?.cleanup(); });
+
+  it("fails a timed sample whose projection start is skipped", async () => {
+    await withCommandCopy(commandFixture, async copy => {
+      const invocation = caughtUpInvocation("status --json");
+      const location = await locateProjection(copy.cwd, createProjectionEnginePorts(copy.cwd));
+      const locked = await withProjectionLock(location, async () => {
+        await expect(measureCommandSample(invocation, copy, 2)).rejects.toThrow(/projection start.*skipped/u);
+      });
+      expect(locked.status).toBe("done");
+    });
+  }, EVIDENCE_TIMEOUT_MS);
+
+  it("fails a timed session start with remote sync disabled", async () => {
+    await withCommandCopy(commandFixture, async copy => {
+      await writeFile(join(copy.cwd, ".arc", "system", "arc-config.yml"), "session.remote_sync: disabled\n");
+      const invocation = caughtUpInvocation("status --session-init --json");
+      await expect(measureCommandSample(invocation, copy, 1)).rejects.toThrow(/state pull.*no event/u);
+    });
+  }, EVIDENCE_TIMEOUT_MS);
+
+  it("fails a timed agenda sample whose freshness note reports itself unavailable", async () => {
+    await withCommandCopy(commandFixture, async copy => {
+      const unit = commandFixture.owners.find(owner => owner.reference.owner.name === TIMING_CURRENT_UNIT);
+      if (!unit) throw new Error("Missing fixture current unit");
+      const git = makeGitExec(copy.root);
+      const ports = createDefaultRefStorePorts({ checkoutRoot: copy.root, backingRepository: async () => null });
+      const { ref, path } = expandStoredPath(unit.reference);
+      const [entries, meta, parent] = await Promise.all([
+        capturedEntries({ root: copy.root, ports }, ref),
+        git("git", ["show", `${ref}:${path}`]),
+        git("git", ["rev-parse", ref]),
+      ]);
+      // Keep the seeded records readable while the handoff's historical state is unavailable.
+      const content = setMetaBulletFields(meta.stdout, { "State at Handoff": `\`${"f".repeat(40)}\`` });
+      await plantRef(copy.root, ref, entries.map(entry => entry.path === path ? { path, content } : entry),
+        { parents: [parent.stdout.trim()] });
+
+      const invocation = caughtUpInvocation("agenda session-init --json");
+      await expect(measureCommandSample(invocation, copy, 1)).rejects.toThrow(/agenda freshness note.*Freshness cannot be compared/u);
+    });
+  }, EVIDENCE_TIMEOUT_MS);
+
+  for (const invocation of caughtUpInvocations) {
+    const name = `arc ${invocation.args.join(" ")}`;
+    it(`times ${name} on the small store`, async () => {
+      const timing = await commandTiming(commandFixture, invocation);
+      commands[name] = timing;
+      expect(Number.isFinite(timing.medianMs), name).toBe(true);
+      const failure = projectionTimingFailure(timing.medianMs, undefined, name);
+      if (failure !== undefined) throw new Error(failure);
+    }, TIMING_TIMEOUT_MS);
+  }
+
   it("reports paired starts, archive saves, opened-start increments, fan-outs, and full materialization", async () => {
     const fixture = await createProjectionTimingTemplates(), directories: string[] = [];
     try {
@@ -265,7 +393,8 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1")("native projection timing"
         materialization: "every sample after the first reuses the process-wide lookup capture the first one built",
       };
       const result = { platform: process.platform, node: process.version, samples: SAMPLES, bounds, measured,
-        baseline, archive, archivePairs, archiveSave, openedStart, fanOut, materialization, rawMediansMs, gitAdjustment, qualifiedMediansMs: rawMediansMs };
+        baseline, archive, archivePairs, archiveSave, openedStart, fanOut, materialization, commands, rawMediansMs,
+        gitAdjustment, qualifiedMediansMs: rawMediansMs };
       const directory = resolve(import.meta.dirname, "../../.test-cost-runs");
       await mkdir(directory, { recursive: true });
       await writeFile(join(directory, "projection-timing.json"), JSON.stringify(result, null, 2) + "\n");

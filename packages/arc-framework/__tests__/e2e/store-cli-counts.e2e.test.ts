@@ -3,21 +3,15 @@ import {
   compareStoreLatencyCounts, storeLatencyBounds, type StoreLatencyRun,
 } from "../../src/lib/store/projection/latency-bounds.js";
 import type { PreparedRepositoryTemplate } from "../helpers/prepared-repository.js";
-import {
-  requireAgendaResume, requireCurrentReconcile, requireCurrentUnit, requireInboxEntries, requireLocusRoster,
-  requireProjectStatus, requireRestateCandidates,
-} from "../helpers/store/cli-output-evidence.js";
-import {
-  requireBranchEvidence, requireProjectionCatchUp, requireProjectionStart, requireStatePull,
-} from "../helpers/store/cli-run-evidence.js";
+import { invocations, type Invocation, type TimingFixture } from "../helpers/store/cli-invocations.js";
+import { requireProjectionCatchUp, requireProjectionStart, requireStatePull } from "../helpers/store/cli-run-evidence.js";
 import {
   measureStoreCli, type MeasuredStoreCli, type StoreDiagnosticEvent,
 } from "../helpers/store/measure-cli.js";
 import {
-  copyProjectionTimingRepository, createProjectionTimingTemplates, projectionLatencyCounts, timingId,
+  copyProjectionTimingRepository, createProjectionTimingTemplates, projectionLatencyCounts,
 } from "../helpers/store/ref-projection-timing.js";
-import { TIMING_CURRENT_UNIT, timingLinkedUnits } from "../helpers/store/ref-projection-timing-checkouts.js";
-import { timingInboxSeeds } from "../helpers/store/ref-projection-timing-workload.js";
+import { TIMING_CURRENT_UNIT } from "../helpers/store/ref-projection-timing-checkouts.js";
 import {
   projectionIndexVersion, publishedTimingRefs, seededProjectionWindow, timingUnitCheckout,
 } from "../helpers/store/timing-evidence-fixture.js";
@@ -31,41 +25,6 @@ const CAUGHT_UP_TEST_TIMEOUT_MS = 2 * (FIXTURE_COPY_BUDGET_MS + UNBOUNDED_SAMPLE
 const LONG_IDLE_TEST_TIMEOUT_MS = 2 * UNBOUNDED_SAMPLES * (FIXTURE_COPY_BUDGET_MS + CLI_RUN_TIMEOUT_MS);
 
 type Location = Pick<StoreLatencyRun, "command" | "case" | "size">;
-type TimingFixture = Awaited<ReturnType<typeof createProjectionTimingTemplates>>;
-
-interface Invocation {
-  args: readonly string[];
-  case: Location["case"];
-  smallOnly?: boolean;
-  sessionStart?: boolean;
-  requireOutput: (run: MeasuredStoreCli, fixture: TimingFixture, root: string) => void;
-}
-
-const invocations: Invocation[] = [
-  { args: ["status", "--json"], case: "long-idle", requireOutput: run => requireCurrentUnit(run, TIMING_CURRENT_UNIT) },
-  { args: ["agenda", "session-init", "--json"], case: "caught-up", smallOnly: true, sessionStart: true,
-    requireOutput: (run, fixture) => {
-      requireBranchEvidence(run, "agenda");
-      requireAgendaResume(run, TIMING_CURRENT_UNIT, fixture.owners);
-    } },
-  { args: ["status", "--session-init", "--json"], case: "caught-up", smallOnly: true, sessionStart: true,
-    requireOutput: (run, fixture) => {
-      requireBranchEvidence(run, "session-init");
-      requireCurrentReconcile(run, TIMING_CURRENT_UNIT, fixture.owners);
-    } },
-  { args: ["status", "--session-handoff", "--json"], case: "caught-up", requireOutput: run => {
-    requireBranchEvidence(run, "session-handoff");
-    requireRestateCandidates(run, TIMING_CURRENT_UNIT);
-  } },
-  { args: ["status", "--json"], case: "caught-up", requireOutput: run => requireCurrentUnit(run, TIMING_CURRENT_UNIT) },
-  { args: ["status", "--project", "--json"], case: "caught-up",
-    requireOutput: (run, fixture) => requireProjectStatus(run, fixture.owners) },
-  { args: ["locus"], case: "caught-up", requireOutput: (run, fixture, root) =>
-    requireLocusRoster(run, root, timingLinkedUnits(fixture.owners, fixture.counts.linkedCheckouts ?? 0)) },
-  ...timingInboxSeeds(TIMING_CURRENT_UNIT, timingId).map((entry): Invocation => ({
-    args: ["inbox", entry.list], case: "caught-up", requireOutput: run => requireInboxEntries(run, entry),
-  })),
-];
 
 async function withFixtureCopy<T>(
   template: PreparedRepositoryTemplate, longIdle: boolean, run: (root: string, cwd: string) => Promise<T>,

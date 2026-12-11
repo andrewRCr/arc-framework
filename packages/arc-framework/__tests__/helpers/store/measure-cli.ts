@@ -2,6 +2,7 @@ import { execFile, type ExecFileException } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import { promisify } from "node:util";
 import { CLI_PATH, assertCliBuilt } from "../cli-spawn.js";
 import { recordCliInvocationForCurrentTest } from "../test-cost-timeout.js";
@@ -38,11 +39,14 @@ export interface MeasureStoreCliOptions {
   env?: NodeJS.ProcessEnv;
   /** Defaults to true. Set false when measuring the checkout's first invocation. */
   warmUp?: boolean;
+  /** Defaults to true. Set false for wall-clock timing without Git tracing. */
+  traceGit?: boolean;
 }
 
 export interface MeasuredStoreCli {
   stdout: string;
   stderr: string;
+  wallMs: number;
   gitStarts: GitStart[];
   events: StoreDiagnosticEvent[];
 }
@@ -50,17 +54,20 @@ export interface MeasuredStoreCli {
 type RunPhase = "warm-up" | "measured";
 
 async function runFixtureCli(args: readonly string[], options: MeasureStoreCliOptions, phase: RunPhase, directory: string) {
-  const trace = join(directory, `${phase}-git.jsonl`);
+  const trace = options.traceGit === false ? undefined : join(directory, `${phase}-git.jsonl`);
   const diagnostics = join(directory, `${phase}-store.jsonl`);
-  await Promise.all([writeFile(trace, ""), writeFile(diagnostics, "")]);
+  await Promise.all([trace === undefined ? undefined : writeFile(trace, ""), writeFile(diagnostics, "")]);
   const env = { ...process.env, ...options.env, FORCE_COLOR: undefined, NO_COLOR: "1", CLICOLOR: undefined,
     CLICOLOR_FORCE: undefined, ARC_DISABLE_UPDATE_CHECKS: "1", GIT_TRACE2_PARENT_SID: undefined, GIT_TRACE2_EVENT: trace,
     ARC_TEST_MEASURE_CLI_CHANNELS: options.channels.join(","), ARC_TEST_MEASURE_CLI_DIAGNOSTICS: diagnostics };
   recordCliInvocationForCurrentTest(options.timeout);
+  const argv = ["--import", preload, CLI_PATH, ...args];
+  const execution = { cwd: options.cwd, env, timeout: options.timeout, killSignal: "SIGKILL" as const };
   try {
-    const output = await execFileAsync(process.execPath, ["--import", preload, CLI_PATH, ...args],
-      { cwd: options.cwd, env, timeout: options.timeout, killSignal: "SIGKILL" });
-    return { trace, diagnostics, ...output };
+    const start = performance.now();
+    const output = await execFileAsync(process.execPath, argv, execution);
+    const wallMs = performance.now() - start;
+    return { trace, diagnostics, wallMs, ...output };
   } catch (error) {
     const failure = error as ExecFileException & { stdout?: string; stderr?: string };
     const status = typeof failure.code === "number" ? `exit ${failure.code}` : failure.code ?? failure.signal ?? "spawn error";
@@ -92,10 +99,10 @@ export async function measureStoreCli(args: readonly string[], options: MeasureS
   const directory = await mkdtemp(join(tmpdir(), "arc-measure-cli-"));
   try {
     if (options.warmUp !== false) await runFixtureCli(args, options, "warm-up", directory);
-    const { trace, diagnostics, stdout, stderr } = await runFixtureCli(args, options, "measured", directory);
-    const [traceEvents, diagnosticEvents] = await Promise.all([readJsonLines(trace), readJsonLines(diagnostics)]);
+    const { trace, diagnostics, wallMs, stdout, stderr } = await runFixtureCli(args, options, "measured", directory);
+    const [traceEvents, diagnosticEvents] = await Promise.all([trace === undefined ? [] : readJsonLines(trace), readJsonLines(diagnostics)]);
     // The preload writes the channel name with each payload from the store's typed publishers.
-    return { stdout, stderr, gitStarts: gitStarts(traceEvents), events: diagnosticEvents as StoreDiagnosticEvent[] };
+    return { stdout, stderr, wallMs, gitStarts: gitStarts(traceEvents), events: diagnosticEvents as StoreDiagnosticEvent[] };
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

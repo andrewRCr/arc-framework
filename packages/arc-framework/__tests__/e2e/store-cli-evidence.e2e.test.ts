@@ -16,7 +16,7 @@ import { requireBranchEvidence, requireProjectionStart, requireStatePull, type B
 import { measureStoreCli } from "../helpers/store/measure-cli.js";
 import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
 import {
-  copyProjectionTimingRepository, createProjectionTimingTemplates, projectionLatencyCounts, timingId, type ProjectionTimingOwner,
+  copyProjectionTimingRepository, createSmallProjectionTimingTemplate, projectionLatencyCounts, timingId, type ProjectionTimingOwner,
 } from "../helpers/store/ref-projection-timing.js";
 import { TIMING_CURRENT_UNIT as CURRENT_UNIT, timingLinkedUnits } from "../helpers/store/ref-projection-timing-checkouts.js";
 import { timingDependencyEdges, timingInboxSeeds } from "../helpers/store/ref-projection-timing-workload.js";
@@ -52,10 +52,10 @@ async function alterSeededMeta(root: string, unit: ProjectionTimingOwner, fields
 }
 
 describe.skipIf(process.platform !== "linux").sequential("store CLI evidence", () => {
-  let fixture: Awaited<ReturnType<typeof createProjectionTimingTemplates>>;
+  let fixture: Awaited<ReturnType<typeof createSmallProjectionTimingTemplate>>;
 
   beforeAll(async () => {
-    fixture = await createProjectionTimingTemplates(projectionLatencyCounts);
+    fixture = await createSmallProjectionTimingTemplate(projectionLatencyCounts);
   }, TEMPLATE_TIMEOUT_MS);
   afterAll(async () => { await fixture?.cleanup(); });
 

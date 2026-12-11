@@ -263,11 +263,31 @@ async function installTimingDomainRules(root: string): Promise<string> {
   return directory;
 }
 
+interface ProjectionTimingTemplate {
+  baseline: PreparedRepositoryTemplate;
+  owners: ProjectionTimingOwner[];
+  counts: ProjectionTimingCounts;
+  cleanup: () => Promise<void>;
+}
+
 /** Build paired templates from native state. With lifecycle counts, owners describes the larger store. */
-export async function createProjectionTimingTemplates(overrides: Partial<ProjectionTimingCounts> = {}): Promise<{
-  baseline: PreparedRepositoryTemplate; archive: PreparedRepositoryTemplate; owners: ProjectionTimingOwner[];
-  counts: ProjectionTimingCounts; cleanup: () => Promise<void>;
-}> {
+export async function createProjectionTimingTemplates(overrides: Partial<ProjectionTimingCounts> = {}): Promise<
+  ProjectionTimingTemplate & { archive: PreparedRepositoryTemplate }
+> {
+  const { archive, ...small } = await buildProjectionTimingTemplates(overrides, true);
+  if (archive === undefined) throw new Error("The larger timing template was not built");
+  return { ...small, archive };
+}
+
+/** Build only the smaller template, for a suite that measures that size alone. Owners still describes the larger store. */
+export async function createSmallProjectionTimingTemplate(overrides: Partial<ProjectionTimingCounts> = {}): Promise<ProjectionTimingTemplate> {
+  const { baseline, owners, counts, cleanup } = await buildProjectionTimingTemplates(overrides, false);
+  return { baseline, owners, counts, cleanup };
+}
+
+async function buildProjectionTimingTemplates(overrides: Partial<ProjectionTimingCounts>, withLarge: boolean): Promise<
+  ProjectionTimingTemplate & { archive?: PreparedRepositoryTemplate }
+> {
   const counts: ProjectionTimingCounts = { backlog: 140, active: 20, archived: 480, quarters: 4,
     archiveExtra: overrides.lifecycle ? 0 : 124, ...overrides };
   if (counts.windowWrites !== undefined && (counts.workload === undefined || !counts.linkedCheckouts)) {
@@ -321,7 +341,8 @@ export async function createProjectionTimingTemplates(overrides: Partial<Project
         return repository.root;
       });
     };
-    return { baseline: await build(false), archive: await build(true), owners, counts, cleanup };
+    const baseline = await build(false);
+    return { baseline, ...withLarge ? { archive: await build(true) } : {}, owners, counts, cleanup };
   } catch (error) { await cleanup(); throw error; }
   finally { await producer.cleanup(); }
 }
