@@ -799,10 +799,12 @@ program
     "Advance the current design unit's design pointer (meta `Design`) at a planning event: "
     + "draft-created | spec-finalized",
   )
+  .option("--audit-draft", "Read the stored draft content and version as JSON without repointing")
+  .option("--audited-draft-version <version>", "Finalize only if the draft matches this audited version, or is absent with 'absent'")
   .action(withInteractionContext(
-    {},
-    async (context, event: string) => {
-      await (await import("./handlers/lifecycle.js")).handleRepointDesign(event, context);
+    { machineReadable: (opts) => opts.auditDraft === true },
+    async (context, event: string, opts: { auditDraft?: boolean; auditedDraftVersion?: string }) => {
+      await (await import("./handlers/lifecycle.js")).handleRepointDesign(event, opts, context);
     },
   ));
 

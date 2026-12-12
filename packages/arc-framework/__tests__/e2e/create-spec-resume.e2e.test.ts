@@ -1,6 +1,7 @@
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
+import { z } from "zod";
 import { ParsedMetaRecordSchema } from "../../src/lib/active/meta-schema.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
@@ -20,13 +21,20 @@ it("resumes task generation with the Class approved during spec review", async (
     ],
   });
 
-  // The spec is already saved. Follow the installed workflow's meta commands in order,
+  // The spec is already saved. Follow the installed workflow's audit and meta commands in order,
   // stopping at the first command after which a new session can enter task generation.
   const workflow = await readFile(join(repo, ".arc/system/workflows/arc/create-spec.md"), "utf8");
   const finalize = (workflow.split(/^## Finalize\b/mu)[1] ?? "").replace(/\s+/gu, " ");
   const commands = [...finalize.matchAll(/`arc (?:finalize create-spec|repoint-design spec-finalized|set-stage generate-tasks)\b[^`]*`/gu)];
+  expect(commands.shift()?.[0]).toBe("`arc repoint-design spec-finalized --audit-draft`");
+  const audit = await run(["repoint-design", "spec-finalized", "--audit-draft"]);
+  expect(audit.exitCode, audit.output).toBe(0);
+  const { draft } = z.object({ draft: z.object({ content: z.string(), version: z.string().min(1) }) }).parse(JSON.parse(audit.stdout));
+  expect(draft.content).toContain("# Draft: example");
+  expect(finalize).toContain("`arc repoint-design spec-finalized --audited-draft-version <version>`");
+
   for (const [command] of commands) {
-    const args = command.slice(5, -1).replace("<Class>", approvedClass).split(/\s+/u);
+    const args = command.slice(5, -1).replace("<Class>", approvedClass).replace("<version>", draft.version).split(/\s+/u);
     const result = await run(args);
     expect(result.exitCode, result.output).toBe(0);
     const { currentWorkflow, workClass } = ParsedMetaRecordSchema.parse((await readLifecycleMeta(repo, "example")).fields);

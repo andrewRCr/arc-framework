@@ -29,9 +29,9 @@
 import { posix } from "node:path";
 
 import { companionArtifactName, resolveArcPath } from "../../layout/index.js";
-import { isSlugSafe } from "../../kernel/schema/slug.js";
+import { isSlugSafe, type Slug } from "../../kernel/schema/slug.js";
 import { readWorkUnit, readOwnDraft, recordPut, batchLifecycleWrites, usesOffBranchState, workUnitMetaPath, workUnitArtifactName } from "../../store/lifecycle-write.js";
-import { recordReferences, sameOwner, type OwnerIdentity, type RecordReference } from "../../store/identity.js";
+import { recordReferences, sameOwner, type OwnerIdentity, type RecordReference, type RecordVersion } from "../../store/identity.js";
 import { listRecordConflicts } from "../../store/conflict-diagnostics.js";
 import { observeRecords } from "../../store/record-observations.js";
 import type { Store } from "../../store/contract.js";
@@ -78,7 +78,9 @@ export type RepointDesignResult =
  */
 export async function runRepointDesign(
   ctx: RepointDesignContext,
-  params: ({ owner: OwnerIdentity } | { name: string }) & { event: RepointDesignEvent; currentDesign?: string[] },
+  params: ({ owner: OwnerIdentity } | { name: string }) & {
+    event: RepointDesignEvent; currentDesign?: string[]; auditedDraftVersion?: RecordVersion | null;
+  },
 ): Promise<RepointDesignResult> {
   const name = ("owner" in params ? params.owner.name : params.name).trim();
   if (name === "") {
@@ -95,15 +97,28 @@ export async function runRepointDesign(
 
   if (ctx.store !== undefined && usesOffBranchState(ctx.store)) {
     if (!("owner" in params)) throw new Error("A store repoint requires a selected design-unit owner");
-    return repointThroughStore(ctx.cwd, ctx.store, params.owner, params.event);
+    return repointThroughStore(ctx.cwd, ctx.store, params.owner, params.event, params.auditedDraftVersion);
   }
+  if (params.auditedDraftVersion !== undefined) {
+    if (ctx.store === undefined || !("owner" in params)) {
+      return { status: "rejected", reason: "Use the selected design unit's ARC checkout to verify the audited draft version." };
+    }
+    const audit = await readRepointDraftAudit(ctx.store, params.owner);
+    if (audit.status === "refused") return rejected(audit.refusal);
+    if ((audit.result?.version ?? null) !== params.auditedDraftVersion) {
+      return rejected(draftAuditMismatch(recordReferences["work-item/draft"](params.owner)));
+    }
+  }
+  return repointInRepo(ctx, name, params.event, params.currentDesign);
+}
+
+async function repointInRepo(ctx: RepointDesignContext, name: Slug, event: RepointDesignEvent,
+  current: string[] = []): Promise<RepointDesignResult> {
   const placement = { kind: "active", scope: { kind: "project" } } as const;
   const draftRef = posix.basename(resolveArcPath({ kind: "work-unit-artifact", placement, slug: name, artifact: "draft" }));
   const specRef = posix.basename(resolveArcPath({ kind: "work-unit-artifact", placement, slug: name, artifact: "spec" }));
-  const current = params.currentDesign ?? [];
-
-  const pair = params.event === "spec-finalized" ? selectedSpecPair(current, name) : undefined;
-  const next = repointedDesign(current, draftRef, specRef, params.event, pair);
+  const pair = event === "spec-finalized" ? selectedSpecPair(current, name) : undefined;
+  const next = repointedDesign(current, draftRef, specRef, event, pair);
 
   const design = next.length === 0 ? "[none]" : next.join(", ");
   const metaPath = resolveArcPath({
@@ -116,7 +131,8 @@ export async function runRepointDesign(
   return { status: "ok", metaPath, design };
 }
 
-async function repointThroughStore(cwd: string, store: Store, owner: OwnerIdentity, event: RepointDesignEvent): Promise<RepointDesignResult> {
+async function repointThroughStore(cwd: string, store: Store, owner: OwnerIdentity, event: RepointDesignEvent,
+  auditedDraftVersion?: RecordVersion | null): Promise<RepointDesignResult> {
   const read = await readRepointSubject(store, owner);
   if (read.status === "refused") return rejected(read.refusal);
   const record = read.result;
@@ -129,7 +145,7 @@ async function repointThroughStore(cwd: string, store: Store, owner: OwnerIdenti
   const name = record.reference.owner.name;
   const draft = workUnitArtifactName(name, "draft"), spec = workUnitArtifactName(name, "spec");
   const finalization = event === "spec-finalized"
-    ? await readFinalizationRecords(store, record, draft, spec, fields)
+    ? await readFinalizationRecords(store, record, draft, spec, fields, auditedDraftVersion)
     : undefined;
   if (finalization?.status === "refused") return rejected(finalization.refusal);
   const pair = finalization?.result.pair;
@@ -146,7 +162,7 @@ async function repointThroughStore(cwd: string, store: Store, owner: OwnerIdenti
   if (retired !== undefined) writes.push({ action: "remove", reference: retired.reference, expected: retired.version });
   const written = await batchLifecycleWrites(store, writes, { verb: "repoint-design", lifecycleAction: event },
     finalization?.result.observations ?? []);
-  if (written.status === "refused") return rejected(repointWriteRefusal(written.refusal, event));
+  if (written.status === "refused") return rejected(repointWriteRefusal(written.refusal, event, auditedDraftVersion));
   return { status: "ok", metaPath, design: next.length === 0 ? "[none]" : next.join(", "),
     ...(retired === undefined ? {} : { removedDraft: draft }) };
 }
@@ -166,14 +182,32 @@ async function readRepointSubject(store: Store, owner: OwnerIdentity): Promise<S
   return readWorkUnit(store, owner.name, owner);
 }
 
+/** Read the draft content and its version from the same stored record. */
+export async function readRepointDraftAudit(store: Store, owner: OwnerIdentity): Promise<StoreResult<Pick<StoreRecord, "content" | "version"> | null>> {
+  const meta = await readRepointSubject(store, owner);
+  if (meta.status === "refused") return meta;
+  const draft = await readOwnDraft(store, meta.result);
+  if (draft === undefined) return { status: "ok", result: null };
+  if (draft.status === "refused") return draft;
+  const { content, version, conflicts, reference } = draft.result;
+  if (conflicts.length > 0) return { status: "refused",
+    refusal: designConflictRefusal(reference, [{ record: draft.result, filename: workUnitArtifactName(owner.name, "draft") }]) };
+  return { status: "ok", result: { content, version } };
+}
+
 /** Check the selected spec records and draft, then hold their versions and conflict sets through finalization. */
 async function readFinalizationRecords(
   store: Store, meta: StoreRecord, draftName: string, specName: string, fields: ReturnType<typeof ParsedMetaRecordSchema.parse>,
+  auditedDraftVersion?: RecordVersion | null,
 ): Promise<StoreResult<{
   draft?: StoreRecord; pair?: readonly SpecSelection[]; observations: RecordObservation[];
 }>> {
   const retired = await readOwnDraft(store, meta);
   if (retired?.status === "refused") return retired;
+  const draftReference = recordReferences["work-item/draft"](meta.reference.owner);
+  if (auditedDraftVersion !== undefined && (retired?.result.version ?? null) !== auditedDraftVersion) {
+    return { status: "refused", refusal: draftAuditMismatch(draftReference) };
+  }
   const specs = await readFinalizationSpecs(store, meta, specName, fields);
   if (specs.status === "refused") return specs;
   const { records, pair, absentSingle } = specs.result;
@@ -182,7 +216,7 @@ async function readFinalizationRecords(
   const [first] = conflicted;
   if (first !== undefined) return { status: "refused", refusal: designConflictRefusal(first.record.reference, conflicted) };
   const observations = observeRecords(design.map(({ record }) => record));
-  if (retired === undefined) observations.push({ reference: recordReferences["work-item/draft"](meta.reference.owner), expected: null });
+  if (retired === undefined) observations.push({ reference: draftReference, expected: null });
   if (absentSingle !== undefined) observations.push({ reference: absentSingle, expected: null });
   return { status: "ok", result: { ...(retired === undefined ? {} : { draft: retired.result }), pair, observations } };
 }
@@ -244,8 +278,19 @@ async function readStoredSpec(store: Store, meta: StoreRecord, { filename, key }
   return read;
 }
 
-function repointWriteRefusal(refusal: StoreRefusal, event: RepointDesignEvent): StoreRefusal {
+const auditDraftRemedy = { argv: ["arc", "repoint-design", "spec-finalized", "--audit-draft"],
+  text: "Audit the current stored draft and check it against the spec. Then rerun `arc repoint-design spec-finalized` with "
+    + "`--audited-draft-version` set to the new version, or `absent` if there is no draft." };
+
+function draftAuditMismatch(reference: RecordReference): StoreRefusal {
+  const filename = workUnitArtifactName(reference.owner.name, "draft");
+  return { code: "version-conflict", class: "recoverable", records: [reference],
+    condition: `The stored draft state for \`${filename}\` differs from the audit.`, remedy: auditDraftRemedy };
+}
+
+function repointWriteRefusal(refusal: StoreRefusal, event: RepointDesignEvent, auditedDraftVersion?: RecordVersion | null): StoreRefusal {
   if (event !== "spec-finalized" || refusal.code !== "version-conflict") return refusal;
+  if (auditedDraftVersion !== undefined) return { ...refusal, remedy: auditDraftRemedy };
   return { ...refusal, remedy: { argv: ["arc", "status", "--json"],
     text: "Inspect the current design unit, review its stored design again, "
       + "then rerun `arc repoint-design spec-finalized`.",
