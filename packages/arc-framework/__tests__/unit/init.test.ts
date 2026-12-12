@@ -9,7 +9,7 @@ import { virtualIgnoreSetup } from "../helpers/ignore-setup.js";
 
 import { scriptGitExec } from "../helpers/git-exec-fake.js";
 import { readFile } from "node:fs/promises";
-import { sep } from "node:path";
+import { join, sep } from "node:path";
 import { createTestPackage, literalClaims, makeClaimsTable, skillSourceFixtures } from "../helpers/claims-table.js";
 import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { resolveInstallSet } from "../../src/lib/template/claims-resolution.js";
@@ -380,6 +380,28 @@ describe("runInit", () => {
     { target: "README.md", class: "Framework" },
     { target: "system/arc-config.yml", class: "Configurable" },
   ]);
+
+  it("installs CRLF hooks and shell scripts with LF while preserving non-executable bytes", async () => {
+    const hook = "system/.internal/githooks/commit-msg";
+    const script = "system/example.sh";
+    const readme = "system/.internal/githooks/README.md";
+    const crlf = "#!/bin/sh\r\nexit 0\r\n";
+    const document = "# Hooks\r\n";
+    const recipe = makeClaimsTable([hook, script, readme].map(target => ({ target, class: "Framework" })));
+    const io = await mockIO({
+      [`/templates/${hook}`]: crlf,
+      [`/templates/${script}`]: crlf,
+      [`/templates/${readme}`]: document,
+    });
+
+    await runInit({ ...boundStore(), cwd: "/project", io, templateDir: io.templateDir, internalTemplateDir: "/internal-templates",
+      recipe, prompts: DEFAULT_PROMPTS, identityResult: "andrew" });
+
+    for (const path of [hook, script]) {
+      expect(io.writeFile).toHaveBeenCalledWith(join("/project", ".arc", path), "#!/bin/sh\nexit 0\n");
+    }
+    expect(io.writeFile).toHaveBeenCalledWith(join("/project", ".arc", readme), document);
+  });
 
   it("fresh mode: renders .template files with tokens, copies others as-is", async () => {
     const recipe = makeClaimsTable([
