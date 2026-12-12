@@ -48,7 +48,7 @@ import { atomicWriteJson } from "../lib/fs.js";
 import {
   nodeEditorDocumentsFs, writeEditorDocumentsOrThrow,
 } from "../lib/schema-command/editor-documents.js";
-import { applyExecutableInstallPermissions, installPermissionPaths } from "../lib/install-permissions.js";
+import { applyExecutableInstallPermissions, installPermissionPaths, isExecutableInstallPath } from "../lib/install-permissions.js";
 import { materializeArcPath, resolveArcPath } from "../lib/layout/index.js";
 import { detectHookManager } from "../lib/hook-manager.js";
 import { upgradeGeneratedHooks, type HookUpgradeReport } from "../lib/hook-integration.js";
@@ -229,10 +229,11 @@ export async function runUpdate(
 
   const { installed, ambiguous } = resolveInstallSet(recipe, listing, config);
   refuseAmbiguousInstallClaims(ambiguous);
+  const readFile = readNormalizedInstallSources(templateDir, installed, io.readFile);
 
   const renderCtx = { templateDir, tokens, config, configKeyOverrides };
   const { plan, pristineStoreError } = await planUpdate({
-    cwd, arcDir, manifestPath, pristineStorePath, io, manifest, installed, renderCtx,
+    cwd, arcDir, manifestPath, pristineStorePath, io: { ...io, readFile }, manifest, installed, renderCtx,
     keepLocalWithoutBaseline: options.keepLocalWithoutBaseline === true,
   });
 
@@ -248,7 +249,7 @@ export async function runUpdate(
     manifest,
     mergeFn,
     {
-      readFile: io.readFile,
+      readFile,
       writeFile: io.writeFile,
       mkdir: io.mkdir,
     },
@@ -341,6 +342,17 @@ async function readUpdateManifest(manifestPath: string, readFile: IOContext["rea
     throw manifestMissingError("update");
   }
   return manifest;
+}
+
+/** Normalize executable templates before preflight and hashing, while comparing installed copies byte for byte. */
+function readNormalizedInstallSources(templateDir: string, installed: InstallResolution["installed"],
+  readFile: IOContext["readFile"]): IOContext["readFile"] {
+  const executableSources = new Set(installed.filter(entry => isExecutableInstallPath(entry.outputPath))
+    .map(entry => join(templateDir, entry.templatePath)));
+  return async path => {
+    const content = await readFile(path);
+    return executableSources.has(path) ? content.replaceAll("\r\n", "\n") : content;
+  };
 }
 
 async function planUpdate(options: {

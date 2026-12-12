@@ -52,7 +52,7 @@ import {
 import {
   nodeEditorDocumentsFs, writeEditorDocumentsOrThrow, type EditorDocumentsWriter,
 } from "../lib/schema-command/editor-documents.js";
-import { applyExecutableInstallPermissions } from "../lib/install-permissions.js";
+import { applyExecutableInstallPermissions, isExecutableInstallPath } from "../lib/install-permissions.js";
 import { materializeArcPath, resolveArcPath } from "../lib/layout/index.js";
 import { listPackageFiles, type PackageListingFs } from "../lib/template/package-listing.js";
 import { refuseAmbiguousInstallClaims } from "../lib/template/recipe.js";
@@ -298,7 +298,8 @@ async function renderInstallFiles(
     const renderedContent = await renderTemplate(
       context.templateDir, entry.templatePath, context.tokens, context.config, context.configKeyOverrides, readFile,
     );
-    renderedFiles.push({ ...entry, renderedContent });
+    renderedFiles.push({ ...entry, renderedContent: isExecutableInstallPath(entry.outputPath)
+      ? renderedContent.replaceAll("\r\n", "\n") : renderedContent });
   }
   return renderedFiles;
 }
