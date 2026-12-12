@@ -390,6 +390,7 @@ export const FinalizeCommandInputSchema = z.object({
 
 export const RepointDesignCommandInputSchema = z.object({
   event: z.enum(["draft-created", "spec-finalized"]),
+  slug: SlugSchema.optional(),
   auditDraft: z.boolean().optional(),
   auditedDraftVersion: RecordVersionSchema.optional(),
 }).strict().refine(({ event, auditDraft, auditedDraftVersion }) =>
@@ -504,7 +505,7 @@ export const lifecycleCommandInputRegistrations = [
   {
     commandPath: "repoint-design",
     schema: RepointDesignCommandInputSchema,
-    schemaFields: { "operand.event": "event", "option.audit-draft": "auditDraft",
+    schemaFields: { "operand.event": "event", "operand.slug": "slug", "option.audit-draft": "auditDraft",
       "option.audited-draft-version": "auditedDraftVersion" },
   },
   {
@@ -1858,7 +1859,7 @@ export async function handleFinalizeStage(
 // ---------------------------------------------------------------------------
 
 /**
- * `arc repoint-design <event>` — advance the current work unit's `Design`
+ * `arc repoint-design <event> [slug]` — advance the named or current design unit's `Design`
  * pointer at a planning moment: `draft-created` (`[none] → draft-<name>.md`) or
  * `spec-finalized` (`draft-<name>.md → spec-<name>.md`), fired by the
  * `draft-design` / `create-spec` workflows so the field tracks the authoritative
@@ -1870,13 +1871,14 @@ export async function handleFinalizeStage(
  */
 export async function handleRepointDesign(
   event: string | undefined,
+  slug: string | undefined,
   options: { auditDraft?: boolean; auditedDraftVersion?: string },
   context?: InteractionContext,
 ): Promise<void> {
   if (!options.auditDraft) p.intro("arc repoint-design");
   const input = parseLifecycleCommand(
     RepointDesignCommandInputSchema,
-    { event: event?.trim(), auditDraft: options.auditDraft, auditedDraftVersion: options.auditedDraftVersion },
+    { event: event?.trim(), slug: slug?.trim(), auditDraft: options.auditDraft, auditedDraftVersion: options.auditedDraftVersion },
     ["repoint-design"],
   );
   if (input === null) return;
@@ -1884,7 +1886,9 @@ export async function handleRepointDesign(
   if (base === null) return;
 
   const { executor } = await buildExecutor(base);
-  const owner = await resolveStageWorkUnit(base, executor.store, "repoint-design");
+  const owner = input.slug === undefined
+    ? await resolveStageWorkUnit(base, executor.store, "repoint-design")
+    : await resolveNamedRepointOwner(executor.store, input.slug);
   if (owner === null) return;
   if (input.auditDraft) {
     if (executor.store === undefined) {
@@ -1896,10 +1900,8 @@ export async function handleRepointDesign(
     else process.stdout.write(`${JSON.stringify({ draft: audit.result })}\n`);
     return;
   }
-  const slug = owner.name;
-
   const currentDesign = usesOffBranchState(executor.store) ? undefined
-    : parseMetaRecord(await readFile(materializeActiveMetaPath(base.cwd, slug), "utf8")).design;
+    : parseMetaRecord(await readFile(materializeActiveMetaPath(base.cwd, owner.name), "utf8")).design;
 
   const auditedDraftVersion = input.auditedDraftVersion === "absent" ? null : input.auditedDraftVersion;
   const result = await runRepointDesign(executor, { owner, event: input.event, currentDesign, auditedDraftVersion });
@@ -1908,9 +1910,20 @@ export async function handleRepointDesign(
     return;
   }
   p.note(
-    [`Design unit: ${slug}`, `Design:      ${result.design}`, `Meta:        ${result.metaPath}`,
+    [`Design unit: ${owner.name}`, `Design:      ${result.design}`, `Meta:        ${result.metaPath}`,
       ...(result.removedDraft === undefined ? [] : [`Removed:     ${result.removedDraft}`])].join("\n"),
     "Design repointed",
   );
   p.outro("Done.");
+}
+
+async function resolveNamedRepointOwner(store: Store | undefined, slug: string): Promise<OwnerIdentity | null> {
+  if (store === undefined) { refuse("A readable ARC store is required to select a design unit by slug."); return null; }
+  const read = await readWorkUnit(store, slug);
+  if (read.status === "refused") { refuse(read.refusal.condition, read.refusal); return null; }
+  if (read.result.placement?.kind !== "active") {
+    refuse(`\`${slug}\` has no active design unit to repoint. Start its stub or name an active design unit.`);
+    return null;
+  }
+  return read.result.reference.owner;
 }

@@ -162,7 +162,7 @@ async function repointThroughStore(cwd: string, store: Store, owner: OwnerIdenti
   if (retired !== undefined) writes.push({ action: "remove", reference: retired.reference, expected: retired.version });
   const written = await batchLifecycleWrites(store, writes, { verb: "repoint-design", lifecycleAction: event },
     finalization?.result.observations ?? []);
-  if (written.status === "refused") return rejected(repointWriteRefusal(written.refusal, event, auditedDraftVersion));
+  if (written.status === "refused") return rejected(repointWriteRefusal(written.refusal, name, event, auditedDraftVersion));
   return { status: "ok", metaPath, design: next.length === 0 ? "[none]" : next.join(", "),
     ...(retired === undefined ? {} : { removedDraft: draft }) };
 }
@@ -179,7 +179,11 @@ async function readRepointSubject(store: Store, owner: OwnerIdentity): Promise<S
         text: "Verify the checkout binding and retry from the intended design unit's checkout." },
     } };
   }
-  return readWorkUnit(store, owner.name, owner);
+  const selected = await readWorkUnit(store, owner.name, owner);
+  if (selected.status === "refused" || selected.result.placement?.kind === "active") return selected;
+  return { status: "refused", refusal: { code: "version-conflict", class: "recoverable", records: [selected.result.reference],
+    condition: `Design unit \`${owner.name}\` is no longer active.`,
+    remedy: { text: "Select an active design unit before retrying the repoint." } } };
 }
 
 /** Read the draft content and its version from the same stored record. */
@@ -262,7 +266,7 @@ function designConflictRefusal(reference: RecordReference, conflicted: readonly 
     condition: `${files} ${conflicted.length === 1 ? "has" : "have"} unresolved conflicts. `
       + listRecordConflicts(conflicted.flatMap(each => each.record.conflicts)),
     remedy: { argv: ["arc", "save"], text: `Resolve the conflict blocks in ${files} in place, delete their markers and `
-      + "resolve-by-hand line, run `arc save`, then rerun `arc repoint-design spec-finalized`." } };
+      + `resolve-by-hand line, and run \`arc save\` in the design unit's checkout. Then rerun \`arc repoint-design spec-finalized ${reference.owner.name}\`.` } };
 }
 
 async function readStoredSpec(store: Store, meta: StoreRecord, { filename, key }: SpecSelection): Promise<StoreResult<StoreRecord>> {
@@ -272,28 +276,31 @@ async function readStoredSpec(store: Store, meta: StoreRecord, { filename, key }
   if (read.status === "refused" && read.refusal.code === "not-found") {
     return { status: "refused", refusal: { ...read.refusal,
       condition: `No stored spec \`${filename}\` exists for this design unit.`,
-      remedy: { argv: ["arc", "save"], text: "Save the spec from this checkout, then rerun `arc repoint-design spec-finalized`." },
+      remedy: { argv: ["arc", "save"], text: `Save the spec from the design unit's checkout, then rerun \`arc repoint-design spec-finalized ${owner.name}\`.` },
     } };
   }
   return read;
 }
 
-const auditDraftRemedy = { argv: ["arc", "repoint-design", "spec-finalized", "--audit-draft"],
-  text: "Audit the current stored draft and check it against the spec. Then rerun `arc repoint-design spec-finalized` with "
-    + "`--audited-draft-version` set to the new version, or `absent` if there is no draft." };
+function auditDraftRemedy(name: string) {
+  return { argv: ["arc", "repoint-design", "spec-finalized", "--audit-draft", name],
+    text: `Audit the current stored draft and check it against the spec. Then rerun \`arc repoint-design spec-finalized ${name}\` with `
+      + "`--audited-draft-version` set to the new version, or `absent` if there is no draft." };
+}
 
 function draftAuditMismatch(reference: RecordReference): StoreRefusal {
   const filename = workUnitArtifactName(reference.owner.name, "draft");
   return { code: "version-conflict", class: "recoverable", records: [reference],
-    condition: `The stored draft state for \`${filename}\` differs from the audit.`, remedy: auditDraftRemedy };
+    condition: `The stored draft state for \`${filename}\` differs from the audit.`, remedy: auditDraftRemedy(reference.owner.name) };
 }
 
-function repointWriteRefusal(refusal: StoreRefusal, event: RepointDesignEvent, auditedDraftVersion?: RecordVersion | null): StoreRefusal {
+function repointWriteRefusal(refusal: StoreRefusal, name: string, event: RepointDesignEvent,
+  auditedDraftVersion?: RecordVersion | null): StoreRefusal {
   if (event !== "spec-finalized" || refusal.code !== "version-conflict") return refusal;
-  if (auditedDraftVersion !== undefined) return { ...refusal, remedy: auditDraftRemedy };
+  if (auditedDraftVersion !== undefined) return { ...refusal, remedy: auditDraftRemedy(name) };
   return { ...refusal, remedy: { argv: ["arc", "status", "--json"],
     text: "Inspect the current design unit, review its stored design again, "
-      + "then rerun `arc repoint-design spec-finalized`.",
+      + `then rerun \`arc repoint-design spec-finalized ${name}\`.`,
   } };
 }
 

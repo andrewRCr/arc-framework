@@ -32,7 +32,7 @@ const REFERENCES = [
 
 // Dormant in-repo arms still emit these commands. Remove each entry with its arm.
 const DORMANT_EMITTED_COMMANDS = [
-  "handlers/lifecycle.ts:1502: arc user close",
+  "handlers/lifecycle.ts:1503: arc user close",
   "lib/user-surface-migration.ts:111: arc user status",
   "lib/work-unit/lifecycle-executor.ts:778: arc user close",
   "lib/work-unit/verbs/archive.ts:249: arc user close",
