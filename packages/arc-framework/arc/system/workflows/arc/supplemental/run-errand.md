@@ -363,14 +363,14 @@ remote base all name the same exact head. Any tracked change continues through t
    current claim, repository/PR, base/head, reviewed delta, and completed response. Its accepted continuation goes
    to the reviewed merge lane below; recheck its exact authority at Step 5 and immediately before release.
 
-   On interruption, retain the returned operation ID and follow the last typed `state` / `nextAction`. Resume a
+   On interruption, keep the returned operation ID and follow the last typed `state` / `nextAction`. Resume a
    suspended local operation with `arc review local resume -`; re-invoke the owning idempotent verb for frontline,
    hosted await, response, settlement, or reduction. Never reconstruct review state from workflow prose or invent
    design-unit state: the Errand branch, PR, and public operation references are sufficient continuity.
 
    After every target movement, return through the routed review action and dispatch its typed continuation. Do not
    classify movement or choose review scope from prose. When Step 6 supplies a `supplemental` recommendation, request
-   complete pass the review status offers; when it supplies `fresh`, repeat the complete applicable review. Under an
+   the complete pass the review status offers; when it supplies `fresh`, repeat the complete applicable review. Under an
    Owner-directed review stop, a changed target, or a base movement the [Errand stop's disjoint-drift
    condition][code-errand-stop] does not keep, requires a new exact offer describing the changed delta and the returned
    review-applicability result; never carry the prior acceptance forward.
@@ -436,7 +436,7 @@ remote base all name the same exact head. Any tracked change continues through t
    the integration interlock. To dismiss a review service's review on that direction, pass
    `{ "schemaVersion": 1, "target": <target>, "review": <blocking review> }` to `arc review hosted dismiss -`, with
    the exact `{ repository, pullRequest, headSha }` target and the blocking review unchanged. It refuses a person's
-   review or one whose service still has an unresolved thread, and writes the dismissal message itself.
+   review or one whose service still has an unresolved thread, and writes its own dismissal message.
    `approval-required` names a host approval still missing. `unavailable` surfaces its `detail`; inspect the PR's
    native review on the host instead.
 

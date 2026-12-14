@@ -48,8 +48,7 @@ not itself a rubric: each fire-point supplies the artifact-specific questions, a
 See [Work Planning Strategy § Review at Planning Boundaries][planning-review] for the reasons and ordering.
 
 The properties below are the method's identity contract. An override that drops one of them is no longer
-adversarial review, even though the current method model states that contract as advisory rather than
-tool-enforced.
+adversarial review, though the contract is advisory rather than tool-enforced.
 
 **Fresh context per pass.** Each pass is performed from fresh context so the reviewer is not carrying the
 primary's assumptions, attempted fixes, or preferred reading. The harness-conditional posture and unavailable-
@@ -341,10 +340,11 @@ planning-workflow re-entry.
 
 **At the owning stage's `high` level.** Offer a return to shaping for the named locus, the `Class` ratchet to
 `Novel` when the design must be invented, or `assess-boundary-fit` when concerns can stand apart; never offer a
-higher level there. An accepted return ends this loop as `re-entered`. Follow
-loop and readiness again before a fresh loop with a fresh cap. Keep this loop's passes and findings in its record.
-The fresh first pass receives the ended loop's findings, not its folds, labeled as that loop's and given as context,
-not the search frontier. An unshaped derivation signal still routes upstream from `create-spec` or `generate-tasks`.
+higher level there. An accepted return ends this loop as `re-entered`, and by the re-entry valve the stage reruns
+its authoring or grounding loop and readiness before a fresh loop with a fresh cap. Keep this loop's passes and
+findings in its record. The fresh first pass gets the ended loop's findings as that loop's labeled context, not its
+folds or the search frontier. An unshaped derivation signal still routes upstream from `create-spec` or
+`generate-tasks`.
 
 **Readiness to advance.** Convergence speaks for the latest pass, not for the stage: whether a planning stage may
 close is the caller's call, and it asks whether the design holds. Once the response is complete, a stage whose folds
@@ -576,7 +576,7 @@ becomes a clean result or a met criterion by exhausting effort.
 
 Use the existing reports and coverage facts. Do not make recursive audits of reviewers' attention accounts,
 preread/parent-GO handshakes, or a new private controller, schema family, or fixture suite prerequisites to ordinary
-review. Propose any genuinely necessary new machinery separately. Validate findings against source and spot-check
+review. Propose any necessary new machinery separately. Validate findings against source and spot-check
 no-finding accounts proportionately; do not independently prove every ledger entry.
 
 ### Authored-partition carrier mode
