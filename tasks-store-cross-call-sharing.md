@@ -450,16 +450,12 @@ included, and its median on hosted Linux at the small size is within its bar.
 - _Goal:_ Resolving a name through a session costs the same however many units the store holds, with the answer that
   ranking every unit gives today.
 
-    - The session's lookup capture builds one index from each current and former slug to the trees that can answer it.
-      Every place that ranks a slug takes its candidates from the index: `slugCandidates`, `hasConclusiveLookupMatch`
-      and `resolveCapturedReference`. The tiers of `rankNameTrees` apply to those candidates unchanged.
-    - The cases compare the session with the live store, on the stores that the `store-ref-lookup*` suites build.
-    - Build `test-first` (one behavior at a time):
-        - a current name comes before a former one, and a live unit before an ended one
-        - a tie is refused with the same candidates and the same repair
-        - a name shared by a work unit and a cohort, and an owner whose primary is gone, resolve as today
-        - an unreadable ref still refuses a name that it could hold
-        - many lookups in one session build the index once
+    - A session's lookup capture carries a name index (`ref/lookup-index.ts`) from each current and former slug to the
+      trees that hold it, in capture order, and the first unreadable ref for each kind of name query.
+      `slugCandidates`, `hasConclusiveLookupMatch` and `resolveCapturedReference` rank only a name's bucket, through
+      `rankNameTrees`' tiers unchanged; with no session they rank every tree as before.
+    - Tests: `store-ref-lookup.test.ts`, `store-ref-lookup-ended.test.ts`, `store-ref-lookup-slugs.test.ts`
+      (integration), each session answer compared with the live store's.
 
 ### `[ ]` **3.4 Carry former names on listed transition records — § 4**
 
