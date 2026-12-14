@@ -27,36 +27,36 @@ _Mode:_ `layer` through Phase 2 — closes on a settled reading layer for what o
         - Ten open rows in `cohort-state-storage.md` § Storage-coupling register, one per stored shape in § 3's
           table, owned by this unit, each naming its tolerant reader and what the new build does with the shape.
 
-### `[ ]` **1.2 Older-build fixtures for every stored shape — D3**
+### `[x]` **1.2 Older-build fixtures for every stored shape — D3**
 
 - _Goal:_ Each stored shape in § 3's table, and the two valid shapes this store does not hold, has one smallest valid
   fixture committed as record bytes and checked against today's schemas, with the value today's build reads committed
   beside it as the fixed expected value the tolerant readers are held to once those schemas go.
 
-    - `[ ]` **1.2.a Outcomes and decisions**
+    - `[x]` **1.2.a Outcomes and decisions**
         - A clean frontline outcome, a failed one whose spaced `reason.detail` reads trimmed, and a `lane-skip`
           decision (`outcomes-and-decisions.ts`).
 
-    - `[ ]` **1.2.b Evidence**
+    - `[x]` **1.2.b Evidence**
         - A disposition set with its `frontlineBinding`, a `candidate-member` evidence record, the frontline policy
           request with a ceiling override and a completed `coderabbit-cli` terminal pass, its `completedPasses: 0`
           variant pinned as refused, and a standard request stored with `frontlineActive: true` (`evidence.ts`).
 
-    - `[ ]` **1.2.c Operation state, lane progress and in-flight records**
+    - `[x]` **1.2.c Operation state, lane progress and in-flight records**
         - A pending `frontline-run` in-flight record with its bound `responseBinding`, a frontline lane record with its
           admission, the `frontline-phase` initial skip and a lane-progress operation with a frontline attempt, the last
           two as whole stored envelopes (`operations.ts`).
 
-    - `[ ]` **1.2.d Integration boundaries and replay tokens**
+    - `[x]` **1.2.d Integration boundaries and replay tokens**
         - Resolver and respond saved actions for each boundary version, the respond `outcomeRef` reading trimmed; a
           version 1 boundary whose `policy` holds a frontline `skipped` result; a both-lanes token in each version
           whose frontline part carries a ceiling override beside `frontlineCeilingHeadSha` (`boundaries-and-replay.ts`).
 
-    - `[ ]` **1.2.e Saved checkpoints**
+    - `[x]` **1.2.e Saved checkpoints**
         - A whole saved checkpoint with its handle, holding a frontline `review-response` and a
           `candidate-response-confirmation` (`checkpoints.ts`).
 
-    - `[ ]` **1.2.f Pin each fixture to today's reader**
+    - `[x]` **1.2.f Pin each fixture to today's reader**
         - `stored-frontline-fixtures.test.ts` reads all 20 through today's entry points against committed literals; the
           checkpoint re-reads through its handle, so its digest is checked.
 
