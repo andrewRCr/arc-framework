@@ -13,7 +13,9 @@ import { copyProjectionTimingRepository, createProjectionTimingTemplates } from 
 import { success } from "../helpers/store/suite-tools.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
-const FIXTURE_TIMEOUT_MS = 25_000;
+// A hang guard only: these cases check what the fixture holds, not how fast it builds. Windows builds the templates
+// several times slower, up to 77 s a case.
+const FIXTURE_TIMEOUT_MS = process.platform === "win32" ? 300_000 : 90_000;
 const WINDOW_WRITES = 6;
 const reducedCounts = {
   backlog: 4, active: 3, archived: 2, quarters: 2, archiveExtra: 0,
