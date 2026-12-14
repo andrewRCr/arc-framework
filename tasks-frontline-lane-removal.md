@@ -109,18 +109,10 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
 - _Goal:_ The standard lane's source-list parsing, its approved-fix pass judgment and a delivery plan's member binding
   live in neutral modules with unchanged behavior, so deleting the lane's modules deletes none of them.
 
-- _Note:_ Lane modules that still use them, `frontline-source-preferences.ts` and `nativeFrontlineCapContinues` among
-  them, import them from the new homes until they go.
-
-    - `parseReviewSourceIds` moves to `policy/lane-policy-config.ts`; `lane-read-composition.ts` imports it there.
-    - `readNativeApprovedFixPassJudgment`, with `approvedFixPassConsumed`, `matchingApprovedFix` and
-      `selectedFixPerformance`, moves to `runtime/native-approved-fix-pass.ts`; `pre-publication-owner-judgments.ts`,
-      `native-saved-grants.ts` and the two tests that import it follow.
-    - `FrontlineResponseBindingSchema` moves to `core/delivery-member-binding.ts` as `DeliveryMemberBindingSchema`;
-      `composePrePublicationReviewRequest` and `pre-publication-procedure.ts` use it, the pre-publication request and
-      envelope keep the field name `responseBinding` and its shape, and the binding keeps the Candidate's `head`,
-      which the handler compares with the checkout's, apart from the durable `target`.
-    - Existing tests pass with only their import paths changed.
+- _Outcome:_ `parseReviewSourceIds` now lives in `lane-policy-config.ts`, `readNativeApprovedFixPassJudgment` with its
+  private helpers in `runtime/native-approved-fix-pass.ts`, and the public binding in `core/delivery-member-binding.ts`
+  as `DeliveryMemberBindingSchema` (type `DeliveryMemberBinding`), beside the `CandidateIdentitySchema` it and the
+  durable binding share. Bodies unchanged; the lane modules import them from there.
 
 ### `[ ]` **2.2 Tolerant outcome reading and the outcome set rules — D3**
 
