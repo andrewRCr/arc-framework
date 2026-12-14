@@ -399,45 +399,23 @@ plan decisions.
   or dispositions are read, while standard work beside frontline history carries on.
 
     - `[ ]` **5.1.a A Candidate's frontline response or fix**
-        - The selected Candidate's named or required record is checked before either branch of
-          `createLineageReviewComposer` (`lineage-review-composition.ts`) composes, and at the delivery handler's early
-          `review-fix-response-invalid` return (`delivery-execution.ts`); `candidate-review-fix-continuation.ts`,
-          `lib/delivery/review-fix-continuation.ts` and `review-fix.ts` stop with it where they read a frontline
-          response or fix.
-        - Build `test-first` (one behavior at a time):
-            - A Candidate naming an approved frontline response with no pending fix stops with the shared error, and
-              so does one with a pending approved fix with a frontline source.
-            - A standard Candidate beside unrelated frontline history carries on.
+        - `createLineageReviewComposer` refuses before origin resolution when the selected Candidate requires or names
+          a frontline approval anywhere in its approved lineage; the Candidate fix continuations, `review-fix.ts` and
+          the delivery handler's early invalid-response branch raise the shared error, and the in-repository path that
+          resolved a frontline fix target went. A standard Candidate beside unrelated frontline history settles.
 
     - `[ ]` **5.1.b A superseded Candidate**
-        - `readCandidateInheritedLaneProgress` (`lane-progress-supersession.ts`) never continues past a missing
-          standard owner on a frontline owner's account. It still reads, as history, which of the ancestor's
-          responses a frontline producer performed, to choose between the two errors below, and 5.3.b keeps that read.
-        - Build `test-first` (one behavior at a time):
-            - A superseded Candidate whose responses only its frontline owner accounts for stops with the shared error.
-            - The same disposition IDs with no matching frontline performance keep today's error, which asks to restore
-              the standard owner.
+        - A missing standard owner whose ancestor's named dispositions a frontline performance accounts for stops with
+          the shared error; without a matching performance, or with no named dispositions, the restore-owner error
+          stays.
 
     - `[ ]` **5.1.c Competing roots and root repair**
-        - `selectReviewEvidenceBranch` keeps its competing-root stop as it is, so the store's write and sync checks
-          report it as today. The selection loader's `select` (`createReviewSelectionLoader`), which response and
-          disposition reads share, raises the shared error in its place for a frontline producer with competing
-          approved roots and no selector. The selector keeps its binding, inventory and eligibility checks on an
-          invalid selector; a stored selector is read whatever its producer's lane, and nothing is granted from a
-          frontline producer's selection.
-        - `arc store repair-review-roots` (`runReviewRootRepair`) stops with it for a frontline producer.
-        - Build `test-first` (one behavior at a time):
-            - Listing a unit's responses (`createReviewResponsePort`) or its disposition records
-              (`listDispositionRecords`, `readDispositionRecord`) with such a frontline producer stops with the shared
-              error, while `deriveReviewReadinessBinding` over the same records reads the standard lane.
-            - The error reaches the final JSON through `reduce` by its operation reference and through an authority
-              read (`stored-result-reader.ts`).
-            - An Errand with such a producer, read through a command that takes a snapshot
-              (`NativeReviewInFlightStateStore`), reports the shared error with "Errand" in its final JSON.
-            - A valid stored selector for a frontline producer reads as stored and grants nothing.
-            - Syncing a store that holds both frontline roots succeeds, reporting them as today.
-            - `arc store repair-review-roots` previews and applies a selection for a standard producer beside stored
-              frontline records, and refuses a frontline producer with the shared error.
+        - The selection loader turns a validated competing-root refusal into the shared error only for a frontline
+          producer with no selector, so the response list and both disposition reads, `reduce`, a stored authority
+          read and an Errand's snapshot report it, while readiness, write and sync keep today's behavior and a stored
+          frontline selector grants no standard pass. `arc store repair-review-roots` refuses a frontline producer
+          before preview or write and repairs a standard one beside it; the two-clone fixture
+          (`competing-review-roots.ts`) gained an Errand owner.
 
 ### `[ ]` **5.2 Integration and attestation meet saved frontline steps — D1, D6**
 
