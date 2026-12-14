@@ -237,7 +237,7 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
           to fit the size gate, pruning its two suppressions. Lane-only tests went; mixed ones keep their standard
           cases, and the lineage harness resumes a verified fix through standard local findings.
 
-    - `[ ]` **3.2.b Fresh `--lanes` and saved replay tokens**
+    - `[x]` **3.2.b Fresh `--lanes` and saved replay tokens**
         - Fresh `--lanes` reads through a strict standard-only object, refusing a `frontline` key; the handler drops
           `lanes.frontline` and `frontlineCeilingHeadSha` right after decoding a token, so `--resume`, pending-action
           re-entry and the re-issued recovery token see the standard part only. Tests in both replay suites and the
