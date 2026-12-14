@@ -477,8 +477,9 @@ what the branch writes.
 
     - `[ ]` **4.3.a The shared error**
         - One definition, in `stored-frontline.ts` so the store kinds can raise it, as a typed native refusal beside
-          the three `native-refusal.ts` recognizes today, so the in-flight store, the result reader and `reduce`'s
-          invocation pass it through rather than reporting an unavailable snapshot or `corrupt-result`.
+          the three `isNativeTypedRefusal` (`native-refusal.ts`) recognizes today, so every caller that passes those
+          through passes it too, the in-flight store and the result reader among them, rather than reporting an
+          unavailable snapshot or `corrupt-result`.
         - Its remedy: "This unit has frontline review work, and this ARC version has no frontline lane. Finish the
           unit, through its merge, on an ARC version that has the lane.", with "Errand" for "unit" for an Errand. Code
           that raises it without the work item's primary record, such as `selectReviewEvidenceBranch`, leaves the
@@ -725,15 +726,14 @@ saved action, and stored records keep the tolerant forms. See `notes-frontline-l
       state stays tolerant; and the respond request's response source. `--schema` prints the strict forms, and stored
       settlements keep the tolerant response source (`response-plan-schema.ts`).
     - A well-formed frontline response source reaches 4.3.b's shared error at each place a respond request is parsed
-      (`review-handler.ts`, `handlers/review.ts`, `respond-command.ts`), with the owner bound between them as today,
-      rather than `invalid-input`.
+      (`review-handler.ts`, `handlers/review.ts`, `respond-command.ts`), rather than `invalid-input`.
     - Build `test-first` (one behavior at a time):
         - A live request naming the lane `frontline`, or the source `coderabbit-cli` at the top level, as a forced
           `invocation.sourceId` or in `attempts[].sourceId`, or a frontline ceiling override inside an otherwise
           standard request, is refused; `coderabbit-pr` is still accepted.
         - `arc review hosted request` with a frontline ceiling override, and `arc review local prepare` with a
-          frontline override in its judgment or its delivery admission or a forced `coderabbit-cli`, are refused at
-          their own entry points.
+          frontline ceiling override or a forced `coderabbit-cli` in its lane judgment, or a frontline ceiling
+          override in its delivery admission, are refused at their own entry points.
         - A live request carrying `frontlineActive`, either value, or repeating a readable routing reason is accepted.
         - A standard-lane `skip` is refused with the new message.
         - A well-formed frontline response source gets the shared error, and a malformed one its ordinary error.
