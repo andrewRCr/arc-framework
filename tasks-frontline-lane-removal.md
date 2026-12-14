@@ -140,15 +140,11 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
 - _Goal:_ Operation state (`frontline-phase` and lane progress) and in-flight records (`frontline-run`, and a lane
   record's attempt with its `frontline` admission) read to the older build's values through `stored-frontline.ts`.
 
-    - `operation-state-schema.ts` takes tolerant admission, portable admission and bound response binding shapes
-      from `stored-frontline.ts` in place of `FrontlineAdmissionSchema`, `PortableFrontlineAdmissionSchema` and
-      `BoundFrontlineResponseBindingSchema`; `ReviewInFlightRecordSchema` reads through them, and the live callers
-      that use those shapes' fields keep their types until they go.
-    - `lane-attempt-validation.ts` stops parsing a pending frontline attempt as an executable admission; the refusal
-      to execute one stays at the run command's boundary until Phase 3 removes the command, and the case in
-      `in-flight-state-store-composition.test.ts` that asserts it moves there in this commit.
-    - Build `test-first` (one behavior at a time):
-        - Each fixture of 1.2.c decodes to its expected value through its reader.
+- _Outcome:_ `stored-frontline.ts` adds one admission shape for executable and portable admissions and the bound
+  response binding; `operation-state-schema.ts` reads them with the shared target, lineage and member schemas supplied,
+  so `ReviewInFlightRecordSchema` reads through them, and the live binding schema extends the stored one. A pending
+  frontline attempt no longer has to parse as executable; the run command's admission check refuses one that does not,
+  with `missing-admission`, and the store-composition case moved to `frontline-run-command.test.ts`.
 
 ### `[ ]` **2.5 Tolerant integration-boundary, replay-token and checkpoint reading — D3, D7**
 
