@@ -499,11 +499,11 @@ and their failures are on the first list.
     - `primary.ARC` takes none;
     - unclassified sets qualify for the Codex runner only after the re-measure classifies them.
 - **The verification Errand,** last in the queue, confirms Goal 1:
-    - **Pass:** on three consecutive single-attempt nightlies, the run is green on a list holding only captures it accepts, and a
-      `ci.yml` run at each nightly's head passes on Linux. Each Linux run is dispatched with `portability_store_full`
-      and no diagnostic input, since without it a ref other than `main` can leave out the three burst suites.
-      `store-ref-timing` and `store-ref-projection-timing` also pass on Linux with `ARC_STORE_BURSTS=1` at the last of the
-      three heads, unless `store-cross-call-sharing`'s Linux leg has already passed them there.
+    - **Pass:** on three consecutive single-attempt nightlies, the run is green on a list holding only captures it
+      accepts, and a `ci.yml` run at each nightly's head passes on Linux. Each Linux run is dispatched with
+      `portability_store_full` and no diagnostic input, since without it a ref other than `main` can leave out the three
+      burst suites. `store-ref-timing` and `store-ref-projection-timing` also pass on Linux with `ARC_STORE_BURSTS=1` at
+      the last of the three heads, unless `store-cross-call-sharing`'s Linux leg has already passed them there.
     - **Accepted captures:** a defect in the product or the repository's tooling, until it is fixed, and a deadline
       under load handed to `test-suite-contention-hardening` (§ 9). A capture covers only what its defect breaks,
       splitting a case where needed. A failure that a test change can fix holds the criterion until it is fixed,
