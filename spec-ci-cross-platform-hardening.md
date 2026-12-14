@@ -498,7 +498,8 @@ and their failures are on the first list.
       under load handed to `test-suite-contention-hardening` (§ 9). A capture covers only what its defect breaks,
       splitting a case where needed. A failure that a test change can fix holds the criterion until it is fixed,
       whatever tracks it.
-    - **Reruns:** a night whose run has more than one attempt does not count toward the three; the next night does.
+    - **Reruns:** a night whose run has more than one attempt is passed over: it does not count toward the three, and
+      the next night continues them.
     - **Errors after a time limit:** before a night counts, the Errand reads each group in the summary. The failed
       removals of prepared copies must be gone. Any other group is shown to come from the limit, or gets an entry or a
       capture under the same rule as any other failure.
