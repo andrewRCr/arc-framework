@@ -125,7 +125,7 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
   response binding parse it with the strict schema before use. Tests: `stored-frontline.test.ts`, and `check.test.ts`
   admits a standard outcome beside a stored frontline one and refuses one beside a conflict.
 
-### `[ ]` **2.3 Evidence and decision kinds read their frontline shapes as stored — D3**
+### `[x]` **2.3 Evidence and decision kinds read their frontline shapes as stored — D3**
 
 - _Goal:_ Stored evidence and decisions read their frontline shapes to the older build's values, and every check the
   older reader makes on them holds without the `coderabbit-cli` source's registry entry.
