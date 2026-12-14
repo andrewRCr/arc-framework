@@ -130,19 +130,10 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
 - _Goal:_ Stored evidence and decisions read their frontline shapes to the older build's values, and every check the
   older reader makes on them holds without the `coderabbit-cli` source's registry entry.
 
-    - A disposition set's `frontlineBinding` reads through a shape in `stored-frontline.ts` in place of
-      `FrontlineDispositionBindingSchema` (`disposition-records.ts`). The machine-local frontline outcome record in
-      `advisory-records.ts`, which evidence does not hold, keeps its schemas until its last reader goes in Phase 5.
-    - Every check the older reader makes stays, `validateDispositionApproval` among them.
-    - `stored-frontline.ts` holds the `coderabbit-cli` source's eligibility facts as `REVIEW_SOURCE_CAPABILITIES`
-      states them today, and `lastEligibleAttempt` (through `sourceDiagnostic`, `review-policy-driver.ts`) uses them
-      for a stored attempt of that source, so `validateTerminalPassProgress` keeps checking a stored frontline
-      request once the entry goes.
-    - Build `test-first` (one behavior at a time):
-        - The evidence fixtures decode through `decodeReviewEvidence` and the decision fixtures through
-          `ReviewDecisionSchema`, each to its expected value; `lane-skip` stays valid for the frontline lane only.
-        - The stored frontline policy request with `completedPasses: 0` after its completed terminal pass is refused,
-          as the older reader refuses it.
+- _Outcome:_ `stored-frontline.ts` adds the disposition set's `frontlineBinding` shape, which `disposition-records.ts`
+  reads in place of its own, and the `coderabbit-cli` source's eligibility facts, which `sourceDiagnostic` consults for
+  a stored attempt of that source (`lastEligibleAttempt`), so the `completedPasses: 0` request stays refused with the
+  registry entry gone. Tests: `evidence/stored-frontline.test.ts` and `decision/stored-frontline.test.ts`.
 
 ### `[ ]` **2.4 Tolerant operation-state and in-flight reading — D3**
 
