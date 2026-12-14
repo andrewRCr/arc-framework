@@ -198,14 +198,16 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
   green through Phase 5.
 
     - `[ ]` **3.1.a The capture hook**
-        - A helper the 3.1 tests and 3.2.d's share: when `ARC_TEST_REVIEW_CAPTURE_DIR` names a directory, it copies
-          there the review records the test seeded, then every record the test writes, each version of an evidence
-          record in the order it was written (at the write, or from the store ref's history), keyed by test, so
-          seeded records stay apart from written ones; otherwise it does nothing.
+        - `__tests__/helpers/review-record-capture.ts` walks one work-item ref's first-parent history and writes each
+          changed review record's exact bytes and the manifest the cross-build tool reads, seeded rows apart; unset,
+          it does nothing. Advance mode now pairs a seeded evidence version with its first written successor, so the
+          writer's transition from an older record is checked.
 
     - `[ ]` **3.1.b A design unit's local review reaches `candidate-publish-ready`**
-        - The harness of `store-publication-selection.test.ts`, with the `delegated-agent` source in place of its
-          `codex-pr` source and Owner terminus; it asserts the producer's response and the attestation on the way.
+        - `store-local-review-publication.test.ts`: the approval submits the standard request
+          `composePrePublicationReviewRequest` composes, projected to the command shape, since the pre-publication
+          result carries no request; it says `true` and replays against the stored `true`. The merge base's build
+          decodes the writes and accepts the evidence advance.
 
     - `[ ]` **3.1.c A design unit's hosted review reaches the checkpoint that discharges the same request**
         - The host faked as `review-fan-out-lifecycle.test.ts` fakes it; the checkpoint discharges the hosted
