@@ -215,13 +215,13 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
           the thread settles, and the checkpoint is ready with the original hosted reservation satisfied.
 
     - `[ ]` **3.1.d An Errand's local review is settled**
-        - The harness of the correction-pass case in `errand.e2e.test.ts`, with a response that needs no fix, so the
-          change does not move; it asserts the Errand's final status.
+        - `store-errand-review.test.ts`, local case: beside an older pass's standard approval stored `false` and
+          frontline history, prepare, attest, reduce and a deferring response settle the Errand at its head.
 
     - `[ ]` **3.1.e An Errand's hosted review is settled**
-        - From `review-status-errand-correction.test.ts`'s hosted-settle helper, with the requirement routed without
-          `frontline-inactive` and the approvals in the store rather than the machine-local disposition store; it
-          asserts the Errand's own status after the settle, not only the settle's result.
+        - Hosted case of the same file: the real request, await, stored approval and settle of a deferred thread,
+          routed without `frontline-inactive`; the Errand's own status reads `settled`. Both cases capture their
+          attestation and await outcomes as written, which the design-unit cases record as setup.
 
 ### `[ ]` **3.2 Pre-publication composes the standard lane alone — D2, D7, D8**
 
