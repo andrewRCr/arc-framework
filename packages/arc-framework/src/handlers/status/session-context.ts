@@ -24,6 +24,9 @@ export interface SessionStatusContext {
   store?: Store;
   storeSync?: StoreSyncPort;
   closeStore?: StoreHandle["close"];
+  storeExec?: GitExec;
+  /** Hold the store's first read until a pull settles. */
+  openStoreAfter?: StoreHandle["openAfter"];
   cwd: string;
   exec: GitExec;
   transitionExec: RawGitExec;
@@ -61,7 +64,7 @@ export async function createSessionStatusContext(
   const { identity, role } = await readIdentityPointers(exec);
   const resolvedIdentity = identity === null ? null : SlugSchema.parse(identity);
   const ports = createDefaultStorePorts({ checkoutRoot: cwd, exec, execInput: io.execInput, identity: resolvedIdentity ?? undefined });
-  const { store, sync: storeSync, closeStore } = bindStatusStore(operational && "readSession" in operational
+  const { store, sync: storeSync, closeStore, wrapExec, openAfter } = bindStatusStore(operational && "readSession" in operational
     ? { ...ports, identity: () => Promise.resolve(resolvedIdentity) } : ports, operational);
   const userSurfaceResolvers = new Map<string, ReturnType<typeof resolveSessionPersonalPaths>>();
   const userSurfacesFor = (id: string): Promise<SessionPersonalPaths> => {
@@ -79,7 +82,8 @@ export async function createSessionStatusContext(
 
   return {
     cwd, exec, transitionExec, localOnlyTransitionExec, lifecycleFs, io,
-    identity, role, store, storeSync, closeStore, userSurfacesFor, readUserInbox,
+    identity, role, store, storeSync, closeStore, storeExec: wrapExec?.(exec), openStoreAfter: openAfter,
+    userSurfacesFor, readUserInbox,
   };
 }
 

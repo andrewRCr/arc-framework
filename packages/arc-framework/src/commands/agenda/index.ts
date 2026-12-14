@@ -5,6 +5,7 @@ import { compileSessionInitAgenda } from "./compile.js";
 import { createAgendaReadPort } from "./compile-input.js";
 import { composeSessionInitStatus } from "../../handlers/status.js";
 import { createSessionStatusContext, readUserInboxFromStore } from "../../handlers/status/session-context.js";
+import { finishStoreRead } from "../../handlers/status/read-session.js";
 import { requireArcProjectRoot } from "../../handlers/shared.js";
 import { createGitExec, createRawGitExec } from "../../lib/io-context.js";
 import type { RawGitExec } from "../../lib/git/exec.js";
@@ -33,13 +34,21 @@ export async function handleAgenda(
   const localOnlyTransitionExec: RawGitExec = (args, settings) => transitionExec(args, {
     ...settings, objectAccess: "local-only",
   });
-  const context = await createSessionStatusContext(cwd, exec, transitionExec, localOnlyTransitionExec, interaction);
-  const { result } = await composeSessionInitStatus(context);
-  const store = context.store;
-  const entry = { ...context, readUserInbox: store === undefined ? context.readUserInbox
-    : (identity: string) => readUserInboxFromStore(store, identity) };
-  const compiled = await compileSessionInitAgenda({ envelope: result, signals: parsed.signals, answers: parsed.answers,
-    read: createAgendaReadPort(cwd, exec), entry });
+  const context = await createSessionStatusContext(cwd, exec, transitionExec, localOnlyTransitionExec, interaction, { readSession: true });
+  const outcome = await finishStoreRead(context, async () => {
+    const { result } = await composeSessionInitStatus(context);
+    const store = context.store;
+    const entry = { ...context, readUserInbox: store === undefined ? context.readUserInbox
+      : (identity: string) => readUserInboxFromStore(store, identity) };
+    return compileSessionInitAgenda({ envelope: result, signals: parsed.signals, answers: parsed.answers,
+      read: createAgendaReadPort(cwd, exec), entry });
+  });
+  if ("moved" in outcome) {
+    const { condition, remedy } = outcome.moved;
+    renderRefusal({ code: "store-moved", flags: [], row: null, remedy: `${condition} ${remedy.text}` }, options.json === true);
+    return;
+  }
+  const compiled = outcome.result;
   if (!compiled.ok) { renderRefusal(compiled.refusal, options.json === true); return; }
   if (options.json) { process.stdout.write(`${JSON.stringify(compiled.agenda)}\n`); return; }
   p.intro("arc agenda");

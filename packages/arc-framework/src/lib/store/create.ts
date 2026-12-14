@@ -42,6 +42,8 @@ export interface StoreHandle {
   readonly wrapSync: (sync: StoreSyncPort) => StoreSyncPort;
   /** Run Git through the active read session when one is open. */
   readonly wrapExec: (exec: GitExec) => GitExec;
+  /** Hold the first read until a pull on the live store settles, fulfilled or rejected. */
+  readonly openAfter: (pull: Promise<unknown>) => void;
 }
 
 /** Compose a store whose first read opens a snapshot for the command. */

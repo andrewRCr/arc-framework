@@ -2,10 +2,15 @@
 import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import type { Store } from "../../src/lib/store/contract.js";
+import { createCommandStore } from "../../src/lib/store/handle-sessions.js";
 const binding = vi.hoisted(() => ({ store: null as Store | null }));
 vi.mock("../../src/lib/store/create.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
-  return { ...original, createStore: (...args: Parameters<typeof original.createStore>) => binding.store ?? original.createStore(...args) };
+  return { ...original,
+    createStore: (...args: Parameters<typeof original.createStore>) => binding.store ?? original.createStore(...args),
+    createStoreHandle: (...args: Parameters<typeof original.createStoreHandle>) =>
+      binding.store === null ? original.createStoreHandle(...args) : createCommandStore(binding.store),
+  };
 });
 import { completedSubjectFixture, type CompletedSubjectScenario } from "../helpers/completed-subject.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";

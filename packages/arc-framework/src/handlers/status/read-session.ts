@@ -2,6 +2,7 @@
 import { createStore, createStoreHandle, type StoreHandle } from "../../lib/store/create.js";
 import type { Store } from "../../lib/store/contract.js";
 import { bindStoreSyncPort, type StoreSyncPort } from "../../lib/store/operational-sync.js";
+import type { StoreMovedRefusal } from "../../lib/store/refusal.js";
 import type { StorePorts } from "../../lib/store/ports.js";
 import type { StatusCliOptions } from "./input.js";
 import { renderStatusViewRefusal } from "./refusal.js";
@@ -10,13 +11,15 @@ interface StatusStoreBinding {
   store: Store;
   sync?: StoreSyncPort;
   closeStore?: StoreHandle["close"];
+  wrapExec?: StoreHandle["wrapExec"];
+  openAfter?: StoreHandle["openAfter"];
 }
 
 export type StatusStoreSelection = StatusStoreBinding | { readSession: true };
 
-/** Select plain and project status after mode validation. */
+/** Select snapshot-based status modes after mode validation. */
 export function usesStatusReadSession(slug: string | undefined, options: StatusCliOptions): boolean {
-  return slug === undefined && !options.sessionInit && !options.sessionHandoff && !options.recover
+  return slug === undefined && !options.sessionHandoff && !options.recover
     && !options.user && !options.conflicts;
 }
 
@@ -24,21 +27,30 @@ export function usesStatusReadSession(slug: string | undefined, options: StatusC
 export function bindStatusStore(ports: StorePorts, selection?: StatusStoreSelection): StatusStoreBinding {
   if (selection && "readSession" in selection) {
     const handle = createStoreHandle(ports);
-    return { store: handle.store, sync: handle.sync, closeStore: handle.close };
+    return { store: handle.store, sync: handle.sync, closeStore: handle.close, wrapExec: handle.wrapExec,
+      openAfter: handle.openAfter };
   }
   const store = selection?.store ?? createStore(ports);
   return { store, sync: selection?.sync ?? bindStoreSyncPort(store) };
 }
 
-/** A move remembered by a probe's store replaces its report even if that probe handled the error itself. */
-export async function finishStatusRead<T>(context: { closeStore?: StoreHandle["close"] }, opts: StatusCliOptions,
-  read: () => Promise<T>): Promise<{ result: T } | null> {
+/** Close after composition, preferring a remembered move to any probe result or failure. */
+export async function finishStoreRead<T>(context: { closeStore?: StoreHandle["close"] }, read: () => Promise<T>):
+  Promise<{ result: T } | { moved: StoreMovedRefusal }> {
   const outcome = await read().then(result => ({ result }), (error: unknown) => ({ error }));
   const moved = await context.closeStore?.().catch((error: unknown) => { throw "error" in outcome ? outcome.error : error; });
-  if (moved) {
-    renderStatusViewRefusal(moved, opts);
+  if (moved) return { moved };
+  if ("error" in outcome) throw outcome.error;
+  return outcome;
+}
+
+/** Render a status refusal even if a probe handled the store's error itself. */
+export async function finishStatusRead<T>(context: { closeStore?: StoreHandle["close"] }, opts: StatusCliOptions,
+  read: () => Promise<T>): Promise<{ result: T } | null> {
+  const outcome = await finishStoreRead(context, read);
+  if ("moved" in outcome) {
+    renderStatusViewRefusal(outcome.moved, opts);
     return null;
   }
-  if ("error" in outcome) throw outcome.error;
   return outcome;
 }

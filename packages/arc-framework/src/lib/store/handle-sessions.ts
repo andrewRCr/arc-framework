@@ -53,12 +53,14 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
     sync: wrapSync(bindStoreSyncPort(live)),
     wrapSync,
     wrapExec: exec => sessions.wrapExec(exec),
+    openAfter: pull => { sessions.openAfter(pull); },
   };
 }
 
 class CommandStoreSessions {
   private current: SessionSlot = { operations: new Set() };
   private barrier = Promise.resolve();
+  private pending?: Promise<void>;
   private closing?: ReturnType<StoreHandle["close"]>;
   private readonly retired: Promise<void>[] = [];
   private moved?: StoreMovedRefusal;
@@ -67,6 +69,12 @@ class CommandStoreSessions {
 
   read<T>(operation: (store: Store) => Promise<StoreResult<T>>): Promise<StoreResult<T>> {
     if (this.closing) return Promise.reject(new Error("The store handle is closed."));
+    // Claim no session before the pull settles: the pull ends any session it finds and waits for its reads.
+    const pending = this.pending;
+    if (pending) return pending.then(() => {
+      if (this.pending === pending) this.pending = undefined;
+      return this.read(operation);
+    });
     const slot = this.current;
     const opened = slot.opened ??= this.rememberThrownMove(this.barrier.then(() => {
       this.checkForMove();
@@ -77,6 +85,11 @@ class CommandStoreSessions {
       return operation(session?.store ?? this.live);
     }));
     return trackOperation(slot, result);
+  }
+
+  openAfter(pull: Promise<unknown>): void {
+    const previous = this.pending;
+    this.pending = Promise.all([previous, settled(pull)]).then(() => undefined);
   }
 
   wrapExec(exec: GitExec): GitExec {

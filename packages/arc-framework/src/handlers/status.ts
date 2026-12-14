@@ -4,9 +4,9 @@ import { createProjectionRemovalSlots } from "../lib/store/projection/removal-sl
 import * as p from "../lib/terminal.js";
 import { withPausedCurrentWuActions } from "../lib/session-init/paused-current-wu-actions.js";
 import { openDefaultStore } from "./lifecycle-shared.js";
+import { createSessionDeliveryPositionProbe } from "./status/delivery-position.js";
 import { createStoreSessionProbes } from "./status/store-session.js";
 import { createProjectIdentityReader } from "../lib/store/project-identity.js";
-import type { Store } from "../lib/store/contract.js";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { z } from "zod";
@@ -17,21 +17,12 @@ import { buildSessionInitStatusSummary, runSessionInitStatus } from "../commands
 import { assertSessionInitProbeResult } from "../commands/status/schema.js";
 import { createCurrentBaseDriftAdapters, workUnitPathTreatmentContext } from "../lib/base-drift/current-adapters.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
-import { emitCompactionSeed } from "../lib/compaction-seed/emitter.js";
 import { resolveAllSettings } from "../lib/config/resolved-settings.js";
-import { projectDeliveryContributionEndpoints } from "../lib/delivery/contribution-proof.js";
-import { proveGitDeliveryContribution } from "../lib/delivery/git-contribution-proof.js";
-import { observeDeliveryEligibilityRef } from "../lib/delivery/git-eligibility.js";
-import { observeGitDeliveryLandingResult } from "../lib/delivery/git-landing-result.js";
-import { RepositoryDeliveryPlanStore, RepositoryDeliveryStateStore } from "../lib/delivery/local-stores.js";
-import { DeliveryPlanV1Codec } from "../lib/delivery/plan.js";
-import { resolveChangeRequestLifecycleConfiguration } from "../lib/errand/change-request-lifecycle.js";
 import {
   projectTransientInFlightRead,
   readFetchedTransientInFlightIndexes,
   readTransientInFlightIndexes,
 } from "../lib/errand/record.js";
-import { RepositoryGitCommonStatePublisher } from "../lib/git-common-state.js";
 import { analyzeBaseBranchSnapshot, readLocalBaseOid, resolveBaseCheckoutLocus } from "../lib/git/base-branch-sync.js";
 import { analyzeBaseDistanceSnapshot, buildBaseDistanceNotApplicable } from "../lib/git/base-distance.js";
 import { runDirtyStateStatus } from "../lib/git/dirty-state.js";
@@ -58,8 +49,6 @@ import { RECOVERY_RECENCY_DAYS, runBranchGoneRecovery } from "../lib/session-ini
 import { resolveCurrentHuskAdvisory } from "../lib/session-init/current-husk-advisory.js";
 import { validateStoreHuskEvidence } from "../lib/work-unit/store-retirement-husk.js";
 import { runCurrentWuReconcileSessionProbe } from "../lib/session-init/current-wu-reconcile.js";
-import { observeRepositoryDeliveryPosition } from "../lib/session-init/delivery-position-facts.js";
-import { readDeliveryPositionView } from "../lib/session-init/delivery-position.js";
 import { runErrandStalenessSweep } from "../lib/session-init/errand-staleness-sweep.js";
 import { runErrandState } from "../lib/session-init/errand-state.js";
 import { extractReminderEntries } from "../lib/session-init/inbox-reminders.js";
@@ -84,7 +73,6 @@ import { buildLifecycleIndex } from "../lib/work-unit/lifecycle-index.js";
 import { listParkedSlugs } from "../lib/work-unit/lifecycle-resolver.js";
 import { listCurrentWuArtifactPaths } from "../lib/work-unit/reference-reconcile.js";
 import { revalidateDecodedHuskRetirementEvidenceStrict } from "../lib/work-unit/teardown-retirement-driver.js";
-import { hostedGhRunner } from "../scripts/review-gate/hosted/gh-process.js";
 import { readDerivedLocusStateSnapshot, runDerivedLocusStateProbe } from "./derived-locus-state-probe.js";
 import { requireArcProjectRoot } from "./shared.js";
 import {
@@ -94,9 +82,7 @@ import {
 } from "./status-remote-context.js";
 import type { SessionStatusContext } from "./status/session-context.js";
 import {
-  createSessionDeliveryObservationHost,
   ERRAND_NUDGE_MARKER_RELATIVE,
-  errorMessage,
   exactSessionBaseOid,
   parsePositiveInteger,
   readCompactionSeedGitSnapshot,
@@ -106,15 +92,14 @@ import {
   resolveSessionInitDirtyState,
   sessionCleanupBaseEvidence,
   sessionPathTreatmentWorkUnit,
-  summarizeCompactionSeedWrite,
-  surfaceCompactionSeedWrite,
   WORK_UNIT_STALE_NUDGE_MARKER_RELATIVE,
 } from "./status/session-evidence.js";
 
 import { StatusCommandInputSchema, type StatusCliOptions } from "./status/input.js";
 import { handleLifecycleStatus } from "./status/lifecycle.js";
 import { createSessionStatusContext, readWorkingMemoryFromStore } from "./status/session-context.js";
-import { usesStatusReadSession } from "./status/read-session.js";
+import { prepareSessionCompactionSeed, type SessionCompactionSeedInputs } from "./status/session-seed.js";
+import { finishStatusRead, usesStatusReadSession } from "./status/read-session.js";
 import { handleCompositeStatus, handleRecoverStatus, handleSessionHandoffStatus } from "./status/session.js";
 import { handleConflictStatus } from "./status/conflicts.js";
 import { handleProjectStatus, handleUserStatus } from "./status/views.js";
@@ -200,8 +185,14 @@ export async function handleStatus(
 
 /** Execute the session-init probe and retain its existing seed/output boundary. */
 async function handleSessionInitStatus(context: SessionStatusContext, opts: StatusCliOptions): Promise<void> {
-  const { result, seedInputs } = await composeSessionInitStatus(context, { writeCompactionSeed: opts.writeCompactionSeed });
-  if (seedInputs !== null) await writeSessionCompactionSeed({ ...seedInputs, result });
+  const outcome = await finishStatusRead(context, opts, async () => {
+    const { result, seedInputs } = await composeSessionInitStatus(context, { writeCompactionSeed: opts.writeCompactionSeed });
+    const writeSeed = seedInputs === null ? null : await prepareSessionCompactionSeed(seedInputs, result);
+    return { result, writeSeed };
+  });
+  if (outcome === null) return;
+  const { result, writeSeed } = outcome.result;
+  await writeSeed?.();
   assertSessionInitProbeResult(result);
   if (opts.json) { process.stdout.write(`${JSON.stringify(result)}\n`); return; }
   p.intro("arc status");
@@ -212,7 +203,7 @@ async function handleSessionInitStatus(context: SessionStatusContext, opts: Stat
 /** Probe values and deferred seed inputs from one request-scoped composition. */
 export interface SessionInitComposition {
   result: Awaited<ReturnType<typeof runSessionInitStatus>>;
-  seedInputs: Omit<Parameters<typeof writeSessionCompactionSeed>[0], "result"> | null;
+  seedInputs: SessionCompactionSeedInputs | null;
 }
 
 /** Compose the shared session-init probes without writing a seed or rendering output. */
@@ -242,9 +233,6 @@ export async function composeSessionInitStatus(
   // See sessionHandoff branch above for the rationale on caching the
   // resolution promise rather than awaiting eagerly.
   const resolvedSettingsP = resolveAllSettings({ cwd, exec });
-  const deliveryPublisher = new RepositoryGitCommonStatePublisher(exec, cwd);
-  const deliveryPlans = new RepositoryDeliveryPlanStore(deliveryPublisher, DeliveryPlanV1Codec);
-  const deliveryStates = new RepositoryDeliveryStateStore(deliveryPublisher);
   const getRemoteContext = createSessionRemoteContextReader({
     cwd,
     exec,
@@ -267,7 +255,7 @@ export async function composeSessionInitStatus(
           identity: id,
           baseBranch: resolved.settings["branch.base"],
           allowUnavailableBoundary: true,
-          exec, store,
+          exec, store, projectId,
         });
       })();
       derivedLocusStatePromises.set(id, pending);
@@ -566,64 +554,7 @@ export async function composeSessionInitStatus(
       return stateOffBranch
         ? withPausedCurrentWuActions(result, store, (await getOptionalDerivedFrame())?.active?.context ?? null) : result;
     },
-    deliveryPosition: async (context, { workUnitId }) => {
-      const result = await readDeliveryPositionView(workUnitId, {
-        plans: {
-          enumerateCurrentReadOnly: () => deliveryPlans.enumerateCurrentReadOnly(),
-        },
-        states: deliveryStates,
-        observe: async (plan, state, revision) => {
-          const prerequisites = sessionRemotePrerequisites(context);
-          const objectAvailability = prerequisites.kind === "supplied"
-            ? prerequisites.objectAvailability
-            : null;
-          if (prerequisites.kind === "not-needed"
-            || prerequisites.snapshot.kind !== "available"
-            || objectAvailability?.kind !== "complete") {
-            return { status: "refused" };
-          }
-          const resolved = await resolvedSettingsP;
-          const configuration = await resolveChangeRequestLifecycleConfiguration(
-            exec,
-            `refs/heads/${resolved.settings["branch.base"]}`,
-          );
-          const deliveryHost = createSessionDeliveryObservationHost(hostedGhRunner);
-          return configuration === null
-            ? { status: "refused" }
-            : observeRepositoryDeliveryPosition(plan, state, revision, {
-              exec,
-              cwd,
-              host: deliveryHost,
-              repository: configuration.repositoryRef,
-              remoteHeads: prerequisites.snapshot.tips,
-              localCommits: objectAvailability.commits,
-              materializeTarget: async (coordinates) => {
-                if (objectAvailability.commits[coordinates.head] !== true) return false;
-                const localOnlyExec: GitExec = (command, args, options) => exec(command, args, {
-                  ...options,
-                  cwd,
-                  objectAccess: "local-only",
-                });
-                const local = await observeDeliveryEligibilityRef(localOnlyExec, coordinates.head);
-                return local?.head === coordinates.head && local.tree === coordinates.tree;
-              },
-              observeLandedResult: ({ mergeCommitSha, strategy, beforeMember }) => (
-                observeGitDeliveryLandingResult({
-                  exec, cwd, remote: "origin", resultHead: mergeCommitSha, strategy, beforeMember,
-                })
-              ),
-              proveContribution: (endpoints) => proveGitDeliveryContribution({
-                exec: createRawGitExec(cwd),
-                ...projectDeliveryContributionEndpoints(endpoints),
-              }),
-            }, { terminalAuthoringMovement: "allow-append-only" });
-        },
-      });
-      if (result.status === "refused") {
-        throw new Error(`Delivery position is unavailable: ${result.reason}.`);
-      }
-      return result.value;
-    },
+    deliveryPosition: createSessionDeliveryPositionProbe(cwd, context.storeExec ?? exec, () => resolvedSettingsP),
     userReferenceReconcile: async (context, { slug }) => {
       if (operational !== null) return operational.userReferenceReconcile(slug);
       if (identity === null) throw new Error("User-reference probe requires an identity.");
@@ -892,25 +823,12 @@ export async function composeSessionInitStatus(
   const workingMemoryPath = identity === null
     ? null
     : (await userSurfacesFor(identity)).workingMemoryPath;
+  // The store's first read waits for the pull. Probes that do not read the store run beside it.
+  if (identity !== null && stateOffBranch) context.openStoreAfter?.(getStoreUser());
   const result = await runSessionInitStatus({ identity, role, probes, workingMemoryPath, stateOffBranch });
   return { result, seedInputs: compactionSeedGitSnapshotP === null ? null : {
     cwd, exec, store, gitSnapshot: compactionSeedGitSnapshotP,
-    snapshot: derivedLocusStatePromises.get(identity ?? ""),
+    liveFrameSnapshot: context.closeStore === undefined && stateOffBranch
+      ? derivedLocusStatePromises.get(identity ?? "") : undefined,
   } };
-}
-
-async function writeSessionCompactionSeed(input: {
-  cwd: string; exec: GitExec; store: Store; result: Awaited<ReturnType<typeof runSessionInitStatus>>;
-  gitSnapshot: ReturnType<typeof readCompactionSeedGitSnapshot>; snapshot?: ReturnType<typeof readDerivedLocusStateSnapshot>;
-}): Promise<void> {
-  try {
-    const [gitSnapshot, snapshot] = await Promise.all([input.gitSnapshot, input.snapshot?.catch(() => undefined)]);
-    input.result.compactionSeedWrite = summarizeCompactionSeedWrite(await emitCompactionSeed({
-      cwd: input.cwd, exec: input.exec, envelope: input.result, gitSnapshot, store: input.store,
-      ...(input.store.capabilities.stateOffBranch ? { stateVersion: snapshot?.stateVersion ?? null } : {}),
-    }));
-  } catch (err) {
-    input.result.compactionSeedWrite = { status: "failed", reason: "git-failed", message: errorMessage(err) };
-  }
-  surfaceCompactionSeedWrite(input.result.compactionSeedWrite);
 }
