@@ -74,8 +74,8 @@ async function landed(archived = false, binding: boolean | "workspace" = true, c
     identity: SlugSchema.parse("test-user"), workUnit: "example", store: checkpointStore, exec }), composition)
     : await placeUnbound(cwd, uid, composition);
   if (checkpointWorktree === "linked") await git("worktree", "remove", "--force", checkpointCwd);
-  const bin = join(cwd, "..", "landing-host-bin");
-  await mkdir(bin, { recursive: true });
+  const bin = await makeTempRoot("arc-landing-host-bin-");
+  onTestFinished(() => removeGitBackedDir(bin));
   const host = async (identity: string | null, confirmedHead = head) => {
     const candidate = { number: 42, url: "https://github.com/owner/repo/pull/42", state: "MERGED",
       baseRefName: "main", headRefName: branch, headRefOid: head };
