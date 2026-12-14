@@ -1022,28 +1022,6 @@
 
 - _Captured during:_ the Errand `e2e-pty-windows-path` (Owner-approved capture, 2026-11-17).
 
-### `[ ]` **Run the other anchored E2E files on Windows and fix their fixtures**
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `ff895b95`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ since #1370, the E2E files that use `runArcAnchored` or `runArcAnchoredSequence` no longer exit with
-  empty output on Windows, but only `errand.e2e` and `errand-open-provisioning-recovery.e2e` have run there.
-  `base-advance.e2e` fails 4 cases on `desktop-windows` in fixture setup: `writeRepositoryFile`
-  (`__tests__/helpers/base-advance.ts`) finds the parent folder with `lastIndexOf("/")`, which a Windows path lacks,
-  and its shim cases arm a shell-script `git`. `locus-errand-roundtrip` joins `PATH` with `:`. Not yet run:
-  `anchored-sequence`, `errand-check-live-branches`, `errand-branch-types`, `errand-abandon`,
-  `errand-close-missing-worktree`, `errand-open-base-freshness`, `errand-partial-push-recovery`,
-  `precompact-locus-anchor`, `rename` and `release-destructive-flags`.
-
-- _Approach:_ run each on `desktop-windows`, fix its fixtures' portability (native path functions, `delimiter`,
-  Windows launchers for fakes), and add each to `PORTABILITY_SUITES` once it passes on hosted Windows and macOS.
-
-- _Captured during:_ the Errand `e2e-pty-windows-path` (Owner-approved capture, 2026-11-17).
-
 ### `[ ]` **Claim io-context's ref-verification launch under the command that reaches it**
 - _Hold:_ `true`
 - _Created:_ `2026-12-02`
