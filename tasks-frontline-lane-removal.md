@@ -104,7 +104,7 @@ _Design decisions:_ Through Phase 5, each task carries every importer, test, fix
 both type checks pass at its commit; a module goes in the commit that removes its last importer, and a type narrows
 with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan decisions.
 
-### `[ ]` **2.1 Move the three surviving exports to neutral modules — D2**
+### `[x]` **2.1 Move the three surviving exports to neutral modules — D2**
 
 - _Goal:_ The standard lane's source-list parsing, its approved-fix pass judgment and a delivery plan's member binding
   live in neutral modules with unchanged behavior, so deleting the lane's modules deletes none of them.
