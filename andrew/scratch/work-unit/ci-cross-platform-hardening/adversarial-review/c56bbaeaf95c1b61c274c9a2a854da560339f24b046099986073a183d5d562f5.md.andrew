@@ -1,0 +1,52 @@
+findings:
+  - title: The verification rule still leaves the check summary unbound on a timing-only rerun
+    severity: major
+    locus: "review-input/spec-after.md § 8, Reruns and Proof, with § 4 Inputs, § 5 and Stated limits"
+    evidence: >-
+      Section 8 now chooses the last report for each shard. It still asks for the check job's summary at the
+      latest completed attempt, and § 4 specifies only how to select shard evidence. The timing matrix is
+      independent of the shards (.github/workflows/full-portability.yml:45–46, 85–95, 127–142), and § 5 makes the
+      new check depend on the shards alone. A timing-only rerun can therefore complete attempt 2 with the
+      effective check summary still from attempt 1. PortabilityPort's jobs reader labels jobs by their producing
+      attempt (packages/arc-framework/src/scripts/portability-verdict.ts:216–225). The retained reports model
+      this with zero new shard reports and all 23 earlier ones still selected. Section 8's Proof records only the
+      nightly run ID and conclusion for this evidence.
+    rationale: >-
+      The cause is an incomplete rule for which job executions are effective at the verified attempt. One reader
+      can refuse the night for lack of an attempt-2 summary, while another counts it using attempt 1's summary.
+      Stated limits allows a timing pass on rerun. Bind the proof to the stable completed attempt and the check
+      execution in force there. Wait if a newer attempt is already active and reread if the attempt changes.
+      Each observed rerun costs one new evidence read and a wait if still active. None occurred in the retained runs.
+    fails: "Partial closure of round 5 finding 1 and propagation of the attempt binding to the D3 proof."
+
+  - title: The new timeout exclusion leaves mixed-error cases with two possible verdicts
+    severity: major
+    locus: "review-input/spec-after.md § 9 lines 526–532, § 4 lines 194–198 and 218–224, and § 2 lines 124–126"
+    evidence: >-
+      Section 9 bars ordinary entries from covering a time limit. Section 4 classifies the case from its first
+      error, while § 2 lets an ordinary entry without text cover every error the test records. The Windows shard 8
+      report in review-input/reports/48514273673 shows the follow-copy advanced case recording a soft assertion,
+      Vitest's STACK_TRACE_ERROR timeout marker, then another assertion. The test declares a 30-second limit and
+      makes that soft assertion in
+      packages/arc-framework/__tests__/integration/store-ref-copy-journal-exits.test.ts:27–30, 120–122. A scan
+      found 11, 8 and 1 Windows test records with the Vitest timeout marker after an earlier error in the three
+      retained runs, respectively.
+    rationale: >-
+      The cause is leaving the granularity of the new eligibility rule unspecified. Once limits count, a
+      case-level matcher can classify the example as an ordinary failure and let an entry without text cover
+      all three errors. A per-error matcher can make the timer red even when the assertions are covered. The
+      verification Errand's contract needs to say whether the first-error rule bounds timeout eligibility and
+      include a mixed-error proof of the chosen behavior.
+    fails: "Propagation of the round 5 finding 2 repair and deterministic failure behavior once time limits count."
+
+withstood:
+  - >-
+    The shard-report selection now closes the duplicate-occurrence issue for the skip comparison. Replaying
+    Windows shard 10 from run 48514273673 as a second attempt leaves 82,812 effective shard assertions.
+    Pooling the reports would add 3,183. Section 4 still retains earlier shard records for the verdict.
+  - >-
+    For a first-error timeout, § 9 now requires a diagnosed hang on the same case and timer once counting starts.
+    That closes the original assertion-to-timeout path in the Windows shard 8 reports for runs 48270535003 and
+    48514273673. D2's handoff and the waiting Errand capture still own the transition.
+
+verdict: "Andrew, the independent fold-scope fix check, round 6 since pass 2, found two material gaps in the rerun proof and timeout propagation. Both kept specs were compared. Session-related inputs loaded were review-input/notes-ci-cross-platform-hardening.md and review-input/captures.md. The notes review-history update was omitted from the supplied copy."
