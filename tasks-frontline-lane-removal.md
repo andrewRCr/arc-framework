@@ -70,46 +70,26 @@ _Mode:_ `layer` through Phase 2 — closes on a settled reading layer for what o
   one captured set of records, and checks records one build wrote with the other build's parsers, so a clean result
   comes only from equal reads and real advances.
 
-- _Note:_ Nothing here is committed. The tool lives in `packages/arc-framework/.scratch/cross-build/`; the merge
-  base's checkout and its build live in `~/dev/agents/arc-framework/runs/frontline-lane-removal/`. Read the local
-  store refs as they are, and never fetch onto a `refs/arc/*` name.
-
     - `[ ]` **1.3.a Capture**
-        - One corpus per run: every store ref's name and tip; the raw bytes at every path of the six review kinds the
-          spec defines, read from those refs' trees at the recorded tips without any kind's parser, so a record
-          either build refuses is still captured; and the bytes of every in-flight record under
-          `<Git common directory>/arc/review-gate/in-flight` and every saved checkpoint under the identity root's
-          `.internal/integration-checkpoints`.
-        - Each record is identified by its store ref and path, and each local file by its directory and path; the
-          reads are compared under that identity.
-        - A ref or file that cannot be read fails the capture. `review/adversarial-pass` records are counted and
-          reported apart.
+        - Records every `refs/arc/*` name and tip and reads the six review kinds' bytes with Git plumbing, plus the
+          in-flight records and saved checkpoints; an unreadable ref or file fails it, and adversarial passes count
+          apart.
 
     - `[ ]` **1.3.b A reader in each checkout**
-        - Each checkout runs a reader from its own sources over the captured corpus: it decodes each record's reference
-          and content with its own kind's decoder, and prints one canonical value or refusal per record, with its
-          commit and module root. Neither reader resolves a module from the other checkout.
+        - Each checkout's reader decodes with its own kind decoders, in-flight schema and checkpoint reader, printing
+          canonical values or refusals with its commit and module root, and refuses to run from the wrong checkout.
 
     - `[ ]` **1.3.c Compare the reads**
-        - Every record is accounted for once by what the two builds did: both read it, to an equal or a changed value;
-          the branch alone refused it; the merge base alone refused it; or both refused it. The last two are listed
-          apart as older refusals.
-        - A changed value, a branch-only refusal, a record one reader did not report, or a failed capture fails the
-          comparison, and a test exercises each accept and refuse combination. The report gives counts by kind and
-          both build identities.
+        - Accounts for every record once in the five outcomes, failing on a change, a branch-only refusal, an
+          unreported record or a failed capture; scratch tests cover each combination.
 
     - `[ ]` **1.3.d Advance mode**
-        - Given what one build's tests wrote (3.1.a's capture), decode each record with the other build's parsers
-          and run its `isReviewEvidenceAdvance` over every adjacent pair of distinct versions of one evidence record,
-          in the order they were written.
-        - It fails unless each of the outcome, evidence, decision and integration-boundary kinds has at least one
-          record the tests wrote, every such record decodes, and every such pair, of which there is at least one, is
-          accepted as an advance. Seeded records are not counted as written. The report gives counts by kind, the
-          advances, refusals and both build identities.
+        - Reads another build's test writes from the manifest layout in the notes and runs its
+          `isReviewEvidenceAdvance` over adjacent distinct versions, failing on its four conditions.
 
     - `[ ]` **1.3.e The older checkout and a baseline**
-        - Check out and build the merge base once. A read comparison before any reader changes shows no difference;
-          record it in `notes-frontline-lane-removal.md` § Cross-build evidence.
+        - The merge base exported and installed once; the baseline shows no difference (`notes-frontline-lane-removal.md`
+          § Cross-build evidence).
 
 ## **Phase 2:** Tolerant stored readers
 
