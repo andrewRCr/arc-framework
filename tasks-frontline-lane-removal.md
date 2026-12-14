@@ -238,36 +238,18 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
           cases, and the lineage harness resumes a verified fix through standard local findings.
 
     - `[ ]` **3.2.b Fresh `--lanes` and saved replay tokens**
-        - Fresh `--lanes` reads through a strict, standard-only form of `PrePublicationLaneJudgmentsSchema`. A replay
-          token keeps decoding through 2.5's stored schema, and every decode for resuming drops `lanes.frontline` and
-          `frontlineCeilingHeadSha` before normalization, rebinding, grant matching and
-          `prePublicationJudgmentMatchesSaved` read the lanes: `--resume` (`review-pre-publication-replay.ts`), plain
-          re-entry from a pending action, and the attestation-ordering recovery, whose re-issued token carries neither
-          field (`handlers/review.ts`). The stored boundary command and its token are not rewritten.
-        - Build `test-first` (one behavior at a time):
-            - A `frontline` key in fresh `--lanes` is refused as an unknown key.
-            - The both-lanes token fixture, in each version, resumes pre-publication with its standard judgments,
-              through `--resume` and through plain re-entry.
-            - The recovery token re-issued from a both-lanes token decodes without the two fields, in each version.
-            - A token whose standard part differs from the caller's judgments is still refused.
+        - Fresh `--lanes` reads through a strict standard-only object, refusing a `frontline` key; the handler drops
+          `lanes.frontline` and `frontlineCeilingHeadSha` right after decoding a token, so `--resume`, pending-action
+          re-entry and the re-issued recovery token see the standard part only. Tests in both replay suites and the
+          handler suites, each token version.
 
     - `[ ]` **3.2.c The delivery plan's member walk**
-        - `selectDeliveryReviewMember` keeps visiting every member in order and recording each in `examinedTargets`;
-          with the frontline composition and its early stop gone it ends on the plan's last member. The selected
-          member is still verified (`preparation.verify`) before any grant is resolved or written.
-        - Build `test-first` (one behavior at a time):
-            - A plan whose members owe no frontline pass selects the last member and visits every member, as the
-              older build does.
-            - A saved scope judgment naming an earlier visited member keeps the caller's ceiling and additional-pass
-              grants (`savedScopeExamined`).
+        - `pre-publication-native-delivery.test.ts` pins the ordered visit of every member, the last one selected,
+          earlier-scope grants kept, and the selected member's verification before any grant resolves or records.
 
     - `[ ]` **3.2.d `--lanes` and the Owner-accepted stop**
-        - Build `test-first` (one behavior at a time):
-            - `arc review pre-publication <unit> --lanes -` given
-              `{ "standard": { "terminus": { "mode": "owner-accepted" } } }` records an Owner-accepted stop, with and
-              without a `scopeMode`.
-        - The test runs under 3.1.a's capture hook, writing the fresh standard decision and boundary the advance
-          check needs.
+        - `pre-publication-owner-accepted.test.ts` records the stop from the standard half, with and without a
+          `scopeMode`, under the capture hook; the merge base's build decodes its written decisions and boundaries.
 
 ### `[ ]` **3.3 Remove `arc review frontline` and everything only it reaches — D1**
 
