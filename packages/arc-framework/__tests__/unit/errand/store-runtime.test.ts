@@ -350,3 +350,18 @@ it("links only the Errand generation its plan named, and refuses another one wit
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
   expect(await link(live.owner.uid)).toMatchObject({ outcome: "applied" });
 });
+it("reads only the live Errand generation a plan named, and leaves a gone one to its caller", async () => {
+  const h = createLifecycleHarness(), options = { store: h.store, identity: "alice", projectId: async () => "repo" };
+  const opened = await transitionStoreErrand(options, { kind: "create", record: record() });
+  if (opened.kind !== "applied" || opened.value === null) throw new Error("Expected an ordinary Errand");
+  const live = lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("fix-it") })).reference;
+  if (!("uid" in live.owner) || live.owner.uid === undefined) throw new Error("Expected a stored generation");
+  const other = "00000000-0000-4000-8000-0000000000ff";
+  expect(await readStoreErrand({ ...options, plannedGeneration: live.owner.uid }, "fix-it")).toMatchObject({ kind: "ready", record: { slug: "fix-it" } });
+  const refused = await readStoreErrand({ ...options, plannedGeneration: other }, "fix-it");
+  expect(refused).toMatchObject({ kind: "refused" });
+  expect(JSON.stringify(refused)).toContain(other);
+  expect(await transitionStoreErrand(options, { kind: "retire", previous: opened.value, reason: "abandon", authorization: "local" }))
+    .toMatchObject({ kind: "applied" });
+  expect(await readStoreErrand({ ...options, plannedGeneration: other, opening: true }, "fix-it")).toEqual({ kind: "ready", record: null });
+});

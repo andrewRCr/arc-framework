@@ -56,7 +56,7 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
     readonly expectedHead: string;
   };
   /** Owner UID of the live Errand the open's description plan expects to resume. The plan wrote no description for a
-   * new generation, so reaching a fresh claim instead refuses. */
+   * new generation, so reaching a fresh claim instead refuses, as does reading or resuming another live generation. */
   readonly plannedResume?: string;
   readonly postCreateScript: string;
   readonly registeredHarnessDirs: string;
@@ -86,6 +86,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
 ): Promise<OpenOrdinaryErrandExecution> {
   let spawnLock: OpenOrdinaryErrandExecution["spawnLock"];
   const ownerUid = planOpenOwnerUid(options);
+  const planned = options.plannedResume === undefined ? {} : { plannedGeneration: options.plannedResume };
   const execution = await openOrdinaryErrandWithDisposition({
     slug: options.slug,
     ownerUid,
@@ -109,7 +110,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
         exec: options.exec,
       }),
       readIdentity: async () => {
-        const read = await readRuntimeErrand({ ...options, opening: true }, options, options.slug);
+        const read = await readRuntimeErrand({ ...options, ...planned, opening: true }, options, options.slug);
         if (read.kind === "applied" || read.kind === "idempotent") {
           if (options.expectedResumeGeneration !== undefined
             && !matchesExpectedResumeGeneration(read.value, options.expectedResumeGeneration)) {
@@ -143,7 +144,8 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
           : { kind: "error", message: claimed.message };
       },
       resume: async (record, authorization, updatedAt) => {
-        const resumed = await transitionRuntimeErrand(options, options, { kind: "resume", previous: record, authorization, updatedAt }, `arc: resume errand ${record.slug}`);
+        const resumed = await transitionRuntimeErrand({ ...options, ...planned }, options, { kind: "resume", previous: record, authorization, updatedAt },
+          `arc: resume errand ${record.slug}`);
         if (resumed.kind === "applied" || resumed.kind === "idempotent") {
           if (resumed.value === null) return { kind: "error" as const, message: "Resume returned no identity" };
           return { kind: resumed.kind, record: resumed.value };

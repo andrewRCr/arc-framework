@@ -20,6 +20,17 @@ vi.mock("../../src/lib/errand/link-runtime.js", async (importOriginal) => {
     return original.linkOrdinaryErrandAtRuntime(...args);
   } };
 });
+const opening = vi.hoisted(() => ({ before: null as (() => Promise<void>) | null }));
+vi.mock("../../src/lib/errand/open-runtime.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../src/lib/errand/open-runtime.js")>();
+  // A test may act between an open's plan and its runtime; otherwise the runtime runs unchanged.
+  return { ...original, openOrdinaryErrandAtRuntimeWithDisposition: async (...args: Parameters<typeof original.openOrdinaryErrandAtRuntimeWithDisposition>) => {
+    const before = opening.before;
+    opening.before = null;
+    await before?.();
+    return original.openOrdinaryErrandAtRuntimeWithDisposition(...args);
+  } };
+});
 import { createTempRepo, cleanupTempDir, makeGitExec, addBareRemote } from "../helpers/integration.js";
 import { runArc } from "../e2e/helpers.js";
 import { createInboxHarness } from "../helpers/inbox-harness.js";
@@ -34,6 +45,7 @@ import { listInbox } from "../../src/lib/inbox/listing.js";
 import { seedImportedUserProjection } from "../helpers/store/projection/imported-user.js";
 import { withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { readStoreErrand, transitionStoreErrand } from "../../src/lib/errand/store-runtime.js";
+import { TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
 it("inserts a capture from a CLI-owned stdin route, then moves it by CLI-parsed ID/version", async () => {
   const cwd = await createTempRepo();
   onTestFinished(() => cleanupTempDir(cwd));
@@ -102,6 +114,20 @@ async function lifecycleFixture(protection: "full" | "partial") {
   await seed(h.fixture, recordReferences["project-registry/identity"](OwnerIdentitySchema.parse({ type: "project", name: "test-project", uid: randomUUID() })), "{}");
   await seedImportedUserProjection(cwd, h.context.store);
   return { h, cwd, exec, before: (await exec("git", ["rev-parse", "HEAD"])).stdout };
+}
+async function readOrdinary(store: Store, slug: string) {
+  const read = await readStoreErrand({ store, identity: "test-user" }, slug);
+  if (read.kind !== "ready" || read.record?.kind !== "errand" || read.record.purpose !== "errand") throw new Error("Expected an ordinary Errand");
+  return read.record;
+}
+/** Retire the Errand under the slug and claim a new open generation there, as a close and a new open would. */
+async function replaceGeneration(store: Store, slug: string) {
+  const options = { store, identity: "test-user" }, previous = await readOrdinary(store, slug);
+  expect(await transitionStoreErrand(options, { kind: "retire", previous, reason: "abandon", authorization: "local" })).toMatchObject({ kind: "applied" });
+  const record = TransientIdentityRecordV3Schema.parse({ ...previous, claimId: randomUUID().replaceAll("-", ""), state: "open", savedHead: null, changeRequest: null });
+  if (record.kind !== "errand" || record.purpose !== "errand") throw new Error("Expected an ordinary Errand");
+  expect(await transitionStoreErrand(options, { kind: "create", record })).toMatchObject({ kind: "applied" });
+  return record;
 }
 async function invokeRegistered(h: Awaited<ReturnType<typeof lifecycleFixture>>, args: readonly string[]) {
   const originalCwd = process.cwd(), originalExit = process.exitCode;
@@ -188,20 +214,15 @@ it("mints a text description and links a project capture beside it from register
 it("refuses a link whose planned Errand generation was replaced under its slug before the link applied", async () => {
   const h = await lifecycleFixture("full"), store = h.h.context.store, slug = SlugSchema.parse("cli-relinked");
   const options = { store, identity: "test-user" };
-  const ordinary = async () => {
-    const read = await readStoreErrand(options, slug);
-    if (read.kind !== "ready" || read.record?.kind !== "errand" || read.record.purpose !== "errand") throw new Error("Expected an ordinary Errand");
-    return read.record;
-  };
   expect(await invokeRegistered(h, ["errand", "open", slug, "--intent", "Free typed text", "--json"])).toMatchObject({ result: { outcome: "applied" } });
-  const fresh = await ordinary();
+  const fresh = await readOrdinary(store, slug);
   expect(await invokeRegistered(h, ["errand", "link", slug, "--from-inbox", "project:12345678", "--json"])).toMatchObject({ result: { outcome: "applied" } });
   const planned = success(await store.lookup({ kind: "slug", slug })).reference.owner;
   if (planned.type !== "work-item" || planned.uid === undefined) throw new Error("Expected the Errand owner's UID");
   // Linking the entry again plans a resume of the generation that holds it; a new open's generation takes the slug first.
   let version: unknown = null;
   linking.before = async () => {
-    expect(await transitionStoreErrand(options, { kind: "retire", previous: await ordinary(), reason: "abandon", authorization: "local" }))
+    expect(await transitionStoreErrand(options, { kind: "retire", previous: await readOrdinary(store, slug), reason: "abandon", authorization: "local" }))
       .toMatchObject({ kind: "applied" });
     const record = { ...fresh, claimId: randomUUID().replaceAll("-", "") };
     expect(await transitionStoreErrand(options, { kind: "create", record })).toMatchObject({ kind: "applied" });
@@ -212,7 +233,33 @@ it("refuses a link whose planned Errand generation was replaced under its slug b
   expect(JSON.stringify(relinked.result)).toContain(planned.uid);
   expect(success(await store.version())).toEqual(version);
   expect(success(await store.lookup({ kind: "slug", slug })).reference.owner).not.toMatchObject({ uid: planned.uid });
-  expect(await ordinary()).toMatchObject({ origin: "description", originEntry: null });
+  expect(await readOrdinary(store, slug)).toMatchObject({ origin: "description", originEntry: null });
+}, 30000);
+it("refuses an open whose planned Errand generation was replaced under its slug, then resumes the replacement on a fresh plan", async () => {
+  const h = await lifecycleFixture("full"), store = h.h.context.store, slug = SlugSchema.parse("cli-reopened");
+  await addBareRemote(h.cwd); await h.exec("git", ["push", "-u", "origin", "main"]);
+  expect(await invokeRegistered(h, ["errand", "open", slug, "--intent", "Free typed text", "--json"])).toMatchObject({ result: { outcome: "applied" } });
+  const planned = success(await store.lookup({ kind: "slug", slug })).reference.owner;
+  if (planned.type !== "work-item" || planned.uid === undefined) throw new Error("Expected the Errand owner's UID");
+  await h.exec("git", ["push", "-u", "origin", "HEAD"]);
+  const left = await invokeRegistered(h, ["errand", "leave", slug, "--state", "paused", "--json"]);
+  expect(left, JSON.stringify(left.result)).toMatchObject({ result: { outcome: "applied" } });
+  const branch = (await h.exec("git", ["branch", "--show-current"])).stdout.trim(), marker = await readWorktreeMarker(h.cwd);
+  // From the free checkout, a bare open plans to resume the paused generation; a close and a new open take the slug
+  // before its runtime reads it.
+  const replaced: { claimId?: string; version?: unknown } = {};
+  opening.before = async () => {
+    replaced.claimId = (await replaceGeneration(store, slug)).claimId;
+    replaced.version = success(await store.version());
+  };
+  const reopened = await invokeRegistered(h, ["errand", "open", slug, "--json"]);
+  expect(reopened, JSON.stringify(reopened.result)).toMatchObject({ result: { outcome: "refused" } });
+  expect(JSON.stringify(reopened.result)).toContain(planned.uid);
+  expect(success(await store.version())).toEqual(replaced.version);
+  expect((await h.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe(branch);
+  expect(await readWorktreeMarker(h.cwd)).toEqual(marker);
+  const retried = await invokeRegistered(h, ["errand", "open", slug, "--json"]);
+  expect(retried, JSON.stringify(retried.result)).toMatchObject({ result: { outcome: "applied", identity: { claimId: replaced.claimId } } });
 }, 30000);
 it.each([false, true])("closes a partial Errand using a marker recorded before ID stamping (edited=%s)", async edited => {
   const h = await lifecycleFixture("partial");
