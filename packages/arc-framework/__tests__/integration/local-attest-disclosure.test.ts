@@ -55,8 +55,8 @@ async function ledgerRoute(fixture?: Awaited<ReturnType<typeof createLocalContin
   }) };
 }
 
-async function storedRoute(): Promise<Route> {
-  const h = await nativeLocalReview();
+async function storedRoute(scopeMode: "whole-target" | "chunked" = "whole-target"): Promise<Route> {
+  const h = await nativeLocalReview(undefined, undefined, undefined, scopeMode);
   onTestFinished(h.cleanup);
   const dependencies: LocalAttestDependencies = {
     workItem: h.primary.reference.owner, outcomes: h.outcomes, operationStore: h.operations,
@@ -148,6 +148,69 @@ describe.each(routes)("on %s", (_route, open) => {
       await expect(attestLocalReviewCommand(request(route.state, differing), route.dependencies))
         .rejects.toThrow("already has a terminal receipt");
     }
+  });
+});
+
+const chunkedRoutes = [["the stored route", () => storedRoute("chunked")],
+  ["the in-repository route", async () => ledgerRoute(await createLocalContinuationFixture("chunked"))]] as const;
+
+/** A report of this pass, handed to the evaluator that names it. */
+const assigned = (run: string, name = `${run} report`) => ({ name, origins: ["assigned" as const], samePassRunId: run });
+const chunk = (reviewRunId: string, overrides: Parameters<typeof answeredStatements>[0] = {}) =>
+  ({ reviewRunId, statements: answeredStatements(overrides) });
+const aggregate = (names: ReturnType<typeof assigned>[], contributors: ReturnType<typeof chunk>[]): EvaluatorDisclosure =>
+  ({ statements: answeredStatements({ otherReviews: names }), contributors });
+
+describe.each(chunkedRoutes)("a review prepared as chunked, on %s", (_route, open) => {
+  it.each<[string, EvaluatorDisclosure, RegExp]>([
+    ["a named report whose writer is not listed", aggregate([assigned("chunk-a"), assigned("chunk-b")], [chunk("chunk-a")]),
+      /no contributor disclosure for assigned run chunk-b/u],
+    ["an aggregate that names no report of its own pass", { statements: answeredStatements(), contributors: [chunk("chunk-a")] },
+      /the aggregate names no report of its own pass as assigned/u],
+    ["two disclosures of one run", aggregate([assigned("chunk-a")], [chunk("chunk-a"), chunk("chunk-a")]),
+      /two contributors report run chunk-a/u],
+  ])("stops %s as a missing disclosure, recording nothing", async (_case, disclosure, gap) => {
+    const route = await open();
+    const before = await route.recorded();
+    const stopped = await attestLocalReviewCommand(request(route.state, disclosure), route.dependencies);
+    expect(stopped).toMatchObject({ state: "disclosure-missing", nextAction: "complete-disclosure",
+      payload: { condition: expect.stringMatching(gap) } });
+    expect(stopped.payload).not.toHaveProperty("resultDigest");
+    expect(await route.recorded()).toEqual(before);
+  });
+
+  it("stops a contributor's separation failure, showing every contributor", async () => {
+    const summary = { name: "summary of chunk reports", origins: ["caller" as const], note: "The session's account." };
+    const disclosure = aggregate([assigned("seam-1"), assigned("chunk-a"), assigned("chunk-b")],
+      [chunk("chunk-a"), chunk("chunk-b"), chunk("seam-1", { otherReviews: [summary] })]);
+    const route = await open();
+    const before = await route.recorded();
+    const stopped = await attestLocalReviewCommand(request(route.state, disclosure), route.dependencies);
+    expect(stopped).toMatchObject({ state: "separation-failure", payload: { resultDigest: expect.any(String) } });
+    expect((stopped.payload as { disclosureLine: string }).disclosureLine.split("\n")).toEqual([
+      expect.stringMatching(/^separation-failure\. /u), expect.stringMatching(/^Contributor chunk-a: independent\. /u),
+      expect.stringMatching(/^Contributor chunk-b: independent\. /u),
+      expect.stringMatching(/^Contributor seam-1: separation-failure\. .*summary of chunk reports \(caller: /u)]);
+    expect(await route.recorded()).toEqual(before);
+  });
+
+  it.each<[string, EvaluatorDisclosure, string]>([
+    ["a seam that names its children's summary sections, each child listed",
+      aggregate([assigned("seam-1"), assigned("chunk-a"), assigned("chunk-b")], [chunk("chunk-a"), chunk("chunk-b"),
+        chunk("seam-1", { otherReviews: [assigned("chunk-a", "chunk-a summary"), assigned("chunk-b", "chunk-b summary")] })]),
+      "Contributor seam-1: independent. Session files: none. Other reviews: chunk-a summary (assigned, run chunk-a), "
+        + "chunk-b summary (assigned, run chunk-b)."],
+    ["a sibling's report a chunk found in the shared root, its writer not listed",
+      aggregate([assigned("chunk-a")], [chunk("chunk-a", { otherReviews: [{ name: "chunk-b report",
+        origins: ["found" as const], samePassRunId: "chunk-b" }] })]),
+      "Contributor chunk-a: independent. Session files: none. Other reviews: chunk-b report (found, run chunk-b)."],
+  ])("records %s and shows it in the line", async (_case, disclosure, line) => {
+    const route = await open();
+    const attested = await attestLocalReviewCommand(request(route.state, disclosure), route.dependencies);
+    expect(attested).toMatchObject({ state: "attested-current",
+      payload: { disclosureLine: expect.stringContaining(line) } });
+    const receipts = await readLocalReviewReceipts(route.dependencies, route.state.targetId);
+    expect(receipts.receipts.map(receipt => receipt.disclosure)).toEqual([{ ...disclosure, label: "independent" }]);
   });
 });
 
