@@ -205,7 +205,7 @@ the session's end, version and refusals are settled on that path before the larg
 _Mode:_ `slice` through Phase 3 — closes on bound commands that read one snapshot at a cost in Git starts that does not
 follow the store's size.
 
-### `[ ]` **2.1 Read `arc inbox` through one session — § 2.1, § 2.2, § 2.10**
+### `[x]` **2.1 Read `arc inbox` through one session — § 2.1, § 2.2, § 2.10**
 
 - _Goal:_ `arc inbox` answers each of its three selectors from one listing of the store's refs and one object reader,
   and prints what it printed before.
@@ -229,7 +229,7 @@ follow the store's size.
           opens.
         - Tests: `store-ref-read-handle.test.ts` (integration).
 
-    - `[ ]` **2.1.c Give `arc inbox` the handle**
+    - `[x]` **2.1.c Give `arc inbox` the handle**
         - `openInboxRuntime` composes the store with the identity it resolves, after the dormant check, and gives only
           the `inbox` listing a handle, which `handleInbox` closes before printing, on failure as well. `arc route` and
           the Errand queue read the live store.
