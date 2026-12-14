@@ -56,6 +56,7 @@ every finding's account and its rounds' complete sets.
 | Fix check 4 |                         1 | § 9 cut back to its requirement; one rule per night, 12:55 pm           |
 | Fix check 5 |                         2 | 2 fixed, one restoring a rule the cut-back dropped, 1:06 pm             |
 | Fix check 6 |                         2 | both cut to fail-closed rules, no seventh round, 7:48 am on 12-14       |
+| Pass 3      |                         4 | 7 fixed, one fix check, then the review stops, 9:23 am on 12-14         |
 
 Fix check 2 found three causes at their third look: a failure recorded with no error, matching a time limit to a hang's
 entry, and when one of several entries leaves. The Owner chose to state what the record cannot tell apart as limits and
