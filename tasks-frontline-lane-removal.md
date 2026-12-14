@@ -417,7 +417,7 @@ plan decisions.
           before preview or write and repairs a standard one beside it; the two-clone fixture
           (`competing-review-roots.ts`) gained an Errand owner.
 
-### `[ ]` **5.2 Integration and attestation meet saved frontline steps — D1, D6**
+### `[x]` **5.2 Integration and attestation meet saved frontline steps — D1, D6**
 
 - _Goal:_ An unmerged saved checkpoint holding a frontline step is refused whole before any action of its plan runs,
   one whose merge the host completed records its landing link, no Candidate response confirmation is composed, and
@@ -434,7 +434,7 @@ plan decisions.
           records its landing link through the existing host-first return. Committed with 5.2.a, which shares its
           settlement callback.
 
-    - `[ ]` **5.2.c `arc attest` and a stored frontline boundary**
+    - `[x]` **5.2.c `arc attest` and a stored frontline boundary**
         - Attest selects and checks the outgoing boundary's direct action, its post-attest continuation and one inside
           a convergence action before exporting the design or writing the Candidate, and reports the shared error
           through its rejection envelope; on both boundary versions nothing is written or staged, and a superseded
