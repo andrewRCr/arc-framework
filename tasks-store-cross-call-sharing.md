@@ -436,24 +436,14 @@ included, and its median on hosted Linux at the small size is within its bar.
 - _Goal:_ A listing asked for certain placements decodes only the units there, and still reports every defect it reports
   today.
 
-    - The live listing, its archived half and the listing at a version all decide from metadata.
-      `filterListingLocations` filters the decoded records of all three today.
-    - An excluded record goes through a validation-only pass, which shares one function with `decodeRecord` for every
-      rule that `decodeRecord` applies before content. It publishes a decode in its own mode.
-    - After the content, the pass keeps the refusals that `decodeRecord` can still make: an owner in the content that
-      differs from the ref's (`parsedOwnerProblem`), and the record checked against the whole of `StoreRecordSchema`,
-      built as `decodeRecord` builds it, so its diagnostic is today's.
-    - The conflicts beside an excluded record are checked as `attachOpenConflicts` checks those beside a returned one.
-    - Build `test-first` (one behavior at a time):
-        - only the units in the requested placements are decoded as records
-        - an excluded record with malformed content is reported as today, and so is one in a format newer than the build
-          supports
-        - an excluded conflict record that names another owner is reported as today, and so is a unit whose placement is
-          missing or not one its kind allows
-        - an excluded cohort whose metadata carries links is reported with today's whole diagnostic
-        - a damaged conflict beside an excluded unit is reported as today, live and at a version
-        - with every record excluded, a listing at a version is complete and empty and a live one is absent
-        - one blob read for validation only and in a listing gives each its own answer
+    - `decodeCapturedRef` (`ref/read.ts`) selects each owner's records by the placement its metadata gives, for the
+      live listing, its archived half and the listing at a version; `filterListingLocations` is gone.
+    - An excluded record goes through `validateRecord` (`ref/codec.ts`), which shares the format gate, content parse,
+      owner check and whole-schema check with `decodeRecord`, keeps its own outcome in the session and publishes its own
+      decode mode; the conflicts beside it are checked as a returned record's are.
+    - With every record excluded, a listing at a version is complete and empty and a live one is absent.
+    - Tests: `store-ref-list-placement.test.ts`, `store-ref-list-placement-diagnostics.test.ts` (integration), the
+      diagnostics compared word for word with the build before.
 
 ### `[ ]` **3.3 Resolve names from an index — § 3.1**
 
