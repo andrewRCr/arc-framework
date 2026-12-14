@@ -8,15 +8,15 @@
 - **Depends On:** [none]
 
 - **Origin:** [internal]
-- **Design:** `draft-ci-cross-platform-hardening.md`
+- **Design:** `spec-ci-cross-platform-hardening.md`
 - **Task List:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** create-spec — write the spec, starting with which failing cases each shared fix reaches
+- **Next Action:** [begin current workflow]
 
 - **State at Handoff:** `8d325e43c51c132cf4e632ba97908df068d025d0`
 - **Commit at Handoff:** `6ba21605e7cc2e2952509c14d545f2544f6cf7c3`
