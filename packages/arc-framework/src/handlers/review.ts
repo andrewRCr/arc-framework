@@ -1,6 +1,6 @@
 /** Machine-readable review workflow handlers. */
 import { requireReviewWorkItem } from "../lib/store/kinds/review/access-shared.js";
-import { persistPrePublicationOutcome, persistPrePublicationTerminusDecision, type PrePublicationPersistenceAccess } from "./review-pre-publication-persistence.js";
+import { persistPrePublicationOutcome, type PrePublicationPersistenceAccess } from "./review-pre-publication-persistence.js";
 import { readReviewReadinessBinding } from "../scripts/review-gate/runtime/readiness-binding.js";
 import { readPrePublicationProgress, bindPrePublicationProgress, readAdvancedPrePublicationReentry,
   type PrePublicationProgress } from "./review-pre-publication-progress.js";
@@ -191,19 +191,17 @@ import {
   "../scripts/review-gate/policy/local-review-coverage-selection.js";
 import { readLiveErrandClaimId, readLocalReviewLiveContext, corroborateLocalReviewOwner } from
   "../scripts/review-gate/hosts/local/live-context.js";
-import { recordNativeFrontlineSkip, createNativeFrontlineSkipRecorder } from "../scripts/review-gate/runtime/native-frontline-window.js";
+import { createNativeFrontlineSkipRecorder } from "../scripts/review-gate/runtime/native-frontline-window.js";
 import { createHostedPassJudgmentContext } from "../scripts/review-gate/runtime/native-hosted-pass-judgments.js";
 import { createNativeFrontlinePassJudgmentResolver } from "../scripts/review-gate/runtime/native-frontline-pass-judgments.js";
 import {
   projectReviewPolicyAttempt,
-  resolveReviewPolicy,
   ReviewPolicyCommandRequestSchema,
   ReviewResolveEnvelopeSchema,
   type ReviewPolicyCommandRequest,
 } from "../scripts/review-gate/policy/review-policy-driver.js";
 import {
   frontlinePhaseClosed,
-  recordSingletonFrontlineInitialSkip,
   settledFrontlineAdviceReader,
 } from "../scripts/review-gate/policy/frontline-phase.js";
 import {
@@ -4072,12 +4070,6 @@ export interface ReviewPrePublicationHandlerDependencies extends PrePublicationP
     input: z.infer<typeof ReviewPrePublicationInputSchema>,
     judgment: ReviewPrePublicationJudgment,
   ): Promise<PrePublicationComposition>;
-  persistAcceptedFrontlineSkip(root: string, input: {
-    workUnit: string;
-    candidateId: CanonicalDigest;
-    repositoryId: string;
-    headSha: string;
-  }): Promise<void>;
   write(text: string): void;
   warn(text: string): void;
   setExitCode(code: number): void;
@@ -4098,63 +4090,6 @@ async function persistPrePublicationBoundary(input: ReviewInvocationInput, value
   if (native && decision !== undefined) return persistNativeTerminusBoundary(input, boundary, expectedVersion, decision);
   const path = await writeSubmissionBoundary(input.cwd, boundary, expectedVersion, { store: bound.store, owner: bound.workItem });
   if (path !== null) await input.exec("git", ["add", "--", path], { cwd: input.cwd });
-}
-
-async function persistAcceptedFrontlineSkip(input: ReviewInvocationOptions & {
-  root: string;
-  workUnit: string;
-  candidateId: CanonicalDigest;
-  repositoryId: string;
-  headSha: string;
-  exec: GitExec;
-}): Promise<void> {
-  const invocation = resolveReviewInvocation({ ...input, cwd: input.root });
-  const lineage = { kind: "candidate" as const, candidateId: input.candidateId };
-  await withRepositoryReviewOperationLock(input.exec, input.root, laneContinuationOperationId({
-    lane: "frontline",
-    repositoryId: input.repositoryId,
-    headSha: input.headSha,
-    lineage,
-  }), 10_000, async () => {
-    const [record, observedHead] = await Promise.all([
-      readCandidateRecord(input.root, input.workUnit, { store: invocation.store, owner: invocation.workItem, exec: input.exec }),
-      input.exec("git", ["rev-parse", "HEAD"], { cwd: input.root }),
-    ]);
-    if (record?.attestation.candidateId !== input.candidateId
-      || observedHead.stdout.trim() !== input.headSha) {
-      throw new Error("accepted frontline skip no longer matches the current Candidate target");
-    }
-    const store = createReviewCompositionContext({ ...invocation, cwd: input.root, exec: input.exec }).family.ports.inFlight;
-    const owner = await readLaneProgressOwner(store, {
-      lane: "frontline",
-      repositoryId: input.repositoryId,
-      headSha: input.headSha,
-      lineage,
-    });
-    if (owner?.attempts.some(({ outcome }) => outcome === "findings") === true) {
-      throw new Error("unresolved frontline findings must be settled before skipping frontline review");
-    }
-    if (store.nativeFacts !== undefined) return recordNativeFrontlineSkip({
-      invocation: { ...invocation, cwd: input.root, exec: input.exec }, facts: store.nativeFacts,
-      repositoryId: input.repositoryId, lineage, headSha: input.headSha, now: new Date().toISOString(),
-    });
-    await recordSingletonFrontlineInitialSkip(store, {
-      repositoryId: input.repositoryId,
-      candidateId: input.candidateId,
-      now: new Date().toISOString(),
-    });
-  });
-}
-
-function acceptedSingletonFrontlineSkip(
-  request: PrePublicationReviewRequest,
-  envelope: PrePublicationReviewEnvelope,
-): request is PrePublicationReviewRequest & { target: { kind: "change-set" } } {
-  return request.target?.kind === "change-set"
-    && request.responseBinding === undefined
-    && request.frontline.invocation?.mode === "skip"
-    && resolveReviewPolicy(request.frontline).state === "skipped"
-    && envelope.nextAction.kind !== "run-self-review";
 }
 
 function prePublicationReviewAccess(exec: GitExec, invocationFor: (root: string) => ReviewInvocationContext): Pick<
@@ -4264,12 +4199,6 @@ function defaultPrePublicationDependencies(
         ? { ...settled, reservation: existing.reservation }
         : settled, snapshot.version, decision);
     },
-    persistAcceptedFrontlineSkip: (root, accepted) => persistAcceptedFrontlineSkip({
-      ...selectedInvocationFor(root),
-      root,
-      ...accepted,
-      exec,
-    }),
     recoverAttestationOrdering: async (root, recovered, expectedVersion, decision) => {
       await persistPrePublicationBoundary({ ...selectedInvocationFor(root), cwd: root, exec }, recovered, expectedVersion, decision);
       boundarySnapshots.set(recovered.workUnit, await readSubmissionBoundaryVersioned(root, recovered.workUnit, { store: recordStoreFor(root), owner: selectedInvocationFor(root).workItem }));
@@ -4283,13 +4212,13 @@ function defaultPrePublicationDependencies(
 /**
  * Resolve the typed pre-publication review procedure for one work unit.
  *
- * The command self-composes both lane policy requests from repository state. Its returned re-entry
+ * The command composes the standard lane policy request from repository state. Its returned re-entry
  * command carries an opaque replay of caller-owned judgments that repository state cannot recover.
  * Two options report those judgments initially: `--self-review`, whether the author's self-review actually ran, and
  * `--change-set`, the routing facts the standard-review obligation turns on. Omitting the latter
  * routes the change set as unestablished, which is the conservative `required` route. `--lanes`
- * carries each lane's bounded review scope, the frontline lane's one-run invocation override,
- * any approved ceiling override, and an explicitly Owner-accepted standard-review terminus.
+ * carries the standard review's bounded scope, source invocation, approved pass grants,
+ * and Owner-accepted terminus.
  *
  * @param name - The target work unit's slug.
  * @param options - Parsed command-line options.
@@ -4536,9 +4465,6 @@ export async function handleReviewPrePublication(
           emitAdvancedReplayRefusal("The saved scope judgment no longer matches the current exact review target.");
           return;
         }
-        if (composition.terminusDecision?.put !== undefined) {
-          await persistPrePublicationTerminusDecision(dependencies, root, composition.terminusDecision.put);
-        }
         const lanes = PrePublicationLaneJudgmentsSchema.parse(judgment.lanes ?? {});
         const requiredLanes = {
           ...lanes,
@@ -4556,7 +4482,6 @@ export async function handleReviewPrePublication(
               scopeJudgmentTarget: mismatch.target,
               currentFrontlineHeadSha: beforeCompose.headSha,
               frontlineCeilingOverrideApplied: false,
-              retainGrants: composition.retainsGrants === true,
             })
           : null;
         const message = `The ${mismatch.lane} producer used ${mismatch.observedScope} scope, but `
@@ -4653,7 +4578,7 @@ export async function handleReviewPrePublication(
     }
     for (const advisory of composition.advisories) dependencies.warn(`${advisory}\n`);
     routingDiagnostics = composition.routingDiagnostics ?? [];
-    const currentFrontlineHeadSha = composition.request.frontline.target.headSha;
+    const standardHeadSha = composition.request.standard.target.headSha;
     const postAttestContinuation: PostAttestContinuation = {
       reviewedHead: currentRootHead,
       nextAction: {
@@ -4667,7 +4592,7 @@ export async function handleReviewPrePublication(
           replaySelfReview: composition.request.selfReview === "settled" ? "settled" : judgment.selfReview,
           replayLanes: judgment.lanes,
           scopeJudgmentTarget: judgment.scopeJudgmentTarget,
-          currentFrontlineHeadSha,
+          currentFrontlineHeadSha: standardHeadSha,
           frontlineCeilingOverrideApplied: false,
         }),
         interactionText: "Resume pre-publication review over the converged Candidate.",
@@ -4692,11 +4617,6 @@ export async function handleReviewPrePublication(
       const replayLanes = replaySchemaVersion === 1 && envelope.locus === "candidate-fix-pending"
         ? consumeOwnerAcceptedTerminus(judgment.lanes)
         : judgment.lanes;
-      const frontlineReadyPolicy = envelope.policy?.state === "ready"
-        && envelope.policy.nextAction === "run-frontline"
-        ? envelope.policy
-        : null;
-      const frontlineCeilingOverrideApplied = frontlineReadyPolicy?.payload.ceilingOverrideApplied ?? false;
       const resumeCommand = buildPrePublicationResumeCommand({
         schemaVersion: replaySchemaVersion,
         workUnit: envelope.workUnit,
@@ -4706,26 +4626,17 @@ export async function handleReviewPrePublication(
         replaySelfReview,
         replayLanes,
         scopeJudgmentTarget: judgment.scopeJudgmentTarget,
-        currentFrontlineHeadSha,
-        frontlineCeilingOverrideApplied,
+        currentFrontlineHeadSha: standardHeadSha,
+        frontlineCeilingOverrideApplied: false,
       });
       const responseAction = envelope.nextAction.kind === "continue-pre-publication-review"
         && envelope.nextAction.command === "arc review respond -";
-      const nextAction = (frontlineReadyPolicy !== null || responseAction)
-        && envelope.nextAction.kind === "continue-pre-publication-review"
+      const nextAction = responseAction
         ? { ...envelope.nextAction, resumeCommand }
         : { ...envelope.nextAction, command: resumeCommand };
       envelope = PrePublicationReviewEnvelopeSchema.parse({
         ...envelope,
         nextAction,
-      });
-    }
-    if (!pendingFixAtCurrentRoot && acceptedSingletonFrontlineSkip(composition.request, envelope)) {
-      await dependencies.persistAcceptedFrontlineSkip(root, {
-        workUnit: composition.request.workUnit,
-        candidateId: composition.request.candidateId,
-        repositoryId: composition.request.target.repositoryId,
-        headSha: composition.request.target.headSha,
       });
     }
     // The settled locus is where the durable publication boundary is written. Recording it here —

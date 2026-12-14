@@ -1,4 +1,4 @@
-/** Singleton prepublication exposes a runnable continuation for an admitted, unstarted frontline review. */
+/** The frontline resolver isolates pending admissions between work units at a shared head. */
 import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -108,19 +108,15 @@ async function directsSameHeadWorkUnits(fixture: SharedHead): Promise<void> {
   await writeFile(join(bin, "gh"), "#!/bin/sh\nprintf '[]\\n'\n");
   await chmod(join(bin, "gh"), 0o755);
   const env = { GIT_TERMINAL_PROMPT: "0", PATH: `${bin}:${process.env.PATH ?? ""}` };
-  const facts = join(root, ".git", "change-set.json"), lanes = join(root, ".git", "lanes.json");
-  await writeFile(facts, JSON.stringify({ changeSetState: "known", contentKind: "code-bearing", reviewRisk: "sensitive",
-    changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" }));
-  const judgments = { frontline: { scopeMode: "whole-target" },
-    standard: { scopeMode: "whole-target", terminus: { mode: "owner-accepted" } } };
-  await writeFile(lanes, JSON.stringify(judgments));
-  const prepublish = () => runArc(["review", "pre-publication", "example", "--self-review", "settled",
-    "--change-set", facts, "--lanes", lanes], root, { env });
-  const offered = await prepublish();
-  expect(offered.exitCode, JSON.stringify(offered)).toBe(0);
-  const action = JSON.parse(offered.stdout).nextAction as { command: string; request: unknown; resumeCommand?: string };
-  expect(action.command).toBe("arc review frontline resolve -");
-  const request = FrontlineResolveRequestSchema.parse(action.request);
+  const request = FrontlineResolveRequestSchema.parse({
+    schemaVersion: 1,
+    changeSet: { changeSetState: "known", contentKind: "code-bearing", reviewRisk: "sensitive",
+      changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary",
+      assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true, frontlineReview: true } },
+    invocation: { mode: "inherit", sourceId: "coderabbit-cli" },
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: (await git(root, ["merge-base", "main", "HEAD"])).trim(),
+      headSha: sharedHead },
+  });
   const invoke = (input: unknown, cwd = root) => runArcWithStdin(["review", "frontline", "resolve", "-"], cwd,
     JSON.stringify(input), { env });
   const original = readyPayload(await invoke(request));
@@ -135,17 +131,9 @@ async function directsSameHeadWorkUnits(fixture: SharedHead): Promise<void> {
     outcome: "pending", logicalPass: admission.logicalPass, frontline: { admission: pendingAdmission },
   };
   expect((await readOwnerProgress())?.attempts).toMatchObject([pendingAttempt]);
-  await writeFile(lanes, JSON.stringify({ ...judgments, frontline: { scopeMode: "whole-target", invocation: { mode: "skip" } } }));
-  const refused = await prepublish();
-  expect(refused.exitCode, JSON.stringify(refused)).toBe(1);
-  const refusal = JSON.parse(refused.stdout) as { error: { code: string }; remedy: { argv: string[]; stdin?: unknown; text: string } };
-  expect(refusal, JSON.stringify(refusal)).toMatchObject({ error: { code: "review-in-progress" },
-    remedy: { argv: ["arc", "review", "frontline", "resolve", "-"], stdin: request } });
-  expect(refusal.remedy.text).toContain("From design unit `example`'s owning checkout");
-  const carried = FrontlineResolveRequestSchema.parse(refusal.remedy.stdin);
   const otherCheckout = await fixture.enterOther();
   expect((await git(otherCheckout, ["rev-parse", "HEAD"])).trim()).toBe(sharedHead);
-  const siblingReplay = await invoke(carried, otherCheckout);
+  const siblingReplay = await invoke(request, otherCheckout);
   if (fixture.siblingCandidateId === undefined) {
     expect(siblingReplay.exitCode, JSON.stringify(siblingReplay)).toBe(1);
     expect(JSON.parse(siblingReplay.stdout)).toMatchObject({ mode: "review-frontline-resolve", error: {
@@ -162,16 +150,10 @@ async function directsSameHeadWorkUnits(fixture: SharedHead): Promise<void> {
   await fixture.leaveOther();
   expect((await git(root, ["rev-parse", "HEAD"])).trim()).toBe(sharedHead);
   expect((await readOwnerProgress())?.attempts).toMatchObject([pendingAttempt]);
-  expect(readyPayload(await invoke(carried))).toEqual(original);
-  const skipped = await invoke({ ...carried, invocation: { mode: "skip" } });
+  expect(readyPayload(await invoke(request))).toEqual(original);
+  const skipped = await invoke({ ...request, invocation: { mode: "skip" } });
   expect(skipped.exitCode, JSON.stringify(skipped)).toBe(0);
   expect(JSON.parse(skipped.stdout)).toMatchObject({ state: "skipped", nextAction: "none" });
-  const resumeCommand = action.resumeCommand;
-  expect(resumeCommand).toMatch(/^arc review pre-publication example --resume [A-Za-z0-9_-]+$/u);
-  if (resumeCommand === undefined) throw new Error("Expected the original opaque continuation");
-  const recovered = await runArc(resumeCommand.split(" ").slice(1), root, { env });
-  expect(recovered.exitCode, JSON.stringify(recovered)).toBe(0);
-  expect(JSON.parse(recovered.stdout)).toMatchObject({ locus: "candidate-publish-ready" });
 }
 
 // The in-repo store keeps both metas and the Candidate evidence as tracked files and selects a checkout's work unit by

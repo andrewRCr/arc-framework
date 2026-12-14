@@ -12,8 +12,6 @@ import { approvedRecord as approvedResponseRecord } from "../../../../fixtures/r
 
 import { canonicalDigest, CanonicalDigestSchema } from "../../../../../src/lib/kernel/index.js";
 import { SlugSchema } from "../../../../../src/lib/kernel/schema/slug.js";
-import { createFrontlineAdmission } from
-  "../../../../../src/scripts/review-gate/core/frontline-admission.js";
 import {
   applyCarriedOwnerAcceptedTerminus,
   applyCarriedStandardReviewReservation,
@@ -32,19 +30,6 @@ import {
 } from "../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import type { ReviewResult } from
   "../../../../../src/scripts/review-gate/core/review-result.js";
-import {
-  ReviewOperationStateSchema,
-  type ReviewOperationState,
-} from "../../../../../src/scripts/review-gate/core/operation-state-schema.js";
-import type { ReviewOperationStateStore } from
-  "../../../../../src/scripts/review-gate/core/ports.js";
-import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
-import { createReviewDecisionPort } from "../../../../../src/lib/store/kinds/review/decision/access.js";
-import { resolveNativeExtraPassJudgment } from "../../../../../src/scripts/review-gate/runtime/native-extra-pass.js";
-import {
-  readLaneProgressAcrossLineage,
-  recordLaneAttempt,
-} from "../../../../../src/scripts/review-gate/lane-progress.js";
 import { createStandardReviewReservation } from
   "../../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import {
@@ -138,57 +123,6 @@ function deliveryMemberTarget(input: {
       workUnitId: WORK_UNIT_ID,
       head,
     },
-  };
-}
-
-function frontlineCleanResult(
-  producerId: string,
-  member: ReturnType<typeof deliveryMemberTarget>,
-): ReviewResult {
-  const source = {
-    sourceId: "coderabbit-cli",
-    kind: "command" as const,
-    executable: "coderabbit",
-    argv: ["review"],
-  };
-  const outcome = {
-    schemaVersion: 1 as const,
-    semanticsVersion: "frontline-review/v1" as const,
-    source,
-    target: member.target,
-    pass: 1,
-    maxPasses: 2,
-    outcome: "clean" as const,
-    findings: [],
-    reason: null,
-  };
-  return {
-    kind: "frontline",
-    producerId,
-    repositoryId: member.target.repositoryId,
-    target: member.target,
-    sourceIdentity: source.sourceId,
-    originalOutcome: "clean",
-    findings: [],
-    resultDigest: digest(producerId),
-    admission: {
-      lineage: {
-        kind: "delivery-member",
-        planId: member.vehicle.planId,
-        deliverableId: member.vehicle.deliverableId,
-        workUnitId: member.vehicle.workUnitId,
-      },
-      logicalPass: 1,
-      retryGeneration: 0,
-      requestedCoverage: "complete",
-      effectiveCoverage: "complete",
-      scopeMode: "whole-target",
-      policyVersion: digest("frontline-policy"),
-    },
-    outcomeRef: `frontline/${producerId}`,
-    sourceBindingId: digest(source.sourceId),
-    executableIdentity: null,
-    outcome,
   };
 }
 
@@ -313,92 +247,9 @@ function dependencies(
       completePasses: 0,
       attempts: [],
     })),
-    readLanePolicy: vi.fn(async (lane: ReviewLane) => lane === "frontline"
-      ? { sources: [], maxPasses: 2 }
-      : { sources: ["codex-pr"], maxPasses: 2 }),
+    readLanePolicy: vi.fn(async () => ({ sources: ["codex-pr"], maxPasses: 2 })),
     ...overrides,
   };
-}
-
-function memoryOperationStore(): ReviewOperationStateStore {
-  const records = new Map<string, { version: number; state: ReviewOperationState }>();
-  return {
-    readOperation: async (operationId) => records.get(operationId) ?? { version: 0, state: null },
-    publishOperation: async (state, expectedVersion) => {
-      const current = records.get(state.operationId);
-      if ((current?.version ?? 0) !== expectedVersion) throw new Error("version-conflict");
-      records.set(state.operationId, {
-        version: expectedVersion + 1,
-        state: ReviewOperationStateSchema.parse(state),
-      });
-      return { version: expectedVersion + 1 };
-    },
-  };
-}
-
-function twoMemberCeilingFixture() {
-  const first = deliveryMemberTarget({
-    deliverableCharacter: "1",
-    baseCharacter: "2",
-    headCharacter: "3",
-  });
-  const second = deliveryMemberTarget({
-    deliverableCharacter: "4",
-    baseCharacter: "3",
-    headCharacter: "5",
-  });
-  const firstResult = frontlineCleanResult("first-clean", first);
-  const deps = Object.assign(dependencies({
-    ...evidenceDependencies([firstResult]),
-    readAssurance: async () => ({
-      ...resolvedAssurance,
-      activity: { selfReview: true, frontlineReview: true },
-    }),
-    readLanePolicy: async (lane) => lane === "frontline"
-      ? { sources: ["coderabbit-cli", "codex-cli"], maxPasses: 2 }
-      : { sources: ["codex-pr"], maxPasses: 2 },
-    readLaneProgress: async (lane, headSha) => lane === "frontline" && headSha === first.target.headSha
-      ? {
-          status: "recorded" as const,
-          completedPasses: 1,
-          completePasses: 1,
-          attempts: [{
-            attemptId: "first-clean",
-            logicalPass: 1,
-            sourceId: "coderabbit-cli",
-            outcome: "clean" as const,
-          }],
-        }
-      : lane === "frontline"
-        ? {
-            status: "recorded" as const,
-            completedPasses: 2,
-            completePasses: 2,
-            attempts: [{
-              attemptId: "second-rate-limited",
-              logicalPass: 2,
-              sourceId: "coderabbit-cli",
-              outcome: "rate-limited" as const,
-            }],
-          }
-        : { status: "recorded" as const, completedPasses: 0, completePasses: 0, attempts: [] },
-    readReservationTarget: async (_workUnit, singleton) => ({
-      status: "resolved" as const,
-      target: {
-        kind: "delivery" as const,
-        repository: singleton.repository,
-        planId: DELIVERY_PLAN_ID,
-        workUnitId: WORK_UNIT_ID,
-      },
-    }),
-  }), {
-    readDeliveryReviewTargets: async () => ({
-      status: "composed" as const,
-      planId: DELIVERY_PLAN_ID,
-      targets: [first, second],
-    }),
-  });
-  return { first, second, deps };
 }
 
 describe("composePrePublicationReviewRequest", () => {
@@ -406,137 +257,6 @@ describe("composePrePublicationReviewRequest", () => {
     const corrupt = Object.assign(new Error("malformed disposition record"), { code: "corrupt-state" });
     await expect(composePrePublicationReviewRequest({ workUnit: "example" },
       dependencies({ readLaneProgress: async () => { throw corrupt; } }))).rejects.toBe(corrupt);
-  });
-
-  it("re-enters after a frontline timeout retry with one composable source attempt", async () => {
-    if (immutableTarget.status !== "resolved") throw new Error("expected immutable target");
-    const store = memoryOperationStore();
-    const sourceId = "coderabbit-cli";
-    const source = { sourceId, kind: "command" as const, executable: "coderabbit", argv: ["review"] };
-    const routingResolution = resolveReviewRouting({
-      schemaVersion: 1,
-      changeSetState: "unknown",
-      contentKind: "code-bearing",
-      reviewRisk: "routine",
-      changeDeterminacy: "ordinary",
-      ownership: "self",
-      surfaceAuthority: "ordinary",
-      assurance: resolvedAssurance.assurance,
-      activity: { selfReview: true, frontlineReview: true },
-    });
-    const admit = (retryGeneration: number) => createFrontlineAdmission({
-      lineage: { kind: "candidate", candidateId: CANDIDATE_ID },
-      target: immutableTarget.target,
-      routing: { facts: routingResolution.facts, decision: routingResolution.decision },
-      frontlineReview: {
-        schemaVersion: 1,
-        semanticsVersion: "frontline-review/v1",
-        action: "attempt",
-        reasons: ["routine-code"],
-        source,
-        maxPasses: 2,
-        promptText: "Review the aggregate candidate.",
-      },
-      logicalPass: 1,
-      retryGeneration,
-      maxPasses: 2,
-    });
-    const firstAdmission = admit(0);
-    const retryAdmission = admit(1);
-    const cleanResult: ReviewResult = {
-      kind: "frontline",
-      producerId: retryAdmission.operationId,
-      repositoryId: immutableTarget.target.repositoryId,
-      target: immutableTarget.target,
-      sourceIdentity: sourceId,
-      originalOutcome: "clean",
-      findings: [],
-      resultDigest: digest(retryAdmission.operationId),
-      admission: {
-        lineage: retryAdmission.lineage,
-        logicalPass: 1,
-        retryGeneration: 1,
-        requestedCoverage: "complete",
-        effectiveCoverage: "complete",
-        scopeMode: "whole-target",
-        policyVersion: retryAdmission.policyVersion,
-      },
-      outcomeRef: `frontline/${retryAdmission.operationId}`,
-      sourceBindingId: digest(sourceId),
-      executableIdentity: null,
-      outcome: {
-        schemaVersion: 1,
-        semanticsVersion: "frontline-review/v1",
-        source,
-        target: immutableTarget.target,
-        pass: 1,
-        maxPasses: 2,
-        outcome: "clean",
-        findings: [],
-        reason: null,
-      },
-    };
-    await recordLaneAttempt(store, {
-      lane: "frontline",
-      repositoryId: immutableTarget.target.repositoryId,
-      changeRequestId: null,
-      headSha: immutableTarget.target.headSha,
-      lineage: firstAdmission.lineage,
-      logicalPass: 1,
-      retryGeneration: 0,
-      attemptId: firstAdmission.operationId,
-      sourceId,
-      outcome: "timed-out",
-      consumedPass: false,
-      chunkSeriesComplete: false,
-      frontline: { admission: firstAdmission, effectiveCoverage: null },
-      now: "2026-08-15T12:00:00Z",
-    });
-    await recordLaneAttempt(store, {
-      lane: "frontline",
-      repositoryId: immutableTarget.target.repositoryId,
-      changeRequestId: null,
-      headSha: immutableTarget.target.headSha,
-      lineage: retryAdmission.lineage,
-      logicalPass: 1,
-      retryGeneration: 1,
-      attemptId: retryAdmission.operationId,
-      sourceId,
-      outcome: "clean",
-      consumedPass: true,
-      chunkSeriesComplete: true,
-      frontline: { admission: retryAdmission, effectiveCoverage: "complete" },
-      now: "2026-08-15T12:01:00Z",
-    });
-
-    const composition = await composePrePublicationReviewRequest(
-      { workUnit: "example" },
-      dependencies({
-        ...evidenceDependencies([cleanResult]),
-        readAssurance: async () => ({
-          ...resolvedAssurance,
-          activity: { selfReview: true, frontlineReview: true },
-        }),
-        readLanePolicy: async (lane) => lane === "frontline"
-          ? { sources: [sourceId], maxPasses: 2 }
-          : { sources: ["codex-pr"], maxPasses: 2 },
-        readLaneProgress: async (lane, headSha, lineageHeadShas, lineage) =>
-          readLaneProgressAcrossLineage(store, {
-            lane,
-            repositoryId: immutableTarget.target.repositoryId,
-            headSha,
-            lineageHeadShas,
-            ...(lineage === undefined ? {} : { lineage }),
-          }),
-      }),
-    );
-
-    expect(composition.status, composition.status === "refused" ? composition.reason : undefined).toBe("composed");
-    if (composition.status !== "composed") return;
-    expect(composition.request.frontline).toMatchObject({
-      completedPasses: 1,
-      attempts: [{ sourceId, outcome: "clean" }],
-    });
   });
 
   it("recomposes the reviewed head while an approved Candidate fix awaits settlement", () => {
@@ -667,9 +387,7 @@ describe("composePrePublicationReviewRequest", () => {
 
   it("keeps a carried reservation's source order after an approved Candidate subject advance", async () => {
     const composition = await composePrePublicationReviewRequest({ workUnit: "example" }, dependencies({
-      readLanePolicy: async (lane) => lane === "frontline"
-        ? { sources: [], maxPasses: 2 }
-        : { sources: ["codex-pr", "coderabbit-pr"], maxPasses: 2 },
+      readLanePolicy: async () => ({ sources: ["codex-pr", "coderabbit-pr"], maxPasses: 2 }),
     }));
     const rebound = applyCarriedStandardReviewReservation(composition, {
       candidateId: CANDIDATE_ID,
@@ -717,22 +435,21 @@ describe("composePrePublicationReviewRequest", () => {
     expect(findingsAdvanced.request.standard).not.toHaveProperty("terminus");
   });
 
-  it("composes both lanes against one target with CLI-owned sources and ceilings", async () => {
-    const composition = await composePrePublicationReviewRequest({ workUnit: "example" }, dependencies());
+  it("composes only the standard lane with CLI-owned sources and ceilings", async () => {
+    const composition = await composePrePublicationReviewRequest({
+      workUnit: "example",
+      lanes: { frontline: { invocation: { mode: "skip" } } },
+    }, dependencies());
 
     expect(composition.status).toBe("composed");
     if (composition.status !== "composed") return;
-    expect(composition.request.frontline).toMatchObject({
-      lane: "frontline",
-      target: resolvedTarget.status === "resolved" ? resolvedTarget.target : null,
-      sources: [],
-      maxPasses: 2,
-      completedPasses: 0,
-    });
+    expect(composition.request).not.toHaveProperty("frontline");
     expect(composition.request.standard).toMatchObject({
       lane: "standard",
+      target: resolvedTarget.status === "resolved" ? resolvedTarget.target : null,
       sources: ["codex-pr"],
       maxPasses: 2,
+      completedPasses: 0,
     });
     expect(composition.request.candidateId).toBe(CANDIDATE_ID);
   });
@@ -746,10 +463,10 @@ describe("composePrePublicationReviewRequest", () => {
       .toEqual(immutableTarget.status === "resolved" ? immutableTarget.target : null);
     // The lane target routes; the exact target identifies. Conflating them is what left the
     // exact-target operations with no obtainable input.
-    expect(composition.request.frontline.target).not.toHaveProperty("targetId");
+    expect(composition.request.standard.target).not.toHaveProperty("targetId");
   });
 
-  it("selects the first outstanding delivery member while retaining the root Candidate", async () => {
+  it("retains the root Candidate with the selected standard review member", async () => {
     const first = deliveryMemberTarget({
       deliverableCharacter: "1",
       baseCharacter: "2",
@@ -761,29 +478,8 @@ describe("composePrePublicationReviewRequest", () => {
       headCharacter: "5",
     });
     const deriveImmutableTarget = vi.fn(async () => immutableTarget);
-    const firstResult = frontlineCleanResult("first-clean", first);
-    const readLaneProgress = vi.fn(async (
-      lane: ReviewLane,
-      headSha: string,
-    ): Promise<LaneProgressProjection> => lane === "frontline" && headSha === first.target.headSha
-      ? {
-          status: "recorded",
-          completedPasses: 1,
-          completePasses: 1,
-          attempts: [{ attemptId: "first-clean", logicalPass: 1, sourceId: "coderabbit-cli", outcome: "clean" }],
-        }
-      : { status: "recorded", completedPasses: 0, completePasses: 0, attempts: [] });
     const deps = Object.assign(dependencies({
-      ...evidenceDependencies([firstResult]),
       deriveImmutableTarget,
-      readAssurance: async () => ({
-        ...resolvedAssurance,
-        activity: { selfReview: true, frontlineReview: true },
-      }),
-      readLanePolicy: async (lane) => lane === "frontline"
-        ? { sources: ["coderabbit-cli"], maxPasses: 2 }
-        : { sources: ["codex-pr"], maxPasses: 2 },
-      readLaneProgress,
       readReservationTarget: async (_workUnit, singleton) => ({
         status: "resolved" as const,
         target: {
@@ -806,25 +502,16 @@ describe("composePrePublicationReviewRequest", () => {
     expect(composition.status).toBe("composed");
     if (composition.status !== "composed") return;
     expect(composition.request.target).toEqual(second.target);
-    expect(composition.request.frontline.target).toEqual({
+    expect(composition.request.standard.target).toEqual({
       repository: "arc-framework/example",
       pullRequest: null,
       headSha: second.target.headSha,
     });
-    expect(composition.request.standard.target).toEqual(composition.request.frontline.target);
     expect(composition.request.responseBinding).toEqual({
       candidate: { workUnit: WORK_UNIT_ID, candidateId: CANDIDATE_ID, head: HEAD },
       deliveryMember: second.vehicle,
     });
     expect(deriveImmutableTarget).toHaveBeenCalledOnce();
-    expect(readLaneProgress).toHaveBeenCalledWith("frontline", first.target.headSha, [first.target.headSha], {
-      kind: "delivery-member", planId: first.vehicle.planId,
-      deliverableId: first.vehicle.deliverableId, workUnitId: first.vehicle.workUnitId,
-    });
-    expect(readLaneProgress).toHaveBeenCalledWith("frontline", second.target.headSha, [second.target.headSha], {
-      kind: "delivery-member", planId: second.vehicle.planId,
-      deliverableId: second.vehicle.deliverableId, workUnitId: second.vehicle.workUnitId,
-    });
   });
 
   it("resumes a pending private-member fix whose reviewed head differs from the Candidate head", async () => {
@@ -835,10 +522,10 @@ describe("composePrePublicationReviewRequest", () => {
     });
     const readDeliveryReviewTargets = vi.fn();
     const deriveImmutableTarget = vi.fn();
-    const readLaneProgress = vi.fn(async (lane: ReviewLane): Promise<LaneProgressProjection> => ({
+    const readLaneProgress = vi.fn(async (): Promise<LaneProgressProjection> => ({
       status: "recorded",
-      completedPasses: lane === "frontline" ? 1 : 2,
-      completePasses: lane === "frontline" ? 1 : 2,
+      completedPasses: 2,
+      completePasses: 2,
       attempts: [],
     }));
     const composition = await composePrePublicationReviewRequest(
@@ -854,13 +541,8 @@ describe("composePrePublicationReviewRequest", () => {
     expect(composition.status).toBe("composed");
     if (composition.status !== "composed") return;
     expect(composition.request.target).toEqual(member.target);
-    expect(composition.request.frontline.target.headSha).toBe(member.target.headSha);
     expect(composition.request.standard.target.headSha).toBe(member.target.headSha);
-    expect(composition.request.frontline.completedPasses).toBe(1);
     expect(composition.request.standard.completedPasses).toBe(2);
-    expect(readLaneProgress).toHaveBeenCalledWith("frontline", member.target.headSha, [member.target.headSha], {
-      kind: "candidate", candidateId: CANDIDATE_ID,
-    });
     expect(readLaneProgress).toHaveBeenCalledWith("standard", member.target.headSha, [member.target.headSha], {
       kind: "candidate", candidateId: CANDIDATE_ID,
     });
@@ -869,7 +551,7 @@ describe("composePrePublicationReviewRequest", () => {
     expect(deriveImmutableTarget).not.toHaveBeenCalled();
   });
 
-  it("retains the terminal member after every delivery-member frontline result settles", async () => {
+  it("retains the delivery reservation when composing the terminal member", async () => {
     const first = deliveryMemberTarget({
       deliverableCharacter: "1",
       baseCharacter: "2",
@@ -880,32 +562,7 @@ describe("composePrePublicationReviewRequest", () => {
       baseCharacter: "3",
       headCharacter: "5",
     });
-    const results = [
-      frontlineCleanResult(`clean-${first.target.headSha}`, first),
-      frontlineCleanResult(`clean-${terminal.target.headSha}`, terminal),
-    ];
     const deps = Object.assign(dependencies({
-      ...evidenceDependencies(results),
-      readAssurance: async () => ({
-        ...resolvedAssurance,
-        activity: { selfReview: true, frontlineReview: true },
-      }),
-      readLanePolicy: async (lane) => lane === "frontline"
-        ? { sources: ["coderabbit-cli"], maxPasses: 2 }
-        : { sources: ["codex-pr"], maxPasses: 2 },
-      readLaneProgress: async (lane, headSha) => lane === "frontline"
-        ? {
-            status: "recorded" as const,
-            completedPasses: 1,
-            completePasses: 1,
-            attempts: [{
-              attemptId: `clean-${headSha}`,
-              logicalPass: 1,
-              sourceId: "coderabbit-cli",
-              outcome: "clean" as const,
-            }],
-          }
-        : { status: "recorded" as const, completedPasses: 0, completePasses: 0, attempts: [] },
       readReservationTarget: async (_workUnit, singleton) => ({
         status: "resolved" as const,
         target: {
@@ -928,62 +585,11 @@ describe("composePrePublicationReviewRequest", () => {
     expect(composition.status).toBe("composed");
     if (composition.status !== "composed") return;
     expect(composition.request.target).toEqual(terminal.target);
-    expect(composition.request.frontline.target.headSha).toBe(terminal.target.headSha);
     expect(composition.request.standard.target.headSha).toBe(terminal.target.headSha);
     expect(composition.request.reservationTarget).toMatchObject({
       kind: "delivery",
       planId: DELIVERY_PLAN_ID,
     });
-  });
-
-  it("applies a native frontline ceiling judgment to the selected member alone, whatever the others' counts", async () => {
-    const { first, second, deps } = twoMemberCeilingFixture();
-    const h = createReviewHarness(), owner = (await h.seedMeta("example")).reference.owner;
-    const facts = { decisions: createReviewDecisionPort(h.store, owner), readProjectId: async () => "arc-framework/example" };
-    const native: PrePublicationCompositionDependencies = { ...deps, stateOffBranch: true,
-      resolveExtraPassJudgment: async context => (await resolveNativeExtraPassJudgment({ ...context, facts,
-        repositoryId: context.repositoryId ?? "arc-framework/example", actor: "owner", now: "2026-10-30T12:00:00Z" })).judgment };
-    const composition = await composePrePublicationReviewRequest({ workUnit: "example",
-      lanes: { frontline: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } } } }, native);
-    expect(composition.status).toBe("composed");
-    if (composition.status !== "composed") return;
-    expect(composition.request.target).toEqual(second.target);
-    expect(composition.request.frontline.ceilingOverride).toMatchObject({
-      target: { headSha: second.target.headSha }, exhaustedPassCount: 2, nextPass: 3 });
-    const decisions = await facts.decisions.list();
-    expect(decisions.status === "complete" && decisions.records.map(({ value }) => value.subject.headSha)).toEqual([second.target.headSha]);
-    expect(first.target.headSha).not.toBe(second.target.headSha);
-  });
-
-  it("applies a frontline ceiling override only to its bound outstanding delivery member", async () => {
-    const { first, second, deps } = twoMemberCeilingFixture();
-    const lanes = {
-      frontline: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } },
-    };
-
-    const matching = await composePrePublicationReviewRequest({
-      workUnit: "example",
-      lanes,
-      frontlineCeilingHeadSha: second.target.headSha,
-    }, deps);
-    expect(matching.status).toBe("composed");
-    if (matching.status !== "composed") return;
-    expect(matching.request.target).toEqual(second.target);
-    expect(matching.request.frontline.ceilingOverride).toMatchObject({
-      target: { headSha: second.target.headSha },
-      exhaustedPassCount: 2,
-      nextPass: 3,
-    });
-
-    const stale = await composePrePublicationReviewRequest({
-      workUnit: "example",
-      lanes,
-      frontlineCeilingHeadSha: first.target.headSha,
-    }, deps);
-    expect(stale.status).toBe("composed");
-    if (stale.status !== "composed") return;
-    expect(stale.request.target).toEqual(second.target);
-    expect(stale.request.frontline.ceilingOverride).toBeUndefined();
   });
 
   it("refuses unavailable delivery-member composition without an aggregate fallback", async () => {
@@ -1143,7 +749,7 @@ describe("composePrePublicationReviewRequest", () => {
       assurance: resolvedAssurance.assurance,
       activity: resolvedAssurance.activity,
     });
-    expect(composition.request.frontline.frontlineActive).toBe(false);
+    expect(composition.request.standard.frontlineActive).toBe(false);
     expect(composition.request.selfReview).toBe("pending");
     expect(composition.advisories).toHaveLength(0);
   });
@@ -1199,13 +805,12 @@ describe("composePrePublicationReviewRequest", () => {
     expect(await compose(prepared)).toMatchObject({ status: "composed" });
   });
 
-  it("binds each lane's scope and ceiling judgment to the resolved target and lane", async () => {
+  it("binds standard scope and ceiling judgment to the resolved target and lane", async () => {
     const composition = await composePrePublicationReviewRequest(
       {
         workUnit: "example",
         lanes: {
-          frontline: { scopeMode: "chunked" },
-          standard: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } },
+          standard: { scopeMode: "chunked", ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } },
         },
       },
       dependencies(),
@@ -1215,10 +820,8 @@ describe("composePrePublicationReviewRequest", () => {
     if (composition.status !== "composed") return;
     // The caller supplies the judgment; the target and lane it would otherwise restate come from
     // the composition, so a target or lane mismatch is not reachable from this path.
-    expect(composition.request.frontline.scopeSelection)
+    expect(composition.request.standard.scopeSelection)
       .toEqual({ mode: "chunked", target: resolvedTarget.status === "resolved" ? resolvedTarget.target : null });
-    expect(composition.request.frontline.ceilingOverride).toBeUndefined();
-    expect(composition.request.standard.scopeSelection).toBeUndefined();
     expect(composition.request.standard.ceilingOverride).toMatchObject({
       lane: "standard",
       exhaustedPassCount: 2,
@@ -1232,7 +835,6 @@ describe("composePrePublicationReviewRequest", () => {
       {
         workUnit: "example",
         lanes: {
-          frontline: { scopeMode: "chunked", invocation: { mode: "skip" } },
           standard: { scopeMode: "whole-target", invocation: { mode: "force", sourceId: "codex-pr" } },
         },
       },
@@ -1246,11 +848,6 @@ describe("composePrePublicationReviewRequest", () => {
 
     expect(composition.status).toBe("composed");
     if (composition.status !== "composed") return;
-    expect(composition.request.frontline).toMatchObject({
-      frontlineActive: true,
-      invocation: { mode: "skip" },
-      scopeSelection: { mode: "chunked" },
-    });
     expect(composition.request.standard).toMatchObject({
       invocation: { mode: "force", sourceId: "codex-pr" },
       scopeSelection: { mode: "whole-target" },
@@ -1283,7 +880,6 @@ describe("composePrePublicationReviewRequest", () => {
       acceptedBy: "andrew",
       completedPasses: 5,
     });
-    expect(composition.request.frontline).not.toHaveProperty("terminus");
   });
 
   it("refuses a conversational terminus when the active identity is not the Work Unit Owner", async () => {
@@ -1306,12 +902,11 @@ describe("composePrePublicationReviewRequest", () => {
     });
   });
 
-  it("omits both per-lane inputs when no judgment is supplied", async () => {
+  it("omits the scope selection when no judgment is supplied", async () => {
     const composition = await composePrePublicationReviewRequest({ workUnit: "example" }, dependencies());
 
     expect(composition.status).toBe("composed");
     if (composition.status !== "composed") return;
-    expect(composition.request.frontline.scopeSelection).toBeUndefined();
     expect(composition.request.standard.ceilingOverride).toBeUndefined();
   });
 
@@ -1338,7 +933,7 @@ describe("composePrePublicationReviewRequest", () => {
       .toContain("per-lane review judgment is not composable");
   });
 
-  it("carries the effective method activity into both lanes and the self-review state", async () => {
+  it("carries effective method activity into standard policy and self-review", async () => {
     const active = await composePrePublicationReviewRequest({ workUnit: "example" }, dependencies({
       readAssurance: async () => ({
         ...resolvedAssurance,
@@ -1352,9 +947,9 @@ describe("composePrePublicationReviewRequest", () => {
       }),
     }));
 
-    expect(active.status === "composed" && active.request.frontline.frontlineActive).toBe(true);
+    expect(active.status === "composed" && active.request.standard.frontlineActive).toBe(true);
     expect(active.status === "composed" && active.request.selfReview).toBe("pending");
-    expect(inactive.status === "composed" && inactive.request.frontline.frontlineActive).toBe(false);
+    expect(inactive.status === "composed" && inactive.request.standard.frontlineActive).toBe(false);
     expect(inactive.status === "composed" && inactive.request.selfReview).toBe("inactive");
   });
 
@@ -1367,7 +962,7 @@ describe("composePrePublicationReviewRequest", () => {
     expect(composition.status === "composed" && composition.request.selfReview).toBe("settled");
   });
 
-  it("replays each lane's durable progress rather than accepting caller-supplied attempts", async () => {
+  it("replays the standard lane's durable progress rather than accepting caller-supplied attempts", async () => {
     const result = hostedFindingsResult("attempt-1", 42);
     const readLaneProgress = vi.fn(async (lane: ReviewLane): Promise<LaneProgressProjection> =>
       lane === "standard"
@@ -1391,9 +986,6 @@ describe("composePrePublicationReviewRequest", () => {
       }),
     );
 
-    expect(readLaneProgress).toHaveBeenCalledWith("frontline", HEAD, [HEAD], {
-      kind: "candidate", candidateId: CANDIDATE_ID,
-    });
     expect(readLaneProgress).toHaveBeenCalledWith("standard", HEAD, [HEAD], {
       kind: "candidate",
       candidateId: CANDIDATE_ID,

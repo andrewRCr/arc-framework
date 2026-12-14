@@ -3,7 +3,7 @@ import { StoreRefusalError } from "../../../lib/store/refusal-error.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 import { createPrePublicationRecordAccess } from "./pre-publication-record-access.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../runtime/invocation.js";
-import { createCandidateResponseHeadContinuationReader } from "../runtime/candidate-response-head-continuation.js";
+
 import { confirmReviewCorrectionLeg } from "./review-next-pass.js";
 
 import { readdir, readFile } from "node:fs/promises";
@@ -80,7 +80,7 @@ import {
   readCandidateInheritedLaneProgress,
   readLaneResponsePerformance,
 } from "../lane-progress.js";
-import { frontlinePhaseClosed, settledFrontlineAdviceReader } from "./frontline-phase.js";
+
 import { composeWorkUnitReviewAssurance } from "./assurance.js";
 import { resolveConfiguredLanePolicy } from "./lane-policy-config.js";
 import {
@@ -910,18 +910,6 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
         completePasses: current.completePasses + inherited.inheritedCompletePasses,
       };
     },
-    readSingletonFrontlinePhaseClosed: async (candidateId, ancestors, headSha) => {
-      const repository = await repositoryId();
-      const lineages = [candidateId, ...ancestors.map(({ candidateId: id }) => id)]
-        .map((id) => ({ kind: "candidate" as const, candidateId: id }));
-      return frontlinePhaseClosed(store, {
-        repositoryId: repository, lineages, headSha,
-        confirmResponseHeadContinuation: createCandidateResponseHeadContinuationReader({
-          ...input, dispositionStore, operationStore: store }),
-        readSettledFindingsAdvice: settledFrontlineAdviceReader(resultReader, dispositionStore),
-      });
-    },
-
     readLanePolicy: async (lane) => resolveConfiguredLanePolicy({
       lane,
       settings: await settings(),

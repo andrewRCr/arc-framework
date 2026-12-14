@@ -196,7 +196,7 @@ export async function prepareSavedPrePublicationJudgment(caller: ReviewPrePublic
   const matches = await prePublicationJudgmentMatchesSaved(caller, saved, schemaVersion, (lane, grant) => {
     const parsed = PrePublicationLaneJudgmentsSchema.parse({ [lane]: grant })[lane];
     if (parsed === undefined) return Promise.resolve(false);
-    checks.push({ lane, judgment: parsed });
+    if (lane === "standard") checks.push({ lane, judgment: parsed });
     return Promise.resolve(true);
   });
   return !matches ? null : checks.length === 0 ? judgment : { ...judgment, savedGrantChecks: { ...binding, checks } };
@@ -209,7 +209,6 @@ export function prePublicationCompositionInput(workUnit: string, judgment: Revie
     ...(judgment.selfReview === undefined ? {} : { selfReview: judgment.selfReview }),
     ...(judgment.changeSet === undefined ? {} : { changeSet: judgment.changeSet }),
     ...(judgment.lanes === undefined ? {} : { lanes: judgment.lanes }),
-    ...(judgment.frontlineCeilingHeadSha === undefined ? {} : { frontlineCeilingHeadSha: judgment.frontlineCeilingHeadSha }),
     ...(judgment.savedGrantChecks === undefined ? {} : { savedGrantChecks: judgment.savedGrantChecks }) };
 }
 

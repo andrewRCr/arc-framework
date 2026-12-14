@@ -1,10 +1,10 @@
-/** Routed frontline skips survive native resolution and opaque pre-publication replay. */
+/** Required standard review routing survives opaque pre-publication replay. */
 
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
-import { handleReviewFrontlineResolve, handleReviewPrePublication } from "../../src/handlers/review.js";
+import { handleReviewPrePublication } from "../../src/handlers/review.js";
 import { resolveProcessInteractionContext } from "../../src/lib/command-input/interaction-context.js";
 import { readSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import {
@@ -85,12 +85,12 @@ async function candidate(backend: "in-repo" | "ref") {
   return { root, owner: seeded?.meta.reference.owner, env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` } };
 }
 
-describe.each(["in-repo", "ref"] as const)("pre-publication frontline policy skip (%s)", (backend) => {
+describe.each(["in-repo", "ref"] as const)("pre-publication standard policy routing (%s)", (backend) => {
   const schemaVersion = backend === "ref" ? 2 : 1;
   if (backend === "in-repo") useInRepoStoreForEach();
 
   it.each(["design-authority", "constitutional"] as const)(
-    "reaches required standard review after resolving and resuming a %s skip", async (surfaceAuthority) => {
+    "continues required standard review when resuming %s routing", async (surfaceAuthority) => {
       const fixture = await candidate(backend);
       const facts = { changeSetState: "known", contentKind: "documentation", reviewRisk: "routine",
         changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority };
@@ -100,8 +100,7 @@ describe.each(["in-repo", "ref"] as const)("pre-publication frontline policy ski
         { selfReview: "settled", changeSet: factsPath }, {}, machine()), { env: fixture.env });
       expect(initial.exitCode, initial.stdout + initial.stderr).toBe(0);
       const offered = PrePublicationReviewEnvelopeSchema.parse(JSON.parse(initial.stdout));
-      const resumeCommand = ("resumeCommand" in offered.nextAction ? offered.nextAction.resumeCommand : undefined)
-        ?? offered.nextAction.command;
+      const resumeCommand = offered.nextAction.command;
       const resume = replayTokenFromAction(resumeCommand, workUnit);
       expect(decodePrePublicationReplay(resume, schemaVersion).changeSet).toEqual(facts);
       const composed = await runHandlerAt(fixture.root, async () => {
@@ -115,15 +114,8 @@ describe.each(["in-repo", "ref"] as const)("pre-publication frontline policy ski
             surfaceAuthority === "constitutional" ? "constitutional-surface" : surfaceAuthority,
           ]),
         });
-        const target = request.target;
-        if (target === null) throw new Error("target missing");
-        await handleReviewFrontlineResolve("-", { readText: async () => JSON.stringify({
-          schemaVersion: 1, changeSet: request.routingFacts, invocation: { mode: "inherit", sourceId: "coderabbit-cli" },
-          target: { kind: target.kind, baseRef: target.baseRef, diffBaseSha: target.diffBaseSha, headSha: target.headSha },
-        }) }, machine());
       }, { env: fixture.env });
       expect(composed.exitCode, composed.stdout + composed.stderr).toBe(0);
-      expect(JSON.parse(composed.stdout)).toMatchObject({ state: "skipped", nextAction: "none" });
       const resumed = await runHandlerAt(fixture.root, () => handleReviewPrePublication(workUnit,
         { resume }, {}, machine()), { env: fixture.env });
       expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);

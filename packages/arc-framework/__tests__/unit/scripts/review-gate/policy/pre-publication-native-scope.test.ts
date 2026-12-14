@@ -1,18 +1,10 @@
-/**
- * A native scope-judgment refusal records the Owner judgments its call carried, because the native continuation it
- * emits carries only call inputs. Following that continuation then composes with every judgment intact.
- */
 import { expect, it, vi } from "vitest";
 
-import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { createReviewDecisionPort } from "../../../../../src/lib/store/kinds/review/decision/access.js";
 import { createReviewTarget } from "../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
-import type { ReviewResult } from "../../../../../src/scripts/review-gate/core/review-result.js";
-import type { LaneProgressProjection } from "../../../../../src/scripts/review-gate/lane-progress.js";
 import {
   composePrePublicationReviewRequest,
   type PrePublicationCompositionDependencies,
-  type ReviewLane,
 } from "../../../../../src/scripts/review-gate/policy/pre-publication-request.js";
 import { resolveNativeExtraPassJudgment } from "../../../../../src/scripts/review-gate/runtime/native-extra-pass.js";
 import { resolveNativeReviewTerminus } from "../../../../../src/scripts/review-gate/runtime/native-terminus.js";
@@ -27,31 +19,13 @@ const activity = { selfReview: true, frontlineReview: false };
 const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
   repositoryId: REPOSITORY, baseRef: "main", diffBaseSha: "c".repeat(40), diffBaseTree: "d".repeat(40), headSha: HEAD,
   headTree: "e".repeat(40) });
-const admission = { lineage: { kind: "candidate" as const, candidateId: CANDIDATE_ID }, logicalPass: 1, retryGeneration: 0,
-  requestedCoverage: "complete" as const, effectiveCoverage: "complete" as const, scopeMode: "whole-target" as const };
-
-function frontlineClean(): ReviewResult {
-  const source = { sourceId: "coderabbit-cli", kind: "command" as const, executable: "coderabbit", argv: ["review"] };
-  return { kind: "frontline", producerId: "frontline-1", repositoryId: REPOSITORY, target, sourceIdentity: source.sourceId,
-    originalOutcome: "clean", findings: [], resultDigest: canonicalDigest({ result: "frontline-1" }),
-    admission: { ...admission, policyVersion: canonicalDigest({ policy: "frontline" }) },
-    outcomeRef: "frontline/frontline-1", sourceBindingId: canonicalDigest({ source: source.sourceId }), executableIdentity: null,
-    outcome: { schemaVersion: 1, semanticsVersion: "frontline-review/v1", source, target, pass: 1, maxPasses: 2,
-      outcome: "clean", findings: [], reason: null } };
-}
-
-async function nativeFixture(input: { results: readonly ReviewResult[];
-  progress: Record<ReviewLane, LaneProgressProjection> }) {
+async function nativeFixture() {
   const h = createReviewHarness(), owner = (await h.seedMeta("example")).reference.owner;
   const facts = { decisions: createReviewDecisionPort(h.store, owner), readProjectId: async () => REPOSITORY };
   const now = "2026-10-31T12:00:00Z";
   const dependencies: PrePublicationCompositionDependencies = {
     stateOffBranch: true,
-    resultReader: { readResult: vi.fn(async (producerId: string) => {
-      const result = input.results.find(value => value.producerId === producerId);
-      if (result === undefined) throw new Error(`missing result ${producerId}`);
-      return result;
-    }) },
+    resultReader: { readResult: vi.fn(async () => { throw new Error("unexpected result read"); }) },
     dispositionStore: { readDispositionRecord: vi.fn(async () => null) },
     readResponsePerformance: vi.fn(async () => null),
     confirmIncrementalApplicability: vi.fn(async () => "applicable" as const),
@@ -67,9 +41,8 @@ async function nativeFixture(input: { results: readonly ReviewResult[];
     readDeliveryReviewTargets: vi.fn(async () => ({ status: "absent" as const })),
     deriveImmutableTarget: vi.fn(async () => ({ status: "resolved" as const, target })),
     readOwnerTerminusAuthority: vi.fn(async () => ({ status: "authorized" as const, ownerIdentity: "andrew" })),
-    readLaneProgress: vi.fn(async (lane: ReviewLane) => input.progress[lane]),
-    readLanePolicy: vi.fn(async (lane: ReviewLane) => lane === "frontline"
-      ? { sources: ["coderabbit-cli"], maxPasses: 2 } : { sources: ["codex-pr"], maxPasses: 2 }),
+    readLaneProgress: vi.fn(async () => ({ status: "recorded" as const, completedPasses: 2, completePasses: 2, attempts: [] })),
+    readLanePolicy: vi.fn(async () => ({ sources: ["codex-pr"], maxPasses: 2 })),
     resolveExtraPassJudgment: async context => (await resolveNativeExtraPassJudgment({ ...context, facts,
       repositoryId: context.repositoryId ?? REPOSITORY, actor: "andrew", now })).judgment,
     resolveNativeTerminus: async context => resolveNativeReviewTerminus({ facts, ...context }),
@@ -83,39 +56,31 @@ async function nativeFixture(input: { results: readonly ReviewResult[];
   return { h, dependencies, listDecisions };
 }
 
-const recorded = (completedPasses: number,
-  attempts: Extract<LaneProgressProjection, { status: "recorded" }>["attempts"] = []): LaneProgressProjection =>
-  ({ status: "recorded", completedPasses, completePasses: completedPasses, attempts });
-
 const grants = [
   ["ceilingOverride", { exhaustedPassCount: 2, nextPass: 3 }, "ceiling"],
   ["additionalPassAuthorization", { headSha: HEAD, precedingProducerId: "producer-2", completedPasses: 2, nextPass: 3 },
     "additional"],
 ] as const;
 
-it.each(grants)("records a frontline refusal's carried standard %s and terminus, then composes with both on re-entry",
+it.each(grants)("records the standard %s and terminus, then composes with both on re-entry",
   async (field, grant, precondition) => {
-    const { h, dependencies, listDecisions } = await nativeFixture({ results: [frontlineClean()],
-      progress: { frontline: recorded(1, [{ attemptId: "frontline-1", logicalPass: 1, sourceId: "coderabbit-cli",
-        outcome: "clean" }]), standard: recorded(2) } });
-    const refused = await composePrePublicationReviewRequest({ workUnit: "example", lanes: {
-      frontline: { scopeMode: "chunked" },
+    const { h, dependencies, listDecisions } = await nativeFixture();
+    const pending = await composePrePublicationReviewRequest({ workUnit: "example", lanes: {
       standard: { [field]: grant, terminus: { mode: "owner-accepted" } },
     } }, dependencies);
 
-    expect(refused, JSON.stringify(refused)).toMatchObject({ status: "refused", code: "scope-judgment-required",
-      scopeMismatch: { lane: "frontline", observedScope: "whole-target", selectedScope: "chunked" },
+    expect(pending, JSON.stringify(pending)).toMatchObject({ status: "composed", request: { selfReview: "pending" },
       terminusDecision: { key: expect.stringMatching(/^sha256:/u), put: { action: "put" } } });
     expect((await listDecisions()).map(({ value }) => value)).toEqual([expect.objectContaining({ lane: "standard",
       choice: expect.objectContaining({ kind: "extra-pass", passCount: 2, precondition: expect.objectContaining({
         kind: precondition }) }) })]);
-    if (refused.status !== "refused" || refused.terminusDecision?.put === undefined) return;
-    await h.store.write({ ...refused.terminusDecision.put, provenance: { verb: "review", lifecycleAction: "edit" } });
+    if (pending.status !== "composed" || pending.terminusDecision?.put === undefined) return;
+    await h.store.write({ ...pending.terminusDecision.put, provenance: { verb: "review", lifecycleAction: "edit" } });
 
     const resumed = await composePrePublicationReviewRequest({ workUnit: "example",
-      lanes: { frontline: { scopeMode: "whole-target" } } }, dependencies);
+      selfReview: "settled" }, dependencies);
     expect(resumed, JSON.stringify(resumed)).toMatchObject({ status: "composed", request: { standard: {
       [field]: { nextPass: 3, decisionKey: expect.stringMatching(/^sha256:/u) },
-      terminus: { kind: "owner-accepted", completedPasses: 2, decisionKey: refused.terminusDecision.key },
+      terminus: { kind: "owner-accepted", completedPasses: 2, decisionKey: pending.terminusDecision.key },
     } } });
   });

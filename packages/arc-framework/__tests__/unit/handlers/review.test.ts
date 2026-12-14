@@ -2251,7 +2251,7 @@ describe("handleReviewPrePublication", () => {
     retrigger: "full-final" as const,
     count: 1 as const,
   };
-  const lane = (name: "frontline" | "standard", sources: readonly string[]) => ({
+  const lane = (name: "standard", sources: readonly string[]) => ({
     schemaVersion: 1 as const,
     target,
     lane: name,
@@ -2295,9 +2295,8 @@ describe("handleReviewPrePublication", () => {
       assurance: { workContext: "work-unit" as const, workClass: "Light" as const },
       activity: { selfReview: true, frontlineReview: true },
     },
-    frontline: lane("frontline", []),
     standard: lane("standard", ["codex-pr"]),
-    pendingResponse: { frontline: null, standard: null },
+    pendingResponse: { standard: null },
     candidate: {
       subjectDigest: `sha256:${"e".repeat(64)}` as const,
       implementationChanged: false,
@@ -2326,7 +2325,6 @@ describe("handleReviewPrePublication", () => {
         action: () => Promise<T>): Promise<T> => action(),
       recoverAttestationOrdering: vi.fn(),
       persistBoundary: vi.fn(),
-      persistAcceptedFrontlineSkip: vi.fn(),
       write: vi.fn(),
       warn: vi.fn(),
       setExitCode: vi.fn(),
@@ -2563,50 +2561,6 @@ describe("handleReviewPrePublication", () => {
     await handleReviewPrePublication("example", { resume }, matching, undefined, inRepo);
     expect(JSON.parse(String(matching.write.mock.calls[0]?.[0]))).toMatchObject({
       locus: "candidate-publish-ready",
-    });
-  });
-
-  it("persists an accepted singleton frontline skip before standard review admission", async () => {
-    const exactTarget = createReviewTarget({
-      schemaVersion: 2,
-      semanticsVersion: "review-gate/v2",
-      kind: "change-set",
-      repositoryId: "repo-1",
-      baseRef: "main",
-      diffBaseSha: "1".repeat(40),
-      diffBaseTree: "2".repeat(40),
-      headSha: target.headSha,
-      headTree: "3".repeat(40),
-    });
-    const skippedRequest = {
-      ...request,
-      target: exactTarget,
-      frontline: {
-        ...request.frontline,
-        frontlineActive: true,
-        sources: ["coderabbit-cli"],
-        invocation: { mode: "skip" as const },
-      },
-      standard: { ...request.standard, sources: ["delegated-agent"] },
-    };
-    const dependencies = boundary({
-      readText: async () => JSON.stringify({ frontline: { invocation: { mode: "skip" } } }),
-      compose: vi.fn(async () => ({ status: "composed", request: skippedRequest, advisories: [] })),
-    });
-    await handleReviewPrePublication("example", { lanes: "lanes.json" }, dependencies, undefined, inRepo);
-    expect(dependencies.persistAcceptedFrontlineSkip).toHaveBeenCalledExactlyOnceWith(
-      "/repo",
-      {
-        workUnit: "example",
-        candidateId: request.candidateId,
-        repositoryId: exactTarget.repositoryId,
-        headSha: exactTarget.headSha,
-      },
-    );
-    const envelope = JSON.parse(String(dependencies.write.mock.calls[0]?.[0])) as Record<string, unknown>;
-    expect(envelope).toMatchObject({
-      locus: "candidate-review-pending",
-      policy: { state: "ready", payload: { lane: "standard", pass: 1 } },
     });
   });
 
@@ -3065,7 +3019,6 @@ describe("handleReviewPrePublication", () => {
         ...request,
         selfReview: "settled" as const,
         reservationTarget: { ...request.reservationTarget, headSha: currentHead },
-        frontline: { ...request.frontline, target: { ...request.frontline.target, headSha: currentHead } },
         standard: { ...request.standard, target: { ...request.standard.target, headSha: currentHead } },
       },
       advisories: [],
@@ -3145,7 +3098,6 @@ describe("handleReviewPrePublication", () => {
         candidate: { workUnit: "example", candidateId: request.candidateId, head: rootReviewedHead },
         deliveryMember: vehicle,
       },
-      frontline: { ...request.frontline, target: { ...request.frontline.target, headSha: memberHead } },
       standard: { ...request.standard, target: { ...request.standard.target, headSha: memberHead } },
       candidate: {
         subjectDigest: request.candidate.subjectDigest,
@@ -3254,7 +3206,6 @@ describe("handleReviewPrePublication", () => {
       ...request,
       reservationTarget: { ...request.reservationTarget, headSha: currentHead },
       target: { ...request.target, headSha: currentHead },
-      frontline: { ...request.frontline, target: { ...request.frontline.target, headSha: currentHead } },
       standard: {
         ...request.standard,
         target: { ...request.standard.target, headSha: currentHead },
@@ -3309,7 +3260,6 @@ describe("handleReviewPrePublication", () => {
       ...request,
       selfReview: "settled" as const,
       reservationTarget: { ...request.reservationTarget, headSha: currentHead },
-      frontline: { ...request.frontline, target: { ...request.frontline.target, headSha: currentHead } },
       standard: { ...request.standard, target: { ...request.standard.target, headSha: currentHead } },
     };
     const conflict = boundary({
@@ -3576,7 +3526,7 @@ describe("handleReviewPrePublication", () => {
           effectiveCoverage: "complete" as const, coverageAdequate: true,
         },
       },
-      pendingResponse: { frontline: null, standard: { kind: "attested-local", receiptRef: "minor-source" } },
+      pendingResponse: { standard: { kind: "attested-local", receiptRef: "minor-source" } },
     };
     const pending = boundary({
       compose: vi.fn(async () => ({ status: "composed", request: minorRequest, advisories: [] })),
@@ -3603,7 +3553,7 @@ describe("handleReviewPrePublication", () => {
     const performed = boundary({
       compose: vi.fn(async () => ({
         status: "composed",
-        request: { ...minorRequest, pendingResponse: { frontline: null, standard: null } },
+        request: { ...minorRequest, pendingResponse: { standard: null } },
         advisories: [],
       })),
     });
@@ -3635,7 +3585,7 @@ describe("handleReviewPrePublication", () => {
           effectiveCoverage: "complete" as const, coverageAdequate: true,
         },
       },
-      pendingResponse: { frontline: null, standard: {
+      pendingResponse: { standard: {
         kind: "attested-local" as const,
         receiptRef: "arc-review-source:v1:attested-local:local%2Fattempt-1:receipt%2F1",
       } },
@@ -3671,165 +3621,6 @@ describe("handleReviewPrePublication", () => {
     await handleReviewPrePublication("example", {}, unrelated, undefined, inRepo);
     expect(JSON.parse(String(unrelated.write.mock.calls[0]?.[0]))).toMatchObject({
       error: { code: "attestation-ordering-conflict" },
-    });
-  });
-
-  it("binds a frontline ceiling override to the exact member across same-pass fallback", async () => {
-    const lanes = {
-      frontline: {
-        scopeMode: "whole-target",
-        ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 },
-      },
-    };
-    const readyRequest = {
-      ...request,
-      frontline: {
-        ...request.frontline,
-        frontlineActive: true,
-        sources: ["coderabbit-cli"],
-        completedPasses: 2,
-        maxPasses: 2,
-        scopeSelection: { mode: "whole-target" as const, target },
-        ceilingOverride: {
-          target,
-          lane: "frontline" as const,
-          exhaustedPassCount: 2,
-          nextPass: 3,
-        },
-      },
-    };
-    const dependencies = boundary({
-      readText: async () => JSON.stringify(lanes),
-      compose: vi.fn(async () => ({ status: "composed", request: readyRequest, advisories: [] })),
-    });
-
-    await handleReviewPrePublication("example", { lanes: "lanes.json" }, dependencies, undefined, inRepo);
-
-    const envelope = JSON.parse(String(dependencies.write.mock.calls[0]?.[0])) as {
-      policy: { state: string; nextAction: string };
-      nextAction: {
-        command: string;
-        request: unknown;
-        authorizationRequest: unknown;
-        resumeCommand: string;
-      };
-    };
-    expect(envelope.policy).toMatchObject({ state: "ready", nextAction: "run-frontline" });
-    expect(envelope.nextAction.command).toBe("arc review frontline resolve -");
-    expect(envelope.nextAction.request).toEqual({
-      schemaVersion: 1,
-      changeSet: request.routingFacts,
-      invocation: { mode: "inherit", sourceId: "coderabbit-cli" },
-      target: {
-        kind: "change-set",
-        baseRef: "main",
-        diffBaseSha: "b".repeat(40),
-        headSha: target.headSha,
-      },
-      policyJudgment: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } },
-    });
-    expect(envelope.nextAction.authorizationRequest).toEqual({
-      schemaVersion: 1,
-      changeSet: request.routingFacts,
-      invocation: { mode: "force", sourceId: "coderabbit-cli" },
-      target: {
-        kind: "change-set",
-        baseRef: "main",
-        diffBaseSha: "b".repeat(40),
-        headSha: target.headSha,
-      },
-      policyJudgment: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } },
-    });
-    const token = envelope.nextAction.resumeCommand.match(/--resume ([A-Za-z0-9_-]+)/u)?.[1];
-    expect(token).toBeDefined();
-    expect(JSON.parse(Buffer.from(String(token), "base64url").toString("utf8"))).toEqual({
-      candidateId: request.candidateId,
-      candidateSubjectDigest: request.candidate.subjectDigest,
-      lanes,
-      frontlineCeilingHeadSha: target.headSha,
-    });
-  });
-
-  it("consumes a bound frontline ceiling override when composition advances to another member", async () => {
-    const priorHead = "f".repeat(40);
-    const lanes = {
-      frontline: {
-        scopeMode: "whole-target",
-        ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 },
-      },
-    };
-    const nextTarget = { ...target, headSha: "9".repeat(40) };
-    const nextRequest = {
-      ...request,
-      target: createReviewTarget({
-        schemaVersion: 2,
-        semanticsVersion: "review-gate/v2",
-        kind: "change-set",
-        repositoryId: target.repository,
-        baseRef: "main",
-        diffBaseSha: "b".repeat(40),
-        diffBaseTree: "c".repeat(40),
-        headSha: nextTarget.headSha,
-        headTree: "d".repeat(40),
-      }),
-      frontline: {
-        ...request.frontline,
-        target: nextTarget,
-        frontlineActive: true,
-        sources: ["coderabbit-cli"],
-        scopeSelection: { mode: "whole-target" as const, target: nextTarget },
-      },
-      standard: { ...request.standard, target: nextTarget },
-    };
-    const resume = Buffer.from(JSON.stringify({
-      lanes,
-      frontlineCeilingHeadSha: priorHead,
-    }), "utf8").toString("base64url");
-    const dependencies = boundary({
-      compose: vi.fn(async () => ({ status: "composed", request: nextRequest, advisories: [] })),
-    });
-
-    await handleReviewPrePublication("example", { resume }, dependencies, undefined, inRepo);
-
-    const envelope = JSON.parse(String(dependencies.write.mock.calls[0]?.[0])) as {
-      policy: { state: string; nextAction: string };
-      nextAction: {
-        command: string;
-        request: unknown;
-        authorizationRequest: unknown;
-        resumeCommand: string;
-      };
-    };
-    expect(envelope.policy).toMatchObject({ state: "ready", nextAction: "run-frontline" });
-    expect(envelope.nextAction.command).toBe("arc review frontline resolve -");
-    expect(envelope.nextAction.request).toEqual({
-      schemaVersion: 1,
-      changeSet: request.routingFacts,
-      invocation: { mode: "inherit", sourceId: "coderabbit-cli" },
-      target: {
-        kind: "change-set",
-        baseRef: "main",
-        diffBaseSha: "b".repeat(40),
-        headSha: nextTarget.headSha,
-      },
-    });
-    expect(envelope.nextAction.authorizationRequest).toEqual({
-      schemaVersion: 1,
-      changeSet: request.routingFacts,
-      invocation: { mode: "force", sourceId: "coderabbit-cli" },
-      target: {
-        kind: "change-set",
-        baseRef: "main",
-        diffBaseSha: "b".repeat(40),
-        headSha: nextTarget.headSha,
-      },
-    });
-    const token = envelope.nextAction.resumeCommand.match(/--resume ([A-Za-z0-9_-]+)/u)?.[1];
-    expect(token).toBeDefined();
-    expect(JSON.parse(Buffer.from(String(token), "base64url").toString("utf8"))).toEqual({
-      candidateId: request.candidateId,
-      candidateSubjectDigest: request.candidate.subjectDigest,
-      lanes: { frontline: { scopeMode: "whole-target" } },
     });
   });
 

@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 
-import { afterAll, afterEach, describe, expect, it as vitestIt } from "vitest";
+import { afterAll, afterEach, describe, expect, it as vitestIt, onTestFinished, vi } from "vitest";
 
 import { handleDeliveryEntryInspect } from "../../src/handlers/delivery-entry.js";
 import { handleInit } from "../../src/handlers/init.js";
@@ -141,6 +141,8 @@ import type {
   PublishedIntegrationBoundaryLocus,
 } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { ARC_CONFIG_SUFFIX } from "../../src/lib/constants.js";
+import { resolveArcPath } from "../../src/lib/layout/index.js";
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { withInRepoStore } from "./in-repo-store-override.js";
 import { readStoreRecord, removeStoreRecord, seedStore } from "./store/seed-store.js";
@@ -766,13 +768,13 @@ async function expectStationaryWorkUnitLocus(
   });
 }
 
-function prepareRequest() {
+function prepareRequest(reviewRisk: "routine" | "sensitive" = "routine") {
   return {
     schemaVersion: 1,
     evaluatorIdentity: "reviewer-1",
     routingFacts: {
       contentKind: "code-bearing",
-      reviewRisk: "routine",
+      reviewRisk,
       changeDeterminacy: "ordinary",
       ownership: "self",
       surfaceAuthority: "ordinary",
@@ -787,8 +789,8 @@ function frontlineContinuation(run: Envelope): { operationId: string; operationR
 }
 
 /** Run one local review to a findings receipt and return the response source it reduces to. */
-async function reviewToFindings(root: string): Promise<{ kind: "attested-local"; receiptRef: string }> {
-  let preparation = await invoke(root, ["review", "local", "prepare", "-"], prepareRequest());
+async function reviewToFindings(root: string, reviewRisk?: "routine" | "sensitive"): Promise<{ kind: "attested-local"; receiptRef: string }> {
+  let preparation = await invoke(root, ["review", "local", "prepare", "-"], prepareRequest(reviewRisk));
   if (preparation.state === "coverage-required") {
     const action = preparation.payload.coverageSelectionAction as {
       choices: readonly { requestedCoverage: "incremental" | "complete" }[];
@@ -796,7 +798,7 @@ async function reviewToFindings(root: string): Promise<{ kind: "attested-local";
     const complete = action.choices.find(({ requestedCoverage }) => requestedCoverage === "complete");
     if (complete === undefined) throw new Error("local review coverage offer has no complete choice");
     preparation = await invoke(root, ["review", "local", "prepare", "-"], {
-      ...prepareRequest(),
+      ...prepareRequest(reviewRisk),
       coverageAdmission: complete,
     });
   }
@@ -1103,48 +1105,29 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     if (candidate === null) throw new Error("missing Candidate record");
     const candidateHead = await git(root, ["rev-parse", "HEAD^{commit}"]);
     await git(root, ["config", "--add", "arc.frontlineSources", "coderabbit-cli"]);
-    const prePublication = await runArc(
-      ["review", "pre-publication", "example", "--self-review", "settled"],
-      root,
-    );
-    expect(prePublication.exitCode, prePublication.stderr || prePublication.stdout).toBe(0);
-    const routed = JSON.parse(prePublication.stdout) as {
-      target: { kind: string; baseRef: string; diffBaseSha: string; headSha: string };
-      policy: Record<string, unknown>;
-      responseBinding?: Record<string, unknown>;
-      nextAction: {
-        request: Record<string, unknown>;
-        authorizationRequest: Record<string, unknown>;
-      };
+    const dependencies = createPrePublicationCompositionDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec });
+    const targets = await inRepository(root, () => dependencies.readDeliveryReviewTargets("example"));
+    const first = targets.status === "composed" ? targets.targets[0] : undefined;
+    if (first === undefined) throw new Error("missing private delivery-member target");
+    expect(first.target.headSha).toBe(delivery.firstMemberHead);
+    const target = { kind: first.target.kind, baseRef: first.target.baseRef,
+      diffBaseSha: first.target.diffBaseSha, headSha: first.target.headSha };
+    const responseBinding = {
+      candidate: { workUnit: "example", candidateId: candidate.attestation.candidateId, head: candidateHead },
+      deliveryMember: first.vehicle,
     };
-    expect(routed).toMatchObject({
-      locus: "candidate-review-pending",
-      target: { kind: "delivery-member", headSha: delivery.firstMemberHead },
-      policy: { state: "ready", nextAction: "run-frontline" },
-      responseBinding: {
-        candidate: {
-          workUnit: "example",
-          candidateId: candidate.attestation.candidateId,
-          head: candidateHead,
-        },
-        deliveryMember: {
-          kind: "delivery-member",
-          planId: delivery.plan.planId,
-          deliverableId: delivery.plan.members[0]!.deliverableId,
-          workUnitId: "example",
-          head: delivery.firstMemberHead,
-        },
-      },
-    });
+    const resolveRequest = {
+      schemaVersion: 1,
+      target,
+      vehicle: first.vehicle,
+      changeSet: { changeSetState: "unknown", activity: { selfReview: true, frontlineReview: true } },
+      invocation: { mode: "force", sourceId: "coderabbit-cli" },
+    };
 
     const provider = await installFrontlineFindingProvider(root);
-
     const siblingRequest = {
-      ...routed.nextAction.authorizationRequest,
-      vehicle: {
-        ...(routed.nextAction.authorizationRequest.vehicle as Record<string, unknown>),
-        deliverableId: delivery.plan.members[1]!.deliverableId,
-      },
+      ...resolveRequest,
+      vehicle: { ...first.vehicle, deliverableId: delivery.plan.members[1]!.deliverableId },
     };
     expect(await invoke(root, ["review", "frontline", "resolve", "-"], siblingRequest))
       .toMatchObject({ state: "stale-target", nextAction: "refresh-pre-publication" });
@@ -1152,30 +1135,19 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       `refs/arc/delivery-candidates/${delivery.plan.planId}/${delivery.plan.members[0]!.chunkKey}`;
     const secondMemberHead = await git(root, ["rev-parse", "refs/heads/delivery/member-two"]);
     await git(root, ["update-ref", firstCandidateRef, secondMemberHead]);
-    expect(await invoke(root, ["review", "frontline", "resolve", "-"],
-      routed.nextAction.authorizationRequest))
+    expect(await invoke(root, ["review", "frontline", "resolve", "-"], resolveRequest))
       .toMatchObject({ state: "stale-target", nextAction: "refresh-pre-publication" });
     await git(root, ["update-ref", firstCandidateRef, delivery.firstMemberHead]);
-    const refreshed = await runArc(
-      ["review", "pre-publication", "example", "--self-review", "settled"], root,
-    );
-    expect(refreshed.exitCode, refreshed.stderr || refreshed.stdout).toBe(0);
-    const refreshedRequest = (JSON.parse(refreshed.stdout) as {
-      nextAction: { request: Record<string, unknown> };
-    }).nextAction.request;
-    const resolution = await invoke(root, ["review", "frontline", "resolve", "-"], refreshedRequest);
+    const resolution = await invoke(root, ["review", "frontline", "resolve", "-"], {
+      ...resolveRequest, invocation: { mode: "inherit", sourceId: "coderabbit-cli" },
+    });
     expect(resolution).toMatchObject({ state: "ready", nextAction: "run-frontline" });
 
     const frontlineRequest = {
       schemaVersion: 1 as const,
-      target: {
-        kind: routed.target.kind,
-        baseRef: routed.target.baseRef,
-        diffBaseSha: routed.target.diffBaseSha,
-        headSha: routed.target.headSha,
-      },
+      target,
       resolution,
-      responseBinding: routed.responseBinding,
+      responseBinding,
       timeoutMs: 5_000,
     };
     const forged = await runArcWithStdin(
@@ -1184,9 +1156,9 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       `${JSON.stringify({
         ...frontlineRequest,
         responseBinding: {
-          ...routed.responseBinding,
+          ...responseBinding,
           candidate: {
-            ...(routed.responseBinding?.candidate as Record<string, unknown>),
+            ...responseBinding.candidate,
             candidateId: `sha256:${"0".repeat(64)}`,
           },
         },
@@ -1540,23 +1512,40 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       .toMatchObject({ state: "ready", nextAction: "run-frontline" });
   }, SUBPROCESS_HEAVY_TIMEOUT);
 
+  async function mockPrivateOrigin(root: string): Promise<void> {
+    const origin = "https://github.com/owner/repo.git";
+    const remote = join(root, ".git", "candidate-origin.git");
+    const bin = join(root, ".git", "candidate-host");
+    await git(root, ["init", "--bare", remote]);
+    await git(root, ["config", `url.file://${remote}.insteadOf`, origin]);
+    await git(root, ["remote", "add", "origin", origin]);
+    await mkdir(bin);
+    const host = join(bin, "gh");
+    await writeFile(host, ["#!/bin/sh", 'case "$1:$2" in',
+      `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
+      "pr:list) printf '%s\\n' '[]' ;;",
+      '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
+    await chmod(host, 0o755);
+    vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH ?? ""}`);
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+  }
+
   async function resumeCandidateFix() {
     const root = await fixture();
-    await git(root, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
+    await mockPrivateOrigin(root);
+    const config = join(resolveArcPath({ kind: "arc-root" }), ...ARC_CONFIG_SUFFIX);
+    const configPath = join(root, config);
+    await writeFile(configPath, (await readFile(configPath, "utf8"))
+      .replace("review.standard_sources: []", "review.standard_sources: [delegated-agent]"));
+    await git(root, ["add", "--", config]);
+    await git(root, ["commit", "-m", "configure local standard review"]);
     expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
     await commitState(root, "verification");
 
     const reviewedCandidate = await readCandidate(root);
-    const reviewedHead = await git(root, ["rev-parse", "HEAD^{commit}"]);
-    const review = await frontlineCandidateReviewToFindings(root, reviewedHead);
-    const { source } = review;
-    const dispositions = await approvedSet(root, source, "fix", review.findingId);
-    const policyRequest = responsePolicyRequestFixture({
-      headSha: reviewedHead,
-      lane: "frontline",
-      sourceId: "coderabbit-cli",
-      reviewOperationId: parseReviewSourceReference(source.outcomeRef, "frontline", onStore()).operationId,
-    });
+    const source = await reviewToFindings(root, "sensitive");
+    const dispositions = await approvedSet(root, source);
+    const policyRequest = await responsePolicyRequest(root, source);
     await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
       schemaVersion: 1,
       source,

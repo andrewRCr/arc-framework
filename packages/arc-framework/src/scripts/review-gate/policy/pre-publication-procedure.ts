@@ -1,7 +1,6 @@
 /** Typed pre-publication review, delta verification, and Candidate convergence procedure. */
 
 import { z } from "zod";
-import { projectReviewCeilingJudgment } from "./review-ceiling-override.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 
 import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
@@ -53,10 +52,6 @@ import { IntegrationBoundaryLocusV2Schema, CandidateSelfReviewBoundaryV2Schema, 
 const CandidateIdSchema = CanonicalDigestSchema;
 const CandidateSubjectDigestSchema = CanonicalDigestSchema;
 const ReviewEvidenceReferenceSchema = z.string().trim().min(1);
-const FrontlinePolicyRequestSchema = ReviewPolicyRequestSchema.refine(
-  ({ lane }) => lane === "frontline",
-  "frontline policy input must select the frontline lane",
-);
 const StandardPolicyRequestSchema = ReviewPolicyRequestSchema.refine(
   ({ lane }) => lane === "standard",
   "standard policy input must select the standard lane",
@@ -75,22 +70,18 @@ export const PrePublicationReviewRequestSchema = z.strictObject({
   /**
    * The immutable review target composed from repository state, or `null` when it is not derivable.
    *
-   * Every downstream review operation is exact-target — chunking resolution and a frontline run both
-   * require the full identity, which the lane-policy target does not carry. Composing it here is what
-   * makes those calls reachable from the procedure that routes to them; `null` reports that the
-   * checkout cannot currently produce one rather than refusing a procedure that has other work to do.
+   * Downstream review operations require the immutable target identity. A null target still lets the
+   * procedure route to work that can proceed before the checkout produces an exact target.
    */
   target: ReviewTargetSchema.nullable().default(null),
-  /** Complete normalized facts supplied to the workflow-facing frontline resolver. */
+  /** Normalized facts used for review routing. */
   routingFacts: ReviewRoutingFactsSchema,
-  /** Candidate authority carried only while frontline reviews a private delivery member. */
+  /** Candidate authority carried while reviewing a private delivery member. */
   responseBinding: DeliveryMemberBindingSchema.optional(),
   selfReview: z.enum(["inactive", "pending", "settled"]),
-  frontline: FrontlinePolicyRequestSchema,
   standard: StandardPolicyRequestSchema,
-  /** Repository-derived completion of the latest findings response in each lane. */
+  /** Repository-derived completion of the latest standard findings response. */
   pendingResponse: z.strictObject({
-    frontline: ReviewResponseSettlementSourceSchema.nullable(),
     standard: ReviewResponseSettlementSourceSchema.nullable(),
   }),
   candidate: z.union([
@@ -106,9 +97,6 @@ export const PrePublicationReviewRequestSchema = z.strictObject({
     }),
   ]),
 }).superRefine((request, context) => {
-  if (!samePolicyTarget(request.frontline.target, request.standard.target)) {
-    context.addIssue({ code: "custom", path: ["standard", "target"], message: "must match the frontline target" });
-  }
   if (request.reservationTarget.repository.toLowerCase() !== request.standard.target.repository.toLowerCase()) {
     context.addIssue({
       code: "custom",
@@ -204,22 +192,12 @@ export function projectPrePublicationReview(
     }, nativeBoundary);
   }
 
-  const frontline = resolveReviewPolicy(request.frontline);
-  // A findings producer can exist before the Owner approves dispositions. The response command
-  // is the route that obtains that approval, so it takes precedence over derived policy state.
-  if (request.pendingResponse.frontline !== null) {
-    return pendingResponseEnvelope(request, "frontline", frontline, request.pendingResponse.frontline, nativeBoundary);
-  }
-  if (!isSettledFrontline(frontline.state)) {
-    return policyEnvelope(request, "frontline", frontline, nativeBoundary);
-  }
-
   const standard = resolveReviewPolicy(request.standard);
   if (request.pendingResponse.standard !== null) {
-    return pendingResponseEnvelope(request, "standard", standard, request.pendingResponse.standard, nativeBoundary);
+    return pendingResponseEnvelope(request, standard, request.pendingResponse.standard, nativeBoundary);
   }
-  if (standard.state === "findings") return policyEnvelope(request, "standard", standard, nativeBoundary);
-  if (!isSettledStandard(standard.state)) return policyEnvelope(request, "standard", standard, nativeBoundary);
+  if (standard.state === "findings") return policyEnvelope(request, standard, nativeBoundary);
+  if (!isSettledStandard(standard.state)) return policyEnvelope(request, standard, nativeBoundary);
   const reservation = standard.state === "awaiting-change-request"
     ? createStandardReviewReservation(request, firstWaitingSource(standard.payload.waitingSources))
     : null;
@@ -329,70 +307,29 @@ export function recordCandidateVerifiedResponse(input: unknown): CandidateReview
 
 function policyEnvelope(
   request: PrePublicationReviewRequest,
-  lane: "frontline" | "standard",
   policy: z.infer<typeof ReviewResolveEnvelopeSchema>,
   nativeBoundary?: NativePrePublicationBoundary,
 ): PrePublicationReviewEnvelope {
   const findings = policy.state === "findings";
   const interactionText = findings
-    ? `Disposition and respond to the ${lane} review findings as one bounded increment.`
-    : `Continue the ${lane} review from the typed policy result '${policy.state}'.`;
-  let nextAction: z.infer<typeof ContinuePrePublicationActionSchema>;
-  if (policy.state === "ready" && policy.nextAction === "run-frontline") {
-    if (request.target === null) {
-      throw new Error("ready frontline review requires a current exact review target");
-    }
-    const resolverRequest = {
-      schemaVersion: 1 as const,
-      changeSet: request.routingFacts,
-      invocation: { mode: "inherit" as const, sourceId: policy.payload.sourceId },
-      target: {
-        kind: request.target.kind,
-        baseRef: request.target.baseRef,
-        diffBaseSha: request.target.diffBaseSha,
-        headSha: request.target.headSha,
-      },
-      ...(request.responseBinding === undefined
-        ? {}
-        : { vehicle: request.responseBinding.deliveryMember }),
-      ...(request.frontline.ceilingOverride === undefined
-        ? {}
-        : {
-            policyJudgment: {
-              ceilingOverride: projectReviewCeilingJudgment(request.frontline.ceilingOverride),
-            },
-          }),
-    };
-    nextAction = ContinuePrePublicationActionSchema.parse({
-      kind: "continue-pre-publication-review",
-      command: "arc review frontline resolve -",
-      request: resolverRequest,
-      authorizationRequest: {
-        ...resolverRequest,
-        invocation: { ...resolverRequest.invocation, mode: "force" },
-      },
-      interactionText,
-    });
-  } else {
-    nextAction = ContinuePrePublicationActionSchema.parse(
-      action(request.workUnit, "continue-pre-publication-review", interactionText),
-    );
-  }
+    ? `Disposition and respond to the standard review findings as one bounded increment.`
+    : `Continue the standard review from the typed policy result '${policy.state}'.`;
   return envelope(request, {
     locus: findings ? "candidate-fix-pending" : "candidate-review-pending",
-    nextAction,
+    nextAction: ContinuePrePublicationActionSchema.parse(
+      action(request.workUnit, "continue-pre-publication-review", interactionText),
+    ),
     policy,
   }, nativeBoundary);
 }
 
 function pendingResponseEnvelope(
   request: PrePublicationReviewRequest,
-  lane: "frontline" | "standard",
   policy: z.infer<typeof ReviewResolveEnvelopeSchema>,
   source: z.infer<typeof ReviewResponseSettlementSourceSchema>,
   nativeBoundary?: NativePrePublicationBoundary,
 ): PrePublicationReviewEnvelope {
-  const terminal = request[lane].attempts.at(-1);
+  const terminal = request.standard.attempts.at(-1);
   if (terminal?.outcome !== "findings") {
     throw new Error("pending review response requires its terminal findings producer");
   }
@@ -403,7 +340,7 @@ function pendingResponseEnvelope(
       command: "arc review respond -",
       responseOperationId: terminal.reviewOperationId,
       responseSource: source,
-      interactionText: `Complete the ${lane} review findings response, then resume pre-publication review.`,
+      interactionText: `Complete the standard review findings response, then resume pre-publication review.`,
     }),
     policy,
   }, nativeBoundary);
@@ -448,24 +385,11 @@ function action(
   ]).parse({ kind, command, interactionText });
 }
 
-function isSettledFrontline(state: z.infer<typeof ReviewResolveEnvelopeSchema>["state"]): boolean {
-  return state === "skipped" || state === "pass-complete";
-}
-
 function isSettledStandard(state: z.infer<typeof ReviewResolveEnvelopeSchema>["state"]): boolean {
   return state === "no-op"
     || state === "pass-complete"
     || state === "awaiting-change-request"
     || state === "owner-accepted";
-}
-
-function samePolicyTarget(
-  left: PrePublicationReviewRequest["frontline"]["target"],
-  right: PrePublicationReviewRequest["standard"]["target"],
-): boolean {
-  return left.repository === right.repository
-    && left.pullRequest === right.pullRequest
-    && left.headSha === right.headSha;
 }
 
 function sameDelta(

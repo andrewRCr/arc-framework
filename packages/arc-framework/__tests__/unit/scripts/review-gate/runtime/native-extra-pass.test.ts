@@ -6,7 +6,6 @@ import { reviewDecisionKey } from "../../../../../src/lib/store/kinds/review/dec
 import { createReviewDecisionPort } from "../../../../../src/lib/store/kinds/review/decision/access.js";
 import { createReviewOutcomePort } from "../../../../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewEvidencePort } from "../../../../../src/lib/store/kinds/review/evidence/access.js";
-import { recordNativeFrontlineSkip } from "../../../../../src/scripts/review-gate/runtime/native-frontline-window.js";
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { scriptGitExec } from "../../../../helpers/git-exec-fake.js";
 import { resolveNativeExtraPassJudgment, resolveNativeInvocationExtraPassJudgment } from "../../../../../src/scripts/review-gate/runtime/native-extra-pass.js";
@@ -29,19 +28,17 @@ async function fixture() {
     completedPasses: 2, actor: "test-user", now: "2026-10-20T12:00:00Z" } };
 }
 
-it.each(["ceiling", "skip"] as const)("records a %s under the active identity derived from user.name", async kind => {
+it("records a standard ceiling grant under the active identity derived from user.name", async () => {
   const h = await fixture();
   const git = scriptGitExec([
     { match: ["config", "--null", "--get", "arc.identity"], responses: [{ failure: { exitCode: 1 } }] },
     { match: ["config", "--get", "user.name"], responses: [{ stdout: "Derived User\n" }] },
   ]);
   const invocation = { cwd: "/selected", exec: git.exec, store: h.store, workItem: h.owner };
-  if (kind === "ceiling") await resolveNativeInvocationExtraPassJudgment(invocation, h.input.facts,
+  await resolveNativeInvocationExtraPassJudgment(invocation, h.input.facts,
     { ...h.input, judgment: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } } });
-  else await recordNativeFrontlineSkip({ invocation, facts: h.input.facts, repositoryId: h.input.repositoryId,
-    lineage: h.input.subject.lineage, headSha: h.input.subject.headSha, now: h.input.now });
   expect(await h.input.facts.decisions.list()).toMatchObject({ status: "complete", records: [{ value: {
-    decidedBy: "derived-user", choice: { kind: kind === "ceiling" ? "extra-pass" : "lane-skip" } } }] });
+    decidedBy: "derived-user", choice: { kind: "extra-pass" } } }] });
 });
 
 it("records one ceiling decision and carries its pass across later heads of the same Candidate", async () => {
