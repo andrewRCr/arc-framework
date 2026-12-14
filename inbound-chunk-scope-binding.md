@@ -22,3 +22,16 @@
   if `planning-review-records` lands first, rely on what it brought; if this unit does, bring it here. Landing the
   registration ahead of the first write prevents it for checkouts that have merged that `main`.
 - _Captured during:_ `frontline-lane-removal`'s fourth design review and its fix check
+
+### `[ ]` **Keep advisory review-size thresholds advisory (host-strictness audit)**
+- _Shapes:_ `when a large change must choose a chunked review`
+- _Created:_ `2026-12-14`
+- _Id:_ `f868108c`
+
+- _Observation:_ audit of `main` at `2e79aaaa37` (2026-12-14), audit claim, unverified: the project's size thresholds,
+  which its configuration calls advisory, act as mandatory workflow decisions before review.
+- _Approach:_ the Owner (2026-12-14, 11:44 am CT): follow the configuration. Keep the warning and the bounded review
+  offer, let a capable whole-target route proceed when no selection is needed, and keep exact scope binding for a
+  chunked review that is chosen.
+- _Captured during:_ `project-manager.ARC`, the host-strictness audit, 2026-12-14.
+
