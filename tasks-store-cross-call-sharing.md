@@ -154,6 +154,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 
 - _Goal:_ The timing file measures what a person waits for each bound command on the small store, and a median over a
   set bound fails the file instead of only being recorded.
+    - _Amended in:_ 6.R (A1)
 
     - `[x]` **1.5.a Fail the ten-file fan-out over its bound**
         - `projectionTimingFailure` (`helpers/store/projection/timing-bound.ts`) names the case, the median and the bound
@@ -925,6 +926,16 @@ pass their bounds on Linux, macOS and Windows.
     - `[ ]` **6.5.b Supersede ADR-043**
         - Its status names the new record, and any strategy, rule or code comment that cites it for a rule in force
           cites the new one. Only completed work's records cite it now, and those stay as they are.
+
+### `[ ]` **6.R Hold the fan-out to measured bounds — § 1.6, § 10**
+
+- _Goal:_ The ten-file fan-out fails the timing run on a median over a bound measured on each platform the job runs,
+  and the latency record states where Linux's bound sits against the bar's 750 ms (A1).
+
+    - Set the fan-out's bound on Linux, macOS and Windows from the medians 6.3.b's dispatch measures, in the table that
+      holds the commands' bounds, and have the timing file's fan-out case read it there. `tenFileFanOut` keeps the
+      bar's figures for the fan-out notice.
+    - Check that the ADR from 6.4 states Linux's measured bound beside the bar's 750 ms (§ 10).
 
 ### `[ ]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
