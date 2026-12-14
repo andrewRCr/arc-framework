@@ -254,12 +254,15 @@ async function prepareTimingWorkload(input: Buffer, small: readonly ProjectionTi
   }
 }
 
+const TIMING_DOMAIN_RULES = [
+  ["DEV-RULES.ARC.md", new URL("../../../arc/system/rules/DEV-RULES.ARC.md", import.meta.url)],
+  ["DEV-RULES.PROJECT.md", new URL("../../../arc/system/rules/DEV-RULES.PROJECT.md", import.meta.url)],
+] as const;
+
 async function installTimingDomainRules(root: string): Promise<string> {
   const directory = ".arc/system/rules";
   await mkdir(join(root, directory), { recursive: true });
-  for (const file of ["DEV-RULES.ARC.md", "DEV-RULES.PROJECT.md"]) {
-    await copyFile(new URL(`../../../arc/system/rules/${file}`, import.meta.url), join(root, directory, file));
-  }
+  for (const [file, source] of TIMING_DOMAIN_RULES) await copyFile(source, join(root, directory, file));
   return directory;
 }
 
