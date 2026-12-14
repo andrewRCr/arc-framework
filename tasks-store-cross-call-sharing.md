@@ -322,6 +322,7 @@ follow the store's size.
         - `handleLocus` composes a handle with the identity it resolved, passes its store to `runDerivedLocusStateProbe`
           and checks it before rendering, so a move the probe's catch swallowed still exits with `store-moved`.
         - Tests: `locus-read-session-cli.test.ts` (integration), with a sibling's review read pulling missing history.
+        - _Amended in:_ 3.5.R (A2)
 
 ### `[x]` **2.7 Keep the session across delivery's landing fetch — § 2.3**
 
@@ -365,6 +366,7 @@ follow the store's size.
         - `prepareSessionCompactionSeed` (`handlers/status/session-seed.ts`) takes the version through the open handle
           before the check at the end; the seed is written after it passes, outside the writer's catch.
         - Tests: `session-init-compaction-seed-cli.test.ts` (integration).
+        - _Amended in:_ 3.5.R (A2)
 
     - `[x]` **2.8.d Give handoff the handle**
         - `arc status --session-handoff` takes the handle and checks it before printing (`finishStatusRead`); its
@@ -503,6 +505,18 @@ included, and its median on hosted Linux at the small size is within its bar.
     - `[ ]` **3.5.c Measure session start at the large size**
         - With a walk for each ended unit gone, the e2e file takes the two session-start commands at the large size.
           Until Phase 4 their starts still grow there with the pull's lock on each ref.
+
+    - `[ ]` **3.5.R Move the locus and seed cases off the former-name pull — § 2.3, § Testing**
+        - _Goal:_ With the history walk gone, `arc locus` is shown resolving a sibling's review without its history, and
+          session start's seed is shown stopping on a move without a pull it no longer makes (A2).
+        - `locus-read-session-cli.test.ts`'s case "pulls a sibling review's missing history and continues on the same
+          store state" becomes one where the sibling's history is missing here and `arc locus` resolves its review,
+          starts no fetch and leaves the version as it was (SC14).
+        - `session-init-compaction-seed-cli.test.ts`'s two cases where a pull moves a ref or the store retire, with the
+          shared fixture's pull they relied on (`session-review-fixture.ts`). The case where a move is found while the
+          version is retained stays, and the handle's pull refusals stay in `store-ref-handle-pull.test.ts` and
+          handoff's in `handoff-read-session-cli.test.ts`.
+        - Lands in the same commit as 3.5.a, which removes the walk.
 
 ### `[ ]` **3.6 Compare each command with the build before Phase 2** — validate exit criterion at segment scope
 
