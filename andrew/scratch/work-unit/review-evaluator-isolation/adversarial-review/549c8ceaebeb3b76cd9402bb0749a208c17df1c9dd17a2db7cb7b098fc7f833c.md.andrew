@@ -1,0 +1,164 @@
+You are performing one fresh adversarial-review pass: fix-check round 2 since criteria verification pass 1, over the
+repairs made after fix-check round 1.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. This prompt names none.
+
+Goal: were the round-1 repairs made, do they hold, and did they break anything? Attack each repair for closure (the
+finding's case is now handled), grounding (the repair does what the spec requires), propagation (every other place the
+same rule lives got the same repair) and new failure (what the repair itself breaks). Read the whole subject for
+context, but this is not a complete pass: a defect that predates these repairs and that they do not touch is out of
+scope.
+
+Rubric:
+- The spec's § Success Criteria and Proposed Design, copied into this clone at
+  `review-probes/spec-review-evaluator-isolation.md` (D4, D5 and D9 bear most on these repairs). § Non-Goals and
+  § Stated limits are the scope boundary.
+- `DEV-RULES.PROJECT` § Recovery-complete refusals (`.arc/system/rules/DEV-RULES.PROJECT.md`): a recoverable refusal
+  names an actionable remedy.
+
+Artifacts (paths relative to this clone: read them directly before forming any finding):
+- The repairs: `git diff 434250b403..950f151461` (three commits), at HEAD `950f151461`.
+- The full change they sit in, for context: `git diff 002ddff2d9154e33300a882ec664560e98a07157...950f151461`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Prior findings and fixes:
+The round-1 report, as its reviewer returned it, is quoted below between the markers. Its five findings in order are
+numbered R1 to R5 here.
+- Fixed: R1 in `a423d07689`; R3 and R4 together in `fce3fadaa5`; R5 in `950f151461`.
+- Not acted on, and not in scope for this check: R2.
+
+--- round-1 report ---
+findings:
+  - title: Overlapping path matches can still hide a genuine review root
+    severity: major
+    locus: packages/arc-framework/src/lib/local-review-root.ts:45
+    evidence: >-
+      `review-materialization.ts:67` and `:88` append `arc/review-gate/materializations/<id>` to the Git common
+      directory. If that directory itself ends in `arc/review-gate/materializations`, the first regex match consumes
+      the genuine root's `arc` segment as its operation ID. `matchAll` resumes after that segment, so it skips the
+      genuine root's prefix. The regression test at `__tests__/unit/lib/local-review-root.test.ts:51` separates the
+      two matches with `.git`.
+    rationale: >-
+      When the first candidate fails confirmation, the CLI reaches later hooks and actions in the genuine root.
+      Recognition needs to consider overlapping path candidates. The overlap exists in the real path, so L10's
+      symlink exception does not apply.
+    fails: "1 and 3 (D9)"
+    repair: P1
+
+  - title: An ordinary checkout with two lookalike ancestors starts two confirming Git processes
+    severity: minor
+    locus: packages/arc-framework/src/lib/local-review-root.ts:45
+    evidence: >-
+      Each non-overlapping match reaches `isRootAt`, which calls `resolveGitCommonDir`. An ordinary checkout at
+      `arc/review-gate/materializations/outer/arc/review-gate/materializations/inner` fails both confirmations and
+      runs the command after two Git starts. The process-count test at
+      `__tests__/integration/cli-review-root.test.ts:98` uses one lookalike prefix.
+    rationale: >-
+      D9 budgets one confirming Git start for a lookalike checkout outside a review root. The repair makes that
+      cost grow with the number of lookalike ancestors.
+    fails: "2 (D9)"
+    repair: P1
+
+  - title: The missing-assignment continuation can resend a complete but invalid disclosure
+    severity: major
+    locus: packages/arc-framework/src/scripts/review-gate/runtime/local-attest-disclosure.ts:103
+    evidence: >-
+      `unnamed-own-pass` asks the aggregate to list the reports it was handed and then attest again. This branch
+      also handles a caller that handed the aggregate no same-pass reports. The aggregate can truthfully return
+      the same empty `otherReviews` answer, which fails the check at line 127 again. The new unit test checks the
+      wording, and the integration case checks the stop without exercising a successful continuation.
+    rationale: >-
+      The remedy needs a path for an actual assignment omission. Run the aggregate with the required same-pass
+      reports as returned and have it disclose the reports it reads. Asking for a corrected answer suffices when
+      the original aggregate received and read the reports.
+    fails: "D4, D5 and DEV-RULES.PROJECT § Recovery-complete refusals"
+    repair: P2
+
+  - title: The collision continuation leaves a three-way run ID collision unresolved
+    severity: minor
+    locus: packages/arc-framework/src/scripts/review-gate/runtime/local-attest-disclosure.ts:106
+    evidence: >-
+      Lines 130–132 emit one gap per repeated ID regardless of how many contributors share it. The continuation
+      tells the caller to rerun one contributor and then attest. With three distinct contributors sharing an ID,
+      changing one ID and rerunning its readers can leave the other two contributors sharing the old ID.
+    rationale: >-
+      The requested retry can fail for the same collision. The remedy needs to make every distinct contributor's
+      ID unique before reattestation and apply D4's rerun rules to the affected reports.
+    fails: "D4, D5 and DEV-RULES.PROJECT § Recovery-complete refusals"
+    repair: P2
+
+  - title: The local review method still directs every disclosure stop through missing-answer recovery
+    severity: minor
+    locus: .arc/system/methods/code-review.md:97
+    evidence: >-
+      Both copies of `code-review.md` tell the caller to ask for missing answers and rerun only if the evaluator
+      cannot supply them. The repaired CLI returns the same `disclosure-missing / complete-disclosure` state for
+      run ID collisions even when every statement is answered.
+    rationale: >-
+      The caller can follow the method and retry with the collision intact. The method needs to direct callers
+      to the stop's condition and continuations for chunked accounting failures.
+    fails: "16 (D11) and DEV-RULES.PROJECT § Recovery-complete refusals"
+    repair: P2
+
+withstood:
+  - The original non-overlapping lookalike case passed, as did the built-CLI refusal and both compaction-hook files for the layouts they exercise.
+  - P3 covers both storage routes at the attest command boundary. The integration file passed with assertions on pending state, stored contributor disclosures and the rendered line.
+  - P6 admits child-written summaries to a single-level seam. P7 makes the shared report fields optional while local prepare still requires disclosure. The package and project copies match byte for byte.
+
+verdict: "No, Andrew. P3, P6 and P7 closed their findings. P1 still misses an overlapping root and exceeds the lookup budget. P2 still has incomplete recovery paths."
+not-checked: >-
+  Eight focused files passed all 158 tests on Linux. The new edge cases were traced in source. Native macOS
+  and Windows execution, whole-tier checks and the package-project sync gate were outside this focused run.
+  The six relevant package and project copies were compared directly.--- end of round-1 report ---
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope of what you may do: write only under `review-probes/`; change no code under review and no Git configuration.
+Focused checks only: from the clone's root, `arc-offload npm run -s test:file -- <repository-relative test file>` for a
+test file the repairs touch or that exercises the repaired code. Leave whole test tiers to the primary's gates and CI.
+Do the work yourself; don't delegate. Advisor: consult the advisor skill at most once, and only if stuck.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as YAML, as your final message:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the spec's success criterion or rule it fails; none with its reason
+    repair:     # which repair (R1, R3, R4 or R5) it concerns
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line: did each repair close its finding without new failure?
+not-checked:    # what you could not check, and why
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
