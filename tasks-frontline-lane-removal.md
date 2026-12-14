@@ -424,32 +424,21 @@ plan decisions.
   `arc attest` stops before it writes or stages anything when it would carry forward a frontline step.
 
     - `[ ]` **5.2.a The Candidate response confirmation**
-        - `composeCandidateResponseConfirmation` and confirming a `candidate-response-confirmation` action go
-          (`candidate-response-confirmation.ts`, `createLineageReviewComposer`); the plan schema keeps reading the
-          action (2.5), and the settlement execution dependencies lose `confirmCandidateResponse`, with their tests
-          and the native lineage tests.
+        - `candidate-response-confirmation.ts` went with its constructor, its settlement dependency and execution arm
+          and their tests; lineage composition settles the standard lane only, and the stored plan schema still reads
+          the action, its member binding tested on the pinned saved action.
 
     - `[ ]` **5.2.b `arc integrate merge` and a saved frontline step**
-        - The whole saved plan is checked before `executeSettlementPlan` runs its first action
-          (`merge-composition.ts`); a frontline `review-response` or a `candidate-response-confirmation` stops it with
-          the shared error.
-        - A checkpoint whose merge the host already completed records its landing link without running the plan
-          (`merge.ts`, `landing-link.ts`).
-        - Build `test-first` (one behavior at a time):
-            - Each retired action kind, placed after a standard one in an unmerged checkpoint, stops merge with the
-              shared error and no settlement call.
-            - A checkpoint holding a frontline step whose merge the host completed records its landing link.
+        - `merge-composition.ts` refuses a plan holding a frontline `review-response` or a Candidate confirmation
+          before the executor sees any action, so no settlement read runs; a host-merged checkpoint holding both still
+          records its landing link through the existing host-first return. Committed with 5.2.a, which shares its
+          settlement callback.
 
     - `[ ]` **5.2.c `arc attest` and a stored frontline boundary**
-        - Attest selects and inspects every saved action it would carry forward, the boundary's `nextAction`, a
-          `postAttestContinuation`'s and one inside a convergence action, before it exports or stages the spec or
-          writes the Candidate (`lifecycle-delivery-review.ts`, `attest-publication.ts`), and stops with the shared
-          error on a frontline step.
-        - Build `test-first` (one behavior at a time):
-            - On both boundary versions, a carried frontline step, as the action, as a post-attest continuation beside a
-              standard action, or inside a convergence action, stops attest with the shared error before anything is
-              written or staged.
-            - A superseded boundary that attest does not carry forward does not stop it.
+        - Attest selects and checks the outgoing boundary's direct action, its post-attest continuation and one inside
+          a convergence action before exporting the design or writing the Candidate, and reports the shared error
+          through its rejection envelope; on both boundary versions nothing is written or staged, and a superseded
+          boundary does not stop it.
 
 ### `[ ]` **5.3 Results, envelopes, views and outcome readers carry the standard lane only — D1, D3**
 
