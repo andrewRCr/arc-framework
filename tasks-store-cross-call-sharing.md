@@ -219,7 +219,7 @@ follow the store's size.
           the decode and parse events it feeds.
         - Tests: `store-ref-read-session.test.ts` (integration, both layouts).
 
-    - `[ ]` **2.1.b Hand out a store handle**
+    - `[x]` **2.1.b Hand out a store handle**
         - `createStoreHandle` (`lib/store/create.ts`) returns a store and its `close`. Its first read opens the session
           through `openRefBackendReadSession`, the explicit open beside the callback form, and reads that arrive together
           share that opening. Writes, batches, pulls and maintenance go to the live store under the fan-out; a push
