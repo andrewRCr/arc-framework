@@ -146,7 +146,7 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
   frontline attempt no longer has to parse as executable; the run command's admission check refuses one that does not,
   with `missing-admission`, and the store-composition case moved to `frontline-run-command.test.ts`.
 
-### `[ ]` **2.5 Tolerant integration-boundary, replay-token and checkpoint reading — D3, D7**
+### `[x]` **2.5 Tolerant integration-boundary, replay-token and checkpoint reading — D3, D7**
 
 - _Goal:_ A stored integration boundary, version 1 or 2, a saved replay token and a saved checkpoint read their
   frontline parts as stored, and the checkpoint re-digests to its saved value.
