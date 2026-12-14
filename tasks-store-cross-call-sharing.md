@@ -372,7 +372,7 @@ follow the store's size.
           goes on at the same version, or stops with `store-moved` when the pull also moved a ref.
         - Tests: `handoff-read-session-cli.test.ts` (integration).
 
-    - `[ ]` **2.8.e Stop re-reading at session start**
+    - `[x]` **2.8.e Stop re-reading at session start**
         - `createStoreUserReferencePrepareContext` takes `revalidate`, on by default; session start's probe passes
           `false`. `arc user reconcile-references` keeps its checks in preview and apply, and under its lock.
         - Tests: `reconcile-revalidation-git-starts.test.ts` now asserts session start re-reads nothing;
