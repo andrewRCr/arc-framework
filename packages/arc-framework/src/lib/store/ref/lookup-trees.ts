@@ -30,10 +30,39 @@ export async function readLookupTrees(context: RefBackendContext, identity: stri
 /** Resolve exactly the supplied tips without taking a second live namespace snapshot. */
 export async function readCapturedLookupTrees(context: RefBackendContext, all: ReadonlyMap<string, string>,
   identity: string | null = null, revalidate = false, saved = false): Promise<StoreResult<RefLookupCapture>> {
-  const tips = new Map([...all].filter(([ref]) => matchesFamilyRef(ref, "work-item") || matchesFamilyRef(ref, "cohort")
+  const session = context.readSession;
+  if (session && !saved && (all === session.tips || all === session.tipsWithHistory)) {
+    return session.lookupCapture ??= captureSessionLookupTrees(context, session);
+  }
+  const tips = selectLookupTips(all, identity);
+  if (session) return captureLookupTrees(context, tips, saved);
+  return readProcessLookupTrees(context, tips, identity, revalidate, saved);
+}
+
+function selectLookupTips(all: ReadonlyMap<string, string>, identity: string | null): Map<string, string> {
+  return new Map([...all].filter(([ref]) => matchesFamilyRef(ref, "work-item") || matchesFamilyRef(ref, "cohort")
     || isArchiveRef(ref) || ref === "refs/arc/project/registry" || identity !== null && ref === `refs/arc/user/${identity}/claims`));
-  // The process cache cannot carry objects acquired by a read session into another view.
-  if (context.readSession) return captureLookupTrees(context, tips, saved);
+}
+
+async function captureSessionLookupTrees(context: RefBackendContext, session: NonNullable<RefBackendContext["readSession"]>):
+Promise<StoreResult<RefLookupCapture>> {
+  let complete = false;
+  try {
+    // A name-only record read can resolve without an identity.
+    const identity = await context.identity().catch(() => null);
+    const tips = selectLookupTips(session.tips, identity);
+    const captured = await captureLookupTrees(context, tips, false);
+    const acquired = captured.status === "ok" ? captured.result.acquisition : undefined;
+    complete = acquired !== undefined && acquired.entries.size === tips.size
+      && acquired.objects.every(query => acquired.values.get(query) != null);
+    return captured;
+  } finally {
+    if (!complete) session.lookupCapture = undefined;
+  }
+}
+
+async function readProcessLookupTrees(context: RefBackendContext, tips: ReadonlyMap<string, string>,
+  identity: string | null, revalidate: boolean, saved: boolean): Promise<StoreResult<RefLookupCapture>> {
   const signature = JSON.stringify([identity, saved, [...tips].sort(([left], [right]) => left.localeCompare(right))]);
   const prior = cache.get(context.checkoutRoot);
   if (prior?.signature === signature) {

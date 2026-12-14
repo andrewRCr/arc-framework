@@ -2,11 +2,40 @@
 
 import type { RefBackendContext } from "./context.js";
 import { readBatchObjects, type BatchObject } from "./batch-read.js";
-import { buildRefManifest, isManifestDirectory, isManifestRef, type ManifestEntry } from "./manifest.js";
+import { buildRefManifest, isManifestDirectory, isManifestRef, readObjectFormat, type ManifestEntry } from "./manifest.js";
 
 /** Return only complete canonical manifests; unavailable or other objects do not resolve. */
 export async function readRefManifest(context: RefBackendContext, version: string): Promise<ReadonlyMap<string, string> | null> {
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(version)) return null;
+  const session = context.readSession;
+  if (!session) return captureRefManifest(context, version);
+  const manifests = session.manifests ??= new Map<string, Promise<ReadonlyMap<string, string> | null>>();
+  const prior = manifests.get(version);
+  if (prior) return prior;
+  const pending = captureSessionManifest(context, session, version).then((tips) => {
+    if (!tips) manifests.delete(version);
+    return tips;
+  }, (error: unknown) => {
+    manifests.delete(version);
+    throw error;
+  });
+  manifests.set(version, pending);
+  return pending;
+}
+
+async function captureSessionManifest(context: RefBackendContext, session: NonNullable<RefBackendContext["readSession"]>,
+  version: string): Promise<ReadonlyMap<string, string> | null> {
+  // The version names the opening tips even when its manifest no longer exists on disk.
+  const own = await (session.manifestVersion ??= readObjectFormat(context)
+    .then(format => buildRefManifest(session.tips, format).version)
+    .catch((error: unknown) => { session.manifestVersion = undefined; throw error; }));
+  if (version !== own) return captureRefManifest(context, version);
+  // A saved manifest enumerates shallower refs first as it walks its directory levels.
+  return new Map([...session.tips].filter(([ref]) => isManifestRef(ref))
+    .sort(([left], [right]) => left.split("/").length - right.split("/").length));
+}
+
+async function captureRefManifest(context: RefBackendContext, version: string): Promise<ReadonlyMap<string, string> | null> {
   let pending = [{ oid: version, prefix: "refs/arc/" }];
   const tips = new Map<string, string>();
   while (pending.length > 0) {

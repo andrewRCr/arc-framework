@@ -12,6 +12,8 @@ import type { ObjectFormat } from "./manifest.js";
 import type { BatchObject, ListedTree } from "./batch-read.js";
 import type { LifecycleEvidence } from "./sync-lifecycle-evidence.js";
 import type { RefOperationScope } from "./operation-scope.js";
+import type { RefLookupCapture } from "./lookup-trees.js";
+import type { StoreResult } from "../refusal.js";
 
 /** Backend ports with a complete kind registry and failure-time executor checks. */
 export interface RefBackendContext extends RefStorePorts {
@@ -27,7 +29,14 @@ export interface RefBackendContext extends RefStorePorts {
   /** Readers and remembered lookups belong to this public operation. */
   operationScope?: RefOperationScope;
   /** The read session and its namespace, with history exposed only to reads that need it. */
-  readSession?: { id: string; tips: ReadonlyMap<string, string>; tipsWithHistory: ReadonlyMap<string, string> };
+  readSession?: {
+    id: string;
+    tips: ReadonlyMap<string, string>;
+    tipsWithHistory: ReadonlyMap<string, string>;
+    lookupCapture?: Promise<StoreResult<RefLookupCapture>>;
+    manifestVersion?: Promise<string>;
+    manifests?: Map<string, Promise<ReadonlyMap<string, string> | null>>;
+  };
   /** Successful immutable evidence belongs to one repository-bound write or sync attempt. */
   writeEvidence?: { objects: Map<string, BatchObject>; trees: Map<string, ListedTree>; format?: ObjectFormat };
   /** Decoded quarters and raw reachability are local to the selected repository's sync operation. */

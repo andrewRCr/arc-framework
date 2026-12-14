@@ -60,13 +60,11 @@ export async function resolveRefName(context: RefBackendContext, reference: Reco
   const owner = reference.owner;
   if (owner.type === "person" || owner.type === "project" || owner.uid) return { status: "ok", result: reference };
   if (reference.kind.startsWith("lineage/")) return resolveLineageReadReference(context, reference, tips);
-  const family = owner.type === "cohort" ? "cohort" : "work-item";
-  const selected = new Map([...tips].filter(([ref]) => matchesFamilyRef(ref, family) || isArchiveRef(ref)));
-  const trees = await readCapturedLookupTrees(context, selected, null, false, saved);
+  const trees = await readCapturedLookupTrees(context, nameLookupTips(context, tips, owner.type, saved), null, false, saved);
   return trees.status === "refused" ? trees : resolveCapturedReference(context, reference, trees.result.trees, trees.result.unreadable, requirePrimary);
 }
 
-/** Resolve a public point read while retaining freshly validated archive selection evidence. */
+/** Resolve a public point read with the archive entries that established the selected owner. */
 export async function resolveRefReadName(context: RefBackendContext, reference: RecordReference,
   tips: ReadonlyMap<string, string>): Promise<StoreResult<{ reference: RecordReference; lookup?: RefLookupCapture }>> {
   const owner = reference.owner;
@@ -75,12 +73,16 @@ export async function resolveRefReadName(context: RefBackendContext, reference: 
     const result = await resolveLineageReadReference(context, reference, tips);
     return result.status === "refused" ? result : { status: "ok", result: { reference: result.result } };
   }
-  const family = owner.type === "cohort" ? "cohort" : "work-item";
-  const selected = new Map([...tips].filter(([ref]) => matchesFamilyRef(ref, family) || isArchiveRef(ref)));
-  const lookup = await readCapturedLookupTrees(context, selected, null, true);
+  const lookup = await readCapturedLookupTrees(context, nameLookupTips(context, tips, owner.type, false), null, true);
   if (lookup.status === "refused") return lookup;
   const result = resolveCapturedReference(context, reference, lookup.result.trees, lookup.result.unreadable);
   return result.status === "refused" ? result : { status: "ok", result: { reference: result.result, lookup: lookup.result } };
+}
+
+function nameLookupTips(context: RefBackendContext, tips: ReadonlyMap<string, string>,
+  family: "work-item" | "cohort", saved: boolean): ReadonlyMap<string, string> {
+  if (context.readSession && !saved) return tips;
+  return new Map([...tips].filter(([ref]) => matchesFamilyRef(ref, family) || isArchiveRef(ref)));
 }
 
 /** Name-only owner filters bind before listing, while unknown names keep an empty selection. */
