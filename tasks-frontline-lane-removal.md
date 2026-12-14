@@ -257,60 +257,34 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
   registry names it; no surviving module emits its name; and every module only it reached is gone with its tests,
   `providers/coderabbit/` included.
 
-- _Note:_ The subtasks land as one commit, so both type checks and `command-surface-documentation.test.ts` pass at it.
-  What still points at the lane goes with its producer: ordinary resolve's `run-frontline` with the policy driver's
-  frontline arms (4.4.a), and `reduce`'s `frontline-run` retry and the follow-up advice naming `frontline-resolve`
-  that `respond` and `reduce` return with their frontline handling (4.3.b). Until 5.5's strict results refuse it,
-  `arc review status` can also project a stored boundary's saved resolver action as the next step.
-
     - `[ ]` **3.3.a Registration, help, schemas and handlers**
-        - `cli.ts`'s `frontline` command with its two subcommands, and the `--lanes` help text's frontline half;
-          `handleReviewFrontlineResolve` and `handleReviewFrontlineRun` in `handlers/review.ts` with their dependency
-          builders, resolve-only helpers, request-schema path entries and the run command's input-policy declaration.
-        - `cli-help-content.ts`, `cli-help-summaries.ts`, `review-request-schema.ts`, `request-command-schemas.ts`,
-          `register-review-schemas.ts` and `review-command-envelope-registry.ts`.
+        - The `frontline` command group, both handlers with their dependency builders, help entries, request-schema
+          paths and input policy, and the request and result schema registrations went.
 
     - `[ ]` **3.3.b Command modes and envelopes**
-        - `ReviewCommandModeSchema`'s frontline modes, their `COMMAND_PATHS` entries (`project-identity-remedy.ts`),
-          their `reviewCommandEnvelopeVariant` variants, the run-request schema that embeds the resolve envelope
-          (`frontline-run-command-schema.ts`) and the public error envelope generated from the modes; the CLI and
-          schema inventories (`review-cli-surfaces.e2e.test.ts`, `production-schema-ids.ts`) follow.
-        - The request and envelope schema IDs leave their registrations and the test inventories
-          (`production-schema-ids.ts`, `review-schema-registration.test.ts`); the durable inventory
-          (`schema-inventory.ts`) keeps its outcome record and both stored operation variants, and the production
-          registry still constructs.
+        - Both command modes, their retry argv and generated error variants, and `frontline-run-command-schema.ts`
+          went; the inventories follow, and the durable inventory keeps the outcome record and both stored operation
+          variants.
 
     - `[ ]` **3.3.c Command names surviving modules emit**
-        - `continuation-invocation.ts`, `project-identity-remedy.ts`, `source-invocation.ts`, `reduce-invocation.ts`,
-          and the resolve remedy in `handlers/review.ts`.
-        - `command-surface-documentation.test.ts` lists the saved-action comparison in
-          `integration-boundary-locus-shared.ts`, which reads a stored command, in its exception list with that
-          reason.
-        - Build `test-first` (one behavior at a time):
-            - An emitted `arc review frontline` literal still fails the test, and the stored-command comparison
-              passes it.
+        - The continuation, source, reduce and project-identity remedies name surviving producers;
+          `command-surface-documentation.test.ts` excepts only the stored-command comparison's exact statement, and an
+          emitted literal in the same module still fails.
 
     - `[ ]` **3.3.d The run and resolve machinery and the provider**
-        - `frontline-command`, `frontline-invocation`, `frontline-run-command`, `frontline-run-composition`,
-          `frontline-retry-remedy`, `native-frontline-retry-authority`, `native-frontline-pass-judgments`,
-          `frontline-operation`, `frontline-carrier`, `frontline-materialization`, `frontline-changed-files`,
-          `frontline-pending-admission`, `frontline-execution-boundary`, `frontline-admission-validation`,
-          `frontline-command-schema`, the outcome kind's `frontline.ts`, and `providers/coderabbit/` whole.
+        - The fifteen listed modules, `frontline-run-command-schema.ts`, the outcome kind's `frontline.ts` and all of
+          `providers/coderabbit/` went; the process runner had no caller outside the lane, so nothing moved.
 
     - `[ ]` **3.3.e Their tests, callers and shared fixtures**
-        - Their tests go: among them `coderabbit-process.test.ts`, `executable.test.ts`, the CodeRabbit agent and
-          execution tests, `frontline-target-materialization.test.ts`, `frontline-run-command.test.ts`,
-          `frontline-conditional-retry.test.ts`, `review-frontline-store.test.ts`,
-          `review-frontline-local-base.test.ts`, `publication-frontline-pending.e2e.test.ts`, and the frontline cases
-          of `review-protocol.e2e.test.ts` and `review.test.ts`.
-        - Tests that reach surviving behavior through the removed handlers keep it on the standard lane: the Candidate
-          lineage harness (`candidate-lineage-suite.ts`) resumes a verified Candidate fix and replays a settled no-fix
-          response through standard producers, and the project-identity and live-context refusal tests keep their
-          subject.
-        - `native-frontline-review.ts` and `native-conditional-pass.ts` split their local and hosted setup from the
-          frontline run; the conditional admission, withdrawal and supersession, Candidate continuation and schema
-          cases they serve move to that setup, or to Phase 1's records where reading history is the subject, and
-          mixed schema tables keep their standard rows.
+        - 21 lane-only test files and the lane-only cases of `review-protocol.e2e.test.ts`, `review.test.ts` and the
+          lineage harness went. The lineage harness, project-identity and live-context tests run on standard
+          producers; `native-conditional-local.ts` gives the conditional admission, withdrawal and supersession cases
+          a standard local setup, and `pre-publication-native-approved-fix.test.ts` replaces the frontline relay test.
+
+- _Outcome:_ `arc review frontline` is an unknown command and `arc review --help` lists no frontline subcommand (11,649
+  lines removed). Ordinary resolve's `run-frontline`, `reduce`'s `frontline-run` retry and the `frontline-resolve`
+  follow-up advice stay for 4.3 and 4.4, as the task's note planned. The publication spine and post-ready E2E suites,
+  which 3.2.b's strict `--lanes` broke, were fixed in their own commit captured under 3.2.b.
 
 ## **Phase 4:** The standard path without the lane
 
