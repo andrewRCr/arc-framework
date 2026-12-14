@@ -5300,3 +5300,16 @@
   through `--schema` or the help.
 - _Captured during:_ `frontline-lane-removal` create-spec, recording spec-finalization passes 1 and 2 (2026-12-11)
 
+### `[ ]` **Make hook, commit-message and landing conventions project choices where ARC's records allow (Gate A)**
+- _Created:_ `2026-12-14`
+- _Id:_ `1d856932`
+
+- _Observation:_ host-strictness audit of `main` at `2e79aaaa37` (2026-12-14), audit claims: hooks, the release wrapper
+  and commit-message validation add rules no declaration selects (empty commits, filename and marker checks, task
+  terminology in commit grammar); and ARC always merges immediately and deletes the source branch whatever the host
+  prefers (auto-merge, branch retention).
+- _Approach:_ the Owner (2026-12-14, 11:44 am CT): kept for Gate A. Keep protective defaults and the wrapper's narrow
+  authority; expose the remaining conventions as project settings, and make asynchronous landing and source retention
+  explicit choices once an outstanding authorization can be withdrawn after a head or plan change.
+- _Candidate home:_ a design unit after Gate B.
+
