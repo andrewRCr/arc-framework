@@ -135,7 +135,7 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
   a stored attempt of that source (`lastEligibleAttempt`), so the `completedPasses: 0` request stays refused with the
   registry entry gone. Tests: `evidence/stored-frontline.test.ts` and `decision/stored-frontline.test.ts`.
 
-### `[ ]` **2.4 Tolerant operation-state and in-flight reading — D3**
+### `[x]` **2.4 Tolerant operation-state and in-flight reading — D3**
 
 - _Goal:_ Operation state (`frontline-phase` and lane progress) and in-flight records (`frontline-run`, and a lane
   record's attempt with its `frontline` admission) read to the older build's values through `stored-frontline.ts`.
