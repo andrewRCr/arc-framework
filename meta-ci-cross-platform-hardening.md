@@ -16,10 +16,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** generate-tasks — build the task list from `spec-ci-cross-platform-hardening.md`, once this checkout is on `main`
 
-- **State at Handoff:** `8d325e43c51c132cf4e632ba97908df068d025d0`
-- **Commit at Handoff:** `6ba21605e7cc2e2952509c14d545f2544f6cf7c3`
+- **State at Handoff:** `e664c7d1b801bf3b47d4c7db98927fdf75ccfc68`
+- **Commit at Handoff:** `5e2698accd5e4647dd33fa36e5be0c8ec685b400`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -32,7 +32,11 @@
 
 ### Remaining Work Before Returning to Task List
 
-[none]
+1. Update this checkout to `main` before generating tasks. It is detached at `5e2698accd`, and `main` has since taken
+   `naming-conventions` (#1511, `a66eed069b`: the briefs under `.arc/reference/agent-briefs/`, "work unit" renamed
+   "design unit") and later merges, so the task list cites paths and symbols at current `main`. `project-manager.ARC`
+   asked for the update at this boundary.
+2. Run generate-tasks over `spec-ci-cross-platform-hardening.md`.
 
 ### Blockers
 
@@ -40,15 +44,15 @@
 
 ### Additional Context
 
-- The Owner's rules for design and spec reviews in this repository (cuts, splits, how findings are answered, the
-  grading bar) are in the agents directory's `arc-framework/IN-FORCE.md`. They bind the spec's review asks and
-  reviewer briefs, and no file this workflow loads carries them.
-- The measurement evidence is in the unit's run folder, `arc-framework/runs/ci-cross-platform-hardening/` in the
-  agents directory. Build the first list from the `reports-*.tar.gz` archives, not the `*.cases.json` extracts, which
-  hold only each test's first error. Treating a first error that matches `STACK_TRACE_ERROR`, `timed out` or `Writer
-  exceeded` as a time limit reproduces the draft's 213, 1,064 and 16. That pattern sizes the work; it is not the
-  check's rule.
-- The last design review ended on the Owner's stop, so the spec's first review pass is the first independent look at
-  the final D1, D3 and D9 text.
+- The Owner's rules for planning reviews in this repository (cuts, splits, how findings are answered, the grading bar)
+  are in the agents directory's `arc-framework/IN-FORCE.md`. They bind the task-list review's asks and reviewer briefs,
+  and no file the workflow loads carries them.
+- The spec review ended as an Owner-accepted stop after pass 3, over the cap (2026-12-14). Its last six fixes had no fix
+  check, so the task-list review is their first independent look: § 1's teardown-hook landing condition, § 5's record
+  without a report, § 6's split of the review "unexpected-failure" cases, § 8's rerun attempt, § 9's lifted-limit
+  exception, and the empty-hook stated limit's route.
+- The measurement evidence (the three nights' full reports, the Windows prototype and its logs) is in the agents
+  directory's `arc-framework/runs/ci-cross-platform-hardening/`. § 7's first list reads the `reports-*.tar.gz` archives,
+  not the `*.cases.json` extracts, which hold only each test's first error.
 
 ---
