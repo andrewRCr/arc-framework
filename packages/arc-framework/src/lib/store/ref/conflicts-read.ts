@@ -70,12 +70,16 @@ function capturedConflictUnavailable(target: RecordReference, path: string, obje
   return object ? { status: "refused", refusal } : { status: "refused", refusal, fault: "missing" };
 }
 
-/** Attach raw sibling evidence even when a conflict record's format is newer than this build supports. */
-export function attachOpenConflicts(context: Pick<RefBackendContext, "registry">, records: readonly StoreRecord[],
+/** A validated listing entry still supplies the target of its sibling conflicts. */
+export type CapturedListingRecord = StoreRecord | { reference: RecordReference; excluded: true };
+
+/** Check raw sibling evidence even when a conflict record's format is newer than this build supports. */
+export function attachOpenConflicts(context: Pick<RefBackendContext, "registry">, records: readonly CapturedListingRecord[],
   entries: readonly RefTreeEntry[], objects: ReadonlyMap<string, BatchObject | null>, saved = false): {
-    records: StoreRecord[]; diagnostics: CapturedRefDiagnostic[]; conflictRefusals: Map<string, StoreRefusal>;
+    records: StoreRecord[]; diagnostics: CapturedRefDiagnostic[]; conflictRefusals: Map<string, StoreRefusal>; hasExcluded: boolean;
   } {
   const attached: StoreRecord[] = [], diagnostics: CapturedRefDiagnostic[] = [], conflictRefusals = new Map<string, StoreRefusal>();
+  let hasExcluded = false;
   for (const record of records) {
     const home = expandStoredPath(record.reference, { registry: context.registry }), prefix = `${home.root}conflicts/`;
     const siblings = entries.flatMap(({ path, oid, invalidName }) => {
@@ -86,14 +90,17 @@ export function attachOpenConflicts(context: Pick<RefBackendContext, "registry">
     const conflicts: CapturedConflicts = malformed
       ? { status: "refused", refusal: unavailableConflictEvidence(record.reference, malformed, "structural", saved) }
       : establishConflicts(record.reference, siblings, objects, saved);
-    if (conflicts.status === "ok") attached.push(withConflictReferences(record, conflicts.result));
+    if (conflicts.status === "ok") {
+      if ("excluded" in record) hasExcluded = true;
+      else attached.push(withConflictReferences(record, conflicts.result));
+    }
     else {
       conflictRefusals.set(home.path, conflicts.refusal);
       diagnostics.push({ kind: "unreadable", key: home.path, condition: conflicts.refusal.condition, remedy: conflicts.refusal.remedy,
         ...conflicts.fault ? { fault: conflicts.fault } : {} });
     }
   }
-  return { records: attached, diagnostics, conflictRefusals };
+  return { records: attached, diagnostics, conflictRefusals, hasExcluded };
 }
 
 function withConflictReferences(record: StoreRecord, conflicts: RecordReference[]): StoreRecord {

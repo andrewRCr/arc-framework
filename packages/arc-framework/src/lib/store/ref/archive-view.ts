@@ -10,16 +10,18 @@ import { listingHasLiveOwner } from "./listing-scope.js";
 
 /** Decode archived owners, with a prepared live owner superseding its former folders. */
 export function archivedViewRecords(context: RefBackendContext, state: RefViewState, input: ListInput): {
-  records: StoreRecord[]; diagnostics: ListingDiagnostic[];
+  records: StoreRecord[]; diagnostics: ListingDiagnostic[]; hasExcluded: boolean;
 } {
   const records: StoreRecord[] = [];
-  if (listingHasLiveOwner(state.refs, input)) return { records, diagnostics: [] };
+  if (listingHasLiveOwner(state.refs, input)) return { records, diagnostics: [], hasExcluded: false };
   const { folders, diagnostics } = selectEndedOwners(state, captureArchivedFolders(state, input.family, input.owner ? [input.owner] : undefined));
+  let hasExcluded = false;
   for (const folder of folders) {
     const decoded = decodeCapturedRef(context, input, folder.liveRef, folder.entries,
       state.objects, folder, undefined, folder.placement, { saved: state.saved });
     records.push(...decoded.records);
     diagnostics.push(...decoded.diagnostics.map(diagnostic => archivedRecordDiagnostic(folder.ref, folder.root, diagnostic)));
+    hasExcluded ||= decoded.hasExcluded === true;
   }
-  return { records, diagnostics };
+  return { records, diagnostics, hasExcluded };
 }

@@ -14,7 +14,7 @@ import { decodeStoredReference, rootFamily } from "./path-decode.js";
 export { rootFamily, lineageOwner } from "./path-decode.js";
 import { refRecordVersion } from "./record-version.js";
 import { refFormatKey } from "./format-key.js";
-import { decodeChannel, decodeKey, type DecodeEvent } from "../diagnostics.js";
+import { decodeChannel, decodeKey, type DecodeEvent, type DecodeKeyInput } from "../diagnostics.js";
 import { freezeValueLike } from "./freeze-value.js";
 
 /** Match a captured live ref against the registry, never another ref under the prefix. */
@@ -55,48 +55,80 @@ export function decodeReference(context: Pick<RefBackendContext, "registry">, ow
 /** Caller-owned decoding semantics for point reads and immutable saved state. */
 export interface RefRecordDecodeOptions { pointRead?: boolean; saved?: boolean }
 
+interface RecordDecode {
+  reference: RecordReference;
+  object: BatchObject;
+  stored: RecordMetadata;
+  path: string;
+  conflicts: RecordReference[];
+  placementOverride?: ReadPlacement;
+  saved?: boolean;
+  mode: Extract<DecodeKeyInput, { type: "record" }>["mode"];
+}
+
 /** Turn a captured blob and owner metadata into the contract's logical record. */
 export function decodeRecord(context: RefBackendContext, reference: RecordReference, object: BatchObject, stored: RecordMetadata,
   path: string, conflicts: RecordReference[] = [], placementOverride?: ReadPlacement, options: RefRecordDecodeOptions = {}): StoreRecord | ListingDiagnostic {
-  const memo = object.type === "blob" && stored.metadataBlob !== undefined ? object.readMemo?.records : undefined;
-  const key = memo || decodeChannel.hasSubscribers ? recordDecodeKey(reference, object, stored, path, conflicts, placementOverride, options) : undefined;
+  const input: RecordDecode = { reference, object, stored, path, conflicts, placementOverride, saved: options.saved,
+    mode: options.pointRead ? "point" : "listing" };
+  return memoizedDecode(input, object.readMemo?.records, () => decodeRecordValue(context, input));
+}
+
+/** Validate a listing entry without retaining its decoded record. */
+export function validateRecord(context: RefBackendContext, reference: RecordReference, object: BatchObject, stored: RecordMetadata,
+  path: string, placementOverride?: ReadPlacement, saved?: boolean): ListingDiagnostic | null {
+  const input: RecordDecode = { reference, object, stored, path, conflicts: [], placementOverride, saved, mode: "validation" };
+  return memoizedDecode(input, object.readMemo?.validations, () => {
+    const result = decodeRecordValue(context, input);
+    return "reference" in result ? null : result;
+  });
+}
+
+function memoizedDecode<T>(input: RecordDecode, outcomes: Map<string, T> | undefined, decode: () => T): T {
+  const { object, stored } = input;
+  const memo = object.type === "blob" && stored.metadataBlob !== undefined ? outcomes : undefined;
+  const key = memo || decodeChannel.hasSubscribers ? recordDecodeKey(input) : undefined;
   const kept = key === undefined ? undefined : memo?.get(key);
-  if (kept) return kept;
+  if (kept !== undefined) return kept;
   if (key !== undefined && decodeChannel.hasSubscribers) {
     decodeChannel.publish({ key, session: object.readSessionId ?? null } satisfies DecodeEvent);
   }
-  const result = decodeRecordValue(context, reference, object, stored, path, conflicts, placementOverride, options);
+  const result = decode();
   if (key !== undefined && memo && freezeValueLike(result)) memo.set(key, result);
   return result;
 }
 
-function decodeRecordValue(context: RefBackendContext, reference: RecordReference, object: BatchObject, stored: RecordMetadata,
-  path: string, conflicts: RecordReference[], placementOverride: ReadPlacement | undefined, options: RefRecordDecodeOptions): StoreRecord | ListingDiagnostic {
+function decodeRecordValue(context: RefBackendContext, input: RecordDecode): StoreRecord | ListingDiagnostic {
+  const { reference, object, stored, path, conflicts, placementOverride, saved, mode } = input;
   const { metadata } = stored;
   const kind = context.registry[reference.kind];
   const primary = reference.kind === metadata.primary?.role || reference.kind === "cohort/document";
   const formatVersion = metadata.formats[refFormatKey(reference)] ?? 1;
   if (formatVersion > kind.formatVersion) return recordDiagnostic(path, { kind: "unknown-format-version",
-    condition: "Stored format version is newer than this build supports." }, options.saved);
-  const decoded = readRefContent(kind, object.bytes, object, options.pointRead);
-  if ("condition" in decoded) return recordDiagnostic(path, decoded, options.saved);
+    condition: "Stored format version is newer than this build supports." }, saved);
+  const decoded = readRefContent(kind, object.bytes, object, mode === "point");
+  if ("condition" in decoded) return recordDiagnostic(path, decoded, saved);
   const formerNames = reference.owner.type === "work-item" && reference.owner.uid
     ? metadata.lineageFormerSlugs?.[reference.owner.uid] ?? [] : [];
   const mismatch = parsedOwnerProblem(reference, decoded.fields, formerNames);
-  if (mismatch) return recordDiagnostic(path, mismatch, options.saved);
-  const placement = placementOverride ?? metadata.primary?.placement ?? metadata.placement;
+  if (mismatch) return recordDiagnostic(path, mismatch, saved);
+  const placement = recordPlacement(metadata, placementOverride);
   const record = StoreRecordSchema.safeParse({ reference, ...decoded, formatVersion, conflicts,
     version: refRecordVersion(reference, object.oid, metadata, formatVersion),
     ...(placement ? { placement } : {}), ...(primary && metadata.primary?.links ? { links: metadata.primary.links } : {}),
     ...(primary && reference.owner.type === "work-item" ? { aliases: metadata.formerSlugs ?? [] } : {}),
   });
-  return record.success ? record.data : recordDiagnostic(path, { kind: "malformed", condition: record.error.message }, options.saved);
+  return record.success ? record.data : recordDiagnostic(path, { kind: "malformed", condition: record.error.message }, saved);
 }
 
-function recordDecodeKey(reference: RecordReference, object: BatchObject, stored: RecordMetadata, path: string,
-  conflicts: readonly RecordReference[], placement: ReadPlacement | undefined, options: RefRecordDecodeOptions): string {
+/** Resolve the same placement for selection and for the decoded record. */
+export function recordPlacement(metadata: RefMetadata, override?: ReadPlacement): ReadPlacement | undefined {
+  return override ?? metadata.primary?.placement ?? metadata.placement;
+}
+
+function recordDecodeKey({ reference, object, stored, path, conflicts, placementOverride, mode, saved }: RecordDecode): string {
   return decodeKey({ type: "record", reference, contentBlob: object.oid, metadataBlob: stored.metadataBlob ?? stored.metadata,
-    path, conflicts, placement, mode: options.pointRead ? "point" : "listing", source: options.saved ? "saved" : "live" });
+    path, conflicts, placement: placementOverride, mode, source: saved ? "saved" : "live" });
 }
 
 function escapeRegex(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"); }

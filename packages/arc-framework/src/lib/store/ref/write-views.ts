@@ -115,7 +115,8 @@ async function listView(context: RefBackendContext, state: RefViewState, input: 
   const refs = [...state.refs].filter(([ref]) => matchesFamilyRef(ref, input.family) && !otherIdentityRef(ref, identity, input.owner)
     && listingRefMatches(ref, input, state.refs));
   const archived = archivedViewRecords(context, state, input);
-  if (refs.length === 0 && !archived.records.length && !archived.diagnostics.length) return { status: "ok", result: { status: "absent" } };
+  const archivedPresent = archived.records.length > 0 || archived.hasExcluded;
+  if (refs.length === 0 && !archivedPresent && !archived.diagnostics.length) return { status: "ok", result: { status: "absent" } };
   const project = input.family === "project-registry" || input.family === "project-inbox" ? projectListingBinding(viewRegistry(state), state.objects, state.saved) : undefined;
   if (project && !project.diagnostic) {
     const admitted = projectListInput(input, project.owner);
@@ -126,10 +127,11 @@ async function listView(context: RefBackendContext, state: RefViewState, input: 
     group.readPlacement, { saved: state.saved }));
   const diagnostics = [...groups.flatMap(({ diagnostics }) => diagnostics), ...archived.diagnostics];
   mergeProjectDiagnostic(diagnostics, project?.diagnostic, state.saved);
-  if (groups.length > 0 && !archived.records.length && groups.every(({ unreadable }) => unreadable)) return { status: "ok", result: { status: "unreadable",
+  if (groups.length > 0 && !archivedPresent && groups.every(({ unreadable }) => unreadable)) return { status: "ok", result: { status: "unreadable",
     condition: diagnostics.map(({ condition }) => condition).join("; "), remedy: { text: diagnostics.map(({ remedy }) => remedy.text).join(" ") } } };
   const records = [...groups.flatMap(({ records }) => records), ...archived.records];
-  return { status: "ok", result: readableRefListing(input, records, diagnostics) };
+  const hasExcluded = archived.hasExcluded || groups.some(group => group.hasExcluded);
+  return { status: "ok", result: readableRefListing(input, { records, diagnostics, hasExcluded }) };
 }
 
 function mergeProjectDiagnostic(diagnostics: ListingDiagnostic[], project: ListingDiagnostic | undefined, saved = false): void {

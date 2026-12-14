@@ -7,6 +7,7 @@ import type { RefContentParse } from "./content-read.js";
 
 export class RefReadSessionMemo {
   readonly records = new Map<string, StoreRecord | ListingDiagnostic>();
+  readonly validations = new Map<string, ListingDiagnostic | null>();
   readonly folders = new ArchiveFolderMemo();
   readonly metadata = new Map<string, RefMetadata | null>();
   readonly projectIdentities = new Map<string, { value: { projectId: string } | null }>();
