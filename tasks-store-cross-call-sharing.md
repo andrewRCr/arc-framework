@@ -305,7 +305,7 @@ follow the store's size.
           `handleInbox` closes before printing and exits 1 with `store-moved` in `InboxResultSchema`'s refused state.
         - Tests: `store-ref-inbox-cli.test.ts` (integration, from each layout).
 
-### `[ ]` **2.6 Read `arc status`, `arc status --project` and `arc locus` through a session — § 2.1, § 2.2, § 2.10**
+### `[x]` **2.6 Read `arc status`, `arc status --project` and `arc locus` through a session — § 2.1, § 2.2, § 2.10**
 
 - _Goal:_ The remaining commands that do not pull each report one snapshot, and an edit that the end hook takes in
   afterwards still lands.
@@ -318,7 +318,7 @@ follow the store's size.
           report; the end hook's second check still lands a late edit after the session has ended.
         - Tests: `status-read-session-cli.test.ts` (integration).
 
-    - `[ ]` **2.6.b Give `arc locus` the handle**
+    - `[x]` **2.6.b Give `arc locus` the handle**
         - `handleLocus` composes a handle with the identity it resolved, passes its store to `runDerivedLocusStateProbe`
           and checks it before rendering, so a move the probe's catch swallowed still exits with `store-moved`.
         - Tests: `locus-read-session-cli.test.ts` (integration), with a sibling's review read pulling missing history.
