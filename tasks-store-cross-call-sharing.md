@@ -367,31 +367,23 @@ follow the store's size.
         - Tests: `session-init-compaction-seed-cli.test.ts` (integration).
 
     - `[ ]` **2.8.d Give handoff the handle**
-        - Build `test-first` (one behavior at a time):
-            - the handoff envelope equals the live store's on one fixture
-            - a baseline whose history is missing here is pulled once, and the command goes on at the same version
-            - when that pull also moves a ref, the command stops with `store-moved`
+        - `arc status --session-handoff` takes the handle and checks it before printing (`finishStatusRead`); its
+          history retry pulls through the handle's sync port, so a missing baseline is pulled once and the command
+          goes on at the same version, or stops with `store-moved` when the pull also moved a ref.
+        - Tests: `handoff-read-session-cli.test.ts` (integration).
 
     - `[ ]` **2.8.e Stop re-reading at session start**
-        - `createStoreUserReferencePrepareContext` ends with `revalidateLifecycleRecords`. Session start's call skips
-          that check. `arc user reconcile-references` keeps it, in its preview as in its apply, and the apply keeps its
-          second one under its lock (`runPreparedUserReferenceReconcile`). The checks of § 2.8 that compare two reads
-          stay as written and read the snapshot.
-        - `reconcile-revalidation-git-starts.test.ts` counts the check's starts at session start, and asserts instead
-          that session start re-reads nothing.
-        - Build `test-first` (one behavior at a time):
-            - session start reads no acquired record a second time to compare it
-            - `arc user reconcile-references --apply` refuses when an acquired record changes before its first check,
-              and when one changes before its check under the lock
-            - `arc user reconcile-references` without `--apply` reports the plan unavailable when an acquired record
-              changes while it is prepared, as today
+        - `createStoreUserReferencePrepareContext` takes `revalidate`, on by default; session start's probe passes
+          `false`. `arc user reconcile-references` keeps its checks in preview and apply, and under its lock.
+        - Tests: `reconcile-revalidation-git-starts.test.ts` now asserts session start re-reads nothing;
+          `user-reference-revalidation-cli.test.ts` (integration).
 
     - `[ ]` **2.8.f Fail on a write through the handle**
-        - The test fixtures that compose session start, the agenda and handoff supply a handle that fails on any write,
-          so a probe that starts writing fails its own tests.
-        - Build `test-first` (one behavior at a time):
-            - the three commands pass with that handle
-            - a probe changed to write through it fails
+        - `failOnSessionWrites` (`__tests__/helpers/store/read-only-session-handle.ts`) rejects writes, batches, pushes
+          and maintenance through the handle and fails the test at teardown even when a probe caught the error; the
+          session start, agenda and handoff tests compose through it.
+
+---
 
 ## **Phase 3:** Reads sized by need
 
