@@ -58,3 +58,30 @@
   replaces `2a344c2b`'s "no reconcile" approach; that entry's observation stands.
 - _Captured during:_ `project-manager.ARC`, the Owner's answer on merge re-approval, 2026-12-14.
 
+### `[ ]` **Read only the host facts each merge decision needs, and keep approval across retries that change nothing (audit cases)**
+- _Shapes:_ `the branch-rules and merge-state reads, and when a merge approval is voided`
+- _Created:_ `2026-12-14`
+- _Id:_ `fcf559e4`
+
+- _Observation:_ a read-only audit of `main` at `2e79aaaa37` (2026-12-14, the review route) for places where ARC
+  requires
+  more than the host or project configuration. Cases for this unit, each to be checked against source here (checked
+  ones say so):
+  - checked: a change to an unused merge method voids the approval. `merge.ts` (about 796–808) and `errand-merge.ts`
+    (about 648–658) compare the whole allowed-method fingerprint, and the resolver reads only repository-wide method
+    flags, not the ruleset's `allowed_merge_methods`.
+  - checked: a failing optional check ends the required-check wait. `checks-await.ts` returns when pending with any
+    diagnostic failure, and a failed diagnostic read makes the result unavailable; only `ci-ok` is required here.
+  - audit claim: a base move during classification of a host currency refusal voids an unchanged head's approval
+    (`merge.ts` about 978–1043, `errand-merge.ts` `invalidatedResult`).
+  - audit claim: synthetic test-merge metadata and a fixed 256-commit integration-history scan can stop a feasible
+    merge (`checkpoint.ts`, `merge-composition.ts`).
+  - audit claim: recoverable failures and recovered checks, and pending checks at the ask, cost another approval or
+    turn though the authorized operation is unchanged (`merge.ts`, `integrate-design-unit.md`, `run-errand.md`).
+- _Approach:_ the Owner (2026-12-14, 11:44 am CT, "as recommended on all, agreed"): follow the host and the project's
+  configuration wherever ARC is stricter only by its own choice. Bind the selected method and the policy facts that
+  govern it, keep waiting while the required result is pending, reobserve rather than void after a refusal on an
+  earlier base, and keep approval where the whole authorized effect is unchanged. Keep conflicts, stale heads, unknown
+  mutation outcomes and host-required currency as stops.
+- _Captured during:_ `project-manager.ARC`, the host-strictness audit, 2026-12-14.
+
