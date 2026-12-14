@@ -940,8 +940,8 @@ counts and any input it could not read.
     - A rehearsal over a scratch store seeded with Phase 1's records; two independent approvals of one producer,
       with and without a selector; a record holding `frontline-inactive`; a skip-only token; and a token with another
       frontline part. It reports each case, passes the skip-only token and finds its control, kept apart from the
-      seeded cases. Runs with the control removed, an input
-      made unreadable and a failed remote listing each fail or report as such.
+      seeded cases. Runs with the control removed, an input made unreadable and a failed remote listing each fail or
+      report as such.
 
 ### `[ ]` **7.3 Run the merge check over this clone** — validate exit criterion at segment scope
 
