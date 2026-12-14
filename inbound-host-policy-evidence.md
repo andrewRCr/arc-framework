@@ -41,3 +41,20 @@
   ARC is stricter than the repository's configuration is running; its findings may add entries.
 - _Captured during:_ `project-manager.ARC`, the Owner's question about merge re-approval, 2026-12-14.
 
+### `[ ]` **A clean overlapping base move keeps the merge approval once its reconcile and checks pass (replaces `2a344c2b`'s approach)**
+- _Shapes:_ `how merge and reconcile decisions treat base movement the host does not require`
+- _Created:_ `2026-12-14`
+- _Id:_ `0fdbe3aa`
+
+- _Observation:_ the case that prompted `2a344c2b` was overlapping movement: `slug-reuse-admission` (#1525) shared four
+  substantive paths with `main`'s new commits, so `run-errand` Step 6 reconciled and asked again, as
+  `strategy-integration.md` and `strategy-concurrent-work.md` ("overlapping or unknown movement reconciles") direct. The
+  reconcile also runs checks on the combined tree, which catches a break between the two changes before it lands.
+- _Approach:_ the Owner chose option B (2026-12-14, 11:44 am CT, "B - as recommended"), over following the host fully
+  (no reconcile) and over today's rule. Keep the typed base reconcile and its checks on the combined head, but carry the
+  exact-head merge approval across it when the reconcile is clean (no hand resolution) and the new head's checks pass;
+  only a conflict, a failed check, a host rule that requires currency, or a change to the branch's own content stops
+  and re-asks. Where the host does not require an up-to-date branch, disjoint movement keeps the approval as now. This
+  replaces `2a344c2b`'s "no reconcile" approach; that entry's observation stands.
+- _Captured during:_ `project-manager.ARC`, the Owner's answer on merge re-approval, 2026-12-14.
+
