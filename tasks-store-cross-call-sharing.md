@@ -461,7 +461,7 @@ included, and its median on hosted Linux at the small size is within its bar.
 
 - _Goal:_ Whoever lists transition records holds each ended unit's former names, with no further read.
 
-    - `[ ]` **3.4.a Attach the registry's names**
+    - `[x]` **3.4.a Attach the registry's names**
         - `decodeRecord` sets a transition record's `aliases` from its owner's `lineageFormerSlugs` entry, empty for an
           owner never renamed, and `StoreRecordSchema` admits them on transition and primary records only. The
           registry's metadata blob is in the decode key, and the record's version leaves the names out.
