@@ -447,54 +447,31 @@ plan decisions.
   records keep reading them, so a valid old record reaches the shared error rather than a parse failure.
 
     - `[ ]` **5.3.a Result envelopes**
-        - `review-command-envelope.ts` loses the frontline resolve and run states, their payloads, and its imports of
-          `FrontlineAdmissionSchema`, `FrontlineFollowUpAdviceSchema`, `FrontlineSemanticRecordSchema` and the
-          frontline outcome types.
-        - The ordinary `arc review resolve` result (`ReviewResolveEnvelopeSchema`) loses its frontline-only `skipped`
-          result, its frontline lane on shared states and `ready / run-frontline`, and so do the policy request and
-          approval binding it embeds (`approval-policy-binding.ts`); the version 1 boundary's stored `policy` keeps
-          2.5's reader.
-        - Every other result schema a command returns admits no frontline value, nested shapes included.
-        - Build `test-first` (one behavior at a time):
-            - One test walks every command result schema in the production schema registry
-              (`createProductionSchemaRegistry`, `projectKernelSchemas`) and fails on any key or literal value naming
-              `frontline` or `coderabbit-cli`, except the `frontlineActive` flag, the retained routing reasons and,
-              until their tasks narrow them, lane read (5.3.b) and the results that carry boundary content (5.5).
+        - The command envelope, ordinary resolve, the approval binding, reduce, root repair's observed branches, the
+          hosted action, ceiling override, provisional assessment and disposition projections return standard-only
+          result shapes beside their unchanged stored readers. `review-command-schema-surfaces.test.ts` walks every
+          registered command result, references folded, and fails on a `frontline` or `coderabbit-cli` key or value;
+          its exceptions are the flag, the readable routing reasons and the named boundary-bearing results.
 
     - `[ ]` **5.3.b Lane progress and lane read**
-        - `lane-progress.ts`, `lane-progress-outcomes.ts`, `lane-read-composition.ts` and `lane-read-schema.ts`
-          compose and report the standard lane only: `readReviewLaneHistory` (`lane-history.ts`) loads the standard
-          owners and their dispositions, `projectReviewLaneRead` reports their rejections, and the native in-flight
-          store's lane owners (`in-flight-state-store.ts`, `lane-outcome-composition.ts`) are the standard lane's. The
-          frontline performances 5.1.b reads stay readable as history.
-        - `validateLaneProgressState` still checks a persisted frontline admission against its lane owner.
-        - Build `test-first` (one behavior at a time):
-            - A unit holding a current and a superseded frontline producer, each with a rejected finding, beside a
-              standard producer reads the same standard-lane progress as without them, and `arc review lane read`
-              reports and reads the dispositions of the standard producer only.
-            - A persisted frontline admission under the wrong lane owner is still refused.
-            - 5.3.a's schema test covers lane read's result.
+        - Lane history, lane read, lane progress and the native in-flight snapshot compose standard owners only; old
+          operation records still parse, and a superseded Candidate's frontline performances are read as history.
+          `frontline-lane-outcome.ts` and `lane-progress-frontline.test.ts` went, its standard cases moving to
+          `lane-progress-history.test.ts`; `lane-progress-state-validation.test.ts` pins the persisted admission's
+          owner check. Lane read's envelope is unchanged by seeded frontline rejections, and it has no schema exception.
 
     - `[ ]` **5.3.c The re-root check**
-        - Attest's live-review check before re-rooting a blocked Candidate (`attest.ts`,
-          `lifecycle-delivery-review.ts`) inspects the standard lane only.
-        - Build `test-first` (one behavior at a time):
-            - A stored frontline review left live does not block the re-root; a live standard review still refuses
-              it as `re-root-live-review`.
+        - Attest's re-root check inspects the standard Candidate owner only: a stored frontline operation no longer
+          blocks it, and a live standard review still refuses as `re-root-live-review`.
 
     - `[ ]` **5.3.d Outcome readers and records**
-        - `FrontlineReviewResult` leaves `ReviewResult`, and every consumer that tells a result's kind apart changes in
-          the same commit, which the type checks find; the outcome readers (`review-result-reader.ts`,
-          `LocalFrontlineOutcomeStore` in `review-result-reader-composition.ts`, `projectStoredFrontlineOutcome` in
-          `stored-result-reader.ts`, `lane-outcome-composition.ts`) drop their frontline variants.
-        - The machine-local frontline outcome record's schemas (`advisory-records.ts`), which the repository outcome
-          store embeds, go with their last store reader. The durable inventory (`schema-inventory.ts`) drops the
-          outcome record's row and keeps both stored operation variants, and the production registry still constructs.
-          `composeReviewDispositionRecord` still composes an approved record with its producer's actual source.
-        - With these, the modules whose last importers they were go: `frontline-result.ts`, `frontline-follow-up.ts`,
-          `frontline-outcome.ts`, `frontline-outcome-store.ts`, `frontline-source-binding.ts` and
-          `frontline-response-binding.ts`, and their test importers change here, their local, hosted and lineage
-          coverage moving to the standard lane.
+        - `FrontlineReviewResult` left `ReviewResult` with every consumer that told kinds apart; the six listed
+          modules and `frontline-outcome-store.ts` went with their tests, the machine-local outcome record's schemas
+          left `advisory-records.ts`, and the durable inventory keeps both stored operation variants. Fixtures that
+          produced frontline results run their local, hosted and lineage cases on standard producers.
+
+- _Outcome:_ 5.3.a, 5.3.b and 5.3.d share one commit, since the result type narrowing reaches hunks of the lane-progress
+  and lane-read files and both halves of `advisory-records.ts`; 5.3.c has its own.
 
 ### `[ ]` **5.4 Live input admits the standard lane only — D3**
 
