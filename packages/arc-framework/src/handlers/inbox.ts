@@ -1,6 +1,6 @@
 /** CLI boundary for store-backed inbox listings. */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
-import { InboxResultSchema } from "../lib/inbox/types.js";
+import { InboxResultSchema, type InboxResult } from "../lib/inbox/types.js";
 import { listInbox } from "../lib/inbox/listing.js";
 import { openInboxRuntime, inboxOutput, type InboxHandlerPorts } from "./inbox-runtime.js";
 /** Inbox listing options. */
@@ -15,7 +15,10 @@ export async function handleInbox(list: string, options: InboxOptions, interacti
   const context = await openInboxRuntime({ name: "inbox", list, ...(options.target === undefined ? {} : { target: options.target }) },
     options.json === true, interaction, ports);
   if (context === null) return;
-  const result = InboxResultSchema.parse(await listInbox({ list, target: options.target }, context));
+  let result: InboxResult;
+  try { result = InboxResultSchema.parse(await listInbox({ list, target: options.target }, context)); }
+  catch (error) { await context.close?.().catch(() => undefined); throw error; }
+  await context.close?.();
   const output = inboxOutput(ports);
   output.exit(result.state === "refused" ? 1 : 0);
   if (options.json) output.stdout(`${JSON.stringify(result)}\n`);

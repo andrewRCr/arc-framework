@@ -1,7 +1,8 @@
 /** Production and injected I/O binding shared by store-backed inbox and queue adapters. */
 import { readFile } from "node:fs/promises";
-import { createStore, createDefaultStorePorts, type Store } from "../lib/store/index.js";
+import { createStore, createStoreHandle, createDefaultStorePorts, type Store } from "../lib/store/index.js";
 import { resolveIdentity } from "../lib/git/index.js";
+import { SlugSchema, type Slug } from "../lib/kernel/schema/slug.js";
 import { createGitExec } from "../lib/io-context.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import type { InboxContext } from "../lib/inbox/types.js";
@@ -20,6 +21,10 @@ export interface InboxHandlerPorts {
   store?: Store; cwd?: string; identity?: string; now?: () => Date;
   readFile?: (path: string) => Promise<string>; readStdin?: () => Promise<string>; output?: InboxOutput;
 }
+
+interface OpenInboxContext extends InboxContext {
+  close?: () => Promise<void>;
+}
 /** Default output preserves the CLI's machine/human streams and exit status.
  * @param ports - Optional sink.
  * @returns Invoking adapter's output.
@@ -34,12 +39,15 @@ export function inboxOutput(ports: InboxHandlerPorts = {}): InboxOutput {
  * @param ports - Optional identity/store/request I/O binding.
  * @returns Off-branch service context, or null after a reported refusal.
  */
-export async function openInboxRuntime(command: InboxRuntimeCommand, json: boolean, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<InboxContext | null> {
+export async function openInboxRuntime(command: InboxRuntimeCommand, json: boolean, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<OpenInboxContext | null> {
   const cwd = ports.cwd ?? requireArcProjectRoot();
   if (cwd === null) return null;
   const baseExec = createGitExec(interaction?.subprocess);
   const exec: typeof baseExec = (program, args, options) => baseExec(program, args, { cwd, ...options });
-  const store = ports.store ?? createStore(createDefaultStorePorts({ checkoutRoot: cwd, exec }));
+  let identity: Slug | null = null;
+  const storePorts = { ...createDefaultStorePorts({ checkoutRoot: cwd, exec }), identity: () => Promise.resolve(identity) };
+  const handle = ports.store === undefined && command.name === "inbox" ? createStoreHandle(storePorts) : undefined;
+  const store = ports.store ?? handle?.store ?? createStore(storePorts);
   if (!store.capabilities.stateOffBranch) {
     const { refusal } = runDormantStoreCommand(command.name, store, command.name === "inbox" ? command : undefined), output = inboxOutput(ports);
     const fields = { schemaVersion: 1, state: "refused", code: refusal.code, reason: refusal.condition, remedy: refusal.remedy };
@@ -51,7 +59,9 @@ export async function openInboxRuntime(command: InboxRuntimeCommand, json: boole
     else output.stderr(`Error [unsupported]: ${refusal.condition} ${refusal.remedy.text}\n`);
     return null;
   }
-  return { store, identity: ports.identity ?? await resolveIdentity({ exec }) ?? "", now: ports.now ?? (() => new Date()) };
+  const resolved = ports.identity ?? await resolveIdentity({ exec }) ?? "";
+  identity = SlugSchema.safeParse(resolved).data ?? null;
+  return { store, identity: resolved, now: ports.now ?? (() => new Date()), close: handle?.close };
 }
 /** Read a command's explicitly selected file/stdin request.
  * @param file - UTF-8 file or '-' for stdin.

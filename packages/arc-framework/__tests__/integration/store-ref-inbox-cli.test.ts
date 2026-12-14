@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import type { Store } from "../../src/lib/store/contract.js";
 import { createKindRegistry } from "../../src/lib/store/registry.js";
+import { decodeChannel, type DecodeEvent } from "../../src/lib/store/diagnostics.js";
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { entryVersion } from "../../src/lib/store/kinds/entry-fields.js";
@@ -15,7 +16,12 @@ import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 const binding = vi.hoisted(() => ({ store: null as Store | null }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
-  return { ...original, createStore: (...args: Parameters<typeof original.createStore>) => binding.store ?? original.createStore(...args) };
+  return {
+    ...original,
+    createStore: (...args: Parameters<typeof original.createStore>) => binding.store ?? original.createStore(...args),
+    createStoreHandle: (...args: Parameters<typeof original.createStoreHandle>) =>
+      binding.store === null ? original.createStoreHandle(...args) : { store: binding.store, close: async () => {} },
+  };
 });
 
 const capture = "### **Concern**\n- _Created:_ `2026-01-01`\n- WU_Target: example\n- _Id:_ `12345678`\n\nProse";
@@ -34,16 +40,39 @@ async function fixture() {
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
-async function inbox(f: Fixture, args: readonly string[]) {
+async function invoke(f: Fixture, args: readonly string[], options: { live?: boolean; traceFile?: string } = {}) {
   const previous = process.cwd(), exit = process.exitCode;
-  let stdout = "";
+  const previousTrace = process.env.GIT_TRACE2_EVENT;
+  const { traceFile } = options;
+  const restoreTrace = () => {
+    if (previousTrace === undefined) delete process.env.GIT_TRACE2_EVENT;
+    else process.env.GIT_TRACE2_EVENT = previousTrace;
+  };
+  let stdout = "", stderr = "";
   const out = vi.spyOn(process.stdout, "write").mockImplementation(chunk => { stdout += String(chunk); return true; });
-  const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  const err = vi.spyOn(process.stderr, "write").mockImplementation(chunk => { stderr += String(chunk); return true; });
   try {
-    binding.store = f.store; process.chdir(f.root); process.exitCode = undefined;
-    await dispatchRegisteredCli(["--no-input", "inbox", ...args, "--json"]);
-    return { exitCode: process.exitCode ?? 0, result: JSON.parse(stdout) as Record<string, unknown> };
-  } finally { binding.store = null; out.mockRestore(); err.mockRestore(); process.chdir(previous); process.exitCode = exit; }
+    binding.store = options.live ? f.store : null; process.chdir(f.root); process.exitCode = undefined;
+    await dispatchRegisteredCli(["--no-input", ...args], program => {
+      if (traceFile === undefined) return;
+      program.hook("preAction", () => { process.env.GIT_TRACE2_EVENT = traceFile; });
+      program.hook("postAction", restoreTrace);
+    });
+    return { exitCode: process.exitCode ?? 0, stdout, stderr };
+  } finally {
+    restoreTrace(); binding.store = null; out.mockRestore(); err.mockRestore(); process.chdir(previous); process.exitCode = exit;
+  }
+}
+
+async function inbox(f: Fixture, args: readonly string[]) {
+  const { exitCode, stdout } = await invoke(f, ["inbox", ...args, "--json"], { live: true });
+  return { exitCode, result: JSON.parse(stdout) as Record<string, unknown> };
+}
+
+interface TraceEvent { event: string; sid: string; argv?: string[] }
+
+async function trace(path: string): Promise<TraceEvent[]> {
+  return (await readFile(path, "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line) as TraceEvent);
 }
 
 function ageDays(created: string): number {
@@ -96,4 +125,56 @@ it("lists a work unit's inbound entries with their pending count and oldest age"
   expect(listed, JSON.stringify(listed.result)).toMatchObject({ exitCode: 0, result: { state: "listed", list: "work-item-one",
     entries: [{ id: "12345678" }, { id: "87654321" }], pending: { count: 2, oldestDate: "2026-01-01" } } });
   expect([before, ageDays("2026-01-01")]).toContain((listed.result.pending as { oldestAgeDays: number }).oldestAgeDays);
+});
+
+it("prints all three selectors like the live store while each uses one capture and reader", async () => {
+  const f = await fixture();
+  await seed(f, f.reference("personal/inbox"), `## Work Unit\n${capture}\n`);
+  await seed(f, f.reference("project-inbox/inbox"), `## Inbox\n${capture}\n`);
+  const primary = await seed(f, f.reference("work-item/meta"), makeMetaFixture("work-item-one", { owner: "test-user", state: "Active" }));
+  await seed(f, recordReferences["work-item/inbound"](primary.reference.owner), `## Inbound\n${capture}\n`);
+
+  for (const list of ["personal", "project", "work-item-one"]) {
+    for (const format of ["json", "text"]) {
+      const args = ["inbox", list, ...(format === "json" ? ["--json"] : [])];
+      const expected = await invoke(f, args, { live: true });
+      expect(expected.exitCode, list).toBe(0);
+      expect(expected.stdout, list).toContain("Concern");
+      const traceFile = join(f.root, `inbox-${list}-${format}.json`);
+      expect.soft(await invoke(f, args, { traceFile }), list).toEqual(expected);
+      const events = await trace(traceFile), starts = events.filter(({ event }) => event === "start");
+      const readers = starts.filter(({ argv }) => argv?.includes("cat-file") && argv.includes("--batch"));
+      expect.soft(starts.filter(({ argv }) => argv?.includes("for-each-ref")), list).toHaveLength(1);
+      expect.soft(readers, list).toHaveLength(1);
+      expect.soft(events.some(({ event, sid }) => event === "exit" && sid === readers[0]?.sid), list).toBe(true);
+    }
+  }
+});
+
+it("resolves the person's identity once for the entire inbox listing", async () => {
+  const f = await fixture();
+  await seed(f, f.reference("personal/inbox"), `## Work Unit\n${capture}\n`);
+  const traceFile = join(f.root, "inbox-identity.json");
+  const output = await invoke(f, ["inbox", "personal", "--json"], { traceFile });
+  expect(output.exitCode).toBe(0);
+  expect(JSON.parse(output.stdout)).toMatchObject({ state: "listed", entries: [{ id: "12345678" }] });
+  const events = await trace(traceFile);
+  expect(events.filter(({ event, argv }) => event === "start" && argv?.includes("config")
+    && (argv.includes("arc.identity") || argv.includes("user.name")))).toHaveLength(1);
+});
+
+it("reads the destination from the live store when printing a route template", async () => {
+  const f = await fixture();
+  await seed(f, f.reference("personal/inbox"), `## Work Unit\n${capture}\n`);
+  const sessions: DecodeEvent["session"][] = [];
+  const observe = (event: unknown) => { sessions.push((event as DecodeEvent).session); };
+  decodeChannel.subscribe(observe);
+  try {
+    const output = await invoke(f, ["route", "--to", "personal", "--section", "Errand", "--template"]);
+    expect(output.exitCode).toBe(0);
+    expect(JSON.parse(output.stdout)).toMatchObject({ mode: "route", state: "template" });
+    expect(new Set(sessions)).toEqual(new Set([null]));
+  } finally {
+    decodeChannel.unsubscribe(observe);
+  }
 });
