@@ -606,7 +606,8 @@ only report too (`createHandoffProbes`).
 
 - **Store writes:** the ones session start is known to make today are the pull's fetch and merges, before the session
   opens; version retention, which the session keeps (§ 2.4); and the end hook's late edit (§ 2.3). With former names
-  from the registry (§ 4), no read it makes meets missing history, so none pulls (A2). The reconcile probe prepares without applying (`CurrentWuReconcileSessionOp` omits `apply`).
+  from the registry (§ 4), no read it makes meets missing history, so none pulls (A2). The reconcile probe prepares
+  without applying (`CurrentWuReconcileSessionOp` omits `apply`).
 - **Offered commands** are returned for the person or agent to run, among them `arc wu reconcile <slug> --apply`,
   `arc resume`, `arc materialize`, `arc teardown`, `arc locus release`, `arc pause --open`, `arc abandon --yes`,
   `arc rename … --settle-move`, `git branch -D`, `git worktree remove` and `git reset --hard <target>`.
@@ -1089,18 +1090,19 @@ scope awaits it before removing directories (§ 8, condition 4).
   shows a skipped part, fails its case.
 - **The read session:** reads from one capture start no Git process; writes through the view throw; a write through the
   handle ends the session, and the next read opens a new one that sees the write; a push through the handle throws; with
-  no user identity, session start's first read starts no pull; a handoff read whose history is missing pulls through
-  the sync port and succeeds on a new session, and `arc locus` resolves a sibling's review with that sibling's history
+  no user identity, session start's first read starts no pull; a handoff read whose history is missing pulls through the
+  sync port and succeeds on a new session, and `arc locus` resolves a sibling's review with that sibling's history
   missing and starts no fetch (A2); a pull that brings only the history goes on at the same version; a pull that also
   moves a ref, one that changes a history ref the session held, and a store that moves while the pull runs, each stop
   the whole command with `store-moved`, and the rerun succeeds without that pull; a move found while session start
-  retains its version stops it before its compaction seed is written (A2); a late edit the end hook takes in lands after the session has ended; the version is
-  retained by the first listing or `version()`, two callers at once retain it once, and a failure refuses only that
-  call; a read naming another version reads that version's manifest once; `lookup` and `history` read the snapshot; an
-  entry in the module-level lookup capture from before a fetch is not served; with an object behind the name index or a
-  kept manifest removed, the open session answers and a new one refuses; delivery's fetch closes and reopens the reader
-  and keeps the capture; the landing fetch writes no ref under `refs/replace/` or `refs/arc/`; session start re-reads no
-  acquired record, and `arc user reconcile-references` still does, in its preview too.
+  retains its version stops it before its compaction seed is written (A2); a late edit the end hook takes in lands after
+  the session has ended; the version is retained by the first listing or `version()`, two callers at once retain it
+  once, and a failure refuses only that call; a read naming another version reads that version's manifest once; `lookup`
+  and `history` read the snapshot; an entry in the module-level lookup capture from before a fetch is not served; with
+  an object behind the name index or a kept manifest removed, the open session answers and a new one refuses; delivery's
+  fetch closes and reopens the reader and keeps the capture; the landing fetch writes no ref under `refs/replace/` or
+  `refs/arc/`; session start re-reads no acquired record, and `arc user reconcile-references` still does, in its preview
+  too.
 - **`store-moved`:** from each layout, a store directory placed and one removed under an open session each refuse before
   the version is retained, and each refuse at the check at the end when the move comes after retention, and before a
   write or a pull that ends the session reaches the live store; a move found inside a probe stops the whole command, and
