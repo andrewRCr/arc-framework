@@ -395,7 +395,7 @@ paths and times aside, and one session decodes and parses nothing twice, a kind 
 aside. Each command that does not pull starts the same number of Git processes at both store sizes, the long-idle case
 included, and its median on hosted Linux at the small size is within its bar.
 
-### `[ ]` **3.1 Decode each key and parse each blob once a session — § 3.3**
+### `[x]` **3.1 Decode each key and parse each blob once a session — § 3.3**
 
 - _Goal:_ Within one session, the second read of a record, a metadata blob or an archived folder gets the first one's
   result and cannot change it, while every read still finds out when its object is gone.
@@ -403,30 +403,30 @@ included, and its median on hosted Linux at the small size is within its bar.
 - _Note:_ `capturedGroupMetadata`, `preserveSiblingLineage` and `withdrawComposedMetadata` edit parsed metadata in
   place. They are write paths and never read through a session, so no frozen result may reach them.
 
-    - `[ ]` **3.1.a Keep decoded records and archived folders**
+    - `[x]` **3.1.a Keep decoded records and archived folders**
         - A session's memo (`ref/read-session-memo.ts`) keeps each record and archived-folder outcome by its decode key,
           after the read has acquired its content and metadata blobs; a read whose object has gone still fails.
         - Tests: `store-ref-session-decodes.test.ts` (integration).
 
-    - `[ ]` **3.1.b Keep metadata and content parses**
+    - `[x]` **3.1.b Keep metadata and content parses**
         - Metadata is kept by blob ID, with the namespace's slug rule applied at each use; `readRefContent`'s text and
           parse are kept by blob ID and kind (`ref/content-check.ts`), and the project identity, conflict target and
           claim ID checks each by blob ID.
         - Tests: `store-ref-session-parses.test.ts` (integration).
 
-    - `[ ]` **3.1.c Freeze what is kept**
+    - `[x]` **3.1.c Freeze what is kept**
         - `freezeValueLike` (`ref/freeze-value.ts`) freezes a whole acyclic plain-data graph or refuses it, and a refused
           result is reparsed each read with `kept: false`; the archive memo (`store/archive-folder-memo.ts`) copies
           `rawPath` on return.
         - Tests: `store-ref-session-frozen.test.ts` (integration).
 
-    - `[ ]` **3.1.d Use a listed transition record's parsed fields**
+    - `[x]` **3.1.d Use a listed transition record's parsed fields**
         - `validateTransitionRecordEnumeration` takes the parsed fields of store-listed records and still checks their
           shape and slug filename; the Git tree and index callers parse raw bytes as before.
         - Tests: `store-reconcile-transition-fields.test.ts` (integration), `transition-record-enumeration.test.ts`
           (unit), `git-transition-record-enumeration.test.ts` (integration).
 
-    - `[ ]` **3.1.e Show that the check sees a lost cache**
+    - `[x]` **3.1.e Show that the check sees a lost cache**
         - A `history` or `changes` call replays with its own memo and no session ID, so its decodes count as
           sessionless; with record decodes not kept, the counts comparison reports the repeated decode.
         - Tests: `store-ref-session-counts.test.ts`, `store-ref-read-session.test.ts` (integration).
