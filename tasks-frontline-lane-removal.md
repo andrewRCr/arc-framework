@@ -151,25 +151,12 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
 - _Goal:_ A stored integration boundary, version 1 or 2, a saved replay token and a saved checkpoint read their
   frontline parts as stored, and the checkpoint re-digests to its saved value.
 
-    - `integration-boundary-locus-shared.ts` types a saved action's `request` and `authorizationRequest` with a
-      tolerant resolve-request shape from `stored-frontline.ts` in place of `FrontlineResolveRequestSchema`, keeping
-      its other checks; the `frontline` response source in `response-plan-schema.ts` stays readable.
-    - A version 1 boundary's `policy` reads through a stored variant of the resolve result kept beside the boundary
-      schema, with the older states and actions, apart from the live `ReviewResolveEnvelopeSchema` that
-      `PrePublicationReviewEnvelopeSchema` shares, so narrowing the live result in Phase 5 leaves it readable.
-    - Each replay-token version decodes through a stored schema of its own rather than the live
-      `PrePublicationLaneJudgmentsSchema`, keeping both lanes and `frontlineCeilingHeadSha`, so narrowing `--lanes` in
-      Phase 3 leaves what a token decodes to unchanged.
-    - `readIntegrationCheckpointComposition` reads a `review-response` action with a frontline source and a
-      `candidate-response-confirmation` action field for field; the plan schemas keep both after Phase 5 stops
-      composing them.
-    - Build `test-first` (one behavior at a time):
-        - Each boundary fixture decodes to its expected value through `decodeReviewIntegrationBoundary`, the respond
-          action's `outcomeRef` trimmed as the older reader trims it.
-        - Each replay-token fixture decodes through `decodePrePublicationReplay` to its expected value, both lanes
-          included.
-        - The saved checkpoint reads through `readIntegrationCheckpointComposition` with its handle and re-digests to
-          its saved value.
+- _Outcome:_ Saved resolver actions read `request` and `authorizationRequest` through a stored resolve-request shape in
+  `stored-frontline.ts`, keeping the locus checks; a version 1 `policy` reads through
+  `integration-boundary-policy-schema.ts`, a copy of today's resolve result apart from the live one; version 2 tokens
+  decode through a stored lane schema keeping both lanes and `frontlineCeilingHeadSha` (version 1's lanes were already
+  opaque JSON). The checkpoint and plan schemas already kept both actions; a regression re-reads the fixture through its
+  handle. Tests in `parser.test.ts`, `pre-publication-replay.test.ts` and `checkpoint-store.test.ts`.
 
 ### `[ ]` **2.6 Compare the whole store with the reading layer in place — D3**
 
