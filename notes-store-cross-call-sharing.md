@@ -2142,7 +2142,6 @@ on all three platforms in both.
   30,000; the branch does not change that file, and the rerun passed.
 - Hosted Windows took 722 s for the checkouts fixture's three cases and 61 to 97 s for each other fixture file.
 
-
 ### Phase 2's Windows and macOS run (2026-12-14)
 
 Phase 2's selection, at `f980bb9ec8`: its 25 changed test files, the tests of its changed modules and the tests that
