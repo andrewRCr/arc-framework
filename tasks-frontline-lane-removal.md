@@ -371,11 +371,10 @@ what the branch writes.
 - _Goal:_ With pre-publication, the flag, routing, `respond`, `reduce` and lane policy changed, the merge base's build
   reads and advances the standard-lane outcome, evidence, decision and boundary records the branch now writes.
 
-    - Run the 3.1 tests and 3.2.d's Owner-accepted stop test on the branch with `ARC_TEST_REVIEW_CAPTURE_DIR` set,
-      then 1.3's advance mode over the capture with the merge base's build; it passes only on 1.3.d's terms.
-    - Record the invocation, both build commits, counts by kind, the advances and any refusal in
-      `notes-frontline-lane-removal.md` § Cross-build evidence. A refusal or failure is fixed where it arises, in the
-      producer, the reader or the capture, before Phase 5 starts.
+- _Outcome:_ At `552a2947b3`, the merge base's build decodes every outcome, evidence, decision and boundary version the
+  four whole-review cases and the Owner-accepted stop test write, and accepts all six evidence advances; the whole-store
+  read comparison at the same head shows no difference. Invocations and counts are in `notes-frontline-lane-removal.md`
+  § Cross-build evidence.
 
 ## **Phase 5:** Results, leftover work and saved continuations
 
