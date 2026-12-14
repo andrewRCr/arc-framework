@@ -443,13 +443,14 @@ sooner: the command's own store write, or a fetch from the store's remote.
 - **A write or a pull through the handle,** or a pull through the context's sync port, ends the session before it
   reaches the live store. The next read waits for it to settle, fulfilled or rejected, and reads a new session, so reads
   after the command's own write see it (ADR-043 rule 3). Reads already running on the ended session finish on it.
-- **Two bound paths are known to do this,** each a retry for an ended or saved state whose history objects are missing
-  here.
-    - A review read in the locus probe: the probe passes its store to `inspectRepositoryDeliveryEntry`
-      (`siblingAccess`), and `resolveReviewInvocation` wraps that store in `retryEndedItemHistory`. A read refused for
-      missing history (`state-unresolvable` naming history refs) pulls those refs and runs once more.
-    - The handoff probe's history reads (`deriveStoreRestateCandidates`), which `readStateHistory` retries the same way
-      through the context's sync port.
+- **One bound path is known to do this** (A2), a retry for a saved state whose history objects are missing here: the
+  handoff probe's history reads (`deriveStoreRestateCandidates`), which `readStateHistory` retries through the context's
+  sync port. A read refused for missing history (`state-unresolvable` naming history refs) pulls those refs and runs
+  once more.
+    - The locus probe's review read keeps the same retry: the probe passes its store to `inspectRepositoryDeliveryEntry`
+      (`siblingAccess`), and `resolveReviewInvocation` wraps that store in `retryEndedItemHistory`. Once former names
+      come from the registry (§ 4), it meets no missing history: its reads use the session's capture or the archive
+      folders, and the version its disposition read names is the session's own.
 - **A pull must leave the command where it was.** The pull is a whole one, so it can bring in other changes beside the
   history. When it settles, fulfilled or rejected, the handle selects the store's location again and takes the next
   session's capture. The command goes on only if the location and every state ref (`isStateRef`) are as the ended
@@ -461,8 +462,8 @@ sooner: the command's own store write, or a fetch from the store's remote.
 - **What it costs.** The retry is expected rarely, only where a read reaches a state whose history this repository has
   not fetched. It costs the fetch, as today, and a second capture and its decodes. It stops the command when the same
   pull brings another change, or another process writes the store before it settles: in a command that pulled at its
-  start, only a change made in those seconds; in one that did not (`arc locus`, the handoff probe), whenever the remote
-  is ahead. The cost is one rerun.
+  start, only a change made in those seconds; in one that did not (the handoff probe), whenever the remote is ahead
+  (A2). The cost is one rerun.
 - **No other bound path is known to.** Session start's and the handoff's probes report and offer (§ 2.9), session
   start's own pull runs before the session opens, the compaction seed only takes the version (`emitCompactionSeed`
   accepts `Pick<Store, "version">`), and delivery's fetch moves neither namespace (below). The session's own keeper
@@ -604,8 +605,8 @@ Every probe reports, and offers commands as data; none acts on what it read thro
 only report too (`createHandoffProbes`).
 
 - **Store writes:** the ones session start is known to make today are the pull's fetch and merges, before the session
-  opens; version retention, which the session keeps (§ 2.4); a history retry's pull; and the end hook's late edit (both
-  § 2.3). The reconcile probe prepares without applying (`CurrentWuReconcileSessionOp` omits `apply`).
+  opens; version retention, which the session keeps (§ 2.4); and the end hook's late edit (§ 2.3). With former names
+  from the registry (§ 4), no read it makes meets missing history, so none pulls (A2). The reconcile probe prepares without applying (`CurrentWuReconcileSessionOp` omits `apply`).
 - **Offered commands** are returned for the person or agent to run, among them `arc wu reconcile <slug> --apply`,
   `arc resume`, `arc materialize`, `arc teardown`, `arc locus release`, `arc pause --open`, `arc abandon --yes`,
   `arc rename … --settle-move`, `git branch -D`, `git worktree remove` and `git reset --hard <target>`.
@@ -1088,11 +1089,12 @@ scope awaits it before removing directories (§ 8, condition 4).
   shows a skipped part, fails its case.
 - **The read session:** reads from one capture start no Git process; writes through the view throw; a write through the
   handle ends the session, and the next read opens a new one that sees the write; a push through the handle throws; with
-  no user identity, session start's first read starts no pull; a review read whose history is missing pulls through the
-  handle, and a handoff read through the sync port, and each succeeds on a new session; a pull that brings only the
-  history goes on at the same version; a pull that also moves a ref, one that changes a history ref the session held,
-  and a store that moves while the pull runs, each stop the whole command before its compaction seed is written, and the
-  rerun succeeds without that pull; a late edit the end hook takes in lands after the session has ended; the version is
+  no user identity, session start's first read starts no pull; a handoff read whose history is missing pulls through
+  the sync port and succeeds on a new session, and `arc locus` resolves a sibling's review with that sibling's history
+  missing and starts no fetch (A2); a pull that brings only the history goes on at the same version; a pull that also
+  moves a ref, one that changes a history ref the session held, and a store that moves while the pull runs, each stop
+  the whole command with `store-moved`, and the rerun succeeds without that pull; a move found while session start
+  retains its version stops it before its compaction seed is written (A2); a late edit the end hook takes in lands after the session has ended; the version is
   retained by the first listing or `version()`, two callers at once retain it once, and a failure refuses only that
   call; a read naming another version reads that version's manifest once; `lookup` and `history` read the snapshot; an
   entry in the module-level lookup capture from before a fetch is not served; with an object behind the name index or a
@@ -1171,6 +1173,8 @@ bounds are set from the fixture once the build lands.
 12. **SC12.** Every test listed under § Testing passes.
 13. **SC13.** The ten-file fan-out case fails on a median over a bound measured on each of Linux, macOS and Windows, and
     the latency ADR states Linux's bound beside the bar's 750 ms. (A1)
+14. **SC14.** With an ended sibling's history missing here, `arc locus` resolves its review, starts no fetch and leaves
+    the store's version as it was. (A2)
 
 ## Open Questions
 
@@ -1181,3 +1185,5 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
 
 - **A1** — 2026-12-11 — design: the timing check holds the ten-file fan-out to bounds set from hosted runs, and records
   its miss of Linux's 750 ms. _Supersedes:_ § 1.6 ¶1. _Trigger:_ door. _Work:_ 6.R. _Revalidated:_ pending → 6.6.
+- **A2** — 2026-12-14 — design: once former names come from the registry, only handoff's history read pulls inside a
+  session. _Supersedes:_ § 2.3, its bound paths. _Trigger:_ 3.5 must-stop. _Work:_ 3.5.R. _Revalidated:_ pending → 3.6.
