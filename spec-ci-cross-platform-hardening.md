@@ -47,8 +47,8 @@ reach, since it changed the platform host and the fixes at once.
 ## Goals
 
 1. **The suite passes on all three platforms, time limits aside:** on three consecutive single-attempt nightlies, a
-   rerun night passed over (§ 8), the run is green
-   on a list that holds only accepted captures (§ 8), and `ci.yml` passes on Linux at each nightly's head.
+   rerun night passed over (§ 8), the run is green on a list that holds only accepted captures (§ 8), and `ci.yml`
+   passes on Linux at each nightly's head.
 2. **The nightly says whether `main` has an unrecorded failure:** every known Windows or macOS failure is an entry
    in a reviewed file, and the nightly is red when any error is neither listed nor part of a time limit.
 3. **Shared causes are fixed in this unit**, each by one change to the helper or pattern every affected file uses.
@@ -141,11 +141,11 @@ An **entry** is one known failure on one platform:
   consecutive nightlies where it passed without one, a platform skip § 10 allows, or a deleted test. An entry with
   `text` that no error of its still-failing case contains is reported as unmatched, and leaves only once whoever
   removes it has read why its error is gone. Whoever removes or moves an entry first reads the case's current failure.
-- **A listed case that times out in the run meant to prove its fix** gets one more named-file run on that platform,
-  from a throwaway branch that raises every limit on the case tenfold (two limits can be equal), except a limit the
-  test sets as the behavior it checks, as `anchored-sequence.e2e` does. A pass proves the fix
-  and removes the entry. Reaching a raised limit is a hang: a defect, and the entry stays for the per-file queue. Any
-  other result leaves the entry as it is. The raised limits never reach `main`.
+- **A listed case that times out in the run meant to prove its fix** gets one more named-file run on that platform, from
+  a throwaway branch that raises every limit on the case tenfold (two limits can be equal), except a limit the test sets
+  as the behavior it checks, as `anchored-sequence.e2e` does. A pass proves the fix and removes the entry. Reaching a
+  raised limit is a hang: a defect, and the entry stays for the per-file queue. Any other result leaves the entry as it
+  is. The raised limits never reach `main`.
 
 ### 3. The shard record
 
@@ -247,9 +247,8 @@ Cases flip between nights: six did on 12-10.
 
 - **The writer:** an integration test runs fixture test files through `executeVitestSelection` and shows each kind of
   error in the record: a test, a describe-block hook, a file-level `afterAll` beside a file-level `afterEach`, which the
-  record holds on its test, an import failure, an unhandled rejection, a
-  runner diagnostic, a close error, a thrown run, and a passing run whose lease release fails. A nested run that a
-  fixture test starts leaves no record.
+  record holds on its test, an import failure, an unhandled rejection, a runner diagnostic, a close error, a thrown run,
+  and a passing run whose lease release fails. A nested run that a fixture test starts leaves no record.
 - **The helpers:** each kind of site hands back `TestTimeLimitError` at its limit, including the ref writer's limit
   before `READY`; a malformed report followed by the limit gives the malformed report; `anchored-sequence.e2e`'s
   assertions on a requested time-limit result still run.
@@ -646,10 +645,10 @@ request.
   unknown.
 - **A hook that fails with no error beside another failure on the same task**, a failing child or another error the task
   records, is not seen: Vitest marks the task failed for either and records no error for the hook. Loss: the hook's
-  failure waits until the other failure is fixed, when the task still fails with no error and turns red. Frequency: none
-  seen; it needs a hook that throws an empty `AggregateError` or an empty array. Route: for a suite or file, the other
-  failure's fix exposes it; a test listed without `text` keeps covering the empty error until whoever works that entry
-  reads the test's current failure.
+  failure waits until the other failure is fixed; a suite or file then still fails with no error and turns red.
+  Frequency: none seen; it needs a hook that throws an empty `AggregateError` or an empty array. Route: for a suite or
+  file, the other failure's fix exposes it; a test listed without `text` keeps covering the empty error until whoever
+  works that entry reads the test's current failure.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
@@ -680,7 +679,8 @@ request.
 This unit lands when:
 
 1. A `run_full_portability_pair` dispatch at the pull request's head is green under § 4, and both timing jobs pass on
-   it (§ 1). In that run, no entry names a shared fix, and no failed removal of a prepared copy follows a time limit.
+   it (§ 1). In that run, no entry names a shared fix, no failed removal of a prepared copy follows a time limit, and no
+   teardown hook that removes one reaches its time limit.
 2. The tests of § 4 pass: each kind of error appears in the record, and each turns the check red beside a listed
    failure, as do a missing shard and a passing run whose lease release fails; a nested run leaves no record; each kind
    of helper hands back `TestTimeLimitError` at its limit, or the result a caller asked for. Time-limit cases, listed
