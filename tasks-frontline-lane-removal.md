@@ -223,7 +223,7 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
           routed without `frontline-inactive`; the Errand's own status reads `settled`. Both cases capture their
           attestation and await outcomes as written, which the design-unit cases record as setup.
 
-### `[ ]` **3.2 Pre-publication composes the standard lane alone — D2, D7, D8**
+### `[x]` **3.2 Pre-publication composes the standard lane alone — D2, D7, D8**
 
 - _Goal:_ Pre-publication composes, resumes and records the standard lane alone: it selects and visits a delivery
   plan's members as the older build does when no frontline pass is owed, refuses a `frontline` key in fresh `--lanes`,
@@ -247,7 +247,7 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
         - `pre-publication-native-delivery.test.ts` pins the ordered visit of every member, the last one selected,
           earlier-scope grants kept, and the selected member's verification before any grant resolves or records.
 
-    - `[ ]` **3.2.d `--lanes` and the Owner-accepted stop**
+    - `[x]` **3.2.d `--lanes` and the Owner-accepted stop**
         - `pre-publication-owner-accepted.test.ts` records the stop from the standard half, with and without a
           `scopeMode`, under the capture hook; the merge base's build decodes its written decisions and boundaries.
 
