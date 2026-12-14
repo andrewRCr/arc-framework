@@ -243,7 +243,7 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
           re-entry and the re-issued recovery token see the standard part only. Tests in both replay suites and the
           handler suites, each token version.
 
-    - `[ ]` **3.2.c The delivery plan's member walk**
+    - `[x]` **3.2.c The delivery plan's member walk**
         - `pre-publication-native-delivery.test.ts` pins the ordered visit of every member, the last one selected,
           earlier-scope grants kept, and the selected member's verification before any grant resolves or records.
 
