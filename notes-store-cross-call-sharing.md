@@ -2202,3 +2202,52 @@ delta, and task-audit's grounding floor over 6.R; no independent pass, which the
 | 6.3.b                         | Unaffected: sets the commands' bounds; 6.R takes the fan-out's from its dispatch |
 | 6.4                           | Unaffected text: its ADR holds what § 10 lists, now the gap too                  |
 | 6.6 and 7.1                   | Unaffected text: 6.6 re-runs the timing job and closes A1                        |
+
+## A2 — Former names and the pull inside a session (2026-12-14)
+
+**Finding.** Task 3.5 removes the history walk for former names (§ 4). Two headless runs of its build traced every read
+in `arc locus` and session start and found the walk the only one that can pull missing history. Locus's remaining reads
+use the current capture or archive folders (`readArchivedFolder`), and the one saved-version read, the review
+disposition's (`createReviewFactAccess`), takes its version from the command's own capture. Session start pulls before
+it captures, and its projection-removal check reads history only through an observation that exposes no pull
+(`observeProjectionReads`). Removing the walk took away the pull that 2.6.b's locus case and 2.8.c's two seed cases
+exercised: a diagnostic run without it failed exactly those three. The mechanism stays covered on the handle
+(`store-ref-handle-pull.test.ts`) and in handoff, whose baseline read still pulls.
+
+**Superseded text** (§ 2.3, its bound paths, before A2):
+
+> - **Two bound paths are known to do this,** each a retry for an ended or saved state whose history objects are
+>   missing here.
+>     - A review read in the locus probe: the probe passes its store to `inspectRepositoryDeliveryEntry`
+>       (`siblingAccess`), and `resolveReviewInvocation` wraps that store in `retryEndedItemHistory`. A read refused
+>       for missing history (`state-unresolvable` naming history refs) pulls those refs and runs once more.
+>     - The handoff probe's history reads (`deriveStoreRestateCandidates`), which `readStateHistory` retries the same
+>       way through the context's sync port.
+
+**Decision** (approved 2026-12-14). Only handoff's history read is a known path that pulls inside a session; the locus
+review read keeps its retry but meets no missing history once former names come from the registry. The locus case now
+shows the review resolving without its history, with no fetch (SC14). The two seed cases where a pull moves a ref or
+the store retire: the seed is written only after the handle reports no move, the path the retained-version case
+already shows. Declined: keeping those two cases with a test wrapper that pulls through the handle, which would test a
+path production no longer has.
+
+**Depth and review.** Depth `low`, a determinate correction. Spec-review's coherence and grounding slices ran over the
+delta, and task-audit's grounding floor over 3.5.R; no independent pass, which the amendment procedure omits at `low`.
+
+**Sweep.**
+
+| Element                              | Disposition                                                                    |
+| ------------------------------------ | ------------------------------------------------------------------------------ |
+| § 2.3, its bound paths               | Revised in place (A2)                                                          |
+| § 2.3, what it costs                 | Folded: `arc locus` no longer pulls mid-session                                |
+| § 2.5, a Candidate or review-fix read | Unaffected: the read keeps its retry, which § 2.3 still describes              |
+| § 2.9, store writes                  | Folded: session start makes no history pull                                    |
+| § Testing, the read session          | Revised in place (A2)                                                          |
+| SC12                                 | Unaffected text: it holds the revised § Testing                                |
+| SC14                                 | Appended                                                                       |
+| 2.6.b and 2.8.c (done)               | `_Amended in:_ 3.5.R (A2)`                                                     |
+| 2.4.b, 2.5.b, 2.8.d (done)           | Unaffected: their pulls run on the handle and in handoff                       |
+| 3.5.a and 3.5.b                      | Unaffected text: they remove the walk; 3.5.R lands with them                   |
+| 3.6                                  | Unaffected text: it re-runs the counts and comparison, and closes A2           |
+| Phase 4                              | Unaffected: its pull is session start's own, before the session opens          |
+
