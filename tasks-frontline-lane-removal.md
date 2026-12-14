@@ -446,14 +446,14 @@ plan decisions.
   and the re-root check cover the standard lane only, while the stored validation and composition that read older
   records keep reading them, so a valid old record reaches the shared error rather than a parse failure.
 
-    - `[ ]` **5.3.a Result envelopes**
+    - `[x]` **5.3.a Result envelopes**
         - The command envelope, ordinary resolve, the approval binding, reduce, root repair's observed branches, the
           hosted action, ceiling override, provisional assessment and disposition projections return standard-only
           result shapes beside their unchanged stored readers. `review-command-schema-surfaces.test.ts` walks every
           registered command result, references folded, and fails on a `frontline` or `coderabbit-cli` key or value;
           its exceptions are the flag, the readable routing reasons and the named boundary-bearing results.
 
-    - `[ ]` **5.3.b Lane progress and lane read**
+    - `[x]` **5.3.b Lane progress and lane read**
         - Lane history, lane read, lane progress and the native in-flight snapshot compose standard owners only; old
           operation records still parse, and a superseded Candidate's frontline performances are read as history.
           `frontline-lane-outcome.ts` and `lane-progress-frontline.test.ts` went, its standard cases moving to
@@ -464,7 +464,7 @@ plan decisions.
         - Attest's re-root check inspects the standard Candidate owner only: a stored frontline operation no longer
           blocks it, and a live standard review still refuses as `re-root-live-review`.
 
-    - `[ ]` **5.3.d Outcome readers and records**
+    - `[x]` **5.3.d Outcome readers and records**
         - `FrontlineReviewResult` left `ReviewResult` with every consumer that told kinds apart; the six listed
           modules and `frontline-outcome-store.ts` went with their tests, the machine-local outcome record's schemas
           left `advisory-records.ts`, and the durable inventory keeps both stored operation variants. Fixtures that
