@@ -1,9 +1,9 @@
 /** Registered command-result envelopes for the public review transition protocol. */
 
-import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
 import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
+import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
 import { NativeReviewOperationRefSchema, nativeReviewOperationReferenceMatches } from "./review-operation-reference.js";
 import { ReviewCommandModeSchema, ReviewCommandHeaderShape as HeaderShape,
   reviewCommandEnvelopeVariant as envelopeVariant, type ReviewCommandMode } from "./review-command-envelope-base.js";
@@ -453,7 +453,8 @@ export const LocalAttestEnvelopeSchema = z.union([
       ...OperationPayloadShape,
       result: NotAttestableResultSchema,
     }),
-  ),  ...LocalAttestStopEnvelopeSchemas,
+  ),
+  ...LocalAttestStopEnvelopeSchemas,
 ]);
 
 const HostedSettlementPlanSchema = z.strictObject({
