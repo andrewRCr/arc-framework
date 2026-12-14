@@ -959,28 +959,6 @@
 
 - _Captured during:_ `project-manager.ARC`, at the arc-offload staged-index deploy (Owner), 2026-11-17.
 
-### `[ ]` **Make `errand.e2e`'s fake `gh` run on Windows, and add `errand.e2e` to the hosted Windows list**
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `7c4b7dde`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ with the E2E anchored-shell helpers' Windows route (#1370), two `errand.e2e` cases reach the
-  fixture's fake `gh`, a shell script Windows cannot launch: `gh pr: nonzero-exit (exit 1): 'gh' is not recognized as
-  an internal or external command`, in "finalizes an ordinary v3 Errand from exact merged host truth" and "closes the
-  Errand after an advance sharing no path with it" (hosted Windows run 44111242150, and `desktop-windows`).
-
-- _Approach:_ give the fake host a Windows launcher. Codex's queue item "Make session-init E2E's fake `git` and `gh`
-  wrappers run on Windows" builds a `.cmd` shim calling a Node script for session-init's fakes; reuse its helper once
-  it lands rather than starting a second approach.
-
-- _Hand-off:_ add `errand.e2e.test.ts` to `PORTABILITY_SUITES` once it passes on hosted Windows, which also needs "Let
-  an Errand close remove its spawned checkout on Windows while a shell sits in it".
-
-- _Captured during:_ the Errand `e2e-pty-windows-path` (Owner-approved capture, 2026-11-17).
-
 ### `[ ]` **Pass a `post_create` hook's quoted arguments through `cmd.exe` intact on Windows**
 
 - _Hold:_ `true`
