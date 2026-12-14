@@ -93,15 +93,11 @@ function assignedRuns(statements: EvaluatorStatements): string[] {
     origins.includes("assigned") && samePassRunId !== undefined ? [samePassRunId] : []);
 }
 
-/** What a chunked disclosure must hold, and how a caller restores it where an answer cannot simply be corrected. */
+/** How a caller restores a chunked disclosure the stop's condition names a gap in. */
 const SAME_PASS_CONTINUATIONS = [
-  "Make the disclosure account for this pass: the aggregate names as `assigned`, with its writer's `samePassRunId`, "
-    + "each report of this pass it was handed; every report so named has its writer's disclosure in the list; and the "
-    + "list holds each run once, under its own `reviewRunId`, never the aggregate's. Then attest the aggregate's "
-    + "result again.",
-  "Where correcting an answer cannot do that, rerun the evaluator concerned under a new `reviewRunId`, handing it the "
-    + "reports its role takes as returned, with every report that read its report, then attest the new aggregate's "
-    + "result.",
+  "Correct the disclosure where the condition names a gap, then attest the aggregate's result again.",
+  "Where an answer cannot be corrected, rerun each evaluator concerned, with every report that read its report, then "
+    + "attest the new aggregate's result.",
 ];
 
 /**

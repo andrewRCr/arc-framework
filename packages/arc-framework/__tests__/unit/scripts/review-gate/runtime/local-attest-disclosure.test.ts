@@ -70,10 +70,13 @@ describe("the chunked checks", () => {
     ["three disclosures of one run", aggregate(["chunk-a"], [contributor("chunk-a"), contributor("chunk-a"), contributor("chunk-a")])],
     ["a disclosure of the aggregate's run", aggregate(["chunk-a"], [contributor("chunk-a"), contributor("aggregate")])],
     ["a named report whose writer is not listed", aggregate(["chunk-a", "chunk-b"], [contributor("chunk-a")])],
-  ])("gives %s what the disclosure must hold and how to restore it", (_case, disclosure) => {
+    ["a seam's child whose writer is not listed", aggregate(["seam-1"],
+      [contributor("seam-1", { otherReviews: [{ name: "chunk-b summary", origins: ["assigned"], samePassRunId: "chunk-b" }] })])],
+  ])("gives %s the condition's gaps to correct, or a rerun of each evaluator concerned", (_case, disclosure) => {
     expect(attest(disclosure)?.continuations).toEqual([
-      expect.stringMatching(/^Make the disclosure account for this pass: the aggregate names as `assigned`.*each report of this pass it was handed; every report so named has its writer's disclosure in the list; and the list holds each run once, under its own `reviewRunId`, never the aggregate's\./u),
-      expect.stringMatching(/rerun the evaluator concerned under a new `reviewRunId`, handing it the reports its role takes as returned, with every report that read its report/u),
+      "Correct the disclosure where the condition names a gap, then attest the aggregate's result again.",
+      "Where an answer cannot be corrected, rerun each evaluator concerned, with every report that read its report, "
+        + "then attest the new aggregate's result.",
     ]);
   });
 
