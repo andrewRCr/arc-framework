@@ -97,7 +97,7 @@ async function queryUidDisposition(store: Store, dependent: OwnerIdentity, input
     || !sameReference(record.reference, lookup.result.reference)) {
     return { status: "ok", result: { status: "namespace-corrupt" } };
   }
-  const enumeration = validateTransitionRecordEnumeration([{ filename: `${owner.name}.json`, mode: "100644", type: "blob", content: Buffer.from(record.content) }]);
+  const enumeration = validateTransitionRecordEnumeration([{ filename: `${owner.name}.json`, record }]);
   if (enumeration.status === "valid" && enumeration.groups.some(group => group.origin !== owner.name
     || group.records.some(lineage => lineage.origin.uid !== undefined && lineage.origin.uid !== uid))) {
     return { status: "ok", result: { status: "namespace-corrupt" } };
@@ -181,7 +181,7 @@ export async function storeLineageEnumeration(store: Store): Promise<StoreResult
     return { status: "ok", result: { enumeration: { status: "namespace-corrupt" }, aliases: new Map() } };
   }
   const enumeration = validateTransitionRecordEnumeration(listing.result.records.map((record) => ({
-    filename: `${record.reference.owner.name}.json`, mode: "100644", type: "blob", content: Buffer.from(record.content),
+    filename: `${record.reference.owner.name}.json`, record,
   })));
   if (enumeration.status !== "valid") return { status: "ok", result: { enumeration, aliases: new Map() } };
   const aliases = await readTerminalReferenceAliases(store, listing.result.records);

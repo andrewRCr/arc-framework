@@ -15,6 +15,7 @@ export { rootFamily, lineageOwner } from "./path-decode.js";
 import { refRecordVersion } from "./record-version.js";
 import { refFormatKey } from "./format-key.js";
 import { decodeChannel, decodeKey, type DecodeEvent } from "../diagnostics.js";
+import { freezeValueLike } from "./freeze-value.js";
 
 /** Match a captured live ref against the registry, never another ref under the prefix. */
 export function matchesFamilyRef(ref: string, family: FamilyId): boolean {
@@ -57,8 +58,21 @@ export interface RefRecordDecodeOptions { pointRead?: boolean; saved?: boolean }
 /** Turn a captured blob and owner metadata into the contract's logical record. */
 export function decodeRecord(context: RefBackendContext, reference: RecordReference, object: BatchObject, stored: RecordMetadata,
   path: string, conflicts: RecordReference[] = [], placementOverride?: ReadPlacement, options: RefRecordDecodeOptions = {}): StoreRecord | ListingDiagnostic {
+  const memo = object.type === "blob" && stored.metadataBlob !== undefined ? object.readMemo?.records : undefined;
+  const key = memo || decodeChannel.hasSubscribers ? recordDecodeKey(reference, object, stored, path, conflicts, placementOverride, options) : undefined;
+  const kept = key === undefined ? undefined : memo?.get(key);
+  if (kept) return kept;
+  if (key !== undefined && decodeChannel.hasSubscribers) {
+    decodeChannel.publish({ key, session: object.readSessionId ?? null } satisfies DecodeEvent);
+  }
+  const result = decodeRecordValue(context, reference, object, stored, path, conflicts, placementOverride, options);
+  if (key !== undefined && memo && freezeValueLike(result)) memo.set(key, result);
+  return result;
+}
+
+function decodeRecordValue(context: RefBackendContext, reference: RecordReference, object: BatchObject, stored: RecordMetadata,
+  path: string, conflicts: RecordReference[], placementOverride: ReadPlacement | undefined, options: RefRecordDecodeOptions): StoreRecord | ListingDiagnostic {
   const { metadata } = stored;
-  publishRecordDecode(reference, object, stored, path, conflicts, placementOverride, options);
   const kind = context.registry[reference.kind];
   const primary = reference.kind === metadata.primary?.role || reference.kind === "cohort/document";
   const formatVersion = metadata.formats[refFormatKey(reference)] ?? 1;
@@ -79,12 +93,10 @@ export function decodeRecord(context: RefBackendContext, reference: RecordRefere
   return record.success ? record.data : recordDiagnostic(path, { kind: "malformed", condition: record.error.message }, options.saved);
 }
 
-function publishRecordDecode(reference: RecordReference, object: BatchObject, stored: RecordMetadata, path: string,
-  conflicts: readonly RecordReference[], placement: ReadPlacement | undefined, options: RefRecordDecodeOptions): void {
-  if (!decodeChannel.hasSubscribers) return;
-  const key = decodeKey({ type: "record", reference, contentBlob: object.oid, metadataBlob: stored.metadataObject?.oid ?? stored.metadata,
+function recordDecodeKey(reference: RecordReference, object: BatchObject, stored: RecordMetadata, path: string,
+  conflicts: readonly RecordReference[], placement: ReadPlacement | undefined, options: RefRecordDecodeOptions): string {
+  return decodeKey({ type: "record", reference, contentBlob: object.oid, metadataBlob: stored.metadataBlob ?? stored.metadata,
     path, conflicts, placement, mode: options.pointRead ? "point" : "listing", source: options.saved ? "saved" : "live" });
-  decodeChannel.publish({ key, session: object.readSessionId ?? null } satisfies DecodeEvent);
 }
 
 function escapeRegex(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"); }

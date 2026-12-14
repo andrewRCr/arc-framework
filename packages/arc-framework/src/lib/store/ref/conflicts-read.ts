@@ -10,7 +10,8 @@ import { readBatchObjects, type BatchObject, type RefTreeEntry } from "./batch-r
 import { refObjectFault } from "./object-fault.js";
 import type { CapturedRefDiagnostic } from "./capture-diagnostic.js";
 import { missingHistoryRefs } from "./missing-history.js";
-import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
+import { parseContentCheck } from "./content-check.js";
+import { freezeValueLike } from "./freeze-value.js";
 
 const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -85,7 +86,7 @@ export function attachOpenConflicts(context: Pick<RefBackendContext, "registry">
     const conflicts: CapturedConflicts = malformed
       ? { status: "refused", refusal: unavailableConflictEvidence(record.reference, malformed, "structural", saved) }
       : establishConflicts(record.reference, siblings, objects, saved);
-    if (conflicts.status === "ok") attached.push({ ...record, conflicts: conflicts.result });
+    if (conflicts.status === "ok") attached.push(withConflictReferences(record, conflicts.result));
     else {
       conflictRefusals.set(home.path, conflicts.refusal);
       diagnostics.push({ kind: "unreadable", key: home.path, condition: conflicts.refusal.condition, remedy: conflicts.refusal.remedy,
@@ -93,6 +94,12 @@ export function attachOpenConflicts(context: Pick<RefBackendContext, "registry">
     }
   }
   return { records: attached, diagnostics, conflictRefusals };
+}
+
+function withConflictReferences(record: StoreRecord, conflicts: RecordReference[]): StoreRecord {
+  const attached = { ...record, conflicts };
+  if (Object.isFrozen(record)) freezeValueLike(attached);
+  return attached;
 }
 
 function conflictReference(target: RecordReference, key: string) {
@@ -136,11 +143,12 @@ function unavailableConflictEvidence(reference: RecordReference, path: string, c
 
 /** Decode the target of a typed conflict independently of its containing path. */
 export function conflictTarget(object: BatchObject): RecordReference | null {
-  if (contentParseChannel.hasSubscribers && object.type === "blob") {
-    contentParseChannel.publish({ blobId: object.oid, check: "conflict-target", kept: false, session: object.readSessionId ?? null } satisfies ContentParseEvent);
-  }
+  return parseContentCheck(object, "conflict-target", object.readMemo?.conflictTargets, () => decodeConflictTarget(object.bytes));
+}
+
+function decodeConflictTarget(bytes: Uint8Array): RecordReference | null {
   let content: unknown;
-  try { content = JSON.parse(new TextDecoder().decode(object.bytes)); } catch { return null; }
+  try { content = JSON.parse(new TextDecoder().decode(bytes)); } catch { return null; }
   const parsed = ConflictRecordSchema.safeParse(content);
   return parsed.success ? parsed.data.record : null;
 }

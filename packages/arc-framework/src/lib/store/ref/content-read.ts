@@ -4,19 +4,52 @@ import { canonicalize } from "../../kernel/canonical/canonical-json.js";
 import { LineageRecordSchema } from "../kinds/lineage/index.js";
 import { sameOwner, type RecordReference } from "../identity.js";
 import { ConflictRecordSchema } from "../conflict.js";
-import type { KindDefinition } from "../registry.js";
+import type { KindDefinition, RecordParser } from "../registry.js";
 import { PROJECTED_RECORD_MAX_BYTES } from "../limits.js";
 import type { ListingDiagnostic } from "../read.js";
 import { refObjectFault } from "./object-fault.js";
 import type { BatchObject } from "./batch-read.js";
 import type { CapturedRefDiagnostic } from "./capture-diagnostic.js";
 import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
+import { freezeValueLike } from "./freeze-value.js";
 
 /** A content defect whose diagnostic receives its stored path at the caller. */
 export interface ContentProblem { kind: ListingDiagnostic["kind"]; condition: string }
+export type RefContentParse = { content: string; parsed?: ReturnType<RecordParser> } | ContentProblem;
+
 /** Parsed content retains exact prose bytes and canonicalizes never-projected JSON. */
 export function readRefContent(kind: KindDefinition, bytes: Uint8Array, blob: BatchObject | undefined,
   pointRead = false): { content: string; fields?: unknown } | ContentProblem {
+  const decoded = readContentParse(kind, bytes, blob);
+  if (!("content" in decoded)) return decoded;
+  const { content, parsed } = decoded;
+  if (parsed && !parsed.success && !pointRead) return { kind: "malformed", condition: parsed.error };
+  return { content, ...(parsed?.success ? { fields: parsed.data } : {}) };
+}
+
+function readContentParse(kind: KindDefinition, bytes: Uint8Array, blob: BatchObject | undefined): RefContentParse {
+  const memo = blob?.readMemo?.contents;
+  const key = memo ? `${blob.oid}:${kind.id}` : undefined;
+  const previous = key === undefined ? undefined : memo?.get(key);
+  if (previous) return previous;
+  const work = { parsed: false };
+  let kept = false;
+  try {
+    const result = parseRefContent(kind, bytes, work);
+    if (key !== undefined && memo && freezeValueLike(result)) {
+      memo.set(key, result);
+      kept = true;
+    }
+    return result;
+  } finally {
+    if (work.parsed && blob && contentParseChannel.hasSubscribers) {
+      contentParseChannel.publish({ blobId: blob.oid, kind: kind.id, kept,
+        session: blob.readSessionId ?? null } satisfies ContentParseEvent);
+    }
+  }
+}
+
+function parseRefContent(kind: KindDefinition, bytes: Uint8Array, work: { parsed: boolean }): RefContentParse {
   if (kind.projection !== "never" && bytes.byteLength > PROJECTED_RECORD_MAX_BYTES) {
     return { kind: "oversized", condition: `Projected records cannot exceed ${PROJECTED_RECORD_MAX_BYTES} UTF-8 bytes` };
   }
@@ -25,21 +58,13 @@ export function readRefContent(kind: KindDefinition, bytes: Uint8Array, blob: Ba
   try {
     content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: !canonicalJson }).decode(bytes);
     if (canonicalJson) {
-      publishKindParse(kind, blob);
+      work.parsed = true;
       content = canonicalize(JSON.parse(content));
     }
   } catch (error) { return { kind: "malformed", condition: `Stored content is invalid: ${String(error)}` }; }
   const parser = kind.parser;
-  if (parser && !canonicalJson) publishKindParse(kind, blob);
-  const parsed = parser?.call(kind, content);
-  if (parsed && !parsed.success && !pointRead) return { kind: "malformed", condition: parsed.error };
-  return { content, ...(parsed?.success ? { fields: parsed.data } : {}) };
-}
-
-function publishKindParse(kind: KindDefinition, blob: BatchObject | undefined): void {
-  if (contentParseChannel.hasSubscribers && blob) {
-    contentParseChannel.publish({ blobId: blob.oid, kind: kind.id, kept: false, session: blob.readSessionId ?? null } satisfies ContentParseEvent);
-  }
+  if (parser) work.parsed = true;
+  return { content, parsed: parser?.call(kind, content) };
 }
 
 /** Describe a record defect without losing its exact stored entry path. */

@@ -6,9 +6,14 @@ import type { RefBackendContext } from "./context.js";
 import { isCompletedGitFailure, isGitProcessError } from "../../git/process-error.js";
 import { retryTornRefListing } from "../../git/ref-listing.js";
 import { enumerateRefTrees } from "./tree-enumeration.js";
+import type { RefReadSessionMemo } from "./read-session-memo.js";
 
 /** A present Git object returned by a batch request. */
-export interface BatchObject { oid: string; type: string; bytes: Uint8Array; readonly readSessionId?: string }
+export interface BatchObject {
+  oid: string; type: string; bytes: Uint8Array;
+  readonly readSessionId?: string;
+  readonly readMemo?: RefReadSessionMemo;
+}
 /** A recursive tree entry, retaining its exact path and mode. */
 export interface RefTreeEntry {
   path: string; oid: string; mode: string;
@@ -89,7 +94,7 @@ async function readStoredObjects(context: RefBackendContext, queries: readonly s
     cwd: context.checkoutRoot, objectAccess: "local-only", input: encoder.encode(`${physical.join("\n")}\n`),
     batchReader: context.batchReader,
   });
-  const objects = parseBatch(stdout, physical, context.readSession?.id);
+  const objects = parseBatch(stdout, physical, context.replayObjects ? undefined : context.readSession);
   if (await missingFromDepartedStore(context, objects)) {
     return await readBatchObjects({ ...context, batchReader: undefined }, queries);
   }
@@ -147,7 +152,7 @@ async function readRetainedObjects(context: RefBackendContext, queries: readonly
   return new Map(queries.map(query => [query, found.get(query) ?? stored.get(query) ?? null]));
 }
 
-function parseBatch(bytes: Uint8Array, queries: readonly string[], readSessionId?: string): Map<string, BatchObject | null> {
+function parseBatch(bytes: Uint8Array, queries: readonly string[], session?: RefBackendContext["readSession"]): Map<string, BatchObject | null> {
   const objects = new Map<string, BatchObject | null>();
   let cursor = 0;
   for (const query of queries) {
@@ -162,7 +167,7 @@ function parseBatch(bytes: Uint8Array, queries: readonly string[], readSessionId
       throw new Error("Malformed Git batch object");
     }
     objects.set(query, { oid: match[1], type: match[2], bytes: bytes.subarray(cursor, cursor + size),
-      ...readSessionId === undefined ? {} : { readSessionId } });
+      ...session === undefined ? {} : { readSessionId: session.id, readMemo: session.memo } });
     cursor += size + 1;
   }
   if (cursor !== bytes.length) throw new Error("Unexpected trailing Git batch output");

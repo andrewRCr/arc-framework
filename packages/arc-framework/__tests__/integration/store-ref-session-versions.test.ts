@@ -173,7 +173,9 @@ describe.each(["default", "separate"] as const)("session versions (%s)", (layout
         expect(await store.changes(excluded)).toEqual(empty);
         expect(await store.changes(interval)).toEqual(expected);
         const first = events.splice(0);
-        expect(first.filter(event => "blobId" in event && event.session !== null).length).toBeGreaterThan(0);
+        const replays = first.filter(event => "blobId" in event);
+        expect(replays.length).toBeGreaterThan(0);
+        expect(new Set(replays.map(event => event.session))).toEqual(new Set([null]));
         expect(await store.changes(interval)).toEqual(expected);
         expect(events).toEqual(first);
       });

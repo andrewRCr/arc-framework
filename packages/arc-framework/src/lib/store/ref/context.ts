@@ -15,6 +15,7 @@ import type { LifecycleEvidence } from "./sync-lifecycle-evidence.js";
 import type { RefOperationScope } from "./operation-scope.js";
 import type { RefLookupCapture } from "./lookup-trees.js";
 import type { StoreResult } from "../refusal.js";
+import type { RefReadSessionMemo } from "./read-session-memo.js";
 
 /** Backend ports with a complete kind registry and failure-time executor checks. */
 export interface RefBackendContext extends RefStorePorts {
@@ -34,12 +35,15 @@ export interface RefBackendContext extends RefStorePorts {
     id: string;
     tips: ReadonlyMap<string, string>;
     tipsWithHistory: ReadonlyMap<string, string>;
+    memo: RefReadSessionMemo;
     lookupCapture?: Promise<StoreResult<RefLookupCapture>>;
     manifestVersion?: Promise<string>;
     /** The keeper attempt, kept after success. Computing the version for a pinned read is independent. */
     retainedVersion?: Promise<StateVersion>;
     manifests?: Map<string, Promise<ReadonlyMap<string, string> | null>>;
   };
+  /** Historical replay uses the session's reader and tips, with its own decoded values. */
+  replayObjects?: true;
   /** Successful immutable evidence belongs to one repository-bound write or sync attempt. */
   writeEvidence?: { objects: Map<string, BatchObject>; trees: Map<string, ListedTree>; format?: ObjectFormat };
   /** Decoded quarters and raw reachability are local to the selected repository's sync operation. */

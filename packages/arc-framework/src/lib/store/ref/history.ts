@@ -53,7 +53,7 @@ export async function readCapturedRefHistory(context: RefBackendContext, request
   if (retired.status === "refused") return retired;
   const home = retired.result ?? expandStoredPath(reference, { registry: context.registry, history: archived.result.length > 0 });
   const tip = tips.get(home.ref);
-  return tip ? readRefHistory(context, reference, home, tip, evidence, tips) : { status: "ok", result: [] };
+  return tip ? readRefHistory({ ...context, replayObjects: true }, reference, home, tip, evidence, tips) : { status: "ok", result: [] };
 }
 
 /** Read a record log using the immutable metadata landed in every historical commit. */

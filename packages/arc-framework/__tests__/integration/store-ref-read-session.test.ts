@@ -120,7 +120,7 @@ describe.each(["default", "separate"] as const)("read session (%s)", (layout) =>
     expect((await trace(path)).some((entry) => entry.event === "exit" && entry.sid === sid)).toBe(true);
   });
 
-  it("attributes record, metadata, content and replay events to the session", async () => {
+  it("attributes snapshot reads to the session and history replay to each call", async () => {
     const f = await fixture(layout);
     const { reference, version } = f.written;
     if (!version) throw new Error("The seeded record has no version");
@@ -137,6 +137,7 @@ describe.each(["default", "separate"] as const)("read session (%s)", (layout) =>
 
     const channels = [decodeChannel, metadataParseChannel, contentParseChannel];
     const events: { channel: string | symbol; session: DecodeEvent["session"] }[] = [];
+    const replays: (typeof events)[] = [];
     const collect = (event: unknown, channel: string | symbol) => events.push({ channel, session: (event as DecodeEvent).session });
     channels.forEach((channel) => channel.subscribe(collect));
     try {
@@ -146,8 +147,11 @@ describe.each(["default", "separate"] as const)("read session (%s)", (layout) =>
         expect(success(await store.lookup(lookup)).reference).toEqual(reference);
         expect(success(await store.read({ reference, asOf: from })).content).toBe(content);
         expect(success(await store.list({ family: "work-item", asOf: from }))).toMatchObject({ records: [{ content }] });
+        const beforeReplay = events.length;
         expect(success(await store.history({ reference })).map((entry) => entry.content)).toEqual([changed, content]);
+        replays.push(events.splice(beforeReplay));
         expect(success(await store.changes(interval))).toEqual(changes);
+        replays.push(events.splice(beforeReplay));
         liveStart = events.length;
         success(await f.store.read({ reference }));
       });
@@ -159,6 +163,12 @@ describe.each(["default", "separate"] as const)("read session (%s)", (layout) =>
       const [session] = events;
       expect.soft(session?.session).toEqual(expect.any(String));
       expect(new Set(events.map((event) => event.session))).toEqual(new Set([session?.session]));
+      for (const [index, replay] of replays.entries()) {
+        const call = index === 0 ? "history" : "changes";
+        expect.soft(replay.filter(event => event.channel === decodeChannel.name), call).toHaveLength(2);
+        expect.soft(replay.some(event => event.channel === metadataParseChannel.name), call).toBe(true);
+        expect.soft(new Set(replay.map(event => event.session)), call).toEqual(new Set([null]));
+      }
       expect(new Set(live.map((event) => event.session))).toEqual(new Set([null]));
     } finally {
       channels.forEach((channel) => channel.unsubscribe(collect));

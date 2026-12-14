@@ -71,6 +71,12 @@ describe("transition record namespace enumeration", () => {
     }]);
   });
 
+  it("refuses a listed owner name that is not a slug even with valid parsed fields", () => {
+    const fields = record("origin");
+    expect(validateTransitionRecordEnumeration([{ filename: "Not Valid.json", record: { fields, content: writeLineageRecord(fields) } }]))
+      .toEqual({ status: "namespace-corrupt", filename: "Not Valid.json" });
+  });
+
   it.each([
     { label: "nested filename", overrides: { filename: "nested/origin.json" } },
     { label: "malformed filename", overrides: { filename: "Not Valid.json" } },

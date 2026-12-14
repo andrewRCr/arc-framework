@@ -10,15 +10,16 @@ import { parseRefTreeObject } from "./tree-content.js";
 import { refObjectFault } from "./object-fault.js";
 import { historicalMetadataFailure } from "./metadata.js";
 import type { StoreRefusal, StoreResult } from "../refusal.js";
-import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
+import { parseContentCheck } from "./content-check.js";
 
 const ProjectIdentitySchema = z.strictObject({ projectId: StoredUidSchema });
 
 /** Parse the exact backend-owned identity shape without normalizing its UUID spelling. */
 export function parseProjectIdentity(content: string, blob?: BatchObject): { projectId: string } | null {
-  if (contentParseChannel.hasSubscribers && blob) {
-    contentParseChannel.publish({ blobId: blob.oid, check: "project-identity", kept: false, session: blob.readSessionId ?? null } satisfies ContentParseEvent);
-  }
+  return parseContentCheck(blob, "project-identity", blob?.readMemo?.projectIdentities, () => decodeIdentity(content));
+}
+
+function decodeIdentity(content: string): { projectId: string } | null {
   try {
     const result = ProjectIdentitySchema.safeParse(JSON.parse(content));
     return result.success ? result.data : null;

@@ -32,15 +32,16 @@ export async function retiredHistoryHome(context: RefBackendContext, reference: 
     remedy: { text: `Pull ${home.ref} by name, then retry. If the remote no longer holds it, restore it from a clone holding the ref.` } } };
   const graph = await readHistoricalGraph(context, ["rev-list", tip, "--", `:(literal)${home.metadataPath}`], () => unavailableRefHistory(context, reference, home.ref, tips));
   if (graph.status === "refused") return graph;
+  const replay: RefBackendContext = { ...context, replayObjects: true };
   const queries = graph.result.trim().split("\n").filter(Boolean).map((revision) => `${revision}:${home.metadataPath}`);
-  const objects = await readBatchObjects(context, queries);
+  const objects = await readBatchObjects(replay, queries);
   for (const query of queries) {
     const metadata = parseRefMetadata(objects.get(query));
     if (!metadata?.slug) continue;
     const owner = OwnerIdentitySchema.parse({ ...reference.owner, name: metadata.slug });
     return { status: "ok", result: expandStoredPath({ ...reference, owner }, { registry: context.registry, history: true }) };
   }
-  return retiredHomeFallback(context, reference, home, tip, tips);
+  return retiredHomeFallback(replay, reference, home, tip, tips);
 }
 
 async function retiredHomeFallback(context: RefBackendContext, reference: RecordReference, home: StoredRecordHome,

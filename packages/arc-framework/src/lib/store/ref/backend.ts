@@ -31,6 +31,7 @@ import { withOperationIdentity as scoped } from "./operation-identity.js";
 import { readBatchObjects, readRefTips } from "./batch-read.js";
 import { readRefRepository } from "./repository.js";
 import { checkReadSessionLocation, checkPulledState, checkSameStoreLocation, readSessionMove } from "./session-movement.js";
+import { RefReadSessionMemo } from "./read-session-memo.js";
 
 /** Construct the backend with no commands, file reads, or resolved policy ports. */
 export function createRefBackend(ports: RefStorePorts): Store {
@@ -98,7 +99,7 @@ export async function openRefBackendReadSession(ports: RefStorePorts, prior?: Co
     const tipsWithHistory = await readRefTips(selected, { includeHistory: true });
     if (prior) checkPulledState(location, prior.tipsWithHistory, tipsWithHistory);
     const tips = new Map([...tipsWithHistory].filter(([ref]) => !ref.startsWith("refs/arc/history/")));
-    const readSession = { id: randomUUID(), tips, tipsWithHistory };
+    const readSession = { id: randomUUID(), tips, tipsWithHistory, memo: new RefReadSessionMemo() };
     const identity = Promise.resolve().then(() => selected.identity());
     // A read that needs identity reports its failure. Other reads can still use the capture.
     await identity.catch(() => undefined);

@@ -8,6 +8,7 @@ import type { RawGitExec } from "../../../src/lib/git/exec.js";
 import { createExecaGitExec } from "../../../src/lib/git/process-executor.js";
 import { createRawGitExec } from "../../../src/lib/io-context.js";
 import {
+  enumerateGitIndexTransitionRecords,
   enumerateGitTransitionRecords,
   queryGitTransitionDisposition,
 } from "../../../src/lib/work-unit/git-transition-record-enumeration.js";
@@ -144,6 +145,29 @@ describe("Git transition record enumeration", () => {
 
     await expect(enumerateGitTransitionRecords(createRawGitExec(root), "HEAD"))
       .resolves.toEqual({ status: "namespace-corrupt", filename: "bad.json" });
+  });
+
+  it("parses committed tree and staged index records from their own bytes", async () => {
+    const root = await mkdtemp(join(tmpdir(), "arc-transition-index-"));
+    roots.push(root);
+    const exec = createExecaGitExec();
+    const git = (args: string[]) => exec("git", args, { cwd: root });
+    await git(["init", "-b", "main"]);
+    await git(["config", "user.name", "ARC Test"]);
+    await git(["config", "user.email", "arc@example.test"]);
+    const directory = join(root, TRANSITION_RECORD_NAMESPACE), filename = join(directory, "origin.json");
+    await mkdir(directory, { recursive: true });
+    const committed = LineageRecordSchema.parse({ schemaVersion: 2, origin: { name: "origin" }, kind: "abandon", successors: [], incoming: [] });
+    const staged = LineageRecordSchema.parse({ ...committed, kind: "rename", successors: [{ name: "next" }] });
+    await writeFile(filename, writeLineageRecord(committed));
+    await git(["add", "."]);
+    await git(["commit", "-m", "Land a transition"]);
+    await writeFile(filename, writeLineageRecord(staged));
+    await git(["add", "."]);
+
+    const raw = createRawGitExec(root);
+    await expect.soft(enumerateGitTransitionRecords(raw, "HEAD")).resolves.toEqual({ status: "valid", groups: [{ origin: "origin", records: [committed] }] });
+    await expect.soft(enumerateGitIndexTransitionRecords(raw)).resolves.toEqual({ status: "valid", groups: [{ origin: "origin", records: [staged] }] });
   });
 
   it("returns the selected ref's transition answer across divergent histories", async () => {

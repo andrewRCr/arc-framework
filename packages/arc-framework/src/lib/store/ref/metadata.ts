@@ -10,6 +10,7 @@ import type { KindId } from "../catalog.js";
 import { StoredUidSchema } from "../identity.js";
 import type { BatchObject, RefTreeEntry } from "./batch-read.js";
 import { metadataParseChannel, type MetadataParseEvent } from "../diagnostics.js";
+import { freezeValueLike } from "./freeze-value.js";
 
 /** The supported metadata format, including retained primary facts and lineage names. */
 export const RefMetadataSchema = z.strictObject({
@@ -28,20 +29,29 @@ export type RefMetadata = z.infer<typeof RefMetadataSchema>;
 /** Establish usable metadata without assigning the caller's failure outcome. */
 export function parseRefMetadata(object: BatchObject | null | undefined, namespace?: string): RefMetadata | null {
   if (object?.type !== "blob") return null;
+  const memo = object.readMemo?.metadata;
+  let metadata = memo?.get(object.oid);
+  if (metadata === undefined) {
+    metadata = parseMetadataBlob(object);
+    if (memo && freezeValueLike(metadata)) memo.set(object.oid, metadata);
+  }
+  if (namespace && /^refs\/arc\/(?:history\/)?(?:work|cohort)\//u.test(namespace) && !metadata?.slug) return null;
+  return metadata;
+}
+
+function parseMetadataBlob(object: BatchObject): RefMetadata | null {
   if (metadataParseChannel.hasSubscribers) {
     metadataParseChannel.publish({ blobId: object.oid, session: object.readSessionId ?? null } satisfies MetadataParseEvent);
   }
   try {
     const canonical = canonicalize(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(object.bytes)));
     const parsed = RefMetadataSchema.safeParse(JSON.parse(canonical));
-    if (!parsed.success) return null;
-    if (namespace && /^refs\/arc\/(?:history\/)?(?:work|cohort)\//u.test(namespace) && !parsed.data.slug) return null;
-    return parsed.data;
+    return parsed.success ? parsed.data : null;
   } catch { return null; }
 }
 
-/** Parsed metadata and its acquired blob, when sourced from storage. */
-export interface RecordMetadata { metadata: RefMetadata; metadataObject?: BatchObject }
+/** Parsed metadata and the ID of its acquired blob, when sourced from storage. */
+export interface RecordMetadata { metadata: RefMetadata; metadataBlob?: string }
 
 /** Acquisition and decoding are separate facts, so callers can select the correct failure policy. */
 export type RefMetadataRead = { kind: "absent" } | { kind: "missing" } | { kind: "unparseable" }
@@ -59,7 +69,7 @@ export function readRefMetadata(namespace: string | undefined, source: RefTreeEn
   const object = "bytes" in source ? source : objects?.get(source.oid);
   if (object == null) return { kind: "missing" };
   const metadata = parseRefMetadata(object, namespace);
-  return metadata === null ? { kind: "unparseable" } : { kind: "parsed", metadata, metadataObject: object };
+  return metadata === null ? { kind: "unparseable" } : { kind: "parsed", metadata, metadataBlob: object.oid };
 }
 
 /** The kind a work-item primary handle names: the owner's recorded primary role, else the handle's own kind. */

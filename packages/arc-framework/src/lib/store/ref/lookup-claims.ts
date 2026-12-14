@@ -7,9 +7,8 @@ import type { RefBackendContext } from "./context.js";
 import type { RefLookupTree } from "./lookup.js";
 import { lookupPrimary } from "./lookup-primary.js";
 import { decodeReference } from "./codec.js";
-import type { BatchObject } from "./batch-read.js";
 import { readRefContent } from "./content-read.js";
-import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
+import { parseContentCheck } from "./content-check.js";
 import { refObjectFault } from "./object-fault.js";
 
 /** Match claims against the exact parsed token; partial Errands have no record. */
@@ -54,15 +53,13 @@ function storedClaimId(context: Pick<RefBackendContext, "registry">, tree: RefLo
   if (object?.type !== "blob") return undefined;
   const decoded = readRefContent(context.registry[reference.kind], object.bytes, object);
   if (!("content" in decoded)) return undefined;
-  const fields: unknown = decoded.fields ?? parseStoredClaim(decoded.content, object);
-  return typeof fields === "object" && fields !== null && "claimId" in fields ? fields.claimId : undefined;
+  return decoded.fields == null
+    ? parseContentCheck(object, "claim-id", object.readMemo?.claimIds, () => claimId(JSON.parse(decoded.content) as unknown))
+    : claimId(decoded.fields);
 }
 
-function parseStoredClaim(content: string, object: BatchObject): unknown {
-  if (contentParseChannel.hasSubscribers) {
-    contentParseChannel.publish({ blobId: object.oid, check: "claim-id", kept: false, session: object.readSessionId ?? null } satisfies ContentParseEvent);
-  }
-  return JSON.parse(content) as unknown;
+function claimId(fields: unknown): unknown {
+  return typeof fields === "object" && fields !== null && "claimId" in fields ? fields.claimId : undefined;
 }
 
 /** Required claim bytes cannot establish absence while the captured blob is unavailable. */
