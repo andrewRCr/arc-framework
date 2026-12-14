@@ -1,6 +1,7 @@
 /** Git-compatible manifest trees naming the current tips of registered state refs. */
 
 import { restartOnVanishedStore } from "./repository.js";
+import { checkReadSessionLocation } from "./session-movement.js";
 import { hashObjectTree, writeObjectTrees } from "./object-trees.js";
 import { join } from "node:path";
 import { updateStoreRefTransaction } from "./ref-transaction.js";
@@ -90,7 +91,7 @@ export async function saveCapturedManifest(context: RefBackendContext, tips: Rea
     try { return await session.retainedVersion; }
     catch { /* The call that started the attempt gets the failure. Waiters can retry. */ }
   }
-  session.retainedVersion = persistCapturedManifest(context, session.tips).catch((error: unknown) => {
+  session.retainedVersion = checkReadSessionLocation(context).then(() => persistCapturedManifest(context, session.tips)).catch((error: unknown) => {
     session.retainedVersion = undefined;
     throw error;
   });

@@ -2,6 +2,7 @@
 import type { Store } from "./contract.js";
 import type { StoreResult } from "./refusal.js";
 import { pullHistoryForRetry } from "./pull-consumption.js";
+import { storeMovedRefusalFrom } from "./refusal-error.js";
 
 const retrying = new WeakSet<Store>();
 
@@ -19,7 +20,14 @@ export function retryEndedItemHistory(store: Store, writeNotice?: (line: string)
     if (result.status === "ok" || result.refusal.code !== "state-unresolvable" || result.refusal.historyRefs.length === 0) {
       return result;
     }
-    return await pullHistoryForRetry(store, result.refusal.historyRefs, writeNotice) ? operation() : result;
+    let pulled: boolean;
+    try { pulled = await pullHistoryForRetry(store, result.refusal.historyRefs, writeNotice); }
+    catch (error) {
+      const refusal = storeMovedRefusalFrom(error);
+      if (!refusal) throw error;
+      return { status: "refused", refusal };
+    }
+    return pulled ? operation() : result;
   };
   const wrapped: Store = {
     capabilities: store.capabilities,

@@ -4,6 +4,9 @@ import type { Store, ReadOnlyStore } from "./contract.js";
 import type { StoreConflictInput, StoreConflictResult, StoreCreationDesignationResult, StoreMigrateInput, StoreMigrateResult,
   StoreRemoteInput, StoreRemoteResult } from "./commands.js";
 import type { StorePorts, RefStorePorts } from "./ports.js";
+import { createCommandStore, type CommandReadSession } from "./handle-sessions.js";
+import type { StoreSyncPort } from "./operational-sync.js";
+import type { StoreMovedRefusal } from "./refusal.js";
 import { withFanOut } from "./projection/with-fan-out.js";
 import { createProjectionFanOutDependencies } from "./projection/fan-out-binding.js";
 import { recordComposedStoreCapability } from "./projection/process-state.js";
@@ -30,33 +33,22 @@ export function selectStore(ports: StorePorts, environment: Readonly<Record<stri
 /** A command's store and the lifetime of its captured reads. */
 export interface StoreHandle {
   readonly store: Store;
-  readonly close: () => Promise<void>;
+  /** End the command's reads and report a move in place of its composed results. */
+  readonly close: () => Promise<StoreMovedRefusal | undefined>;
+  /** Wrap a sync port that operates on the live store. */
+  readonly wrapSync: (sync: StoreSyncPort) => StoreSyncPort;
 }
 
 /** Compose a store whose first read opens a snapshot for the command. */
 export function createStoreHandle(ports: StorePorts): StoreHandle {
   const { store, openReadSession } = selectStoreBinding(ports, process.env);
   const live = withFanOut(store, createProjectionFanOutDependencies(ports.checkoutRoot));
-  let opened: Promise<StoreHandle | undefined> | undefined;
-  let closing: Promise<void> | undefined;
-  const reader = async (): Promise<Store> => {
-    if (closing) throw new Error("The store handle is closed.");
-    return (await (opened ??= openReadSession?.()))?.store ?? live;
-  };
-  return {
-    store: {
-      ...readOperations({ stateOffBranch: live.capabilities.stateOffBranch, batchedReads: false }, reader),
-      write: (input) => live.write(input), batch: (input) => live.batch(input),
-      pull: (input) => live.pull(input), maintain: () => live.maintain(),
-      push: () => { throw new Error("The store handle cannot push."); },
-    },
-    close: () => closing ??= opened?.then((session) => session?.close(), () => undefined) ?? Promise.resolve(),
-  };
+  return createCommandStore(live, openReadSession);
 }
 
 interface StoreBinding {
   store: Store;
-  openReadSession?: () => Promise<StoreHandle | undefined>;
+  openReadSession?: (prior?: CommandReadSession) => Promise<CommandReadSession | undefined>;
 }
 
 function selectStoreBinding(ports: StorePorts, environment: Readonly<Record<string, string | undefined>>): StoreBinding {
@@ -72,11 +64,11 @@ function selectStoreBinding(ports: StorePorts, environment: Readonly<Record<stri
     const { createRefBackend } = await import("./ref/backend.js");
     return createRefBackend(selected);
   });
-  return { store, openReadSession: async () => {
+  return { store, openReadSession: async (prior) => {
     const selected = await selectRef();
     if ("code" in selected) return undefined;
     const { openRefBackendReadSession } = await import("./ref/backend.js");
-    return openRefBackendReadSession(selected);
+    return openRefBackendReadSession(selected, prior);
   } };
 }
 

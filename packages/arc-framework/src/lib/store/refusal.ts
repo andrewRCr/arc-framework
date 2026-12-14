@@ -36,6 +36,10 @@ const common = { condition: z.string().trim().min(1), remedy: RemedySchema };
 const recoverable = { ...common, class: z.literal("recoverable") };
 const terminal = { ...common, class: z.literal("terminal") };
 
+/** A command can retry after selecting the store and taking a fresh capture. */
+export const StoreMovedRefusalSchema = z.strictObject({ code: z.literal("store-moved"), ...recoverable, store: z.string().min(1) });
+export type StoreMovedRefusal = z.infer<typeof StoreMovedRefusalSchema>;
+
 /** Failure classes shared by sync and interim transient writes. */
 export const PublishFailureSchema = z.discriminatedUnion("code", [
   z.strictObject({ code: z.literal("retries-exhausted"), ...recoverable, retryCount: z.number().int().nonnegative(), waitedMs: z.number().nonnegative() }),
@@ -62,6 +66,7 @@ export const LocalRefusalSchema = z.discriminatedUnion("code", [
   z.strictObject({ code: z.literal("namespace-corrupt"), ...terminal, namespace: z.string().min(1) }),
   z.strictObject({ code: z.literal("checkout-not-writable"), ...recoverable, checkout: z.string().min(1) }),
   z.strictObject({ code: z.literal("store-imported"), ...recoverable }),
+  StoreMovedRefusalSchema,
   z.strictObject({ code: z.literal("tracked-state"), ...recoverable, roots: z.array(z.string().min(1)).min(1) }),
   z.strictObject({ code: z.literal("unsupported"), ...common, class: z.enum(["recoverable", "terminal"]), case: z.enum(Object.keys(UNSUPPORTED_CASES) as [UnsupportedCase, ...UnsupportedCase[]]) })
     .refine((value) => value.class === UNSUPPORTED_CASES[value.case], "Class must match the unsupported case"),

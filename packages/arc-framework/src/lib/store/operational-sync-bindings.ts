@@ -4,6 +4,7 @@ import type { PullResult, MaintainResult } from "./operational-sync.js";
 import type { PullResult as StorePullResult, SyncState } from "./sync.js";
 import type { Remedy } from "./refusal.js";
 import { HistoryRefSchema } from "./refusal.js";
+import { StoreRefusalError } from "./refusal-error.js";
 
 interface Issue { condition: string; remedy: Remedy }
 type ReportedState = Exclude<SyncState, { status: "no-remote" }>;
@@ -11,6 +12,7 @@ type ReportedState = Exclude<SyncState, { status: "no-remote" }>;
 /** Pull through the exact selected store, forwarding only the history names the caller supplied. */
 export async function pullSelectedStore(store: Pick<Store, "pull">, refs?: readonly string[]): Promise<PullResult> {
   const pulled = await store.pull(refs === undefined ? undefined : { history: refs.map(ref => HistoryRefSchema.parse(ref)) });
+  if (pulled.status === "refused" && pulled.refusal.code === "store-moved") throw new StoreRefusalError(pulled.refusal, true);
   if (pulled.status === "refused") return { status: pulled.refusal.code === "unreachable" ? "unreachable" : "incomplete",
     condition: pulled.refusal.condition, remedy: pulled.refusal.remedy };
   return projectPull(pulled.result);

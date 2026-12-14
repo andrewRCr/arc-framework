@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import { resolveArcPath } from "../../src/lib/layout/index.js";
+import type { Store } from "../../src/lib/store/contract.js";
 import { createStore, createStoreHandle } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { RecordReferenceSchema, StateVersionSchema } from "../../src/lib/store/identity.js";
@@ -126,4 +127,91 @@ it("rejects a push through the handle without starting Git", async () => {
     await handle.close();
   }
   await expect(readFile(path, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+async function seedWriteBasis(store: Store) {
+  const written = success(await store.write({ action: "put", expected: null, reference, content,
+    placement: { kind: "active" }, provenance: { verb: "test-read", lifecycleAction: "update" } }));
+  if (written.version === undefined) throw new Error("The stored work item has no version");
+  return { ...written, version: written.version };
+}
+
+function gate() {
+  let release!: () => void;
+  const promise = new Promise<void>(resolve => { release = resolve; });
+  return { promise, release };
+}
+
+it("reads its own write after the live write settles", async () => {
+  const f = await fixture();
+  const written = await seedWriteBasis(f.store);
+  const handle = createStoreHandle(f.ports);
+  const read = () => handle.store.read({ reference: written.reference });
+  try {
+    expect(success(await read()).content).toBe(content);
+    const changed = content + "\nWritten through the handle.\n";
+    const writing = handle.store.write({ action: "put", expected: written.version, reference: written.reference, content: changed,
+      placement: { kind: "active" }, provenance: { verb: "test-read", lifecycleAction: "update" } });
+    const reading = read();
+    success(await writing);
+    expect(success(await reading).content).toBe(changed);
+  } finally { await handle.close(); }
+});
+
+it("opens a fresh session after a refused write", async () => {
+  const f = await fixture();
+  const written = await seedWriteBasis(f.store);
+  const handle = createStoreHandle(f.ports);
+  const read = () => handle.store.read({ reference: written.reference });
+  const update = { action: "put", expected: written.version, reference: written.reference, content: content + "\nNew state.\n",
+    placement: { kind: "active" }, provenance: { verb: "test-read", lifecycleAction: "update" } } as const;
+  try {
+    expect(success(await read()).content).toBe(content);
+    success(await f.store.write(update));
+    expect(await handle.store.write(update)).toMatchObject({ status: "refused", refusal: { code: "version-conflict" } });
+    expect(success(await read()).content).toBe(update.content);
+  } finally { await handle.close(); }
+});
+
+it("opens a fresh session after a thrown write", async () => {
+  const f = await fixture();
+  const written = await seedWriteBasis(f.store);
+  const failure = new Error("Cannot write a commit");
+  const handle = createStoreHandle({ ...f.ports, exec: async (command, args, options) => {
+    if (args.includes("commit-tree")) throw failure;
+    return f.ports.exec(command, args, options);
+  } });
+  const read = () => handle.store.read({ reference: written.reference });
+  const update = { action: "put", expected: written.version, reference: written.reference, content: content + "\nNew state.\n",
+    placement: { kind: "active" }, provenance: { verb: "test-read", lifecycleAction: "update" } } as const;
+  try {
+    expect(success(await read()).content).toBe(content);
+    const advanced = success(await f.store.write(update));
+    if (advanced.version === undefined) throw new Error("The updated work item has no version");
+    await expect(handle.store.write({ ...update, expected: advanced.version, content })).rejects.toBe(failure);
+    expect(success(await read()).content).toBe(update.content);
+  } finally { await handle.close(); }
+});
+
+it("finishes an in-flight read on the snapshot that the write ended", async () => {
+  const f = await fixture();
+  const written = await seedWriteBasis(f.store);
+  const started = gate(), release = gate();
+  const handle = createStoreHandle({ ...f.ports, exec: async (command, args, options) => {
+    if (args.includes("rev-list") && args.includes("--full-history")) {
+      started.release();
+      await release.promise;
+    }
+    return f.ports.exec(command, args, options);
+  } });
+  const reading = handle.store.history({ reference: written.reference });
+  try {
+    await started.promise;
+    const changed = content + "\nNew state.\n";
+    success(await handle.store.write({ action: "put", expected: written.version, reference: written.reference, content: changed,
+      placement: { kind: "active" }, provenance: { verb: "test-read", lifecycleAction: "update" } }));
+    release.release();
+    expect(success(await reading).map(entry => entry.content)).toEqual([content]);
+    expect(success(await handle.store.read({ reference: written.reference })).content).toBe(changed);
+  } finally { release.release(); await handle.close(); }
 });

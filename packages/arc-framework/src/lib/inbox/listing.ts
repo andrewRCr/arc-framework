@@ -16,22 +16,22 @@ import { inboxListStep } from "../store/pre-flip-steps.js";
  * @returns Versioned rows or a repairable refusal.
  */
 export async function listInbox(input: { list: string; target?: string }, context: InboxContext): Promise<InboxResult> {
-  if (!context.store.capabilities.stateOffBranch) return refused(input.list, failure("unsupported", "arc inbox requires stateOffBranch capability.", inboxListStep(input.list, input.target)).refusal);
-  if (!SlugSchema.safeParse(context.identity).success) return refused(input.list, failure("identity-missing", "A valid ARC identity is required to read inbox receipts.", "Configure your ARC identity, then retry.").refusal);
-  if (input.target !== undefined && !SlugSchema.safeParse(input.target).success) return refused(input.list,
+  if (!context.store.capabilities.stateOffBranch) return refuseInboxListing(input.list, failure("unsupported", "arc inbox requires stateOffBranch capability.", inboxListStep(input.list, input.target)).refusal);
+  if (!SlugSchema.safeParse(context.identity).success) return refuseInboxListing(input.list, failure("identity-missing", "A valid ARC identity is required to read inbox receipts.", "Configure your ARC identity, then retry.").refusal);
+  if (input.target !== undefined && !SlugSchema.safeParse(input.target).success) return refuseInboxListing(input.list,
     failure("invalid-input", "The target must be a design-unit slug.",
       "Use arc inbox personal --target <slug>.").refusal);
-  if (input.target !== undefined && input.list !== "personal") return refused(input.list,
+  if (input.target !== undefined && input.list !== "personal") return refuseInboxListing(input.list,
     failure("invalid-input", "Only the personal inbox carries design-unit capture targets.",
       "Use arc inbox personal --target <slug>.").refusal);
   const resolved = await resolveEntryList(input.list, context);
-  if (resolved.status === "refused") return refused(input.list, resolved.refusal);
+  if (resolved.status === "refused") return refuseInboxListing(input.list, resolved.refusal);
   const rows = rowsInList(resolved.result);
-  if (rows.status === "refused") return refused(input.list, rows.refusal);
+  if (rows.status === "refused") return refuseInboxListing(input.list, rows.refusal);
   const marked = await markSurvivors(rows.result, resolved.result, context);
-  if (marked.status === "refused") return refused(input.list, marked.refusal);
+  if (marked.status === "refused") return refuseInboxListing(input.list, marked.refusal);
   const selected = filterTarget(marked.result, resolved.result, input.target);
-  if (selected.status === "refused") return refused(input.list, selected.refusal);
+  if (selected.status === "refused") return refuseInboxListing(input.list, selected.refusal);
   return { schemaVersion: 1, mode: "inbox", state: input.target === undefined ? "listed" : selected.result.length ? "named" : "clear", list: input.list,
     ...(input.target === undefined ? {} : { target: input.target }), entries: selected.result,
     ...inboundFigures(resolved.result, rows.result, context),
@@ -70,7 +70,8 @@ function inboundFigures(list: ResolvedEntryList, rows: InboxRow[], context: Inbo
   return { pending, ...(backlog && rows.length ? { retriage: { text: `Re-triage ${list.selector}: ${pending.count} inbound entries, oldest ${pending.oldestDate ?? "unknown date"}.` } } : {}) };
 }
 
-function refused(list: string, refusal: InboxRefusal): InboxResult {
+/** Render a refused listing with its original store evidence when available. */
+export function refuseInboxListing(list: string, refusal: InboxRefusal): InboxResult {
   return { schemaVersion: 1, mode: "inbox", state: "refused", list, code: refusal.code, reason: refusal.condition, remedy: refusal.remedy,
     ...(refusal.provenance === undefined ? {} : { provenance: refusal.provenance }) };
 }

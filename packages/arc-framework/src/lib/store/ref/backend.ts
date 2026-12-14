@@ -6,9 +6,10 @@ import type { z } from "zod";
 import type { StoreConflictInput, StoreConflictResult, StoreCreationDesignationResult, StoreMigrateInput, StoreMigrateResult,
   StoreRemoteInput, StoreRemoteResult } from "../commands.js";
 import type { Store, ReadOnlyStore } from "../contract.js";
-import type { StoreHandle } from "../create.js";
+import type { CommandReadSession } from "../handle-sessions.js";
 import type { RefStorePorts } from "../ports.js";
 import type { StoreResult } from "../refusal.js";
+import { StoreRefusalError } from "../refusal-error.js";
 import { PullInputSchema, PushInputSchema } from "../sync.js";
 import { createRefBackendContext, type RefBackendContext } from "./context.js";
 import { refStateVersion } from "./manifest.js";
@@ -29,6 +30,7 @@ import { maintainRefStore } from "./maintain.js";
 import { withOperationIdentity as scoped } from "./operation-identity.js";
 import { readBatchObjects, readRefTips } from "./batch-read.js";
 import { readRefRepository } from "./repository.js";
+import { checkReadSessionLocation, checkPulledState, checkSameStoreLocation, readSessionMove } from "./session-movement.js";
 
 /** Construct the backend with no commands, file reads, or resolved policy ports. */
 export function createRefBackend(ports: RefStorePorts): Store {
@@ -72,34 +74,45 @@ export function createRefReadSourceBackend(ports: RefStorePorts, remote: string)
 export async function withRefBackendReadSession<T>(ports: RefStorePorts, read: (store: Store) => Promise<T>): Promise<T> {
   const session = await openRefBackendReadSession(ports);
   let result: T;
-  try { result = await read(session.store); }
+  try {
+    result = await read(session.store);
+    await session.checkLocation();
+  }
   catch (error) { await session.close().catch(() => undefined); throw error; }
   await session.close();
   return result;
 }
 
 /** Capture the ref store and let its caller own the reader's lifetime. */
-export async function openRefBackendReadSession(ports: RefStorePorts): Promise<StoreHandle> {
+export async function openRefBackendReadSession(ports: RefStorePorts, prior?: CommandReadSession): Promise<CommandReadSession> {
   const scope = new RefOperationScope();
   const close = () => scope.batchReader.close();
+  let bound: RefBackendContext | undefined;
   try {
     const context = scope.bind(createRefBackendContext(ports));
-    const bound = await readRefRepository(context);
-    const tipsWithHistory = await readRefTips(bound, { includeHistory: true });
+    const selected = await readRefRepository(context);
+    bound = selected;
+    const location = selected.repository;
+    if (!location) throw new Error("A read session has no selected repository.");
+    if (prior) checkSameStoreLocation(prior.location, location);
+    const tipsWithHistory = await readRefTips(selected, { includeHistory: true });
+    if (prior) checkPulledState(location, prior.tipsWithHistory, tipsWithHistory);
     const tips = new Map([...tipsWithHistory].filter(([ref]) => !ref.startsWith("refs/arc/history/")));
     const readSession = { id: randomUUID(), tips, tipsWithHistory };
-    const identity = Promise.resolve().then(() => bound.identity());
+    const identity = Promise.resolve().then(() => selected.identity());
     // A read that needs identity reports its failure. Other reads can still use the capture.
     await identity.catch(() => undefined);
     // A namespace prefix cannot name an object. Open the reader even for an empty store.
-    await readBatchObjects(bound, ["refs/arc/"]);
+    await readBatchObjects(selected, ["refs/arc/"]);
     const store: Store = {
-      ...refReadOperations({ ...bound, readSession, identity: () => identity }),
+      ...refReadOperations({ ...selected, readSession, identity: () => identity }),
       write: refuseWrite, batch: refuseWrite, push: refuseWrite, pull: refuseWrite, maintain: refuseWrite,
     };
-    return { store, close };
+    return { store, close, location, tipsWithHistory, checkLocation: () => checkReadSessionLocation(selected) };
   } catch (error) {
     await close().catch(() => undefined);
+    const moved = bound ? await readSessionMove(bound, error) : undefined;
+    if (moved) throw new StoreRefusalError(moved, true);
     throw error;
   }
 }
@@ -110,20 +123,29 @@ function refuseWrite(): never {
 
 function refReadOperations(context: RefBackendContext,
   operations = createRefReadCoordinator(context)): Omit<ReadOnlyStore, "readMany" | "lookupSlugs"> {
+  const read = <T>(operation: (reader: RefBackendContext) => Promise<StoreResult<T>>): Promise<StoreResult<T>> =>
+    operations.read(async reader => {
+      try { return await operation(scoped(reader)); }
+      catch (error) {
+        const refusal = reader.readSession ? await readSessionMove(reader, error) : undefined;
+        if (refusal) return { status: "refused", refusal };
+        throw error;
+      }
+    });
   return {
     capabilities: { stateOffBranch: true },
-    read: (input) => operations.read((reader) => input.asOf ? readSnapshotRecord(scoped(reader), input) : readRefRecord(scoped(reader), input)),
-    list: (input) => operations.read((reader) => input.asOf ? listSnapshotRecords(scoped(reader), input) : listRefRecords(scoped(reader), input)),
-    version: () => operations.read(async (reader) => {
-      try { return { status: "ok", result: await refStateVersion(scoped(reader)) }; }
+    read: (input) => read((reader) => input.asOf ? readSnapshotRecord(reader, input) : readRefRecord(reader, input)),
+    list: (input) => read((reader) => input.asOf ? listSnapshotRecords(reader, input) : listRefRecords(reader, input)),
+    version: () => read(async (reader) => {
+      try { return { status: "ok", result: await refStateVersion(reader) }; }
       catch (error) {
         if (error instanceof RefGitLockError) return { status: "refused", refusal: refGitLockRefusal(error) };
         throw error;
       }
     }),
-    history: (input) => operations.read((reader) => historyRefRecord(scoped(reader), input)),
-    changes: (input) => operations.read((reader) => changesRefRecords(scoped(reader), input)),
-    lookup: (input) => operations.read((reader) => lookupRefRecord(scoped(reader), input)),
+    history: (input) => read((reader) => historyRefRecord(reader, input)),
+    changes: (input) => read((reader) => changesRefRecords(reader, input)),
+    lookup: (input) => read((reader) => lookupRefRecord(reader, input)),
   };
 }
 

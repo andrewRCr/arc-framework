@@ -1,0 +1,172 @@
+/** Own the snapshots and write barriers for one operational store handle. */
+import type { Store } from "./contract.js";
+import type { StoreHandle } from "./create.js";
+import type { StoreMovedRefusal, StoreResult } from "./refusal.js";
+import { StoreRefusalError, storeMovedRefusalFrom } from "./refusal-error.js";
+
+/** The physical selection the session opened on. */
+export interface StoreReadLocation { readonly commonDir: string; readonly gitDir: string | null }
+
+/** One owned reader and its captured view. */
+export interface CommandReadSession {
+  readonly store: Store;
+  readonly close: () => Promise<void>;
+  readonly checkLocation: () => Promise<void>;
+  readonly location: StoreReadLocation;
+  readonly tipsWithHistory: ReadonlyMap<string, string>;
+}
+
+type OpenSession = (prior?: CommandReadSession) => Promise<CommandReadSession | undefined>;
+
+interface SessionSlot {
+  opened?: Promise<CommandReadSession | undefined>;
+  reads: Set<Promise<unknown>>;
+}
+
+/** Give each read the session current when it starts, retaining that session until its reads finish. */
+export function createCommandStore(live: Store, openSession?: OpenSession): StoreHandle {
+  const sessions = new CommandStoreSessions(live, openSession);
+  return {
+    store: {
+      capabilities: live.capabilities,
+      read: input => sessions.read(store => store.read(input)),
+      list: input => sessions.read(store => store.list(input)),
+      version: () => sessions.read(store => store.version()),
+      history: input => sessions.read(store => store.history(input)),
+      changes: input => sessions.read(store => store.changes(input)),
+      lookup: input => sessions.read(store => store.lookup(input)),
+      write: input => sessions.storeChange(() => live.write(input)),
+      batch: input => sessions.storeChange(() => live.batch(input)),
+      pull: input => sessions.storeChange(() => live.pull(input), true),
+      maintain: () => live.maintain(),
+      push: () => { throw new Error("The store handle cannot push."); },
+    },
+    close: () => sessions.close(),
+    wrapSync: sync => ({
+      pull: refs => sessions.change(() => sync.pull(refs), true),
+      maintain: () => sync.maintain(),
+      historyRefs: refusal => sync.historyRefs(refusal),
+    }),
+  };
+}
+
+class CommandStoreSessions {
+  private current: SessionSlot = { reads: new Set() };
+  private barrier = Promise.resolve();
+  private closing?: ReturnType<StoreHandle["close"]>;
+  private readonly retired: Promise<void>[] = [];
+  private moved?: StoreMovedRefusal;
+
+  constructor(private readonly live: Store, private readonly openSession?: OpenSession) {}
+
+  read<T>(operation: (store: Store) => Promise<StoreResult<T>>): Promise<StoreResult<T>> {
+    if (this.closing) return Promise.reject(new Error("The store handle is closed."));
+    const slot = this.current;
+    const opened = slot.opened ??= this.rememberThrownMove(this.barrier.then(() => {
+      this.checkForMove();
+      return this.openSession?.();
+    }));
+    const result = this.refuseMoved(opened.then(session => {
+      this.checkForMove();
+      return operation(session?.store ?? this.live);
+    }));
+    slot.reads.add(result);
+    const done = () => { slot.reads.delete(result); };
+    void result.then(done, done);
+    return result;
+  }
+
+  storeChange<T>(operation: () => Promise<StoreResult<T>>, pull = false): Promise<StoreResult<T>> {
+    return this.refuseMoved(this.change(operation, pull));
+  }
+
+  change<T>(operation: () => Promise<T>, pull: boolean): Promise<T> {
+    if (this.closing) return Promise.reject(new Error("The store handle is closed."));
+    const ended = this.current;
+    const cleanup = closeSlot(ended);
+    this.retired.push(cleanup);
+    void cleanup.catch(() => undefined);
+    const next: SessionSlot = { reads: new Set() };
+    this.current = next;
+
+    const ready = this.barrier.then(() => this.endBeforeChange(ended));
+    const result = ready.then(operation);
+    const completed = pull && ended.opened ? this.recaptureAfterPull(next, ready, result) : result;
+    const observed = this.rememberThrownMove(completed);
+    this.barrier = settled(observed);
+    return observed;
+  }
+
+  close(): ReturnType<StoreHandle["close"]> {
+    return this.closing ??= this.finish();
+  }
+
+  private async endBeforeChange(slot: SessionSlot): Promise<CommandReadSession | undefined> {
+    const session = await openedSession(slot);
+    this.checkForMove();
+    await session?.checkLocation();
+    return session;
+  }
+
+  private recaptureAfterPull<T>(next: SessionSlot, ready: Promise<CommandReadSession | undefined>, result: Promise<T>): Promise<T> {
+    const pulled = settled(result);
+    next.opened = this.rememberThrownMove(ready.then(async prior => {
+      await pulled;
+      this.checkForMove();
+      return this.openSession?.(prior);
+    }));
+    return next.opened.then(() => result);
+  }
+
+  private async finish(): ReturnType<StoreHandle["close"]> {
+    await this.barrier;
+    const checked = this.rememberThrownMove(this.checkEnd(this.current));
+    const results = await Promise.allSettled([checked, closeSlot(this.current), ...this.retired]);
+    if (this.moved) return this.moved;
+    const failure = results.find(result => result.status === "rejected");
+    if (failure) throw failure.reason;
+  }
+
+  private async checkEnd(slot: SessionSlot): Promise<void> {
+    await Promise.allSettled(slot.reads);
+    if (this.moved) return;
+    await (await openedSession(slot))?.checkLocation();
+  }
+
+  private checkForMove(): void {
+    if (this.moved) throw new StoreRefusalError(this.moved, true);
+  }
+
+  private async rememberThrownMove<T>(pending: Promise<T>): Promise<T> {
+    try { return await pending; }
+    catch (error) {
+      this.moved ??= storeMovedRefusalFrom(error);
+      throw error;
+    }
+  }
+
+  private async refuseMoved<T>(pending: Promise<StoreResult<T>>): Promise<StoreResult<T>> {
+    try {
+      const result = await pending;
+      if (result.status === "refused" && result.refusal.code === "store-moved") this.moved ??= result.refusal;
+      return result;
+    } catch (error) {
+      const refusal = storeMovedRefusalFrom(error);
+      if (!refusal) throw error;
+      return { status: "refused", refusal: this.moved ??= refusal };
+    }
+  }
+}
+
+function settled(result: Promise<unknown>): Promise<void> {
+  return result.then(() => undefined, () => undefined);
+}
+
+async function openedSession(slot: SessionSlot): Promise<CommandReadSession | undefined> {
+  return slot.opened?.catch(() => undefined);
+}
+
+async function closeSlot(slot: SessionSlot): Promise<void> {
+  await Promise.allSettled(slot.reads);
+  await (await openedSession(slot))?.close();
+}

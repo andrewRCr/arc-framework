@@ -1,5 +1,6 @@
 /** Read saved operational history with one narrowly named synchronization retry. */
 import type { StoreResult, StoreRefusal } from "../store/refusal.js";
+import { storeMovedRefusalFrom } from "../store/refusal-error.js";
 import { createStoreSyncPort, type StoreSyncPort } from "../store/operational-sync.js";
 import { consumePull, writePullNotices } from "../store/pull-consumption.js";
 
@@ -40,5 +41,9 @@ async function requireHistoryPull(sync: StoreSyncPort, refs: readonly string[], 
 }
 async function pullHistory(sync: StoreSyncPort, refs: readonly string[], refusal: StoreRefusal) {
   try { return await sync.pull(refs); }
-  catch (error) { throw new Error(`${refusal.condition} ${error instanceof Error ? error.message : String(error)} ${refusal.remedy.text}`, { cause: error }); }
+  catch (error) {
+    const moved = storeMovedRefusalFrom(error);
+    if (moved) throw new StateHistoryRefusal(moved);
+    throw new Error(`${refusal.condition} ${error instanceof Error ? error.message : String(error)} ${refusal.remedy.text}`, { cause: error });
+  }
 }

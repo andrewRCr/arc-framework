@@ -1,5 +1,5 @@
 /** A store refusal carried whole through code that reports failure by throwing. */
-import type { StoreRefusal } from "./refusal.js";
+import { StoreMovedRefusalSchema, type StoreMovedRefusal, type StoreRefusal } from "./refusal.js";
 
 /** Throw a refusal with its class, code, and remedy intact; its message is the condition and remedy text. */
 export class StoreRefusalError extends Error {
@@ -16,4 +16,10 @@ export class StoreRefusalError extends Error {
 /** Whether an error is an off-branch store's refusal, which a command reports whole rather than rewrapping. */
 export function isOffBranchStoreRefusal(error: unknown): error is StoreRefusalError {
   return error instanceof StoreRefusalError && error.offBranch;
+}
+
+/** Recover the structured move from a throwing store boundary. */
+export function storeMovedRefusalFrom(error: unknown): StoreMovedRefusal | undefined {
+  if (!(error instanceof Error) || !("refusal" in error)) return undefined;
+  return StoreMovedRefusalSchema.safeParse(error.refusal).data;
 }

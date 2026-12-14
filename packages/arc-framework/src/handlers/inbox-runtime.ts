@@ -1,6 +1,6 @@
 /** Production and injected I/O binding shared by store-backed inbox and queue adapters. */
 import { readFile } from "node:fs/promises";
-import { createStore, createStoreHandle, createDefaultStorePorts, type Store } from "../lib/store/index.js";
+import { createStore, createStoreHandle, createDefaultStorePorts, type Store, type StoreHandle } from "../lib/store/index.js";
 import { resolveIdentity } from "../lib/git/index.js";
 import { SlugSchema, type Slug } from "../lib/kernel/schema/slug.js";
 import { createGitExec } from "../lib/io-context.js";
@@ -23,7 +23,7 @@ export interface InboxHandlerPorts {
 }
 
 interface OpenInboxContext extends InboxContext {
-  close?: () => Promise<void>;
+  close?: StoreHandle["close"];
 }
 /** Default output preserves the CLI's machine/human streams and exit status.
  * @param ports - Optional sink.
