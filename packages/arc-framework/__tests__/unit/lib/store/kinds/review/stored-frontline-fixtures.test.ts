@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
+import { localOutcome } from "../../../../../fixtures/review-outcome.js";
 import {
   bothLanesReplayV1, bothLanesReplayV2, frontlinePolicyBoundaryV1, frontlineResolverBoundaryV1,
   frontlineResolverBoundaryV2, frontlineRespondBoundaryV1, frontlineRespondBoundaryV2,
@@ -26,6 +27,38 @@ import { readIntegrationCheckpointComposition } from "../../../../../../src/scri
 import { ReviewInFlightRecordSchema } from "../../../../../../src/scripts/review-gate/core/in-flight-state-schema.js";
 import { ReviewOperationStateSchema } from "../../../../../../src/scripts/review-gate/core/operation-state-schema.js";
 import { decodePrePublicationReplay } from "../../../../../../src/scripts/review-gate/policy/pre-publication-replay.js";
+import { ReviewPolicyCommandRequestSchema } from
+  "../../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
+
+const savedRoutingReasons = [
+  "frontline-inactive", "frontline-policy-skip", "frontline-policy-offer", "frontline-policy-attempt",
+  "invocation-force", "invocation-skip", "source-invocation", "source-developer", "source-project", "source-unbound",
+] as const;
+
+function responseWithSavedReason(reason: typeof savedRoutingReasons[number]) {
+  const record = frontlineActiveStandardEvidence.expected;
+  const request = record.responsePolicyRequest;
+  return { ...record, responsePolicyRequest: {
+    ...request, standardReview: { ...request.standardReview, reasons: [...request.standardReview.reasons, reason] },
+  } };
+}
+
+it.each(savedRoutingReasons)("reads approved evidence whose policy carries %s", reason => {
+  const record = responseWithSavedReason(reason);
+  expect(decodeReviewEvidence(JSON.stringify(record))).toStrictEqual({ success: true, data: record });
+});
+
+it.each(savedRoutingReasons)("reads an outcome whose requirement carries %s", reason => {
+  const outcome = localOutcome({ reasons: ["sensitive-change-set", reason] });
+  const stored = JSON.stringify(outcome);
+  const result = decodeReviewOutcome(stored);
+  expect(result).toMatchObject({ success: true, data: { requirement: outcome.requirement } });
+});
+
+it.each(savedRoutingReasons)("parses a live policy request repeating %s", reason => {
+  const { responsePolicyRequest } = responseWithSavedReason(reason);
+  expect(ReviewPolicyCommandRequestSchema.parse(responsePolicyRequest)).toStrictEqual(responsePolicyRequest);
+});
 
 it("reads stored frontline records with their saved values and refuses an uncounted terminal pass", async () => {
   for (const [name, { bytes, expected }] of Object.entries({ frontlineCleanOutcome, frontlineFailedOutcome })) {

@@ -49,6 +49,7 @@ import { projectHostedFinding } from "../../src/scripts/review-gate/hosted/await
 import { createHostedAdmission } from "../../src/scripts/review-gate/hosted/request.js";
 
 import { projectLocalReviewGuidance } from "../../src/scripts/review-gate/policy/local-review-guidance.js";
+import type { StandardReviewObligationProjection } from "../../src/scripts/review-gate/policy/standard-review-projection-schema.js";
 import { CandidateBoundMemberFixAuthoringSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { normalizeFrontlineOutcome } from "../../src/scripts/review-gate/policy/frontline-outcome.js";
 import { computeFrontlineSourceBindingId } from "../../src/scripts/review-gate/core/frontline-source-binding.js";
@@ -80,6 +81,14 @@ export function fixture(
   },
   scopeMode: "whole-target" | "chunked" = "whole-target",
   logicalPass = 1,
+  projection: StandardReviewObligationProjection = {
+    obligation: "recommended",
+    reasons: ["routine-code"],
+    rubricVersion: "standard-review/v1",
+    rubricDigest: digest("rubric"),
+    retrigger: "full-final",
+    count: 1,
+  },
 ) {
   const target = createReviewTarget({
     schemaVersion: 2,
@@ -94,14 +103,7 @@ export function fixture(
   });
   const requirement = createReviewRequirement({
     target,
-    projection: {
-      obligation: "recommended",
-      reasons: ["routine-code"],
-      rubricVersion: "standard-review/v1",
-      rubricDigest: digest("rubric"),
-      retrigger: "full-final",
-      count: 1,
-    },
+    projection,
     acceptableSources: [{ sourceKind: "agent", qualifier: "standard-review/v1" }],
     initialAdmission: "checkpoint",
   });

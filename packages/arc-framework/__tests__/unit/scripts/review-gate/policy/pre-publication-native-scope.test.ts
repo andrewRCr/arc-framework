@@ -15,7 +15,7 @@ const HEAD = "a".repeat(40);
 const REPOSITORY = "arc-framework/example";
 const CANDIDATE_ID: `sha256:${string}` = `sha256:${"c".repeat(64)}`;
 const assurance = { workContext: "work-unit", workClass: "Heavy" } as const;
-const activity = { selfReview: true, frontlineReview: false };
+const activity = { selfReview: true };
 const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
   repositoryId: REPOSITORY, baseRef: "main", diffBaseSha: "c".repeat(40), diffBaseTree: "d".repeat(40), headSha: HEAD,
   headTree: "e".repeat(40) });

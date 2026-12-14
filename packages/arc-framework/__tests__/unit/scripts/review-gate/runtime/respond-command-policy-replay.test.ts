@@ -2,9 +2,16 @@ import { expect, it } from "vitest";
 import { dependencies, fixture, localRequest } from "../../../../fixtures/respond-command.js";
 import { withReviewReport } from "../../../../fixtures/review-report-input.js";
 import { respondToReviewCommand } from "../../../../../src/scripts/review-gate/runtime/respond-command.js";
+import { resolveReviewRouting } from "../../../../../src/scripts/review-gate/policy/routing.js";
+import { bindReviewMethodActivity, resolveReviewMethodActivity } from
+  "../../../../../src/scripts/review-gate/policy/activity.js";
+import { projectStandardReviewObligation } from
+  "../../../../../src/scripts/review-gate/policy/standard-review-projection.js";
+import type { StandardReviewObligationProjection } from
+  "../../../../../src/scripts/review-gate/policy/standard-review-projection-schema.js";
 
-async function recordedApproval(kind: "ordinary" | "successor") {
-  const records = fixture();
+async function recordedApproval(kind: "ordinary" | "successor", requirement?: StandardReviewObligationProjection) {
+  const records = fixture(undefined, undefined, undefined, undefined, undefined, requirement);
   const deps = dependencies(records);
   const respond = (request: unknown) => respondToReviewCommand(withReviewReport(request), deps);
   const readRecord = () => deps.dispositionStore.readDispositionRecord(records.operation.operationId);
@@ -41,6 +48,31 @@ it.each(["ordinary", "successor"] as const)("replays the %s approval with a diff
   });
   expect(await readRecord()).toEqual(before);
 });
+
+it.each(["ordinary", "successor"] as const)(
+  "refuses the %s response replay under fresh routing when approval carries an inactive frontline reason",
+  async kind => {
+    const { activityPort } = bindReviewMethodActivity({ readMethodFile: () => undefined });
+    const { decision } = resolveReviewRouting({ schemaVersion: 1, changeSetState: "known",
+      contentKind: "code-bearing", reviewRisk: "sensitive", changeDeterminacy: "ordinary",
+      ownership: "self", surfaceAuthority: "ordinary", assurance: { workContext: "work-unit", workClass: "Light" },
+      activity: resolveReviewMethodActivity(activityPort).activity });
+    const freshProjection = projectStandardReviewObligation(decision);
+    const { respond, request, readRecord, storedPolicy } = await recordedApproval(kind, {
+      ...freshProjection, reasons: ["frontline-inactive", "sensitive-change-set"],
+    });
+    const before = await readRecord();
+    expect(before?.approvedDispositionLineage.at(-1)?.responsePolicyRequest).toEqual(storedPolicy);
+    const freshPolicy = { ...request.policyRequest, standardReview: { ...freshProjection, reasons: [...freshProjection.reasons].sort() } };
+
+    await expect(respond({ ...request, policyRequest: freshPolicy })).rejects.toMatchObject({
+      name: "RespondCommandError", code: "invalid-input",
+      message: `approved ${kind === "ordinary" ? "response" : "successor"} already resolved a different policy request; replay its exact policy request`,
+    });
+    await expect(respond({ ...request, policyRequest: storedPolicy })).resolves.toMatchObject({ state: "already-settled" });
+    expect(await readRecord()).toEqual(before);
+  },
+);
 
 it.each([
   ["ordinary", "reasons"], ["ordinary", "scope selection"],

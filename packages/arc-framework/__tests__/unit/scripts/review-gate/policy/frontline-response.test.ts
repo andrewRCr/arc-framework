@@ -39,7 +39,6 @@ const source = {
 const routing = {
   schemaVersion: 1 as const,
   authorSelfReview: "required" as const,
-  frontlineAction: "attempt" as const,
   standardReview: "required" as const,
   retrigger: "incremental" as const,
   assuranceMode: "none" as const,

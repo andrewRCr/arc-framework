@@ -47,7 +47,7 @@ export function nativeDeliveryCompositionDependencies(input: {
     readCandidate: async () => ({ status: "current", ...candidate, implementationChanged: false,
       convergenceVerification: "satisfied", convergenceScope: null, lineageHeadShas: [candidate.headSha] }),
     readAssurance: async () => ({ status: "resolved", assurance: { workContext: "work-unit", workClass: "Heavy" },
-      activity: { selfReview: true, frontlineReview: true } }),
+      activity: { selfReview: true } }),
     resolveTarget: async () => ({ status: "resolved",
       target: { repository, pullRequest: null, headSha: candidate.headSha } }),
     readReservationTarget: async (_workUnit, singleton) => ({ status: "resolved", target: { kind: "delivery",

@@ -22,7 +22,7 @@ function compositionDependencies(fixture: Awaited<ReturnType<typeof createLocalC
     }),
     readAssurance: async () => ({
       status: "resolved", assurance: { workContext: "work-unit", workClass: "Heavy" },
-      activity: { selfReview: true, frontlineReview: true },
+      activity: { selfReview: true },
     }),
     resolveTarget: async () => ({
       status: "resolved", target: { repository: "owner/repository", pullRequest: null, headSha: target.headSha },

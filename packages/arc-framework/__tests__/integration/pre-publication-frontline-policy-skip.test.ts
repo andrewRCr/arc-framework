@@ -108,7 +108,7 @@ describe.each(["in-repo", "ref"] as const)("pre-publication standard policy rout
           createPrePublicationCompositionDependencies({ cwd: fixture.root, exec: makeGitExec(fixture.root), workItem: fixture.owner }));
         if (composition.status !== "composed" || composition.request.target === null) throw new Error("target missing");
         const { request } = composition;
-        expect(request.routingFacts.activity.frontlineReview).toBe(true);
+        expect(request.routingFacts.activity).not.toHaveProperty("frontlineReview");
         expect(request.standard.standardReview).toMatchObject({
           obligation: "required", reasons: expect.arrayContaining([
             surfaceAuthority === "constitutional" ? "constitutional-surface" : surfaceAuthority,

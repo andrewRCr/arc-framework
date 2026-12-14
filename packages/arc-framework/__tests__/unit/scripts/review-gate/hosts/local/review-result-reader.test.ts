@@ -58,8 +58,7 @@ import { projectLocalReviewGuidance } from
   "../../../../../../src/scripts/review-gate/policy/local-review-guidance.js";
 import { normalizeFrontlineOutcome } from
   "../../../../../../src/scripts/review-gate/policy/frontline-outcome.js";
-import { reduceReviewRouting } from
-  "../../../../../../src/scripts/review-gate/policy/routing.js";
+import { storedFrontlineRouting } from "../../../../../fixtures/frontline-review.js";
 import { resolveEvidenceBoundReviewPolicy } from
   "../../../../../../src/scripts/review-gate/policy/review-policy-evidence.js";
 
@@ -327,12 +326,12 @@ function readerForFrontlineFixture(options: {
     ownership: "self",
     surfaceAuthority: "ordinary",
     assurance: { workContext: "work-unit", workClass: "Light" },
-    activity: { selfReview: true, frontlineReview: true },
+    activity: { selfReview: true },
   } as const;
   const admission = createFrontlineAdmission({
     lineage,
     target,
-    routing: { facts: routingFacts, decision: reduceReviewRouting(routingFacts) },
+    routing: storedFrontlineRouting(routingFacts, "attempt"),
     frontlineReview: {
       schemaVersion: 1,
       semanticsVersion: "frontline-review/v1",

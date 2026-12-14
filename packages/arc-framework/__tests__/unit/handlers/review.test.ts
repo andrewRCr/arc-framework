@@ -2037,7 +2037,7 @@ describe("handleReviewPrePublication", () => {
       ownership: "self" as const,
       surfaceAuthority: "ordinary" as const,
       assurance: { workContext: "work-unit" as const, workClass: "Light" as const },
-      activity: { selfReview: true, frontlineReview: true },
+      activity: { selfReview: true },
     },
     standard: lane("standard", ["codex-pr"]),
     pendingResponse: { standard: null },

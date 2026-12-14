@@ -17,7 +17,7 @@ const request = PrePublicationReviewRequestSchema.parse({ schemaVersion: 1, work
   selfReview: "settled", target: null,
   routingFacts: { schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
     changeDeterminacy: "atomic", ownership: "self", surfaceAuthority: "ordinary",
-    assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true, frontlineReview: true } },
+    assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true } },
   standard: { ...policy, lane: "standard", sources: ["codex-pr"],
     nextPassContext: { completePasses: 0, convergence: "none", responseDue: false, incremental: null } },
   pendingResponse: { standard: null }, candidate: { subjectDigest: canonicalDigest({ subject: 1 }),

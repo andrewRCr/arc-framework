@@ -15,7 +15,6 @@ export type RoutingWorkClass = z.infer<typeof RoutingWorkClassSchema>;
 
 export const ReviewMethodActivitySchema = z.strictObject({
   selfReview: z.boolean(),
-  frontlineReview: z.boolean(),
 });
 export type ReviewMethodActivity = z.infer<typeof ReviewMethodActivitySchema>;
 

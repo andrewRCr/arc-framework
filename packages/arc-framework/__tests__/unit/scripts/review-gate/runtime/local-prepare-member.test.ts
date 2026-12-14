@@ -1251,7 +1251,7 @@ describe("local review member preparation", () => {
       composeAssurance: async () => ({
         status: "resolved" as const,
         assurance: { workContext: "work-unit" as const, workClass: "Heavy" as const },
-        activity: { selfReview: true, frontlineReview: true },
+        activity: { selfReview: true },
         guidance: projectLocalReviewGuidance(),
         diagnostics: [],
       }),
@@ -1390,7 +1390,7 @@ describe("local review member preparation", () => {
         composeAssurance: async () => ({
           status: "resolved" as const,
           assurance: { workContext: "work-unit" as const, workClass: "Heavy" as const },
-          activity: { selfReview: true, frontlineReview: true },
+          activity: { selfReview: true },
           guidance: projectLocalReviewGuidance(),
           diagnostics: [],
         }),

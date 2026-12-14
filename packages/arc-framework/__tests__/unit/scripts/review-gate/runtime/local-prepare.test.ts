@@ -197,7 +197,7 @@ describe("local review preparation request", () => {
     ["schemaVersion", 1],
     ["changeSetState", "known"],
     ["assurance", { workContext: "work-unit", workClass: "Light" }],
-    ["activity", { selfReview: true, frontlineReview: true }],
+    ["activity", { selfReview: true }],
   ] as const)("rejects caller-supplied derived routing field %s", (field, value) => {
     expect(() => LocalPrepareRequestSchema.parse({
       schemaVersion: 1,

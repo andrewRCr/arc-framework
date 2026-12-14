@@ -39,8 +39,7 @@ import { createStandardReviewReservation } from
   "../../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { resolveReviewPolicy } from
   "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
-import { reduceReviewRouting } from
-  "../../../../../src/scripts/review-gate/policy/routing.js";
+import { storedFrontlineRouting } from "../../../../fixtures/frontline-review.js";
 import {
   candidateExpectsEarlierReviewAttempt,
   earlierAttemptRetainsReservationPosition,
@@ -208,7 +207,7 @@ function frontlineLaneState() {
     ownership: "self" as const,
     surfaceAuthority: "ordinary" as const,
     assurance: { workContext: "work-unit" as const, workClass: "Light" as const },
-    activity: { selfReview: true, frontlineReview: true },
+    activity: { selfReview: true },
   };
   const source = {
     sourceId: "review-cli",
@@ -219,7 +218,7 @@ function frontlineLaneState() {
   const admission = createFrontlineAdmission({
     lineage: base.lineage,
     target: prior.hosted.reviewTarget,
-    routing: { facts, decision: reduceReviewRouting(facts) },
+    routing: storedFrontlineRouting(facts, "attempt"),
     frontlineReview: {
       schemaVersion: 1,
       semanticsVersion: "frontline-review/v1",

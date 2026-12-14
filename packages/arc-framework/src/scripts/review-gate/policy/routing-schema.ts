@@ -114,7 +114,6 @@ export type LocalReviewRoutingInput = z.infer<typeof LocalReviewRoutingInputSche
 export const ReviewRoutingDecisionSchema = z.strictObject({
   schemaVersion: z.literal(1),
   authorSelfReview: ReviewObligationSchema,
-  frontlineAction: FrontlineActionSchema,
   standardReview: ReviewObligationSchema,
   retrigger: ReviewRetriggerSchema,
   assuranceMode: AssuranceModeSchema,
@@ -126,12 +125,6 @@ export const ReviewRoutingDecisionSchema = z.strictObject({
   message: "standard-review obligation and retrigger treatment are incongruent",
 });
 export type ReviewRoutingDecision = z.infer<typeof ReviewRoutingDecisionSchema>;
-
-export const ReviewRoutingProjectionSchema = z.strictObject({
-  facts: ReviewRoutingFactsSchema,
-  decision: ReviewRoutingDecisionSchema,
-});
-export type ReviewRoutingProjection = z.infer<typeof ReviewRoutingProjectionSchema>;
 
 /** Register topology-neutral routing records with a caller-owned registry. */
 export function registerReviewRoutingSchemas(registry: KernelRegistry): KernelRegistry {

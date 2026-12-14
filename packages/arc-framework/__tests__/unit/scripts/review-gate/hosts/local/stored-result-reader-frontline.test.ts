@@ -55,7 +55,9 @@ it("projects the same frontline response from the portable outcome and original 
   const result = await new StoredReviewResultReader({ responses, readProjectId: h.projectId }).readResult(original.producerId);
   const approval = await evidence.readDispositionRecord(original.producerId);
   if (result.kind !== "frontline" || original.kind !== "frontline" || approval === null) throw new Error("Expected approved frontline result");
-  const common = { routing: fixture.admission.routing.decision,
+  const { frontlineAction, ...routing } = fixture.admission.routing.decision;
+  void frontlineAction;
+  const common = { routing,
     dispositionState: currentApprovedDispositionNode(approval).approvedDisposition,
     candidateTarget: null, persistedTargetId: null, verificationPassed: false, verificationRefs: [],
     capabilities: { approve: true, fix: true, persist: true, close: true, reroute: true } };

@@ -4,7 +4,8 @@ import { z } from "zod";
 
 import { canonicalDigest } from "../../../lib/kernel/index.js";
 import { FrontlineSemanticRecordSchema } from "../policy/frontline-semantic.js";
-import { ReviewRoutingProjectionSchema } from "../policy/routing-schema.js";
+import { FrontlineActionSchema, ReviewRoutingDecisionSchema, ReviewRoutingFactsSchema } from "../policy/routing-schema.js";
+import { ReviewMethodActivitySchema } from "../policy/assurance-schema.js";
 import {
   ReviewCanonicalDigestSchema,
   ReviewTargetSchema,
@@ -13,12 +14,18 @@ import {
 import { LaneSubjectLineageSchema, laneSubjectLineageId } from "./lane-admission.js";
 import { ReviewPassSchema } from "./review-pass.js";
 
+// The admitted routing is part of the policy digest recorded by the producer.
+const FrontlineAdmissionRoutingSchema = z.strictObject({
+  facts: ReviewRoutingFactsSchema.extend({ activity: ReviewMethodActivitySchema.extend({ frontlineReview: z.boolean() }) }),
+  decision: ReviewRoutingDecisionSchema.safeExtend({ frontlineAction: FrontlineActionSchema }),
+});
+
 const FrontlineAdmissionShape = {
   schemaVersion: z.literal(1),
   operationId: ReviewCanonicalDigestSchema,
   lineage: LaneSubjectLineageSchema,
   target: ReviewTargetSchema,
-  routing: ReviewRoutingProjectionSchema,
+  routing: FrontlineAdmissionRoutingSchema,
   frontlineReview: FrontlineSemanticRecordSchema,
   logicalPass: ReviewPassSchema,
   retryGeneration: z.number().int().nonnegative(),
@@ -113,7 +120,7 @@ export function createFrontlineAdmission(
 ): FrontlineAdmission {
   const lineage = LaneSubjectLineageSchema.parse(input.lineage);
   const target = ReviewTargetSchema.parse(input.target);
-  const routing = ReviewRoutingProjectionSchema.parse(input.routing);
+  const routing = FrontlineAdmissionRoutingSchema.parse(input.routing);
   const frontlineReview = FrontlineSemanticRecordSchema.parse(input.frontlineReview);
   const logicalPass = ReviewPassSchema.parse(input.logicalPass);
   const retryGeneration = z.number().int().nonnegative().parse(input.retryGeneration);

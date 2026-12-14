@@ -75,7 +75,7 @@ const currentCandidate: CandidateRead = {
 const resolvedAssurance: AssuranceRead = {
   status: "resolved",
   assurance: { workContext: "work-unit", workClass: "Heavy" },
-  activity: { selfReview: true, frontlineReview: false },
+  activity: { selfReview: true },
 };
 
 const resolvedTarget: TargetRead = {
@@ -726,7 +726,7 @@ describe("composePrePublicationReviewRequest", () => {
           ownership: "self",
           surfaceAuthority: "ordinary",
           assurance: { workContext: "work-unit", workClass: "Light" },
-          activity: { selfReview: false, frontlineReview: true },
+          activity: { selfReview: false },
         },
       },
       dependencies(),
@@ -840,7 +840,7 @@ describe("composePrePublicationReviewRequest", () => {
       dependencies({
         readAssurance: async () => ({
           ...resolvedAssurance,
-          activity: { selfReview: true, frontlineReview: true },
+          activity: { selfReview: true },
         }),
       }),
     );
@@ -936,13 +936,13 @@ describe("composePrePublicationReviewRequest", () => {
     const active = await composePrePublicationReviewRequest({ workUnit: "example" }, dependencies({
       readAssurance: async () => ({
         ...resolvedAssurance,
-        activity: { selfReview: true, frontlineReview: true },
+        activity: { selfReview: true },
       }),
     }));
     const inactive = await composePrePublicationReviewRequest({ workUnit: "example" }, dependencies({
       readAssurance: async () => ({
         ...resolvedAssurance,
-        activity: { selfReview: false, frontlineReview: false },
+        activity: { selfReview: false },
       }),
     }));
 

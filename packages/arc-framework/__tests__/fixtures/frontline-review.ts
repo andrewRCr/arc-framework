@@ -14,6 +14,14 @@ import { FrontlineRunStateSchema, LaneProgressStateSchema } from
 import { LocalReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader.js";
 import { normalizeFrontlineOutcome } from "../../src/scripts/review-gate/policy/frontline-outcome.js";
 import { reduceReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
+import type { FrontlineAction, ReviewRoutingFacts } from "../../src/scripts/review-gate/policy/routing-schema.js";
+
+export function storedFrontlineRouting(facts: ReviewRoutingFacts, frontlineAction: FrontlineAction) {
+  return {
+    facts: { ...facts, activity: { ...facts.activity, frontlineReview: true } },
+    decision: { ...reduceReviewRouting(facts), frontlineAction },
+  };
+}
 
 export function createFrontlineFixture(target: ReviewTarget = createReviewTarget({
   schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set", repositoryId: "repo-1",
@@ -29,9 +37,9 @@ export function createFrontlineFixture(target: ReviewTarget = createReviewTarget
   const facts = { schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
     changeDeterminacy: "atomic", ownership: "self", surfaceAuthority: "ordinary",
     assurance: { workContext: "errand", workClass: "none" },
-    activity: { selfReview: true, frontlineReview: true } } as const;
+    activity: { selfReview: true } } as const;
   const admission = createFrontlineAdmission({ lineage, target,
-    routing: { facts, decision: reduceReviewRouting(facts) },
+    routing: storedFrontlineRouting(facts, "offer"),
     frontlineReview: { schemaVersion: 1, semanticsVersion: "frontline-review/v1", action: "attempt",
       reasons: ["routine-code"], source, maxPasses, promptText: "Review the complete target." },
     logicalPass, retryGeneration: 0, maxPasses });

@@ -871,7 +871,6 @@ function projectApprovedResponse(
     routing: {
       schemaVersion: 1,
       authorSelfReview: "required",
-      frontlineAction: "attempt",
       standardReview: "required",
       retrigger: "full-final",
       assuranceMode: "terminal-aggregate",

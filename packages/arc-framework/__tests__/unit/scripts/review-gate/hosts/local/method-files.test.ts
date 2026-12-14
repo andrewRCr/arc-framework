@@ -35,7 +35,7 @@ describe("local review method files", () => {
       { resolveReviewRubricBinding: () => { throw new Error("must not resolve absence"); } },
     );
 
-    expect(result.assurance.activity).toEqual({ selfReview: false, frontlineReview: true });
+    expect(result.assurance.activity).toEqual({ selfReview: false });
   });
 
   it.each(["/repo", "/repo/cafe\u0301"])("resolves an exact rubric identity from %s", (cwd) => {

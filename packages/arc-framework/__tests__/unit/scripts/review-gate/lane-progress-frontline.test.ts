@@ -11,7 +11,7 @@ import { createFrontlineAdmission } from "../../../../src/scripts/review-gate/co
 import { frontlineLaneOutcome } from "../../../../src/scripts/review-gate/core/frontline-lane-outcome.js";
 import { recordFrontlineAttempt, readCandidateInheritedLaneProgress, readLaneProgress, readLaneProgressAcrossLineage, recordLaneAttempt, settleLaneAttempt } from "../../../../src/scripts/review-gate/lane-progress.js";
 
-import { reduceReviewRouting } from "../../../../src/scripts/review-gate/policy/routing.js";
+import { storedFrontlineRouting } from "../../../fixtures/frontline-review.js";
 
 const digest = (value: string) => CanonicalDigestSchema.parse(value);
 const objectId = (character: string): string => character.repeat(40);
@@ -81,17 +81,14 @@ const frontlineFacts = {
   ownership: "self" as const,
   surfaceAuthority: "ordinary" as const,
   assurance: { workContext: "work-unit", workClass: "Light" },
-  activity: { selfReview: true, frontlineReview: true },
+  activity: { selfReview: true },
 } as const;
 
 function frontlineAdmission(retryGeneration = 0) {
   return createFrontlineAdmission({
     lineage: frontlineLineage,
     target: frontlineTarget,
-    routing: {
-      facts: frontlineFacts,
-      decision: reduceReviewRouting(frontlineFacts),
-    },
+    routing: storedFrontlineRouting(frontlineFacts, "attempt"),
     frontlineReview: {
       schemaVersion: 1,
       semanticsVersion: "frontline-review/v1",

@@ -2279,9 +2279,6 @@
     }
   },
   "src/scripts/review-gate/policy/routing.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 2
     }

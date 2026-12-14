@@ -41,7 +41,7 @@ it("examines every private delivery member in plan order and selects the last wh
   const composed = await composePrePublicationReviewRequest({ workUnit: "example", selfReview: "settled" }, {
     ...dependencies,
     readAssurance: async () => ({ status: "resolved", assurance: { workContext: "work-unit", workClass: "Heavy" },
-      activity: { selfReview: true, frontlineReview: false } }),
+      activity: { selfReview: true } }),
     readDeliveryReviewTargets: async () => ({ status: "composed", planId: first.vehicle.planId, targets: [first, second, last] }),
   });
   expect(composed, JSON.stringify(composed)).toMatchObject({ status: "composed",

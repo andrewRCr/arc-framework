@@ -112,7 +112,7 @@ async function fixture(workUnit = false, findings = false, threaded = false) {
   const target = { repository: "owner/repository", pullRequest: 42, headSha: head };
   const routing = resolveReviewRouting({ schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing",
     reviewRisk: "sensitive", changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary",
-    assurance: { workContext: "errand", workClass: "none" }, activity: { selfReview: true, frontlineReview: false } });
+    assurance: { workContext: "errand", workClass: "none" }, activity: { selfReview: true } });
   const policyRequest = withReviewNextPassContext({ schemaVersion: 1, target, lane: "standard",
     standardReview: projectStandardReviewObligation(routing.decision), sources: ["codex-pr"], completedPasses: 0,
     maxPasses: 2, attempts: [], errandVehicle: true, invocation: { mode: "force", sourceId: "codex-pr" } });

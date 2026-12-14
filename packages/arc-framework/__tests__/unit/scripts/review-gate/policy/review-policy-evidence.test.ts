@@ -33,8 +33,14 @@ import {
   bindReviewPolicyContinuationEvidence,
   resolveEvidenceBoundReviewPolicy,
   resolveEvidenceBoundReviewPolicyContinuation,
+  ReviewProducerPolicyMismatchError,
 } from
   "../../../../../src/scripts/review-gate/policy/review-policy-evidence.js";
+import { bindReviewMethodActivity, resolveReviewMethodActivity } from
+  "../../../../../src/scripts/review-gate/policy/activity.js";
+import { resolveReviewRouting } from "../../../../../src/scripts/review-gate/policy/routing.js";
+import { projectStandardReviewObligation } from
+  "../../../../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { DeliveryLocalReviewAdmissionSchema } from
   "../../../../../src/scripts/review-gate/policy/delivery-local-review-admission.js";
 
@@ -906,6 +912,34 @@ describe("evidence-bound review policy", () => {
       selectedScope: "whole-target",
       target: chunked.target,
     });
+  });
+
+  it("refuses fresh policy for a terminal producer bound to an inactive frontline reason", async () => {
+    const original = cleanHostedResult();
+    if (original.kind !== "hosted") throw new Error("expected hosted producer");
+    const savedPolicy = { ...standardReview, reasons: ["frontline-inactive", "sensitive-change-set"] } as const;
+    const requirement = createReviewRequirement({ target: original.target, projection: savedPolicy,
+      acceptableSources: original.requirement.acceptableSources, initialAdmission: original.requirement.initialAdmission });
+    if (requirement === null) throw new Error("expected requirement");
+    const result = { ...original, requirement, admission: { ...original.admission, policyVersion: requirement.policyVersion } };
+    const { activityPort } = bindReviewMethodActivity({ readMethodFile: () => undefined });
+    const { decision } = resolveReviewRouting({ schemaVersion: 1, changeSetState: "known",
+      contentKind: "code-bearing", reviewRisk: "sensitive", changeDeterminacy: "ordinary",
+      ownership: "self", surfaceAuthority: "ordinary", assurance: { workContext: "errand", workClass: "none" },
+      activity: resolveReviewMethodActivity(activityPort).activity });
+    const freshPolicy = projectStandardReviewObligation(decision, { version: standardReview.rubricVersion,
+      digest: standardReview.rubricDigest });
+    const request = { ...cleanRequest(result), standardReview: freshPolicy };
+    const deps = { ...dependencies(result), sources: ["codex-pr"], maxPasses: 2 };
+
+    const refusal = await resolveEvidenceBoundReviewPolicy(request, deps).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(ReviewProducerPolicyMismatchError);
+    expect(refusal).toMatchObject({ code: "invalid-input",
+      correction: `Set standardReview to the producer's requirement: ${JSON.stringify(savedPolicy)}`,
+      correctedRequest: { standardReview: savedPolicy },
+    });
+    await expect(resolveEvidenceBoundReviewPolicy({ ...request, standardReview: savedPolicy }, deps))
+      .resolves.toMatchObject({ state: "pass-complete" });
   });
 
   it.each(["missing-result", "ambiguous-result"])(

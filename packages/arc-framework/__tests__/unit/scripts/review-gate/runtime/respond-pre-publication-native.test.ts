@@ -58,7 +58,7 @@ it("responds to the stored local outcome named by a pre-publication action", asy
     reservationTarget: { kind: "pinned-head", repository: policyTarget.repository, headSha: policyTarget.headSha },
     routingFacts: { schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary",
-      assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true, frontlineReview: true } },
+      assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true } },
     standard,
     pendingResponse: { standard: projectPendingResponseSource(result, "incomplete", false) },
     candidate: { subjectDigest: candidate.subject.subjectDigest, implementationChanged: false,

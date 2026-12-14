@@ -16,7 +16,6 @@ const decision = (
 ): ReviewRoutingDecision => ({
   schemaVersion: 1,
   authorSelfReview: "required",
-  frontlineAction: "attempt",
   standardReview,
   retrigger,
   assuranceMode: "terminal-aggregate",

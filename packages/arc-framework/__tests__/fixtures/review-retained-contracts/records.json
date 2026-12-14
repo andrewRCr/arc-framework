@@ -215,13 +215,11 @@
     "projectAugmentation": null
   },
   "activity": {
-    "selfReview": false,
-    "frontlineReview": true
+    "selfReview": false
   },
   "routing": {
     "schemaVersion": 1,
     "authorSelfReview": "exempt",
-    "frontlineAction": "attempt",
     "standardReview": "required",
     "retrigger": "full-final",
     "assuranceMode": "terminal-aggregate",

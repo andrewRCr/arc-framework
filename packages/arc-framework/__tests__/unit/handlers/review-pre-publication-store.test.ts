@@ -208,7 +208,7 @@ it("retains author judgment after a verified response advances the Candidate", a
   const result = await h.run(false, {}, resume);
   expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-convergence-verification-pending",
     candidateSubjectDigest: response.newTarget.subject.subjectDigest,
-    reservation: { obligation: { reasons: ["sensitive-change-set", "frontline-inactive"] } } });
+    reservation: { obligation: { reasons: ["sensitive-change-set"] } } });
   const envelope = PrePublicationReviewEnvelopeSchema.parse(result);
   if (envelope.nextAction.kind !== "run-convergence-verification") throw new Error("expected convergence");
   const next = decodePrePublicationReplayV2(replayTokenFromAction(envelope.nextAction.postAttestContinuation.nextAction.command, "example"));
@@ -226,7 +226,7 @@ it.each(["no token", "unproven token"])("names the judgment inputs for a verifie
     remedy: { text: expect.stringMatching(/--change-set.*--lanes.*--self-review/u) } });
   const recovered = await runWithFreshJudgment(h);
   expect(recovered, JSON.stringify(recovered)).toMatchObject({ locus: "candidate-convergence-verification-pending",
-    reservation: { obligation: { reasons: ["sensitive-change-set", "frontline-inactive"] } } });
+    reservation: { obligation: { reasons: ["sensitive-change-set"] } } });
 });
 
 it.each(["examined", "no longer examined"] as const)("checks a carried scope confirmation when its target is %s", async state => {

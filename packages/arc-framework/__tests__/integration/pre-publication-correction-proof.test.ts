@@ -110,7 +110,7 @@ async function candidateFix(local = false, member = false, hostedFirst = false, 
     deliverableId: canonicalDigest({ member: 1 }), workUnitId: SlugSchema.parse("example") };
   const lineage = member ? memberIdentity : { kind: "candidate" as const, candidateId: candidate.attestation.candidateId };
   const provider = member ? "coderabbit-pr" as const : "codex-pr" as const;
-  const ordinaryProjection = { obligation: "required" as const, reasons: (local && !fullFinal) || member ? ["routine-code", "frontline-inactive"] as const : ["sensitive-change-set"] as const,
+  const ordinaryProjection = { obligation: "required" as const, reasons: (local && !fullFinal) || member ? ["routine-code"] as const : ["sensitive-change-set"] as const,
     rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
     retrigger: (local && !fullFinal) || member ? "incremental" as const : "full-final" as const, count: 1 as const };
   const localDependencies = createLocalPrepareDependencies({ cwd, exec });

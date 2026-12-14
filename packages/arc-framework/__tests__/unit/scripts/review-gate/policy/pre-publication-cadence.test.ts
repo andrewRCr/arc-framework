@@ -16,7 +16,7 @@ import { approvedRecord } from "../../../../fixtures/review-response-proof.js";
 const digest = (value: string) => canonicalDigest({ value });
 const candidateId = digest("candidate");
 const assurance = { workContext: "work-unit", workClass: "Heavy" } as const;
-const activity = { selfReview: true, frontlineReview: false };
+const activity = { selfReview: true };
 const changeSet = { changeSetState: "known", contentKind: "code-bearing", reviewRisk: "sensitive",
   changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } as const;
 const projection = projectStandardReviewObligation(resolveReviewRouting({

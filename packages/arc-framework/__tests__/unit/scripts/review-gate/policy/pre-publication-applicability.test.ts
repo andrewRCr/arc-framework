@@ -49,7 +49,7 @@ const currentCandidate: CandidateRead = {
 const resolvedAssurance: AssuranceRead = {
   status: "resolved",
   assurance: { workContext: "work-unit", workClass: "Heavy" },
-  activity: { selfReview: true, frontlineReview: false },
+  activity: { selfReview: true },
 };
 
 const resolvedTarget: TargetRead = {

@@ -181,7 +181,7 @@ async function fixedErrand(options: FixedErrandOptions = {}) {
   const dispositionStore = new LocalApprovedDispositionRecordStore(publisher);
   const standardReview = {
     obligation: "required" as const,
-    reasons: [options.routine === true ? "routine-code" as const : "sensitive-change-set" as const, "frontline-inactive" as const],
+    reasons: [options.routine === true ? "routine-code" as const : "sensitive-change-set" as const],
     rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
     rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
     retrigger: options.retrigger ?? "incremental",
@@ -444,7 +444,7 @@ async function localFirstErrand(sources: readonly string[]) {
   const exec = makeGitExec(root);
   const publisher = new RepositoryGitCommonStatePublisher(exec, root);
   const standardReview: StandardReviewObligationProjection = { obligation: "required",
-    reasons: ["sensitive-change-set", "frontline-inactive"], rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
+    reasons: ["sensitive-change-set"], rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
     rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest, retrigger: "full-final", count: 1 };
   const context = { root, exec, publisher, standardReview };
   const prepared = await prepareErrandLocal(context);
