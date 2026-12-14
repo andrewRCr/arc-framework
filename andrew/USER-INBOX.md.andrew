@@ -4841,6 +4841,16 @@
 - _Captured during:_ `review-evaluator-isolation`'s standard code review, pass 1: finding F1, deferred in disposition
   set `sha256:a1be21695e1dc89909ab63acecccd7d85f8171a004669b6976d1ce163728ecd7`.
 
+### `[ ]` **Accept the same task-id list in `arc task close` as in `arc release commit --close`**
+- _Created:_ `2026-12-14`
+- _Id:_ `0caaeb33`
+
+- _Observation:_ `arc task close 1.3.a,1.3.b` is refused by its input schema, which takes space-separated ids, while
+  `arc release commit --close=1.3.a,1.3.b` takes a comma list. An agent moving between the two verbs in one increment
+  hits the refusal and retries; it recurs wherever a state-only close follows wrapped commits.
+- _Approach:_ Accept the comma form in `arc task close` too (or make both verbs share one id-list parser).
+- _Captured during:_ `frontline-lane-removal`'s deferred batch (2026-12-14), as harness friction.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
