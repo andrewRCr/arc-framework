@@ -1,6 +1,6 @@
 /** Re-lay changed owner primaries, loading historical coordinates only for those owners. */
 import { OwnerIdentitySchema, recordReferences, sameOwner, sameReference, type OwnerIdentity, type RecordReference } from "../identity.js";
-import { identifyArcFileAddress } from "../../layout/index.js";
+import { identifyArcFileAddress, inFlightItemOfGroup } from "../../layout/index.js";
 import type { StoreRecord } from "../read.js";
 import { desiredProjectionPaths, isClaimedProjectionOwner, projectionRecordPath, type DesiredProjection } from "./desired-paths.js";
 import { projectionListingComplete, projectionListingDiagnostics, type ProjectionInventory } from "./inventory.js";
@@ -35,20 +35,26 @@ export async function planOwnerRefresh(input: ProjectionRefreshPlanInput, owners
   return unresolved || desired.unresolved || regrouped;
 }
 
-const IN_FLIGHT = /^\.arc\/active\/in-flight\/(?:design-units|errands)\/([^/]+)\//u;
+const IN_FLIGHT = /^\.arc\/active\/in-flight\/([^/]+)\/([^/]+)\//u;
+
+/** The work item whose in-flight group holds this path, or `undefined` for any other path. */
+function inFlightOwner(path: string): string | undefined {
+  const match = IN_FLIGHT.exec(path);
+  return match !== null && inFlightItemOfGroup(match[1]) !== null ? match[2] : undefined;
+}
 
 /** Under the cohort view the own unit's membership picks the in-flight units, so a pick the index does not hold has moved. */
 function inFlightSelectionMoved(input: ProjectionRefreshPlanInput, desired: DesiredProjection): boolean {
   if (input.root.view.mode !== "cohort" || desired.selection.kind !== "selected") return false;
   loadProjectionGroups(input.index, [".arc/active"]);
-  const held = new Set(Object.keys(input.index.entries).flatMap(path => IN_FLIGHT.exec(path)?.[1] ?? []));
+  const held = new Set(Object.keys(input.index.entries).flatMap(path => inFlightOwner(path) ?? []));
   const picked = new Set(desired.selection.references.map(reference => reference.owner.name));
   return held.size !== picked.size || [...picked].some(name => !held.has(name));
 }
 
 /** Lay the newly selected units' files and remove the departed ones' through the guarded removal, as reprojection does. */
 async function planInFlightSelection(input: ProjectionRefreshPlanInput, plan: ProjectionRefreshPlan): Promise<boolean> {
-  const selected = await planProjectionSelection(input, path => IN_FLIGHT.test(path));
+  const selected = await planProjectionSelection(input, path => inFlightOwner(path) !== undefined);
   for (const [path, reference] of selected.paths) if (!settledAt(input, path, reference)) plan.paths.set(path, reference);
   for (const path of selected.removals) {
     if (!selected.paths.has(path)) plan.paths.delete(path);

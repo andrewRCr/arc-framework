@@ -140,7 +140,7 @@ it("lays the new cohort's members and removes the old ones when the own unit mov
   await move("group");
   await f.ports.exec("git", ["config", "arc.inflightView", "cohort"], { cwd: f.root });
   // Removal leaves an emptied folder behind, so a unit counts only while it still holds a file.
-  const inFlight = async () => [...new Set((await readdir(join(f.root, ".arc/active/in-flight"), { recursive: true }).catch(() => []))
+  const inFlight = async () => [...new Set((await readdir(join(f.root, ".arc/active/in-flight/design-units"), { recursive: true }).catch(() => []))
     .map(name => name.split(/[\\/]/u)).filter(parts => parts.length > 1).map(parts => parts[0]))].sort();
   expect(await startProjection(command)).toMatchObject({ kind: "ready" });
   await endProjection(command);
