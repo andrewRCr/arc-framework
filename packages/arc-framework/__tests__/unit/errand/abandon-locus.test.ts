@@ -51,6 +51,34 @@ function lifecycle(value: OrdinaryErrandRecord, kind: ChangeRequestLifecycleTrut
 }
 
 describe("abandonOrdinaryErrand", () => {
+  it.each([undefined, "1", "stack"])("preserves the error result with ARC_DEBUG=%s", async debug => {
+    const error = new Error("storage read failed");
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    vi.stubEnv("ARC_DEBUG", debug);
+    try {
+      const result = await abandonOrdinaryErrand({
+        slug: "discard",
+        protection: "full",
+        dependencies: {
+          readIdentity: vi.fn().mockRejectedValue(error),
+          cleanupResidue: vi.fn(),
+          readLifecycle: vi.fn(),
+          clearExecuteBound: vi.fn(),
+          retire: vi.fn(),
+          reapZeroDeltaBranch: vi.fn(),
+        },
+      });
+      expect(result).toMatchObject({ outcome: "error", operation: "errand-abandon",
+        error: { code: "locus.errand-abandon.identity-read", message: error.message } });
+      expect(JSON.stringify(result)).not.toContain("Error: storage read failed");
+      if (debug === "stack") expect(stderr.mock.calls).toEqual([[`${error.stack}\n`]]);
+      else expect(stderr).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      stderr.mockRestore();
+    }
+  });
+
   it.each(["open", "paused"] as const)("abandons an identity-only %s claim after safe residue cleanup", async (state) => {
     const value = record(state);
     const events: string[] = [];

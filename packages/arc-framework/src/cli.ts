@@ -16,7 +16,7 @@ import { Command, CommanderError, Option } from "commander";
 
 import { getFrameworkVersion } from "./lib/version.js";
 import { applyArcHelp, configureArcHelp } from "./lib/cli-help.js";
-import { formatUnexpectedError } from "./lib/errors.js";
+import { formatUnexpectedError, writeDebugErrorStack } from "./lib/errors.js";
 import {
   runDevBuildGuard,
   createDevBuildGuardDeps,
@@ -2360,5 +2360,6 @@ program.parseAsync().catch((err: unknown) => {
     return;
   }
   console.error(formatUnexpectedError(err));
+  writeDebugErrorStack(err);
   process.exitCode = 1;
 });

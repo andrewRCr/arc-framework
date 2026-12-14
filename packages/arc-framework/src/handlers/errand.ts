@@ -14,6 +14,7 @@
  */
 
 import { buildErrandNextResult, resolveErrandNext, type ErrandNextResult } from "../commands/errand-next.js";
+import { caughtErrorMessage } from "../lib/errors.js";
 import { runStoreErrandOverlap } from "../lib/errand/store-overlap.js";
 import { resolveQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
 import { formatErrandQueueReport } from "./errand-queue-report.js";
@@ -224,7 +225,7 @@ async function runErrandHandlerBoundary(
       generation: null,
       error: {
         code: errandErrorCode(operation, "handler"),
-        message: error instanceof Error ? error.message : String(error),
+        message: caughtErrorMessage(error),
       },
       recommendedPromptText,
     }), json);
@@ -1608,7 +1609,7 @@ async function runErrandAbandonHandler(
     result = createTerminalOperationOutcome({
       outcome: "error",
       operation: "errand-abandon",
-      error: { code: "locus.errand-abandon.handler", message: error instanceof Error ? error.message : String(error) },
+      error: { code: "locus.errand-abandon.handler", message: caughtErrorMessage(error) },
       recommendedPromptText: "Inspect the retained Errand identity, residue, refs, and inbox binding before retrying.",
     });
   }
