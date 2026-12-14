@@ -266,41 +266,41 @@ follow the store's size.
       keeps its precedence.
     - Tests: `store-ref-session-versions.test.ts` (integration, both ref formats).
 
-### `[ ]` **2.4 End the session at a write or a pull — § 2.3**
+### `[x]` **2.4 End the session at a write or a pull — § 2.3**
 
 - _Goal:_ A command that writes or pulls partway reads its own change afterwards, and a pull that brought only missing
   history leaves it reading the state it had.
 
-    - `[ ]` **2.4.a End it before a write**
+    - `[x]` **2.4.a End it before a write**
         - `createCommandStore` (`lib/store/handle-sessions.ts`) ends the current session at a write or batch through the
           handle: later reads wait for it to settle and open a new session, and reads already running finish on the
           ended one before its reader closes.
         - Tests: `store-ref-read-handle.test.ts` (integration).
 
-    - `[ ]` **2.4.b Carry on after a pull that brought only history**
+    - `[x]` **2.4.b Carry on after a pull that brought only history**
         - A pull through the handle, or through a sync port the handle wraps (`wrapSync`), ends the session the same way
           and opens the next one against the ended one's capture once the pull settles, fulfilled or rejected.
         - Tests: `store-ref-handle-pull.test.ts` (integration) drives `retryEndedItemHistory` and `readStateHistory`.
 
-### `[ ]` **2.5 Stop the command when the store moved — § 2.3, § 2.6**
+### `[x]` **2.5 Stop the command when the store moved — § 2.3, § 2.6**
 
 - _Goal:_ No command prints a report that joins two stores or two states. It exits with a recoverable refusal that says
   what moved and to run the command again, and the rerun succeeds.
 
-    - `[ ]` **2.5.a Find a changed location**
+    - `[x]` **2.5.a Find a changed location**
         - `LocalRefusalSchema` gains `store-moved`, recoverable, naming the store, its condition saying whether the
           location or the state moved. `checkReadSessionLocation` (`ref/session-movement.ts`) selects the location
           again with no repository bound before a retention attempt, before a write or pull reaches the live store, and
           at the end; a read failure that `storeDirectoryVanished` attributes to the bound store refuses the same way.
         - Tests: `store-ref-handle-location.test.ts` (integration, from each layout).
 
-    - `[ ]` **2.5.b Find a state that a pull moved**
+    - `[x]` **2.5.b Find a state that a pull moved**
         - `checkPulledState` refuses when a state ref the ended session held changed, history refs included, or a new
           manifest ref appeared; new history refs alone pass. The pull adapters (`retryEndedItemHistory`,
           `readStateHistory`, `pullSelectedStore`) carry the refusal through.
         - Tests: `store-ref-handle-pull.test.ts` (integration).
 
-    - `[ ]` **2.5.c Stop the whole command**
+    - `[x]` **2.5.c Stop the whole command**
         - The handle keeps the first move it meets, refuses every later read with it and returns it from `close`;
           `handleInbox` closes before printing and exits 1 with `store-moved` in `InboxResultSchema`'s refused state.
         - Tests: `store-ref-inbox-cli.test.ts` (integration, from each layout).
