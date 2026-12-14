@@ -2127,3 +2127,46 @@ on all three platforms in both.
 | `arc inbox personal`                  |       1,452 |
 | `arc inbox timing-active-0000`        |       1,344 |
 | `arc inbox project`                   |       1,415 |
+
+## A1 — The fan-out's bound (2026-12-11)
+
+**Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
+hosted Linux. Three hosted runs of the Phase 1 build put Linux's median at 1,571, 1,557 and 1,431 ms against 750 ms, and
+Windows' at 5,362, 6,563 and 6,820 ms against 6,000 (§ The first run). No task changes the fan-out, and § Non-Goals keeps
+its check in each sibling, so the Linux leg would fail at the verified head and take SC6's run with it. Until 1.5.a the
+timing file checked only that each median was finite, so `main`'s green nightly runs never held the fan-out to its
+budget.
+
+**Superseded text** (§ 1.6 ¶1 before A1):
+
+> The per-command time cases join `store-ref-projection-timing.test.ts`, whose fixture they extend. They and the
+> existing ten-file fan-out case fail on a median over its bound on every platform that has one. Today that file checks
+> only that each median is a finite number, and `store-ref-timing.test.ts` asserts its budgets on Windows alone. Each
+> timed sample runs with a subscriber to the projection-start and pull channels only (§ 1.3), shows that evidence as
+> § 1.3 requires, and passes the checks of its output once its clock stops, so a sample that skipped a part fails rather
+> than setting a bound.
+
+**Decision** (approved 2026-12-14). The timing check holds the fan-out to bounds measured on each hosted platform, in the
+table that holds the commands' bounds. `tenFileFanOut` keeps the bar's figures as the threshold of the fan-out notice a
+checkout reports (`projectionTripwires`), and the latency ADR states Linux's bound beside 750 ms. The fan-out's own cost
+stays with personal Errand `66d98e09`, which skips the tracked-state check on a sibling whose `HEAD` has not moved.
+Declined: breaching § Non-Goals to make the fan-out faster here, which would need it about halved on hosted Linux with
+nothing yet showing that is reachable.
+
+**Depth and review.** Depth `low`, a determinate correction. Spec-review's coherence and grounding slices ran over the
+delta, and task-audit's grounding floor over 6.R; no independent pass, which the amendment procedure omits at `low`.
+
+**Sweep.**
+
+| Element                       | Disposition                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| § The bar, the fan-out bullet | Folded: says the check holds measured bounds, pointing to § 1.6                  |
+| § 1.6 ¶1                      | Revised in place (A1)                                                            |
+| § 10, the latency ADR         | Folded: it states the gap                                                        |
+| SC6                           | Unaffected: the timing cases still fail on a median over bound on all three      |
+| SC13                          | Appended                                                                         |
+| 1.5 (done)                    | `_Amended in:_ 6.R (A1)`: its bound now comes from the measured table            |
+| 1.6 and 1.7 (done)            | Unaffected: the Linux leg and the recorded miss stand                            |
+| 6.3.b                         | Unaffected: sets the commands' bounds; 6.R takes the fan-out's from its dispatch |
+| 6.4                           | Unaffected text: its ADR holds what § 10 lists, now the gap too                  |
+| 6.6 and 7.1                   | Unaffected text: 6.6 re-runs the timing job and closes A1                        |
