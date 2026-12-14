@@ -28,9 +28,8 @@ and definitions, without expanding to unrelated content. Both common reader chec
 the existing depth selection for remaining review work and the existing iteration, approval, and restart boundaries.
 Task-only or notes-only edits and unchanged specification reads do not trigger these reviews.
 
-The third authoring stage — peer to [draft-design](draft-design.md) and [create-spec](create-spec.md). It
-transforms a reviewed spec into an executable task list, scaled by planning depth — the plan that implementation
-is built and reviewed against. Run it once the spec has been created and reviewed.
+The third authoring stage turns a reviewed spec into the task list that guides implementation and review.
+Planning depth determines how much detail the task list needs.
 
 This stage reads the **scale** axis: the implementation surface and the codebase-grounding breadth a correct
 task plan needs.
@@ -44,8 +43,8 @@ only on a blocker that is genuinely still open — generating tasks against unre
 can't execute. Pre-activation metadata is removed at activation (see `activate-design-unit.md` Step 4), not here — leave
 the fields in place during task generation.
 
-**Stage pointer** — no entry write: reaching generate-tasks always passes through `create-spec`, whose finalization
-already advanced `Current Workflow` here.
+**Stage pointer** — no entry write: `create-spec` finalization advances `Current Workflow` here. For a member with a
+reviewed spec routed directly here by decomposition, `scaffoldMember` sets the stage when it creates the member.
 
 ---
 
