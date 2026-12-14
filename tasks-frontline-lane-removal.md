@@ -398,7 +398,7 @@ plan decisions.
   stops with the shared error, and so does a frontline producer with competing approved roots wherever its responses
   or dispositions are read, while standard work beside frontline history carries on.
 
-    - `[ ]` **5.1.a A Candidate's frontline response or fix**
+    - `[x]` **5.1.a A Candidate's frontline response or fix**
         - `createLineageReviewComposer` refuses before origin resolution when the selected Candidate requires or names
           a frontline approval anywhere in its approved lineage; the Candidate fix continuations, `review-fix.ts` and
           the delivery handler's early invalid-response branch raise the shared error, and the in-repository path that
