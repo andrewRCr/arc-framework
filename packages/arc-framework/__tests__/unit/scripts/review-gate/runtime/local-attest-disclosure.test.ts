@@ -65,6 +65,25 @@ describe("the chunked checks", () => {
     expect(stopped).not.toHaveProperty("resultDigest");
   });
 
+  it.each<[string, EvaluatorDisclosure, RegExp[]]>([
+    ["an aggregate that names no report of its pass", { statements: answeredStatements(), contributors: [contributor("chunk-a")] },
+      [/name in `otherReviews` each report of this pass it was handed/u]],
+    ["two disclosures of one run", aggregate(["chunk-a"], [contributor("chunk-a"), contributor("chunk-a")]),
+      [/rerun one of them under a new `reviewRunId`/u]],
+    ["a disclosure of the aggregate's run", aggregate(["chunk-a"], [contributor("chunk-a"), contributor("aggregate")]),
+      [/out of the contributor list.*rerun the aggregate under a new one/u]],
+    ["a named report whose writer is not listed", aggregate(["chunk-a", "chunk-b"], [contributor("chunk-a")]),
+      [/^Add each missing contributor's disclosure/u, /rerun it and every report that read its report/u]],
+  ])("gives %s the continuations that can repair it", (_case, disclosure, continuations) => {
+    expect(attest(disclosure)?.continuations).toEqual(continuations.map(pattern => expect.stringMatching(pattern)));
+  });
+
+  it("gives each kind of gap its continuations once", () => {
+    const stopped = attest(aggregate(["chunk-a", "chunk-b", "chunk-c"], [contributor("chunk-a"), contributor("chunk-a")]));
+    expect(stopped?.continuations).toHaveLength(3);
+    expect(stopped?.condition).toMatch(/two contributors report run chunk-a; no contributor disclosure for assigned run chunk-b; .*chunk-c/u);
+  });
+
   it("records a seam that names its children's summary sections as assigned, each child listed", () => {
     const seam = contributor("seam-1", { otherReviews: [{ ...assigned("chunk-a"), name: "chunk-a summary" },
       { ...assigned("chunk-b"), name: "chunk-b summary" }] });
