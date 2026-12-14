@@ -23,7 +23,7 @@ import {
   ReviewResolveEnvelopeSchema,
   resolveReviewPolicy,
 } from "./review-policy-driver.js";
-import { FrontlineResponseBindingSchema } from "../core/frontline-response-binding.js";
+import { DeliveryMemberBindingSchema } from "../core/delivery-member-binding.js";
 import { ReviewCommandDiagnosticSchema } from "../core/review-command-diagnostic.js";
 import { ReviewRoutingFactsSchema } from "./routing-schema.js";
 import {
@@ -84,7 +84,7 @@ export const PrePublicationReviewRequestSchema = z.strictObject({
   /** Complete normalized facts supplied to the workflow-facing frontline resolver. */
   routingFacts: ReviewRoutingFactsSchema,
   /** Candidate authority carried only while frontline reviews a private delivery member. */
-  responseBinding: FrontlineResponseBindingSchema.optional(),
+  responseBinding: DeliveryMemberBindingSchema.optional(),
   selfReview: z.enum(["inactive", "pending", "settled"]),
   frontline: FrontlinePolicyRequestSchema,
   standard: StandardPolicyRequestSchema,
@@ -148,7 +148,7 @@ const PrePublicationEnvelopeFields = {
   candidateSubjectDigest: CandidateSubjectDigestSchema,
   /** The immutable target the exact-target operations this envelope routes to require. */
   target: ReviewTargetSchema.nullable(),
-  responseBinding: FrontlineResponseBindingSchema.optional(),
+  responseBinding: DeliveryMemberBindingSchema.optional(),
   /** Why this call composed what it did, such as routing inputs it rejected; never part of the durable boundary. */
   diagnostics: z.array(ReviewCommandDiagnosticSchema).optional(),
 };

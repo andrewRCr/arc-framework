@@ -4,7 +4,7 @@ import { SlugSchema, type CanonicalDigest } from "../../../lib/kernel/index.js";
 import type { ReviewInFlightPort } from "../core/ports.js";
 import { readLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import type { ReviewInvocationInput } from "../runtime/invocation.js";
-import { readNativeApprovedFixPassJudgment } from "../runtime/native-frontline-window.js";
+import { readNativeApprovedFixPassJudgment } from "../runtime/native-approved-fix-pass.js";
 import { createCandidateResponseHeadContinuationReader } from "../runtime/candidate-response-head-continuation.js";
 import { createReviewCompositionContext } from "../runtime/composition-context.js";
 import { resolveNativeInvocationExtraPassJudgment } from "../runtime/native-extra-pass.js";

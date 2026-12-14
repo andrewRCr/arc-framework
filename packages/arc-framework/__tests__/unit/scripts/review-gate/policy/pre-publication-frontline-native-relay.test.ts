@@ -15,7 +15,7 @@ import { resolveFrontlineCommand } from "../../../../../src/scripts/review-gate/
 import { FrontlineSourceRegistry } from "../../../../../src/scripts/review-gate/policy/frontline-source.js";
 import { settledFrontlineAdviceReader } from "../../../../../src/scripts/review-gate/policy/frontline-phase.js";
 import { confirmCurrentDispositionSet } from "../../../../../src/scripts/review-gate/hosts/local/disposition-record-store.js";
-import { readNativeApprovedFixPassJudgment } from "../../../../../src/scripts/review-gate/runtime/native-frontline-window.js";
+import { readNativeApprovedFixPassJudgment } from "../../../../../src/scripts/review-gate/runtime/native-approved-fix-pass.js";
 import { recordLaneAttempt } from "../../../../../src/scripts/review-gate/lane-progress.js";
 import { readLaneProgress, readLaneResponsePerformance } from "../../../../../src/scripts/review-gate/lane-progress.js";
 import { projectReviewPolicyAttempt } from "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";

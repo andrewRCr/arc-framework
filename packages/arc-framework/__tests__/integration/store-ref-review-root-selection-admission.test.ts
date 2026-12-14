@@ -12,7 +12,7 @@ import { currentApprovedDispositionNode } from "../../src/scripts/review-gate/co
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import { publishNativeConditionalPass } from "../../src/scripts/review-gate/runtime/native-conditional-pass.js";
 import { publishNativeReviewPerformance } from "../../src/scripts/review-gate/runtime/native-review-performance.js";
-import { readNativeApprovedFixPassJudgment } from "../../src/scripts/review-gate/runtime/native-frontline-window.js";
+import { readNativeApprovedFixPassJudgment } from "../../src/scripts/review-gate/runtime/native-approved-fix-pass.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";

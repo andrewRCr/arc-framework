@@ -3,33 +3,8 @@
 import { z } from "zod";
 
 import { DeliveryReviewMemberVehicleSchema } from "../../../lib/delivery/review-vehicle.js";
-import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
-import {
-  GitObjectIdSchema,
-  ReviewCanonicalDigestSchema,
-  ReviewTargetSchema,
-  type ReviewTarget,
-} from "./gate-contract-v2-schema.js";
-
-const CandidateIdentitySchema = z.strictObject({
-  workUnit: SlugSchema,
-  candidateId: ReviewCanonicalDigestSchema,
-});
-
-/** Public binding projected by pre-publication review and replayed into a frontline run. */
-export const FrontlineResponseBindingSchema = z.strictObject({
-  candidate: CandidateIdentitySchema.extend({ head: GitObjectIdSchema }),
-  deliveryMember: DeliveryReviewMemberVehicleSchema,
-}).superRefine((binding, context) => {
-  if (binding.candidate.workUnit !== binding.deliveryMember.workUnitId) {
-    context.addIssue({
-      code: "custom",
-      path: ["deliveryMember", "workUnitId"],
-      message: "must match the bound Candidate design unit",
-    });
-  }
-});
-export type FrontlineResponseBinding = z.infer<typeof FrontlineResponseBindingSchema>;
+import { CandidateIdentitySchema } from "./delivery-member-binding.js";
+import { ReviewTargetSchema, type ReviewTarget } from "./gate-contract-v2-schema.js";
 
 /** Trusted durable binding after the public coordinates have been re-derived locally. */
 export const BoundFrontlineResponseBindingSchema = z.strictObject({

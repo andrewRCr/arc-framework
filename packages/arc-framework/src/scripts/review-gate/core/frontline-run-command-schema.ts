@@ -4,9 +4,9 @@ import { z } from "zod";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 
 import type { KernelRegistry } from "../../../lib/kernel/index.js";
+import { DeliveryMemberBindingSchema } from "./delivery-member-binding.js";
 import {
   BoundFrontlineResponseBindingSchema,
-  FrontlineResponseBindingSchema,
   frontlineResponseBindingMatchesTarget,
 } from "./frontline-response-binding.js";
 import { ReviewTargetSchema } from "./gate-contract-v2-schema.js";
@@ -26,7 +26,7 @@ const frontlineRunFields = {
 export const FrontlineRunRequestSchema = z.strictObject({
   ...frontlineRunFields,
   target: ReviewTargetCoordinatesSchema,
-  responseBinding: FrontlineResponseBindingSchema.optional(),
+  responseBinding: DeliveryMemberBindingSchema.optional(),
 }).superRefine((request, context) => {
   if (request.responseBinding !== undefined
     && (request.target.kind !== "delivery-member"

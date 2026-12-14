@@ -20,7 +20,7 @@ import { createReadOnlyRepositoryReviewResultReader } from "../hosts/local/revie
 import { countCompleteLogicalPasses, readLaneResponsePerformance } from "../lane-progress.js";
 import { deriveReviewNextPassContext } from "../policy/review-next-pass.js";
 import type { ReviewNextPassContext } from "../policy/review-next-pass-schema.js";
-import { parseReviewSourceIds } from "../hosts/local/frontline-source-preferences.js";
+import { parseReviewSourceIds } from "../policy/lane-policy-config.js";
 import { projectReviewLaneRead, type ReviewLaneReadRequest, type ReviewLaneReadEnvelope } from "../lane-read.js";
 import { createLocalReviewSubjectResolver } from "./local-review-subject.js";
 import { resolveLocalPolicyTarget, createLocalContributionConfirmation } from "./local-correction-context.js";
