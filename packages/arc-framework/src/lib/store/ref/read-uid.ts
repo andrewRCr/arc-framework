@@ -25,9 +25,11 @@ export async function readUidRefRecord(context: RefBackendContext, requested: Re
 
 async function readUidAttempt(context: RefBackendContext, requested: RecordReference,
   shell: StoredRecordHome): Promise<StoreResult<StoreRecord> | null | "retry"> {
-  const metadataQuery = `${shell.ref}:${shell.metadataPath}`;
-  const captured = await readBatchObjects(context, [shell.ref, metadataQuery]);
-  const tip = captured.get(shell.ref);
+  const revision = context.readSession ? context.readSession.tips.get(shell.ref) : shell.ref;
+  if (!revision) return null;
+  const metadataQuery = `${revision}:${shell.metadataPath}`;
+  const captured = await readBatchObjects(context, [revision, metadataQuery]);
+  const tip = captured.get(revision);
   if (tip?.type !== "commit") return null;
   const objectMetadata = captured.get(metadataQuery);
   const read = objectMetadata ? readRefMetadata(shell.ref, objectMetadata) : { kind: "missing" } as const;

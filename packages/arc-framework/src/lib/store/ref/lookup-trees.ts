@@ -32,6 +32,8 @@ export async function readCapturedLookupTrees(context: RefBackendContext, all: R
   identity: string | null = null, revalidate = false, saved = false): Promise<StoreResult<RefLookupCapture>> {
   const tips = new Map([...all].filter(([ref]) => matchesFamilyRef(ref, "work-item") || matchesFamilyRef(ref, "cohort")
     || isArchiveRef(ref) || ref === "refs/arc/project/registry" || identity !== null && ref === `refs/arc/user/${identity}/claims`));
+  // The process cache cannot carry objects acquired by a read session into another view.
+  if (context.readSession) return captureLookupTrees(context, tips, saved);
   const signature = JSON.stringify([identity, saved, [...tips].sort(([left], [right]) => left.localeCompare(right))]);
   const prior = cache.get(context.checkoutRoot);
   if (prior?.signature === signature) {

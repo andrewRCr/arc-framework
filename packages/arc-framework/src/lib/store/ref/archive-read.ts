@@ -83,19 +83,17 @@ export function archivedFolders(family: FamilyId, ref: string, entries: readonly
 
 export interface ArchiveFolderScope { family: "work-item" | "cohort"; ref: string; quarter: ReturnType<typeof ArchiveQuarterSchema.parse>; saved: boolean }
 
-function decodeArchiveFolder({ family, ref, quarter, saved }: ArchiveFolderScope, root: string,
+function decodeArchiveFolder(scope: ArchiveFolderScope, root: string,
   entries: readonly RefTreeEntry[], objects: ReadonlyMap<string, BatchObject | null>): ArchivedFolder | CapturedRefDiagnostic | undefined {
+  const { ref, saved } = scope;
   const members = entries.filter(({ path }) => path.startsWith(root));
   const candidates = members.filter(({ path }) => isArchiveMetadataName(path.slice(root.length)));
   if (candidates.length > 1) return ambiguousFolderMetadata(ref, root, candidates, saved);
   const entry = candidates[0];
-  if (decodeChannel.hasSubscribers && entry && objects.get(entry.oid)?.type === "blob") {
-    const key = decodeKey({ type: "archive-folder", family, ref, root, entries: members, source: saved ? "saved" : "live" });
-    decodeChannel.publish({ key, session: null } satisfies DecodeEvent);
-  }
+  publishArchiveDecode(scope, root, members, entry, objects);
   const read = readRefMetadata(ref, entry, objects);
   const metadata = read.kind === "parsed" ? read.metadata : null;
-  const controls = decodeArchiveFolderControls({ family, ref, quarter, saved }, root, entry, metadata);
+  const controls = decodeArchiveFolderControls(scope, root, entry, metadata);
   if (controls && !("kind" in controls)) {
     return { ref, root, ...controls, metadataObject: read.kind === "parsed" ? read.metadataObject : undefined,
       entries: members.map(member => projectRefTreeEntry(member, { fromPrefix: root, toPrefix: "" })) };
@@ -105,6 +103,15 @@ function decodeArchiveFolder({ family, ref, quarter, saved }: ArchiveFolderScope
   return refObjectFault(ref, fault, { key: `${ref}:${root}`, saved,
     ...read.kind === "missing" ? {} : { condition: controls.condition, remedy: controls.remedy },
   }).diagnostic;
+}
+
+function publishArchiveDecode({ family, ref, saved }: ArchiveFolderScope, root: string, entries: readonly RefTreeEntry[],
+  entry: RefTreeEntry | undefined, objects: ReadonlyMap<string, BatchObject | null>): void {
+  if (!decodeChannel.hasSubscribers || !entry) return;
+  const object = objects.get(entry.oid);
+  if (object?.type !== "blob") return;
+  const key = decodeKey({ type: "archive-folder", family, ref, root, entries, source: saved ? "saved" : "live" });
+  decodeChannel.publish({ key, session: object.readSessionId ?? null } satisfies DecodeEvent);
 }
 
 /** Shared pure reader rules for the owner and completed coordinate an emitted folder must name. */

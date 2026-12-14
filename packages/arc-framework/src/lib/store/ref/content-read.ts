@@ -8,13 +8,15 @@ import type { KindDefinition } from "../registry.js";
 import { PROJECTED_RECORD_MAX_BYTES } from "../limits.js";
 import type { ListingDiagnostic } from "../read.js";
 import { refObjectFault } from "./object-fault.js";
+import type { BatchObject } from "./batch-read.js";
 import type { CapturedRefDiagnostic } from "./capture-diagnostic.js";
 import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
 
 /** A content defect whose diagnostic receives its stored path at the caller. */
 export interface ContentProblem { kind: ListingDiagnostic["kind"]; condition: string }
 /** Parsed content retains exact prose bytes and canonicalizes never-projected JSON. */
-export function readRefContent(kind: KindDefinition, bytes: Uint8Array, blobId: string | undefined, pointRead = false): { content: string; fields?: unknown } | ContentProblem {
+export function readRefContent(kind: KindDefinition, bytes: Uint8Array, blob: BatchObject | undefined,
+  pointRead = false): { content: string; fields?: unknown } | ContentProblem {
   if (kind.projection !== "never" && bytes.byteLength > PROJECTED_RECORD_MAX_BYTES) {
     return { kind: "oversized", condition: `Projected records cannot exceed ${PROJECTED_RECORD_MAX_BYTES} UTF-8 bytes` };
   }
@@ -23,20 +25,20 @@ export function readRefContent(kind: KindDefinition, bytes: Uint8Array, blobId: 
   try {
     content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: !canonicalJson }).decode(bytes);
     if (canonicalJson) {
-      publishKindParse(kind, blobId);
+      publishKindParse(kind, blob);
       content = canonicalize(JSON.parse(content));
     }
   } catch (error) { return { kind: "malformed", condition: `Stored content is invalid: ${String(error)}` }; }
   const parser = kind.parser;
-  if (parser && !canonicalJson) publishKindParse(kind, blobId);
+  if (parser && !canonicalJson) publishKindParse(kind, blob);
   const parsed = parser?.call(kind, content);
   if (parsed && !parsed.success && !pointRead) return { kind: "malformed", condition: parsed.error };
   return { content, ...(parsed?.success ? { fields: parsed.data } : {}) };
 }
 
-function publishKindParse(kind: KindDefinition, blobId: string | undefined): void {
-  if (contentParseChannel.hasSubscribers && blobId !== undefined) {
-    contentParseChannel.publish({ blobId, kind: kind.id, kept: false, session: null } satisfies ContentParseEvent);
+function publishKindParse(kind: KindDefinition, blob: BatchObject | undefined): void {
+  if (contentParseChannel.hasSubscribers && blob) {
+    contentParseChannel.publish({ blobId: blob.oid, kind: kind.id, kept: false, session: blob.readSessionId ?? null } satisfies ContentParseEvent);
   }
 }
 

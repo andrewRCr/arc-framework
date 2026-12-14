@@ -64,7 +64,7 @@ export function decodeRecord(context: RefBackendContext, reference: RecordRefere
   const formatVersion = metadata.formats[refFormatKey(reference)] ?? 1;
   if (formatVersion > kind.formatVersion) return recordDiagnostic(path, { kind: "unknown-format-version",
     condition: "Stored format version is newer than this build supports." }, options.saved);
-  const decoded = readRefContent(kind, object.bytes, object.oid, options.pointRead);
+  const decoded = readRefContent(kind, object.bytes, object, options.pointRead);
   if ("condition" in decoded) return recordDiagnostic(path, decoded, options.saved);
   const formerNames = reference.owner.type === "work-item" && reference.owner.uid
     ? metadata.lineageFormerSlugs?.[reference.owner.uid] ?? [] : [];
@@ -84,7 +84,7 @@ function publishRecordDecode(reference: RecordReference, object: BatchObject, st
   if (!decodeChannel.hasSubscribers) return;
   const key = decodeKey({ type: "record", reference, contentBlob: object.oid, metadataBlob: stored.metadataObject?.oid ?? stored.metadata,
     path, conflicts, placement, mode: options.pointRead ? "point" : "listing", source: options.saved ? "saved" : "live" });
-  decodeChannel.publish({ key, session: null } satisfies DecodeEvent);
+  decodeChannel.publish({ key, session: object.readSessionId ?? null } satisfies DecodeEvent);
 }
 
 function escapeRegex(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"); }

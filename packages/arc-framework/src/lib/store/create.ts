@@ -43,6 +43,12 @@ export function createRefStore(ports: RefStorePorts): Store {
     .then(({ createRefBackend }) => createRefBackend(ports)));
 }
 
+/** Run reads against one capture of the ref store and close its reader when the callback settles. */
+export async function withRefReadSession<T>(ports: RefStorePorts, read: (store: Store) => Promise<T>): Promise<T> {
+  const { withRefBackendReadSession } = await import("./ref/backend.js");
+  return withRefBackendReadSession(ports, read);
+}
+
 /** Construct a lazy read-only view of one remote's acquired project state. */
 export function createReadSourceStore(ports: RefStorePorts, remote: string): ReadOnlyStore {
   return lazyReadStore({ stateOffBranch: true, batchedReads: true }, () => import("./ref/backend.js")

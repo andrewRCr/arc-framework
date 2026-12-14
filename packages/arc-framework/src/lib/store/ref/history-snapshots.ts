@@ -62,7 +62,9 @@ export class HistoricalReadMemo {
     const key = `${kind}\u0000${object.oid}`;
     let content = this.contents.get(key);
     if (!content) {
-      if (decodeChannel.hasSubscribers) decodeChannel.publish({ blobId: object.oid, kind, session: null } satisfies DecodeEvent);
+      if (decodeChannel.hasSubscribers) {
+        decodeChannel.publish({ blobId: object.oid, kind, session: object.readSessionId ?? null } satisfies DecodeEvent);
+      }
       content = readRefContent({ ...definition, parser: null }, object.bytes, undefined);
       this.contents.set(key, content);
     }

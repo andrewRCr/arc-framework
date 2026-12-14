@@ -1,5 +1,6 @@
 /** Entry point for the ref-backed operational state implementation. */
 
+import { randomUUID } from "node:crypto";
 import { RefGitLockError, refGitLockRefusal } from "./git-lock.js";
 import type { z } from "zod";
 import type { StoreConflictInput, StoreConflictResult, StoreCreationDesignationResult, StoreMigrateInput, StoreMigrateResult,
@@ -25,6 +26,8 @@ import { withRefOperation, wrapRefCommandStore } from "./operation-scope.js";
 import { createRefReadCoordinator } from "./read-operation.js";
 import { maintainRefStore } from "./maintain.js";
 import { withOperationIdentity as scoped } from "./operation-identity.js";
+import { readBatchObjects, readRefTips } from "./batch-read.js";
+import { readRefRepository } from "./repository.js";
 
 /** Construct the backend with no commands, file reads, or resolved policy ports. */
 export function createRefBackend(ports: RefStorePorts): Store {
@@ -32,6 +35,7 @@ export function createRefBackend(ports: RefStorePorts): Store {
   const operations = createRefReadCoordinator(context);
   return {
     ...refReadOperations(context, operations),
+    ...refBatchedReadOperations(operations),
     write: (input) => operations.read((reader) => writeRefRecord(scoped(reader), input)),
     batch: (input) => operations.read((reader) => batchRefRecords(scoped(reader), input)),
     pull: (input) => {
@@ -58,14 +62,40 @@ function syncInputRefusal(operation: "pull" | "push", error: z.ZodError): Promis
 
 /** Construct the remote view without exposing any mutation or synchronization operation. */
 export function createRefReadSourceBackend(ports: RefStorePorts, remote: string): ReadOnlyStore {
-  return refReadOperations(readSourceContext(createRefBackendContext(ports), remote));
+  const context = readSourceContext(createRefBackendContext(ports), remote);
+  const operations = createRefReadCoordinator(context);
+  return { ...refReadOperations(context, operations), ...refBatchedReadOperations(operations) };
 }
 
-function refReadOperations(context: RefBackendContext, operations = createRefReadCoordinator(context)): ReadOnlyStore {
+/** Give a caller one repository-bound view for the duration of its callback. */
+export async function withRefBackendReadSession<T>(ports: RefStorePorts, read: (store: Store) => Promise<T>): Promise<T> {
+  return withRefOperation(createRefBackendContext(ports), async (context) => {
+    const bound = await readRefRepository(context);
+    const tipsWithHistory = await readRefTips(bound, { includeHistory: true });
+    const tips = new Map([...tipsWithHistory].filter(([ref]) => !ref.startsWith("refs/arc/history/")));
+    const readSession = { id: randomUUID(), tips, tipsWithHistory };
+    const identity = Promise.resolve().then(() => bound.identity());
+    // A read that needs identity reports its failure. Other reads can still use the capture.
+    await identity.catch(() => undefined);
+    // A namespace prefix cannot name an object. Open the reader even for an empty store.
+    await readBatchObjects(bound, ["refs/arc/"]);
+    const store: Store = {
+      ...refReadOperations({ ...bound, readSession, identity: () => identity }),
+      write: refuseWrite, batch: refuseWrite, push: refuseWrite, pull: refuseWrite, maintain: refuseWrite,
+    };
+    return read(store);
+  });
+}
+
+function refuseWrite(): never {
+  throw new Error("The ref store read session is read-only.");
+}
+
+function refReadOperations(context: RefBackendContext,
+  operations = createRefReadCoordinator(context)): Omit<ReadOnlyStore, "readMany" | "lookupSlugs"> {
   return {
     capabilities: { stateOffBranch: true },
     read: (input) => operations.read((reader) => input.asOf ? readSnapshotRecord(scoped(reader), input) : readRefRecord(scoped(reader), input)),
-    readMany: ({ references }) => operations.read((reader) => readManyRefRecords(scoped(reader), references)),
     list: (input) => operations.read((reader) => input.asOf ? listSnapshotRecords(scoped(reader), input) : listRefRecords(scoped(reader), input)),
     version: () => operations.read(async (reader) => {
       try { return { status: "ok", result: await refStateVersion(scoped(reader)) }; }
@@ -77,6 +107,12 @@ function refReadOperations(context: RefBackendContext, operations = createRefRea
     history: (input) => operations.read((reader) => historyRefRecord(scoped(reader), input)),
     changes: (input) => operations.read((reader) => changesRefRecords(scoped(reader), input)),
     lookup: (input) => operations.read((reader) => lookupRefRecord(scoped(reader), input)),
+  };
+}
+
+function refBatchedReadOperations(operations: ReturnType<typeof createRefReadCoordinator>): Pick<Store, "readMany" | "lookupSlugs"> {
+  return {
+    readMany: ({ references }) => operations.read((reader) => readManyRefRecords(scoped(reader), references)),
     lookupSlugs: ({ slugs }) => operations.read((reader) => lookupRefSlugs(scoped(reader), slugs)),
   };
 }

@@ -26,6 +26,8 @@ export interface RefBackendContext extends RefStorePorts {
   batchReader?: GitBatchReadScope;
   /** Readers and remembered lookups belong to this public operation. */
   operationScope?: RefOperationScope;
+  /** The read session and its namespace, with history exposed only to reads that need it. */
+  readSession?: { id: string; tips: ReadonlyMap<string, string>; tipsWithHistory: ReadonlyMap<string, string> };
   /** Successful immutable evidence belongs to one repository-bound write or sync attempt. */
   writeEvidence?: { objects: Map<string, BatchObject>; trees: Map<string, ListedTree>; format?: ObjectFormat };
   /** Decoded quarters and raw reachability are local to the selected repository's sync operation. */

@@ -52,7 +52,7 @@ function storedClaimId(context: Pick<RefBackendContext, "registry">, tree: RefLo
   const path = expandStoredPath(reference, { registry: context.registry }).path;
   const entry = tree.entries.find((entry) => entry.path === path), object = entry ? tree.objects?.get(entry.oid) : null;
   if (object?.type !== "blob") return undefined;
-  const decoded = readRefContent(context.registry[reference.kind], object.bytes, object.oid);
+  const decoded = readRefContent(context.registry[reference.kind], object.bytes, object);
   if (!("content" in decoded)) return undefined;
   const fields: unknown = decoded.fields ?? parseStoredClaim(decoded.content, object);
   return typeof fields === "object" && fields !== null && "claimId" in fields ? fields.claimId : undefined;
@@ -60,7 +60,7 @@ function storedClaimId(context: Pick<RefBackendContext, "registry">, tree: RefLo
 
 function parseStoredClaim(content: string, object: BatchObject): unknown {
   if (contentParseChannel.hasSubscribers) {
-    contentParseChannel.publish({ blobId: object.oid, check: "claim-id", kept: false, session: null } satisfies ContentParseEvent);
+    contentParseChannel.publish({ blobId: object.oid, check: "claim-id", kept: false, session: object.readSessionId ?? null } satisfies ContentParseEvent);
   }
   return JSON.parse(content) as unknown;
 }

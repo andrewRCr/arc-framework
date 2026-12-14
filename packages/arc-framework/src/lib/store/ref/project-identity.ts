@@ -15,9 +15,9 @@ import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
 const ProjectIdentitySchema = z.strictObject({ projectId: StoredUidSchema });
 
 /** Parse the exact backend-owned identity shape without normalizing its UUID spelling. */
-export function parseProjectIdentity(content: string, blobId?: string): { projectId: string } | null {
-  if (contentParseChannel.hasSubscribers && blobId !== undefined) {
-    contentParseChannel.publish({ blobId, check: "project-identity", kept: false, session: null } satisfies ContentParseEvent);
+export function parseProjectIdentity(content: string, blob?: BatchObject): { projectId: string } | null {
+  if (contentParseChannel.hasSubscribers && blob) {
+    contentParseChannel.publish({ blobId: blob.oid, check: "project-identity", kept: false, session: blob.readSessionId ?? null } satisfies ContentParseEvent);
   }
   try {
     const result = ProjectIdentitySchema.safeParse(JSON.parse(content));
@@ -26,8 +26,8 @@ export function parseProjectIdentity(content: string, blobId?: string): { projec
 }
 
 /** Enforce the project identity's shape independently of replaceable kind parsers. */
-export function checkProjectIdentity(reference: RecordReference, content: string, blobId?: string): StoreRefusal | undefined {
-  if (reference.kind !== "project-registry/identity" || parseProjectIdentity(content, blobId)) return undefined;
+export function checkProjectIdentity(reference: RecordReference, content: string, blob?: BatchObject): StoreRefusal | undefined {
+  if (reference.kind !== "project-registry/identity" || parseProjectIdentity(content, blob)) return undefined;
   return projectIdentityFailure(reference);
 }
 
@@ -70,7 +70,7 @@ export function projectOwnerFromEntries(entries: readonly RefTreeEntry[], object
   if (!object) return { status: "refused", refusal: refObjectFault("refs/arc/project/registry", "missing", {
     condition: `The project identity blob ${entry.oid} is unavailable locally.`,
   }).refusal };
-  const identity = object.type === "blob" ? parseProjectIdentity(new TextDecoder().decode(object.bytes), object.oid) : null;
+  const identity = object.type === "blob" ? parseProjectIdentity(new TextDecoder().decode(object.bytes), object) : null;
   if (!identity) return { status: "refused", refusal: { ...projectIdentityFailure(reference),
     remedy: saved ? historicalMetadataFailure("refs/arc/project/registry").remedy
       : { text: "Repair identity.json forward on refs/arc/project/registry with exactly projectId and a lowercase UUID, then retry." } } };

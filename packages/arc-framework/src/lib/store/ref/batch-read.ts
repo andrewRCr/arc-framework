@@ -8,7 +8,7 @@ import { retryTornRefListing } from "../../git/ref-listing.js";
 import { enumerateRefTrees } from "./tree-enumeration.js";
 
 /** A present Git object returned by a batch request. */
-export interface BatchObject { oid: string; type: string; bytes: Uint8Array }
+export interface BatchObject { oid: string; type: string; bytes: Uint8Array; readonly readSessionId?: string }
 /** A recursive tree entry, retaining its exact path and mode. */
 export interface RefTreeEntry {
   path: string; oid: string; mode: string;
@@ -23,7 +23,8 @@ const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const encoder = new TextEncoder();
 
 /** Capture local ref tips without dereferencing their potentially missing objects. */
-export async function readRefTips(context: RefBackendContext, options: { includeHistory?: boolean } = {}): Promise<Map<string, string>> {
+export async function readRefTips(context: RefBackendContext, options: { includeHistory?: boolean } = {}): Promise<ReadonlyMap<string, string>> {
+  if (context.readSession) return options.includeHistory ? context.readSession.tipsWithHistory : context.readSession.tips;
   const { stdout } = await retryTornRefListing(() => context.rawExec(["for-each-ref",
     ...(options.includeHistory ? [] : [`--exclude=${physicalReadRef(context, "refs/arc/history/")}`]),
     "--format=%(objectname) %(refname)", physicalReadRef(context, "refs/arc/"),
@@ -88,7 +89,7 @@ async function readStoredObjects(context: RefBackendContext, queries: readonly s
     cwd: context.checkoutRoot, objectAccess: "local-only", input: encoder.encode(`${physical.join("\n")}\n`),
     batchReader: context.batchReader,
   });
-  const objects = parseBatch(stdout, physical);
+  const objects = parseBatch(stdout, physical, context.readSession?.id);
   if (await missingFromDepartedStore(context, objects)) {
     return await readBatchObjects({ ...context, batchReader: undefined }, queries);
   }
@@ -146,7 +147,7 @@ async function readRetainedObjects(context: RefBackendContext, queries: readonly
   return new Map(queries.map(query => [query, found.get(query) ?? stored.get(query) ?? null]));
 }
 
-function parseBatch(bytes: Uint8Array, queries: readonly string[]): Map<string, BatchObject | null> {
+function parseBatch(bytes: Uint8Array, queries: readonly string[], readSessionId?: string): Map<string, BatchObject | null> {
   const objects = new Map<string, BatchObject | null>();
   let cursor = 0;
   for (const query of queries) {
@@ -160,7 +161,8 @@ function parseBatch(bytes: Uint8Array, queries: readonly string[]): Map<string, 
     if (!match?.[1] || !match[2] || !Number.isSafeInteger(size) || size < 0 || bytes[cursor + size] !== 10) {
       throw new Error("Malformed Git batch object");
     }
-    objects.set(query, { oid: match[1], type: match[2], bytes: bytes.subarray(cursor, cursor + size) });
+    objects.set(query, { oid: match[1], type: match[2], bytes: bytes.subarray(cursor, cursor + size),
+      ...readSessionId === undefined ? {} : { readSessionId } });
     cursor += size + 1;
   }
   if (cursor !== bytes.length) throw new Error("Unexpected trailing Git batch output");

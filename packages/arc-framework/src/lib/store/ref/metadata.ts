@@ -28,7 +28,9 @@ export type RefMetadata = z.infer<typeof RefMetadataSchema>;
 /** Establish usable metadata without assigning the caller's failure outcome. */
 export function parseRefMetadata(object: BatchObject | null | undefined, namespace?: string): RefMetadata | null {
   if (object?.type !== "blob") return null;
-  if (metadataParseChannel.hasSubscribers) metadataParseChannel.publish({ blobId: object.oid, session: null } satisfies MetadataParseEvent);
+  if (metadataParseChannel.hasSubscribers) {
+    metadataParseChannel.publish({ blobId: object.oid, session: object.readSessionId ?? null } satisfies MetadataParseEvent);
+  }
   try {
     const canonical = canonicalize(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(object.bytes)));
     const parsed = RefMetadataSchema.safeParse(JSON.parse(canonical));

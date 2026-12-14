@@ -137,7 +137,7 @@ function unavailableConflictEvidence(reference: RecordReference, path: string, c
 /** Decode the target of a typed conflict independently of its containing path. */
 export function conflictTarget(object: BatchObject): RecordReference | null {
   if (contentParseChannel.hasSubscribers && object.type === "blob") {
-    contentParseChannel.publish({ blobId: object.oid, check: "conflict-target", kept: false, session: null } satisfies ContentParseEvent);
+    contentParseChannel.publish({ blobId: object.oid, check: "conflict-target", kept: false, session: object.readSessionId ?? null } satisfies ContentParseEvent);
   }
   let content: unknown;
   try { content = JSON.parse(new TextDecoder().decode(object.bytes)); } catch { return null; }

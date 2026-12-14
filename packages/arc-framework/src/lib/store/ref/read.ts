@@ -319,7 +319,7 @@ function decodeCapturedEntry(context: RefBackendContext, input: ListInput, owner
   }, options.saved);
   const record = decodeRecord(context, reference, object, stored, entry.path, [], placement, options);
   if ("reference" in record) {
-    const invalid = checkProjectIdentity(reference, new TextDecoder().decode(object.bytes), object.oid);
+    const invalid = checkProjectIdentity(reference, new TextDecoder().decode(object.bytes), object);
     if (invalid) return recordDiagnostic(entry.path, { kind: "malformed", condition: invalid.condition }, options.saved);
   }
   return record;
