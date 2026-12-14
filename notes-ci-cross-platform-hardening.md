@@ -57,6 +57,7 @@ every finding's account and its rounds' complete sets.
 | Fix check 5 |                         2 | 2 fixed, one restoring a rule the cut-back dropped, 1:06 pm             |
 | Fix check 6 |                         2 | both cut to fail-closed rules, no seventh round, 7:48 am on 12-14       |
 | Pass 3      |                         4 | 7 fixed, one fix check, then the review stops, 9:23 am on 12-14         |
+| Fix check 1 |                         2 | 6 fixed; the review stopped there, 9:35 am on 12-14                     |
 
 Fix check 2 found three causes at their third look: a failure recorded with no error, matching a time limit to a hang's
 entry, and when one of several entries leaves. The Owner chose to state what the record cannot tell apart as limits and
@@ -71,6 +72,12 @@ left the mechanism to the change that counts time limits. `naming-conventions` l
 passages left the spec, and later looks read that commit. Rounds 3–6 kept finding edges in two rules for work after
 landing: how the verification Errand reads a rerun night, and matching a time limit to a hang. The Owner cut both to
 fail-closed rules and sent the spec to pass 3 without a seventh round.
+
+Pass 3 found four material causes, none a hidden defect that lets a whole class of failures pass. Its fix check found
+two more in those fixes: a missing report can leave an earlier attempt's verdict standing, and a cleanup hook that
+reaches its time limit cuts off the removal failure it would report. The review stopped after their fixes by the
+Owner's 12:00 pm rule, an accepted risk, not convergence: the last six fixes had no fix check, and the post-settle
+reread reads them.
 
 ### Left to the spec and build
 
