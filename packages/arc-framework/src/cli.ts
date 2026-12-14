@@ -717,6 +717,16 @@ program
   ));
 
 program
+  .command("set-priority <priority> [slug]")
+  .description("Set the current or named design unit's Priority: P1 | P2 | P3")
+  .action(withInteractionContext(
+    {},
+    async (context, priority: string, slug?: string) => {
+      await (await import("./handlers/lifecycle.js")).handleSetPriority(priority, slug, context);
+    },
+  ));
+
+program
   .command("set-stage <stage>")
   .description(
     "Set the current design unit's planning-stage pointer (meta `Current Workflow`): "
