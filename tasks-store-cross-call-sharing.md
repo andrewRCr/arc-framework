@@ -404,56 +404,32 @@ included, and its median on hosted Linux at the small size is within its bar.
   place. They are write paths and never read through a session, so no frozen result may reach them.
 
     - `[ ]` **3.1.a Keep decoded records and archived folders**
-        - The session keeps each outcome by the decode key that 1.1 builds. Every call still acquires the trees and
-          blobs of what it reads through the reader, and an outcome is kept only where the read acquired every blob it
-          needed.
-        - Build `test-first` (one behavior at a time):
-            - the same record read twice, and listed twice, is decoded once for each mode
-            - one blob whose content does not parse gives a point read, a listing and a read at a version each its own
-              answer
-            - an archived folder read while its metadata blob is missing is decoded once the blob is there
-            - a read whose object has gone fails as today after the reader reopens, although its decode was kept
+        - A session's memo (`ref/read-session-memo.ts`) keeps each record and archived-folder outcome by its decode key,
+          after the read has acquired its content and metadata blobs; a read whose object has gone still fails.
+        - Tests: `store-ref-session-decodes.test.ts` (integration).
 
     - `[ ]` **3.1.b Keep metadata and content parses**
-        - Metadata is kept by blob ID, and the namespace's slug rule in `parseRefMetadata` runs at each use. What
-          `readRefContent` makes of a blob, its text and its parser's result together, is kept by blob ID and record
-          kind. The checks that parse apart (the project identity's, a conflict's target and a claim's ID) are kept by
-          blob ID and check.
-        - Build `test-first` (one behavior at a time):
-            - point reads of two transition records parse the registry's metadata once
-            - one metadata blob read under a namespace that requires a slug and under one that does not gives each its
-              own answer
-            - a listing that returns the project identity runs that check's parse once
-            - three records beside one conflict parse its target once, and two lookups by one Errand's claim parse its
-              ID once
-            - a transition record read alone and in a listing has its JSON put in canonical form once
-            - a record read in a second mode, after another process replaces its blob and the reader reopens, has its
-              text and its fields from the same bytes
+        - Metadata is kept by blob ID, with the namespace's slug rule applied at each use; `readRefContent`'s text and
+          parse are kept by blob ID and kind (`ref/content-check.ts`), and the project identity, conflict target and
+          claim ID checks each by blob ID.
+        - Tests: `store-ref-session-parses.test.ts` (integration).
 
     - `[ ]` **3.1.c Freeze what is kept**
-        - Records, metadata and folders are frozen recursively at first decode. A folder's `rawPath` bytes stay private
-          to the session and are copied when returned. A result that is not value-like is not kept, and its parse event
-          says so.
-        - Build `test-first` (one behavior at a time):
-            - changing a returned record, its fields, its metadata or a folder's entries throws
-            - changing a returned `rawPath` leaves the next caller's copy as it was
-            - a parser that returns a map is run for each read, and its event reports the result as not kept
-            - a parser that returns `undefined` fields is kept
+        - `freezeValueLike` (`ref/freeze-value.ts`) freezes a whole acyclic plain-data graph or refuses it, and a refused
+          result is reparsed each read with `kept: false`; the archive memo (`store/archive-folder-memo.ts`) copies
+          `rawPath` on return.
+        - Tests: `store-ref-session-frozen.test.ts` (integration).
 
     - `[ ]` **3.1.d Use a listed transition record's parsed fields**
-        - `validateTransitionRecordEnumeration` takes parsed fields for records read from the store
-          (`storeLineageEnumeration`, `queryUidDisposition`). Its callers that enumerate a Git tree or index hold raw
-          bytes, and it still parses those.
-        - Build `test-first` (one behavior at a time):
-            - the unit's reconcile parses each listed transition record once
-            - a listed record without parsed fields answers `namespace-corrupt`, and so does one whose name is not a
-              slug
-            - the Git tree and index callers answer as before
+        - `validateTransitionRecordEnumeration` takes the parsed fields of store-listed records and still checks their
+          shape and slug filename; the Git tree and index callers parse raw bytes as before.
+        - Tests: `store-reconcile-transition-fields.test.ts` (integration), `transition-record-enumeration.test.ts`
+          (unit), `git-transition-record-enumeration.test.ts` (integration).
 
     - `[ ]` **3.1.e Show that the check sees a lost cache**
-        - Build `test-first` (one behavior at a time):
-            - a session built without its decode cache fails the check's decode rule while its parse counts hold
-            - what a `history` or `changes` call replays through a session is counted with no session
+        - A `history` or `changes` call replays with its own memo and no session ID, so its decodes count as
+          sessionless; with record decodes not kept, the counts comparison reports the repeated decode.
+        - Tests: `store-ref-session-counts.test.ts`, `store-ref-read-session.test.ts` (integration).
 
 ### `[ ]` **3.2 Decide placement before decoding — § 3.2**
 
