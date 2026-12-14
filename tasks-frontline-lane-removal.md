@@ -158,7 +158,7 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
   opaque JSON). The checkpoint and plan schemas already kept both actions; a regression re-reads the fixture through its
   handle. Tests in `parser.test.ts`, `pre-publication-replay.test.ts` and `checkpoint-store.test.ts`.
 
-### `[ ]` **2.6 Compare the whole store with the reading layer in place — D3**
+### `[x]` **2.6 Compare the whole store with the reading layer in place — D3**
 
 - _Goal:_ Over this repository's whole store and this clone's in-flight records and saved checkpoints, the branch
   reads every record to the same value as the merge base's build.
