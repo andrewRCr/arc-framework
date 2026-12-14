@@ -363,7 +363,8 @@ what the branch writes.
           attempt's missing rubric identity; `frontline-retry-contract.ts` went.
 
 - _Outcome:_ One commit carries all four subtasks: the settings' last typed consumer is the lane-policy input 4.4.a
-  narrows, and the update test's template is the config 4.4.b changes.
+  narrows, and the update test's template is the config 4.4.b changes. With the policy lane narrowed, the lane checks
+  left in pre-publication's terminus projection, its procedure schema and the Errand's first hosted request went.
 
 ### `[ ]` **4.5 The older build reads and advances what the branch writes — D3, D4**
 
