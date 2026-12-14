@@ -1114,6 +1114,54 @@ The draft holds each decision, by subject. Settled so far:
   crystallized there. Its Evidence, Inbound Sort and Provenance are migrated below as supplemental context; its review
   history was already in these notes and its coordination is the cohort record's. No supplemental files fed the draft.
 
+### Task generation
+
+#### Entry and the skeleton (2026-12-11)
+
+- **Before generating.** The checkout moved to `main` at `a66eed069b`. The spec's old names were renamed as agreed at
+  Gate 2: 23 visible "work unit" mentions to "design unit", each meaning the heavier type, and 21 lifecycle workflow
+  citations to their `design-unit-lifecycle/` names. Two citations name the stored `Current Workflow` value the code
+  compares (`sessionTypeAcceptsWorkflow`) or writes (the reopen transition) and read "`prepare-design-unit` (stored as
+  `prepare-work-unit`)". Every other document and section the spec cites exists on `main` under its name. Wording
+  only, so no spec review ran; saved as store state `57e438b6`. The inbound check was clear.
+- **The open dependency, the Owner, 12:55 pm CT:** "yes, agreed" to generating the whole list now although
+  `frontline-lane-removal` has not landed. Phase 1, the Git comparison, touches nothing that removal changes and is
+  grounded against `main`. Every later phase edits review-gate files the removal also edits, so Task 2.1 merges `main`
+  once it holds the removal and re-grounds Phases 2 to 7 against it.
+- **Depth and Class.** One scale read: about 6,100 lines naming Candidate state across 341 source and test files, the
+  review-gate runtime, and seven workflows and methods' text. Level `high`; `Class` stays `Heavy`.
+- **The launch kind's registration, the Owner, 12:59 pm CT:** "ok, agreed" to an Errand ahead of the unit. Registering
+  a kind is one create-only `atRef` entry in `src/lib/store/registry.ts`, with no content schema, and a design unit
+  lands as one pull request, so the registration cannot be one of its phases. Captured to the personal inbox as
+  `11c13ddb`; Task 2.1 starts Phase 2 from a `main` that holds it, and its name is the one the unit uses.
+- **Segments.** Phase 1 `layer` (chunk 1A's comparison); Phases 2 to 3 `slice` (chunk 1A's runtime), whose exit is
+  the condition the spec sets for landing 1A ahead if the unit is later split; Phase 4 `layer` (chunk 1B); Phases 5 to 7
+  `slice` (chunk 2). No delivery plan: chunks are review boundaries and delivery is paused.
+- **Proportionality and boundary fit.** The skeleton composes the spec's settled design and adds no mechanism:
+  `proportionate`. The boundary decision recorded at the spec's review stands, with no new evidence against it.
+
+#### Content fill (2026-12-11)
+
+- The four limits' rows sit with the comparison (Task 1.1) and the hosted conditions (Task 1.4), not in a task of
+  their own.
+- Tests asserting Candidate state are rewritten or deleted in the commit that removes the behavior they cover (Task
+  4.1), so each commit's gate passes; there is no separate test sweep. Suite time limits are re-derived once, at Task
+  6.6.c, over every review or candidate suite the unit rewrote or added.
+- Session start and recovery's routing is its own task (6.4), apart from the workflow text (7.1).
+- One proposed answer changes the spec's text when built: a clean criteria read returned after publication has its
+  record written when it returns, not at the merge ask (Task 6.2.b). It goes through `amend-design` first.
+
+#### Coordination outside the task list
+
+Routing across units is planning work and stays out of the task list.
+
+- **At activation:** add D1.16's stored-shape rows to the `state-storage` cohort's storage-coupling register.
+- **The rule files.** Task 7.4.a's edits to `DEV-RULES.ARC` and `DEV-RULES.PROJECT` go through the owner of their
+  rewrite. That owner is unsettled: the only candidate found, `rules-restructure`, is planned and not in flight. Settle
+  it at activation.
+- **At landing:** propose retiring the seven interim working-memory rules the design replaces (`438cc21a`, `6f4872a6`,
+  `a5444d78`, `c61e28de`, `d7a97cf9`, `fc589155`, `51581735`).
+
 ## From the draft
 
 Supplemental context migrated from `draft-review-orchestration-right-sizing.md` at `create-spec`'s finalize
