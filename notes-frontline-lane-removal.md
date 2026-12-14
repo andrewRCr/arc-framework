@@ -142,6 +142,29 @@ am CT, "yes - agreed"; fix check 1 at 9:11 am CT, "ok, agreed"; fix check 2 at 9
 What the comparison (task 1.3's tool) and the merge check (task 7.2's script) found, each run with its invocation, head,
 merge base and build commits. The verification run and the landing's run are marked as such.
 
+### Baseline before any reader changes (2026-12-14)
+
+- **Builds:** the branch at `23bacbfd6f`, whose readers are the base's, against the merge base `fc21567024`, exported
+  with `git archive` into the unit's runs folder with its own `npm ci`. Each reader ran from its own sources and
+  asserted its module root.
+- **Invocation**, from the branch checkout, with the tool in `packages/arc-framework/.scratch/cross-build/` and its
+  reader copy at the same path in the base export: `node --import tsx <tool>/tool.ts capture <corpus> <base>`; then
+  `read <corpus>` in each checkout into `branch.json` and `base.json`; then
+  `compare <corpus> <corpus>/branch.json <corpus>/base.json`. The corpus is `captures/baseline-2026-12-14-final`.
+- **Result: no difference.** 1,486 records from 503 store refs, the in-flight records and the saved checkpoints: 1,476
+  equal, 10 refused by both, none changed, refused by one build alone or unreported. By kind: outcome 557, evidence
+  356, decision 62, Candidate 114, integration boundary 114, evidence-root selection 0, in-flight 270, saved
+  checkpoint 13; 131 `review/adversarial-pass` records counted apart.
+- **Older refusals:** five Candidate records, each in its archive ref and its history ref, refused by both builds for
+  older treatment values and obsolete fields: those of `integration-boundary-accuracy`, `decompose-extraction`,
+  `delivery-native-stack-composition`, `plan-segmentation` and `test-suite-right-sizing`.
+- **Test-write layout** that advance mode reads and the whole-review tests' capture hook writes:
+  `<dir>/<test-key>/manifest.jsonl`, one line per record version,
+  `{ "seq", "phase": "seeded" | "written", "kind", "storeRef", "path", "file" }`, with the bytes in `file` beside it.
+  `seq` is the write order within the test. Evidence pairs group by test, ref and path in `seq` order, skipping seeded
+  rows and equal consecutive versions. Advance mode runs as `advance <writes> <writer checkout>` from the reading
+  build's checkout.
+
 ## Task list review
 
 `Heavy`, cap 2, fold verification on. Each pass's brief, report and the versions it reviewed are kept beside each other,
