@@ -242,31 +242,17 @@ follow the store's size.
   go to live refs whatever version they sit beside.
 
     - `[ ]` **2.2.a Pin lookups, reads by UID and history**
-        - `readUidAttempt` asks for a ref by name, and through a session it asks for the captured tip.
-          `historyRefRecord` walks from captured tips.
-        - The session keeps its own lookup capture. It neither reads nor fills the module-level one in
-          `readCapturedLookupTrees`.
-        - That capture is not checked again, so a point read by name leaves out the live store's
-          `revalidateLookupAcquisition`. A capture that met a missing object is not kept.
-        - Each pinned read below follows another process's rename, change or end of the unit.
-        - Build `test-first` (one behavior at a time):
-            - a lookup by slug, by claim and by branch answers as the snapshot has it
-            - a read by UID and a `history` call do too
-            - an entry put in the module-level capture before a fetch is not served
-            - with another unit's directory removed after the capture and the reader reopened, a read of an archived
-              unit by name answers, and a new session refuses it as the live store does
-            - a ref listing that fails is reported by each read that needed it, and none answers as empty
+        - The session keeps one lookup capture of its own (`readCapturedLookupTrees`), shared by the calls that arrive
+          while it is acquired, never checked again, and dropped when it met a missing tree or object. Name resolution
+          in a session reads it, so a point read by an archived name survives the loss of an unrelated directory.
+        - Reads by UID and `history` already answered from the captured tips; a failed ref listing rejects every read.
+        - Tests: `store-ref-session-lookup.test.ts` (integration, both layouts).
 
     - `[ ]` **2.2.b Read other versions through the session**
-        - The session keeps each version's manifest capture it reads, and does not check it again. `changes` forwards
-          its input whole and keeps its own memo for its window.
-        - Build `test-first` (one behavior at a time):
-            - two listings at one saved version read its manifest once
-            - with an unrelated directory of that manifest removed between them and the reader reopened, the second
-              still answers, and a new session refuses the version
-            - a read that names the session's own version comes from the capture
-            - `changes` between two versions equals the live store's answer
-            - a version this repository does not hold is refused as today
+        - The session keeps each saved version's manifest it reads (`readRefManifest`), dropping one that met a missing
+          object, and answers its own version from the captured tips. `changes` already forwarded its input whole with
+          a memo for each window.
+        - Tests: `store-ref-session-versions.test.ts` (integration, both layouts).
 
 ### `[ ]` **2.3 Retain the session's version once — § 2.4**
 
