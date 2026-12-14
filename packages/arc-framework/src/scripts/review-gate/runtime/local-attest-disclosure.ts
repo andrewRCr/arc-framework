@@ -93,24 +93,16 @@ function assignedRuns(statements: EvaluatorStatements): string[] {
     origins.includes("assigned") && samePassRunId !== undefined ? [samePassRunId] : []);
 }
 
-/** One way a chunked disclosure fails to account for its pass, and what the caller can do about it. */
-export interface SamePassGap {
-  kind: keyof typeof SAME_PASS_CONTINUATIONS;
-  text: string;
-}
-
-const SAME_PASS_CONTINUATIONS = {
-  "unnamed-own-pass": ["Ask the aggregate's evaluator to name in `otherReviews` each report of this pass it was handed, "
-    + "as `assigned` with its writer's `samePassRunId`, then attest its result again. Where it cannot, rerun the "
-    + "aggregate."],
-  "repeated-run": ["List each contributor's disclosure once. Where two runs reported one `reviewRunId`, rerun one of "
-    + "them under a new `reviewRunId`, with every report that read its report, then attest the new aggregate's result."],
-  "aggregate-run": ["Keep the aggregate's own disclosure out of the contributor list. Where a contributor's run "
-    + "reported the aggregate's `reviewRunId`, rerun the aggregate under a new one, then attest its result."],
-  "missing-writer": ["Add each missing contributor's disclosure to the list under its `reviewRunId`, then attest the "
-    + "aggregate's result again.", "Where a contributor cannot give one, rerun it and every report that read its "
-    + "report, then attest the new aggregate's result."],
-} as const satisfies Record<string, readonly string[]>;
+/** What a chunked disclosure must hold, and how a caller restores it where an answer cannot simply be corrected. */
+const SAME_PASS_CONTINUATIONS = [
+  "Make the disclosure account for this pass: the aggregate names as `assigned`, with its writer's `samePassRunId`, "
+    + "each report of this pass it was handed; every report so named has its writer's disclosure in the list; and the "
+    + "list holds each run once, under its own `reviewRunId`, never the aggregate's. Then attest the aggregate's "
+    + "result again.",
+  "Where correcting an answer cannot do that, rerun the evaluator concerned under a new `reviewRunId`, handing it the "
+    + "reports its role takes as returned, with every report that read its report, then attest the new aggregate's "
+    + "result.",
+];
 
 /**
  * Find where a disclosure fails to account for the reports of its own pass.
@@ -121,30 +113,28 @@ const SAME_PASS_CONTINUATIONS = {
  * @returns Each failure, empty when every report named as assigned from this pass has its writer's disclosure
  */
 export function samePassDisclosureGaps(disclosure: EvaluatorDisclosure, scopeMode: ReviewScopeMode,
-  aggregateRunId: string): SamePassGap[] {
+  aggregateRunId: string): string[] {
   const contributors = disclosure.contributors ?? [];
-  const gaps: SamePassGap[] = [];
+  const gaps: string[] = [];
   if (scopeMode === "chunked" && assignedRuns(disclosure.statements).length === 0) {
-    gaps.push({ kind: "unnamed-own-pass", text: "the aggregate names no report of its own pass as assigned" });
+    gaps.push("the aggregate names no report of its own pass as assigned");
   }
   const runs = contributors.map(({ reviewRunId }) => reviewRunId);
   for (const run of new Set(runs.filter((run, index) => runs.indexOf(run) !== index))) {
-    gaps.push({ kind: "repeated-run", text: `two contributors report run ${run}` });
+    gaps.push(`two contributors report run ${run}`);
   }
-  if (runs.includes(aggregateRunId)) {
-    gaps.push({ kind: "aggregate-run", text: `a contributor reports the aggregate's run ${aggregateRunId}` });
-  }
+  if (runs.includes(aggregateRunId)) gaps.push(`a contributor reports the aggregate's run ${aggregateRunId}`);
   const accounts = [disclosure.statements, ...contributors.map(({ statements }) => statements)];
   for (const run of new Set(accounts.flatMap(assignedRuns))) {
-    if (!runs.includes(run)) gaps.push({ kind: "missing-writer", text: `no contributor disclosure for assigned run ${run}` });
+    if (!runs.includes(run)) gaps.push(`no contributor disclosure for assigned run ${run}`);
   }
   return gaps;
 }
 
-function samePassStop(gaps: readonly SamePassGap[], disclosureLine: string): LocalAttestDisclosureStop {
+function samePassStop(gaps: readonly string[], disclosureLine: string): LocalAttestDisclosureStop {
   return { state: "disclosure-missing", disclosureLine,
-    condition: `The disclosure does not account for this pass's reports: ${gaps.map(({ text }) => text).join("; ")}.`,
-    continuations: [...new Set(gaps.map(({ kind }) => kind))].flatMap(kind => SAME_PASS_CONTINUATIONS[kind]) };
+    condition: `The disclosure does not account for this pass's reports: ${gaps.join("; ")}.`,
+    continuations: [...SAME_PASS_CONTINUATIONS] };
 }
 
 /**
