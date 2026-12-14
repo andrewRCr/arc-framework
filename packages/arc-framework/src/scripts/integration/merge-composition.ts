@@ -8,6 +8,7 @@ import { resolveNamedReviewWorkUnitInvocation } from "../review-gate/runtime/rev
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../review-gate/runtime/invocation.js";
 import { createStoreLifecycleStorage } from "../../lib/store/lifecycle-storage.js";
 import { currentNamedWorkItem } from "../../lib/store/kinds/review/access-shared.js";
+import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import {
   createCurrentBaseDriftAdapters,
@@ -56,7 +57,6 @@ import { holdMergeLock, releaseMergeLock } from "../review-gate/merge-lock.js";
 import { MergeMethodSchema, resolveMergeMethod } from "../review-gate/merge-method.js";
 import { createRespondDependencies } from "../review-gate/runtime/respond-composition.js";
 import { respondToReviewCommand } from "../review-gate/runtime/respond-command.js";
-import { confirmCandidateResponseAction } from "./candidate-response-confirmation.js";
 import { integrationCheckpointLocation, readIntegrationCheckpointComposition } from "./checkpoint-store.js";
 import {
   checkpointMovementCause,
@@ -315,19 +315,19 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         handle,
       );
     },
-    executeSettlement: async (record) => executeSettlementPlan(record.settlementPlan, {
-      settleHosted: (request) => settleHostedFinding(request, { port: hostedPort }),
-      settleReviewResponse: ({ request, fixTarget }) => respondToReviewCommand(
-        fixTarget === null ? request : { ...request, settledFixTarget: fixTarget },
-        respond(),
-      ),
-      confirmCandidateResponse: (action) => confirmCandidateResponseAction({
-        ...input,
-        workUnit: record.workUnit,
-        approvedHead: record.approvedHead,
-        action,
-      }),
-    }),
+    executeSettlement: async ({ settlementPlan }) => {
+      if (settlementPlan.actions.some(action => action.channel === "candidate-response-confirmation"
+        || (action.channel === "review-response" && action.request.source.kind === "frontline"))) {
+        throw new FrontlineReviewWorkError("unit");
+      }
+      return executeSettlementPlan(settlementPlan, {
+        settleHosted: (request) => settleHostedFinding(request, { port: hostedPort }),
+        settleReviewResponse: ({ request, fixTarget }) => respondToReviewCommand(
+          fixTarget === null ? request : { ...request, settledFixTarget: fixTarget },
+          respond(),
+        ),
+      });
+    },
     readStatus: async (workUnit) => {
       const [target, cadence, actualHead] = await Promise.all([
         currentTarget(),

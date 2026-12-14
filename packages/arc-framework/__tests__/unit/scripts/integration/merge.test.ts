@@ -30,6 +30,12 @@ import { composeCanonicalSettlementPlan } from "../../../../src/scripts/integrat
 import { ProjectIdentityError } from "../../../../src/lib/store/project-identity.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 import { FrontlineReviewWorkError } from "../../../../src/lib/store/kinds/review/stored-frontline.js";
+import { frontlineSettlementCheckpoint } from "../../../fixtures/stored-frontline/checkpoints.js";
+import { responsePolicyRequestFixture } from "../../../fixtures/review-response-policy.js";
+import { approveDispositionState, createDispositionSet, proposeDispositionSet } from
+  "../../../../src/scripts/review-gate/core/dispositions.js";
+import { composeReviewResponseSettlementAction } from "../../../../src/scripts/review-gate/core/response-plan.js";
+import { bindReviewSourceReference } from "../../../../src/scripts/review-gate/core/review-source-reference.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -1107,6 +1113,51 @@ async function nativeLandingMerge(completed = false, readProjectId?: () => Promi
   value.mergePinned = async target => { state.merged = true; return { state: "merged", target, providerMergeId: oid("d") }; };
   return { ...h, meta, projectId, links, value, state, production, uid };
 }
+
+it.each(["review-response", "candidate-response-confirmation"] as const)(
+  "refuses a saved %s before starting the preceding standard settlement", async channel => {
+    let reviewOwnerReads = 0;
+    const fixture = IntegrationCheckpointCompositionRecordSchema.parse(frontlineSettlementCheckpoint.expected);
+    const h = await nativeLandingMerge(false, async () => {
+      reviewOwnerReads += 1;
+      return frontlineSettlementCheckpoint.expected.nativeOwnership.projectId;
+    });
+    const response = fixture.settlementPlan.actions.find(action => action.channel === "review-response");
+    const retired = fixture.settlementPlan.actions.find(action => action.channel === channel);
+    if (response === undefined || retired === undefined || h.meta.reference.owner.type !== "work-item") {
+      throw new Error("Missing saved settlement or its owner");
+    }
+    const set = response.request.dispositions.dispositionSet;
+    const policyRequest = responsePolicyRequestFixture({ headSha: response.originTarget.headSha, reviewOperationId: "standard-producer" });
+    const dispositions = approveDispositionState({
+      proposed: proposeDispositionSet(createDispositionSet({ schemaVersion: set.schemaVersion, semanticsVersion: set.semanticsVersion,
+        targetId: set.targetId, resultDigest: set.resultDigest, policyVersion: set.policyVersion, producerId: "standard-producer",
+        proposedBy: set.proposedBy, proposedVerification: set.proposedVerification, findings: set.findings,
+        rubricVersion: policyRequest.standardReview.rubricVersion, rubricDigest: policyRequest.standardReview.rubricDigest })),
+      approvedBy: "aaron", approvedAt: response.request.dispositions.approval.approvedAt,
+    });
+    const standard = composeReviewResponseSettlementAction({ originTarget: response.originTarget, fixTarget: response.fixTarget,
+      request: { schemaVersion: 1, dispositions,
+        source: { kind: "attested-local", receiptRef: bindReviewSourceReference({ kind: "attested-local",
+          operationId: "standard-producer", durableRef: "standard-receipt", repositoryId: h.projectId, workItem: h.meta.reference.owner }) },
+        policyRequest },
+    });
+    const settlementPlan = composeCanonicalSettlementPlan([retired, standard]);
+    expect(settlementPlan.actions).toEqual([standard, retired]);
+    const root = await mkdtemp(join(tmpdir(), "arc-merge-checkpoint-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const location = { kind: "workspace", root, workUnit: "example" } as const;
+    const handle = await persistIntegrationCheckpointComposition(location, { ...fixture, settlementPlan });
+    h.value.readCheckpoint = (_workUnit, saved) => readIntegrationCheckpointComposition(location, saved);
+    h.value.executeSettlement = h.production.executeSettlement;
+
+    const result = await mergeIntegration({ ...request, checkpointHandle: handle }, h.value);
+    const error = new FrontlineReviewWorkError("unit");
+    expect.soft(result).toMatchObject({ state: "blocked", reason: "operation-failed", detail: error.message,
+      remedy: { text: error.remedy.text, argv: ["arc", "integrate", "merge", "example", "--checkpoint", handle] } });
+    expect(reviewOwnerReads).toBe(0);
+  },
+);
 
 it.each([false, true])("retains project repair argv through merge ownership and landing-link refusals (already merged: %s)", async merged => {
   let repaired = false;

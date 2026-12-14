@@ -24,8 +24,6 @@ import { approveDispositionSet, createDispositionSet } from "../../src/scripts/r
 import { currentApprovedDispositionNode } from "../../src/scripts/review-gate/core/advisory-records.js";
 import { publishNativeReviewApproval } from "../../src/scripts/review-gate/runtime/native-review-approval.js";
 import { createLineageReviewComposer } from "../../src/scripts/integration/lineage-review-composition.js";
-import { composeCandidateResponseConfirmation, confirmCandidateResponseAction } from "../../src/scripts/integration/candidate-response-confirmation.js";
-import { bindReviewSourceReferenceForInvocation } from "../../src/scripts/review-gate/runtime/source-invocation.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { recordLaneResponsePerformance, recordLaneAttempt, captureConditionalNextPassAuthorization } from "../../src/scripts/review-gate/lane-progress.js";
 import { createCandidateResponseHeadContinuationReader } from "../../src/scripts/review-gate/runtime/candidate-response-head-continuation.js";
@@ -167,44 +165,10 @@ it.each(["local", "hosted"] as const)("continues a native %s fix through only it
   }
 }, 30_000);
 
-it("confirms a private native frontline response without a Candidate file or local source state", async () => {
-  const f = await fixture("private-frontline");
-  const input = { ...f.invocation, workUnit: "example", approvedHead: f.approvedHead,
-    approvedBase: f.approvedBase, approved: f.record };
-  const confirmed = await composeCandidateResponseConfirmation(input);
-  expect(confirmed).toMatchObject({ order: -1, action: { operationId: f.outcome.attemptId,
-    responseId: f.response.responseId, dispositionId: f.record.currentDispositionSetId } });
-  if (confirmed === null) throw new Error("expected private confirmation");
-  expect(await confirmCandidateResponseAction({ ...input, action: confirmed.action })).toEqual({ state: "confirmed" });
-  const other = await f.reference.seedMeta("other");
-  const foreignRef = await bindReviewSourceReferenceForInvocation({ ...f.invocation, workItem: other.reference.owner },
-    { kind: "frontline", operationId: f.outcome.attemptId, durableRef: f.outcome.attemptId });
-  if (f.record.source.kind !== "frontline") throw new Error("expected frontline source");
-  await expect(composeCandidateResponseConfirmation({ ...input,
-    approved: { ...f.record, source: { ...f.record.source, outcomeRef: foreignRef } } })).rejects.toThrow();
-  expect(await composeCandidateResponseConfirmation(input)).toEqual(confirmed);
-  await f.git("switch", "main");
-  expect(await composeCandidateResponseConfirmation(input)).toEqual(confirmed);
-  expect(await confirmCandidateResponseAction({ ...input, action: confirmed.action })).toEqual({ state: "confirmed" });
-}, 30_000);
-
 it("stops checkpoint composition for a Candidate's named frontline response after its fix was recorded", async () => {
   const f = await fixture("private-frontline");
   await expect(createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
     .rejects.toBeInstanceOf(FrontlineReviewWorkError);
-}, 30_000);
-
-it("raises a native refusal re-reading a pinned response whole at merge, and confirms it once the store reads", async () => {
-  const f = await fixture("private-frontline");
-  const input = { ...f.invocation, workUnit: "example", approvedHead: f.approvedHead,
-    approvedBase: f.approvedBase, approved: f.record };
-  const confirmed = await composeCandidateResponseConfirmation(input);
-  if (confirmed === null) throw new Error("expected private confirmation");
-  f.reference.store.state.corrupt = true;
-  await expect(confirmCandidateResponseAction({ ...input, action: confirmed.action })).rejects.toMatchObject({ offBranch: true,
-    refusal: { code: "namespace-corrupt" } });
-  f.reference.store.state.corrupt = false;
-  expect(await confirmCandidateResponseAction({ ...input, action: confirmed.action })).toEqual({ state: "confirmed" });
 }, 30_000);
 
 it("composes native local settlement from its outcome and policy snapshot without an operation record", async () => {

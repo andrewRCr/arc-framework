@@ -21,14 +21,8 @@ import {
 import type { ReviewTarget } from "../review-gate/core/gate-contract-v2-schema.js";
 import { composeReviewResponseSettlementAction } from "../review-gate/core/response-plan.js";
 import { parseReviewSourceReferenceForInvocation } from "../review-gate/runtime/source-invocation.js";
-import { LocalFrontlineOutcomeStore } from "../review-gate/hosts/local/frontline-outcome-store.js";
 import { resolveRepositoryIdentity } from "../review-gate/hosts/local/git-common-state.js";
 import { deriveLocalReviewTarget } from "../review-gate/hosts/local/repository-target.js";
-import {
-  composeCandidateResponseConfirmation,
-  readCandidateSpan,
-} from "./candidate-response-confirmation.js";
-import type { CandidateResponseConfirmationAction } from "./settlement-plan.js";
 import type { SettlementAction } from "./settlement-plan.js";
 
 /** The settlement actions one Candidate span composes, with the approved sets they were built from. */
@@ -37,17 +31,31 @@ export interface LineageReviewComposition {
   actions: SettlementAction[];
 }
 
+type StandardApprovalSource = Exclude<ApprovedDispositionRecord["source"], { kind: "frontline" }>;
+
 interface CoveredApproval {
   approved: ApprovedDispositionRecord;
+  source: StandardApprovalSource;
   origin: ReviewTarget;
   order: number;
-  privateAction: CandidateResponseConfirmationAction | null;
+}
+
+async function readCandidateSpan(input: ReviewInvocationInput, baseRevision: string, approvedHead: string): Promise<Map<string, number>> {
+  const { stdout } = await input.exec("git", ["rev-list", `${baseRevision}..${approvedHead}`], {
+    cwd: input.cwd,
+    objectAccess: "local-only",
+  });
+  const order = new Map([[baseRevision, -1]]);
+  stdout.trim().split("\n").filter((line) => line !== "").reverse().forEach((revision, index) => {
+    order.set(revision, index);
+  });
+  return order;
 }
 
 async function resolveApprovedOriginTarget(input: ReviewInvocationInput, record: ApprovedDispositionRecord,
-  required: boolean, operationStore: Pick<ReviewInFlightPort, "readOperation">, outcomeStore: LocalFrontlineOutcomeStore,
-  resultReader: ReviewResultReader | null): Promise<ReviewTarget | null> {
-  if (resultReader === null) return readRepositoryApprovedOriginTarget(input, record, required, operationStore, outcomeStore);
+  source: StandardApprovalSource, operationStore: Pick<ReviewInFlightPort, "readOperation">,
+  resultReader: ReviewResultReader | null): Promise<ReviewTarget> {
+  if (resultReader === null) return readRepositoryApprovedOriginTarget(input, record, source, operationStore);
   const result = await resultReader.readResult(record.operationId);
   validateApprovedDispositionRecordForResult(record, result);
   return result.target;
@@ -56,19 +64,15 @@ async function resolveApprovedOriginTarget(input: ReviewInvocationInput, record:
 async function readRepositoryApprovedOriginTarget(
   input: ReviewInvocationInput,
   record: ApprovedDispositionRecord,
-  required: boolean,
+  source: StandardApprovalSource,
   operationStore: Pick<ReviewInFlightPort, "readOperation">,
-  outcomeStore: LocalFrontlineOutcomeStore,
-): Promise<ReviewTarget | null> {
+): Promise<ReviewTarget> {
   let resolved: ReviewTarget | null;
-  if (record.source.kind === "attested-local") {
+  if (source.kind === "attested-local") {
     const { state } = await operationStore.readOperation(record.operationId);
     resolved = state !== null && state.kind === "local-review" ? state.target : null;
-  } else if (record.source.kind === "frontline") {
-    const { record: outcome } = await outcomeStore.readOutcome(record.operationId);
-    resolved = outcome?.outcome.target ?? null;
   } else {
-    const reference = await parseReviewSourceReferenceForInvocation(input, record.source.attemptRef, "hosted");
+    const reference = await parseReviewSourceReferenceForInvocation(input, source.attemptRef, "hosted");
     if (reference.durableRef !== record.operationId) {
       throw new Error("The hosted review source reference moved attempt.");
     }
@@ -79,12 +83,10 @@ async function readRepositoryApprovedOriginTarget(
     resolved = attempt?.hosted?.reviewTarget ?? null;
   }
   if (resolved === null) {
-    if (!required) return null;
     throw new Error(`The review operation behind approved dispositions ${record.operationId} is unavailable.`);
   }
   if (resolved.targetId
     !== currentApprovedDispositionNode(record).approvedDisposition.dispositionSet.targetId) {
-    if (!required) return null;
     throw new Error(`The review operation behind approved dispositions ${record.operationId} moved target.`);
   }
   return resolved;
@@ -110,11 +112,10 @@ async function deriveApprovedSettledTarget(
 
 function composeApprovedSettlementAction(input: {
   approved: ApprovedDispositionRecord;
+  source: StandardApprovalSource;
   origin: ReviewTarget;
-  privateAction: CandidateResponseConfirmationAction | null;
   fixTarget: ReviewTarget;
 }): SettlementAction {
-  if (input.privateAction !== null) return input.privateAction;
   const current = currentApprovedDispositionNode(input.approved);
   if (current.policyProjectionPending === true) {
     throw new Error(
@@ -128,11 +129,9 @@ function composeApprovedSettlementAction(input: {
     fixTarget: !hasFix && input.origin.kind === "delivery-member" ? input.origin : input.fixTarget,
     request: {
       schemaVersion: 1,
-      source: input.approved.source.kind === "attested-local"
-        ? { kind: "attested-local", receiptRef: input.approved.source.receiptRef }
-        : input.approved.source.kind === "frontline"
-          ? { kind: "frontline", outcomeRef: input.approved.source.outcomeRef }
-          : { kind: "hosted", attemptRef: input.approved.source.attemptRef },
+      source: input.source.kind === "attested-local"
+        ? { kind: "attested-local", receiptRef: input.source.receiptRef }
+        : { kind: "hosted", attemptRef: input.source.attemptRef },
       policyRequest: current.responsePolicyRequest,
       dispositions,
     },
@@ -143,7 +142,7 @@ function createLineageReviewContext(options: ReviewInvocationInput) {
   const context = createReviewCompositionContext(options);
   const input = { ...options, ...context };
   return { ...context, input, dispositionIndex: context.family.ports.dispositions,
-    operationStore: context.family.ports.inFlight, outcomeStore: new LocalFrontlineOutcomeStore(context.publisher),
+    operationStore: context.family.ports.inFlight,
     resultReader: context.family.mode === "stored" ? createRepositoryReviewResultReader(context.publisher, input) : null };
 }
 
@@ -171,7 +170,7 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
   approvedHead: string,
   approvedBase: string,
 ) => Promise<LineageReviewComposition> {
-  const { input, store: reviewRecordStore, publisher, dispositionIndex, operationStore, outcomeStore, resultReader } =
+  const { input, store: reviewRecordStore, publisher, dispositionIndex, operationStore, resultReader } =
     createLineageReviewContext(options);
   const compositions = new Map<string, Promise<LineageReviewComposition>>();
 
@@ -205,43 +204,26 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
 
     const covered = new Map<string, CoveredApproval>();
     for (const approved of enumerated) {
-      const dispositionId = approved.currentDispositionSetId;
+      const { currentDispositionSetId: dispositionId, source } = approved;
       const required = approved.candidate !== null
         && approved.candidate.workUnit === workUnit
         && approved.candidate.candidateId === record.attestation.candidateId;
-      if (approved.source.kind === "frontline" && (required
-        || approved.approvedDispositionLineage.some(node => named.has(node.approvedDisposition.dispositionSet.dispositionSetId)))) {
-        throw new FrontlineReviewWorkError("unit");
+      if (source.kind === "frontline") {
+        if (required || approved.approvedDispositionLineage.some(node => named.has(node.approvedDisposition.dispositionSet.dispositionSetId))) {
+          throw new FrontlineReviewWorkError("unit");
+        }
+        continue;
       }
       if (!required) continue;
-      const origin = await resolveApprovedOriginTarget(input, approved, required, operationStore, outcomeStore, resultReader);
-      if (origin === null) {
-        throw new Error(`The approved disposition record ${dispositionId} is outside the Candidate span.`);
-      }
-      const ordinaryOrder = span.get(origin.headSha);
-      const privateProof = ordinaryOrder === undefined
-        ? await composeCandidateResponseConfirmation({
-            ...input,
-            store: reviewRecordStore,
-            workUnit,
-            approvedHead,
-            approvedBase,
-            approved,
-          })
-        : null;
-      const order = ordinaryOrder ?? privateProof?.order;
+      const origin = await resolveApprovedOriginTarget(input, approved, source, operationStore, resultReader);
+      const order = span.get(origin.headSha);
       if (order === undefined) {
         throw new Error(`The approved disposition record ${dispositionId} is outside the Candidate span.`);
       }
       if (covered.has(dispositionId)) {
         throw new Error(`The approved disposition record ${dispositionId} has ambiguous Candidate origins.`);
       }
-      covered.set(dispositionId, {
-        approved,
-        origin,
-        order,
-        privateAction: privateProof?.action ?? null,
-      });
+      covered.set(dispositionId, { approved, source, origin, order });
     }
     for (const dispositionId of named) {
       if (!covered.has(dispositionId)) {
@@ -258,8 +240,8 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
     // Fix-bearing responses settle at the approved head. A no-fix member response keeps its
     // exact origin target, which the action helper selects before constructing settlement.
     const fixTarget = await deriveApprovedSettledTarget(input, publisher, approvedHead);
-    const actions = scoped.map(([, { approved, origin, privateAction }]) =>
-      composeApprovedSettlementAction({ approved, origin, privateAction, fixTarget }));
+    const actions = scoped.map(([, { approved, source, origin }]) =>
+      composeApprovedSettlementAction({ approved, source, origin, fixTarget }));
     return { dispositionIds: scoped.map(([dispositionId]) => dispositionId), actions };
   };
 

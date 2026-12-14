@@ -2020,7 +2020,7 @@
   },
   "src/scripts/integration/lineage-review-composition.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "src/scripts/integration/merge-composition.ts": {
