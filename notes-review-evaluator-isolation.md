@@ -14,6 +14,7 @@
     - [Spec review](#spec-review)
     - [Task-list review](#task-list-review)
     - [Inbound entry settled at the task-list stage](#inbound-entry-settled-at-the-task-list-stage)
+- [Verification](#verification)
 
 ## Build context
 
@@ -1383,5 +1384,116 @@ local correction:
 - **Spec after this change:** sha256 `d98f6ddeb6c9377a1bb06eefb1583a773793b873966e4afa2f404b5e7814f7df`. The author's
   `spec-review` of the changed passages covered both reader checks, coherence and grounding; it added the choice to the
   decision record's `none` dispositions.
+
+## Verification
+
+**Independent pass 1 of 2** over the change at `fd3fd9b710`, recorded with `arc review adversarial record` under
+`verification`, with two fix-check rounds; stop `converged`. No finding was critical or major after source verification.
+Dispositions were approved on 2026-12-14 at 9:18 am, 10:20 am and 10:46 am CT:
+
+- **Pass 1** (headless Codex `gpt-6.2-sol` at `xhigh` in the checkout, writes refused; given the spec, the task list
+  with its criteria unmarked, the diff, a neutral key-file list and the two briefs; 435 s). Seven findings, two graded
+  major by the reviewer. Fixed: a lookalike ancestor hiding a genuine review root (`8161728e05`), one continuation for
+  four chunked gaps (`83cf38b8e1`), chunked cases tested only below the integration tier (`bf76d2c3ce`), and two method
+  sentences, a seam's child summaries and the report's optional fields (`434250b403`). Accepted: reduce's retry state
+  carries no line, since no ARC path writes a failed or unavailable local receipt. Rejected as not supported: the
+  registry test, since the registry registers the receipt schema object itself.
+- **Fix-check round 1** (disposable clone at `434250b403`, 302 s; five minor). Fixed: overlapping root shapes
+  (`a423d07689`), the chunked continuations (`fce3fadaa5`) and `code-review.md`'s route for a chunked accounting stop
+  (`950f151461`). Accepted: a checkout path with two root shapes starts one confirming Git process per shape.
+- **Fix-check round 2** (disposable clone at `950f151461`, 185 s; two minor, the continuation text's third consecutive
+  look). The continuations were cut back to the spec's form for this stop (`eac803011c`), with no further look.
+- **Look files,** in the unit's scratch folder under `adversarial-review/`: pass 1 prompt
+  `02be66d46c2d90e988b21dec3a4587f9ee9b8d14e5225a9f1778d1d8fbebd16a.md`, report
+  `19c6f2389ec44c9129404552426fb6e089f34b82f6d82a9f08ad19f2c05a768e.md`; round 1 prompt
+  `4d963af1e8e5a43bdcd271fba5fdd7e6958dee1369035a8ed2ad8940c88f6cbe.md`, report
+  `8d873f2c53ee911a53eb12e7443061f8b88729587180641a15c8c37dc9d6b314.md`; round 2 prompt
+  `549c8ceaebeb3b76cd9402bb0749a208c17df1c9dd17a2db7cb7b098fc7f833c.md`, report
+  `a69bf51a1a79fefa558a769cef78a620e796301d1a1a572b3ea5817a228bb2f7.md`.
+
+**Criteria report** at design-unit scope, over the flat Success Criteria (no Delivery Plan). Span: the diff
+`002ddff2d9..eac803011c` and the complete design-unit tree at `eac803011c`, with no boundary-order deviation. Sizing at
+that head: `below-threshold`, 3,664 lines in 81 files, target
+`sha256:53db4f85520b11410732bcde68081f350af92256c4556dda1baccf1e72d96702`. Each entry gives its locus, digest and state:
+
+1. `Success Criteria > 1`, `sha256:6fe2c9af8a7c11cf10a9b2b8bb4a0f89b65b445b567b185390c6867431427853`, `[x]`.
+   `cli-review-root.test.ts` runs ten commands at four places, the root, a subdirectory, a worktree and a separate
+   repository inside it: each exits 1 with the refusal and its continuation on stderr, nothing on stdout, and only the
+   one confirming Git call, so no store read; help and version answer with no probe. `local-review-root.test.ts` (unit)
+   recognises a genuine root beneath a lookalike ancestor, inside a lookalike directory an evaluator made, and where its
+   path overlaps a lookalike place.
+2. `Success Criteria > 2`, `sha256:9d501b92d5ef2f65434e8d25b90ac6ce61189b10c219db5ec5daa43e85e83091`, `[x]`.
+   `cli-review-root.test.ts`: an ordinary checkout makes no confirming call, and a checkout under one lookalike path
+   makes exactly one and runs. **Deviation:** a path with two or more root shapes starts one confirming Git process per
+   shape, accepted at fix-check round 1 below; a path with one shape starts exactly one.
+3. `Success Criteria > 3`, `sha256:0e430f48089d95c97494ed8d221b99900adc656d4df1102a75325c3274af9186`, `[x]`.
+   `pre-compact-seed.test.ts` and `session-start-compact.test.ts` drive both harnesses' hooks with payloads in a root:
+   each command they name is refused with the continuation and no author file is named, and the three Codex cases end as
+   the spec's third criterion states. Both pass after `main`'s change to the Codex pre-compaction hook.
+4. `Success Criteria > 4`, `sha256:fd4de31b18a7beb57f210e261accf86535a18592526bac2eda11258d8b49e683`, `[x]`.
+   `local-prepare.test.ts`: the instructions name the review root, the disclosure, the reference from each finding to
+   its run and the continuation after a compaction, and a complete successor's pointers carry locations only.
+5. `Success Criteria > 5`, `sha256:6829818ecf4f6e1d35b8a0fbd34b1674058c554b756707779f974ace934830b2`, `[x]`.
+   `evaluator-disclosure.test.ts` walks the label rules in order: the first rule that applies decides, the worst
+   contributor governs, and any missing or "cannot say" answer gives no label.
+6. `Success Criteria > 6`, `sha256:810569c5f4dac89c083251997b5a14cefde6c21a74d7b5abc04fcf08228b7906`, `[x]`.
+   `review-evaluator-disclosure.e2e` records an independent result naming a found report and one naming a harness-loaded
+   file, on both storage routes, with the disclosure and label in the receipt and the file named in the line.
+7. `Success Criteria > 7`, `sha256:6bdc6e886fe63137d460b7679c94d4d3b81551bac830aba9d6f24f10a921567b`, `[x]`. The same
+   end-to-end file and `local-attest-disclosure.test.ts` (integration): each of the three stops leaves the records and
+   the root as prepare left them, with no receipt, no state change and no lane attempt beyond the pending one; only
+   `separation-failure` offers an acceptance.
+8. `Success Criteria > 8`, `sha256:21e5642fccfcec8863057fdbaf87c37d112a9bd72d9c6d38e0979c2919c28e77`, `[x]`.
+   `review-evaluator-disclosure.e2e`: the acceptance records the result it was given for, on its prepared review, and
+   its findings reach the findings ask from the receipt; another review, another acceptor and a target moved by a commit
+   or by base are each turned away.
+9. `Success Criteria > 9`, `sha256:416c52a6bf2dec64b0b1fd83b9adce8eecc25608d52c7bb44d50180e34a88f8e`, `[x]`.
+   `local-attest-disclosure.test.ts` (integration) runs a review prepared as chunked on both storage routes: a missing
+   writer, an aggregate that names none and a repeated run each stop with the records unchanged; a contributor's
+   separation failure shows every contributor; a seam given its children's summaries and a found sibling are recorded.
+   The unit cases cover each gap's continuations, which follow the spec's form for this stop.
+10. `Success Criteria > 10`, `sha256:169d942c0723f3447251d7a379fce32c2396da7c1c846e6340481ff8ceb2e75b`, `[x]`.
+    `local-attest-disclosure.test.ts` (integration), whole-target and chunked: a complete successor given earlier
+    findings as reported and a list of fix locations counts, and its line shows both.
+11. `Success Criteria > 11`, `sha256:7ecb020efa63bb49744e2b05db7c90d456c3fbfd46ae1694a886e4464674068a`, `[x]`.
+    `review-evaluator-disclosure.e2e`: after a stop, the same kind of evaluator attests under a new `reviewRunId`, and
+    another kind is refused until the review is cancelled and prepared again.
+12. `Success Criteria > 12`, `sha256:59ce3206765ac72381f2ec67e630dc08dc335b8972f947792a6ca5891782d6b9`, `[x]`.
+    `delivery-position-suite.ts` stops a delivery member's review whose brief carried a preferred fix at attest, as a
+    work unit's stops.
+13. `Success Criteria > 13`, `sha256:d03e446b10bc345c08f23fd9e32b277dc3677a9d4ca898c1f8f7ce6fa59d5523`, `[x]`.
+    `local-attest-disclosure.test.ts` (integration) and `source-sweep.test.ts`: a repeated attest replays its receipt, a
+    different disclosure is a conflicting replay, an evaluator that never returned is attested as unavailable, and a
+    root holding a leftover worktree or repository is removed. Releasing a root that holds a worktree is not shown on
+    hosted Windows, where Git refuses the deep path (held Errand `8840001d`), as approved at Task 3.5.
+14. `Success Criteria > 14`, `sha256:fbcf02a819ab1b56e1109a178deca82a98a8f074012893aedcd78669ac8e8bb2`, `[x]`.
+    `local-resume-command.test.ts` and `reduce-command.test.ts` return the line, and "disclosure not recorded" for a
+    receipt without one, and a frontline reduction returns none; no lane-read or pre-publication test changed, and both
+    pass.
+15. `Success Criteria > 15`, `sha256:4d3ab4ba176097cee4dc1d55118d18c593bfa49239c836820202cc3e0532a243`, `[x]`.
+    `result.test.ts` keeps both digests of a receipt recorded without a disclosure and covers the disclosure, its label
+    and its acceptance with both; the only stored-schema change is that member.
+16. `Success Criteria > 16`, `sha256:72cbf4ffc52e04895afdcf2e89cf48e0f85f9316c26f51aa3883d53cd53436bd`, `[x]`. Both
+    copies of `code-review.md`, `code-review-standard.md`, `review-chunking.md`, `adversarial-review.md`,
+    `review-triage.md` and `session-recover.md` hold each point D11 lists and each rule D4 gives the caller, byte for
+    byte; the package-project sync check passes; none names a work unit, a planned change or "until".
+17. `Success Criteria > 17`, `sha256:c508cd6abbb79586f3f67a39f6d39b182478bd450f482ed5e7a7a21c54e7e024`, `[x]`. ADR-045,
+    `Accepted (2026-12-14)`, records D12's decision and everything it covers, citing ADR-036 and ADR-029.
+18. `Success Criteria > 18`, `sha256:5593b9f1ac7e795d091c38cf2074ed0f1542f562232da3a19ee68e48905a962c`, `[x]`. The
+    forced merge gate at `eac803011c` passed 23 checks, leaving 5 to CI. CI run `49342583763` at that head, dispatched
+    with no diagnostic inputs, passed.
+19. `Success Criteria > 19`, `sha256:6e3400fca90dcb0c0f525a97a0a95374806d40ee0e68fea7e2323786a1b6f82f`, `[x]`. The
+    criteria above hold and every gate passed. The next merge of `main` conflicts on the install manifest's
+    `pristine_hash` for `review-triage` and `adversarial-review` (from #1521); recomputing both from the merged package
+    copies settles it at integration.
+
+Summary: 19 met, one through a named deviation; none superseded, no gap.
+
+**Delivery integrity.** `review-evaluator-disclosure.e2e` fails when a local review records without its disclosure,
+records a stop, or takes an acceptance the Owner did not give, and `cli-review-root.test.ts` fails when a command runs
+inside a review root. Both are proven by tests on both storage routes, not yet live: a real local review first exercises
+them after this lands. Each deferred part of the original intent has an owning design unit: `review-root-placement` and
+`review-evaluator-launch` (planned), `chunk-scope-binding`, `review-orchestration-right-sizing` and
+`delivery-rebuild-continuity` (in planning), and `review-request-contracts` and `review-activity-contracts` (planned).
 
 ---
