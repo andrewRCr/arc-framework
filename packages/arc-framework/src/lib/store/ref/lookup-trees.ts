@@ -16,9 +16,15 @@ import { readRefMetadata } from "./metadata.js";
 import { revalidateLookupAcquisition, type RefLookupAcquisition } from "./lookup-acquisition.js";
 import { refObjectFault } from "./object-fault.js";
 import { missingHistoryRefs } from "./missing-history.js";
+import { withLookupNameIndex, type LookupNameIndex } from "./lookup-index.js";
 
 /** Readable scan evidence plus the namespaces omitted from it. */
-export interface RefLookupCapture { trees: ReadonlyMap<string, RefLookupTree>; unreadable: ReadonlyMap<string, StoreRefusal>; acquisition?: RefLookupAcquisition }
+export interface RefLookupCapture {
+  trees: ReadonlyMap<string, RefLookupTree>;
+  unreadable: ReadonlyMap<string, StoreRefusal>;
+  acquisition?: RefLookupAcquisition;
+  nameIndex?: LookupNameIndex;
+}
 
 const cache = new Map<string, { signature: string; capture: RefLookupCapture }>();
 
@@ -86,7 +92,9 @@ async function captureLookupTrees(context: RefBackendContext, tips: ReadonlyMap<
   const queries = [...new Set([...captured.values()].flatMap((entries) => entries.filter(({ path }) =>
     /(?:^|\/)metadata-[^/]+\.json$/u.test(path) || payloads.some((pattern) => pattern.test(path))).map(({ oid }) => oid)))];
   const objects = await readBatchObjects(context, queries);
-  return { status: "ok", result: await decodeLookupCapture(context, tips, captured, objects, { tips, entries: captured, directories, objects: queries, values: objects }, saved) };
+  const acquisition = { tips, entries: captured, directories, objects: queries, values: objects };
+  const lookup = await decodeLookupCapture(context, tips, captured, objects, acquisition, saved);
+  return { status: "ok", result: withLookupNameIndex(lookup, context.readSession?.id) };
 }
 
 async function decodeLookupCapture(context: RefBackendContext, tips: ReadonlyMap<string, string>, captured: ReadonlyMap<string, RefTreeEntry[]>,

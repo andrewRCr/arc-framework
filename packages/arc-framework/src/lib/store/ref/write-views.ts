@@ -14,6 +14,7 @@ import { matchesFamilyRef, refOwner, decodeRecord } from "./codec.js";
 import { resolveCapturedReference, resolveCapturedListInput, listOwnerReference } from "./reference-resolution.js";
 import { claimIdentityRefusal } from "./lookup-claims.js";
 import { appendArchivedLookupTrees, type RefLookupCapture } from "./lookup-trees.js";
+import { withLookupNameIndex } from "./lookup-index.js";
 import { isArchiveRef } from "./archive-read.js";
 import { lookupCapturedRefTrees, type RefLookupTree } from "./lookup.js";
 import { expandStoredPath, holdsNoRecord, type StoredRecordHome } from "../stored-path.js";
@@ -76,7 +77,7 @@ async function lookupView(context: RefBackendContext, state: RefViewState, input
   const missingIdentity = claimIdentityRefusal(input, identity);
   if (missingIdentity) return { status: "refused", refusal: missingIdentity };
   const trees = await lookupViewTrees(context, state, identity);
-  return trees.status === "refused" ? trees : lookupCapturedRefTrees(context, input, trees.result.trees, trees.result.unreadable);
+  return trees.status === "refused" ? trees : lookupCapturedRefTrees(context, input, trees.result);
 }
 
 async function lookupViewTrees(context: RefBackendContext, state: RefViewState, identity: string | null = null): Promise<StoreResult<RefLookupCapture>> {
@@ -90,7 +91,7 @@ async function lookupViewTrees(context: RefBackendContext, state: RefViewState, 
     if ("code" in decoded) unreadable.set(ref, decoded); else trees.set(ref, decoded);
   }
   appendArchivedLookupTrees(trees, state, unreadable);
-  return { status: "ok", result: { trees, unreadable } };
+  return { status: "ok", result: withLookupNameIndex({ trees, unreadable }, context.readSession?.id) };
 }
 
 async function lookupViewTree(context: RefBackendContext, state: RefViewState, ref: string, group: RefViewGroup): Promise<RefLookupTree | StoreRefusal | undefined> {
@@ -144,7 +145,7 @@ function mergeProjectDiagnostic(diagnostics: ListingDiagnostic[], project: Listi
 async function resolveViewListInput(context: RefBackendContext, state: RefViewState, input: ListInput): Promise<StoreResult<ListInput>> {
   if (!listOwnerReference(input)) return { status: "ok", result: input };
   const trees = await lookupViewTrees(context, state);
-  return trees.status === "refused" ? trees : resolveCapturedListInput(context, input, trees.result.trees, trees.result.unreadable);
+  return trees.status === "refused" ? trees : resolveCapturedListInput(context, input, trees.result);
 }
 
 async function readView(context: RefBackendContext, state: RefViewState, input: ReadInput): Promise<StoreResult<StoreRecord>> {
@@ -252,7 +253,7 @@ async function viewOpenConflicts(context: RefBackendContext, state: RefViewState
 async function resolveViewOwner(context: RefBackendContext, state: RefViewState, reference: RecordReference): Promise<StoreResult<RecordReference>> {
   if (!needsOwnerLookup(reference)) return { status: "ok", result: reference };
   const trees = await lookupViewTrees(context, state);
-  return trees.status === "refused" ? trees : resolveCapturedReference(context, reference, trees.result.trees, trees.result.unreadable);
+  return trees.status === "refused" ? trees : resolveCapturedReference(context, reference, trees.result);
 }
 
 async function viewObjectFault(context: RefBackendContext, ref: string, fault: RefCaptureFault,

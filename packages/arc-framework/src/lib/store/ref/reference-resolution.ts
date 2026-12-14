@@ -13,17 +13,17 @@ import { matchesFamilyRef, rootFamily, refOwner } from "./codec.js";
 import { checkRefKey } from "./path-admission.js";
 import { captureLiveRefOwner } from "./live-owners.js";
 import { canonicalPrimaryKind } from "./metadata.js";
+import { nameLookupCandidates, unreadableNameRef } from "./lookup-index.js";
 
 /** A concrete owner needs no scan; names bind only within their declared owner namespace. */
 export function resolveCapturedReference(context: Pick<RefBackendContext, "registry">, reference: RecordReference,
-  trees: ReadonlyMap<string, RefLookupTree>, unreadable: ReadonlyMap<string, StoreRefusal> = new Map(), requirePrimary = false): StoreResult<RecordReference> {
+  capture: RefLookupCapture, requirePrimary = false): StoreResult<RecordReference> {
   const owner = reference.owner;
   if (owner.type === "person" || owner.type === "project" || owner.uid) return { status: "ok", result: reference };
-  if (reference.kind === "lineage/transition") return resolveCapturedLineage(context, reference, trees, unreadable);
+  if (reference.kind === "lineage/transition") return resolveCapturedLineage(context, reference, capture.trees, capture.unreadable);
   const family = owner.type === "cohort" ? "cohort" : "work-item";
-  const own = new Map([...trees].filter(([ref, tree]) => matchesFamilyRef(tree.liveRef ?? ref, family)));
-  const preferred = preferredNameTrees(context, own, owner.name, requirePrimary);
-  const skipped = [...unreadable].find(([ref]) => matchesFamilyRef(ref, family) || isArchiveRef(ref))?.[1];
+  const preferred = preferredNameTrees(context, nameLookupCandidates(capture, owner.name), owner.name, requirePrimary, [family]);
+  const skipped = unreadableNameRef(capture, family);
   if (skipped && !preferred.some(([, tree]) => !tree.liveRef && tree.metadata.slug === owner.name)) return { status: "refused", refusal: skipped };
   const candidates = preferred.map(([ref, tree]) => RecordReferenceSchema.parse({ ...reference,
     owner: refOwner(tree.liveRef ?? ref, family, tree.metadata), kind: canonicalPrimaryKind(reference.kind, tree.metadata) }));
@@ -61,7 +61,7 @@ export async function resolveRefName(context: RefBackendContext, reference: Reco
   if (owner.type === "person" || owner.type === "project" || owner.uid) return { status: "ok", result: reference };
   if (reference.kind.startsWith("lineage/")) return resolveLineageReadReference(context, reference, tips);
   const trees = await readCapturedLookupTrees(context, nameLookupTips(context, tips, owner.type, saved), null, false, saved);
-  return trees.status === "refused" ? trees : resolveCapturedReference(context, reference, trees.result.trees, trees.result.unreadable, requirePrimary);
+  return trees.status === "refused" ? trees : resolveCapturedReference(context, reference, trees.result, requirePrimary);
 }
 
 /** Resolve a public point read with the archive entries that established the selected owner. */
@@ -75,7 +75,7 @@ export async function resolveRefReadName(context: RefBackendContext, reference: 
   }
   const lookup = await readCapturedLookupTrees(context, nameLookupTips(context, tips, owner.type, false), null, true);
   if (lookup.status === "refused") return lookup;
-  const result = resolveCapturedReference(context, reference, lookup.result.trees, lookup.result.unreadable);
+  const result = resolveCapturedReference(context, reference, lookup.result);
   return result.status === "refused" ? result : { status: "ok", result: { reference: result.result, lookup: lookup.result } };
 }
 
@@ -95,9 +95,9 @@ export async function resolveRefListInput(context: RefBackendContext, input: Lis
 
 /** Apply the same owner tiers to already captured record and write-check listings. */
 export function resolveCapturedListInput(context: Pick<RefBackendContext, "registry">, input: ListInput,
-  trees: ReadonlyMap<string, RefLookupTree>, unreadable: ReadonlyMap<string, StoreRefusal> = new Map()): StoreResult<ListInput> {
+  capture: RefLookupCapture): StoreResult<ListInput> {
   const reference = listOwnerReference(input);
-  return reference ? bindListInput(input, resolveCapturedReference(context, reference, trees, unreadable)) : { status: "ok", result: input };
+  return reference ? bindListInput(input, resolveCapturedReference(context, reference, capture)) : { status: "ok", result: input };
 }
 
 /** Return the typed owner reference whose name a listing must bind. */
