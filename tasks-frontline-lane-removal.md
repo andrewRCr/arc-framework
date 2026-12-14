@@ -366,7 +366,7 @@ what the branch writes.
   narrows, and the update test's template is the config 4.4.b changes. With the policy lane narrowed, the lane checks
   left in pre-publication's terminus projection, its procedure schema and the Errand's first hosted request went.
 
-### `[ ]` **4.5 The older build reads and advances what the branch writes — D3, D4**
+### `[x]` **4.5 The older build reads and advances what the branch writes — D3, D4**
 
 - _Goal:_ With pre-publication, the flag, routing, `respond`, `reduce` and lane policy changed, the merge base's build
   reads and advances the standard-lane outcome, evidence, decision and boundary records the branch now writes.
