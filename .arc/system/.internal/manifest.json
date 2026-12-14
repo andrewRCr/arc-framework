@@ -330,7 +330,7 @@
     },
     "system/methods/adversarial-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "19cfda090269acd2f742d806ad5401dd55fb4905562458210ebb39bf0b55c496"
+      "pristine_hash": "c7ba1fc333184f79b434130f9c6512a66e3a5866e6428ba8d03e563f0c1adeca"
     },
     "system/methods/assess-boundary-fit.md": {
       "classification": "Configurable",
@@ -414,7 +414,7 @@
     },
     "system/methods/planning-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "bf113587351b5637f54676d408e0267390a5b6fa7ba121c4b021ea3c1faed8a4"
+      "pristine_hash": "36180535420e63735ba7972a2d7d00ee1672ed419693006b6408664a33e90576"
     },
     "system/methods/pull-request-format.md": {
       "classification": "Configurable",
@@ -446,7 +446,7 @@
     },
     "system/methods/review-triage.md": {
       "classification": "Configurable",
-      "pristine_hash": "28ca8d1e0adb273ed039b3f26d101b60f7f1f3edc31035ae6950aac866df55a2"
+      "pristine_hash": "0bbf2b65622771f95f6e0117c92c97101c1c1c560ef1d4a744bfaa894bc3f101"
     },
     "system/methods/route-discovered-work.md": {
       "classification": "Configurable",
