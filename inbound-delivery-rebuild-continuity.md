@@ -445,3 +445,14 @@
   replaced, return this to the Owner first.
 - _Captured during:_ project-manager.ARC's placement of `664c2c44`
 
+### `[ ]` **Keep a delivery's approval across a retry proved to have had no effect (host-strictness audit)**
+- _Shapes:_ `when a delivery retry returns to the approval boundary`
+- _Created:_ `2026-12-14`
+- _Id:_ `2cb2b804`
+
+- _Observation:_ audit of `main` at `2e79aaaa37` (2026-12-14), audit claim, unverified: delivery retries always return
+  to approval, even when authoritative evidence shows the failed attempt had no effect (`delivery-execution.ts`).
+- _Approach:_ the Owner (2026-12-14, 11:44 am CT): keep the reservation reconciliation, then keep the approval when the
+  members, heads, target, method, order and consequences are unchanged; a change to the approved operation re-asks.
+- _Captured during:_ `project-manager.ARC`, the host-strictness audit, 2026-12-14.
+
