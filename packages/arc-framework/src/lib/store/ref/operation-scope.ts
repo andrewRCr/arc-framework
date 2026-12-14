@@ -1,11 +1,13 @@
 /** Own native object readers for one public ref-store operation. */
 import { GitBatchReadScope } from "../../git/batch-reader.js";
+import type { GitExec } from "../../git/exec.js";
 import { basename, dirname, join, resolve } from "node:path";
 import { readStoreGitDirectories } from "../checkout-location.js";
 import type { Store } from "../contract.js";
 import type { RefBackendContext } from "./context.js";
 
 interface RememberedAnswer { began: number; result: Promise<unknown> }
+type CoordinateMaintenance = <T>(operation: () => Promise<T>) => Promise<T>;
 
 /** Readers and configuration evidence never escape their owning operation. */
 export class RefOperationScope {
@@ -43,15 +45,26 @@ export class RefOperationScope {
     };
   }
 
+  /** Apply the reader lifetime to Git calls made outside the store's own ports. */
+  bindExec(exec: GitExec, coordinateMaintenance: CoordinateMaintenance): GitExec {
+    return (command, args, options) => this.invoke(args, () => exec(command, args, options), coordinateMaintenance);
+  }
+
   private async acquire(context: RefBackendContext, args: Parameters<RefBackendContext["lock"]>): Promise<() => Promise<void>> {
     const release = await context.lock(...args), stamp = ++this.sequence;
     this.heldLocks.add(stamp);
     return async () => { try { await release(); } finally { this.heldLocks.delete(stamp); } };
   }
 
-  private async invoke<T>(args: string[], operation: () => Promise<T>): Promise<T> {
+  private async invoke<T>(args: string[], operation: () => Promise<T>, coordinateMaintenance?: CoordinateMaintenance): Promise<T> {
     const index = subcommandIndex(args), command = args[index];
-    if (command && ["fetch", "maintenance", "gc"].includes(command)) await this.batchReader.reset();
+    if (command && ["fetch", "maintenance", "gc"].includes(command)) {
+      const afterReset = async () => {
+        await this.batchReader.reset();
+        return operation();
+      };
+      return coordinateMaintenance ? coordinateMaintenance(afterReset) : afterReset();
+    }
     try { return await operation(); }
     finally { if (changesConfiguration(args, index)) this.refreshConfiguration(); }
   }

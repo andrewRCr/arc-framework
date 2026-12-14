@@ -104,11 +104,14 @@ export async function openRefBackendReadSession(ports: RefStorePorts, prior?: Co
     await identity.catch(() => undefined);
     // A namespace prefix cannot name an object. Open the reader even for an empty store.
     await readBatchObjects(selected, ["refs/arc/"]);
+    const session = { ...selected, readSession, identity: () => identity };
+    const operations = createRefReadCoordinator(session);
     const store: Store = {
-      ...refReadOperations({ ...selected, readSession, identity: () => identity }),
+      ...refReadOperations(session, operations),
       write: refuseWrite, batch: refuseWrite, push: refuseWrite, pull: refuseWrite, maintain: refuseWrite,
     };
-    return { store, close, location, tipsWithHistory, checkLocation: () => checkReadSessionLocation(selected) };
+    return { store, close, location, tipsWithHistory, checkLocation: () => checkReadSessionLocation(selected),
+      wrapExec: exec => scope.bindExec(exec, run => operations.maintenance(run)) };
   } catch (error) {
     await close().catch(() => undefined);
     const moved = bound ? await readSessionMove(bound, error) : undefined;

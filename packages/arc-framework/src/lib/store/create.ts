@@ -1,6 +1,7 @@
 /** The sole composition point for operational state backends. */
 
 import type { Store, ReadOnlyStore } from "./contract.js";
+import type { GitExec } from "../git/exec.js";
 import type { StoreConflictInput, StoreConflictResult, StoreCreationDesignationResult, StoreMigrateInput, StoreMigrateResult,
   StoreRemoteInput, StoreRemoteResult } from "./commands.js";
 import type { StorePorts, RefStorePorts } from "./ports.js";
@@ -39,6 +40,8 @@ export interface StoreHandle {
   readonly sync: StoreSyncPort;
   /** Wrap a sync port that operates on the live store. */
   readonly wrapSync: (sync: StoreSyncPort) => StoreSyncPort;
+  /** Run Git through the active read session when one is open. */
+  readonly wrapExec: (exec: GitExec) => GitExec;
 }
 
 /** Compose a store whose first read opens a snapshot for the command. */

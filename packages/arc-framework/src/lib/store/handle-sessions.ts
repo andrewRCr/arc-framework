@@ -1,4 +1,5 @@
 /** Own the snapshots and write barriers for one operational store handle. */
+import type { GitExec } from "../git/exec.js";
 import type { Store } from "./contract.js";
 import type { StoreHandle } from "./create.js";
 import type { StoreMovedRefusal, StoreResult } from "./refusal.js";
@@ -13,6 +14,7 @@ export interface CommandReadSession {
   readonly store: Store;
   readonly close: () => Promise<void>;
   readonly checkLocation: () => Promise<void>;
+  readonly wrapExec: StoreHandle["wrapExec"];
   readonly location: StoreReadLocation;
   readonly tipsWithHistory: ReadonlyMap<string, string>;
 }
@@ -21,7 +23,7 @@ type OpenSession = (prior?: CommandReadSession) => Promise<CommandReadSession | 
 
 interface SessionSlot {
   opened?: Promise<CommandReadSession | undefined>;
-  reads: Set<Promise<unknown>>;
+  operations: Set<Promise<unknown>>;
 }
 
 /** Give each read the session current when it starts, retaining that session until its reads finish. */
@@ -50,11 +52,12 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
     close: () => sessions.close(),
     sync: wrapSync(bindStoreSyncPort(live)),
     wrapSync,
+    wrapExec: exec => sessions.wrapExec(exec),
   };
 }
 
 class CommandStoreSessions {
-  private current: SessionSlot = { reads: new Set() };
+  private current: SessionSlot = { operations: new Set() };
   private barrier = Promise.resolve();
   private closing?: ReturnType<StoreHandle["close"]>;
   private readonly retired: Promise<void>[] = [];
@@ -73,10 +76,16 @@ class CommandStoreSessions {
       this.checkForMove();
       return operation(session?.store ?? this.live);
     }));
-    slot.reads.add(result);
-    const done = () => { slot.reads.delete(result); };
-    void result.then(done, done);
-    return result;
+    return trackOperation(slot, result);
+  }
+
+  wrapExec(exec: GitExec): GitExec {
+    return (...args) => {
+      const slot = this.current;
+      if (!slot.opened) return exec(...args);
+      const result = openedSession(slot).then(session => (session?.wrapExec(exec) ?? exec)(...args));
+      return trackOperation(slot, result);
+    };
   }
 
   storeChange<T>(operation: () => Promise<StoreResult<T>>, pull = false): Promise<StoreResult<T>> {
@@ -89,7 +98,7 @@ class CommandStoreSessions {
     const cleanup = closeSlot(ended);
     this.retired.push(cleanup);
     void cleanup.catch(() => undefined);
-    const next: SessionSlot = { reads: new Set() };
+    const next: SessionSlot = { operations: new Set() };
     this.current = next;
 
     const ready = this.barrier.then(() => this.endBeforeChange(ended));
@@ -131,7 +140,7 @@ class CommandStoreSessions {
   }
 
   private async checkEnd(slot: SessionSlot): Promise<void> {
-    await Promise.allSettled(slot.reads);
+    await Promise.allSettled(slot.operations);
     if (this.moved) return;
     await (await openedSession(slot))?.checkLocation();
   }
@@ -165,11 +174,18 @@ function settled(result: Promise<unknown>): Promise<void> {
   return result.then(() => undefined, () => undefined);
 }
 
+function trackOperation<T>(slot: SessionSlot, operation: Promise<T>): Promise<T> {
+  slot.operations.add(operation);
+  const done = () => { slot.operations.delete(operation); };
+  void operation.then(done, done);
+  return operation;
+}
+
 async function openedSession(slot: SessionSlot): Promise<CommandReadSession | undefined> {
   return slot.opened?.catch(() => undefined);
 }
 
 async function closeSlot(slot: SessionSlot): Promise<void> {
-  await Promise.allSettled(slot.reads);
+  await Promise.allSettled(slot.operations);
   await (await openedSession(slot))?.close();
 }
