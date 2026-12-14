@@ -235,13 +235,13 @@ Ordering is `critical` > `major` > `minor`. The `minor` / `major` boundary is th
 reads.
 
 **Severity is not disposition.** Severity measures materiality. Disposition is the primary's verified action on a
-finding: fix it in place, carry it forward durably, or drop it. The primary assigns disposition only after source
-verification and a look across the verified set by [review-model § Shared causes][review-model-shared-causes], and
-obtains approval for the complete set before any finding-driven response.
+finding: fix it in place, carry it forward durably, or drop it, weighed by [review-triage](review-triage.md) or, for
+plans, [planning-review](planning-review.md). The primary assigns disposition only after source verification and a look
+across the verified set by [review-model § Shared causes][review-model-shared-causes], and obtains approval for the
+complete set before any finding-driven response.
 
-Disposition is orthogonal to severity: any severity can be fixed, carried forward, or dropped. Disposing a finding
-settles the approved response backlog; it does not rewrite what the pass surfaced. Carry-forward is therefore not a
-fourth severity, and no disposition flattens a confirmed `critical` or `major` into `minor`.
+Any severity can take any disposition. Disposing a finding settles the approved response backlog without rewriting
+what the pass surfaced: no disposition is a fourth severity or flattens a confirmed `critical` or `major` into `minor`.
 
 ### Exit gate
 
@@ -251,7 +251,7 @@ review evidence.
 
 **Completeness.** Completeness is a property of the disposition backlog. Every reported finding has one approved
 disposition, including a `reject` disposition for an unsupported finding. An undisposed refuted or `minor` finding
-therefore leaves completeness open even when the pass signal converges.
+leaves completeness open even when the pass signal converges.
 
 **Convergence.** Convergence is a property of the pass result and its approved disposition set. A successor pass
 exists to review what a material fix changed, so a pass converges unless its approved dispositions fix a
