@@ -128,7 +128,7 @@ export async function respondThroughHandler(harness: FanOutHarness, request: unk
     approverIdentity: "andrew",
     proposerIdentity: "arc-cli/integration-test",
   });
-  dependencies.resolveFrontlineActors = async () => ({
+  dependencies.resolveHostedActors = async () => ({
     approverIdentity: "andrew",
     proposerIdentity: "arc-cli/integration-test",
   });

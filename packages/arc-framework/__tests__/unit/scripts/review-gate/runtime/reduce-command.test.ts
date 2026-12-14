@@ -5,9 +5,7 @@ import { responsePolicyRequestFixture } from "../../../../fixtures/review-respon
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import {
   ApprovedDispositionRecordSchema,
-  createFrontlineOutcomeRecord,
   type ApprovedDispositionRecord,
-  type FrontlineOutcomeRecord,
 } from "../../../../../src/scripts/review-gate/core/advisory-records.js";
 import {
   approveDispositionState,
@@ -25,13 +23,11 @@ import type {
 import { createLocalReviewAdmission } from "../../../../../src/scripts/review-gate/core/local-operation.js";
 import { createLocalReviewSource } from "../../../../../src/scripts/review-gate/core/local-review-source.js";
 import type {
-  FrontlineRunState,
   LocalReviewState,
 } from "../../../../../src/scripts/review-gate/core/operation-state-schema.js";
 import { ReduceEnvelopeSchema } from "../../../../../src/scripts/review-gate/core/review-command-envelope.js";
 import { bindReviewSourceReference } from "../../../../../src/scripts/review-gate/core/review-source-reference.js";
 import type { ReviewResult } from "../../../../../src/scripts/review-gate/core/review-result.js";
-import { normalizeFrontlineOutcome } from "../../../../../src/scripts/review-gate/policy/frontline-outcome.js";
 import { projectLocalReviewGuidance } from
   "../../../../../src/scripts/review-gate/policy/local-review-guidance.js";
 import {
@@ -45,7 +41,6 @@ import { createLocalReviewReceipt } from "../../../../../src/scripts/review-gate
 const digest = (value: string): `sha256:${string}` => canonicalDigest({ value });
 const objectId = (character: string): string => character.repeat(40);
 const durableReceiptRef = "git-common:review-gate/evidence/receipts-v2.json#1";
-const durableOutcomeRef = "git-common:review-gate/outcomes/frontline.json#1";
 
 function localFixture(result: "clean" | "findings" | "failed" | "unavailable" = "clean") {
   const target = createReviewTarget({
@@ -280,7 +275,6 @@ function localDependencies(
   disposition: ApprovedDispositionRecord | null = null,
 ) {
   const publishOperation = vi.fn();
-  const appendOutcome = vi.fn();
   const adapterDependencies: ReviewReductionAdapterDependencies = {
     operationStore: {
       readOperation: async () => ({ version: 1, state: records.operation }),
@@ -289,10 +283,6 @@ function localDependencies(
     sourceStore: {
       readSource: async () => records.source,
       appendSource: vi.fn(),
-    },
-    outcomeStore: {
-      readOutcome: vi.fn(),
-      appendOutcome,
     },
     resultReader: { readResult: async () => localResult(records) },
     dispositionStore: {
@@ -311,7 +301,6 @@ function localDependencies(
     dependencies,
     adapterDependencies,
     publishOperation,
-    appendOutcome,
   };
 }
 
@@ -556,303 +545,5 @@ describe("review reduction command: attested local", () => {
       state: "settled",
       nextAction: "none",
     });
-  });
-});
-
-function frontlineFixture(outcomeKind: "clean" | "findings" | "unavailable" | "pass-cap-exhausted") {
-  const local = localFixture();
-  const source = {
-    sourceId: "coderabbit-cli",
-    kind: "command" as const,
-    executable: "coderabbit",
-    argv: ["review"],
-  };
-  const providerResult = outcomeKind === "findings"
-    ? { kind: "findings" as const, findings: [local.finding] }
-    : outcomeKind === "pass-cap-exhausted"
-      ? { kind: "pass-cap-exhausted" as const }
-      : outcomeKind === "unavailable"
-        ? { kind: "unavailable" as const, reason: "not available" }
-        : { kind: "clean" as const };
-  const outcome = normalizeFrontlineOutcome({
-    providerResult,
-    source,
-    target: local.target,
-    pass: 1,
-    maxPasses: 2,
-  });
-  const record = createFrontlineOutcomeRecord({
-    schemaVersion: 1,
-    semanticsVersion: "review-advisory/v1",
-    repositoryId: local.target.repositoryId,
-    operationId: "frontline-operation",
-    sourceIdentity: source.sourceId,
-    executableIdentity: outcomeKind === "pass-cap-exhausted"
-      ? null
-      : {
-          digest: digest("coderabbit"),
-          qualifiedVersion: "coderabbit/1.0.0",
-        },
-    outcome,
-  });
-  const state: FrontlineRunState = {
-    schemaVersion: 1,
-    semanticsVersion: "review-operation/v1",
-    operationId: record.operationId,
-    updatedAt: "2026-07-23T20:00:00Z",
-    kind: "frontline-run",
-    repositoryId: local.target.repositoryId,
-    targetId: local.target.targetId,
-    sourceIdentity: source.sourceId,
-    lineage: {
-      kind: "candidate",
-      candidateId: digest("frontline-candidate"),
-    },
-    logicalPass: record.outcome.pass,
-    retryGeneration: 0,
-    outcome: record.outcome.outcome,
-    policyVersion: digest("frontline-policy"),
-    sourceBindingId: digest("source-binding"),
-  };
-  return { ...local, source, record, state };
-}
-
-function approvedFrontline(records: ReturnType<typeof frontlineFixture>): ApprovedDispositionRecord {
-  const disposition = approveDispositionState({
-    proposed: proposeDispositionSet(createDispositionSet({
-      schemaVersion: 2,
-      semanticsVersion: "review-gate/v2",
-      targetId: records.target.targetId,
-      producerId: records.state.operationId,
-      resultDigest: records.record.outcomeDigest,
-      policyVersion: records.state.policyVersion,
-      frontlineBinding: {
-        operationId: records.state.operationId,
-        sourceBindingId: records.state.sourceBindingId,
-        outcomeDigest: records.record.outcomeDigest,
-      },
-      proposedBy: "arc-cli/0.1.0",
-      proposedVerification: "full",
-      findings: [{
-        findingId: records.finding.findingId,
-        sourceIdentity: records.source.sourceId,
-        locus: records.finding.locus,
-        sourceVerification: "verified",
-        verificationRefs: ["source:src/index.ts:7"],
-        reportedSeverity: records.finding.severity,
-        verifiedSeverity: records.finding.severity,
-        disposition: "fix",
-        gating: "blocking",
-        rationale: "The source supports this disposition.",
-        recommendation: "Apply the fix.",
-        openQuestions: [],
-      }],
-    })),
-    approvedBy: "author-1",
-    approvedAt: "2026-07-23T20:00:00Z",
-  });
-  return ApprovedDispositionRecordSchema.parse({
-    schemaVersion: 1,
-    semanticsVersion: "review-advisory/v1",
-    repositoryId: records.target.repositoryId,
-    operationId: records.state.operationId,
-    candidate: { workUnit: "example", candidateId: `sha256:${"c".repeat(64)}` },
-    errand: null,
-    deliveryMember: null,
-    source: {
-      kind: "frontline",
-      outcomeRef: bindReviewSourceReference({
-        kind: "frontline",
-        operationId: records.state.operationId,
-        durableRef: durableOutcomeRef,
-      }),
-    },
-    currentDispositionSetId: disposition.dispositionSet.dispositionSetId,
-    approvedDispositionLineage: [{
-      approvedDisposition: disposition,
-      responsePolicyRequest: responsePolicyRequestFixture({
-        headSha: records.target.headSha,
-        sourceId: records.state.sourceIdentity,
-        reviewOperationId: records.state.operationId,
-      }),
-      fixAuthorization: null,
-      errandFixResponse: null,
-      deliveryMemberFixResponse: null,
-      predecessorDispositionSetId: null,
-      successorDispositionSetId: null,
-    }],
-  });
-}
-
-function frontlineResult(
-  records: ReturnType<typeof frontlineFixture>,
-  record: FrontlineOutcomeRecord,
-): ReviewResult {
-  if (record.outcome.outcome !== "clean" && record.outcome.outcome !== "findings") {
-    throw new Error("frontline result fixture must be terminal");
-  }
-  return {
-    kind: "frontline",
-    producerId: records.state.operationId,
-    repositoryId: record.repositoryId,
-    target: record.outcome.target,
-    sourceIdentity: record.sourceIdentity,
-    originalOutcome: record.outcome.outcome,
-    findings: record.outcome.findings,
-    resultDigest: record.outcomeDigest,
-    admission: {
-      lineage: records.state.lineage,
-      logicalPass: records.state.logicalPass,
-      retryGeneration: records.state.retryGeneration,
-      requestedCoverage: "complete",
-      effectiveCoverage: "complete",
-      scopeMode: "whole-target",
-      policyVersion: records.state.policyVersion,
-    },
-    outcomeRef: durableOutcomeRef,
-    sourceBindingId: records.state.sourceBindingId,
-    executableIdentity: record.executableIdentity,
-    outcome: record.outcome,
-  };
-}
-
-function frontlineDependencies(
-  records: ReturnType<typeof frontlineFixture>,
-  disposition: ApprovedDispositionRecord | null = null,
-  record: FrontlineOutcomeRecord = records.record,
-) {
-  const publishOperation = vi.fn();
-  const appendOutcome = vi.fn();
-  const adapterDependencies: ReviewReductionAdapterDependencies = {
-    operationStore: {
-      readOperation: async () => ({ version: 2, state: records.state }),
-      publishOperation,
-    },
-    sourceStore: {
-      readSource: vi.fn(),
-      appendSource: vi.fn(),
-    },
-    outcomeStore: {
-      readOutcome: async () => ({ version: 1, record, outcomeRef: durableOutcomeRef }),
-      appendOutcome,
-    },
-    resultReader: { readResult: async () => frontlineResult(records, record) },
-    dispositionStore: {
-      readDispositionRecord: async () => disposition,
-    },
-    readReceiptEntries: vi.fn(),
-    confirmTarget: async (target) => ({ state: "current", target }),
-  };
-  const dependencies = {
-    reductionPort: new DurableReviewReductionPort(adapterDependencies),
-  };
-  return {
-    dependencies,
-    adapterDependencies,
-    publishOperation,
-    appendOutcome,
-  };
-}
-
-describe("review reduction command: frontline", () => {
-  it("maps findings, dispositions, clean, pass cap, and non-review outcomes totally", async () => {
-    const findings = frontlineFixture("findings");
-    await expect(reduceReviewCommand({
-      schemaVersion: 1,
-      operationId: findings.state.operationId,
-    }, frontlineDependencies(findings).dependencies)).resolves.toMatchObject({
-      state: "findings",
-      payload: { responseSource: { kind: "frontline" } },
-    });
-    await expect(reduceReviewCommand({
-      schemaVersion: 1,
-      operationId: findings.state.operationId,
-    }, frontlineDependencies(findings, approvedFrontline(findings)).dependencies)).resolves.toMatchObject({
-      state: "advisory-complete",
-      payload: {
-        frontlineFollowUp: {
-          action: "follow-up-after-fix",
-          pass: 2,
-          maxPasses: 2,
-          nextCommand: "frontline-resolve",
-        },
-      },
-    });
-
-    for (const kind of ["clean", "pass-cap-exhausted"] as const) {
-      const records = frontlineFixture(kind);
-      await expect(reduceReviewCommand({
-        schemaVersion: 1,
-        operationId: records.state.operationId,
-      }, frontlineDependencies(records).dependencies)).resolves.toMatchObject({
-        state: "advisory-complete",
-        payload: { frontlineFollowUp: { action: "stop" } },
-      });
-    }
-
-    const unavailable = frontlineFixture("unavailable");
-    await expect(reduceReviewCommand({
-      schemaVersion: 1,
-      operationId: unavailable.state.operationId,
-    }, frontlineDependencies(unavailable).dependencies)).resolves.toMatchObject({
-      state: "retryable",
-      nextAction: "operator-repair",
-      payload: {
-        retryCommand: "frontline-run",
-        retryOfOperationId: unavailable.state.operationId,
-      },
-    });
-  });
-
-  it("returns stale-target and performs no writes", async () => {
-    const records = frontlineFixture("clean");
-    const setup = frontlineDependencies(records);
-    setup.adapterDependencies.confirmTarget = async () => ({
-      state: "stale-target",
-      attemptedTarget: records.target,
-      currentTarget: changedTarget(records.target),
-    });
-    await expect(reduceReviewCommand({
-      schemaVersion: 1,
-      operationId: records.state.operationId,
-    }, setup.dependencies)).resolves.toMatchObject({ state: "stale-target" });
-    expect(setup.publishOperation).not.toHaveBeenCalled();
-    expect(setup.appendOutcome).not.toHaveBeenCalled();
-  });
-
-  it("rejects a missing or digest-mismatched outcome behind a terminal claim", async () => {
-    const records = frontlineFixture("clean");
-    const missing = frontlineDependencies(records);
-    missing.adapterDependencies.outcomeStore.readOutcome = async () => ({
-      version: 0,
-      record: null,
-      outcomeRef: null,
-    });
-    await expect(reduceReviewCommand({
-      schemaVersion: 1,
-      operationId: records.state.operationId,
-    }, missing.dependencies)).rejects.toThrow("lacks its durable outcome");
-
-    const mismatched = {
-      ...records.record,
-      outcomeDigest: digest("tampered-outcome"),
-    };
-    await expect(reduceReviewCommand({
-      schemaVersion: 1,
-      operationId: records.state.operationId,
-    }, frontlineDependencies(records, null, mismatched).dependencies)).rejects.toThrow("outcome mismatch");
-  });
-
-  it("rejects a disposition whose frontline operation binding has moved", async () => {
-    const records = frontlineFixture("findings");
-    const disposition = approvedFrontline(records);
-    records.state.sourceBindingId = digest("changed-source-binding");
-
-    await expect(reduceReviewCommand({
-      schemaVersion: 1,
-      operationId: records.state.operationId,
-    }, frontlineDependencies(records, disposition).dependencies)).rejects.toThrow(
-      "approved disposition snapshot mismatch",
-    );
   });
 });

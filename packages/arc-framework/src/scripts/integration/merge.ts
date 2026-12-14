@@ -3,6 +3,7 @@
 import { LandingLinkStateSchema, recordLandingLink } from "./landing-link.js";
 import { z } from "zod";
 import { nativeRefusalText } from "../../lib/store/native-refusal.js";
+import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 
 import { SlugSchema } from "../../lib/kernel/schema/slug.js";
 import type {
@@ -449,11 +450,15 @@ export function mergeInputRefusal(detail: string): IntegrationMergeResult {
  * Compose a typed merge refusal for a dependency failure at the handler boundary.
  *
  * @param workUnit - The validated work-unit slug.
- * @param detail - Dependency failure detail safe to expose in the result payload.
- * @returns A schema-valid refusal that routes back through checkpoint composition.
+ * @param failure - Dependency failure detail or a refusal carrying its own remedy.
  */
-export function mergeOperationRefusal(workUnit: string, detail: string): IntegrationMergeResult {
-  const stableDetail = boundedDetail(detail, "The integration merge operation failed.");
+export function mergeOperationRefusal(workUnit: string, failure: string | FrontlineReviewWorkError,
+  checkpointHandle?: string): IntegrationMergeResult {
+  const stableDetail = boundedDetail(typeof failure === "string" ? failure : failure.message, "The integration merge operation failed.");
+  const remedy = failure instanceof FrontlineReviewWorkError
+    ? { invariant: failure.message, text: failure.remedy.text, argv: ["arc", "integrate", "merge", workUnit,
+        ...(checkpointHandle === undefined ? [] : ["--checkpoint", checkpointHandle])] }
+    : mergeRemedy("operation-failed", workUnit);
   return IntegrationMergeResultSchema.parse({
     schemaVersion: 1,
     mode: "integrate-merge",
@@ -463,7 +468,7 @@ export function mergeOperationRefusal(workUnit: string, detail: string): Integra
     reason: "operation-failed",
     detail: stableDetail,
     coordinates: { approvedTarget: null, observedTarget: null, observedBaseOid: null },
-    remedy: mergeRemedy("operation-failed", workUnit),
+    remedy,
     payload: { detail: stableDetail },
   });
 }
@@ -615,6 +620,7 @@ async function checkpointOwnershipRefusal(workUnit: string, checkpoint: Integrat
     await dependencies.validateCheckpointOwnership?.(checkpoint, landed);
     return undefined;
   } catch (error) {
+    if (error instanceof FrontlineReviewWorkError) throw error;
     return mergeOperationRefusal(workUnit, nativeRefusalText(error) ?? (error instanceof Error ? error.message : String(error)));
   }
 }
@@ -1080,6 +1086,7 @@ export async function mergeIntegration(
     return await completeMergedIntegration(request, checkpoint, merged.target, merged.providerMergeId, dependencies);
   } catch (error) {
     if (error instanceof IntegrationCheckpointMismatchError) return mergeOperationRefusal(request.workUnit, error.message);
+    if (error instanceof FrontlineReviewWorkError) return mergeOperationRefusal(request.workUnit, error, request.checkpointHandle);
     if (target !== undefined) {
       try {
         const recovered = await dependencies.readMerged(target);

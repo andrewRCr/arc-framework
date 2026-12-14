@@ -80,7 +80,6 @@ import {
   LocalTargetDerivationError,
 } from "../hosts/local/repository-target.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
-import { CandidateBoundMemberFixAuthoringSchema } from "../core/review-command-envelope.js";
 import type { RespondCommandDependencies } from "./respond-command.js";
 import { createLocalPrepareDependencies, createLocalReviewCandidateReader } from "./local-prepare-composition.js";
 import {
@@ -632,7 +631,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
         };
       }
     },
-    resolveFrontlineActors: async () => {
+    resolveHostedActors: async () => {
       const live = await readLocalReviewLiveContext(input);
       if (live.context.activeIdentity === null) throw new Error("active-identity-missing");
       return {
@@ -697,30 +696,6 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
       } catch {
         return null;
       }
-    },
-    resolveCandidateFixAuthoring: async ({ workUnit, expectedHead }) => {
-      if (!await ownsBoundCandidate(input, await candidateMutationOwner(), workUnit)) return null;
-      let ref: string;
-      try {
-        ref = (await input.exec("git", ["symbolic-ref", "--quiet", "HEAD"], {
-          cwd: input.cwd,
-        })).stdout.trim();
-      } catch {
-        return null;
-      }
-      if (!ref.startsWith("refs/heads/") || ref === "refs/heads/") return null;
-      const head = (await input.exec("git", ["rev-parse", "--verify", `${ref}^{commit}`], {
-        cwd: input.cwd,
-      })).stdout.trim();
-      if (head !== expectedHead) return null;
-      return CandidateBoundMemberFixAuthoringSchema.parse({
-        kind: "candidate",
-        workUnit,
-        head,
-        ref,
-        checkoutPath: input.cwd,
-        deliverySuffixReconstruction: "after-candidate-advance",
-      });
     },
     now: () => new Date().toISOString(),
     readCandidateLineage: async (target) => {

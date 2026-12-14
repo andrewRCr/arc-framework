@@ -9,7 +9,6 @@ import { createReviewCheckout } from "../../../../helpers/store/review-checkout.
 import { createReviewOutcomePort } from "../../../../../src/lib/store/kinds/review/outcome/access.js";
 import { createProjectIdentityReader } from "../../../../../src/lib/store/project-identity.js";
 import { RepositoryGitCommonStatePublisher } from "../../../../../src/lib/git-common-state.js";
-import { LocalFrontlineOutcomeStore } from "../../../../../src/scripts/review-gate/hosts/local/frontline-outcome-store.js";
 import { StoredReviewResultReader } from "../../../../../src/scripts/review-gate/hosts/local/stored-result-reader.js";
 import { DurableReviewReductionPort } from "../../../../../src/scripts/review-gate/runtime/reduce-command.js";
 import { bindReviewSourceReference } from "../../../../../src/scripts/review-gate/core/review-source-reference.js";
@@ -35,7 +34,6 @@ async function completedLocalReview(result: "clean" | "findings" | "failed" = "c
     bindSourceReference: source => bindReviewSourceReference({ ...source, repositoryId: state.repositoryId,
       workItem: h.primary.reference.owner }),
     readReceiptEntries: async () => [],
-    outcomeStore: new LocalFrontlineOutcomeStore(h.publisher),
   });
   return { h, port, state };
 }
@@ -59,7 +57,7 @@ it("reduces a portable approved finding on a checkout with no execution, source,
     sourceStore: new RepositoryLocalReviewSourceStore(publisher), resultReader: reader, dispositionStore: h.evidence,
     confirmTarget: async target => ({ state: "current", target }),
     bindSourceReference: source => bindReviewSourceReference({ ...source, repositoryId: h.outcome.target.repositoryId,
-      workItem: h.owner }), readReceiptEntries: async () => [], outcomeStore: new LocalFrontlineOutcomeStore(publisher) });
+      workItem: h.owner }), readReceiptEntries: async () => [] });
   expect(await port.reduce(h.outcome.attemptId)).toMatchObject({ state: "settled", nextAction: "none",
     payload: { operationId: h.outcome.attemptId, persistedVersion: 0, currentTarget: h.outcome.target } });
   expect(await publisher.list({ root: "review-gate", namespace: "sources" })).toEqual([]);

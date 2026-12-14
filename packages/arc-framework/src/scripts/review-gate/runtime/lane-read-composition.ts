@@ -28,6 +28,8 @@ import { readReviewLaneHistory } from "./lane-history.js";
 import { readLocalDeltaAdmissionSurface } from "./local-reserved-obligation.js";
 import { ReviewVehicleUnresolvedError } from "../../../lib/store/kinds/review/errors.js";
 import { nativeRefusalReport } from "../../../lib/store/native-refusal.js";
+import { FrontlineReviewWorkError } from "../../../lib/store/kinds/review/stored-frontline.js";
+import { completeFrontlineReviewVehicle } from "../../../lib/store/frontline-review-vehicle.js";
 import { reviewFailureSpineRemedy } from "./project-identity-remedy.js";
 
 type LaneReadBoundary = ReviewInvocationInput & { rawGit?: RawGitExec };
@@ -116,10 +118,18 @@ function nativeLaneReadRefusal(error: unknown, request: ReviewLaneReadRequest): 
 
 /** Read the authenticated checkout subject without publishing any review state. */
 export async function readReviewLane(request: ReviewLaneReadRequest, input: LaneReadBoundary): Promise<ReviewLaneReadEnvelope> {
+  let selected = input;
   try {
-    return await readResolvedLane(request, { ...input, ...resolveReviewInvocation(input) });
+    selected = { ...input, ...resolveReviewInvocation(input) };
+    return await readResolvedLane(request, selected);
   }
   catch (error) {
+    if (error instanceof FrontlineReviewWorkError) {
+      await completeFrontlineReviewVehicle(error, selected.store, selected.workItem);
+      return refusedLaneRead("lane-read-unavailable", error.message, {
+        invariant: error.message, text: error.remedy.text, argv: [...LANE_READ_RETRY],
+      });
+    }
     const typed = nativeLaneReadRefusal(error, request);
     if (typed !== null) return typed;
     const code = error instanceof LocalReviewAuthorityError ? error.reason

@@ -17,7 +17,9 @@ import { createReviewInvocationResolver, resolveReviewInvocation, type ReviewInv
 import { resolveHostedAwaitInvocation, resolveHostedRequestInvocation, retainHostedRequestReference, retainHostedAwaitReference,
   hostedRequestIndexWorkItem, hostedVehicleUnresolved } from "../scripts/review-gate/runtime/hosted-invocation.js";
 import { resolveReviewSourceInvocation } from "../scripts/review-gate/runtime/source-invocation.js";
-import { retainReviewOperationReference, reviewContinuationRequestError, ReviewContinuationReferenceError } from "../scripts/review-gate/runtime/continuation-invocation.js";
+import { completeFrontlineReviewVehicle } from "../lib/store/frontline-review-vehicle.js";
+import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
+import { resolveReviewOperationInvocation, retainReviewOperationReference, reviewContinuationRequestError, ReviewContinuationReferenceError } from "../scripts/review-gate/runtime/continuation-invocation.js";
 import { resolveNativeOwnerlessReviewPolicy } from "../scripts/review-gate/runtime/review-policy-context.js";
 import { resolveLocalReviewInvocation, resolveLocalReviewResumeInvocation, resolveLocalReviewAttestInvocation, resolveLocalReviewCancelInvocation, resolveReviewPolicyInvocation } from "../scripts/review-gate/runtime/local-review-invocation.js";
 import { resolveReduceInvocation } from "../scripts/review-gate/runtime/reduce-invocation.js";
@@ -352,6 +354,7 @@ import {
 import { ReviewDriverAdmissionError } from "../scripts/review-gate/policy/review-execution-admission.js";
 import { createReduceDependencies } from "../scripts/review-gate/runtime/reduce-composition.js";
 import {
+  ReduceCommandError,
   ReduceRequestSchema,
   reduceReviewCommand,
 } from "../scripts/review-gate/runtime/reduce-command.js";
@@ -2554,7 +2557,15 @@ function defaultRespondDependencies(context: InteractionContext, invocation: Rev
       const reference = source.kind === "hosted" ? source.attemptRef
         : source.kind === "frontline" ? source.outcomeRef : source.receiptRef;
       const selected = await resolveReviewSourceInvocation({ ...invocationFor(root), exec, cwd: root }, reference, source.kind);
-      return respondToReviewCommand(request, createRespondDependencies({ ...selected.invocation, rawGit: invocation.rawGit }));
+      try {
+        if (source.kind === "frontline") throw new FrontlineReviewWorkError();
+        return await respondToReviewCommand(request, createRespondDependencies({ ...selected.invocation, rawGit: invocation.rawGit }));
+      } catch (error) {
+        if (error instanceof FrontlineReviewWorkError) {
+          await completeFrontlineReviewVehicle(error, selected.invocation.store, selected.invocation.workItem);
+        }
+        throw error;
+      }
     },
   };
 }
@@ -2597,8 +2608,17 @@ function defaultReduceDependencies(context: InteractionContext, invocation: Revi
   return {
     ...defaultReviewHandlerBoundary(),
     reduce: async (request, root) => {
-      const input = await resolveReduceInvocation({ ...invocationFor(root), exec, cwd: root }, request);
-      return retainReviewOperationReference(input, await reduceReviewCommand(request, createReduceDependencies(input)));
+      const parsed = ReduceRequestSchema.parse(request);
+      const options = { ...invocationFor(root), exec, cwd: root };
+      const input = await resolveReviewOperationInvocation(options, parsed, "arc review local prepare");
+      try {
+        await resolveReduceInvocation(input, parsed, options.workItem !== undefined && parsed.operationRef === undefined);
+        return await retainReviewOperationReference(input, await reduceReviewCommand(parsed, createReduceDependencies(input)));
+      } catch (error) {
+        if (!(error instanceof FrontlineReviewWorkError)) throw error;
+        await completeFrontlineReviewVehicle(error, input.store, input.workItem);
+        throw new ReduceCommandError(error);
+      }
     },
   };
 }

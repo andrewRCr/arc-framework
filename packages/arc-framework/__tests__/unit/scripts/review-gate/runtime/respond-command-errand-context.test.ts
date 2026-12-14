@@ -1,22 +1,20 @@
 /** Errand responses refuse before approval writes when their producer's claim is not active here. */
 import { expect, it } from "vitest";
-import { activeErrandBinding, dependencies, errandVehicle, fixture, frontlineFixture, frontlineResult,
+import { activeErrandBinding, dependencies, errandVehicle, fixture,
   hostedResponseFixture, hostedResult, localResult, policyRequest } from "../../../../fixtures/respond-command.js";
 import { withReviewReport } from "../../../../fixtures/review-report-input.js";
 import { approveDispositionState } from "../../../../../src/scripts/review-gate/core/dispositions.js";
 import { respondToReviewCommand } from "../../../../../src/scripts/review-gate/runtime/respond-command.js";
 import { reviewRespondRemedy } from "../../../../../src/scripts/review-gate/runtime/respond-remedy.js";
 
-function responseCase(kind: "local" | "frontline" | "hosted") {
+function responseCase(kind: "local" | "hosted") {
   const lineage = { kind: "head-bound" as const, vehicleKind: "errand" as const, vehicleIdentity: "claim-1", headSha: "c".repeat(40) };
   const records = fixture(errandVehicle, undefined, lineage), deps = dependencies(records);
   const hosted = hostedResponseFixture("review-body", errandVehicle, false, lineage);
-  const frontline = frontlineFixture(records, 2, lineage);
   const source = kind === "local" ? { kind: "attested-local" as const, receiptRef: records.receiptRef }
-    : kind === "frontline" ? { kind: "frontline" as const, outcomeRef: frontline.outcomeRef }
     : { kind: "hosted" as const, attemptRef: hosted.attemptRef };
-  deps.resultReader.readResult = async () => kind === "local" ? localResult(records) : kind === "frontline"
-    ? frontlineResult({ ...frontline, outcomeRef: frontline.durableRef }) : hostedResult(hosted);
+  deps.resultReader.readResult = async () => kind === "local" ? localResult(records)
+    : hostedResult(hosted);
   deps.readCandidateLineage = async () => null;
   let active: ReturnType<typeof activeErrandBinding> | null = null;
   deps.resolveActiveErrand = async () => active;
@@ -30,8 +28,8 @@ function responseCase(kind: "local" | "frontline" | "hosted") {
     if (proposal.state !== "awaiting-approval") throw new Error(JSON.stringify(proposal));
     const dispositions = approveDispositionState({ proposed: proposal.payload.proposal,
       approvedBy: records.authority.authorIdentity, approvedAt: "2026-07-23T20:00:00Z" });
-    const policy = policyRequest(records, { lane: kind === "frontline" ? "frontline" : "standard",
-      sourceId: kind === "local" ? "delegated-agent" : kind === "frontline" ? "coderabbit-cli" : "codex-pr",
+    const policy = policyRequest(records, { lane: "standard",
+      sourceId: kind === "local" ? "delegated-agent" : "codex-pr",
       reviewOperationId: proposal.payload.operationId, ...(kind === "hosted" ? { pullRequest: 42 } : {}) });
     return { request: withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest: policy }),
       operationId: proposal.payload.operationId };
@@ -39,7 +37,7 @@ function responseCase(kind: "local" | "frontline" | "hosted") {
   return { deps, records, request, approval, setActive: (next: typeof active) => { active = next; } };
 }
 
-it.each(["local", "frontline", "hosted"] as const)("refuses an off-branch %s response and binds it after branch repair", async kind => {
+it.each(["local", "hosted"] as const)("refuses an off-branch %s response and binds it after branch repair", async kind => {
   const f = responseCase(kind), { deps, request, records } = f;
   const failure = await respondToReviewCommand(request, deps).catch((error: unknown) => error);
   expect(failure).toMatchObject({ code: "invalid-input" });
@@ -58,7 +56,7 @@ it.each(["local", "frontline", "hosted"] as const)("refuses an off-branch %s res
   await expect(respondToReviewCommand(request, deps)).rejects.toMatchObject({ code: "invalid-input" });
 });
 
-it.each(["local", "frontline", "hosted"] as const)("refuses a queued %s approval after claim loss or replacement, and retries after repair", async kind => {
+it.each(["local", "hosted"] as const)("refuses a queued %s approval after claim loss or replacement, and retries after repair", async kind => {
   for (const moved of [null, activeErrandBinding("claim-2")]) {
     const f = responseCase(kind), { deps } = f;
     f.setActive(activeErrandBinding());
@@ -73,7 +71,7 @@ it.each(["local", "frontline", "hosted"] as const)("refuses a queued %s approval
   }
 });
 
-it.each(["local", "frontline", "hosted"] as const)("keeps a %s approval on the producer claim when later live context differs", async kind => {
+it.each(["local", "hosted"] as const)("keeps a %s approval on the producer claim when later live context differs", async kind => {
   const f = responseCase(kind), { deps } = f;
   f.setActive(activeErrandBinding());
   const approval = await f.approval();

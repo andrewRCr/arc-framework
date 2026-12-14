@@ -2,7 +2,9 @@
 import { RemedySchema } from "../lib/store/refusal.js";
 import { ZodError, type ZodType } from "zod";
 import { nativeRefusalReport } from "../lib/store/native-refusal.js";
-import { reviewFailureRequestRemedy, reviewFailureSpineRemedy } from "../scripts/review-gate/runtime/project-identity-remedy.js";
+import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
+import { ReduceCommandError } from "../scripts/review-gate/runtime/reduce-command.js";
+import { reviewFailureRequestRemedy, reviewFailureSpineRemedy, reviewRequestRetryArgv } from "../scripts/review-gate/runtime/project-identity-remedy.js";
 import { LocalTargetDerivationError, type LocalTargetInvalidReason } from "../scripts/review-gate/hosts/local/repository-target.js";
 import { LocalReviewResultReaderError } from "../scripts/review-gate/hosts/local/review-result-reader.js";
 import { FrontlineAdmissionError } from "../scripts/review-gate/core/frontline-admission-error.js";
@@ -32,6 +34,10 @@ function errorCode(error: unknown): string | null {
 }
 
 function reviewErrorCode(mode: ReviewFamilyMode, error: unknown): string | null {
+  if (error instanceof FrontlineReviewWorkError) {
+    if (mode === "review-respond") return "invalid-input";
+    if (mode === "review-reduce") return "corrupt-state";
+  }
   return mode === "review-resolve" && error instanceof LocalReviewResultReaderError
     && error.code === "missing-producer"
     ? "invalid-input"
@@ -100,12 +106,19 @@ export function reviewCommandError(
   if (nativeRefusal !== undefined) return nativeRefusal;
   const code = reviewFailureCode(mode, error, phase);
   const diagnostics = reviewCommandDiagnostics(error, message);
+  const remedy = remedyFor?.(code);
+  const frontlineRemedy = error instanceof FrontlineReviewWorkError || error instanceof ReduceCommandError
+    ? error.remedy : undefined;
+  const commandMode = ReviewCommandModeSchema.safeParse(mode);
   return errorSchema.parse({
     schemaVersion: 1,
     mode,
     diagnostics,
     error: { code, message },
-    ...(remedyFor === undefined ? {} : { remedy: remedyFor(code) }),
+    ...(frontlineRemedy === undefined ? (remedy === undefined ? {} : { remedy }) : {
+      remedy: { invariant: message, text: frontlineRemedy.text,
+        argv: (commandMode.success ? reviewRequestRetryArgv(commandMode.data) : undefined) ?? remedy?.argv ?? ["arc", "review", "--help"] },
+    }),
   });
 }
 

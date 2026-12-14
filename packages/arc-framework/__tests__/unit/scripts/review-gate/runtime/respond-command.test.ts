@@ -15,7 +15,6 @@ import {
 import {
   ApprovedDispositionRecordSchema,
   currentApprovedDispositionNode,
-  createFrontlineOutcomeRecord,
   type ApprovedDispositionRecord,
 } from "../../../../../src/scripts/review-gate/core/advisory-records.js";
 import {
@@ -31,7 +30,6 @@ import type { ReviewResult } from "../../../../../src/scripts/review-gate/core/r
 
 import { laneContinuationOperationId } from "../../../../../src/scripts/review-gate/lane-progress.js";
 
-import { normalizeFrontlineOutcome } from "../../../../../src/scripts/review-gate/policy/frontline-outcome.js";
 
 import {
   respondToReviewCommand,
@@ -63,9 +61,7 @@ import {
   policyRequest,
   hostedResponseFixture,
   hostedResult,
-  frontlineFixture,
   foreignApproval,
-  frontlineResult,
 } from "../../../../fixtures/respond-command.js";
 
 describe("review response command", () => {
@@ -405,15 +401,6 @@ Approve: 2 fixes → focused verification → commit → push?`,
     return entry;
   }
 
-  function frontlineCase(recordedMaxPasses = 2) {
-    const records = fixture(errandVehicle);
-    const { record, durableRef, outcomeRef, operation } = frontlineFixture(records, recordedMaxPasses);
-    const deps = dependencies(records);
-    deps.resultReader.readResult = async () => frontlineResult({ operation, record, outcomeRef: durableRef });
-    deps.readCandidateLineage = async () => null;
-    return { records, deps, source: { kind: "frontline" as const, outcomeRef } };
-  }
-
   it.each([
     { name: "a full-final local Errand's minor fix", build: () => localErrandCase(1), severity: "minor" as const,
       consequence: { kind: "next-pass", coverage: "complete" },
@@ -453,18 +440,6 @@ Approve: 2 fixes → focused verification → commit → push?`,
       consequence: { kind: "lane-closes" },
       text: "Standard code review — pass 1, Codex (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head without "
         + "another standard complete pass." },
-    { name: "a frontline minor fix", build: () => frontlineCase(), severity: "minor" as const,
-      consequence: { kind: "lane-closes" },
-      text: "Frontline code review — pass 1, coderabbit-cli (local). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head without "
-        + "another frontline pass." },
-    { name: "a frontline major fix", build: () => frontlineCase(), severity: "major" as const,
-      consequence: { kind: "next-pass", coverage: null },
-      text: "Frontline code review — pass 1, coderabbit-cli (local). 1 confirmed finding, highest 🟠 major. Approving a FIX moves the head, which "
-        + "needs frontline pass 2." },
-    { name: "a frontline major fix at its recorded ceiling", build: () => frontlineCase(1),
-      severity: "major" as const, consequence: { kind: "ceiling-decision" },
-      text: "Frontline code review — pass 1 (limit reached), coderabbit-cli (local). 1 confirmed finding, highest 🟠 major. Approving a FIX moves the "
-        + "head, and another pass needs a ceiling decision." },
   ].map((row) => ({ configuredSources: ["codex-pr", "coderabbit-pr", "delegated-agent"], maxPasses: 2,
     decision: undefined as string | undefined, ...row })))(
     "states what approving $name does to the lane",
@@ -555,8 +530,6 @@ Approve: 2 fixes → focused verification → commit → push?`,
       vehicle: { pullRequest: 42, repository: "owner/repo" }, scopeMode: "chunked" },
     { name: "a hosted producer", build: () => hostedCase(workUnitVehicle), lane: "standard",
       vehicle: { pullRequest: 42, repository: "owner/repo" }, scopeMode: "whole-target" },
-    { name: "a frontline producer", build: () => frontlineCase(), lane: "frontline", vehicle: { pullRequest: null },
-      scopeMode: "whole-target" },
   ])("returns the policy binding the approved call must carry for $name", async ({ build, lane, vehicle, scopeMode }) => {
     const { records, deps, source } = build();
     const response = await respondToReviewCommand(withReviewReport({
@@ -2666,139 +2639,6 @@ Approve: 2 fixes → focused verification → commit → push?`,
 
     await expect(respondToReviewCommand(withReviewReport(localRequest(records)), deps))
       .rejects.toThrow("local response requires a findings receipt");
-  });
-
-  it("materializes and settles frontline dispositions from exact durable operation context", async () => {
-    const records = fixture(errandVehicle);
-    const { source, record, durableRef, outcomeRef, operation } = frontlineFixture(records);
-    const deps = dependencies(records);
-    deps.resultReader.readResult = async () => frontlineResult({ operation, record, outcomeRef: durableRef });
-    deps.readCandidateLineage = async () => null;
-    const proposal = await respondToReviewCommand(withReviewReport({
-      schemaVersion: 1,
-      source: { kind: "frontline", outcomeRef },
-      proposal: {
-        proposedVerification: "full",
-        severityGatingPolicy: { minorGating: "record-only" },
-        findings: [{
-          findingId: records.finding.findingId,
-          sourceVerification: "not-supported",
-          verificationRefs: ["source:src/index.ts:7"],
-          verifiedSeverity: null,
-          disposition: "reject",
-          title: "Finding title",
-          issue: "The reviewer's claim.",
-          rationale: "The source does not support the reported issue.",
-          recommendation: "Reject the finding.",
-          openQuestions: [],
-        }],
-      },
-    }), deps);
-    expect(proposal).toMatchObject({
-      state: "awaiting-approval",
-      payload: {
-        operationId: record.operationId,
-        proposal: {
-          dispositionSet: {
-            policyVersion: operation.policyVersion,
-            frontlineBinding: {
-              operationId: operation.operationId,
-              sourceBindingId: operation.sourceBindingId,
-              outcomeDigest: record.outcomeDigest,
-            },
-          },
-        },
-      },
-    });
-    if (proposal.state !== "awaiting-approval") throw new Error("frontline proposal was not materialized");
-    expect(proposal.payload.provisionalPassAssessment).toMatchObject({
-      status: "provisional",
-      lane: "frontline",
-      admittedLogicalPass: 1, ceilingPassCount: 1,
-      configuredMaxPasses: 2,
-      proposedSignal: { confirmedFindingCount: 0, maxConfirmedSeverity: null, materialFix: false },
-      capPosition: "below-ceiling",
-      potentialStopReason: null,
-      nextPassAuthority: "none",
-    });
-    expect(proposal.payload.provisionalPassAssessment.summaryText)
-      .toBe("Frontline code review — pass 1, coderabbit-cli (local). No confirmed findings.");
-    expect(proposal.payload.proposal.dispositionSet).not.toHaveProperty("rubricVersion");
-    expect(proposal.payload.proposal.dispositionSet).not.toHaveProperty("rubricDigest");
-
-    const dispositions = approveDispositionState({
-      proposed: proposal.payload.proposal,
-      approvedBy: records.authority.authorIdentity,
-      approvedAt: "2026-07-23T20:00:00Z",
-    });
-    const frontlinePolicyRequest = policyRequest(records, {
-      lane: "frontline",
-      sourceId: source.sourceId,
-      reviewOperationId: record.operationId,
-    });
-    await expect(respondToReviewCommand(withReviewReport({
-      schemaVersion: 1,
-      source: { kind: "frontline", outcomeRef },
-      policyRequest: frontlinePolicyRequest,
-      dispositions,
-    }), deps)).resolves.toMatchObject({
-      state: "settled",
-      nextAction: "reduce",
-      payload: { operationId: record.operationId },
-    });
-
-    const changedOperation = {
-      ...operation,
-      sourceBindingId: digest("changed-frontline-source-binding"),
-    };
-    deps.resultReader.readResult = async () => frontlineResult({
-      operation: changedOperation,
-      record,
-      outcomeRef: durableRef,
-    });
-    await expect(respondToReviewCommand(withReviewReport({
-      schemaVersion: 1,
-      source: { kind: "frontline", outcomeRef },
-      policyRequest: frontlinePolicyRequest,
-      dispositions,
-    }), deps)).rejects.toThrow("approved dispositions do not match the selected review source");
-
-    const clean = createFrontlineOutcomeRecord({
-      schemaVersion: 1,
-      semanticsVersion: "review-advisory/v1",
-      repositoryId: record.repositoryId,
-      operationId: record.operationId,
-      sourceIdentity: record.sourceIdentity,
-      executableIdentity: record.executableIdentity,
-      outcome: normalizeFrontlineOutcome({
-        providerResult: { kind: "clean" },
-        source,
-        target: records.target,
-        pass: 1,
-        maxPasses: 2,
-      }),
-    });
-    deps.resultReader.readResult = async () => frontlineResult({
-      operation: { ...operation, outcome: "clean" },
-      record: clean,
-      outcomeRef: durableRef,
-    });
-    await expect(respondToReviewCommand(withReviewReport({
-      schemaVersion: 1,
-      source: { kind: "frontline", outcomeRef },
-      policyRequest: frontlinePolicyRequest,
-      dispositions,
-    }), deps)).rejects.toThrow("requires a findings outcome");
-
-    deps.resultReader.readResult = async () => {
-      throw new Error("frontline response operation is unavailable");
-    };
-    await expect(respondToReviewCommand(withReviewReport({
-      schemaVersion: 1,
-      source: { kind: "frontline", outcomeRef },
-      policyRequest: frontlinePolicyRequest,
-      dispositions,
-    }), deps)).rejects.toThrow("frontline response operation is unavailable");
   });
 
   it.each([

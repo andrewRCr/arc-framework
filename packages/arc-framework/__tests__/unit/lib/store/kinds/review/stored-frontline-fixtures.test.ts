@@ -60,7 +60,7 @@ it.each(savedRoutingReasons)("parses a live policy request repeating %s", reason
   expect(ReviewPolicyCommandRequestSchema.parse(responsePolicyRequest)).toStrictEqual(responsePolicyRequest);
 });
 
-it("reads stored frontline records with their saved values and refuses an uncounted terminal pass", async () => {
+it("reads stored frontline records with their saved values and refuses an uncounted terminal pass", () => {
   for (const [name, { bytes, expected }] of Object.entries({ frontlineCleanOutcome, frontlineFailedOutcome })) {
     expect(decodeReviewOutcome(bytes), name).toStrictEqual({ success: true, data: expected });
   }
@@ -90,7 +90,9 @@ it("reads stored frontline records with their saved values and refuses an uncoun
   for (const { bytes, expected, version } of [bothLanesReplayV1, bothLanesReplayV2]) {
     expect(decodePrePublicationReplay(bytes, version), `replay token v${version}`).toStrictEqual(expected);
   }
+});
 
+it("reads a saved settlement with its original frontline response source", async () => {
   const { bytes, expected, handle, workItemUid } = frontlineSettlementCheckpoint;
   const root = await mkdtemp(join(tmpdir(), "arc-stored-frontline-"));
   try {

@@ -11,6 +11,8 @@ import { readReviewRootRepairView } from "./review-root-repair-view.js";
 import { reviewRootSelectionRefusal, reviewRootSelectionPreviewRemedy } from "./kinds/review/evidence-root-selection/remedy.js";
 import { ReviewEvidenceRootSelectionSchema } from "./kinds/review/evidence-root-selection/schema.js";
 import { reviewEvidenceRootSelectionKey } from "./kinds/review/evidence-root-selection/key.js";
+import { FrontlineReviewWorkError } from "./kinds/review/stored-frontline.js";
+import { completeFrontlineReviewVehicle } from "./frontline-review-vehicle.js";
 
 /** Execute an explicit root-repair request against the caller's authoritative ref store. */
 export async function runReviewRootRepair(input: { store: Store; request: unknown; now(): string }): Promise<ReviewRootRepairResult> {
@@ -37,6 +39,11 @@ export async function runReviewRootRepair(input: { store: Store; request: unknow
     if (request.operation === "apply") return await applySelection(input, request, view);
     return { status: "ok" as const, result: { ...context, state: "preview-ready" as const, basis: view.basis } };
   } catch (error) {
+    if (error instanceof FrontlineReviewWorkError) {
+      await completeFrontlineReviewVehicle(error, input.store, request.workItem);
+      return { status: "refused", refusal: reviewRootSelectionRefusal(request.workItem, request.producerId,
+        "outcome", error.message, error.remedy.text).refusal };
+    }
     if (!(error instanceof StoreRefusalError)) throw error;
     return { status: "refused" as const, refusal: error.refusal };
   }

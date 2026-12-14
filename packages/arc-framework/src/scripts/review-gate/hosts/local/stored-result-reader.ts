@@ -1,12 +1,11 @@
 /** Immutable producer results read from the invocation's portable review facts. */
-import { StoreRefusalError } from "../../../../lib/store/refusal-error.js";
+import { isNativeTypedRefusal } from "../../../../lib/store/native-refusal.js";
 import { projectStoredFrontlineOutcome } from "../../core/frontline-result.js";
 import { BoundFrontlineResponseBindingSchema } from "../../core/frontline-response-binding.js";
 import type { ReviewResponsePort, ReviewResultReader, StoredReviewFact } from "../../core/ports.js";
 import type { ReviewResult } from "../../core/review-result.js";
 import type { ReviewOutcome } from "../../../../lib/store/kinds/review/outcome/schema.js";
 import type { OwnerIdentity } from "../../../../lib/store/identity.js";
-import { ProjectIdentityError } from "../../../../lib/store/project-identity.js";
 import { reviewOutcomeKey } from "../../../../lib/store/kinds/review/outcome/key.js";
 import { reviewOutcomeResultDigest } from "../../../../lib/store/kinds/review/outcome/result.js";
 import type { ReviewEvidence } from "../../../../lib/store/kinds/review/evidence/schema.js";
@@ -53,8 +52,7 @@ export class StoredReviewResultReader implements ReviewResultReader {
       return { response, result: stored.value.frontline === undefined ? localResult(stored.value, stored.reference.owner)
         : frontlineResult(stored.value, stored.reference.owner) };
     } catch (error) {
-      if (error instanceof LocalReviewResultReaderError || error instanceof ProjectIdentityError
-        || (error instanceof StoreRefusalError && error.offBranch)) throw error;
+      if (error instanceof LocalReviewResultReaderError || isNativeTypedRefusal(error)) throw error;
       throw new LocalReviewResultReaderError("corrupt-result", error instanceof Error ? error.message : "producer result cannot be validated");
     }
   }

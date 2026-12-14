@@ -3,6 +3,22 @@ import { z } from "zod";
 import { SlugSchema } from "../../../kernel/schema/slug.js";
 import { CanonicalDigestSchema } from "../../../kernel/schema/vocabulary.js";
 
+/** Stored frontline work needs a build that can carry it through its merge. */
+export class FrontlineReviewWorkError extends Error {
+  constructor(public vehicle?: "unit" | "Errand") {
+    super("This ARC version has no frontline review lane.");
+    this.name = "FrontlineReviewWorkError";
+  }
+
+  get remedy(): { text: string } {
+    const vehicle = this.vehicle ?? "unit";
+    return {
+      text: `This ${vehicle} has frontline review work, and this ARC version has no frontline lane. `
+        + `Finish the ${vehicle}, through its merge, on an ARC version that has the lane.`,
+    };
+  }
+}
+
 export const StoredFrontlineDispositionBindingSchema = z.strictObject({
   operationId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u),
   sourceBindingId: CanonicalDigestSchema,

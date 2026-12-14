@@ -1,20 +1,18 @@
-/** Read-only reduction over durable local and frontline advisory review records. */
+/** Read-only reduction over durable local advisory review records. */
 
 import { bindEndedLocalReview } from "./local-outcome-source.js";
+import { FrontlineReviewWorkError } from "../../../lib/store/kinds/review/stored-frontline.js";
+import type { Remedy } from "../../../lib/store/refusal.js";
 import { isNativeTypedRefusal } from "../../../lib/store/native-refusal.js";
 import { z } from "zod";
-import { NativeReviewOperationRefSchema, nativeReviewOperationReferenceMatches, bindNativeReviewOperationReference } from "../core/review-operation-reference.js";
-import { projectStoredFrontlineOutcome } from "../core/frontline-result.js";
-import type { FrontlineReviewOutcome } from "../policy/frontline-outcome.js";
+import { NativeReviewOperationRefSchema, nativeReviewOperationReferenceMatches } from "../core/review-operation-reference.js";
 import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
 
 import {
   currentApprovedDispositionNode,
-  FrontlineOutcomeRecordSchema,
   ReviewReductionProjectionSchema,
   type ApprovedDispositionRecord,
-  type FrontlineOutcomeRecord,
   type ReviewReductionProjection,
 } from "../core/advisory-records.js";
 import { validateReviewReceipt } from "../core/gate-contract-v2.js";
@@ -29,7 +27,6 @@ import { bindReviewSourceReference, type ReviewSourceReferenceBinding } from "..
 import { assertLocalReviewClaimBinding } from "../core/local-operation.js";
 import type {
   ApprovedDispositionRecordStore,
-  FrontlineOutcomeStore,
   LocalReviewSourceStore,
   ReviewReductionPort,
   ReviewOperationStateStore,
@@ -44,7 +41,6 @@ import { renderForwardGateProjection } from "../core/projection.js";
 import { ReduceEnvelopeSchema } from "../core/review-command-envelope.js";
 import { projectReviewResponse } from "../core/response-plan.js";
 import type { LocalTargetConfirmation } from "../hosts/local/repository-target.js";
-import { projectFrontlineFollowUpAdvice } from "../policy/frontline-follow-up.js";
 
 export const ReduceRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -65,7 +61,6 @@ export interface ReviewReductionAdapterDependencies {
   operationStore: ReviewOperationStateStore;
   outcomes?: ReviewOutcomePort;
   sourceStore: LocalReviewSourceStore;
-  outcomeStore: FrontlineOutcomeStore;
   resultReader: ReviewResultReader;
   dispositionStore: Pick<ApprovedDispositionRecordStore, "readDispositionRecord">;
   readReceiptEntries(targetId: string): Promise<LocalReceiptEntry[]>;
@@ -80,8 +75,11 @@ export interface ReduceCommandDependencies {
 export class ReduceCommandError extends Error {
   readonly code = "corrupt-state" as const;
 
-  constructor(message: string) {
-    super(message);
+  readonly remedy?: Remedy;
+
+  constructor(failure: string | FrontlineReviewWorkError) {
+    super(typeof failure === "string" ? failure : failure.message);
+    if (failure instanceof FrontlineReviewWorkError) this.remedy = failure.remedy;
     this.name = "ReduceCommandError";
   }
 }
@@ -321,188 +319,6 @@ async function reduceLocalReceipt(input: { operationId: string; operationRef?: s
   });
 }
 
-async function reduceFrontline(
-  operationId: string,
-  persisted: Awaited<ReturnType<ReviewOperationStateStore["readOperation"]>>,
-  dependencies: ReviewReductionAdapterDependencies,
-) {
-  if (persisted.state === null || persisted.state.kind !== "frontline-run") {
-    throw new ReduceCommandError("frontline review operation is unavailable");
-  }
-  const state = persisted.state;
-  const outcomeReading = await dependencies.outcomeStore.readOutcome(operationId);
-  if (state.outcome === "pending") {
-    throw new ReduceCommandError("frontline operation is still pending");
-  }
-  if (outcomeReading.record === null
-    || outcomeReading.outcomeRef === null
-    || outcomeReading.version <= 0) {
-    throw new ReduceCommandError("frontline completion claim lacks its durable outcome");
-  }
-  let record: FrontlineOutcomeRecord;
-  try {
-    record = FrontlineOutcomeRecordSchema.parse(outcomeReading.record);
-  } catch (error) {
-    throw new ReduceCommandError(
-      `frontline outcome mismatch: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  const outcome = record.outcome;
-  if (record.operationId !== operationId
-    || record.sourceIdentity !== state.sourceIdentity
-    || outcome.target.targetId !== state.targetId
-    || outcome.source.sourceId !== state.sourceIdentity
-    || outcome.outcome !== state.outcome
-    || outcome.pass !== state.logicalPass) {
-    throw new ReduceCommandError("frontline outcome does not match its operation");
-  }
-  return reduceFrontlineOutcome(operationId, outcome, outcomeReading.outcomeRef, persisted.version, dependencies);
-}
-
-async function reduceFrontlineOutcome(operationId: string, outcome: FrontlineReviewOutcome,
-  durableOutcomeRef: string, persistedVersion: number, dependencies: ReviewReductionAdapterDependencies, operationRef?: string) {
-  const disposition = await dependencies.dispositionStore.readDispositionRecord(operationId);
-  const confirmation = await dependencies.confirmTarget(outcome.target);
-  if (confirmation.state === "stale-target") {
-    return ReduceEnvelopeSchema.parse({
-      schemaVersion: 1,
-      mode: "review-reduce",
-      diagnostics: [],
-      state: "stale-target",
-      nextAction: "prepare-current-target",
-      payload: {
-        operationId,
-        persistedVersion,
-        ...(operationRef === undefined ? {} : { operationRef }),
-        attemptedTarget: confirmation.attemptedTarget,
-        currentTarget: confirmation.currentTarget,
-      },
-    });
-  }
-  const outcomeRef = await (dependencies.bindSourceReference ?? bindReviewSourceReference)({
-    kind: "frontline",
-    operationId,
-    durableRef: durableOutcomeRef,
-  });
-  const locator = operationRef === undefined ? {} : { operationRef };
-  const base = {
-    operationId,
-    persistedVersion,
-    currentTarget: outcome.target,
-  };
-  if (outcome.outcome === "findings") return reduceFrontlineFindings({
-    operationId, outcome, durableOutcomeRef, outcomeRef, base, locator,
-  }, disposition, dependencies);
-  if (disposition !== null) throw new ReduceCommandError("non-findings outcome has an approved disposition");
-  if (outcome.outcome === "clean") {
-    const result = await dependencies.resultReader.readResult(operationId);
-    if (result.kind !== "frontline"
-      || result.originalOutcome !== "clean"
-      || result.outcomeRef !== durableOutcomeRef) {
-      throw new ReduceCommandError("frontline review result snapshot mismatch");
-    }
-  }
-  if (outcome.outcome === "clean" || outcome.outcome === "pass-cap-exhausted") {
-    const projected = projection({ ...base, state: "advisory-complete", nextAction: "none" });
-    return ReduceEnvelopeSchema.parse({
-      schemaVersion: 1,
-      mode: "review-reduce",
-      diagnostics: [],
-      state: "advisory-complete",
-      nextAction: "none",
-      payload: {
-        ...base,
-        ...locator,
-        projection: projected,
-        frontlineOutcomeRef: outcomeRef,
-        frontlineFollowUp: projectFrontlineFollowUpAdvice({ outcome }),
-      },
-    });
-  }
-  return ReduceEnvelopeSchema.parse({
-    schemaVersion: 1,
-    mode: "review-reduce",
-    diagnostics: [{
-      code: "frontline-explicit-retry",
-      message: "The same frontline run request replays this outcome. Inspect the provider failure before "
-        + `submitting retryOfOperationId: '${operationId}' for one new review.`,
-    }],
-    state: "retryable",
-    nextAction: "operator-repair",
-    payload: {
-      ...base,
-      ...locator,
-      retryCommand: "frontline-run",
-      requestRef: operationId,
-      retryOfOperationId: operationId,
-    },
-  });
-}
-
-interface FrontlineFindingsReduction {
-  operationId: string;
-  outcome: FrontlineReviewOutcome;
-  durableOutcomeRef: string;
-  outcomeRef: string;
-  base: { operationId: string; persistedVersion: number; currentTarget: ReviewTarget };
-  locator: { operationRef?: string };
-}
-
-async function reduceFrontlineFindings(input: FrontlineFindingsReduction,
-  disposition: ApprovedDispositionRecord | null, dependencies: ReviewReductionAdapterDependencies) {
-  const { operationId, outcome, durableOutcomeRef, outcomeRef, base, locator } = input;
-  const result = await dependencies.resultReader.readResult(operationId);
-  if (result.kind !== "frontline"
-    || result.originalOutcome !== "findings"
-    || result.outcomeRef !== durableOutcomeRef) {
-    throw new ReduceCommandError("frontline review result snapshot mismatch");
-  }
-  if (disposition === null) {
-    const projected = projection({
-      ...base,
-      state: "findings",
-      nextAction: "respond",
-      sourceRefs: [outcomeRef],
-    });
-    return ReduceEnvelopeSchema.parse({
-      schemaVersion: 1,
-      mode: "review-reduce",
-      diagnostics: [],
-      state: "findings",
-      nextAction: "respond",
-      payload: {
-        ...base,
-        ...locator,
-        projection: projected,
-        responseSource: { kind: "frontline", outcomeRef },
-      },
-    });
-  }
-  try {
-    validateApprovedDispositionRecordForResult(disposition, result);
-  } catch {
-    throw new ReduceCommandError("approved disposition snapshot mismatch");
-  }
-  const projected = projection({ ...base, state: "advisory-complete", nextAction: "none" });
-  return ReduceEnvelopeSchema.parse({
-    schemaVersion: 1,
-    mode: "review-reduce",
-    diagnostics: [],
-    state: "advisory-complete",
-    nextAction: "none",
-    payload: {
-      ...base,
-      ...locator,
-      projection: projected,
-      frontlineOutcomeRef: outcomeRef,
-      frontlineFollowUp: projectFrontlineFollowUpAdvice({
-        outcome,
-        dispositionState: currentApprovedDispositionNode(disposition).approvedDisposition,
-      }),
-    },
-  });
-}
-
 /** Production reduction over exact durable records without mutation. */
 export class DurableReviewReductionPort implements ReviewReductionPort {
   readonly #dependencies: ReviewReductionAdapterDependencies;
@@ -515,24 +331,19 @@ export class DurableReviewReductionPort implements ReviewReductionPort {
     let persisted;
     try {
       persisted = await this.#dependencies.operationStore.readOperation(operationId);
+      if (persisted.state?.kind === "frontline-run" && persisted.state.operationId === operationId) {
+        throw new FrontlineReviewWorkError();
+      }
       const outcome = await this.#dependencies.outcomes?.read(operationId);
       if (outcome?.value.local !== undefined) {
         return await reduceStoredLocal(outcome, persisted, this.#dependencies);
       }
-      if (outcome?.value.frontline !== undefined) {
-        return await reduceFrontlineOutcome(operationId, projectStoredFrontlineOutcome(outcome.value),
-          reviewOutcomeKey(outcome.value), persisted.version, this.#dependencies,
-          bindNativeReviewOperationReference({ operationId, repositoryId: outcome.value.target.repositoryId,
-            workItem: outcome.reference.owner }));
-      }
+      if (outcome?.value.frontline !== undefined) throw new FrontlineReviewWorkError();
       if (persisted.state === null || persisted.state.operationId !== operationId) {
         throw new ReduceCommandError("review operation is unavailable");
       }
       if (persisted.state.kind === "local-review") {
         return await reduceLocal(operationId, persisted, this.#dependencies);
-      }
-      if (persisted.state.kind === "frontline-run") {
-        return await reduceFrontline(operationId, persisted, this.#dependencies);
       }
       throw new ReduceCommandError("operation kind is not reducible");
     } catch (error) {

@@ -9,7 +9,6 @@ import { StoredReviewResultReader } from "../../../../../../src/scripts/review-g
 import { validateApprovedDispositionRecordForResult } from "../../../../../../src/scripts/review-gate/core/review-result-disposition.js";
 import { currentApprovedDispositionNode } from "../../../../../../src/scripts/review-gate/core/advisory-records.js";
 import { projectFrontlineFollowUpAdvice, resolveFrontlineFollowUp } from "../../../../../../src/scripts/review-gate/policy/frontline-follow-up.js";
-import { projectFrontlineResponse } from "../../../../../../src/scripts/review-gate/policy/frontline-response.js";
 import { createReviewTarget } from "../../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { FrontlineExecutionOutcomeSchema } from "../../../../../../src/scripts/review-gate/policy/frontline-outcome.js";
 
@@ -48,21 +47,6 @@ it("reads the original frontline verdict and composed approval from portable fac
   expect(projectFrontlineFollowUpAdvice({ outcome: result.outcome,
     dispositionState: currentApprovedDispositionNode(approval).approvedDisposition }))
     .toEqual({ action: "stop", reason: "no-approved-material-fix" });
-});
-
-it("projects the same frontline response from the portable outcome and original executable outcome", async () => {
-  const { h, fixture, original, evidence, responses } = await portableFrontline();
-  const result = await new StoredReviewResultReader({ responses, readProjectId: h.projectId }).readResult(original.producerId);
-  const approval = await evidence.readDispositionRecord(original.producerId);
-  if (result.kind !== "frontline" || original.kind !== "frontline" || approval === null) throw new Error("Expected approved frontline result");
-  const { frontlineAction, ...routing } = fixture.admission.routing.decision;
-  void frontlineAction;
-  const common = { routing,
-    dispositionState: currentApprovedDispositionNode(approval).approvedDisposition,
-    candidateTarget: null, persistedTargetId: null, verificationPassed: false, verificationRefs: [],
-    capabilities: { approve: true, fix: true, persist: true, close: true, reroute: true } };
-  expect(projectFrontlineResponse({ ...common, outcome: result.outcome }))
-    .toEqual(projectFrontlineResponse({ ...common, outcome: original.outcome }));
 });
 
 it("retains the bounded material-fix follow-up decision over a portable outcome", async () => {

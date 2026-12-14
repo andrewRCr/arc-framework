@@ -29,6 +29,7 @@ import { MergeLockTransitionRequestSchema } from "../../../../src/scripts/review
 import { composeCanonicalSettlementPlan } from "../../../../src/scripts/integration/settlement-plan.js";
 import { ProjectIdentityError } from "../../../../src/lib/store/project-identity.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
+import { FrontlineReviewWorkError } from "../../../../src/lib/store/kinds/review/stored-frontline.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -272,6 +273,17 @@ describe("integration merge lifecycle binding", () => {
 
 
 describe("integration merge", () => {
+  it("keeps the frontline remedy and checkpoint when settlement refuses", async () => {
+    const { value, state } = dependencies();
+    const error = new FrontlineReviewWorkError("unit");
+    value.executeSettlement = async () => { throw error; };
+    await expect(mergeIntegration(request, value)).resolves.toMatchObject({
+      state: "blocked", reason: "operation-failed", nextAction: "stop",
+      remedy: { text: error.remedy.text, argv: ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle] },
+    });
+    expect(state).toEqual({ held: true, merged: false });
+  });
+
   it("merges only the checkpointed head", async () => {
     const { value, state } = dependencies();
 
