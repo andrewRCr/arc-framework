@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import { FrontlineReviewWorkError } from "../../../../../src/lib/store/kinds/review/stored-frontline.js";
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { responsePolicyRequestFixture } from "../../../../fixtures/review-response-policy.js";
 import {
@@ -56,7 +57,7 @@ function candidateRecord(): CandidateManagedRecordV1 {
   };
 }
 
-function approvedRecord(candidate: CandidateManagedRecordV1, operationId = "operation-1") {
+function approvedRecord(candidate: CandidateManagedRecordV1, operationId = "operation-1", lane: "standard" | "frontline" = "standard") {
   const target = createReviewTarget({
     schemaVersion: 2,
     semanticsVersion: "review-gate/v2",
@@ -68,6 +69,7 @@ function approvedRecord(candidate: CandidateManagedRecordV1, operationId = "oper
     headSha: objectId("c"),
     headTree: objectId("d"),
   });
+  const sourceId = lane === "frontline" ? "coderabbit-cli" : "delegated-agent";
   const requirement = createReviewRequirement({
     target,
     projection: {
@@ -78,7 +80,8 @@ function approvedRecord(candidate: CandidateManagedRecordV1, operationId = "oper
       retrigger: "full-final",
       count: 1,
     },
-    acceptableSources: [{ sourceKind: "frontline", qualifier: "coderabbit-cli" }],
+    acceptableSources: lane === "frontline" ? [{ sourceKind: "frontline", qualifier: sourceId }]
+      : [{ sourceKind: "agent", qualifier: "standard-review/v1" }],
     initialAdmission: "checkpoint",
   });
   if (requirement === null) throw new Error("expected a review requirement");
@@ -96,7 +99,7 @@ function approvedRecord(candidate: CandidateManagedRecordV1, operationId = "oper
       proposedVerification: "targeted",
       findings: [{
         findingId: "finding-1",
-        sourceIdentity: "coderabbit-cli",
+        sourceIdentity: sourceId,
         locus: "src/index.ts:1",
         sourceVerification: "verified",
         verificationRefs: ["source:src/index.ts:1"],
@@ -120,13 +123,15 @@ function approvedRecord(candidate: CandidateManagedRecordV1, operationId = "oper
     candidate: { workUnit: "example", candidateId: candidate.attestation.candidateId },
     errand: null,
     deliveryMember: null,
-    source: { kind: "frontline", outcomeRef: `frontline://${operationId}` },
+    source: lane === "frontline" ? { kind: "frontline", outcomeRef: `frontline://${operationId}` }
+      : { kind: "attested-local", receiptRef: `receipt://${operationId}`, localSourceRef: canonicalDigest({ operationId }) },
     currentDispositionSetId: approvedDisposition.dispositionSet.dispositionSetId,
     approvedDispositionLineage: [{
       approvedDisposition,
       responsePolicyRequest: responsePolicyRequestFixture({
         headSha: target.headSha,
-        sourceId: "coderabbit-cli",
+        lane,
+        sourceId,
         reviewOperationId: operationId,
         standardReview: {
           obligation: requirement.obligation,
@@ -165,9 +170,9 @@ describe("Candidate review-fix continuation", () => {
     });
   });
 
-  it("retains Candidate authority when frontline reviewed a bound private member", () => {
+  it("stops a pending Candidate fix for a private member reviewed by frontline", () => {
     const candidate = candidateRecord();
-    const ordinary = approvedRecord(candidate);
+    const ordinary = approvedRecord(candidate, "operation-1", "frontline");
     const record = ApprovedDispositionRecordSchema.parse({
       ...ordinary,
       deliveryMember: {
@@ -179,16 +184,11 @@ describe("Candidate review-fix continuation", () => {
       },
     });
 
-    expect(selectPendingCandidateReviewFixRecord({
+    expect(() => selectPendingCandidateReviewFixRecord({
       workUnitId: "example",
       candidate,
       records: [record],
-    })).toMatchObject({
-      status: "selected",
-      candidateId: candidate.attestation.candidateId,
-      operationId: record.operationId,
-      reviewedHead: currentApprovedDispositionNode(record).fixAuthorization?.oldHeadSha,
-    });
+    })).toThrow(FrontlineReviewWorkError);
   });
 
   it("does not revive authority already consumed by Candidate lineage", () => {
@@ -304,18 +304,15 @@ async function readStoredPendingAuthority(boundCandidateId?: `sha256:${string}`)
   const { readPendingCandidateReviewFixAuthority } = await import(
     "../../../../../src/scripts/review-gate/policy/candidate-review-fix-continuation.js");
   const stored = await storedFrontlineCandidateApproval(boundCandidateId);
-  return { ...stored, result: await readPendingCandidateReviewFixAuthority({ cwd: "/unavailable",
+  return readPendingCandidateReviewFixAuthority({ cwd: "/unavailable",
     exec: scriptGitExec([]).exec, store: stored.h.store, workItem: stored.owner, workUnitId: "example",
-    candidate: stored.candidate }) };
+    candidate: stored.candidate });
 }
 
-it("selects pending authority from a stored frontline command outcome without a run record", async () => {
-  const { candidate, producer, original, result } = await readStoredPendingAuthority();
-  expect(result).toEqual({ status: "selected", candidateId: candidate.attestation.candidateId,
-    operationId: original.operationId, reviewedHead: producer.target.headSha, reviewedTarget: producer.target });
+it("stops a Candidate with a pending approved fix from a stored frontline result", async () => {
+  await expect(readStoredPendingAuthority()).rejects.toBeInstanceOf(FrontlineReviewWorkError);
 });
 
 it("refuses stored pending authority whose frontline response binding names another Candidate", async () => {
-  const { result } = await readStoredPendingAuthority(`sha256:${"8".repeat(64)}`);
-  expect(result).toEqual({ status: "refused", reason: "candidate-review-fix-response-invalid" });
+  await expect(readStoredPendingAuthority(`sha256:${"8".repeat(64)}`)).rejects.toBeInstanceOf(FrontlineReviewWorkError);
 });

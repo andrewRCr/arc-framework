@@ -7,19 +7,15 @@ import {
   type CandidateManagedRecordV1,
 } from "../../../lib/work-unit/candidate-attestation.js";
 import { RepositoryGitCommonStatePublisher } from "../../../lib/git-common-state.js";
-import { canonicalize, SlugSchema, sortByCanonicalBytes } from "../../../lib/kernel/index.js";
+import { SlugSchema, sortByCanonicalBytes } from "../../../lib/kernel/index.js";
 import {
   currentApprovedDispositionNode,
   type ApprovedDispositionRecord,
 } from "../core/advisory-records.js";
 import { validateFixAuthorization } from "../core/fix-authorization.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
-import { BoundFrontlineResponseBindingSchema, frontlineResponseBindingMatchesTarget } from
-  "../core/frontline-response-binding.js";
 import { parseReviewSourceReference } from "../core/review-source-reference.js";
-import { LocalFrontlineOutcomeStore } from "../hosts/local/frontline-outcome-store.js";
 import { LocalReviewOperationStateStore } from "../hosts/local/operation-state-store.js";
-import { computeFrontlineSourceBindingId } from "../core/frontline-source-binding.js";
 import { createReviewCompositionContext, type ReviewCompositionContext } from "../runtime/composition-context.js";
 import type { ReviewInvocationInput, ReviewInvocationOptions } from "../runtime/invocation.js";
 
@@ -58,13 +54,8 @@ type PendingCandidateReviewFixRecord =
 function recordHasExactPendingCandidateFixAuthority(record: ApprovedDispositionRecord): boolean {
   const current = currentApprovedDispositionNode(record);
   const authorization = current.fixAuthorization;
-  const candidateOwnedPrivateMember = record.deliveryMember !== null
-    && record.candidate !== null
-    && record.source.kind === "frontline"
-    && record.candidate.workUnit === record.deliveryMember.workUnitId
-    && authorization?.oldHeadSha === record.deliveryMember.head;
   if (record.candidate === null || record.errand !== null || authorization === null
-    || (record.deliveryMember !== null && !candidateOwnedPrivateMember)) return false;
+    || record.deliveryMember !== null) return false;
   try {
     validateFixAuthorization(authorization);
   } catch {
@@ -108,6 +99,7 @@ export function selectPendingCandidateReviewFixRecord(input: {
       && current.fixAuthorization !== null
       && !consumedDispositionIds.has(current.approvedDisposition.dispositionSet.dispositionSetId);
   });
+  if (pending.some(record => record.source.kind === "frontline")) throw new FrontlineReviewWorkError("unit");
   if (pending.some((record) => !recordHasExactPendingCandidateFixAuthority(record))) {
     return { status: "refused", reason: "candidate-review-fix-response-invalid" };
   }
@@ -127,19 +119,6 @@ export function selectPendingCandidateReviewFixRecord(input: {
   };
 }
 
-/** A frontline response binding must name the selected Candidate, its private member, and the reviewed member target. */
-function responseBindingMatchesSelection(record: ApprovedDispositionRecord, target: ReviewTarget,
-  storedBinding: unknown): boolean {
-  if (storedBinding === undefined) return true;
-  const result = BoundFrontlineResponseBindingSchema.safeParse(storedBinding);
-  if (!result.success) return false;
-  const binding = result.data;
-  return record.candidate?.workUnit === binding.candidate.workUnit
-    && record.candidate.candidateId === binding.candidate.candidateId
-    && canonicalize(record.deliveryMember) === canonicalize(binding.deliveryMember)
-    && frontlineResponseBindingMatchesTarget(target, binding);
-}
-
 async function readReviewedTarget(
   publisher: RepositoryGitCommonStatePublisher,
   selection: Extract<PendingCandidateReviewFixRecord, { readonly status: "selected" }>,
@@ -154,30 +133,7 @@ async function readReviewedTarget(
       || operation.state.sourceRef !== source.localSourceRef) return null;
     return operation.state.target;
   }
-  if (source.kind === "frontline") {
-    const reference = parseReviewSourceReference(source.outcomeRef, "frontline");
-    const [outcome, operation] = await Promise.all([
-      new LocalFrontlineOutcomeStore(publisher).readOutcome(reference.operationId),
-      operations.readOperation(reference.operationId),
-    ]);
-    const responseBinding = outcome.record?.responseBinding;
-    if (selection.operationId !== reference.operationId
-      || outcome.record === null
-      || outcome.outcomeRef !== reference.durableRef
-      || operation.state?.kind !== "frontline-run"
-      || operation.state.targetId !== outcome.record.outcome.target.targetId
-      || operation.state.sourceIdentity !== outcome.record.sourceIdentity
-      || operation.state.outcome !== outcome.record.outcome.outcome
-      || operation.state.logicalPass !== outcome.record.outcome.pass
-      || operation.state.sourceBindingId !== computeFrontlineSourceBindingId(
-        outcome.record.outcome.source,
-        responseBinding,
-      )
-      || canonicalize(operation.state.responseBinding ?? null) !== canonicalize(responseBinding ?? null)
-      || !responseBindingMatchesSelection(selection.record, outcome.record.outcome.target, responseBinding)
-      || outcome.record.outcome.outcome !== "findings") return null;
-    return outcome.record.outcome.target;
-  }
+  if (source.kind === "frontline") throw new FrontlineReviewWorkError("unit");
   const reference = parseReviewSourceReference(source.attemptRef, "hosted");
   const operation = await operations.readOperation(reference.operationId);
   if (selection.operationId !== reference.durableRef
@@ -206,9 +162,8 @@ async function readSelectedTarget(context: ReviewCompositionContext,
   const evidence = await context.family.ports.evidence.read(selected.record.currentDispositionSetId);
   if (evidence === null) return null;
   const outcome = await context.family.ports.outcomes.read(evidence.value.result.outcomeKey);
-  if (outcome === null
-    || !responseBindingMatchesSelection(selected.record, outcome.value.target, outcome.value.frontline?.responseBinding)) return null;
-  return outcome.value.target;
+  if (outcome?.value.lane === "frontline") throw new FrontlineReviewWorkError("unit");
+  return outcome?.value.target ?? null;
 }
 
 /**

@@ -8,6 +8,7 @@ import { validateApprovedDispositionRecordForResult } from "../review-gate/core/
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { RepositoryGitCommonStatePublisher } from "../../lib/git-common-state.js";
 import { createRawGitExec } from "../../lib/io-context.js";
+import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 import { readCandidateRecord } from "../../lib/store/kinds/review/candidate/access.js";
 import { candidateReviewResponses } from "../../lib/work-unit/candidate-attestation.js";
 import {
@@ -34,6 +35,13 @@ import type { SettlementAction } from "./settlement-plan.js";
 export interface LineageReviewComposition {
   dispositionIds: string[];
   actions: SettlementAction[];
+}
+
+interface CoveredApproval {
+  approved: ApprovedDispositionRecord;
+  origin: ReviewTarget;
+  order: number;
+  privateAction: CandidateResponseConfirmationAction | null;
 }
 
 async function resolveApprovedOriginTarget(input: ReviewInvocationInput, record: ApprovedDispositionRecord,
@@ -195,17 +203,16 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
       dispositionIndex.listDispositionRecords(),
     ]);
 
-    const covered = new Map<string, {
-      approved: ApprovedDispositionRecord;
-      origin: ReviewTarget;
-      order: number;
-      privateAction: CandidateResponseConfirmationAction | null;
-    }>();
+    const covered = new Map<string, CoveredApproval>();
     for (const approved of enumerated) {
       const dispositionId = approved.currentDispositionSetId;
       const required = approved.candidate !== null
         && approved.candidate.workUnit === workUnit
         && approved.candidate.candidateId === record.attestation.candidateId;
+      if (approved.source.kind === "frontline" && (required
+        || approved.approvedDispositionLineage.some(node => named.has(node.approvedDisposition.dispositionSet.dispositionSetId)))) {
+        throw new FrontlineReviewWorkError("unit");
+      }
       if (!required) continue;
       const origin = await resolveApprovedOriginTarget(input, approved, required, operationStore, outcomeStore, resultReader);
       if (origin === null) {

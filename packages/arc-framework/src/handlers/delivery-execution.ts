@@ -230,6 +230,7 @@ import {
 import { raiseNativeResolutionRefusal, resolveActiveWu } from "../lib/release/wu-resolution.js";
 import { resolveTaskListCursor } from "../lib/task-list/cursor.js";
 import { bindDeliveryWorkItem, createDeliveryReviewFixEntry } from "./delivery-review-fix-entry.js";
+import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
 import { nativeRefusalText, rethrowNativeRefusal } from "../lib/store/native-refusal.js";
 import { isOffBranchStoreRefusal } from "../lib/store/refusal-error.js";
 import { refuseWithRemedy } from "./lifecycle-shared.js";
@@ -3881,7 +3882,8 @@ async function executeDeliveryCommand(
       }
       if (responseRecord !== undefined) {
         const responseMember = responseRecord.deliveryMember;
-        if (responseRecord.source.kind === "frontline" || responseMember === null) {
+        if (responseRecord.source.kind === "frontline") throw new FrontlineReviewWorkError("unit");
+        if (responseMember === null) {
           return { status: "refused", reason: "review-fix-response-invalid" };
         }
         let oldTarget;

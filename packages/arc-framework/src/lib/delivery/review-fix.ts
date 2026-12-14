@@ -1,5 +1,6 @@
 /** Provider-neutral routing and selected-member publication for delivery review fixes. */
 
+import { FrontlineReviewWorkError } from "../store/kinds/review/stored-frontline.js";
 import { canonicalDigest, canonicalize, type CanonicalDigest } from "../kernel/index.js";
 import type { DeliveryRevisionedRecord, DeliveryStateStore } from "./ports.js";
 import {
@@ -81,9 +82,10 @@ export function advanceDeliveryReviewFixResponse(input: {
 }): DeliveryReviewFixResponseAdvanceResult {
   const record = ApprovedDispositionRecordSchema.safeParse(input.record);
   if (!record.success) return { status: "refused", reason: "review-fix-response-invalid" };
+  if (record.data.source.kind === "frontline") throw new FrontlineReviewWorkError("unit");
   const current = currentApprovedDispositionNode(record.data);
   if (record.data.deliveryMember === null || current.fixAuthorization === null
-    || record.data.source.kind === "frontline" || input.oldTarget.kind !== "delivery-member"
+    || input.oldTarget.kind !== "delivery-member"
     || input.oldTarget.targetId !== current.approvedDisposition.dispositionSet.targetId
     || input.oldTarget.headSha !== record.data.deliveryMember.head
     || (record.data.source.kind === "hosted") !== (input.hostedTarget !== null)

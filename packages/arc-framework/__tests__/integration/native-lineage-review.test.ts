@@ -16,6 +16,7 @@ import { createPrePublicationCompositionDependencies } from "../../src/scripts/r
 import { createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../src/lib/delivery/review-vehicle.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { frontlineCleanOutcome } from "../fixtures/stored-frontline/outcomes-and-decisions.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewEvidencePort } from "../../src/lib/store/kinds/review/evidence/access.js";
 import { composeReviewDispositionRecord } from "../../src/lib/store/kinds/review/evidence/composed-record.js";
@@ -33,6 +34,7 @@ import { StoredReviewResultReader } from "../../src/scripts/review-gate/hosts/lo
 import { readReviewLane } from "../../src/scripts/review-gate/runtime/lane-read-composition.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
+import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
 import { createReviewResponsePort } from "../../src/lib/store/kinds/review/evidence-root-selection/responses.js";
 
 async function fixture(kind: "local" | "private-frontline" | "history" | "hosted") {
@@ -174,8 +176,6 @@ it("confirms a private native frontline response without a Candidate file or loc
     responseId: f.response.responseId, dispositionId: f.record.currentDispositionSetId } });
   if (confirmed === null) throw new Error("expected private confirmation");
   expect(await confirmCandidateResponseAction({ ...input, action: confirmed.action })).toEqual({ state: "confirmed" });
-  expect(await createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
-    .toEqual({ dispositionIds: [f.record.currentDispositionSetId], actions: [confirmed.action] });
   const other = await f.reference.seedMeta("other");
   const foreignRef = await bindReviewSourceReferenceForInvocation({ ...f.invocation, workItem: other.reference.owner },
     { kind: "frontline", operationId: f.outcome.attemptId, durableRef: f.outcome.attemptId });
@@ -186,6 +186,12 @@ it("confirms a private native frontline response without a Candidate file or loc
   await f.git("switch", "main");
   expect(await composeCandidateResponseConfirmation(input)).toEqual(confirmed);
   expect(await confirmCandidateResponseAction({ ...input, action: confirmed.action })).toEqual({ state: "confirmed" });
+}, 30_000);
+
+it("stops checkpoint composition for a Candidate's named frontline response after its fix was recorded", async () => {
+  const f = await fixture("private-frontline");
+  await expect(createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
+    .rejects.toBeInstanceOf(FrontlineReviewWorkError);
 }, 30_000);
 
 it("raises a native refusal re-reading a pinned response whole at merge, and confirms it once the store reads", async () => {
@@ -212,6 +218,25 @@ it("composes native local settlement from its outcome and policy snapshot withou
       policyRequest: currentApprovedDispositionNode(f.record).responsePolicyRequest } }] });
   expect(result.actions).toHaveLength(1);
   expect(await f.reference.store.version()).toEqual(before);
+}, 30_000);
+
+it("composes standard Candidate settlement beside unrelated stored frontline history", async () => {
+  const f = await fixture("local");
+  const { store } = f.reference, { owner } = f.primary.reference;
+  const pinned = ReviewOutcomeSchema.parse(JSON.parse(frontlineCleanOutcome.bytes));
+  const history = ReviewOutcomeSchema.parse(frontlineOutcome({ target: pinned.target, findings: [{
+    findingId: "historical", severity: "minor", locus: "src/historical.ts:1", evidenceUrlOrId: "finding:historical",
+    sourceOrdinal: 1,
+  }] }));
+  await createReviewOutcomePort(store, owner).create(history);
+  await createReviewEvidencePort(store, owner).create(reviewEvidenceFixture(history));
+  const baseline = await store.version();
+
+  const result = await createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase);
+  expect(result).toMatchObject({ dispositionIds: [f.record.currentDispositionSetId],
+    actions: [{ channel: "review-response", request: { source: { kind: "attested-local" } } }] });
+  expect(result.actions).toHaveLength(1);
+  expect(await store.version()).toEqual(baseline);
 }, 30_000);
 
 it("keeps imported Candidate subject identity when its old tracked projections remain on the branch", async () => {
