@@ -13,7 +13,7 @@ import {
 } from "../core/advisory-records.js";
 import { validateFixAuthorization } from "../core/fix-authorization.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
-import { frontlineResponseBindingMatchesTarget, type BoundFrontlineResponseBinding } from
+import { BoundFrontlineResponseBindingSchema, frontlineResponseBindingMatchesTarget } from
   "../core/frontline-response-binding.js";
 import { parseReviewSourceReference } from "../core/review-source-reference.js";
 import { LocalFrontlineOutcomeStore } from "../hosts/local/frontline-outcome-store.js";
@@ -128,11 +128,15 @@ export function selectPendingCandidateReviewFixRecord(input: {
 
 /** A frontline response binding must name the selected Candidate, its private member, and the reviewed member target. */
 function responseBindingMatchesSelection(record: ApprovedDispositionRecord, target: ReviewTarget,
-  binding: BoundFrontlineResponseBinding | undefined): boolean {
-  return binding === undefined || (record.candidate?.workUnit === binding.candidate.workUnit
+  storedBinding: unknown): boolean {
+  if (storedBinding === undefined) return true;
+  const result = BoundFrontlineResponseBindingSchema.safeParse(storedBinding);
+  if (!result.success) return false;
+  const binding = result.data;
+  return record.candidate?.workUnit === binding.candidate.workUnit
     && record.candidate.candidateId === binding.candidate.candidateId
     && canonicalize(record.deliveryMember) === canonicalize(binding.deliveryMember)
-    && frontlineResponseBindingMatchesTarget(target, binding));
+    && frontlineResponseBindingMatchesTarget(target, binding);
 }
 
 async function readReviewedTarget(

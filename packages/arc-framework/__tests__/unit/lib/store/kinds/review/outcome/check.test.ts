@@ -8,6 +8,7 @@ import {
 import { ruleView } from "../../../../../../helpers/store/rule-view.js";
 import { createHostedHandleFixture } from "../../../../../../fixtures/hosted-review.js";
 import { localOutcome, hostedOutcome } from "../../../../../../fixtures/review-outcome.js";
+import { frontlineCleanOutcome } from "../../../../../../fixtures/stored-frontline/outcomes-and-decisions.js";
 
 const owner = OwnerIdentitySchema.parse({ type: "work-item", name: "review-work", uid: "123e4567-e89b-12d3-a456-426614174000" });
 
@@ -146,6 +147,33 @@ it("keeps another subject owner's finished producer outside the checked lane", a
   const first = local();
   const second = local({ lineage: { kind: "candidate", candidateId: `sha256:${"2".repeat(64)}` } });
   expect(await check([first, second])).toEqual([]);
+});
+
+function storedFrontlineOutcome(): StoreRecord {
+  const { bytes, expected } = frontlineCleanOutcome;
+  return StoreRecordSchema.parse({ reference: recordReferences["review/outcome"](owner, expected.attemptId),
+    content: bytes, fields: expected, version: "fixture-version", formatVersion: 1,
+    conflicts: [], placement: { kind: "active" } });
+}
+
+function standardOutcomeBesideFrontline(): ReviewOutcome {
+  const { target, lineage, logicalPass } = frontlineCleanOutcome.expected;
+  return local({ target, lineage, logicalPass });
+}
+
+it("admits a standard verdict beside a stored frontline verdict for the same owner and pass", async () => {
+  const value = standardOutcomeBesideFrontline();
+  expect(await check([value], undefined, ruleView([storedFrontlineOutcome(), record(value)]))).toEqual([]);
+});
+
+it("refuses a standard verdict beside a stored frontline outcome with an unresolved conflict", async () => {
+  const value = standardOutcomeBesideFrontline();
+  const stored = storedFrontlineOutcome();
+  const conflicted = { ...stored, conflicts: [recordReferences["work-item/conflict-record"](owner, "pending-resolution")] };
+  expect(await check([value], undefined, ruleView([conflicted, record(value)]))).toEqual([
+    expect.objectContaining({ rule: "review.outcome.complete-listing", condition: expect.stringContaining(frontlineCleanOutcome.expected.attemptId),
+      remedy: { text: expect.stringMatching(/resolve/iu) } }),
+  ]);
 });
 
 it("admits another hosted generation zero after a request failure at an earlier head", async () => {

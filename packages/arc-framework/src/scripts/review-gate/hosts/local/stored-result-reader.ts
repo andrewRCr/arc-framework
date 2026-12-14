@@ -1,6 +1,7 @@
 /** Immutable producer results read from the invocation's portable review facts. */
 import { StoreRefusalError } from "../../../../lib/store/refusal-error.js";
 import { projectStoredFrontlineOutcome } from "../../core/frontline-result.js";
+import { BoundFrontlineResponseBindingSchema } from "../../core/frontline-response-binding.js";
 import type { ReviewResponsePort, ReviewResultReader, StoredReviewFact } from "../../core/ports.js";
 import type { ReviewResult } from "../../core/review-result.js";
 import type { ReviewOutcome } from "../../../../lib/store/kinds/review/outcome/schema.js";
@@ -97,7 +98,9 @@ function frontlineResult(outcome: ReviewOutcome, workItem: OwnerIdentity): Revie
     outcomeRef: reviewOutcomeKey(outcome), sourceBindingId: frontline.sourceBindingId,
     executableIdentity: frontline.executableIdentity,
     outcome: projectStoredFrontlineOutcome(outcome),
-    ...(frontline.responseBinding === undefined ? {} : { responseBinding: frontline.responseBinding }) };
+    ...(frontline.responseBinding === undefined ? {} : {
+      responseBinding: BoundFrontlineResponseBindingSchema.parse(frontline.responseBinding),
+    }) };
 }
 
 function localResult(outcome: ReviewOutcome, workItem: OwnerIdentity): ReviewResult {

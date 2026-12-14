@@ -4,7 +4,7 @@ import { canonicalize } from "../../../lib/kernel/index.js";
 import { FrontlineReviewOutcomeSchema, FrontlineUnavailableReasonSchema, FrontlineFailedReasonSchema,
   type FrontlineReviewOutcome } from "../policy/frontline-outcome.js";
 import type { FrontlineAdmission } from "./frontline-admission.js";
-import type { BoundFrontlineResponseBinding } from "./frontline-response-binding.js";
+import { BoundFrontlineResponseBindingSchema } from "./frontline-response-binding.js";
 import { projectPortableFrontlineAdmission } from "./portable-frontline-admission.js";
 import { computeFrontlineSourceBindingId } from "./frontline-source-binding.js";
 
@@ -22,10 +22,11 @@ export function projectStoredFrontlineOutcome(value: ReviewOutcome): FrontlineRe
 
 /** Compare a ready admission to its captured portable policy and original source binding. */
 export function storedFrontlineAdmissionMatches(value: ReviewOutcome, admission: FrontlineAdmission,
-  responseBinding?: BoundFrontlineResponseBinding): boolean {
+  responseBinding?: unknown): boolean {
   const binding = value.frontline, source = admission.frontlineReview.source;
-  return binding !== undefined && source !== null
-    && canonicalize(binding.admission) === canonicalize(projectPortableFrontlineAdmission(admission))
-    && canonicalize(binding.responseBinding ?? null) === canonicalize(responseBinding ?? null)
-    && binding.sourceBindingId === computeFrontlineSourceBindingId(source, responseBinding);
+  if (binding === undefined || source === null
+    || canonicalize(binding.admission) !== canonicalize(projectPortableFrontlineAdmission(admission))
+    || canonicalize(binding.responseBinding ?? null) !== canonicalize(responseBinding ?? null)) return false;
+  const response = BoundFrontlineResponseBindingSchema.optional().safeParse(responseBinding);
+  return response.success && binding.sourceBindingId === computeFrontlineSourceBindingId(source, response.data);
 }

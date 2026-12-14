@@ -15,8 +15,8 @@ export type FrontlineRetryCeilingOverride = Pick<ConditionalPassAuthorization, "
  * @returns Target, source, policy, lineage, pass and coverage bindings
  */
 export function frontlineRetryContract(admission: Pick<FrontlineAdmission,
-  "target" | "lineage" | "policyVersion" | "logicalPass" | "maxPasses" | "requestedCoverage"
->): unknown {
+  "policyVersion" | "logicalPass" | "maxPasses" | "requestedCoverage"
+> & { target: unknown; lineage: unknown }): unknown {
   return {
     target: admission.target, lineage: admission.lineage, policyVersion: admission.policyVersion,
     logicalPass: admission.logicalPass, maxPasses: admission.maxPasses, requestedCoverage: admission.requestedCoverage,
