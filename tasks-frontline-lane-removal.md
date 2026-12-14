@@ -251,31 +251,31 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
         - `pre-publication-owner-accepted.test.ts` records the stop from the standard half, with and without a
           `scopeMode`, under the capture hook; the merge base's build decodes its written decisions and boundaries.
 
-### `[ ]` **3.3 Remove `arc review frontline` and everything only it reaches — D1**
+### `[x]` **3.3 Remove `arc review frontline` and everything only it reaches — D1**
 
 - _Goal:_ `arc review frontline` is an unknown command; no help text, request schema, command mode, envelope or
   registry names it; no surviving module emits its name; and every module only it reached is gone with its tests,
   `providers/coderabbit/` included.
 
-    - `[ ]` **3.3.a Registration, help, schemas and handlers**
+    - `[x]` **3.3.a Registration, help, schemas and handlers**
         - The `frontline` command group, both handlers with their dependency builders, help entries, request-schema
           paths and input policy, and the request and result schema registrations went.
 
-    - `[ ]` **3.3.b Command modes and envelopes**
+    - `[x]` **3.3.b Command modes and envelopes**
         - Both command modes, their retry argv and generated error variants, and `frontline-run-command-schema.ts`
           went; the inventories follow, and the durable inventory keeps the outcome record and both stored operation
           variants.
 
-    - `[ ]` **3.3.c Command names surviving modules emit**
+    - `[x]` **3.3.c Command names surviving modules emit**
         - The continuation, source, reduce and project-identity remedies name surviving producers;
           `command-surface-documentation.test.ts` excepts only the stored-command comparison's exact statement, and an
           emitted literal in the same module still fails.
 
-    - `[ ]` **3.3.d The run and resolve machinery and the provider**
+    - `[x]` **3.3.d The run and resolve machinery and the provider**
         - The fifteen listed modules, `frontline-run-command-schema.ts`, the outcome kind's `frontline.ts` and all of
           `providers/coderabbit/` went; the process runner had no caller outside the lane, so nothing moved.
 
-    - `[ ]` **3.3.e Their tests, callers and shared fixtures**
+    - `[x]` **3.3.e Their tests, callers and shared fixtures**
         - 21 lane-only test files and the lane-only cases of `review-protocol.e2e.test.ts`, `review.test.ts` and the
           lineage harness went. The lineage harness, project-identity and live-context tests run on standard
           producers; `native-conditional-local.ts` gives the conditional admission, withdrawal and supersession cases
