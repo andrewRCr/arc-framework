@@ -210,8 +210,9 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
           decodes the writes and accepts the evidence advance.
 
     - `[ ]` **3.1.c A design unit's hosted review reaches the checkpoint that discharges the same request**
-        - The host faked as `review-fan-out-lifecycle.test.ts` fakes it; the checkpoint discharges the hosted
-          admission the review began with.
+        - `store-hosted-review-checkpoint.test.ts`: a CodeRabbit pull-request review with one deferred thread, the
+          host faked as the fan-out suite fakes it; the composed `true` request replays against the stored approval,
+          the thread settles, and the checkpoint is ready with the original hosted reservation satisfied.
 
     - `[ ]` **3.1.d An Errand's local review is settled**
         - The harness of the correction-pass case in `errand.e2e.test.ts`, with a response that needs no fix, so the
