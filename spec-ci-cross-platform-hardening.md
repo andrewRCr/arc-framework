@@ -525,9 +525,9 @@ never clears this unit's work.
   verification Errand's last change, after those nights and once that unit's derived limits have landed. From then on
   every time-limit error is red unless its case is listed as a hang, a hang's entry covers nothing else, and the errors
   after a time limit stay with the case and are reported as now. The change sets how the list marks a hang and matches a
-  time limit to it, and states what its record cannot tell apart. The same change updates the rule file's sentence (§
-  11) to say time limits count. If the derived limits have not landed, the Errand leaves the change as a personal Errand
-  capture that waits on them.
+  time limit to it, and states what its record cannot tell apart. The same change updates the rule file's sentence
+  (§ 11) to say time limits count. If the derived limits have not landed, the Errand leaves the change as a personal
+  Errand capture that waits on them.
 - **Hangs come here.** That unit runs the nightly once with every limit lifted by a large factor. A case that still does
   not finish is a hang, a defect, with an entry on the list. While this unit is open it comes to this unit's inbound
   list; after landing, to the per-file queue; after the verification Errand closes, to a personal capture ranked by
