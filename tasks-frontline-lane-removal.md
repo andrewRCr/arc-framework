@@ -334,7 +334,8 @@ what the branch writes.
           `reduce` stops on a `frontline-run` operation or a native frontline outcome. Their frontline loading,
           projection, follow-up and retry went with `frontline-response.ts` and its tests; malformed input keeps its
           ordinary error, and the pin test decodes a stored settlement holding a frontline source
-          (`review-frontline-refusal.test.ts`).
+          (`review-frontline-refusal.test.ts`). `respond-errand-context.test.ts`, whose Errand branch, lock and drift
+          guards it reached through a frontline producer, runs them on a standard local producer, in its own commit.
 
 ### `[x]` **4.4 Lane policy reads the standard lane alone; the source and the settings go — D1, D2, D9**
 
