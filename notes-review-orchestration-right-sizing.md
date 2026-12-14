@@ -1134,9 +1134,9 @@ The draft holds each decision, by subject. Settled so far:
   a kind is one create-only `atRef` entry in `src/lib/store/registry.ts`, with no content schema, and a design unit
   lands as one pull request, so the registration cannot be one of its phases. Captured to the personal inbox as
   `11c13ddb`; Task 2.1 starts Phase 2 from a `main` that holds it, and its name is the one the unit uses.
-- **Segments.** Phase 1 `layer` (chunk 1A's comparison); Phases 2 to 3 `slice` (chunk 1A's runtime), whose exit is
-  the condition the spec sets for landing 1A ahead if the unit is later split; Phase 4 `layer` (chunk 1B); Phases 5 to 7
-  `slice` (chunk 2). No delivery plan: chunks are review boundaries and delivery is paused.
+- **Segments.** Phase 1 `layer` (chunk 1A's comparison); Phases 2 to 3 `layer` (chunk 1A's runtime, see § Grounding
+  audit); Phase 4 `layer` (chunk 1B); Phases 5 to 7 `slice` (chunk 2). No delivery plan: chunks are review boundaries
+  and delivery is paused.
 - **Proportionality and boundary fit.** The skeleton composes the spec's settled design and adds no mechanism:
   `proportionate`. The boundary decision recorded at the spec's review stands, with no new evidence against it.
 
@@ -1148,8 +1148,194 @@ The draft holds each decision, by subject. Settled so far:
   4.1), so each commit's gate passes; there is no separate test sweep. Suite time limits are re-derived once, at Task
   6.6.c, over every review or candidate suite the unit rewrote or added.
 - Session start and recovery's routing is its own task (6.4), apart from the workflow text (7.1).
-- One proposed answer changes the spec's text when built: a clean criteria read returned after publication has its
-  record written when it returns, not at the merge ask (Task 6.2.b). It goes through `amend-design` first.
+- A clean criteria read returned after publication has its record written when it returns, before the archive (Task
+  2.4's writer, Task 6.2.b's ask); the spec states it since the grounding audit.
+
+#### Grounding audit (2026-12-14)
+
+- **Phase 1, the Owner, 7:47 am CT:** "yes, agreed" to all thirteen dispositions as recommended.
+- **Phases 2 and 3, the Owner, 8:02 am CT:** "yes - agreed; no notes, agreed as proposed", to all of the following.
+- **Phases 2 to 3 are a `layer`.** On Phase 3's build the Candidate still gates publication
+  (`publishCandidateWithReviewBoundary`) and the checkpoint (`candidate-missing`), and the asks, fix reads and workflows
+  come in Phases 5 to 7, so that build cannot run the shipped sequence end to end. The spec asks for that run only to
+  qualify chunk 1A to land alone if the unit is split (§ Boundary and build shape), so Task 3.6 runs it only then. The
+  pass-number allocator moved from Task 4.2.a to 2.3.c and the launch-named rule to 3.1.a, the read the comparison
+  orders became Task 3.1.d, and Phase 4's exit became a scripted CLI landing, the shipped workflows' landing being
+  Phase 7's exit.
+- **Three spec corrections, in place.** D1.2's launch records a code pass that routing places on the pull request as
+  owed there, so a resuming session and closure at the merge read it, and emptying the source list afterwards does not
+  drop it. D1.2's clean criteria read returning after publication has its record written when it returns, before the
+  archive, since the writer needs an active unit (`resolveCurrentWorkUnit`) and under `with-integration` the archive
+  comes before the checkpoint. D2.6's fix read is worded as D1.8 words it. A spec review of the changed text added two
+  follow-ups: an Errand with a code pass owed on the pull request records a launch, and D2.9's write point. The
+  proposed answer for the criteria record left Open Questions.
+- **Readings confirmed, no spec change.** A stop that ended holds again wherever what would land is once more what it
+  accepted, until a later starting point replaces it (D1.3's fresh comparison from D1.4's latest starting point). The
+  request ID is computed before admission once the allocator gives a pass above every stored attempt (D1.16). A
+  criteria read ends at the ask that writes its record, and the act that ask approves needs the record (D1.2).
+- **Phases 4 to 7, the Owner, 9:17 am CT:** "yes - agreed as proposed", to all of the following. "No notes" at 8:02 am
+  CT was read as no further comments, so these sections were written.
+- **Spec decisions, made in place.**
+    - D1.2: the code pass owed on the pull request names the sources routing chose, as a design unit's stored hosted
+      reservation keeps its sources today (`reservation.sources`), and runs on them after the list is emptied, or an
+      accepted stop ends it.
+    - D2.6: promotion accepts a full Errand awaiting its merge, since a hosted pass after publication can draw a fix
+      that grows (`promoteOrdinaryErrand` accepts only an open one today); its pull request closes and the promoted
+      unit opens its own.
+    - D2.7 and D1.16: the Owner's decision on a recurring cause is stored in the approved disposition record beside the
+      `cause` key, so a later session reads the restart.
+    - D2.8: the cancel mark applies to a singleton and an Errand; a stack member keeps today's cancel until the
+      rebuild, as the Delivery boundary and D1.16 have it. The spec review scoped D2.8's opening and success criterion
+      13 to match, and the task list's criterion with them.
+    - D1.16: an older CLI stopped on a newer record named only restoring it (`decodeStoredReviewRecord`); Errand
+      `11c13ddb` adds updating the CLI beside it, and the proposed answer left Open Questions.
+    - D2.1: as today, a host failure while the repository is being found gives a local-only target, and one after
+      blocks (`resolveLocalPolicyTarget`, `resolveChangeRequest`).
+    - Wording: D1.16's scope claim (`projectFixConsequence` reads a `full` scope today), D2.2's closure wording as D1.7
+      words it, and the Throughline's step 3 and D1.13 reworded from "the fix's range".
+- **Task list.** The Errand's carry moved to Task 3.1.b, which already replaces the proof it calls; Task 4.1.e keeps the
+  Candidate proof's removal, and Task 4.1.f is the scripted landing Phase 4's exit names. A singleton's own verification
+  runs through the new first workflow (Task 7.1.c), since it has no `arc attest` after Phase 4.
+- **#1521 (merged 9:13 am CT).** project-manager.ARC asked whether D2.5 needs a machine count of accepted findings. It
+  does not: an accepted or left-to-the-build finding is a `reject` whose action says which, and D2.13's origin counts
+  are the session's reading. `review-triage` and `planning-review` now carry the findings rule, so Task 7.3.b leaves
+  their text standing.
+
+#### Held for the re-audit
+
+Detail from the grounding audit of Phases 2 to 7 at `a66eed069b`, on code `frontline-lane-removal` rewrites. Task
+2.1.b folds each item into its task against the merged code.
+
+- **The removal's renames and moves.**
+    - `resolveConfiguredLanePolicy` loses its `preferences` input and `parseReviewSourceIds` moves into
+      `lane-policy-config.ts`, reaching `resolveHostedProgressContext`, hosted admission, local prepare, lane-read
+      composition, Errand status and response routing.
+    - `resolveReviewPolicy` drops its frontline activation, phase and action branches. `deriveLocalReviewTarget` loses
+      its frontline-materialization caller, and `resolveLocalPolicyTarget` its native frontline judgment caller.
+    - `readNativeApprovedFixPassJudgment` moves from `native-frontline-window.ts` to
+      `runtime/native-approved-fix-pass.ts` for pre-publication owner judgments and saved grants.
+    - `composePrePublicationReviewRequest` loses its frontline judgments and branch; `selectDeliveryReviewMember` keeps
+      its ordered walk and final-member selection. `FrontlineResponseBindingSchema` becomes
+      `DeliveryMemberBindingSchema` with the `responseBinding` wire field kept. `FrontlineResolveRequestSchema` and
+      `BoundFrontlineResponseBindingSchema` move behind tolerant readers with the old admission and outcome bindings.
+      `composeCandidateResponseConfirmation` and the live confirmation action go, so the lineage-to-closure callers
+      change. Task 3.2's bridge is the standard request, and the interim Owner stop stays a standard `--lanes` judgment
+      until it lands.
+    - `frontlineRetryContract` goes; `consumedRetryContract` (`core/conditional-retry-contract.ts`) and
+      `authorizedRetryContract` (`lib/store/kinds/review/outcome/set-rules.ts`) compare local attempts only. Launch,
+      replay, closure and held-pass work cites the post-removal rules, with tolerated stored frontline records apart
+      from the live reader.
+    - Kept as history: the evidence union's `candidate-member` arm with its frontline-bound disposition, the decision
+      schema's `lane-skip`, and the operation-state schema's frontline binding. Name which live writer and historical
+      decoder each new variant touches, run fixtures through ordinary reads, and refresh `invalidAdditionalPassReason`'s
+      lane parameter and callers.
+- **Task 2.2's callers.** New admission (local prepare, which can derive from supplied coordinates), explicit-target
+  validation (`assertLocalReviewTargetBase`), lane and status reads and response composition, which re-derive
+  indirectly (`respond-composition.ts`, `lane-read-composition.ts`), and post-fix proof. Recorded delivery coordinates
+  already bypass checkout derivation and stay; a correction target's dirt check is treated apart. Coverage reaches
+  prepare, attest and retry, and explicit coordinates.
+- **Task 2.4's recorder.** `recordApprovedAdversarialPass` discovers ownership, `HEAD` and artifact versions on each
+  call and assigns the next global pass number. Layered parts live in `work-item/companion`, and today's criteria pass
+  takes the strict single-spec shape. Define the launch lookup, the single-spec and paired-companion selectors, keep
+  legacy and stack shapes, and refuse a cross-owner or wrong-launch reference.
+- **Task 2.5's lookup and lock order.** The owner index locks and looks up by request terms before context selection
+  (`hosted-request-owner-index.ts`); the admission ID holds runtime facts, the logical pass and the actor included
+  (`hostedAdmissionId`). Name the stable retry reference, and say how an immutable launch is replayed or superseded
+  when its head or base changed before its first admission. Keep stack and legacy request parsing.
+- **Task 2.5's sealed result.** `createHostedSealedResult` builds a strict digest preimage, `readHostedAwaitReplay`
+  rebuilds a clean or findings envelope, `recordHostedAwaitAttempt` advances a pending attempt on a terminal outcome,
+  and consumers derive lane decisions from clean or findings and effective coverage (`hosted-reservation-discharge.ts`).
+  Trace the receipt's outcome, the observation state, metering and coverage apart through each of them.
+- **Task 2.6.a's reuse.** The declared check runner skips the lookup for a null key or a forced run and returns the
+  invocation's own `tree` and verification summary (`handlers/check/run.ts`). A fresh, unforced merge-gate request may
+  reuse eligible matching passes, and the returned verification passes and names the approved head's tree.
+- **Task 3.1's proof readers.** `analyzeBaseOverlap` feeds `classifyBaseMovement` (`base-distance.ts`), and the
+  integration's final plans consume overlap. The earlier-review proof is read in Candidate selection
+  (`handlers/candidate.ts`), delivery execution, Errand status (`status-errand.ts`), correction composition
+  (`local-review-coverage-selection.ts`) and the Errand merge (`errand-merge-composition.ts`).
+- **Task 3.3's readers.** `liveExtraPasses` selects exact head-and-count grants (`native-extra-pass-reach.ts`), and
+  `invalidAdditionalPassReason` also requires a converged predecessor; `laneSubjectOwnerMatches` gives an owner
+  independent of the head.
+- **Task 3.5's readers.** `status-composition.ts` resolves an exact open request first, `classifyCandidates` tells an
+  open pull request at an older head from a reusable exact request (`change-request.ts`), and `matchingOrdinaryErrand`
+  validates the repository and branch.
+- **Two narrower premises.** `readDurableHostedRequestReplay` returns `null` once progress counts more passes than the
+  indexed admission, and ambiguity for some missing or mismatched owners; the old index can replace a completed
+  reservation with a higher pass. `consumeOwnerAcceptedTerminus` drops a relayed field, and stored native termination
+  has its own reach and withdrawal logic (`native-terminus.ts`). Test the original request's replay after a newer one,
+  and the stop's authority after the Candidate advances.
+- **Phase 4 against the removal.** Live `candidate-response-confirmation` composition and confirmation go while saved
+  plans stay readable (`lineage-review-composition.ts`); `attestCandidate`'s re-root guard becomes standard-only; the
+  pre-publication `responseBinding` survives through `DeliveryMemberBindingSchema`, with the ordered delivery walk and
+  `savedScopeExamined` kept. Errand status's `resolveConfiguredLanePolicy` call loses `preferences`, and whole-set
+  retry validation loses `frontlineRetryContract`. Recount the common-directory lock's callers once frontline
+  execution goes (`frontline-run-composition.ts`). In-flight records keep `frontline-run` and an attempt's `frontline`
+  binding, evidence its `frontlineBinding` and `candidate-member`, and the published boundary union its two versions,
+  as history parsed apart from live dispatch.
+- **Task 4.2's inventory.** Where older Candidate lineages enter a singleton's owner-wide inventory for disclosure and
+  numbering (`readOperationSnapshot` in `in-flight-state-store.ts`, `readUnreviewedErrandHead`).
+- **Task 4.4's namespaces.** Native execution filenames encode a UID and an operation (`in-flight-state-store.ts`);
+  older operation and evidence files live in their own namespaces (`operation-state-store.ts`,
+  `disposition-record-store.ts`); source descriptors are keyed by source identity for reuse (`source-store.ts`).
+  Terminal handlers split named teardown from branch and husk cleanup (`handlers/lifecycle.ts`), and a full Errand's
+  exits from a partial one's (`handlers/errand.ts`). Name the ownership evidence needed to delete an older record or a
+  shared descriptor.
+- **Phases 5 and 6 against the removal.** `resolveReviewPolicy` and its request and result union,
+  `REVIEW_SOURCE_CAPABILITIES`, `resolveConfiguredLanePolicy`, `bindReviewPolicyEvidence` and the standard Errand
+  callers lose their frontline arms, and `run-errand`'s lane orchestration is rewritten; the default `frontlineActive`
+  compatibility field stays. `respond-command` loses its frontline binding and projection and changes replay
+  comparison. `incrementalBasis`'s module, `buildIncrementalCorrectionScope`, `resolveCoverageChain`,
+  `deriveVerifiedTerminalSignal`, `projectHostedReservationDischarge`, `readLaneProgressAcrossLineage`, its pass counter
+  and the supersession module around `inheritedCandidateOwner` lose frontline guards. Re-ground the no-task and
+  private-plan routes against the surviving lifecycle names.
+- **Task 5.2.a's disclosure.** The criteria read's disclosure line comes from its own record, and a run refused because
+  its evaluator received the author's reasoning is told from a cancel.
+- **Task 6.1's inventory.** `changeRequestContinuation` has the caller rebuild the request by vehicle and pass count;
+  `respond-command` has distinct proposal, approval, fix and replay inputs; remedies already carry argv, sometimes with
+  a payload. Pin stdout and JSON, stale and replay behavior, and a resumable wait apart from a terminal result, and
+  keep the exempt Errand entry composed by hand while `review-request-contracts` is absent.
+- **Task 6.2.b's readers.** `readLaneProgressAcrossLineage` returns current-head `attempts` and can surface one
+  `historicalAttempt`; `inheritedCandidateOwner` filters its three named outcomes only with off-branch state. Test a
+  readable earlier receipt, a missing one and unreadable history on the ordinary ask paths.
+- **Phase 7 against the removal and `main`.** The removal rewrites `run-errand`, `code-review`, `review-chunking`,
+  `review-model`, `review-triage`, `review-response`, `disposition-report` and `adversarial-review`, deletes
+  `code-review-frontline`, its registry entry and `coderabbit-cli`, and changes `prepare-design-unit`,
+  `integrate-design-unit`, `process-task-loop.template.md` and `strategy-session-operations`. Both `arc-config.yml`
+  copies lose `review.frontline_sources` and `review.frontline_max_passes`. #1521 changed `review-triage`,
+  `planning-review` and `adversarial-review` after `a66eed069b`, so `adversarial-review`'s recorded size is read again.
+
+#### Proposed answers
+
+The spec carries these to the build as proposed answers (§ Open Questions): each is checked against the code before
+its task builds on it, and a correction that changes the design goes through `amend-design`. Task 2.1.b checks those
+of Phases 2 to 7 against the merged code.
+
+| Proposed answer                                         | Decision           | Task           |
+| ------------------------------------------------------- | ------------------ | -------------- |
+| A plain forward base edit that spends a hosted pass     | D1.6               | 1.4.c          |
+| A stop whose head can no longer be recovered            | D1.3, D1.11        | 1.3.b          |
+| The fourth condition's exempt paths                     | D1.6               | 1.4.a          |
+| A launch interrupted before its local attempt exists    | D1.2               | 2.3.c          |
+| The Errand in D1.15's inventory                         | D1.15              | 4.1.e          |
+| A private delivery plan and D2.4's changed default      | Delivery boundary  | 6.2.a          |
+| A criteria fix with no reader after its approval        | D1.2, D1.7         | 5.1.b          |
+| Which reader reads a fix on a hosted-first project      | D1.13, D2.2        | 5.1.b          |
+| Reuse of the merge gate's pass                          | Performance        | 5.3.b          |
+| The throughline's fix read                              | Throughline        | 7.4.b, 7.5.a   |
+| ADR-029's item 5                                        | ADRs               | 7.5.b          |
+| A promoted full Errand's pull request                   | D2.6, D2.12        | 5.3.c          |
+| A fix after publication beyond an erratum               | D2.11              | 6.3.c          |
+| The minutes of a duplicate new-head check               | D2.14              | 6.5            |
+| SC5's fixture                                           | Testing            | 6.6.b          |
+| A hosted finding that repeats a local one               | D2.6               | 5.3.a          |
+| Ambiguous hosted delivery during a fix's read           | D2.5               | 5.2.c          |
+| § Disposition-Approval Release, scoped to the vehicle   | Shipped text       | 7.1.c          |
+| What the verification task holds                        | D2.1, D2.2         | 7.1.a          |
+| How often an approved reader is lost (not measured)     | D2.5               | 5.2.c          |
+| The lifecycle references                                | Shipped text       | 7.1.c          |
+| A cancel's two steps                                    | D2.8               | 5.5            |
+| The ask after an amendment at a fixed head              | D1.2, D2.2         | 5.2.a          |
+| `code-review` § Stop line and § Errand stop             | Shipped text       | 7.3.a          |
 
 #### Coordination outside the task list
 
